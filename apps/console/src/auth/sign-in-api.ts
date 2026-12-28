@@ -1,5 +1,5 @@
 import { api, data } from "~/api/client";
-import { isApiError } from "~/api/errors";
+import { isApiError, type ApiError } from "~/api/errors";
 import type { ConfirmSsoView, ConfirmWays as ConfirmWaysView, SignInMethodsView, SsoProviderView, TotpRequired } from "~/api/generated/types";
 
 export type TotpChallenge = { challenge: string; expiresAt: string; attempts: number; codesLocked: boolean };
@@ -14,6 +14,9 @@ export async function signInWithPassword(email: string, password: string): Promi
   if (response.status === 202 && data && "challenge" in data) return { kind: "totp", ...totpChallenge(data) };
   return { kind: "signed_in" };
 }
+
+/** Whether the gateway refused what somebody typed, which the field itself says, and not something else that went wrong. */
+export const refusedAnswer = (e: unknown): e is ApiError => isApiError(e) && !e.unreachable && e.type !== "internal";
 
 export type CodeRefusal = "locked" | "ended" | "again";
 

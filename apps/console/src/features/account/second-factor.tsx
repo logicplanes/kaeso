@@ -1,4 +1,4 @@
-import { Button, Field, Input, OTPInput, Text } from "@logicplanes/kaeso-ui";
+import { Button, Input, OTPInput, Text } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
 
 export interface SecondFactorValue {
@@ -25,10 +25,12 @@ export function SecondFactorField({
   value,
   onChange,
   error,
+  checking,
 }: {
   value: SecondFactorValue;
   onChange: (value: SecondFactorValue) => void;
   error?: string | undefined;
+  checking?: boolean | undefined;
 }) {
   const toggle = (
     <Text variant="small" tone="secondary">
@@ -54,9 +56,13 @@ export function SecondFactorField({
   }
   return (
     <div className="flex flex-col gap-8">
-      <Field label={t("account.appCode", "Code from the app")} error={error}>
-        <OTPInput aria-label={t("account.appCode", "Code from the app")} value={value.code} onValueChange={(code) => onChange({ recovery: false, code })} />
-      </Field>
+      <OTPInput
+        label={t("account.appCode", "Code from the app")}
+        value={value.code}
+        onValueChange={(code) => onChange({ recovery: false, code })}
+        loading={checking}
+        error={error}
+      />
       {toggle}
     </div>
   );

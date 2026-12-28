@@ -137,8 +137,11 @@ describe("signing in again with a password", () => {
     const box = await toggle(user);
     await user.type(within(box).getByLabelText("Password"), "correct horse battery");
     await user.click(within(box).getByRole("button", { name: "Sign in" }));
-    await user.type(await within(box).findByRole("textbox"), "123456");
-    expect((await (await notifications()).findAllByText("That code didn't work.")).length).toBeGreaterThan(0);
+    const field = await within(box).findByRole("textbox");
+    await user.type(field, "123456");
+    await waitFor(() => expect(field).toHaveAccessibleDescription("That code didn't work."));
+    expect(field).toBeInvalid();
+    expect(field).toHaveValue("123456");
     await user.click(within(box).getByRole("button", { name: "Verify" }));
     expect(await (await notifications()).findByText("Notifications saved")).toBeInTheDocument();
     expect(requests("POST", "auth/totp").map((r) => r.body)).toEqual([

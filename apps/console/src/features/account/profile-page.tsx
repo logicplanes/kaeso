@@ -210,7 +210,7 @@ function ChangeEmailDialog({
           autoFocus
           error={fieldError(change.error, "email")}
         />
-        {twoFactor && <SecondFactorField value={factor} onChange={setFactor} error={fieldError(change.error, "code")} />}
+        {twoFactor && <SecondFactorField value={factor} onChange={setFactor} error={fieldError(change.error, "code")} checking={change.isPending} />}
       </div>
     </Dialog>
   );

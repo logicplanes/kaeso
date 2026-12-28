@@ -396,11 +396,29 @@ describe("two-step verification", () => {
     on("POST", "auth/totp", apiError(401, "authentication", "That code didn't work."));
     const field = screen.getByLabelText("Code from your authenticator app");
     await user.type(field, "000000");
-    expect(await (await notifications()).findByText("That code didn't work.")).toBeInTheDocument();
-    await waitFor(() => expect(field).toHaveValue(""));
+    await waitFor(() => expect(field).toHaveAccessibleDescription("That code didn't work."));
+    expect(field).toHaveValue("");
+    expect(field).toHaveFocus();
     expectDisabledBecause(screen.getByRole("button", { name: "Verify" }), "Enter the 6-digit code");
     fireEvent.submit(field.closest("form") as HTMLFormElement);
     expect(requests("POST", "auth/totp")).toHaveLength(1);
+    await user.type(field, "1");
+    expect(field).toBeValid();
+    expect(screen.queryByText("That code didn't work.")).toBeNull();
+  });
+
+  it("doesn't blame the code when the gateway couldn't check it, and sends one code at a time", async () => {
+    const { user } = await atCode();
+    let respond: (reply: unknown) => void = () => undefined;
+    on("POST", "auth/totp", () => new Promise((resolve) => (respond = resolve)));
+    const field = screen.getByLabelText("Code from your authenticator app");
+    await user.type(field, "0000001");
+    await waitFor(() => expect(field).toHaveAttribute("aria-busy", "true"));
+    await user.type(field, "{Backspace}2");
+    expect(requests("POST", "auth/totp")).toHaveLength(1);
+    respond(apiError(500, "internal", "Something went wrong."));
+    expect(await (await notifications()).findByText("Something went wrong.")).toBeInTheDocument();
+    expect(field).toBeValid();
   });
 
   it("takes a recovery code instead, and can switch back", async () => {

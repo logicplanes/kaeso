@@ -1,16 +1,9 @@
-import {
-  forwardRef,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ClipboardEvent,
-  type InputHTMLAttributes,
-  type KeyboardEvent,
-  type MouseEvent,
-} from "react";
+import { forwardRef, useLayoutEffect, useMemo, useRef, useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import { cn } from "../../utils/cn.js";
+import { mergeRefs } from "../../utils/merge-refs.js";
 import { useField } from "../field/field.js";
+import { useFieldControl, type FieldWrapProps } from "../field/use-field-control.js";
+import { useDelayedLoading } from "../../hooks/use-delayed-loading.js";
 import { useUiText } from "../../i18n/context.js";
 
 export const KAESO_OTP_INPUT_VARIANTS = {
@@ -21,29 +14,49 @@ export const KAESO_OTP_INPUT_VARIANTS = {
 } as const;
 export const KAESO_OTP_INPUT_DEFAULT_VARIANTS = { size: "md" } as const;
 
-export interface OTPInputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "defaultValue" | "onChange" | "size" | "maxLength"> {
+export interface OTPInputProps
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "defaultValue" | "onChange" | "size" | "maxLength">, FieldWrapProps {
   length?: number | undefined;
   value?: string | undefined;
   defaultValue?: string | undefined;
   onValueChange?: ((value: string) => void) | undefined;
   onComplete?: ((value: string) => void) | undefined;
   invalid?: boolean | undefined;
-  /** @deprecated The next minor release removes it; leave it out, the cells are as tall as an `xl` input. */
+  loading?: boolean | undefined;
+  /** @deprecated The next minor release removes it; leave it out, the field is as tall as an `xl` input. */
   size?: keyof typeof KAESO_OTP_INPUT_VARIANTS.size | undefined;
   "data-force"?: string | undefined;
 }
 
-export const OTPInput = forwardRef<HTMLInputElement, OTPInputProps>(function OTPInput(
-  {
+/** The digits of a text, also those an input method for Chinese or Japanese writes in full width. */
+const digitsOf = (text: string) => text.normalize("NFKC").replace(/\D/g, "");
+
+/** The code in a text somebody copied: the digits that stand together, before all others in it. */
+function codeIn(text: string, length: number): string {
+  const plain = text.normalize("NFKC");
+  const find = (between: string) => new RegExp(`(?:^|\\D)(\\d(?:${between}\\d){${length - 1}})(?!\\d)`).exec(plain)?.[1];
+  return digitsOf(find("") ?? find("[\\s-]?") ?? plain);
+}
+
+export const OTPInput = forwardRef<HTMLInputElement, OTPInputProps>(function OTPInput(props, ref) {
+  const {
     length = 6,
     value,
     defaultValue = "",
     onValueChange,
     onComplete,
     invalid,
+    loading = false,
     size = "md",
-    disabled: off,
-    className,
+    label,
+    description: _description,
+    error,
+    optional: _optional,
+    required,
+    layout: _layout,
+    disabled: _disabled,
+    readOnly,
+    className: _className,
     id,
     "aria-label": ariaLabel,
     "data-force": force,
@@ -52,131 +65,168 @@ export const OTPInput = forwardRef<HTMLInputElement, OTPInputProps>(function OTP
     onKeyDown,
     onPaste,
     onClick,
-    ...props
-  },
-  ref,
-) {
+    onSelect,
+    ...rest
+  } = props;
   const field = useField();
-  const disabled = off ?? field?.disabled;
+  const fc = useFieldControl(props);
+  const { disabled } = fc;
   const t = useUiText();
+  // The button beside it has the spinner: the code itself shows that it is being looked at.
+  const checking = useDelayedLoading(loading);
+  const wrong = !!(invalid || error || field?.invalid);
+  const still = !!(disabled || readOnly || loading);
   const [inner, setInner] = useState(defaultValue);
   const [focused, setFocused] = useState(false);
   const current = (value ?? inner).slice(0, length);
-  const [sel, setSel] = useState(current.length);
-  const auto = useId();
-  const input = useRef<HTMLInputElement | null>(null);
-  const cells = useRef<(HTMLDivElement | null)[]>([]);
-  const pending = useRef<number | null>(null);
-  const set = (v: string) => {
-    const clean = v.replace(/\D/g, "").slice(0, length);
-    if (value === undefined) setInner(clean);
-    onValueChange?.(clean);
-    if (clean.length === length) onComplete?.(clean);
-    return clean;
+  const [[from, to], setMarked] = useState([current.length, current.length]);
+  const input = useRef<HTMLInputElement>(null);
+  const refs = useMemo(() => mergeRefs(input, ref), [ref]);
+  const places = useRef<(HTMLElement | null)[]>([]);
+  const [edit, setEdit] = useState<{ at: number; before: boolean } | null>(null);
+  const refused = wrong && !still;
+  const seen = useRef({ current, edit, refused });
+
+  /** Takes the digits and goes to the one at `at`, or stands before it where one was taken out: what comes next is put in there. */
+  const set = (digits: string, at: number, { before = false, again = false } = {}) => {
+    const code = digits.slice(0, length);
+    setEdit({ at, before });
+    if (code !== current) {
+      if (value === undefined) setInner(code);
+      onValueChange?.(code);
+    } else if (!again) return;
+    if (code.length === length) onComplete?.(code);
   };
-  const select = (i: number, text = current) => {
-    const at = Math.max(0, Math.min(i, text.length, length - 1));
-    input.current?.setSelectionRange(at, at < text.length ? at + 1 : at);
-    setSel(at);
+  const mark = (start: number, end: number) => {
+    input.current?.setSelectionRange(start, end);
+    setMarked([start, end]);
+  };
+  /** Goes to a digit, which the next one typed replaces; after the last digit there is only the cursor. */
+  const goTo = (i: number) => {
+    const at = Math.max(0, Math.min(i, current.length));
+    mark(at, Math.min(at + 1, current.length));
   };
   useLayoutEffect(() => {
-    if (pending.current === null) return;
-    const at = pending.current;
-    pending.current = null;
-    if (document.activeElement === input.current) select(at);
+    const el = input.current;
+    const was = seen.current;
+    seen.current = { current, edit, refused };
+    if (!el || document.activeElement !== el) return;
+    // A refused code that stays is typed over as a whole, without taking out its digits first.
+    if (refused && !was.refused) mark(0, current.length);
+    else if (edit && edit !== was.edit) {
+      if (edit.before) mark(edit.at, edit.at);
+      else goTo(edit.at);
+    } else if (current !== was.current) mark(el.selectionStart ?? 0, el.selectionEnd ?? 0);
   });
-  const isFocused = focused || !!force?.includes("focus");
-  const caret = isFocused ? Math.min(sel, length - 1) : -1;
-  const edit = (start: number, end: number, text: string) => {
-    const digits = text.replace(/\D/g, "");
-    const next = digits.length >= length ? set(digits) : set(current.slice(0, start) + digits + current.slice(end));
-    pending.current = Math.min(digits.length >= length ? next.length : start + digits.length, next.length);
-  };
-  return (
-    <div className={cn("relative flex w-full max-w-auth gap-8", className)} data-invalid={invalid || field?.invalid || undefined}>
-      {Array.from({ length }, (_, i) => {
-        const char = current[i] ?? "";
-        const isActive = i === caret;
-        return (
-          <div
-            key={i}
-            ref={(el) => {
-              cells.current[i] = el;
-            }}
-            aria-hidden
-            className={cn(
-              "flex min-w-0 flex-1 items-center justify-center rounded-cell-lg font-semibold tabular text-fg material-field transition-control",
-              KAESO_OTP_INPUT_VARIANTS.size[size].classes,
-              i === 2 && length === 6 && "mr-8",
-            )}
-            {...(invalid || field?.invalid ? { "data-invalid": "" } : {})}
-            {...(disabled ? { "data-disabled": "" } : {})}
-            {...(isActive ? { "data-focused": "" } : {})}
-          >
-            {char || (isActive ? <span className="h-20 w-1 animate-caret bg-fg forced-line" /> : null)}
-          </div>
-        );
-      })}
+
+  const active = (focused || !!force?.includes("focus")) && !disabled && !loading;
+  const cursor = !readOnly && <span className="h-20 w-1 animate-caret bg-fg forced-line" />;
+  const box = (
+    <div
+      dir="ltr"
+      className={cn(
+        "relative flex w-full max-w-auth items-center justify-center gap-4 rounded-pill px-40 font-semibold tabular material-field transition-control",
+        KAESO_OTP_INPUT_VARIANTS.size[size].classes,
+        fc.className,
+      )}
+      {...(wrong ? { "data-invalid": "" } : {})}
+      {...(disabled ? { "data-disabled": "" } : {})}
+      {...(readOnly ? { "data-readonly": "" } : {})}
+      {...(force ? { "data-force": force } : {})}
+    >
+      {Array.from({ length }, (_, i) => (
+        <span
+          key={i}
+          ref={(el) => {
+            places.current[i] = el;
+          }}
+          aria-hidden
+          className={cn(
+            "relative flex h-32 w-36 min-w-0 items-center justify-center rounded-item data-selected:bg-fill-2",
+            length > 4 && i * 2 + 2 === length && "mr-8",
+            checking && "animate-pulse-quiet reduced:text-fg-secondary",
+          )}
+          {...(active && i >= from && i < to ? { "data-selected": "" } : {})}
+        >
+          {current[i] ?? ((active && i === from && cursor) || <span className="font-regular text-fg-tertiary">–</span>)}
+          {active && from === to && i < current.length && (from === i || (from === length && i === length - 1)) && (
+            <span className={cn("absolute inset-y-0 flex items-center", from === i ? "start-0" : "end-0")}>{cursor}</span>
+          )}
+        </span>
+      ))}
       <input
-        ref={(el) => {
-          input.current = el;
-          if (typeof ref === "function") ref(el);
-          else if (ref) ref.current = el;
-        }}
-        id={field?.controlId ?? id ?? `k-otp-${auto}`}
+        {...(id ? { id } : {})}
+        {...fc.controlProps}
         type="text"
         inputMode="numeric"
         autoComplete="one-time-code"
         pattern="\d*"
+        {...rest}
+        ref={refs}
         value={current}
         disabled={disabled}
-        aria-label={ariaLabel ?? (field ? undefined : t("otpInput.label", "Verification code"))}
-        {...(field?.controlProps["aria-describedby"] ? { "aria-describedby": field.controlProps["aria-describedby"] } : {})}
-        {...(invalid || field?.invalid ? { "aria-invalid": true } : {})}
+        readOnly={readOnly}
+        required={required}
+        aria-label={ariaLabel ?? (field || label ? undefined : t("otpInput.label", "Verification code"))}
+        {...(wrong ? { "aria-invalid": true } : {})}
+        {...(loading ? { "aria-busy": true } : {})}
         onChange={(e) => {
-          const typed = e.target.value;
-          const at = e.target.selectionStart ?? typed.length;
-          const next = set(typed);
-          pending.current = Math.min(typed.slice(0, at).replace(/\D/g, "").length, next.length);
+          const { value: typed, selectionStart } = e.target;
+          const { data } = e.nativeEvent as InputEvent;
+          if (loading || (data && !digitsOf(data))) return set(current, from);
+          const digits = digitsOf(typed);
+          set(digits, digitsOf(typed.slice(0, selectionStart ?? typed.length)).length, { before: digits.length < current.length });
         }}
-        onPaste={(e: ClipboardEvent<HTMLInputElement>) => {
+        onInput={(e) => {
+          // A digit typed over the same one changes nothing, and yet it was typed.
+          if (e.currentTarget.value === current) goTo(e.currentTarget.selectionStart ?? length);
+        }}
+        onPaste={(e) => {
           e.preventDefault();
-          const el = e.currentTarget;
-          edit(el.selectionStart ?? current.length, el.selectionEnd ?? current.length, e.clipboardData.getData("text"));
+          const digits = codeIn(e.clipboardData.getData("text"), length);
+          const { selectionStart, selectionEnd } = e.currentTarget;
+          const start = selectionStart ?? current.length;
+          if (digits && !still) {
+            if (digits.length >= length) set(digits, length, { again: true });
+            else set(current.slice(0, start) + digits + current.slice(selectionEnd ?? start), start + digits.length);
+          }
           onPaste?.(e);
         }}
         onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-          const start = e.currentTarget.selectionStart ?? current.length;
-          const moves: Record<string, number> = { ArrowLeft: start - 1, ArrowRight: start + 1, Home: 0, End: current.length };
-          const to = moves[e.key];
-          if (to !== undefined && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          const several = to - from > 1;
+          const at = { ArrowLeft: several ? from : from - 1, ArrowRight: several ? to : from + 1, Home: 0, End: length }[e.key];
+          if (at !== undefined && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
             e.preventDefault();
-            select(to);
+            goTo(at);
           }
           onKeyDown?.(e);
         }}
-        onClick={(e: MouseEvent<HTMLInputElement>) => {
-          const hit = cells.current.findIndex((c) => {
-            const r = c?.getBoundingClientRect();
-            return !!r && r.width > 0 && e.clientX >= r.left - 4 && e.clientX <= r.right + 4;
+        onClick={(e) => {
+          const hit = places.current.findIndex((el) => {
+            const r = el?.getBoundingClientRect();
+            return !!r && r.width > 0 && e.clientX <= r.right + 2;
           });
-          select(hit < 0 ? current.length : hit);
+          if (readOnly || e.detail > 1) mark(0, current.length);
+          else goTo(hit < 0 ? length : hit);
           onClick?.(e);
         }}
-        onSelect={(e) => setSel((e.target as HTMLInputElement).selectionStart ?? 0)}
+        onSelect={(e) => {
+          setMarked([e.currentTarget.selectionStart ?? 0, e.currentTarget.selectionEnd ?? 0]);
+          onSelect?.(e);
+        }}
         onFocus={(e) => {
           setFocused(true);
           onFocus?.(e);
-          select(current.length);
+          mark(current.length === length ? 0 : current.length, current.length);
         }}
         onBlur={(e) => {
           setFocused(false);
           onBlur?.(e);
         }}
-        className="absolute inset-0 h-full w-full cursor-text bg-transparent text-transparent caret-transparent opacity-0 outline-none disabled:cursor-not-allowed"
-        {...props}
+        className="absolute inset-0 cursor-text rounded-pill opacity-0 disabled:cursor-not-allowed"
       />
     </div>
   );
+  return fc.wrap(box);
 });
 OTPInput.displayName = "OTPInput";

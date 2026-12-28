@@ -89,8 +89,8 @@ describe("signing in with an emailed link", () => {
     await user.click(await screen.findByRole("button", { name: "Sign in" }));
     const field = await screen.findByLabelText("Code from your authenticator app");
     await user.type(field, "000000");
-    expect((await (await notifications()).findAllByText("That code isn't valid or was already used.")).length).toBeGreaterThan(0);
-    await waitFor(() => expect(field).toHaveValue(""));
+    await waitFor(() => expect(field).toHaveAccessibleDescription("That code isn't valid or was already used."));
+    expect(field).toHaveValue("");
     on("POST", "auth/totp", () => {
       signedIn();
       return signedInReply();

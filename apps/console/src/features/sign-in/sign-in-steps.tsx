@@ -134,6 +134,7 @@ export function TotpStep({
   codesLocked = false,
   expiresAt,
   code,
+  error,
   onCodeChange,
   verifying,
   onVerify,
@@ -143,6 +144,7 @@ export function TotpStep({
   codesLocked?: boolean;
   expiresAt: string;
   code: string;
+  error: string | undefined;
   onCodeChange: (code: string) => void;
   verifying: boolean;
   onVerify: (value?: string) => void;
@@ -166,6 +168,7 @@ export function TotpStep({
             size="xl"
             value={code}
             onChange={(e) => onCodeChange(e.target.value)}
+            error={error}
             autoComplete="one-time-code"
             autoFocus
             spellCheck={false}
@@ -176,6 +179,8 @@ export function TotpStep({
             value={code}
             onValueChange={onCodeChange}
             onComplete={onVerify}
+            loading={verifying}
+            error={error}
             autoFocus
           />
         )}
