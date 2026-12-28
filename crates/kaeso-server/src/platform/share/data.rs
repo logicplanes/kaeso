@@ -25,11 +25,13 @@ pub struct SharedRow {
         for requests from the Playground. `null` for projects, keys and members, which\n\
         go by `name` or `number`."]
     pub key: Option<String>,
-    #[doc = "The project's, key's or member's name; `null` when the link hides it or the\n\
-        row is a day, model, route or client."]
+    #[doc = "The project's, key's or member's name, the model's in KPMR, or a route's provider's;\n\
+        `null` when the link hides it, for a member without a name, a model KPMR doesn't\n\
+        know, an organization's own provider, and a row that is a day or a client."]
     pub name: Option<String>,
     #[doc = "The place of a hidden project, key or member, 1 for the one with the most\n\
-        requests, shown as *Member 1* and the like; `null` when its name shows."]
+        requests, shown as *Member 1* and the like; `null` when its name shows. A preview\n\
+        has both, so it can show either."]
     pub number: Option<u32>,
     #[doc = "Requests, refusals included."]
     pub requests: u64,
@@ -71,7 +73,8 @@ pub struct SharedLimit {
     pub level: String,
     #[doc = "The member's or key's name; `null` for the project or when the link hides it."]
     pub name: Option<String>,
-    #[doc = "The place of a hidden member or key, as in a breakdown."]
+    #[doc = "The place of a hidden member or key, as in a breakdown; a preview has it beside\n\
+        the name."]
     pub number: Option<u32>,
     #[doc = "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n\
         `request_budget`; for `period` `session` also `tool_call_budget` and `duration`."]
@@ -128,6 +131,9 @@ pub struct SharedData {
     // Kept with a snapshot, so it reads as it was made even after the org changes currency.
     #[serde(default = "usd")]
     pub currency: String,
+    // When a snapshot was taken; absent in one from before it was kept, taken as its link was made.
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    pub as_of: Option<time::OffsetDateTime>,
 }
 
 fn all_tokens() -> String {
@@ -153,7 +159,104 @@ impl SharedData {
                 fill(&mut b.rows);
             }
         }
+        self.without_addresses()
+    }
+
+    // One from before names that are addresses were left out may hold some: they show by place.
+    fn without_addresses(mut self) -> SharedData {
+        for b in self.breakdowns.iter_mut().filter(|b| b.by == "member") {
+            for (i, r) in b.rows.iter_mut().enumerate() {
+                if r.name.as_deref().is_some_and(|n| n.contains('@')) {
+                    r.name = None;
+                    r.number = u32::try_from(i + 1).ok();
+                }
+            }
+        }
+        let mut hidden: Vec<String> = Vec::new();
+        for l in self.limits.iter_mut().filter(|l| l.level == "member") {
+            let Some(name) = l.name.take_if(|n| n.contains('@')) else {
+                continue;
+            };
+            let place = hidden.iter().position(|n| *n == name).unwrap_or_else(|| {
+                hidden.push(name);
+                hidden.len() - 1
+            });
+            l.number = l.number.or_else(|| u32::try_from(place + 1).ok());
+        }
         self
+    }
+
+    /// Whether it holds the name of a member, and of a key.
+    pub fn holds_names(&self) -> (bool, bool) {
+        let holds = |by: &str| {
+            self.breakdowns
+                .iter()
+                .any(|b| b.by == by && b.rows.iter().any(|r| r.name.is_some()))
+                || self
+                    .limits
+                    .iter()
+                    .any(|l| l.level == by && l.name.is_some())
+        };
+        (holds("member"), holds("key"))
+    }
+
+    pub fn taken_at(&self, link: &SharedLink) -> time::OffsetDateTime {
+        self.as_of.unwrap_or(link.created_at)
+    }
+
+    /// The rows of a breakdown and whether `names` allows theirs.
+    fn named(&mut self, names: Names) -> impl Iterator<Item = (&mut SharedBreakdown, bool)> {
+        self.breakdowns.iter_mut().filter_map(move |b| {
+            let show = match b.by.as_str() {
+                "project" => names.projects,
+                "key" => names.keys,
+                "member" => names.members,
+                _ => return None,
+            };
+            Some((b, show))
+        })
+    }
+
+    /// What someone who sees only these names and costs may see of it; every place stays.
+    pub fn within(mut self, names: Names, costs: bool) -> SharedData {
+        for (b, show) in self.named(names) {
+            for (i, r) in b.rows.iter_mut().enumerate() {
+                if r.key.as_deref() == Some("playground") {
+                    continue;
+                }
+                // A snapshot kept with names only has its rows in the order they are numbered by.
+                r.number = r.number.or_else(|| u32::try_from(i + 1).ok());
+                if !show {
+                    r.name = None;
+                }
+            }
+        }
+        for l in &mut self.limits {
+            let show = if l.level == "key" {
+                names.keys
+            } else {
+                names.members
+            };
+            if !show {
+                l.name = None;
+            }
+        }
+        if costs { self } else { self.without_costs() }
+    }
+
+    /// What the link shows of everything its maker sees: a name or its place, never both.
+    pub fn shown(self, names: Names, costs: bool) -> SharedData {
+        let mut data = self.within(names, costs);
+        for (b, _) in data.named(names) {
+            for r in b.rows.iter_mut().filter(|r| r.name.is_some()) {
+                r.number = None;
+                r.key = None;
+            }
+        }
+        for l in data.limits.iter_mut().filter(|l| l.name.is_some()) {
+            l.number = None;
+        }
+        data
     }
 
     pub fn without_costs(mut self) -> SharedData {
@@ -186,8 +289,8 @@ impl Seen {
         self.project.is_some_and(|p| p.contains(right))
     }
 
-    /// Whether the link's numbers are within what the person sees, and whether its costs are.
-    pub fn allows(&self, link: &SharedLink) -> Option<bool> {
+    /// Whether the link's numbers are within what `person`, whose rights these are, sees, and whether its costs are.
+    pub fn allows(&self, link: &SharedLink, person: Uuid) -> Option<bool> {
         if !self.org.contains(OrgRight::UsageShare) {
             return None;
         }
@@ -203,7 +306,7 @@ impl Seen {
                 .project(ProjectRight::LimitsView)
                 .then(|| self.project(ProjectRight::CostsView)),
             "member" => {
-                let own = link.member_id == Some(link.created_by);
+                let own = link.member_id == Some(person);
                 (own || self.org.contains(OrgRight::UsageOrgView))
                     .then(|| self.org.contains(OrgRight::CostsOrgView))
             }
@@ -211,18 +314,26 @@ impl Seen {
         }
     }
 
-    /// Which names the person sees, so a link shows no name its maker couldn't.
-    pub fn names(&self, link: &SharedLink) -> Names {
-        let in_project = link.project_id.is_some();
+    /// Which names the person sees.
+    pub fn can_name(&self, link: &SharedLink) -> Names {
         Names {
-            members: !link.hide_members
-                && if in_project {
-                    self.project(ProjectRight::ProjectMembersView)
-                } else {
-                    self.org.contains(OrgRight::MembersView)
-                },
-            keys: !link.hide_keys && self.project(ProjectRight::KeysAllView),
-            projects: !link.hide_projects,
+            members: if link.project_id.is_some() {
+                self.project(ProjectRight::ProjectMembersView)
+            } else {
+                self.org.contains(OrgRight::MembersView)
+            },
+            keys: self.project(ProjectRight::KeysAllView),
+            projects: true,
+        }
+    }
+
+    /// Of those, the ones the link shows, so it has no name its maker couldn't see.
+    pub fn names(&self, link: &SharedLink) -> Names {
+        let can = self.can_name(link);
+        Names {
+            members: can.members && !link.hide_members,
+            keys: can.keys && !link.hide_keys,
+            projects: can.projects && !link.hide_projects,
         }
     }
 }
@@ -245,7 +356,7 @@ pub(crate) fn period(link: &SharedLink, today: Date) -> (Date, Date) {
 fn shared(r: &UsageRow, costs: bool) -> SharedRow {
     SharedRow {
         key: Some(r.key.clone()),
-        name: None,
+        name: r.name.clone(),
         number: None,
         requests: r.requests,
         errors: r.errors,
@@ -268,8 +379,9 @@ fn by_requests(rows: &mut [SharedRow]) {
     rows.sort_by(|a, b| b.requests.cmp(&a.requests).then_with(|| a.key.cmp(&b.key)));
 }
 
-// Projects, keys and members go by their name, or by their place when the link hides names.
-fn name_rows(rows: &mut [SharedRow], names: &HashMap<String, String>, show: bool) {
+// Projects, keys and members have their name where the maker sees it, and their place either way:
+// what a link hides is taken out of a copy, so hiding a name never changes who is *Member 1*.
+fn name_rows(rows: &mut [SharedRow], names: &HashMap<String, String>, seen: bool) {
     by_requests(rows);
     for (i, row) in rows.iter_mut().enumerate() {
         let key = row.key.take().unwrap_or_default();
@@ -277,14 +389,11 @@ fn name_rows(rows: &mut [SharedRow], names: &HashMap<String, String>, show: bool
             row.key = Some(key);
             continue;
         }
-        if show && let Some(name) = names.get(&key) {
-            row.name = Some(name.clone());
-        } else {
-            row.number = u32::try_from(i + 1).ok();
-            // A source's requests stay apart from a key's, without saying which source.
-            if key.starts_with("source:") {
-                row.key = Some("source".to_owned());
-            }
+        row.name = seen.then(|| names.get(&key).cloned()).flatten();
+        row.number = u32::try_from(i + 1).ok();
+        // A source's requests stay apart from a key's, without saying which source.
+        if key.starts_with("source:") {
+            row.key = Some("source".to_owned());
         }
     }
 }
@@ -426,24 +535,38 @@ async fn clients(
     Some(rows)
 }
 
-/// The numbers of a link for its period, with costs only when `costs`.
-pub(crate) async fn compute(
+/// The numbers that lead a link's page and fill its picture: its days and those before, or its limits.
+pub(crate) async fn headline(
+    state: &AppState,
+    link: &SharedLink,
+    names: Names,
+    costs: bool,
+    window: (Date, Date),
+) -> ApiResult<SharedData> {
+    let money = Money::of_org(state, link.org_id).await?;
+    lead(state, link, names, costs, window, &money).await
+}
+
+fn filter_of(link: &SharedLink) -> usage_store::Filter {
+    usage_store::Filter {
+        member: link.member_id.map(usage_store::Member::User),
+        ..usage_store::Filter::default()
+    }
+}
+
+async fn lead(
     state: &AppState,
     link: &SharedLink,
     names: Names,
     costs: bool,
     (from, to): (Date, Date),
+    money: &Money,
 ) -> ApiResult<SharedData> {
-    let org = link.org_id;
-    let project = link.project_id;
-    let filter = usage_store::Filter {
-        member: link.member_id.map(usage_store::Member::User),
-        ..usage_store::Filter::default()
-    };
-    let money = Money::of_org(state, org).await?;
+    let filter = filter_of(link);
     let mut data = SharedData {
         costs,
         currency: money.code.clone(),
+        as_of: Some(state.clock.now()),
         ..SharedData::default()
     };
     if link.kind == "budget" {
@@ -456,11 +579,11 @@ pub(crate) async fn compute(
         from - time::Duration::days(1),
     );
     let of = || UsageOf {
-        org,
-        project,
+        org: link.org_id,
+        project: link.project_id,
         costs,
     };
-    let day_rows = |window| rows(state, of(), window, GroupBy::Day, &filter, &money);
+    let day_rows = |window| rows(state, of(), window, GroupBy::Day, &filter, money);
     data.days = day_rows((from, to))
         .await?
         .iter()
@@ -471,6 +594,31 @@ pub(crate) async fn compute(
         .iter()
         .map(|r| shared(r, costs))
         .collect();
+    Ok(data)
+}
+
+/// The numbers of a link for its period, with costs only when `costs`; what `names` allows has both its
+/// name and its place, for `SharedData::shown` to choose from.
+pub(crate) async fn compute(
+    state: &AppState,
+    link: &SharedLink,
+    names: Names,
+    costs: bool,
+    (from, to): (Date, Date),
+) -> ApiResult<SharedData> {
+    let org = link.org_id;
+    let project = link.project_id;
+    let filter = filter_of(link);
+    let money = Money::of_org(state, org).await?;
+    let mut data = lead(state, link, names, costs, (from, to), &money).await?;
+    if link.kind == "budget" {
+        return Ok(data);
+    }
+    let of = || UsageOf {
+        org,
+        project,
+        costs,
+    };
     let dims: &[(&str, GroupBy)] = match (link.kind.as_str(), project) {
         ("project_card", _) => &[("model", GroupBy::Model)],
         ("member", _) => &[("model", GroupBy::Model), ("project", GroupBy::Project)],
@@ -497,6 +645,16 @@ pub(crate) async fn compute(
             "key" => name_rows(&mut out, &book.keys, names.keys),
             "member" => name_rows(&mut out, &book.members, names.members),
             _ => by_requests(&mut out),
+        }
+        if *by == "route" {
+            for r in &mut out {
+                r.name = r
+                    .key
+                    .as_deref()
+                    .and_then(|k| k.rsplit(':').next())
+                    .and_then(|id| kaeso_core::provider::lookup(id).ok())
+                    .map(|p| p.name.to_owned());
+            }
         }
         data.breakdowns.push(SharedBreakdown {
             by: (*by).to_owned(),
@@ -561,22 +719,19 @@ async fn limits(state: &AppState, link: &SharedLink, names: Names) -> ApiResult<
                     u32::try_from(places.iter().filter(|((k, _), _)| *k == "member").count() + 1)
                         .unwrap_or(0);
                 let place = *places.entry(("member", id)).or_insert(next);
-                if names.members {
-                    (member_names.get(&id).cloned(), None)
-                } else {
-                    (None, Some(place))
-                }
+                let name = names
+                    .members
+                    .then(|| member_names.get(&id).cloned())
+                    .flatten();
+                (name, Some(place))
             }
             Subject::Key(id) => {
                 let next =
                     u32::try_from(places.iter().filter(|((k, _), _)| *k == "key").count() + 1)
                         .unwrap_or(0);
                 let place = *places.entry(("key", id)).or_insert(next);
-                if names.keys {
-                    (key_names.get(&id).cloned(), None)
-                } else {
-                    (None, Some(place))
-                }
+                let name = names.keys.then(|| key_names.get(&id).cloned()).flatten();
+                (name, Some(place))
             }
         };
         out.push(SharedLimit {

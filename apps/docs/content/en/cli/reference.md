@@ -351,9 +351,9 @@ The organization's webhooks. `list`, `show` and `deliveries` work with a sign-in
 
 #### `kaeso shared-link`
 
-Verbs: `list`, `create`, `delete`
+Verbs: `list`, `create`, `update`, `delete`
 
-Links that share usage with people outside the organization. `create` takes `--kind` and prints the link once.
+Links that share usage with people outside the organization. `create` takes `--kind` and prints the link once; to copy its address again, open **Shared links** in the console. `update` takes `--title`, `--audience` and `--show-costs`, or any other field with `--body`, and keeps the address.
 
 #### `kaeso security`
 

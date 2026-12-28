@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, kind, member_id, title, created_by, created_at, expires_at, revoked_at, live, period_days, from_day, to_day, snapshot, metric, show_costs, hide_members, hide_keys, hide_projects, audience, views, last_opened_at FROM shared_links WHERE org_id = $1 AND ($2::uuid IS NULL OR created_by = $2) AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > $3) ORDER BY created_at DESC, id DESC",
+  "query": "SELECT id, org_id, project_id, kind, member_id, title, created_by, created_at, expires_at, revoked_at, live, period_days, from_day, to_day, snapshot, metric, show_costs, hide_members, hide_keys, hide_projects, hide_organization, audience, views, last_opened_at, kept, token_key_id FROM shared_links WHERE org_id = $1 AND ($2::uuid IS NULL OR created_by = $2) AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > $3) ORDER BY created_at DESC, id DESC",
   "describe": {
     "columns": [
       {
@@ -225,6 +225,17 @@
       },
       {
         "ordinal": 20,
+        "name": "hide_organization",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "shared_links",
+            "name": "hide_organization"
+          }
+        }
+      },
+      {
+        "ordinal": 21,
         "name": "audience",
         "type_info": "Text",
         "origin": {
@@ -235,7 +246,7 @@
         }
       },
       {
-        "ordinal": 21,
+        "ordinal": 22,
         "name": "views",
         "type_info": "Int8",
         "origin": {
@@ -246,13 +257,35 @@
         }
       },
       {
-        "ordinal": 22,
+        "ordinal": 23,
         "name": "last_opened_at",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
             "table": "shared_links",
             "name": "last_opened_at"
+          }
+        }
+      },
+      {
+        "ordinal": 24,
+        "name": "kept",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "shared_links",
+            "name": "kept"
+          }
+        }
+      },
+      {
+        "ordinal": 25,
+        "name": "token_key_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "shared_links",
+            "name": "token_key_id"
           }
         }
       }
@@ -287,8 +320,11 @@
       false,
       false,
       false,
+      false,
+      true,
+      true,
       true
     ]
   },
-  "hash": "9283f9bb8721ddf4515113827b2035c0e08a0a0d366defb66d1dabd3f2de50e4"
+  "hash": "9aed5b305ce517ac6ccc32957d1b788c5ecb16ff261e230108e525ee7f8387c4"
 }

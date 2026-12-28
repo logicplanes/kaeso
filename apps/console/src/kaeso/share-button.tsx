@@ -30,8 +30,8 @@ export interface ShareTarget {
 export const EXPIRIES = [1, 7, 30, 90] as const;
 export const NEVER = "never" as const;
 
-export function expiryLabel(d: number | typeof NEVER): string {
-  return d === NEVER ? t("kaeso.share.never", "Never") : t("kaeso.share.afterDays", "After {count, plural, one {# day} other {# days}}", { count: d });
+export function expiryLabel(d: number): string {
+  return t("kaeso.share.afterDays", "After {count, plural, one {# day} other {# days}}", { count: d });
 }
 
 /** Opens the dialog that shares what the page shows as a read-only link; `quiet` leaves only its icon, without a ring, for a page's header. */

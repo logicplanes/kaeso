@@ -338,6 +338,7 @@ fn share_routes(s: &Secure) -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(s.route(access::Access::Public, utoipa_axum::routes!(share::open)))
         .routes(s.route(access::Access::Public, utoipa_axum::routes!(share::preview)))
+        .routes(s.route(access::Access::Public, utoipa_axum::routes!(share::picture)))
 }
 
 pub fn openapi() -> OpenApiDoc {

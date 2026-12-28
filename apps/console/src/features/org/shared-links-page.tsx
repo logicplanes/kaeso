@@ -1,22 +1,26 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Badge, Button, DialogScope, Empty, List, Section, Text } from "@logicplanes/kaeso-ui";
-import { formatDate } from "@logicplanes/kaeso-ui/format";
-import { api } from "~/api/client";
+import { DialogScope, Empty, Input, List, Text, type ListGroup, type ListItemData } from "@logicplanes/kaeso-ui";
 import type { SharedLinkView } from "~/api/generated/types";
+import { securityQuery } from "~/api/queries/orgs";
 import { orgProjectsQuery } from "~/api/queries/projects";
-import { sharedLinksKey, sharedLinksQuery } from "~/api/queries/shared-links";
-import { useApiMutation } from "~/auth/mutation";
-import { useOrgRights, useSession } from "~/auth/session";
+import { sharedLinksQuery } from "~/api/queries/shared-links";
+import { useOrgRights } from "~/auth/session";
 import { fullDayLabel } from "~/format/period";
 import { t } from "~/i18n";
-import { LastUsed } from "~/kaeso/last-used";
-import { toast } from "~/shell/toast";
+import { audienceLabel, endLabel, openedLabel, useLinkActions } from "~/kaeso/share-links";
+import { Late } from "~/shell/late";
+import { lazyReady } from "~/shell/lazy-ready";
+import { PageFilters, PageSection } from "~/shell/settings-page";
+import { usePhone } from "~/shell/use-phone";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
 import { useOrgPartyName } from "./party";
-import { tRich } from "~/i18n/rich";
-import { Named } from "~/kaeso/named";
+
+const ChangeLink = lazyReady(() => import("~/kaeso/share-dialog").then((m) => m.ChangeLinkDialog));
+
+// With fewer links than this one sees them all at once, and a search would only stand in the way.
+const SEARCHED = 8;
 
 export function kindLabel(kind: string): string {
   switch (kind) {
@@ -31,102 +35,116 @@ export function kindLabel(kind: string): string {
   }
 }
 
-// Budgets and summaries show the present; usage links show a window of days, live or frozen.
+// Budgets show the present; the other links a window of days, live or as it was.
 function periodLabel(l: SharedLinkView): string | null {
-  if (l.kind !== "analytics" && l.kind !== "member") return null;
+  if (l.kind === "budget") return null;
   if (l.live) return l.days ? t("org.shared.lastDays", "{count, plural, one {Last day} other {Last # days}}", { count: l.days }) : null;
   return l.from && l.to ? t("org.shared.snapshot", "{from} to {to}", { from: fullDayLabel(l.from), to: fullDayLabel(l.to) }) : null;
 }
 
+const has = (text: string, q: string) => text.toLocaleLowerCase().includes(q.trim().toLocaleLowerCase());
+
 export function SharedLinksPage({ org }: { org: string }) {
   const rights = useOrgRights(org);
-  const session = useSession();
   const links = useQuery({ ...sharedLinksQuery(org), enabled: rights.has("usage.share") });
+  const policy = useQuery({ ...securityQuery(org), enabled: rights.has("usage.share") }).data?.shared_links;
   const projects = useQuery(orgProjectsQuery(org));
   const party = useOrgPartyName(org);
-  const [revoking, setRevoking] = useState<SharedLinkView | null>(null);
+  const [q, setQ] = useState("");
+  const [changing, setChanging] = useState<SharedLinkView>();
+  const actions = useLinkActions(org, setChanging);
+  const phone = usePhone();
   const manages = rights.has("usage.share.manage");
-  const items = (links.data ?? []).map((l) => {
-    const project = l.project ? (projects.data?.find((p) => p.id === l.project)?.name ?? l.project) : undefined;
-    const mine = l.created_by === session.user.id;
-    return {
-      id: l.id,
-      textValue: l.title,
-      title: (
-        <span className="flex min-w-0 items-center gap-8">
-          <span className="truncate">{l.title}</span>
-          <Badge tone={l.audience === "anyone" ? "warning" : "neutral"}>
-            {l.audience === "anyone" ? t("org.shared.anyone", "Anyone with the link") : t("org.shared.members", "Members")}
-          </Badge>
-        </span>
-      ),
-      subtitle: [kindLabel(l.kind), periodLabel(l), project ?? t("org.shared.wholeOrg", "Whole organization"), party({ kind: "user", id: l.created_by })]
-        .filter(Boolean)
-        .join("\u00a0· "),
-      meta: (
-        <Text variant="small" tone="secondary">
-          {t("org.shared.views", "{count, plural, one {# view} other {# views}}", { count: l.views })}
-          {"\u00a0· "}
-          {l.expires_at ? t("org.shared.expires", "Expires {date}", { date: formatDate(l.expires_at) }) : t("org.shared.neverExpires", "Never expires")}
-        </Text>
-      ),
-      date: <LastUsed at={l.last_opened_at ?? null} />,
-      actions:
-        manages || mine ? (
-          <Button size="xs" variant="ghost" onClick={() => setRevoking(l)}>
-            {t("org.shared.revoke", "Revoke")}
-          </Button>
-        ) : undefined,
-    };
+  const all = links.data ?? [];
+  const facts = (l: SharedLinkView) =>
+    [
+      kindLabel(l.kind),
+      l.project ? (projects.data?.find((p) => p.id === l.project)?.name ?? "…") : null,
+      periodLabel(l),
+      manages ? party({ kind: "user", id: l.created_by }) : null,
+    ].filter((f): f is string => !!f);
+  const rows = q.trim() ? all.filter((l) => has([l.title, ...facts(l)].join(" "), q)) : all;
+  const item = (l: SharedLinkView): ListItemData => ({
+    id: l.id,
+    textValue: l.title,
+    title: l.title,
+    ...(phone
+      ? {
+          subtitle: (
+            <span className="flex min-w-0 flex-col">
+              <span className="truncate">{facts(l).join("\u00a0· ")}</span>
+              <span className="text-wrap">{[endLabel(l), openedLabel(l)].join("\u00a0· ")}</span>
+            </span>
+          ),
+          actions: actions.of(l, true),
+        }
+      : {
+          subtitle: facts(l).join("\u00a0· "),
+          meta: (
+            <span className="flex items-center gap-12">
+              <span className="flex flex-col items-end">
+                <Text variant="small">{openedLabel(l)}</Text>
+                <Text variant="small" tone="secondary">
+                  {endLabel(l)}
+                </Text>
+              </span>
+              {actions.of(l, true)}
+            </span>
+          ),
+        }),
+  });
+  // Who a link reaches is what one looks for first, so what anyone can open stands together and on top.
+  const groups: ListGroup[] = ["anyone", "members"].flatMap((audience) => {
+    const own = rows.filter((l) => l.audience === audience);
+    return own.length ? [{ id: audience, title: audienceLabel({ audience }), count: own.length, items: own.map(item) }] : [];
   });
   return (
     <OrgPage org={org} title={t("org.shared.title", "Shared links")} hidden={t("org.shared.hidden", "You can't see shared links here")} right="usage.share">
-      <Section spacing="settings" {...(manages ? {} : { title: t("org.shared.yours", "Your links") })}>
+      {all.length > SEARCHED && (
+        <PageFilters>
+          <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
+            <Input
+              type="search"
+              size="sm"
+              aria-label={t("org.shared.search", "Search shared links")}
+              placeholder={t("org.shared.searchBy", "Title, project or person")}
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              onClear={() => setQ("")}
+            />
+          </div>
+        </PageFilters>
+      )}
+      <PageSection {...(all.length > SEARCHED ? { spacing: "none" } : {})} {...(manages ? {} : { title: t("org.shared.yours", "Your links") })}>
         <List
+          density="comfortable"
           aria-label={t("org.shared.title", "Shared links")}
-          items={items}
-          wrapSubtitle
+          {...(groups.length ? { groups } : { items: [] })}
+          onOpen={(row) => setChanging(all.find((l) => l.id === row.id))}
           loading={links.isPending}
           ghost={!links.isError && { meta: 1 }}
           empty={
             links.isError ? (
               <LoadFailed query={links} title={t("org.shared.loadFailed", "The shared links couldn't load")} size="md" />
+            ) : q.trim() ? (
+              <Empty title={t("org.shared.noMatch", "No links match “{q}”", { q: q.trim() })} />
             ) : (
               <Empty
                 title={t("org.shared.none", "No shared links")}
-                description={t("org.shared.noneHint", "Share Analytics, a member's stats or a project's budgets from their pages.")}
+                description={t("org.shared.noneHint", "Press Share on Analytics, an overview, a project's limits or a member to make one.")}
               />
             )
           }
         />
-      </Section>
-      <DialogScope open={!!revoking}>{revoking && <RevokeDialog org={org} link={revoking} onClose={() => setRevoking(null)} />}</DialogScope>
+      </PageSection>
+      {actions.dialogs}
+      <DialogScope open={!!changing}>
+        {changing && policy && (
+          <Late onFail={() => setChanging(undefined)}>
+            <ChangeLink org={org} link={changing} anyone={policy.allow === "anyone"} maxDays={policy.max_days ?? null} onClose={() => setChanging(undefined)} />
+          </Late>
+        )}
+      </DialogScope>
     </OrgPage>
-  );
-}
-
-function RevokeDialog({ org, link, onClose }: { org: string; link: SharedLinkView; onClose: () => void }) {
-  const revoke = useApiMutation({
-    mutationFn: async () => {
-      await api.DELETE("/platform/v1/orgs/{org}/shared-links/{link}", { params: { path: { org, link: link.id } } });
-    },
-    invalidates: [sharedLinksKey(org)],
-    onSuccess: () => toast(t("org.shared.revoked", "{title} no longer works", { title: link.title })),
-  });
-  return (
-    <AlertDialog
-      open
-      onOpenChange={(o) => !o && onClose()}
-      tone="danger"
-      title={t("org.shared.revokeTitle", "Revoke link?")}
-      description={tRich(
-        "org.shared.revokeHint",
-        "{title} stops opening at once; {count, plural, =0 {nobody has opened it yet} one {it was opened once} other {it was opened # times}}.",
-        { title: <Named>{link.title}</Named>, count: link.views },
-      )}
-      confirmLabel={t("org.shared.revokeLink", "Revoke link")}
-      loading={revoke.isPending}
-      onConfirm={() => revoke.mutateAsync()}
-    />
   );
 }

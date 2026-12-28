@@ -121,3 +121,70 @@
     --k-skeleton-delay: 350ms;
   }
 }
+
+/* The page of a shared link (features/share/shared-body.tsx) is a document, not a screen of the console: one column on the
+   panel's ground that scrolls with the window and prints on a sheet or two. */
+.shared-page {
+  @apply mx-auto flex flex-col gap-48 bg-panel px-24 py-40 text-fg max-sm:gap-40 max-sm:px-16 max-sm:py-20;
+  max-width: 960px;
+}
+.shared-chart {
+  min-height: 348px;
+}
+/* A heading with a button beside it is as high as one without, so the lists beside each other begin on one line. */
+.shared-lists > section > :first-child {
+  min-height: 32px;
+}
+/* The same page, small, in the window that shares it: laid out as wide as it would stand elsewhere, then drawn at the plate's width. */
+.shared-miniature {
+  @apply relative h-full min-h-320 overflow-hidden rounded-group bg-panel shadow-ring;
+  --page: 760px;
+  container-type: inline-size;
+  @variant foot {
+    @apply h-240 min-h-0;
+    --page: 460px;
+  }
+  & > [inert] {
+    @apply absolute top-0 left-0;
+    width: var(--page);
+    transform: scale(tan(atan2(100cqw, var(--page))));
+    transform-origin: 0 0;
+  }
+  /* In a dialog a ranking's plates reach beside the words; here they stand as on the page. */
+  & ol {
+    margin-inline: 0;
+  }
+  /* The ring lies over the page, whose ground reaches the edge. */
+  &::after {
+    @apply pointer-events-none absolute inset-0 rounded-group shadow-ring content-[""];
+  }
+}
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  :root:has(.shared-page) {
+    background: none;
+  }
+  .shared-page {
+    @apply gap-32 p-0;
+    width: 912px;
+    max-width: none;
+    margin: 0;
+    zoom: 0.74;
+    print-color-adjust: exact;
+    & .shared-screen,
+    & [role="tab"][aria-selected="false"],
+    & .shared-chart button:not([role="tab"]) {
+      display: none;
+    }
+    & .shared-lists {
+      gap: 20px;
+    }
+    & section section,
+    & header,
+    & .shared-chart {
+      break-inside: avoid;
+    }
+  }
+}

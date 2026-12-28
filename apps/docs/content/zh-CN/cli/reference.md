@@ -351,9 +351,9 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 
 #### `kaeso shared-link`
 
-动词：`list`、`create`、`delete`
+动词：`list`、`create`、`update`、`delete`
 
-向组织外的人共享用量的链接。`create` 接受 `--kind`，并只输出链接一次。
+向组织外的人共享用量的链接。`create` 接受 `--kind`，并只输出链接一次；如需再次复制其地址，请在控制台中打开**共享链接**。`update` 接受 `--title`、`--audience` 和 `--show-costs`，其他字段可通过 `--body` 提供，地址保持不变。
 
 #### `kaeso security`
 

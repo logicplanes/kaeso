@@ -1308,5 +1308,10 @@
   "errors.searchCapArchived": "Das Projekt ist archiviert; sein Suchlimit lässt sich nicht ändern.",
   "errors.searchCapRange": "`searches` beträgt 0 bis 50.",
   "errors.databaseDiskFull": "Die Datenbank von Kaeso hat keinen Platz mehr auf ihrer Festplatte; bitten Sie einen Administrator, Platz zu schaffen.",
-  "errors.codeServerClock": "Dieser Code ist ungültig; die Uhr dieses Servers geht falsch. Bitten Sie einen Administrator, sie zu stellen."
+  "errors.codeServerClock": "Dieser Code ist ungültig; die Uhr dieses Servers geht falsch. Bitten Sie einen Administrator, sie zu stellen.",
+  "errors.share.expired": "Dieser geteilte Link ist abgelaufen; bitten Sie die Person, die ihn geschickt hat, um einen neuen.",
+  "errors.share.revoked": "Dieser geteilte Link wurde beendet; bitten Sie die Person, die ihn geschickt hat, um einen neuen.",
+  "errors.share.notKept": "Kaeso kann die Adresse dieses Links nicht mehr lesen; geben Sie ihm eine neue.",
+  "errors.share.shownOnly": "Dieser Link behält nur die Zahlen, die er gezeigt hat; teilen Sie einen neuen.",
+  "errors.share.changed": "Jemand anderes hat diesen Link inzwischen geändert; laden Sie ihn neu und versuchen Sie es erneut."
 }

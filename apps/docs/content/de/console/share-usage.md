@@ -36,49 +36,70 @@ Die Schaltfläche **Teilen** steht dort, wo die jeweilige Ansicht steht:
 
 | Geteilt | Wo | Was der Link zeigt |
 | --- | --- | --- |
-| Analysen | **Analysen** der Organisation oder eines Projekts | Die Summen des Zeitraums, das Diagramm der gewählten Kennzahl gegenüber den Tagen davor und die Nutzung nach Projekt, Modell, Schlüssel, Mitglied, Route und Client |
+| Analysen | **Analysen** der Organisation oder eines Projekts | Die Summen des Zeitraums, das Diagramm der gewählten Kennzahl gegenüber den Tagen davor und die Nutzung nach Projekt, Modell, Schlüssel, Mitglied, Anbieter und Client |
 | Mitgliedsstatistik | Das Blatt eines Mitglieds unter **Einstellungen** › Ihre Organisation › **Mitglieder** | Anfragen, Token, Kosten, Cache-Treffer und Verlauf eines Mitglieds, nach Modell und Projekt |
 | Budgetstand | **Limits** eines Projekts | Die Limits und Budgets des Projekts mit Verbrauch und Prognose |
 | Projektübersicht | **Übersicht** eines Projekts | Der Zeitraum, den die Übersicht zeigt: Anfragen, Kosten, Fehlerquote und Top-Modelle |
 
 Anfrageprotokolle werden nie geteilt: Sie können Prompts und Antworten enthalten. Auch Schlüssel, Adressen und IDs von Mitgliedern nicht.
 
-## Festlegen, was ein Link zeigt
+## Eine Seite teilen
 
-Der Dialog von **Teilen** legt fest:
+Drücken Sie **Teilen**, wo die Seite steht. Das Fenster zeichnet die Seite, die die andere Person bekommt, und jede Auswahl zeigt sich darin sofort. **Link kopieren** erstellt den Link und kopiert seine Adresse mit einem Druck; ein weiterer Druck kopiert dieselbe Adresse, bis Sie etwas anderes wählen. **E-Mail** öffnet eine Nachricht mit dem Link, dem, was er zeigt, und wie lange er gilt, und auf einem Gerät mit Teilen-Menü gibt eine weitere Schaltfläche den Link an die App, die Sie dort wählen.
+
+![Das Fenster Seite zum Ansehen teilen: links die Seite verkleinert, rechts wer sie öffnen kann, wie lange sie offen ist und ob sie Kosten zeigt, und die Schaltfläche Link kopieren](images/share-window.webp "Teilen: Was Sie wählen, zeigt sich sofort in der kleinen Seite.")
+
+Drei Angaben sind immer zu sehen:
+
+- **Wer sie öffnen kann**: **Mitglieder dieser Organisation**, wenn sie angemeldet sind, oder **Alle mit dem Link**, wo die Organisation es erlaubt.
+- **Wie lange sie offen ist**: 1, 7, 30 oder 90 Tage oder **Ohne Enddatum**, innerhalb der längsten Gültigkeit der Organisation.
+- **Kosten zeigen**: standardmäßig aus und nur angeboten, wenn Sie Kosten sehen.
+
+Alles Weitere steht unter **Titel, Namen und mehr**:
 
 - **Titel**, den die Seite zeigt. Er nennt Projekt, Organisation oder Mitglied, außer Sie verbergen diesen Namen.
-- **Zahlen.** **Live** zeigt bei jedem Öffnen die letzten Tage, so viele wie der Zeitraum der Seite. **Momentaufnahme** behält die Zahlen des Zeitraums, wie sie jetzt sind.
-- **Er zeigt auch**: Kosten, standardmäßig aus und nur angeboten, wenn Sie sie sehen, sowie Namen von Mitgliedern, Schlüsseln und Projekten. Weggelassene Namen erscheinen als *Mitglied 1*, *Schlüssel 2* und so weiter, nach der Zahl der Anfragen.
-- **Wer ihn öffnen kann**: **Mitglieder dieser Organisation**, wenn sie angemeldet sind, oder **Alle mit dem Link**, wo die Organisation es erlaubt.
-- **Läuft ab** nach 1, 7, 30 oder 90 Tagen oder nie, innerhalb der längsten Gültigkeit der Organisation.
-
-Der Link wird einmal gezeigt. Kaeso behält nur seinen Hash; kopieren Sie ihn also, bevor Sie den Dialog schließen.
+- **Namen, die sie zeigt**: die Namen von Mitgliedern, Schlüsseln und Projekten sowie den Namen der Organisation mit ihrem Bild. Weggelassene Mitglieder, Schlüssel und Projekte erscheinen als *Mitglied 1*, *Schlüssel 2* und so weiter, nach der Zahl der Anfragen. Ein Mitglied, dessen Name eine E-Mail-Adresse enthält, erscheint immer als Nummer.
+- **Zahlen**: die letzten Tage, bei jedem Öffnen aktuell, oder dieser Zeitraum, wie er jetzt ist; er ändert sich dann nicht mehr.
 
 Ein Link zeigt nie mehr, als die Person sieht, die ihn erstellt hat. Bei jedem Öffnen prüft Kaeso, ob sie noch Mitglied ist und das Recht hat, zu teilen und zu sehen, was der Link zeigt. Ein Link, dessen Ersteller die Organisation verlassen oder diese Rechte verloren hat, funktioniert nicht mehr; fehlt nur das Recht, Kosten zu sehen, zeigt er sie nicht mehr.
 
 ## Die geteilte Seite
 
-Die Seite öffnet sich unter `https://kaeso.example.com/share/…` in der Sprache und im hellen oder dunklen Modus des Betrachters, auf dem Telefon oder dem Computer. Sie führt nicht in die Konsole, und Suchmaschinen werden gebeten, sie nicht zu indexieren. Chats und Beiträge zeigen ein Vorschaubild des Diagramms. Am Fuß steht ein kleines Zeichen **Erstellt mit Kaeso**, das Instanz-Admins ausschalten können.
+Die Seite öffnet sich unter `https://kaeso.example.com/share/…` in der Sprache und im hellen oder dunklen Modus des Betrachters, auf dem Telefon oder dem Computer. Sie ist für Menschen geschrieben, die Kaeso nicht kennen: Zuerst kommen die Zahlen mit einem Satz dazu, was auffällt, dann ein Diagramm mit einer Erklärung, was es zählt, und wohin die Nutzung ging. Unter dem Titel steht, wie aktuell die Zahlen sind, und am Fuß, bis wann die Seite angesehen werden kann.
+
+![Eine geteilte Seite mit dem Titel Checkout usage, ihren Kosten und Anfragen, einem Diagramm nach Tagen und den Anbietern und Modellen](images/shared-page.webp "Eine geteilte Seite, wie jemand ohne Konto sie sieht.")
+
+**CSV** speichert ihre Zeilen als Datei, und **Drucken** bringt die Seite aufs Papier oder in ein PDF, immer im hellen Modus. Sie führt nicht in die Konsole, und Suchmaschinen werden gebeten, sie nicht zu indexieren. Am Fuß steht ein kleines Zeichen **Erstellt mit Kaeso**, das Instanz-Admins ausschalten können.
+
+Chats und Beiträge zeigen ein Bild der Seite: ihren Titel, ihre wichtigste Zahl und das Diagramm. Das Bild eines Links für Mitglieder sagt nur, dass er für Mitglieder ist, ohne Titel und Zahlen. Seine Wörter sind englisch, oder deutsch, wenn die Person, die den Link erstellt hat, Kaeso auf Deutsch benutzt.
+
+Ein abgelaufener oder widerrufener Link sagt das allen, die seine Adresse haben.
 
 ## Links verwalten
 
-**Einstellungen** › Ihre Organisation › **Geteilte Links** listet die Links, die noch funktionieren, mit Zielgruppe, Ersteller, Aufrufen, letztem Öffnen und Ablauf. **Widerrufen** beendet einen Link sofort. Ohne `usage.share.manage` sehen und widerrufen Sie nur Ihre eigenen Links.
+Das Fenster von **Teilen** listet die Links zu derselben Seite, **Einstellungen** › Ihre Organisation › **Geteilte Links** alle, die noch funktionieren, danach geordnet, wer sie öffnen kann, mit Ersteller, Zahl der Aufrufe, letztem Öffnen und Ablauf. An beiden Stellen können Sie:
+
+- die Adresse erneut **kopieren**. Kaeso behält sie, verschlüsselt mit dem [Hauptschlüssel](../self-hosting/backups.md); ein Link von bevor Kaeso Adressen behielt oder einer, dessen Hauptschlüssel es nicht mehr gibt, lässt sich nicht kopieren und bekommt stattdessen eine neue Adresse.
+- einen Link **ändern**: Titel, Namen, Kosten, Tage, Zielgruppe und Ablauf. Die Adresse bleibt; wer sie hat, sieht die Änderung beim nächsten Öffnen. Erweitern oder verlängern lässt sich ein Link nur innerhalb dessen, was sein Ersteller und Sie beide sehen.
+- ihm eine **neue Adresse** geben, wenn die alte an die falsche Person geraten ist. Die alte funktioniert sofort nicht mehr.
+- ihn **widerrufen**. Er funktioniert sofort nicht mehr, und Kaeso löscht seine Adresse.
+
+Ohne `usage.share.manage` sehen und verwalten Sie nur Ihre eigenen Links. Mit diesem Recht braucht es eine [kürzliche Anmeldung](../self-hosting/sign-in.md#kürzliche-anmeldungen) und die Rechte, zu sehen, was der Link zeigt, um den Link einer anderen Person zu kopieren oder ihm eine neue Adresse zu geben.
 
 Unter **Einstellungen** › Ihre Organisation › **Sicherheit** legt **Geteilte Links** fest: **Geteilte Links erlauben** (**Aus**, **Nur Mitglieder** oder **Alle mit dem Link**) und die **Längste Gültigkeit**. Eine Verschärfung gilt auch für frühere Links: Mit **Aus** funktionieren sie nicht mehr, mit **Nur Mitglieder** brauchen sie die Anmeldung eines Mitglieds, die die Anmelderegeln der Organisation erfüllt, etwa Zwei-Faktor-Authentifizierung oder Single Sign-on. Instanz-Admins können geteilte Links für die ganze Installation ausschalten ([Instanzverwaltung](instance-administration.md#installationseinstellungen-ändern)).
 
-Erstellen, Öffnen und Widerrufen eines Links stehen im Audit-Log. Wer `usage.share.manage` hat, bekommt eine E-Mail, wenn jemand einen Link teilt, und die Webhooks der Organisation für **Sicherheitseinstellungen geändert** bekommen ein Ereignis `share.created` ([Webhooks](webhooks.md)).
+Erstellen, Öffnen, Kopieren, Ändern und Widerrufen eines Links stehen im Audit-Log, ohne seine Adresse. Wer `usage.share.manage` hat, bekommt eine E-Mail, wenn jemand einen Link teilt oder einen Link für Mitglieder für alle öffnet, und die Webhooks der Organisation für **Sicherheitseinstellungen geändert** bekommen ein Ereignis `share.created` ([Webhooks](webhooks.md)).
 
 ## Rechte
 
 | Recht | Erlaubt |
 | --- | --- |
-| `usage.share` | Teilen, was Sie sehen, und eigene Links widerrufen. Inhaber, Admins, Abrechnung, Entwickler und Mitglieder haben es |
-| `usage.share.manage` | Jeden Link sehen und widerrufen und die Richtlinie festlegen. Inhaber und Admins haben es |
+| `usage.share` | Teilen, was Sie sehen, und eigene Links kopieren, ändern und widerrufen. Inhaber, Admins, Abrechnung, Entwickler und Mitglieder haben es |
+| `usage.share.manage` | Jeden Link sehen, ändern und widerrufen, die kopieren, deren Zahlen Sie sehen, und die Richtlinie festlegen. Inhaber und Admins haben es |
 
 Die Analysen einer Organisation zu teilen braucht `usage.org.view`, die Analysen oder Übersicht eines Projekts `usage.view` darin und seine Budgets `limits.view`. Die Statistik anderer zu teilen braucht `usage.org.view`; Ihre eigene braucht nichts weiter. Kosten zu zeigen braucht `costs.org.view` oder `costs.view`.
 
-In der Platform API erstellt `POST /platform/v1/orgs/{org}/shared-links` einen Link, `GET` listet sie und `DELETE …/shared-links/{link}` widerruft einen ([Platform API](../api/platform-api.md)). Agenten, die mit dem MCP-Server von Kaeso verbunden sind, bekommen dasselbe als Tools ([MCP-Server](../api/mcp.md)).
+In der Platform API erstellt `POST /platform/v1/orgs/{org}/shared-links` einen Link, `GET` listet sie, und auf `…/shared-links/{link}` ändert `PATCH` einen und widerruft `DELETE` ihn. Seine Adresse steht nur in der Antwort, die ihn erstellt; erneut kopiert sie nur die Konsole ([Platform API](../api/platform-api.md)). Agenten, die mit dem MCP-Server von Kaeso verbunden sind, bekommen dasselbe als Tools ([MCP-Server](../api/mcp.md)).
 
 ## Nächste Schritte
 

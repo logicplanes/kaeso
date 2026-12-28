@@ -1,0 +1,85 @@
+import type { SharedLinkView, SharedRow, SharedView } from "~/api/generated/types";
+
+export const SHARE_URL = "https://kaeso.example.com/share/9fQ2kX7mVb3pL8rT1wZ5yH4uJ6sD0gA2cE7nM1qR3tU";
+
+export const sharedRow = (overrides: Partial<SharedRow> = {}): SharedRow => ({
+  key: "2026-10-14",
+  name: null,
+  number: null,
+  requests: 120,
+  errors: 6,
+  input_tokens: 1000,
+  output_tokens: 500,
+  cache_read_tokens: 500,
+  cache_write_tokens: 0,
+  reasoning_tokens: 0,
+  cost: null,
+  tool_calls: 0,
+  ...overrides,
+  converted_cost: overrides.converted_cost !== undefined ? overrides.converted_cost : (overrides.cost ?? null),
+});
+
+export const sharedView = (overrides: Partial<SharedView> = {}): SharedView => ({
+  kind: "analytics",
+  title: "Checkout usage",
+  organization: "Northwind Labs",
+  organization_picture: true,
+  project: "Checkout assistant",
+  member: null,
+  live: true,
+  from: "2026-10-13",
+  to: "2026-10-14",
+  metric: "requests",
+  costs: false,
+  currency: "USD",
+  created_at: "2026-10-14T09:00:00Z",
+  as_of: "2026-10-14T09:30:00Z",
+  expires_at: "2026-11-13T09:00:00Z",
+  made_with_kaeso: true,
+  days: [sharedRow({ key: "2026-10-13", requests: 80 }), sharedRow()],
+  previous_days: [sharedRow({ key: "2026-10-12", requests: 100 })],
+  breakdowns: [
+    {
+      by: "model",
+      rows: [sharedRow({ key: "openai/gpt-5.4-mini", name: "GPT-5.4 mini", requests: 150 }), sharedRow({ key: "acme/house-model", requests: 50 })],
+    },
+    { by: "member", rows: [sharedRow({ key: null, number: 1, requests: 190 }), sharedRow({ key: null, name: "Ada Okafor", requests: 10 })] },
+    {
+      by: "route",
+      rows: [
+        sharedRow({ key: "openai_chat:openai_responses:openai", name: "OpenAI", requests: 100 }),
+        sharedRow({ key: "openai_responses:openai_responses:openai", name: "OpenAI", requests: 50 }),
+        sharedRow({ key: "openai_chat:openai_chat:acme", requests: 50 }),
+        sharedRow({ key: "openai_chat::", requests: 3 }),
+      ],
+    },
+  ],
+  limits: [],
+  ...overrides,
+});
+
+export const sharedLink = (overrides: Partial<SharedLinkView> = {}): SharedLinkView => ({
+  id: "shl_1",
+  kind: "analytics",
+  title: "October spend",
+  project: "proj_checkout",
+  member: null,
+  live: true,
+  days: 30,
+  from: null,
+  to: null,
+  metric: "requests",
+  show_costs: true,
+  hide_members: false,
+  hide_keys: false,
+  hide_projects: false,
+  hide_organization: false,
+  audience: "anyone",
+  can_copy: true,
+  created_by: "usr_ada",
+  created_at: "2026-10-14T09:00:00Z",
+  expires_at: "2026-11-13T09:00:00Z",
+  views: 3,
+  last_opened_at: "2026-10-15T10:00:00Z",
+  ...overrides,
+});

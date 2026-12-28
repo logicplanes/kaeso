@@ -329,8 +329,14 @@ async fn org_security(state: &AppState, e: &Event) -> ApiResult<usize> {
         .unwrap_or_default()
         .to_owned();
     let public = text(e.after.as_ref(), "audience") == Some("anyone");
+    // Only a change that lets anyone in is news, as a new link for anyone is.
+    if e.action == A::SharedLinkUpdate
+        && !(public && text(e.before.as_ref(), "audience") == Some("members"))
+    {
+        return Ok(0);
+    }
     let (change, page) = match e.action {
-        A::SharedLinkCreate => (
+        A::SharedLinkCreate | A::SharedLinkUpdate => (
             Security::SharedLinkCreated {
                 name: &title,
                 public,
@@ -356,7 +362,7 @@ async fn org_security(state: &AppState, e: &Event) -> ApiResult<usize> {
         open: format!("{}/{page}", settings_path(org)),
         actor: e.actor,
     };
-    let holders: &[OrgRight] = if e.action == A::SharedLinkCreate {
+    let holders: &[OrgRight] = if matches!(e.action, A::SharedLinkCreate | A::SharedLinkUpdate) {
         &[OrgRight::UsageShareManage]
     } else {
         &[OrgRight::SecuritySsoManage, OrgRight::PlatformKeysView]

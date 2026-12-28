@@ -36,49 +36,70 @@ The **Share** button is where each view is shown:
 
 | Shared | Where | What the link shows |
 | --- | --- | --- |
-| Analytics | **Analytics** of the organization or a project | The totals of the period, the chart of the metric you choose against the days before, and the usage by project, model, key, member, route and client |
+| Analytics | **Analytics** of the organization or a project | The totals of the period, the chart of the metric you choose against the days before, and the usage by project, model, key, member, provider and client |
 | Member stats | A member's sheet under **Settings** › your organization › **Members** | One member's requests, tokens, cost, cache hits and trend, by model and project |
 | Budget status | A project's **Limits** | The project's limits and budgets with what they used and where they are heading |
 | Project summary | A project's **Overview** | The period the overview shows: requests, cost, error rate and top models |
 
 Request logs are never shared: they can hold prompts and replies. Nor are keys, members' addresses or ids.
 
-## Choose what a link shows
+## Share a page
 
-The dialog of **Share** sets:
+Press **Share** where the page is. The window draws the page the other person gets, and every choice shows in it at once. **Copy link** makes the link and copies its address in one press; pressing it again copies the same address, until you choose something else. **Email** opens a message with the link, what it shows and how long it works, and on a device with a share menu another button hands the link to the app you pick there.
+
+![The window Share a read-only page: the page drawn small on the left, on the right who can open it, how long it works and whether it shows costs, and the button Copy link](images/share-window.webp "Share: what you choose shows in the small page at once.")
+
+Three choices are in view:
+
+- **Who can open it**: **Members of this organization**, once they are signed in, or **Anyone with the link**, where the organization allows it.
+- **How long it works**: 1, 7, 30 or 90 days, or **No end date**, within the organization's longest expiry.
+- **Show what it cost**: off by default, and offered only when you can see costs.
+
+The rest is under **Title, names and more**:
 
 - **Title**, which the page shows. It names the project, organization or member unless you hide that name.
-- **Numbers.** **Live** shows the last days whenever the link is opened, as many as the page's period. **Snapshot** keeps the period's numbers as they are now.
-- **It also shows**: costs, off by default and offered only when you can see them, and member names, key names and project names. Names left out show as *Member 1*, *Key 2* and so on, by the number of requests.
-- **Who can open it**: **Members of this organization**, once they are signed in, or **Anyone with the link**, where the organization allows it.
-- **Expires** after 1, 7, 30 or 90 days, or never, within the organization's longest expiry.
-
-The link is shown once. Kaeso keeps only its hash, so copy it before you close the dialog.
+- **Names it shows**: the names of members, keys and projects, and the organization's name with its picture. Members, keys and projects left out show as *Member 1*, *Key 2* and so on, by the number of requests. A member whose name holds an email address always shows as a number.
+- **Numbers**: the last days, up to date whenever the page is opened, or this period as it is now, which no longer changes.
 
 A link never shows more than its maker can see. Each time it is opened, Kaeso checks that the maker is still a member with the right to share and to see what the link shows. A link whose maker left, or lost those rights, stops working; one whose maker lost the right to see costs keeps working without them.
 
 ## The shared page
 
-The page opens at `https://kaeso.example.com/share/…` in the viewer's language and light or dark mode, on a phone or a computer. It has no links into the console, and search engines are asked not to index it. Chats and posts show a preview image of the chart. A small **Made with Kaeso** mark sits at its foot, which an instance admin can turn off.
+The page opens at `https://kaeso.example.com/share/…` in the viewer's language and light or dark mode, on a phone or a computer. It is written for people who don't know Kaeso: the figures lead, with a sentence on what stands out, one chart with an explanation of what it counts, and what the usage went to. Below its title it says how fresh the numbers are, and at its foot until when it can be viewed.
+
+![A shared page titled Checkout usage with its cost and requests, a chart by day and the providers and models it went to](images/shared-page.webp "A shared page, as somebody without an account sees it.")
+
+**CSV** saves its rows as a file, and **Print** puts the page on paper or in a PDF, always in light. The page has no links into the console, and search engines are asked not to index it. A small **Made with Kaeso** mark sits at its foot, which an instance admin can turn off.
+
+Chats and posts show a picture of the page: its title, its main figure and the chart. The picture of a link for members says only that, without a title or a number. Its words are English, or German when the link's maker uses Kaeso in German.
+
+A link that expired or was revoked says so to whoever has its address.
 
 ## Manage links
 
-**Settings** › your organization › **Shared links** lists the links that still work, with their audience, maker, views, last opening and expiry. **Revoke** stops a link at once. Without `usage.share.manage` you see and revoke only your own links.
+The window of **Share** lists the links to the same page, and **Settings** › your organization › **Shared links** all that still work, by who can open them, with their maker, how often they were opened, when last and until when they work. On both you can:
+
+- **Copy** the address again. Kaeso keeps it encrypted with the [master key](../self-hosting/backups.md); a link made before Kaeso kept addresses, or whose master key is gone, can't be copied and takes a new address instead.
+- **Change** a link: its title, names, costs, days, audience and expiry. The address stays, so whoever has it sees the change the next time they open it. A link can only be widened, or made to work longer, within what both its maker and you see.
+- Give it a **New address**, when the old one reached the wrong person. The old one stops working at once.
+- **Revoke** it. It stops working at once, and Kaeso deletes its address.
+
+Without `usage.share.manage` you see and manage only your own links. With it, copying somebody else's link or giving it a new address needs a [recent sign-in](../self-hosting/sign-in.md#recent-sign-ins) and the rights to see what the link shows.
 
 Under **Settings** › your organization › **Security**, **Shared links** sets **Allow shared links** (**Off**, **Members only** or **Anyone with the link**) and the **Longest expiry**. Tightening the policy applies to links made before: with **Off** they stop working, and with **Members only** they need a member's sign-in that meets the organization's sign-in rules, such as two-factor authentication or single sign-on. Instance admins can turn shared links off for the whole install ([instance administration](instance-administration.md#change-install-settings)).
 
-Making, opening and revoking a link are in the audit log. Holders of `usage.share.manage` get an email when someone shares a link, and the organization's webhooks for **Security settings changed** get a `share.created` event ([webhooks](webhooks.md)).
+Making, opening, copying, changing and revoking a link are in the audit log, without its address. Holders of `usage.share.manage` get an email when someone shares a link or opens one up from members to anyone, and the organization's webhooks for **Security settings changed** get a `share.created` event ([webhooks](webhooks.md)).
 
 ## Rights
 
 | Right | Allows |
 | --- | --- |
-| `usage.share` | Share what you can see and revoke your own links. Owners, admins, billing, developers and members hold it |
-| `usage.share.manage` | See and revoke every link, and set the policy. Owners and admins hold it |
+| `usage.share` | Share what you can see, and copy, change and revoke your own links. Owners, admins, billing, developers and members hold it |
+| `usage.share.manage` | See, change and revoke every link, copy those whose numbers you see, and set the policy. Owners and admins hold it |
 
 Sharing an organization's Analytics needs `usage.org.view`, a project's Analytics or summary `usage.view` in it, and its budgets `limits.view`. Sharing someone else's stats needs `usage.org.view`; your own need nothing more. Showing costs needs `costs.org.view` or `costs.view`.
 
-On the Platform API, `POST /platform/v1/orgs/{org}/shared-links` makes a link, `GET` lists them and `DELETE …/shared-links/{link}` revokes one ([Platform API](../api/platform-api.md)). Agents connected to Kaeso's MCP server get the same as tools ([MCP server](../api/mcp.md)).
+On the Platform API, `POST /platform/v1/orgs/{org}/shared-links` makes a link, `GET` lists them, and on `…/shared-links/{link}` `PATCH` changes one and `DELETE` revokes it. Its address comes only with the answer that makes it; only the console copies it again ([Platform API](../api/platform-api.md)). Agents connected to Kaeso's MCP server get the same as tools ([MCP server](../api/mcp.md)).
 
 ## Next steps
 

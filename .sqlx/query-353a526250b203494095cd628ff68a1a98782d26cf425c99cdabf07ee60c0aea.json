@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE shared_links SET title = $3, expires_at = $4, live = $5, period_days = $6, from_day = $7, to_day = $8, snapshot = $9, kept = $10, metric = $11, show_costs = $12, hide_members = $13, hide_keys = $14, hide_projects = $15, hide_organization = $16, audience = $17 WHERE org_id = $1 AND id = $2 AND revoked_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Bool",
+        "Int4",
+        "Date",
+        "Date",
+        "Jsonb",
+        "Jsonb",
+        "Text",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "353a526250b203494095cd628ff68a1a98782d26cf425c99cdabf07ee60c0aea"
+}

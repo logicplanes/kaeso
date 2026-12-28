@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, coalesce(name, email, '') AS \"name!\" FROM users WHERE id = ANY($1)",
+  "query": "SELECT id, name AS \"name!\" FROM users WHERE id = ANY($1) AND name <> '' AND strpos(name, '@') = 0",
   "describe": {
     "columns": [
       {
@@ -18,7 +18,12 @@
         "ordinal": 1,
         "name": "name!",
         "type_info": "Text",
-        "origin": "Expression"
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
       }
     ],
     "parameters": {
@@ -28,8 +33,8 @@
     },
     "nullable": [
       false,
-      null
+      true
     ]
   },
-  "hash": "856d4b2dc169f28b5bcd900fa6e16cec19f0f8b8283ccced27d6bf2377233918"
+  "hash": "966a60980374d22d1f2f0c260ec99cf8d5831927820a3d7d3d3c9aed273ecc21"
 }

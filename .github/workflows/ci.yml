@@ -172,6 +172,8 @@ jobs:
               # scripts/product-names.test.mjs reads every Markdown file and the emails.
               - '**/*.md'
               - crates/kaeso-mail/src/templates.rs
+              # scripts/picture-font.test.mjs holds the picture's letters to the library's fonts.
+              - crates/kaeso-server/assets/inter-medium.json
               # scripts/console-headers.test.mjs pins the console's headers.
               - deploy/console/Caddyfile
             ui:

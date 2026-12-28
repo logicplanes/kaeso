@@ -17,6 +17,7 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
     let invites = kaeso_store::pg::invites::delete_stale(&state.pg, now).await?;
     let agents =
         kaeso_store::pg::agents::revoke_unused(&state.pg, now - UNUSED_LIFETIME, now).await?;
+    kaeso_store::pg::shared_links::forget_revoked(&state.pg).await?;
     let mut conn = state
         .pg
         .acquire()

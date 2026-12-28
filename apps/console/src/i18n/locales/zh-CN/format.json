@@ -395,5 +395,8 @@
   "format.audit.kind.session": "智能体会话",
   "format.audit.kind.agentProtection": "智能体防护",
   "format.audit.kind.searchCap": "搜索上限",
-  "format.audit.action.searchCapProjectUpdate": "项目的搜索上限已更改"
+  "format.audit.action.searchCapProjectUpdate": "项目的搜索上限已更改",
+  "format.audit.action.sharedLinkCopy": "再次复制了共享链接",
+  "format.audit.action.sharedLinkRenew": "为共享链接更换了新地址",
+  "format.audit.action.sharedLinkUpdate": "更改了共享链接"
 }

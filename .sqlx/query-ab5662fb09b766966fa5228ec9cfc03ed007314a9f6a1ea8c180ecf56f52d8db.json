@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE shared_links SET token_wrapped_key = $3, token_key_id = $4 WHERE id = $1 AND token_wrapped_key = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bytea",
+        "Bytea",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ab5662fb09b766966fa5228ec9cfc03ed007314a9f6a1ea8c180ecf56f52d8db"
+}

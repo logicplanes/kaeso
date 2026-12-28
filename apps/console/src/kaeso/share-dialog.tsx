@@ -1,178 +1,348 @@
 import { useState } from "react";
-import { Button, Checkbox, CheckboxGroup, Field, Input, SecretReveal, Select, StepDialog, type StepDialogResult } from "@logicplanes/kaeso-ui";
+import { useQuery } from "@tanstack/react-query";
+import { Button, CopyButton, Dialog, List, Section, StepDialog, icons } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
-import type { SharedLinkSecret } from "~/api/generated/types";
-import { sharedLinksKey } from "~/api/queries/shared-links";
+import type { SharedLinkSecret, SharedLinkUpdate, SharedLinkView, SharedView } from "~/api/generated/types";
+import { sharedLinksKey, sharedLinksQuery, sharePreviewQuery } from "~/api/queries/shared-links";
 import { useApiMutation } from "~/auth/mutation";
+import { useMembership, useSession } from "~/auth/session";
+import { periodWords } from "~/features/share/shared-view";
+import { daysBetween } from "~/format/period";
 import { common } from "~/i18n/common";
-import { useEdited, useShownOnce } from "./unsaved";
 import { t } from "~/i18n";
-
-import { EXPIRIES, NEVER, expiryLabel, type ShareKind, type ShareTarget } from "./share-button";
+import { toast } from "~/shell/toast";
+import { usePhone } from "~/shell/use-phone";
+import { NEVER, type ShareKind, type ShareTarget } from "./share-button";
+import { choicesOf, flags, ShareChoices, shownBy, titleOf, untilLabel, type Choices } from "./share-choices";
+import { copyLater, useCopied } from "./share-copy";
+import { audienceLabel, endLabel, openedLabel, useLinkActions } from "./share-links";
+import { ShareMiniature } from "./share-miniature";
+import { useEdited } from "./unsaved";
 
 const LONGEST = 400;
+// More links than these to one page wait behind a press, so the choices stay in view.
+const FEW = 3;
 
-const days = (from: string, to: string) =>
-  Math.min(LONGEST, Math.max(1, Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1));
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView({ block: "nearest" });
 
-export function defaultTitle(kind: ShareKind, scope: string, hidden: boolean): string {
-  if (kind === "member") return hidden ? t("kaeso.share.titleMemberHidden", "A member's usage") : t("kaeso.share.titleMember", "{scope}'s usage", { scope });
-  if (kind === "budget") return hidden ? t("kaeso.share.titleBudgetHidden", "Budgets") : t("kaeso.share.titleBudget", "{scope} budgets", { scope });
-  if (kind === "project_card") return hidden ? t("kaeso.share.titleCardHidden", "Project summary") : t("kaeso.share.titleCard", "{scope} summary", { scope });
-  return hidden ? t("kaeso.share.titleUsageHidden", "Usage") : t("kaeso.share.titleUsage", "{scope} usage", { scope });
+interface Policy {
+  anyone: boolean;
+  maxDays: number | null;
 }
 
-const madeHint = () => t("kaeso.share.madeHint", "Kaeso keeps only its hash, so nobody can look it up later.");
+const sameView = (l: SharedLinkView, target: ShareTarget) => l.kind === target.kind && l.project == target.project && l.member == target.member;
 
 export default function ShareDialog({
   org,
   target,
-  anyone,
-  maxDays,
   onClose,
-}: {
+  ...policy
+}: Policy & {
   org: string;
   target: ShareTarget & { scope: string };
-  anyone: boolean;
-  maxDays: number | null;
   onClose: () => void;
 }) {
-  const [title, setTitle] = useState<string | null>(null);
-  const [live, setLive] = useState(true);
-  const [costs, setCosts] = useState(false);
-  const [hidden, setHidden] = useState<string[]>([]);
-  const [audience, setAudience] = useState("members");
-  const expiries: (number | typeof NEVER)[] = [
-    ...EXPIRIES.filter((d) => maxDays === null || d <= maxDays),
-    ...(maxDays === null ? [NEVER as typeof NEVER] : []),
-  ];
-  const [expires, setExpires] = useState<number | typeof NEVER>(Math.min(30, maxDays ?? 30));
-  const [url, setUrl] = useState<string | null>(null);
-  const unsaved = useEdited([title, live, costs, hidden, audience, expires]);
-  const once = useShownOnce(!!url, onClose, {
-    title: t("kaeso.share.copied", "Did you copy the link?"),
-    description: madeHint(),
+  const session = useSession();
+  const phone = usePhone();
+  const picture = useMembership(org)?.org_avatar_url ?? undefined;
+  const days = Math.min(LONGEST, daysBetween(target.from, target.to).length);
+  const about = {
+    kind: target.kind,
+    ...(target.project ? { project: target.project } : {}),
+    ...(target.member ? { member: target.member } : {}),
+  };
+  const [choices, setChoices] = useState<Choices>({
+    title: null,
+    live: true,
+    costs: false,
+    hidden: [],
+    audience: "members",
+    expires: Math.min(30, policy.maxDays ?? 30),
   });
-  const hideScope = target.kind === "member" ? hidden.includes("members") : !!target.project && hidden.includes("projects");
-  const shownTitle = title ?? defaultTitle(target.kind, target.scope, hideScope || !target.scope);
+  const [changing, setChanging] = useState<SharedLinkView | null>(null);
+  const [made, setMade] = useState<{ of: string; id: string; url: string } | null>(null);
+  const [byHand, setByHand] = useState(false);
+  const [every, setEvery] = useState(false);
+  const [copied, say] = useCopied();
+  const title = titleOf(choices, target.kind, !!target.project, target.scope);
+  const preview = useQuery(
+    sharePreviewQuery(org, { body: { ...about, live: true, days, show_costs: target.costs, expires_in_days: Math.min(1, policy.maxDays ?? 1) } }),
+  );
+  const links = useQuery(sharedLinksQuery(org));
+  const here = (links.data ?? []).filter((l) => sameView(l, target));
+  const now = JSON.stringify([choices, title]);
   const create = useApiMutation({
     mutationFn: async (): Promise<SharedLinkSecret> =>
       data(
         await api.POST("/platform/v1/orgs/{org}/shared-links", {
           params: { path: { org } },
           body: {
-            kind: target.kind,
-            ...(target.project ? { project: target.project } : {}),
-            ...(target.member ? { member: target.member } : {}),
-            title: shownTitle.trim(),
-            live,
-            ...(live ? { days: days(target.from, target.to) } : { from: target.from, to: target.to }),
-            show_costs: costs,
-            hide_members: hidden.includes("members"),
-            hide_keys: hidden.includes("keys"),
-            hide_projects: hidden.includes("projects"),
-            audience,
-            ...(expires === NEVER ? {} : { expires_in_days: expires }),
+            ...about,
+            title: title.trim(),
+            live: choices.live,
+            ...(choices.live ? { days } : { from: target.from, to: target.to }),
+            ...flags(choices),
+            ...(typeof choices.expires === "number" ? { expires_in_days: choices.expires } : {}),
           },
         }),
       ),
     invalidates: [sharedLinksKey(org)],
-    onSuccess: (r) => setUrl(r.url),
+    onSuccess: (r) => setMade({ of: now, id: r.link.id, url: r.url }),
   });
-  const hideOptions = [
-    ...(target.kind === "project_card" ? [] : [{ value: "members", label: t("kaeso.share.hideMembers", "Member names") }]),
-    ...(target.project && target.kind !== "project_card" ? [{ value: "keys", label: t("kaeso.share.hideKeys", "Key names") }] : []),
-    target.project
-      ? { value: "projects", label: t("kaeso.share.hideProject", "The project's name") }
-      : { value: "projects", label: t("kaeso.share.hideProjects", "Project names") },
-  ];
-  const result: StepDialogResult | undefined = url
-    ? {
-        size: "lg",
-        title: t("kaeso.share.made", "Link created"),
-        description: madeHint(),
-        footer: <Button onClick={once.done}>{common.done()}</Button>,
-        content: <SecretReveal kind="link" secret={url} onCopied={once.onCopied} />,
-      }
-    : undefined;
+  // The same choices are the same link: pressing again, or sending it after copying it, makes no second one.
+  const address = () => (made?.of === now ? Promise.resolve(made.url) : create.mutateAsync().then((r) => r.url));
+  const ready = !!title.trim() && !create.isPending;
+  const copy = () => {
+    const url = address();
+    void copyLater(url).then(
+      (done) => (done ? say("link") : setByHand(true)),
+      () => undefined,
+    );
+  };
+  const mail = () =>
+    void address().then(
+      (url) => {
+        const lines = [
+          title,
+          ...(preview.data && target.kind !== "budget" ? [periodWords(preview.data)] : []),
+          ...(choices.expires === NEVER ? [] : [untilLabel(choices.expires, null)]),
+          ...(choices.audience === "members" ? [t("kaeso.share.mailMembers", "Sign in to Kaeso with your account to see it.")] : []),
+          "",
+          url,
+          "",
+        ];
+        // RFC 6068 has a body's lines end like an email's.
+        window.location.assign(`mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(lines.join("\r\n"))}`);
+      },
+      () => undefined,
+    );
+  // A browser opens its share menu only shortly after a press, which making the link can outlast: then the address is shown, and
+  // the next press has it at once. A menu somebody closed again is no failure.
+  const send = () =>
+    void address().then(
+      (url) =>
+        navigator.share({ title, url }).then(
+          () => setByHand(false),
+          (e: unknown) => setByHand(!(e instanceof DOMException && e.name === "AbortError")),
+        ),
+      () => undefined,
+    );
+  // The address in hand is that of a link the list below can change too: it follows its new address, and is let go when the link
+  // ends or shows something else.
+  const moved = (link: SharedLinkView, url: string | null) => setMade((m) => (m?.id !== link.id ? m : url ? { ...m, url } : null));
+  const actions = useLinkActions(org, setChanging, moved);
+  const change = useChange(org, changing, policy, picture, (saved) => {
+    if (saved) moved(saved, null);
+    setChanging(null);
+  });
   return (
     <>
       <StepDialog
         open
-        onOpenChange={(o) => !o && (url ? once.done() : onClose())}
-        result={result}
-        unsaved={unsaved}
-        title={t("kaeso.share.title", "Share a read-only link")}
-        submitLabel={t("kaeso.share.make", "Create link")}
-        submitting={create.isPending}
-        onSubmit={() => shownTitle.trim() && create.mutate()}
+        size="lg"
+        title={t("kaeso.share.title", "Share a read-only page")}
+        onOpenChange={(o) => !o && onClose()}
+        counted={false}
+        step={changing ? "change" : "share"}
+        onStepChange={() => setChanging(null)}
+        submitting={create.isPending || change.saving}
+        unsaved={change.unsaved}
+        onSubmit={() => (changing ? change.save() : ready && copy())}
+        {...(changing ? { submitLabel: common.save() } : {})}
         steps={[
           {
-            id: "link",
-            description: t("kaeso.share.whatHint", "Whoever opens it sees these numbers, never a request log."),
-            blockedReason: shownTitle.trim() ? undefined : t("kaeso.share.nameIt", "Give the link a title"),
+            id: "share",
             content: (
-              <div className="flex flex-col gap-16">
-                <Select
-                  label={t("kaeso.share.who", "Who can open it")}
-                  fullWidth
-                  value={audience}
-                  onValueChange={setAudience}
-                  options={[
-                    { value: "members", label: t("kaeso.share.members", "Members of this organization") },
-                    {
-                      value: "anyone",
-                      label: t("kaeso.share.anyone", "Anyone with the link"),
-                      disabled: !anyone,
-                      ...(anyone ? {} : { description: t("kaeso.share.anyoneOff", "This organization allows links only for its members") }),
-                    },
-                  ]}
-                />
-                <Select
-                  label={t("kaeso.share.expires", "Expires")}
-                  fullWidth
-                  value={String(expires)}
-                  onValueChange={(v) => setExpires(v === NEVER ? NEVER : Number(v))}
-                  options={expiries.map((d) => ({ value: String(d), label: expiryLabel(d) }))}
-                />
-                <Input label={t("kaeso.share.linkTitle", "Title")} value={shownTitle} onChange={(e) => setTitle(e.target.value)} maxLength={100} />
-                {target.kind !== "budget" && (
-                  <Select
-                    label={t("kaeso.share.numbers", "Numbers")}
-                    fullWidth
-                    value={live ? "live" : "snapshot"}
-                    onValueChange={(v) => setLive(v === "live")}
-                    options={[
-                      {
-                        value: "live",
-                        label: t("kaeso.share.live", "Live: always the last {count, plural, one {# day} other {# days}}", {
-                          count: days(target.from, target.to),
-                        }),
-                      },
-                      { value: "snapshot", label: t("kaeso.share.snapshot", "Snapshot: this period, as it is now") },
-                    ]}
-                  />
+              <div className="flex flex-col gap-24">
+                <div className="grid gap-20 sm:grid-cols-2 lg:grid-cols-5">
+                  <div className="min-w-0 lg:col-span-3">
+                    <ShareMiniature v={preview.data && shownBy(preview.data, choices, title)} picture={picture} failed={preview.isError} />
+                  </div>
+                  <div className="min-w-0 lg:col-span-2">
+                    <ShareChoices
+                      kind={target.kind}
+                      project={!!target.project}
+                      choices={choices}
+                      onChange={setChoices}
+                      title={title}
+                      days={days}
+                      costs={target.costs}
+                      {...policy}
+                    />
+                  </div>
+                </div>
+                {byHand && made?.of === now && (
+                  <div ref={intoView} className="flex">
+                    <CopyButton display="field" value={made.url} label={t("kaeso.share.copy", "Copy link")} className="flex-1" />
+                  </div>
                 )}
-                <Field label={t("kaeso.share.shows", "It also shows")}>
-                  <CheckboxGroup
-                    aria-label={t("kaeso.share.shows", "It also shows")}
-                    value={[...(costs ? ["costs"] : []), ...hideOptions.map((o) => o.value).filter((v) => !hidden.includes(v))]}
-                    onValueChange={(shown) => {
-                      setCosts(shown.includes("costs"));
-                      setHidden(hideOptions.map((o) => o.value).filter((v) => !shown.includes(v)));
-                    }}
+                {here.length > 0 && (
+                  <Section
+                    spacing="none"
+                    title={t("kaeso.share.already", "Links to this page")}
+                    actions={
+                      here.length > FEW && (
+                        <Button size="sm" variant="quiet" aria-expanded={every} onClick={() => setEvery(!every)}>
+                          {every ? t("kaeso.share.fewer", "Show fewer") : t("kaeso.share.all", "Show all {count}", { count: here.length })}
+                        </Button>
+                      )
+                    }
                   >
-                    {[...(target.costs ? [{ value: "costs", label: t("kaeso.share.costs", "Costs") }] : []), ...hideOptions].map((o) => (
-                      <Checkbox key={o.value} value={o.value} label={o.label} />
-                    ))}
-                  </CheckboxGroup>
-                </Field>
+                    <List
+                      aria-label={t("kaeso.share.already", "Links to this page")}
+                      density="comfortable"
+                      wrapSubtitle
+                      items={(every ? here : here.slice(0, FEW)).map((l) => ({
+                        id: l.id,
+                        textValue: l.title,
+                        title: audienceLabel(l),
+                        subtitle: [
+                          l.title === title ? "" : l.title,
+                          endLabel(l),
+                          openedLabel(l),
+                          l.created_by === session.user.id ? "" : t("kaeso.share.others", "Made by someone else"),
+                        ]
+                          .filter(Boolean)
+                          .join(" · "),
+                        ...(phone ? { actions: actions.of(l, true) } : { meta: actions.of(l) }),
+                      }))}
+                    />
+                  </Section>
+                )}
               </div>
             ),
+            footerStart: (
+              <>
+                <Button variant="quiet" leadingIcon={icons.mail} disabled={!ready} onClick={mail}>
+                  {t("kaeso.share.mail", "Email")}
+                </Button>
+                {typeof navigator.share === "function" && (
+                  <Button variant="quiet" icon={icons.upload} aria-label={t("kaeso.share.send", "Send with another app")} disabled={!ready} onClick={send} />
+                )}
+              </>
+            ),
+            actions: (
+              // Behind the empty place the dialog keeps for its own two answers, which would push it from the edge.
+              <Button
+                className="order-last"
+                variant="primary"
+                leadingIcon={copied ? icons.check : icons.alias}
+                loading={create.isPending}
+                disabled={!title.trim()}
+                {...(title.trim() ? {} : { disabledReason: t("kaeso.share.nameIt", "Give the link a title") })}
+                reserveLabels={[t("kaeso.share.copy", "Copy link"), t("kaeso.share.linkCopied", "Link copied")]}
+                onClick={copy}
+              >
+                {copied ? t("kaeso.share.linkCopied", "Link copied") : t("kaeso.share.copy", "Copy link")}
+              </Button>
+            ),
           },
+          ...(changing ? [{ id: "change", ...change.layer }] : []),
         ]}
       />
-      {once.confirm}
+      {actions.dialogs}
+      <span role="status" className="sr-only">
+        {copied ? t("kaeso.share.linkCopied", "Link copied") : ""}
+      </span>
     </>
+  );
+}
+
+const scopeOf = (v: SharedView | undefined, l: SharedLinkView) => (l.kind === "member" ? v?.member : l.project ? v?.project : v?.organization) ?? "";
+
+/** The layer that changes a link that is made; its address stays. */
+function useChange(org: string, link: SharedLinkView | null, policy: Policy, picture: string | undefined, onDone: (saved?: SharedLinkView) => void) {
+  const id = link?.id ?? "";
+  const [edited, setEdited] = useState<{ id: string; choices: Choices } | null>(null);
+  const choices = link && edited?.id === link.id ? edited.choices : link ? choicesOf(link) : null;
+  const preview = useQuery({ ...sharePreviewQuery(org, { link: id }), enabled: !!link });
+  const kind = (link?.kind ?? "analytics") as ShareKind;
+  const project = !!link?.project;
+  const scope = link ? scopeOf(preview.data, link) : "";
+  const before = link && choicesOf(link);
+  // A title nobody typed follows the names the link shows, as it did when the link was made.
+  const auto = !!before && !!scope && before.title === titleOf({ ...before, title: null }, kind, project, scope);
+  const title = link && choices ? titleOf(auto && choices.title === link.title ? { ...choices, title: null } : choices, kind, project, scope) : "";
+  const changed = !!choices && JSON.stringify([choices, title]) !== JSON.stringify([before, link?.title]);
+  const save = useApiMutation({
+    mutationFn: async (body: SharedLinkUpdate) =>
+      data(await api.PATCH("/platform/v1/orgs/{org}/shared-links/{link}", { params: { path: { org, link: id } }, body })),
+    invalidates: [sharedLinksKey(org)],
+    onSuccess: (saved) => {
+      setEdited(null);
+      toast.success(t("kaeso.share.changed", "Link changed; its address is the same"));
+      onDone(saved);
+    },
+  });
+  const days = link?.days ?? (preview.data ? daysBetween(preview.data.from, preview.data.to).length : 30);
+  const submit = () => {
+    if (!link || !choices || !changed) return onDone();
+    // Only what was changed here goes along, so what somebody else changed meanwhile stays; so does the figure it charts.
+    const had: Record<string, unknown> = flags(choicesOf(link));
+    save.mutate({
+      ...(title.trim() === link.title ? {} : { title: title.trim() }),
+      ...Object.fromEntries(Object.entries(flags(choices)).filter(([field, value]) => had[field] !== value)),
+      ...(choices.live === link.live
+        ? {}
+        : choices.live
+          ? { live: true, days }
+          : { live: false, ...(preview.data && { from: preview.data.from, to: preview.data.to }) }),
+      ...(choices.expires === "kept" ? {} : { expires_in_days: choices.expires === NEVER ? null : choices.expires }),
+    });
+  };
+  const unsaved = useEdited(changed);
+  return {
+    save: submit,
+    saving: save.isPending,
+    unsaved: changed ? unsaved : null,
+    layer: {
+      title: t("kaeso.share.changeTitle", "Change the link"),
+      content: link && choices && (
+        <div className="grid gap-20 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="min-w-0 lg:col-span-3">
+            <ShareMiniature
+              v={preview.data && shownBy(preview.data, choices, title, choices.costs === link.show_costs ? link.metric : undefined)}
+              picture={picture}
+              failed={preview.isError}
+            />
+          </div>
+          <div className="min-w-0 lg:col-span-2">
+            <ShareChoices
+              kind={kind}
+              project={project}
+              choices={choices}
+              onChange={(next) => setEdited({ id: link.id, choices: next })}
+              title={title}
+              days={days}
+              costs={!!preview.data?.costs}
+              kept={link.expires_at ?? null}
+              {...policy}
+            />
+          </div>
+        </div>
+      ),
+      blockedReason: title.trim() ? undefined : t("kaeso.share.nameIt", "Give the link a title"),
+    },
+  };
+}
+
+/** The same window for a link of the list, where there is no page to share. */
+export function ChangeLinkDialog({ org, link, onClose, ...policy }: Policy & { org: string; link: SharedLinkView; onClose: () => void }) {
+  const picture = useMembership(org)?.org_avatar_url ?? undefined;
+  const change = useChange(org, link, policy, picture, () => onClose());
+  return (
+    <Dialog
+      open
+      size="lg"
+      onOpenChange={(o) => !o && onClose()}
+      busy={change.saving}
+      unsaved={change.unsaved}
+      onSubmit={change.save}
+      submitLabel={common.save()}
+      blockedReason={change.layer.blockedReason}
+      title={change.layer.title}
+    >
+      {change.layer.content}
+    </Dialog>
   );
 }

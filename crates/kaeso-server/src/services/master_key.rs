@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use kaeso_crypto::{CryptoError, KeyRing, Sealed};
 use kaeso_store::StoreError;
 use kaeso_store::pg::{
-    credentials, guardrails, kaeso_feedback, mcp_connections, mcp_servers, oidc, totp, webhooks,
+    credentials, guardrails, kaeso_feedback, mcp_connections, mcp_servers, oidc, shared_links,
+    totp, webhooks,
 };
 use sqlx::PgPool;
 
@@ -173,6 +174,32 @@ pub async fn rewrap(pg: &PgPool, ring: &KeyRing) -> Result<RewrapReport, MasterK
             && webhooks::set_wrapped_key(
                 pg,
                 w.id,
+                &sealed.wrapped_key,
+                &new.wrapped_key,
+                &new.key_id,
+            )
+            .await?
+        {
+            report.rewrapped += 1;
+        }
+    }
+    // Without its master key, or with another under the same id, a link only can't be copied again, so it
+    // never holds up the others.
+    for l in shared_links::all_sealed(pg)
+        .await?
+        .into_iter()
+        .filter(|l| ring.get(&l.key_id).is_some())
+    {
+        let sealed = Sealed {
+            ciphertext: l.ciphertext,
+            nonce: l.nonce,
+            wrapped_key: l.wrapped_key,
+            key_id: l.key_id,
+        };
+        if let Ok(Some(new)) = kaeso_crypto::rewrap(ring, &sealed)
+            && shared_links::set_wrapped_key(
+                pg,
+                l.id,
                 &sealed.wrapped_key,
                 &new.wrapped_key,
                 &new.key_id,

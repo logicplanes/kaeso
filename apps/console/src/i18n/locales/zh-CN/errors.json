@@ -1308,5 +1308,10 @@
   "errors.searchCapArchived": "该项目已归档，其搜索上限无法更改。",
   "errors.searchCapRange": "`searches` 为 0 到 50。",
   "errors.databaseDiskFull": "Kaeso 数据库的磁盘已满；请联系管理员腾出空间。",
-  "errors.codeServerClock": "验证码无效；此服务器的时钟不准确，请联系管理员校准。"
+  "errors.codeServerClock": "验证码无效；此服务器的时钟不准确，请联系管理员校准。",
+  "errors.share.expired": "此共享链接已过期；请向发送者索取新链接。",
+  "errors.share.revoked": "此共享链接已停用；请向发送者索取新链接。",
+  "errors.share.notKept": "Kaeso 已无法读取此链接的地址；请为其更换新地址。",
+  "errors.share.shownOnly": "此链接只保留其曾显示的数据；请分享新链接。",
+  "errors.share.changed": "其他人在此期间更改了此链接；请重新加载后重试。"
 }

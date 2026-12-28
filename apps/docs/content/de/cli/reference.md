@@ -351,9 +351,9 @@ Die Webhooks der Organisation. `list`, `show` und `deliveries` funktionieren mit
 
 #### `kaeso shared-link`
 
-Verben: `list`, `create`, `delete`
+Verben: `list`, `create`, `update`, `delete`
 
-Links, die Nutzung mit Personen außerhalb der Organisation teilen. `create` nimmt `--kind` und gibt den Link einmal aus.
+Links, die Nutzung mit Personen außerhalb der Organisation teilen. `create` nimmt `--kind` und gibt den Link einmal aus; um seine Adresse erneut zu kopieren, öffnen Sie **Geteilte Links** in der Konsole. `update` nimmt `--title`, `--audience` und `--show-costs` oder jedes andere Feld mit `--body` und behält die Adresse.
 
 #### `kaeso security`
 

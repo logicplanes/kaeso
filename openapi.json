@@ -36848,7 +36848,7 @@
           "orgs"
         ],
         "summary": "The organization's shared links that still work, newest first.",
-        "description": "Every link with `usage.share.manage`, else one's own. The addresses\naren't listed; they were shown once.\n\n**Right:** `usage.share` on the organization in the path.",
+        "description": "Every link with `usage.share.manage`, else one's own. The addresses\naren't listed; copying one asks for it.\n\n**Right:** `usage.share` on the organization in the path.",
         "operationId": "getOrgsOrgSharedLinks",
         "parameters": [
           {
@@ -36913,7 +36913,7 @@
           "orgs"
         ],
         "summary": "Makes a read-only link to usage, a member's stats, a project's budgets or a project's summary.",
-        "description": "Anyone with the address, or the organization's members signed in to Kaeso,\ncan open the link without other rights. It shows only what its maker can see, and stops\nworking when they no longer can, leave the organization, it expires or is revoked. The\naddress is returned this once. Request logs are never shared.\n\n**Right:** `usage.share` on the organization in the path.",
+        "description": "Anyone with the address, or the organization's members signed in to Kaeso,\ncan open the link without other rights. It shows only what its maker can see, and stops\nworking when they no longer can, leave the organization, it expires or is revoked.\nRequest logs are never shared.\n\n**Right:** `usage.share` on the organization in the path.",
         "operationId": "postOrgsOrgSharedLinks",
         "parameters": [
           {
@@ -36941,6 +36941,86 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SharedLinkSecret"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:usage.share"
+      }
+    },
+    "/platform/v1/orgs/{org}/shared-links/preview": {
+      "post": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "What a shared link would show, without making it.",
+        "description": "Takes what making a link takes and is refused for the same reasons. The numbers\nhold everything the caller could show: costs where they see them, and for every project, key\nand member both its name and its place, so one answer shows every choice of what to hide.\n\n**Right:** `usage.share` on the organization in the path.",
+        "operationId": "postOrgsOrgSharedLinksPreview",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedLinkCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedView"
                 }
               }
             }
@@ -37049,6 +37129,305 @@
           },
           {
             "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:usage.share"
+      },
+      "patch": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "Changes a shared link; its address stays.",
+        "description": "One's own link, or any with `usage.share.manage`. What it shows can grow only to\nwhat both its maker and the caller see. Changing what a snapshot shows keeps its numbers.\n\n**Right:** `usage.share` on the organization in the path.",
+        "operationId": "patchOrgsOrgSharedLinksLink",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SharedLinkId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedLinkUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedLinkView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:usage.share"
+      }
+    },
+    "/platform/v1/orgs/{org}/shared-links/{link}/copy": {
+      "post": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "The address of a shared link, to copy it again.",
+        "description": "One's own link, or with a recent sign-in any with `usage.share.manage` whose\nnumbers one sees. Written to the audit log. Links made before Kaeso kept addresses have none\nto copy (`can_copy`); a new address gives them one.\n\n**Right:** `usage.share` on the organization in the path; a console session only.",
+        "operationId": "postOrgsOrgSharedLinksLinkCopy",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SharedLinkId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedLinkAddress"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "right:usage.share"
+      }
+    },
+    "/platform/v1/orgs/{org}/shared-links/{link}/preview": {
+      "get": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "What a shared link shows, without opening it.",
+        "description": "One's own link, or any with `usage.share.manage` whose numbers one sees. Not\ncounted as an open. The numbers hold everything its maker could show, as a new link's preview\ndoes; a snapshot made before Kaeso kept that has only what it shows.\n\n**Right:** `usage.share` on the organization in the path.",
+        "operationId": "getOrgsOrgSharedLinksLinkPreview",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SharedLinkId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:usage.share"
+      }
+    },
+    "/platform/v1/orgs/{org}/shared-links/{link}/renew": {
+      "post": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "Gives a shared link a new address; the old one stops working at once.",
+        "description": "For a link that reached the wrong person, or one made before Kaeso kept\naddresses. One's own link, or with a recent sign-in any with `usage.share.manage` whose\nnumbers one sees. Everything else about the link stays.\n\n**Right:** `usage.share` on the organization in the path; a console session only.",
+        "operationId": "postOrgsOrgSharedLinksLinkRenew",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "link",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SharedLinkId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedLinkSecret"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
           }
         ],
         "x-kaeso-access": "right:usage.share"
@@ -38272,8 +38651,62 @@
           "share"
         ],
         "summary": "The preview image of a shared link, for chats and social posts.",
-        "description": "A 1200×630 PNG with the chart of the link's metric over its period; a\nlink for members only gets an image without numbers. Not counted as an open.\n\n**Access:** public; no authentication.",
+        "description": "A 1200×630 PNG with the link's title, its period, its main figure and the\nchart of its metric; one for members only says just that. Not counted as an open.\n\n**Access:** public; no authentication.",
         "operationId": "getShareTokenImagePng",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "description": "The token after `/share/` in the link's address.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image",
+            "content": {
+              "image/png": {}
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "x-kaeso-access": "public"
+      }
+    },
+    "/platform/v1/share/{token}/picture": {
+      "get": {
+        "tags": [
+          "share"
+        ],
+        "summary": "The picture of the organization that shares a link.",
+        "description": "For the page of the link; whoever can open the link gets it, unless the link\nleaves the organization out. Not counted as an open.\n\n**Access:** public; no authentication.",
+        "operationId": "getShareTokenPicture",
         "parameters": [
           {
             "name": "token",
@@ -54061,7 +54494,9 @@
                 "hide_members",
                 "hide_keys",
                 "hide_projects",
+                "hide_organization",
                 "audience",
+                "can_copy",
                 "created_by",
                 "created_at",
                 "views"
@@ -54070,6 +54505,10 @@
                 "audience": {
                   "type": "string",
                   "description": "Who can open it: `anyone` with the link, or `members` of the organization\nsigned in to Kaeso."
+                },
+                "can_copy": {
+                  "type": "boolean",
+                  "description": "Whether its address can be copied again; `false` for links made before Kaeso kept\naddresses and for one whose master key is gone, which a new address brings back."
                 },
                 "created_at": {
                   "type": "string",
@@ -54111,6 +54550,10 @@
                 "hide_members": {
                   "type": "boolean",
                   "description": "Whether members show as *Member 1*, *Member 2* and so on."
+                },
+                "hide_organization": {
+                  "type": "boolean",
+                  "description": "Whether the organization's name and picture are left out."
                 },
                 "hide_projects": {
                   "type": "boolean",
@@ -65644,7 +66087,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "The place of a hidden member or key, as in a breakdown.",
+            "description": "The place of a hidden member or key, as in a breakdown; a preview has it beside\nthe name.",
             "minimum": 0
           },
           "period": {
@@ -65689,6 +66132,20 @@
             ],
             "format": "date-time",
             "description": "When the current window began; `null` for rates, `total`, and a snapshot kept before\nwindows had starts."
+          }
+        }
+      },
+      "SharedLinkAddress": {
+        "type": "object",
+        "description": "The address of a shared link.",
+        "required": [
+          "url"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "The address to share.",
+            "example": "https://kaeso.example.com/share/9fQ2kX7mVb3pL8rT1wZ5yH4uJ6sD0gA2cE7nM1qR3tU"
           }
         }
       },
@@ -65745,6 +66202,13 @@
               "null"
             ],
             "description": "Show members as *Member 1*, *Member 2* and so on."
+          },
+          "hide_organization": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Leave out the organization's name and picture."
           },
           "hide_projects": {
             "type": [
@@ -65829,7 +66293,7 @@
       },
       "SharedLinkSecret": {
         "type": "object",
-        "description": "A new shared link, with its address shown this once.",
+        "description": "A shared link with its address.",
         "required": [
           "link",
           "url"
@@ -65841,10 +66305,112 @@
           },
           "url": {
             "type": "string",
-            "description": "The address to share; it holds the link's token, which Kaeso keeps only\nas a hash.",
+            "description": "The address to share. It holds the link's token, which Kaeso keeps sealed; the\nlink's maker can copy it again in the console.",
             "example": "https://kaeso.example.com/share/9fQ2kX7mVb3pL8rT1wZ5yH4uJ6sD0gA2cE7nM1qR3tU"
           }
         }
+      },
+      "SharedLinkUpdate": {
+        "type": "object",
+        "description": "Changes to a shared link, whose address stays; absent fields stay as they are.",
+        "properties": {
+          "audience": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`members`, or `anyone` where the organization allows it."
+          },
+          "days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The days a live link shows, today included, 1 to 400."
+          },
+          "expires_in_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "1, 7, 30 or 90 days from now; `null` for a link that never expires, where the\norganization allows it."
+          },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The first day of a snapshot (UTC)."
+          },
+          "hide_keys": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Show keys as *Key 1*, *Key 2* and so on."
+          },
+          "hide_members": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Show members as *Member 1*, *Member 2* and so on."
+          },
+          "hide_organization": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Leave out the organization's name and picture."
+          },
+          "hide_projects": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Show projects as *Project 1*, *Project 2* and so on."
+          },
+          "live": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "`true`: the last days whenever it is opened. `false`: a snapshot of `from` to `to`\nas the numbers are now."
+          },
+          "metric": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The metric its chart shows."
+          },
+          "show_costs": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Show costs; its maker and whoever changes it need the right to see them."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The title the page shows, 1 to 100 characters."
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The last day of a snapshot (UTC), at most 400 days after `from`."
+          }
+        },
+        "additionalProperties": false
       },
       "SharedLinkView": {
         "type": "object",
@@ -65859,7 +66425,9 @@
           "hide_members",
           "hide_keys",
           "hide_projects",
+          "hide_organization",
           "audience",
+          "can_copy",
           "created_by",
           "created_at",
           "views"
@@ -65868,6 +66436,10 @@
           "audience": {
             "type": "string",
             "description": "Who can open it: `anyone` with the link, or `members` of the organization\nsigned in to Kaeso."
+          },
+          "can_copy": {
+            "type": "boolean",
+            "description": "Whether its address can be copied again; `false` for links made before Kaeso kept\naddresses and for one whose master key is gone, which a new address brings back."
           },
           "created_at": {
             "type": "string",
@@ -65909,6 +66481,10 @@
           "hide_members": {
             "type": "boolean",
             "description": "Whether members show as *Member 1*, *Member 2* and so on."
+          },
+          "hide_organization": {
+            "type": "boolean",
+            "description": "Whether the organization's name and picture are left out."
           },
           "hide_projects": {
             "type": "boolean",
@@ -66070,7 +66646,7 @@
               "string",
               "null"
             ],
-            "description": "The project's, key's or member's name; `null` when the link hides it or the\nrow is a day, model, route or client."
+            "description": "The project's, key's or member's name, the model's in KPMR, or a route's provider's;\n`null` when the link hides it, for a member without a name, a model KPMR doesn't\nknow, an organization's own provider, and a row that is a day or a client."
           },
           "number": {
             "type": [
@@ -66078,7 +66654,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "The place of a hidden project, key or member, 1 for the one with the most\nrequests, shown as *Member 1* and the like; `null` when its name shows.",
+            "description": "The place of a hidden project, key or member, 1 for the one with the most\nrequests, shown as *Member 1* and the like; `null` when its name shows. A preview\nhas both, so it can show either.",
             "minimum": 0
           },
           "output_tokens": {
@@ -66114,6 +66690,7 @@
           "kind",
           "title",
           "organization",
+          "organization_picture",
           "live",
           "from",
           "to",
@@ -66121,6 +66698,7 @@
           "costs",
           "currency",
           "created_at",
+          "as_of",
           "made_with_kaeso",
           "days",
           "previous_days",
@@ -66128,6 +66706,11 @@
           "limits"
         ],
         "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the numbers were read: as the page was opened, or when a snapshot was taken."
+          },
           "breakdowns": {
             "type": "array",
             "items": {
@@ -66201,7 +66784,11 @@
           },
           "organization": {
             "type": "string",
-            "description": "The organization's name."
+            "description": "The organization's name; empty when the link leaves it out."
+          },
+          "organization_picture": {
+            "type": "boolean",
+            "description": "Whether the organization has a picture to show, at `/share/{token}/picture`."
           },
           "previous_days": {
             "type": "array",
