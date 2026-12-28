@@ -120,7 +120,6 @@ describe("the organization's shared links", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByText(link.title));
     const change = await screen.findByRole("dialog", { name: "Change the link" });
-    await user.click(within(change).getByRole("button", { name: "Title, names and more" }));
     await waitFor(() => expect(within(change).getByText(/^What the other person sees/)).toBeInTheDocument());
     await user.click(within(change).getByRole("checkbox", { name }));
     expect(within(change).getByRole("textbox", { name: "Title" })).toHaveValue(title);
