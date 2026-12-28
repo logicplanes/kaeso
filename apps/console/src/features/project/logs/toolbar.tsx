@@ -137,21 +137,12 @@ export function FilterToolbar({
   const [added, setAdded] = useState<string[]>([]);
   const button = useRef<HTMLButtonElement>(null);
   const wasAdding = useRef(adding);
-  const [removed, setRemoved] = useState<string | null>(null);
   const present = filters.filter((f) => f.value !== undefined || adding === f.id);
-  const gone = present.some((f) => f.id === removed) ? null : removed;
-  const refocus = () => {
-    if (document.activeElement === document.body) button.current?.focus({ preventScroll: true });
-  };
   // Chosen or given up, a filter's list goes with its chip, or with the one drawn until the address has the value.
   useEffect(() => {
-    if (wasAdding.current && !adding) refocus();
+    if (wasAdding.current && !adding && document.activeElement === document.body) button.current?.focus({ preventScroll: true });
     wasAdding.current = adding;
   }, [adding]);
-  // The last chip taken away leaves none beside it to go on with.
-  useEffect(() => {
-    if (gone) refocus();
-  }, [gone]);
   const active = [...present.filter((f) => !added.includes(f.id)), ...added.flatMap((id) => present.filter((f) => f.id === id))];
   const rest = filters.filter((f) => !active.includes(f));
   const add = (f: FilterDef) => {
@@ -162,7 +153,6 @@ export function FilterToolbar({
   const chips = active.map((f) => {
     const id = f.id;
     const onRemove = () => {
-      setRemoved(id);
       setAdding(null);
       onChange(id, undefined);
     };

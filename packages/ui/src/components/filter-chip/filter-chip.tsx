@@ -195,8 +195,16 @@ export const FilterChip = forwardRef<HTMLDivElement, FilterChipProps>(function F
   const remove = () => {
     const chip = root.current;
     if (chip?.parentElement && chip.contains(document.activeElement)) {
-      const others = rowItems(chip.parentElement).filter((el) => !chip.contains(el));
-      next.current = others.find((el) => chip.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) ?? others.at(-1) ?? null;
+      const beside = (bar: Element | null | undefined) => (bar ? rowItems(bar as HTMLElement).filter((el) => !chip.contains(el)) : []);
+      const others = beside(chip.parentElement);
+      const bar = chip.closest('[role="toolbar"]');
+      // The last chip of a toolbar's own line leads to the bar's controls, whose last is what adds a filter.
+      next.current =
+        others.find((el) => chip.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) ??
+        others.at(-1) ??
+        beside(bar?.firstElementChild).at(-1) ??
+        beside(bar).at(-1) ??
+        null;
     }
     onRemove?.();
   };

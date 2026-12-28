@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { FilterChip } from "./filter-chip.js";
 import { Menu } from "../menu/menu.js";
+import { Toolbar } from "../toolbar/toolbar.js";
 import { phone } from "../../../test/phone.js";
 
 afterEach(() => {
@@ -294,6 +295,27 @@ describe("FilterChip", () => {
     expect(screen.getByRole("button", { name: "Remove the Status filter" })).toHaveFocus();
     await userEvent.keyboard("{Backspace}");
     expect(screen.queryByRole("group")).toBeNull();
+  });
+
+  it("the last one of a toolbar leaves the focus on the bar's own controls, not on the page", async () => {
+    function Bar() {
+      const [on, setOn] = useState(true);
+      return (
+        <Toolbar
+          aria-label="Requests"
+          end={<button type="button">Display options</button>}
+          filters={on && <FilterChip property="Status" operator="is" value="a" values={[{ value: "a", label: "a" }]} onRemove={() => setOn(false)} />}
+        >
+          <button type="button">Period</button>
+          <button type="button">Add filter</button>
+        </Toolbar>
+      );
+    }
+    render(<Bar />);
+    screen.getByRole("button", { name: "Status is a" }).focus();
+    await userEvent.keyboard("{Backspace}");
+    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.getByRole("button", { name: "Add filter" })).toHaveFocus();
   });
 
   it("takes the typed text as the value, from its item or with Enter, beside the values it matches", async () => {
