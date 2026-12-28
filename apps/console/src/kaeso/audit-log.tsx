@@ -41,6 +41,7 @@ import { patchSearch, type SearchPatch } from "~/search";
 import { dayKey, inZone, yearOf } from "~/format/zone";
 import { cellWidth } from "~/format/text-width";
 import { PhoneFilters, type PhoneFilter } from "~/kaeso/phone-filters";
+import { isolated } from "~/kaeso/unseen";
 import { usePhone } from "~/shell/use-phone";
 import { NameOnItsWay } from "./by-id";
 import { PartyAvatar } from "./party-avatar";
@@ -429,8 +430,8 @@ function agentName(agent: NonNullable<ActorView["agent"]>): { name: string; mode
 function viaAgent(name: string, agent: ReturnType<typeof agentName>): string {
   const model = modelLabel(agent.model);
   return model
-    ? t("kaeso.audit.viaAgent", "{name} · via {agent} ({model})", { name, agent: agent.name, model })
-    : t("kaeso.audit.viaAgentOnly", "{name} · via {agent}", { name, agent: agent.name });
+    ? t("kaeso.audit.viaAgent", "{name} · via {agent} ({model})", { name: isolated(name), agent: isolated(agent.name), model })
+    : t("kaeso.audit.viaAgentOnly", "{name} · via {agent}", { name: isolated(name), agent: isolated(agent.name) });
 }
 
 function actorText(actor: ActorView, partyLabel: (p: PartyRef) => PartyLabel): string {

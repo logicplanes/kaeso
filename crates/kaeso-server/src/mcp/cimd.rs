@@ -75,14 +75,7 @@ pub fn valid_url(raw: &str) -> Option<Url> {
 }
 
 fn clean(s: Option<String>, max: usize) -> Option<String> {
-    s.map(|s| {
-        s.trim()
-            .chars()
-            .filter(|c| !kaeso_core::text::hidden(*c))
-            .take(max)
-            .collect::<String>()
-    })
-    .filter(|s| !s.is_empty())
+    kaeso_core::text::given_name(&s?, max)
 }
 
 pub fn describe(url: &Url, body: &[u8]) -> Result<Described, Refused> {

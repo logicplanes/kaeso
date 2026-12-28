@@ -5,7 +5,8 @@ import { Text } from "@logicplanes/kaeso-ui";
 export function Named({ children }: { children: ReactNode }) {
   return (
     <Text weight="medium" className="wrap-anywhere">
-      {children}
+      {/* A name of right-to-left letters keeps to itself instead of turning the words beside it. */}
+      <bdi>{children}</bdi>
     </Text>
   );
 }

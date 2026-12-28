@@ -316,13 +316,7 @@ struct Registered {
 }
 
 fn clean(s: Option<&str>, max: usize) -> Option<String> {
-    let s = s?.trim();
-    (!s.is_empty()).then(|| {
-        s.chars()
-            .filter(|c| !kaeso_core::text::hidden(*c))
-            .take(max)
-            .collect()
-    })
+    kaeso_core::text::given_name(s?, max)
 }
 
 fn metadata_error(description: &str) -> Response {
