@@ -930,3 +930,38 @@ async fn a_project_with_guardrails_runs_no_message_batches() {
             .all(|r| !r.path.starts_with("/v1/messages/batches"))
     );
 }
+
+#[tokio::test]
+async fn a_message_batch_is_recorded_whole_when_the_app_that_deletes_it_leaves() {
+    let (env, charging) = common::v1::env_waiting(|o| {
+        o.upstream_request_id
+            .as_deref()
+            .is_some_and(|id| id.starts_with("gone-"))
+    })
+    .await;
+    let requests = ["gone-1", "gone-2", "gone-3"].map(|id| request(id, MODEL, "Say blue."));
+    let id = created(&env, requests.to_vec()).await;
+    let path = format!("/v1/messages/batches/{id}");
+    let asked = send(&env, &env.key, "DELETE", &path, None);
+    common::v1::leaves(asked, charging.holds_one()).await;
+    charging.let_go();
+    assert_eq!(recorded(&env, "gone-").await.len(), 3);
+    assert!(accounted(&env, &id).await);
+}
+
+#[tokio::test]
+async fn a_message_batch_is_kept_when_the_app_leaves_while_anthropic_starts_it() {
+    let env = env().await;
+    let mut gate = env.mock.gate();
+    let requests = vec![request("a", MODEL, &format!("Hi {}", gate.marker()))];
+    common::v1::leaves(create(&env, &env.key, requests), gate.wait_for(1)).await;
+    gate.open();
+    env.app.state.in_flight.settled().await;
+    let listed = get(&env, "/v1/messages/batches").await;
+    assert_eq!(
+        listed.json()["data"].as_array().unwrap().len(),
+        1,
+        "{}",
+        listed.text()
+    );
+}

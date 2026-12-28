@@ -1009,7 +1009,13 @@ async fn refresh(asking: &Asking<'_>, row: VideoRow) -> Result<VideoRow, KppErro
             return Ok(row);
         }
     };
-    Box::pin(settle(state, row, job)).await
+    // The job is marked billed before it is charged, so both happen also when the app leaves.
+    let task = state.clone();
+    state
+        .in_flight
+        .through(async move { settle(&task, row, job).await })
+        .await
+        .unwrap_or_else(|| Err(pipeline::shutting_down()))
 }
 
 fn owner_of(row: &VideoRow) -> Caller {

@@ -7,7 +7,6 @@
 //! OpenAI's format. Once it ends, each result is recorded as a request at the batch price, once,
 //! even when recording stops halfway and starts again; results stream through line by line.
 
-use std::collections::HashSet;
 use std::sync::Arc;
 
 use axum::body::Body;
@@ -26,14 +25,14 @@ use kaeso_core::catalogue::{Effective, Fields, capability};
 use kaeso_core::id::{OrgId, ProjectId, RequestId};
 use kaeso_core::provider::AuthMethod;
 use kaeso_core::providers::ProviderRef;
-use kaeso_kpp::{DialectId, ErrorKind, KppError, Reply, Request, RequestKind, StreamMode, Usage};
+use kaeso_kpp::{DialectId, ErrorKind, KppError, Reply, Request, RequestKind, StreamMode};
 use kaeso_store::pg::batches::{self as store, BatchRow, Cursor, FileRow, MESSAGES_ENDPOINT};
 use serde_json::Value;
 use uuid::Uuid;
 
 use super::batch_limits::Demand;
 use super::batches::{
-    RECORDED_AT_ONCE, SETTLING_LEASE, Sent, caller, caller_of, current, reach, send, settle_leased,
+    Ran, Results, Sent, caller, caller_of, current, reach, record_results, send, settle,
     store_error, stream_lines, translating_busy,
 };
 use super::errors::{Served, error, respond, stamp};
@@ -746,15 +745,12 @@ async fn results_of(
     .await
 }
 
-/// What one result recorded as a request says: `None` for a request that never ran.
-struct Ran {
-    custom_id: String,
-    status: u16,
-    usage: Option<Usage>,
-    model: Option<String>,
-}
-
-fn ran(line: &[u8], provider: &ProviderRef) -> Result<Option<Ran>, KppError> {
+// `None` for a request that was canceled or expired: it never reached the model.
+fn ran(
+    line: &[u8],
+    _: (DialectId, RequestKind),
+    provider: &ProviderRef,
+) -> Result<Option<Ran>, KppError> {
     let result = wire::decode_result(line, &result_ctx(provider)).map_err(|e| {
         tracing::warn!(error = %Said(&e.message), "cannot read a line of a batch's results");
         unreadable()
@@ -772,97 +768,23 @@ fn ran(line: &[u8], provider: &ProviderRef) -> Result<Option<Ran>, KppError> {
         status,
         usage,
         model,
+        stored: None,
     }))
 }
 
-/// Records each request of an ended batch that ran as a request at the batch price, and lets
-/// the batch's hold go once all are. A request that was canceled or expired never reached the
-/// model and is not recorded. `false` while another gateway records them, or when this one
-/// stopped for shutdown; whoever comes next records only what is left.
-async fn settle(
+pub(super) async fn record(
     state: &AppState,
     row: &BatchRow,
     provider: &ProviderRef,
     credential: &crate::services::credentials::Resolved,
 ) -> Result<bool, KppError> {
-    settle_leased(state, row, record(state, row, provider, credential)).await
-}
-
-async fn record(
-    state: &AppState,
-    row: &BatchRow,
-    provider: &ProviderRef,
-    credential: &crate::services::credentials::Resolved,
-) -> Result<bool, KppError> {
-    let shutdown = state.in_flight.cut();
-    let prices = crate::services::catalogue::stored_prices(row.prices.as_ref());
-    let mut lines = results_of(state, provider, credential, &row.upstream_id).await?;
-    let mut group = Vec::with_capacity(RECORDED_AT_ONCE);
-    loop {
-        let line = lines.next().await.transpose()?;
-        if let Some(line) = line.clone() {
-            let p = provider.clone();
-            let len = line.len();
-            if let Some(r) = pipeline::off_thread(len, move || ran(&line, &p)).await?? {
-                group.push(r);
-            }
-        }
-        if group.len() >= RECORDED_AT_ONCE || (line.is_none() && !group.is_empty()) {
-            record_group(state, row, prices.as_ref(), std::mem::take(&mut group)).await?;
-            if shutdown.is_cancelled() {
-                return Ok(false);
-            }
-            store::hold_settling(&state.pg, row.id, state.clock.now() + SETTLING_LEASE)
-                .await
-                .map_err(store_error)?;
-        }
-        if line.is_none() {
-            return Ok(true);
-        }
-    }
-}
-
-async fn record_group(
-    state: &AppState,
-    row: &BatchRow,
-    prices: Option<&Fields>,
-    group: Vec<Ran>,
-) -> Result<(), KppError> {
-    let ids: Vec<String> = group.iter().map(|r| r.custom_id.clone()).collect();
-    let mut fresh: HashSet<String> = store::note_recorded(&state.pg, row.id, &ids)
-        .await
-        .map_err(store_error)?
-        .into_iter()
-        .collect();
-    for r in group {
-        if !fresh.remove(&r.custom_id) {
-            continue;
-        }
-        let mut o = pipeline::blank_outcome(RequestId::new());
-        o.caller = Some(caller_of(row));
-        o.ingress = D;
-        o.egress = Some(D);
-        o.kind = RequestKind::Generate;
-        o.provider = kaeso_core::provider::provider(&row.provider).map(|p| p.id);
-        o.requested_model = Some(row.model.clone());
-        o.catalogue_model_id = Some(row.catalogue_model_id);
-        o.credential_id = Some(row.credential_id);
-        // Counted under the model its entry called, as every other request is.
-        o.model_id = Some(
-            row.called_model
-                .clone()
-                .unwrap_or_else(|| row.upstream_model.clone()),
-        );
-        o.response_model = r.model;
-        o.prices = prices.cloned();
-        o.price_origin = crate::services::catalogue::stored_origin(row.price_origin.as_ref());
-        o.status = r.status;
-        o.usage = r.usage;
-        o.started_at = state.clock.now();
-        o.upstream_request_id = Some(r.custom_id);
-        state.sink.finish(state, o).await;
-    }
-    Ok(())
+    let lines = results_of(state, provider, credential, &row.upstream_id).await?;
+    let results = Results {
+        dialect: D,
+        kind: RequestKind::Generate,
+        read: ran,
+    };
+    record_results(state, row, provider, lines, &results).await
 }
 
 // ----- the other endpoints -----
@@ -1042,17 +964,22 @@ fn batch_answer(state: &AppState, row: Result<BatchRow, KppError>) -> Response {
     )
 }
 
+// The provider bills a batch it started even when the app hangs up, so starting one runs to its end.
 pub(super) async fn create_batch(
     State(state): State<AppState>,
     ip: ClientIp,
     headers: HeaderMap,
     body: Body,
 ) -> Response {
-    let created = async {
-        let c = caller(&state, &headers, ip).await?;
-        create(&state, &c, &headers, body).await
-    }
-    .await;
+    let task = state.clone();
+    let created = state
+        .in_flight
+        .through(async move {
+            let c = caller(&task, &headers, ip).await?;
+            create(&task, &c, &headers, body).await
+        })
+        .await
+        .unwrap_or_else(|| Err(pipeline::shutting_down()));
     match created {
         Ok((row, served)) => {
             let mut resp = batch_answer(&state, Ok(row));

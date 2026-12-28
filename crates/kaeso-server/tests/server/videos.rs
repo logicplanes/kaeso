@@ -1648,3 +1648,21 @@ async fn a_started_video_counts_once_in_request_budgets_when_it_starts() {
         "its end counts no second request"
     );
 }
+
+#[tokio::test]
+async fn a_finished_video_is_billed_when_the_app_leaves_while_it_is_charged() {
+    let (env, charging) = common::v1::env_waiting(|o| o.video == Some(VideoCall::Completed)).await;
+    setup(&env).await;
+    let id = create(&env, grok("8")).await.json()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let asked = async {
+        for _ in 0..3 {
+            retrieve(&env, &id).await;
+        }
+    };
+    common::v1::leaves(asked, charging.holds_one()).await;
+    charging.let_go();
+    assert_eq!(completions(&env).await.len(), 1);
+}

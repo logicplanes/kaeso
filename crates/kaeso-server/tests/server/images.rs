@@ -1142,3 +1142,21 @@ async fn an_upload_whose_field_name_nests_more_than_32_levels_is_refused() {
     .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
 }
+
+#[tokio::test]
+async fn a_finished_generation_is_billed_when_the_app_leaves_while_it_is_charged() {
+    let (env, charging) = common::v1::env_waiting(|o| {
+        o.generation == Some(kaeso_server::model_api::hooks::GenerationCall::Completed)
+    })
+    .await;
+    with_elevenlabs(&env).await;
+    let id = start(&env, "A lighthouse").await;
+    let asked = async {
+        for _ in 0..3 {
+            generation(&env, &id).await;
+        }
+    };
+    common::v1::leaves(asked, charging.holds_one()).await;
+    charging.let_go();
+    assert_eq!(finished_generations(&env).await.len(), 1);
+}

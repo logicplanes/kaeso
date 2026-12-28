@@ -1742,3 +1742,93 @@ async fn an_output_larger_than_a_provider_answer_streams_through_and_is_recorded
         .collect();
     assert_eq!(got.len(), 1_100);
 }
+
+fn a_batchs_line(o: &kaeso_server::model_api::hooks::Outcome) -> bool {
+    o.upstream_request_id
+        .as_deref()
+        .is_some_and(|id| id.starts_with("gone-"))
+}
+
+#[tokio::test]
+async fn a_batch_is_recorded_whole_when_the_app_leaves_while_its_lines_are_charged() {
+    let (env, charging) = common::v1::env_waiting(a_batchs_line).await;
+    let (id, uuid) = created_batch(&env, &["gone-1", "gone-2", "gone-3"]).await;
+    common::v1::leaves(ask(&env, &id), charging.holds_one()).await;
+    charging.let_go();
+    assert_eq!(
+        recorded(&env, "gone-").await,
+        ["gone-1", "gone-2", "gone-3"]
+    );
+    assert!(settled(&env, uuid).await);
+}
+
+#[tokio::test]
+async fn a_batchs_lines_name_the_provider_key_that_paid() {
+    let env = env().await;
+    let (id, uuid) = created_batch(&env, &["paid-1"]).await;
+    ask(&env, &id).await;
+    let key: uuid::Uuid = sqlx::query_scalar("SELECT credential_id FROM batches WHERE id = $1")
+        .bind(uuid)
+        .fetch_one(&env.app.state.pg)
+        .await
+        .unwrap();
+    let outcomes = env.outcomes().await;
+    let line = outcomes
+        .iter()
+        .find(|o| o.upstream_request_id.as_deref() == Some("paid-1"))
+        .unwrap();
+    assert_eq!(line.credential_id, Some(key));
+}
+
+async fn file_of_one(env: &Env) -> String {
+    let lines = [line("a", "/v1/chat/completions", "gpt-4o", "Say blue.")];
+    let r = upload(env, &env.key, &lines).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    r.json()["id"].as_str().unwrap().to_owned()
+}
+
+fn create_with(file: &str, job: &str) -> Vec<u8> {
+    json!({
+        "input_file_id": file, "endpoint": "/v1/chat/completions", "completion_window": "24h",
+        "metadata": { "job": job }
+    })
+    .to_string()
+    .into_bytes()
+}
+
+#[tokio::test]
+async fn a_batch_is_kept_when_the_app_leaves_while_the_provider_starts_it() {
+    let env = env().await;
+    let file = file_of_one(&env).await;
+    let mut gate = env.mock.gate();
+    let body = create_with(&file, &gate.marker());
+    let json = Some("application/json".to_owned());
+    let asked = send(&env, &env.key, "POST", "/v1/batches", json, body);
+    common::v1::leaves(asked, gate.wait_for(1)).await;
+    gate.open();
+    env.app.state.in_flight.settled().await;
+    let listed = send(&env, &env.key, "GET", "/v1/batches", None, vec![]).await;
+    assert_eq!(
+        listed.json()["data"].as_array().unwrap().len(),
+        1,
+        "{}",
+        listed.text()
+    );
+}
+
+#[tokio::test]
+async fn a_batch_kaeso_cannot_keep_is_cancelled_at_the_provider() {
+    let env = env().await;
+    let file = file_of_one(&env).await;
+    sqlx::query("ALTER TABLE batches ADD CONSTRAINT full_disk CHECK (false) NOT VALID")
+        .execute(&env.app.state.pg)
+        .await
+        .unwrap();
+    let r = create(&env, &env.key, &file).await;
+    assert!(r.status.is_server_error(), "{}", r.text());
+    let last = env.mock.last().unwrap();
+    assert_eq!(
+        (last.method.as_str(), last.path.as_str()),
+        ("POST", "/v1/batches/batch_mock1/cancel")
+    );
+}
