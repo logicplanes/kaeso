@@ -211,7 +211,8 @@ const Root = forwardRef<HTMLElement, AppSidebarProps>(function AppSidebar(
       >
         {nav}
       </div>
-      {resizable && mod && <mod.Feel nav={navEl} panel={panel} area={area} page={page} hidden={hidden} follow={follow} />}
+      {/* A panel over the page goes by its rules also where its width is fixed. */}
+      {(resizable || over) && mod && <mod.Feel nav={navEl} panel={panel} area={area} page={page} hidden={hidden} follow={follow} />}
     </div>
   );
 });

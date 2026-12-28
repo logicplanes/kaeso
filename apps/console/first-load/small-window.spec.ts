@@ -165,6 +165,8 @@ test.describe("turning a tablet, across 1024 and 640px and back", () => {
   const turn = async (tab: Page, check: (at: string) => Promise<void>) => {
     for (const width of WIDTHS) {
       await tab.setViewportSize({ width, height: 820 });
+      // WebKit names the new width before the page has taken its shape, and a check would read the one it had.
+      await tab.waitForFunction(`innerWidth === ${width} && new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(() => drawn(true))))`);
       await check(`at ${width}px`);
     }
   };
@@ -207,7 +209,7 @@ test.describe("turning a tablet, across 1024 and 640px and back", () => {
     const row = await atTop();
     expect(Number(row)).toBeGreaterThan(10);
     await turn(tab, async (at) => expect.poll(atTop, { message: `the row at the top ${at}` }).toBe(row));
-    expect(await number(body, "scrollTop")).toBe(900);
+    await expect.poll(() => number(body, "scrollTop"), "back at its place, to the pixel").toBe(900);
     await tab.context().close();
   });
 });
