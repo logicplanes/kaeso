@@ -1,7 +1,6 @@
 import { forwardRef, type AnchorHTMLAttributes, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
-import { isExternalHref, useLinkComponent } from "../../utils/link-provider.js";
-import { NewTabNote } from "../../utils/new-tab-note.js";
+import { NewTabNote, isExternalHref, useLinkComponent } from "../../utils/link-provider.js";
 import { Icon } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";
 

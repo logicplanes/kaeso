@@ -19,8 +19,7 @@ import {
 } from "react";
 import { cn } from "../../utils/cn.js";
 import { observeResize } from "../../utils/observe-resize.js";
-import { useLinkComponent } from "../../utils/link-provider.js";
-import { NewTabNote } from "../../utils/new-tab-note.js";
+import { NewTabNote, useLinkComponent } from "../../utils/link-provider.js";
 import { useHiddenDescription } from "../../utils/hidden-description.js";
 import { useStoredState } from "../../hooks/use-stored-state.js";
 import { lazyModule, useLazyModule } from "../../utils/lazy-module.js";

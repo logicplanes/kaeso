@@ -17,8 +17,7 @@ import {
 import { cn } from "../../utils/cn.js";
 import { PlateContent } from "../../utils/inset.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
-import { isExternalHref, useLinkComponent } from "../../utils/link-provider.js";
-import { NewTabNote } from "../../utils/new-tab-note.js";
+import { NewTabNote, isExternalHref, useLinkComponent } from "../../utils/link-provider.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon, type IconData } from "../icon/icon.js";
 import { isCompactRowControl } from "../../utils/row-control.js";
