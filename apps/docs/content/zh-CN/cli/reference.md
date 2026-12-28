@@ -610,6 +610,7 @@ kaeso --json --events up
 | `docker_not_allowed` | 您的账户无权使用 Docker | |
 | `docker_old` | Docker Engine 低于 28 版 | `version` |
 | `other_docker` | 安装的数据在另一个 Docker 中 | `answers`、`holds` |
+| `windows_containers` | Docker 运行的是 Windows 容器，而不是 Linux 容器 | |
 | `compose_missing` | 未安装 Docker Compose | |
 | `compose_old` | Docker Compose 低于 2.24 版 | `version` |
 | `architecture` | Kaeso 没有适用于本机的镜像 | |

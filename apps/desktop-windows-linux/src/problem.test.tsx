@@ -6,7 +6,7 @@ import { fakeShell, work } from "./test/shell";
 import { translator } from "./text";
 import type { Problem } from "./types";
 
-const t = translator("en");
+const t = translator("en", "linux");
 
 afterEach(() => {
   vi.useRealTimers();
@@ -51,7 +51,7 @@ describe("when an instance can't be opened", () => {
     const { shell } = fakeShell();
     render(<ProblemScreen t={t} shell={shell} instance={work} problem={{ kind: "certificate" }} />);
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(shell.retryInstance).toHaveBeenCalledExactlyOnceWith("a");
+    expect(shell.retryInstance).toHaveBeenCalledExactlyOnceWith("a", true);
     await userEvent.click(screen.getByRole("button", { name: "Open in browser" }));
     expect(shell.openInBrowser).toHaveBeenCalledExactlyOnceWith("a");
     await userEvent.click(screen.getByRole("button", { name: "Switch instance" }));
@@ -67,7 +67,7 @@ describe("when an instance can't be opened", () => {
     await vi.advanceTimersByTimeAsync(4999);
     expect(shell.retryInstance).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
-    expect(shell.retryInstance).toHaveBeenCalledExactlyOnceWith("a");
+    expect(shell.retryInstance).toHaveBeenCalledExactlyOnceWith("a", true);
     await vi.advanceTimersByTimeAsync(20_000);
     expect(shell.retryInstance).toHaveBeenCalledTimes(1);
     answer();

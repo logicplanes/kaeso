@@ -11,7 +11,7 @@ order: 1
 kaeso up
 ```
 
-Für einen Server, den andere unter einer Domain erreichen, nutzen Sie stattdessen [das Installationsskript](../self-hosting/installation.md). Auf einem Mac macht die [Kaeso-App](../console/desktop-app.md#kaeso-auf-diesem-mac-einrichten) dasselbe ohne Terminal.
+Für einen Server, den andere unter einer Domain erreichen, nutzen Sie stattdessen [das Installationsskript](../self-hosting/installation.md). Die Kaeso-App für den [Mac](../console/desktop-app.md#kaeso-auf-diesem-mac-einrichten) und die für [Windows und Linux](../console/desktop-app-windows-linux.md#kaeso-auf-diesem-computer-betreiben) können dasselbe ohne Terminal und zeigen auch die Installationen, die Sie hier anlegen.
 
 ## Bevor Sie beginnen
 

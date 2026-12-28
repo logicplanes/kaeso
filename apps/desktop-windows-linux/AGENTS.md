@@ -6,9 +6,10 @@ Rules for the Kaeso app for Windows and Linux, `apps/desktop-windows-linux`. The
 
 The **Kaeso app for Windows and Linux**: a native window around the [console](../console) of every Kaeso install a person adds, with the system's title bar and menu bar, keyboard shortcuts, an instance selector and sign-in through the browser. It does what the [app for Mac](../desktop) does, in one codebase for both systems. People read about it in [Kaeso app for Windows and Linux](https://docs.kaeso.app/console/desktop-app-windows-linux) (`apps/docs/content/<language>/console/desktop-app-windows-linux.md`), which the Help menu opens; keep that page's path.
 
-- **Is:** a [Tauri](https://tauri.app) 2 app. The Rust side in `src-tauri` owns the window, the menus, the instances and every decision about navigation; the page in `src` is the instance selector and the problem screen, built only from `@logicplanes/kaeso-ui`. Each instance is one web view of the system (WebView2 on Windows, WebKitGTK on Linux) with a data folder of its own, `<app data>/instances/<id>`, so cookies and storage never cross between installs.
+- **Is:** a [Tauri](https://tauri.app) 2 app. The Rust side in `src-tauri` owns the window, the menus, the instances and every decision about navigation; the page in `src` is the instance selector, the pages of an install on this computer and the problem screen, built only from `@logicplanes/kaeso-ui`. Each instance is one web view of the system (WebView2 on Windows, WebKitGTK on Linux) with a data folder of its own, `<app data>/instances/<id>`, so cookies and storage never cross between installs.
 - **Is not:** a second console. Every screen of an install is the console's own page; a feature people see in the console belongs in `apps/console`, with the app's part in the same pull request.
 - **Is not:** an API client. Besides loading pages, the app calls only `GET /platform/v1/auth/methods`, without cookies, to check that an address is Kaeso and whether it offers browser sign-in, and a release build's updater reads `desktop-update.json` from the latest GitHub release. The session lives in the console's cookie; the app never reads or stores a session or a key.
+- **Is not:** a second way to install Kaeso. An install on this computer is made, started, updated and deleted by the `kaeso` command that the app carries ([below](#kaeso-on-this-computer)), so the app and the terminal share every install.
 - **Is not:** part of the Cargo workspace. `src-tauri` has its own `Cargo.lock` and `deny.toml`, so the gateway's jobs need neither GTK nor WebKitGTK.
 
 ## Setup and commands
@@ -27,7 +28,7 @@ cargo deny --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml check
 pnpm --filter kaeso-desktop app build --bundles deb,rpm,appimage
 ```
 
-The Rust side embeds the built page, so `build` runs before `clippy` and `test`. On Windows the last command takes `--bundles nsis`. The **App for Linux** and **App for Windows** jobs in CI run all of this whenever the app changes, build the packages, and on Linux install the deb and check that its window appears (`scripts/starts.sh`).
+The Rust side embeds the built page, so `build` runs before `clippy` and `test`. On Windows the last command takes `--bundles nsis`. The **App for Linux** and **App for Windows** jobs in CI run all of this whenever the app changes, build the packages, and on Linux install the deb and check that its window appears (`scripts/starts.sh`). On Windows the installed app sets Kaeso up against the stand-in, and the job keeps a log and pictures of it (`scripts/installed.mjs`).
 
 ## Updates and releases
 
@@ -39,27 +40,54 @@ A copy that updates itself checks at launch and once a day, and `settings.json` 
 
 The Release workflow's **App for Windows and Linux** job builds and signs the NSIS installer, the deb, the rpm and the AppImage, and `scripts/desktop-update.mjs` gives them the names a release publishes and writes the feed. [Releasing](https://docs.kaeso.app/development/releasing#the-app-for-windows-and-linux) has the secrets and keys.
 
+## Kaeso on this computer
+
+The app runs the `kaeso` command of its own release and shows what it tells (`kaeso --json --events`, one JSON object a line; the recordings in `crates/kaeso-cli/tests/fixtures/events` are the contract, for the app for Mac too). `host.rs` holds that part without any of Tauri, `local.rs` joins it to the window.
+
+- **A closed list of requests.** `host/request.rs` has every request as a type: check, list, up, down, restart, update, remove and logs. A name keeps the command's own rule, a port is a number, and no request carries a path, an argument or a variable. Pages to open are a closed list too (`local::Guide`). A new wish of the page becomes a new type here, never a text that is passed on.
+- **Only the app's own page asks.** `commands.rs` lists everything a page can call; `capabilities/ui.json` gives the page `ui` all of it but `shell_post`, and an instance's web view gets `shell_post` alone, an install on this computer included. A window with logs has a capability of its own, for its install alone. `tests/bridge.rs` asks for each command from every side.
+- **The setup link holds a token.** It goes from the command into the instance's own web view, and is dropped when nobody opens it now: every start makes a new one until the first account exists. `SetupLink` can't be printed or serialized, and opens only at the address of its instance.
+- **Nothing stays behind.** Closing the command's input asks it to stop, and it cleans up. If the app crashes, Linux ends the command through its parent-death signal and Windows through a job object, which lets Docker Desktop out. Closing the app during a set-up, an update or a start that downloads asks once. A stop, a restart, a deletion, a plain start and an update past its download end first: `Host::shut_down` gives them a minute, then the app asks.
+- **An AppImage's variables stay in it.** `host/environment.rs` takes away what its start script sets, or `docker` would load the app's libraries.
+- **An update by itself** (`local::updates_now`) is off until somebody turns it on. It waits until the window has been in the background for 10 minutes and nothing works, tries one that failed only again when the network was missing, an hour later, and leaves steps by hand to a person. An install with an updater of its own keeps that choice in its console.
+- **It looks, and doesn't watch.** Docker is asked when the window comes to the front, after an action, and every 15 seconds while the selector or a problem is on screen. Only a set-up that waits for Docker looks every 3 seconds.
+- **Where the command lies** (`scripts/desktop-command.mjs`): `command\kaeso.exe` beside the app on Windows, `/usr/lib/Kaeso/command/kaeso` in the deb and the rpm, `usr/share/Kaeso/command/kaeso` in the AppImage. Never on the PATH, where the `kaeso-cli` package has its own, and never under an AppImage's `usr/lib`, where linuxdeploy rewrites every program and a static one no longer starts. On Windows `nsis/hooks.nsh` moves a command that still runs out of the way of the new one.
+
+The page has one page for each state, in `src/set-up.tsx`, `work.tsx`, `stopped.tsx` and `logs.tsx`, all on the same `Stage`; `src/app.tsx` chooses between them. A failure gets its words by the `reason` the command gives, and one without a reason speaks in the command's own words. "This computer" is "this PC" on Windows: a key that ends in `.windows` in the catalogs holds what Windows says in its own way, for the page and the Rust side alike.
+
+The tests in `tests/host.rs` play the recordings through `examples/stand-in.rs`, a program that takes the command's place. To run the app with a real one, build it and name it; only a debug build reads the variable:
+
+```sh
+cargo build -p kaeso-cli
+KAESO_COMMAND="$PWD/target/debug/kaeso" pnpm --filter kaeso-desktop app dev
+```
+
 ## Licences
 
 `src-tauri/deny.toml` allows what the root `deny.toml` allows, and MPL-2.0 for exactly five crates that Tauri needs: `cssparser`, `cssparser-macros`, `selectors`, `dtoa-short` and `option-ext`. Never widen that to a licence-wide allowance. The AppImage carries the system's GTK and WebKitGTK, which are LGPL, unchanged; the deb and the rpm depend on the distribution's packages, and Windows uses WebView2.
 
 ## Where things are
 
-| Path                                         | Holds                                                                                                           |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `src/`                                       | The app's own page: the instance selector, the problem screen, and their words in `locales/`                    |
-| `src-tauri/src/app.rs`                       | The window, the web views, the commands the page calls, downloads and the app's state                           |
-| `src-tauri/src/instances.rs`                 | The instances, kept in the list shared with `kaeso` (`crates/kaeso-instances`); nothing else reads or writes it |
-| `src-tauri/src/question.rs`                  | Questions with two answers, where a dismissed one is always a no                                                |
-| `src-tauri/src/probe.rs`                     | The check that an address is Kaeso; `kaeso-instances` reads the address (`https`, `http` only for local ones)   |
-| `src-tauri/src/policy.rs`                    | Which navigations and new windows stay in the app, open in the browser or start a sign-in                       |
-| `src-tauri/src/shell.rs`, `shell.js`         | The bridge with the console                                                                                     |
-| `src-tauri/src/sign_in.rs`                   | The browser sign-in: PKCE, the `state` check and the `kaeso://` callback                                        |
-| `src-tauri/src/menu.rs`, `text.rs`           | The menu bar with each system's shortcuts, and the Rust side's words                                            |
-| `src-tauri/src/layout.rs`                    | Which web view is in front, and the room under the menu bar that each one fills                                 |
-| `src-tauri/src/settings.rs`, `downloads.rs`  | The window's frame and each instance's zoom, and where a download is saved                                      |
-| `src-tauri/tauri.conf.json`, `capabilities/` | The bundle's settings and what the app's own page may call; an instance's page gets only `shell_post`           |
-| `scripts/starts.sh`                          | CI's check that the installed app shows its window                                                              |
+| Path                                         | Holds                                                                                                                                            |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/`                                       | The app's own page: the instance selector, the pages of an install on this computer, the problem screen, the logs, and their words in `locales/` |
+| `src-tauri/src/app.rs`                       | The window, the web views, the commands the page calls, downloads and the app's state                                                            |
+| `src-tauri/src/instances.rs`                 | The instances, kept in the list shared with `kaeso` (`crates/kaeso-instances`); nothing else reads or writes it                                  |
+| `src-tauri/src/host.rs`, `host/`             | The `kaeso` command the app carries: its requests, its events, its process and what is under way                                                 |
+| `src-tauri/src/local.rs`, `notice.rs`        | Installs on this computer in the window: what the page asks, the setup link, quitting, notifications                                             |
+| `src-tauri/src/question.rs`                  | Questions with two answers, where a dismissed one is always a no                                                                                 |
+| `src-tauri/src/commands.rs`                  | Every command a page can call, which the build script reads too                                                                                  |
+| `src-tauri/src/probe.rs`                     | The check that an address is Kaeso; `kaeso-instances` reads the address (`https`, `http` only for local ones)                                    |
+| `src-tauri/src/policy.rs`                    | Which navigations and new windows stay in the app, open in the browser or start a sign-in                                                        |
+| `src-tauri/src/shell.rs`, `shell.js`         | The bridge with the console                                                                                                                      |
+| `src-tauri/src/sign_in.rs`                   | The browser sign-in: PKCE, the `state` check and the `kaeso://` callback                                                                         |
+| `src-tauri/src/menu.rs`, `text.rs`           | The menu bar with each system's shortcuts, and the Rust side's words                                                                             |
+| `src-tauri/src/layout.rs`                    | Which web view is in front, and the room under the menu bar that each one fills                                                                  |
+| `src-tauri/src/settings.rs`, `downloads.rs`  | The window's frame and each instance's zoom, and where a download is saved                                                                       |
+| `src-tauri/tauri.conf.json`, `capabilities/` | The bundle's settings and what the app's own page may call; an instance's page gets only `shell_post`                                            |
+| `scripts/starts.sh`                          | CI's check that the installed app shows its window                                                                                               |
+| `scripts/finds-command.sh`                   | CI's check that the packaged app asks the `kaeso` command its package carries                                                                    |
+| `scripts/installed.mjs`                      | CI's walk through the installed app on Windows: a set-up, a crash, the notification, an installer over a running command, the uninstaller        |
 
 ## Rules
 

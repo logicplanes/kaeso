@@ -72,15 +72,21 @@ pub fn of_the_system(command: &mut Command) {
     }
 }
 
+/// Asked once, and before anything reads standard input: while a read of a pipe waits, Windows answers no question about that
+/// pipe, so the command would stand still until its input closes.
+#[cfg(windows)]
+pub fn on_a_terminal() -> bool {
+    use std::io::IsTerminal;
+    static ON_ONE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON_ONE.get_or_init(|| std::io::stdin().is_terminal() || std::io::stderr().is_terminal())
+}
+
 /// For a program whose output kaeso reads: on Windows it gets no console window of its own. On a
 /// terminal it shares that one, whose Ctrl+C has to reach it.
 pub fn unseen(command: &mut Command) {
     #[cfg(windows)]
-    {
-        use std::io::IsTerminal;
-        if !(std::io::stdin().is_terminal() || std::io::stderr().is_terminal()) {
-            std::os::windows::process::CommandExt::creation_flags(command, 0x0800_0000);
-        }
+    if !on_a_terminal() {
+        std::os::windows::process::CommandExt::creation_flags(command, 0x0800_0000);
     }
     #[cfg(not(windows))]
     let _ = command;

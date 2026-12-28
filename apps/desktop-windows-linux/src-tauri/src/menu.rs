@@ -2,6 +2,7 @@ use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Runtime};
 use uuid::Uuid;
 
+use crate::host::InstallState;
 use crate::instances::Instance;
 use crate::shell::Platform;
 use crate::text::Locale;
@@ -25,6 +26,14 @@ pub enum Command {
     FullScreen,
     OpenInBrowser,
     CopyAddress,
+    NewLocal,
+    StartLocal,
+    StopLocal,
+    RestartLocal,
+    LocalLog,
+    CopyApiAddress,
+    ShowFolder,
+    DeleteLocal,
     Help,
     GitHub,
     Updates,
@@ -32,7 +41,7 @@ pub enum Command {
 }
 
 impl Command {
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 27] = [
         Self::AddInstance,
         Self::SwitchInstance,
         Self::Print,
@@ -48,6 +57,14 @@ impl Command {
         Self::FullScreen,
         Self::OpenInBrowser,
         Self::CopyAddress,
+        Self::NewLocal,
+        Self::StartLocal,
+        Self::StopLocal,
+        Self::RestartLocal,
+        Self::LocalLog,
+        Self::CopyApiAddress,
+        Self::ShowFolder,
+        Self::DeleteLocal,
         Self::Help,
         Self::GitHub,
         Self::Updates,
@@ -71,6 +88,14 @@ impl Command {
             Self::FullScreen => "full-screen",
             Self::OpenInBrowser => "open-in-browser",
             Self::CopyAddress => "copy-address",
+            Self::NewLocal => "new-local",
+            Self::StartLocal => "start-local",
+            Self::StopLocal => "stop-local",
+            Self::RestartLocal => "restart-local",
+            Self::LocalLog => "local-log",
+            Self::CopyApiAddress => "copy-api-address",
+            Self::ShowFolder => "show-folder",
+            Self::DeleteLocal => "delete-local",
             Self::Help => "help",
             Self::GitHub => "github",
             Self::Updates => "updates",
@@ -102,6 +127,14 @@ impl Command {
             Self::FullScreen => "menu.fullScreen",
             Self::OpenInBrowser => "menu.openInBrowser",
             Self::CopyAddress => "menu.copyAddress",
+            Self::NewLocal => "menu.newLocal",
+            Self::StartLocal => "menu.startLocal",
+            Self::StopLocal => "menu.stopLocal",
+            Self::RestartLocal => "menu.restartLocal",
+            Self::LocalLog => "menu.localLog",
+            Self::CopyApiAddress => "menu.copyApiAddress",
+            Self::ShowFolder => "menu.showFolder",
+            Self::DeleteLocal => "menu.deleteLocal",
             Self::Help => "menu.help.docs",
             Self::GitHub => "menu.help.github",
             Self::Updates => "menu.help.updates",
@@ -132,6 +165,14 @@ impl Command {
             Self::CopyAddress => Some("Ctrl+Shift+Alt+C"),
             Self::Help => Some("F1"),
             Self::GitHub | Self::Updates | Self::About => None,
+            Self::NewLocal
+            | Self::StartLocal
+            | Self::StopLocal
+            | Self::RestartLocal
+            | Self::LocalLog
+            | Self::CopyApiAddress
+            | Self::ShowFolder
+            | Self::DeleteLocal => None,
         }
     }
 
@@ -337,10 +378,33 @@ pub struct Showing {
     pub page: Option<Uuid>,
     pub instance: Option<Uuid>,
     pub updates: bool,
+    // This copy of the app can run a Kaeso on this computer.
+    pub hosts: bool,
+    pub local: Option<InstallState>,
 }
 
 impl Showing {
     pub const fn offers(self, command: Command) -> bool {
+        match command {
+            Command::NewLocal => return self.hosts,
+            Command::StartLocal => {
+                return matches!(
+                    self.local,
+                    Some(InstallState::Stopped | InstallState::Degraded | InstallState::Unknown)
+                );
+            }
+            Command::StopLocal | Command::RestartLocal => {
+                return matches!(
+                    self.local,
+                    Some(InstallState::Running | InstallState::Starting | InstallState::Degraded)
+                );
+            }
+            Command::LocalLog
+            | Command::CopyApiAddress
+            | Command::ShowFolder
+            | Command::DeleteLocal => return self.local.is_some(),
+            _ => {}
+        }
         (!command.needs_page() || self.page.is_some())
             && (!command.needs_instance() || self.instance.is_some())
     }
@@ -370,6 +434,7 @@ pub fn build<R: Runtime>(
         true,
         &[
             &item(Command::AddInstance)?,
+            &item(Command::NewLocal)?,
             &item(Command::SwitchInstance)?,
             &separator()?,
             &item(Command::Print)?,
@@ -431,6 +496,26 @@ pub fn build<R: Runtime>(
     }
     instance.append(&item(Command::OpenInBrowser)?)?;
     instance.append(&item(Command::CopyAddress)?)?;
+    if showing.local.is_some() {
+        instance.append(&separator()?)?;
+        for command in [
+            Command::StartLocal,
+            Command::StopLocal,
+            Command::RestartLocal,
+        ] {
+            instance.append(&item(command)?)?;
+        }
+        instance.append(&separator()?)?;
+        for command in [
+            Command::LocalLog,
+            Command::CopyApiAddress,
+            Command::ShowFolder,
+        ] {
+            instance.append(&item(command)?)?;
+        }
+        instance.append(&separator()?)?;
+        instance.append(&item(Command::DeleteLocal)?)?;
+    }
 
     let help = Submenu::new(app, locale.text("menu.help"), true)?;
     help.append(&item(Command::Help)?)?;
@@ -828,6 +913,8 @@ mod tests {
             page: None,
             instance: None,
             updates: false,
+            hosts: true,
+            local: None,
         };
         let problem = Showing {
             instance: Some(id),
@@ -835,6 +922,7 @@ mod tests {
         };
         let page = Showing {
             page: Some(id),
+            local: Some(InstallState::Degraded),
             ..problem
         };
         assert!(!selector.offers(Command::Print));
@@ -873,5 +961,42 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn the_menu_offers_what_an_install_on_this_computer_can_do_now() {
+        let with = |local| Showing {
+            page: None,
+            instance: None,
+            updates: false,
+            hosts: true,
+            local,
+        };
+        let all = [
+            Command::StartLocal,
+            Command::StopLocal,
+            Command::RestartLocal,
+            Command::LocalLog,
+            Command::CopyApiAddress,
+            Command::ShowFolder,
+            Command::DeleteLocal,
+        ];
+        let offered = |state| all.map(|command| with(state).offers(command));
+        assert_eq!(offered(None), [false; 7]);
+        assert_eq!(
+            offered(Some(InstallState::Running)),
+            [false, true, true, true, true, true, true]
+        );
+        assert_eq!(
+            offered(Some(InstallState::Stopped)),
+            [true, false, false, true, true, true, true]
+        );
+        assert_eq!(offered(Some(InstallState::Degraded)), [true; 7]);
+        assert!(with(None).offers(Command::NewLocal));
+        let without = Showing {
+            hosts: false,
+            ..with(None)
+        };
+        assert!(!without.offers(Command::NewLocal));
     }
 }

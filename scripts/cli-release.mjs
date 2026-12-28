@@ -89,7 +89,7 @@ export function stage({ binary, version, target, out, notices = crateNoticesOf }
 }
 
 // Windows' own tar writes zip; the one Git for Windows puts first on the PATH does not.
-function tar() {
+export function tar() {
   const own = join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe");
   return process.platform === "win32" && existsSync(own) ? own : "tar";
 }

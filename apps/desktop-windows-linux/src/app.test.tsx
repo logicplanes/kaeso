@@ -1,12 +1,12 @@
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { App } from "./app";
-import { fakeShell, lab, snapshotOf, work } from "./test/shell";
+import { fakeShell, lab, snapshotOf, without, work } from "./test/shell";
 
 describe("the app's own page", () => {
   it("shows the selector, then follows what the app reports", async () => {
     const { shell, change } = fakeShell();
-    render(<App shell={shell} first={snapshotOf()} />);
+    render(<App shell={shell} local={without} first={snapshotOf()} />);
     expect(screen.getByText("Welcome to Kaeso")).toBeInTheDocument();
 
     shell.snapshot.mockResolvedValueOnce(snapshotOf({ instances: [work], front: { kind: "connecting", instance: "a" } }));
@@ -25,13 +25,19 @@ describe("the app's own page", () => {
 
   it("falls back to the selector when the instance in front was removed", () => {
     const { shell } = fakeShell();
-    render(<App shell={shell} first={snapshotOf({ instances: [work], front: { kind: "problem", instance: "gone", problem: { kind: "unreachable" } } })} />);
+    render(
+      <App
+        shell={shell}
+        local={without}
+        first={snapshotOf({ instances: [work], front: { kind: "problem", instance: "gone", problem: { kind: "unreachable" } } })}
+      />,
+    );
     expect(screen.getByText("Instances")).toBeInTheDocument();
   });
 
   it("stops listening when it closes", () => {
     const { shell, listeners } = fakeShell();
-    const { unmount } = render(<App shell={shell} first={snapshotOf()} />);
+    const { unmount } = render(<App shell={shell} local={without} first={snapshotOf()} />);
     expect(listeners.size).toBe(1);
     unmount();
     expect(listeners.size).toBe(0);
@@ -41,7 +47,7 @@ describe("the app's own page", () => {
     ["de", "Willkommen bei Kaeso"],
     ["zh-CN", "欢迎使用 Kaeso"],
   ])("speaks the system's language: %s", (locale, title) => {
-    render(<App shell={fakeShell().shell} first={snapshotOf({ locale })} />);
+    render(<App shell={fakeShell().shell} local={without} first={snapshotOf({ locale })} />);
     expect(screen.getByText(title)).toBeInTheDocument();
   });
 });
