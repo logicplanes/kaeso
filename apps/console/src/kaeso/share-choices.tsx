@@ -102,7 +102,8 @@ export function ShareChoices({
   kept?: string | null | undefined;
   children?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  // Whoever lets anyone in sees which names the page gives away without looking for it, until they close the part themselves.
+  const [open, setOpen] = useState(choices.audience === "anyone");
   const set = (part: Partial<Choices>) => onChange({ ...choices, ...part });
   const expiries: Expiry[] = [
     ...(kept !== undefined ? ["kept" as const] : []),
@@ -123,7 +124,10 @@ export function ShareChoices({
         label={t("kaeso.share.who", "Who can open it")}
         fullWidth
         value={choices.audience}
-        onValueChange={(audience) => set({ audience })}
+        onValueChange={(audience) => {
+          if (audience === "anyone" && choices.audience !== "anyone") setOpen(true);
+          set({ audience });
+        }}
         options={[
           { value: "members", label: t("kaeso.share.members", "Members of this organization") },
           {
@@ -144,6 +148,17 @@ export function ShareChoices({
       {costs && <Switch label={t("kaeso.share.costs", "Show what it cost")} checked={choices.costs} onCheckedChange={(on) => set({ costs: on })} />}
       <Collapsible flush title={t("kaeso.share.more", "Title, names and more")} open={open} onOpenChange={setOpen}>
         <div className="flex flex-col gap-16">
+          <Field label={t("kaeso.share.names", "Names it shows")}>
+            <CheckboxGroup
+              aria-label={t("kaeso.share.names", "Names it shows")}
+              value={names.map((n) => n.value).filter((v) => !choices.hidden.includes(v))}
+              onValueChange={(shown) => set({ hidden: names.map((n) => n.value).filter((v) => !shown.includes(v)) })}
+            >
+              {names.map((n) => (
+                <Checkbox key={n.value} value={n.value} label={n.label} />
+              ))}
+            </CheckboxGroup>
+          </Field>
           <Input label={t("kaeso.share.linkTitle", "Title")} value={title} onChange={(e) => set({ title: e.target.value })} maxLength={100} />
           {kind !== "budget" && (
             <Select
@@ -157,17 +172,6 @@ export function ShareChoices({
               ]}
             />
           )}
-          <Field label={t("kaeso.share.names", "Names it shows")}>
-            <CheckboxGroup
-              aria-label={t("kaeso.share.names", "Names it shows")}
-              value={names.map((n) => n.value).filter((v) => !choices.hidden.includes(v))}
-              onValueChange={(shown) => set({ hidden: names.map((n) => n.value).filter((v) => !shown.includes(v)) })}
-            >
-              {names.map((n) => (
-                <Checkbox key={n.value} value={n.value} label={n.label} />
-              ))}
-            </CheckboxGroup>
-          </Field>
         </div>
       </Collapsible>
       {children}

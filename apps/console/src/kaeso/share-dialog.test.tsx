@@ -64,7 +64,10 @@ async function openWindow(path: string) {
   return { user, dialog: await screen.findByRole("dialog", { name: WINDOW }) };
 }
 
-const more = async (user: UserEvent, dialog: HTMLElement) => user.click(within(dialog).getByRole("button", { name: "Title, names and more" }));
+const names = (dialog: HTMLElement) => within(dialog).getByRole("button", { name: "Title, names and more" });
+const more = async (user: UserEvent, dialog: HTMLElement) => {
+  if (names(dialog).getAttribute("aria-expanded") !== "true") await user.click(names(dialog));
+};
 const copyLink = (dialog: HTMLElement) => within(dialog).getByRole("button", { name: /^(Copy link|Link copied)$/ });
 const choose = async (user: UserEvent, dialog: HTMLElement, field: string, option: RegExp | string) => {
   await user.click(within(dialog).getByRole("combobox", { name: field }));
@@ -162,6 +165,32 @@ describe("sharing a page as a read-only link", () => {
     await user.click(within(dialog).getByRole("button", { name: "Show it in the light" }));
     expect(mini).toHaveAttribute("data-theme", "light");
     expect(requests("POST", `${LINKS}/preview`), "one answer holds every choice").toHaveLength(1);
+  });
+
+  it("shows which names a page gives away as soon as anyone may open it, until somebody closes that part", async () => {
+    signedIn();
+    projectData();
+    usageApi();
+    policy("anyone", null);
+    sharing();
+    const { user, dialog } = await openWindow(projectPath(`analytics?${PERIOD}`));
+    expect(names(dialog)).toHaveAttribute("aria-expanded", "false");
+    await choose(user, dialog, "Who can open it", /^Anyone with the link/);
+    expect(names(dialog)).toHaveAttribute("aria-expanded", "true");
+    for (const name of ["The organization's name", "The project's name", "Member names", "Key names"])
+      expect(within(dialog).getByRole("checkbox", { name }), "nothing is hidden by itself").toBeChecked();
+    const group = within(dialog).getByRole("group", { name: "Names it shows" });
+    const title = within(dialog).getByRole("textbox", { name: "Title" });
+    expect(group.compareDocumentPosition(title), "they come first, so a phone shows them too").toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await waitFor(() => expect(within(dialog).getByRole("combobox", { name: "Who can open it" })).toHaveFocus());
+
+    await choose(user, dialog, "Who can open it", "Members of this organization");
+    expect(names(dialog), "going back leaves it as it is").toHaveAttribute("aria-expanded", "true");
+    await choose(user, dialog, "Who can open it", /^Anyone with the link/);
+    await user.click(names(dialog));
+    await choose(user, dialog, "How long it works", "No end date");
+    await choose(user, dialog, "Who can open it", /^Anyone with the link/);
+    expect(names(dialog), "who closed it has it closed").toHaveAttribute("aria-expanded", "false");
   });
 
   it("makes the link and copies it in one press, and another only for other choices", async () => {
@@ -582,6 +611,17 @@ describe("links to the page that are there already", () => {
     await choose(user, dialog, "Numbers", "This period, as it is now");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(requests("PATCH", `${LINKS}/:link`)[0]?.body).toEqual({ live: false }));
+  });
+
+  it.each([
+    ["anyone", "true"],
+    ["members", "false"],
+  ])("opens a link for %s with its names in sight: %s", async (audience, open) => {
+    const { user, dialog } = await start([sharedLink({ audience })]);
+    await user.click(within(dialog).getByRole("button", { name: "Actions for October spend" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Change" }));
+    await within(dialog).findByRole("button", { name: "Save" });
+    expect(names(dialog)).toHaveAttribute("aria-expanded", open);
   });
 
   it("goes back on Save where nothing was changed", async () => {
