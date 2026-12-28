@@ -1,0 +1,12 @@
+{
+  "error": {
+    "message": "Free model capacity is limited right now. Retry shortly, or add credits for higher, more stable limits: https://...",
+    "type": "rate_limit_error",
+    "code": "free_rate_limited",
+    "metadata": {
+      "reason": "err_free_rate",
+      "retry_after_seconds": 37,
+      "buy_credits_url": "https://..."
+    }
+  }
+}

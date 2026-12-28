@@ -1,0 +1,13 @@
+{
+  "error": {
+    "message": "You're out of credits — this request needs $0.000050. Add credits to keep going: https://www.orcarouter.ai/console/billing?ref=err_credit_gate#add-credits (request id: 00000000000000000000000000000000000000)",
+    "type": "insufficient_quota",
+    "param": "",
+    "code": "insufficient_user_quota",
+    "metadata": {
+      "buy_credits_url": "https://www.orcarouter.ai/console/billing?ref=err_credit_gate#add-credits",
+      "reason": "err_credit_gate",
+      "required_usd": 0.00005
+    }
+  }
+}

@@ -2807,6 +2807,27 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "providers/orcarouter/recorded-free-basic": {
+    "body": {
+      "max_tokens": 200,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Reply with the single word: ready",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "deepseek/deepseek-v4.1-flash-1214-free"
+    },
+    "path": "/v1/messages"
+  },
   "providers/vercel/gpt-reasoning-encrypted": {
     "body": {
       "max_tokens": 1024,

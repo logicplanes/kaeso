@@ -33,6 +33,11 @@ describe("model picker options", () => {
     expect(catalogueModelOption(entry({ input_price: "4", output_price: "20" }), usd).price).toBe("$4 / $20");
   });
 
+  it("say that a model is free instead of naming two zeros", () => {
+    expect(catalogueModelOption(entry({ input_price: "0", output_price: "0" }), usd).price).toBe("Free");
+    expect(catalogueModelOption(entry({}), usd).price).toBeUndefined();
+  });
+
   it("leave out a name that repeats the id, and mark deprecated models", () => {
     expect(catalogueModelOption(entry({ display_name: "gpt-5-mini" }, { deprecated: true }), usd)).toEqual({
       value: "cm_01",

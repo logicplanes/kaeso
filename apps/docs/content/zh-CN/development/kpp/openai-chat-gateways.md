@@ -27,6 +27,23 @@ nav: 网关
 | 200 之后出现的 `error` 对象，位于回复体中或与 `choices` 并列的数据块中 | `KppError` | 见[上方各行](openai-chat.md#流createchatcompletionstreamresponse)；数字 `code` 像状态码一样决定类别。 |
 | `GET /api/v1/models`：没有 `object`，模型也没有 `object` 和 `owned_by`，带 `total_count` 和 `links` | `ModelList`、extras | `GET /api/v1/models/{model}` 对每个模型都返回 404，因此模型检查依赖模型列表，而 OpenRouter 提供该列表时不检查密钥。 |
 
+## OrcaRouter
+
+来源：OrcaRouter 的[错误](https://docs.orcarouter.ai/operations/errors.md)、[免费模型](https://docs.orcarouter.ai/routing/free-models.md)、[响应头](https://docs.orcarouter.ai/routing/response-headers.md)和[单次请求费用](https://docs.orcarouter.ai/operations/per-request-cost.md)页面，读取于 2026-12-28，以及 `fixtures/openai_chat/providers/orcarouter/` 中使用其免费模型的实时录制。名称以 `doc-` 开头的 fixture 来自这些页面，而非实时回复。
+
+| OrcaRouter 字段 | KPP | 说明 |
+|---|---|---|
+| `X-OrcaRouter-Include-Cost: true`（请求头） | — | 网关随每个请求发送，使 Chat Completions 或 Messages 的回复包含 `usage.cost_usd`。录制的免费模型回复中没有该字段。 |
+| `usage.cost_usd` | `raw` 用量 | 网关将其记录为请求的费用，并改为向应用写入自己的费用字段。流式回复中，它位于最后一个用量帧。缺少该字段表示费用未知，而非免费。 |
+| `X-Orca-Byok: true`（响应头） | — | 由工作区自己在模型服务商处的密钥作答。此时 `cost_usd` 只是 OrcaRouter 的手续费，因此网关按目录为请求定价。 |
+| `X-Orca-Fallback-Model`、`X-Orca-Resolved-Model`、`X-Orca-Route: model=…; fallback=…`（响应头） | — | 应用的 `models` 列表中代替失败模型作答的模型，或路由器选择的模型，用于请求日志，并在没有声明费用时用于定价。 |
+| 回复中的 `model` | `Response.model` | 通常是其背后服务商使用的名称，例如 `deepseek/deepseek-v4.1-flash-1214-free` 对应 `deepseek-v4-1-flash-261214`。 |
+| `message.reasoning_content`、`delta.reasoning_content` | `Block::Reasoning` | 通过配置的 `reasoning_fields`。 |
+| 402 `insufficient_user_quota` | 类型为 `Billing` 的 `KppError` | 账户没有余额。 |
+| 402 `free_quota_exhausted`；429 且 `metadata.reason` 为 `err_free_rate` | 类型为 `RateLimited` 的 `KppError` | 免费模型自身的限制。如有 `metadata.retry_after_seconds`，等待时间取自该字段。 |
+| 400 且 `metadata.reason` 为 `err_free_prompt_cap` | 类型为 `ContextTooLong` 的 `KppError` | 免费模型接受的提示词比其上下文窗口短。 |
+| `GET /v1/models` | `ModelList`、extras | 列表在不同请求之间会变化，偶尔只包含路由器。模型检查找不到某个模型时，结果为无法确定。 |
+
 ## Vercel
 
 来源：Vercel 的 [Chat Completions](https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions)、[reasoning](https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions/reasoning)和[advanced configuration](https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions/advanced) 页面（2026-10-29 阅读），以及 `fixtures/openai_chat/providers/vercel/` 中的实时录制。Chat Completions 是 Vercel 的 `generation` 方言，它列出的每个模型都支持。

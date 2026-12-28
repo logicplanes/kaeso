@@ -1,0 +1,9 @@
+{
+  "model": "anthropic/claude-sonnet-5.6",
+  "messages": [
+    {
+      "role": "user",
+      "content": "What is the capital of France?"
+    }
+  ]
+}

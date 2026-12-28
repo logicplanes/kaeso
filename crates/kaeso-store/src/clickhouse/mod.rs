@@ -238,6 +238,13 @@ const MIGRATIONS: &[Migration] = &[
         name: "search_cap",
         sql: include_str!("../../migrations/clickhouse/0034_search_cap.sql"),
     },
+    // The model a provider's router, such as `openrouter/auto`, chose for the request; empty for
+    // every other request and those logged before.
+    Migration {
+        version: 35,
+        name: "chosen_model",
+        sql: include_str!("../../migrations/clickhouse/0035_chosen_model.sql"),
+    },
 ];
 
 // ClickHouse's client sets no timeouts of its own. A server that stops answering without closing

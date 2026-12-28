@@ -1581,6 +1581,7 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>, cuts: C
         prices: crate::services::usage::logged_prices(o),
         groups,
         search_cap: u16::try_from(o.search_cap).unwrap_or(u16::MAX),
+        chosen_model: chosen_model(o),
     };
     let content_expires = days(o.started_at, cfg.content_days.min(cfg.metadata_days));
     let (content, parts) = if content {
@@ -1941,6 +1942,15 @@ pub async fn run_jobs(state: &AppState) -> Result<crate::jobs::Ran, StoreError> 
         format!("{done} log jobs done"),
         pending,
     ))
+}
+
+// The model a router says it chose, else the one its reply names, as OpenRouter's does.
+fn chosen_model(o: &Outcome) -> String {
+    o.chosen_model
+        .clone()
+        .or_else(|| o.router.then(|| o.response_model.clone()).flatten())
+        .filter(|m| Some(m) != o.model_id.as_ref())
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

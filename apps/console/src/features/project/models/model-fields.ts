@@ -28,7 +28,19 @@ export function contextLabel(tokens: number | null | undefined): string {
   return tokens ? formatContext(tokens) : "—";
 }
 
-export function priceLabel(f: Pick<Fields, "input_price" | "output_price">, prices: Prices): string {
+/** Whether every price a model names is 0, and it names one; a model without prices costs an unknown amount. */
+export function isFree(f: Fields): boolean {
+  const own = Object.entries(f).filter(([key]) => key.endsWith("_price"));
+  const tiers = (f.price_tiers ?? []).flatMap((tier) => Object.entries(tier).filter(([key]) => key.endsWith("_price")));
+  const named = [...own, ...tiers].map(([, value]) => value).concat((f.unit_prices ?? []).map((u) => u.usd));
+  const known = named.filter((value) => value !== null && value !== undefined);
+  return known.length > 0 && known.every((value) => Number(value) === 0);
+}
+
+export const freeLabel = () => t("models.free", "Free");
+
+export function priceLabel(f: Pick<Fields, "input_price" | "output_price">, prices: Prices, free: boolean): string {
+  if (free) return freeLabel();
   if (!f.input_price && !f.output_price) return "—";
   const short = (v: string | null | undefined) => (v ? prices.short(v) : "—");
   if (f.input_price && f.output_price && Number(f.output_price) === 0) return short(f.input_price);

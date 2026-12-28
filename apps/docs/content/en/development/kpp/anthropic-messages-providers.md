@@ -41,6 +41,7 @@ The gateway's `pipeline::native_egress` sends a generation in the app's own dial
 | Baidu Qianfan (`qianfan`) | the host's `/anthropic/v1/messages` | every chat model | — | [Anthropic compatibility](https://cloud.baidu.com/doc/qianfan-docs/s/6mh3e6gjp) |
 | DeepInfra (`deepinfra`) | `/anthropic/v1/messages` | every chat model | `/anthropic/v1/messages/count_tokens` | [Anthropic](https://docs.deepinfra.com/integrations/anthropic) |
 | OpenRouter (`openrouter`) | `/api/v1/messages` | every model | — | [Create a message](https://openrouter.ai/docs/api/api-reference/anthropic-messages/create-a-message.md) |
+| OrcaRouter (`orcarouter`) | `/v1/messages` | `anthropic/*`, `orcarouter/*` | — | [Anthropic format](https://docs.orcarouter.ai/native-formats/anthropic.md) |
 | Hugging Face (`huggingface`) | `/v1/messages` | every chat model | — | [Messages API](https://huggingface.co/docs/inference-providers/guides/messages-api.md) |
 | Ollama Cloud (`ollama-cloud`) | `/v1/messages` | every model | — | [Anthropic compatibility](https://docs.ollama.com/api/anthropic-compatibility.md) |
 | Tencent TokenHub (`tencent-tokenhub`) | `/v1/messages` | every model | — | [Anthropic compatibility](https://cloud.tencent.com/document/product/1823/130079) |

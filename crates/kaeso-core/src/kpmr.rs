@@ -772,6 +772,12 @@ impl Catalogue {
         models()
             .find(|(m, _)| m.to_lowercase() == wanted)
             .or_else(|| models().find(|(m, _)| tail(&m.to_lowercase()) == tail(&wanted)))
+            // Gateways write versions with a dot, `claude-sonnet-5.6`, where makers write
+            // `claude-sonnet-5-6`. Only that sign differs: `4.5` never stands for `45`.
+            .or_else(|| {
+                let dashed = |id: &str| tail(id).replace('.', "-");
+                models().find(|(m, _)| dashed(&m.to_lowercase()) == dashed(&wanted))
+            })
             .map(|(_, model)| model)
     }
 
@@ -1238,6 +1244,21 @@ mod tests {
         assert!(c.same_model("Llama-3.3-70B-Instruct").is_some());
         assert!(c.same_model("research/llama-3.3-70b-instruct").is_some());
         assert!(c.same_model("my-finetune-v7").is_none());
+        let dated = "claude-sonnet-4.5-20250929";
+        assert!(!c.lists(dated), "only the second try finds it");
+        assert_eq!(
+            c.same_model(&format!("some-gateway/{dated}")).unwrap().id,
+            "claude-sonnet-4-5-20250929"
+        );
+        for other in [
+            "claude-sonnet-45",
+            "claude-sonnet-4.50",
+            "claude-sonnet-4.5-20990101",
+            "claude-sonnet-4.5-mini",
+            "claude-sonnet",
+        ] {
+            assert!(c.same_model(other).is_none(), "{other}");
+        }
     }
 
     #[test]

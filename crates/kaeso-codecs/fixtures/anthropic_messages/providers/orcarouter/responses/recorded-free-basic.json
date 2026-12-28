@@ -1,0 +1,27 @@
+{
+  "content": [
+    {
+      "signature": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "thinking": "The user has asked me to reply with the single word \"ready\". This is a simple instruction-following request. There's nothing harmful here — it's just asking me to respond with one word.\n\nThe user said \"Reply with the single word: ready\" — so my response should be exactly \"ready\".",
+      "type": "thinking"
+    },
+    {
+      "text": "ready",
+      "type": "text"
+    }
+  ],
+  "id": "00000000-0000-0000-0000-000000000000",
+  "model": "glm-5.3-flash",
+  "role": "assistant",
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "type": "message",
+  "usage": {
+    "input_tokens": 19,
+    "output_tokens": 65,
+    "cache_read_input_tokens": 0,
+    "server_tool_use": {
+      "web_search_requests": 0
+    }
+  }
+}

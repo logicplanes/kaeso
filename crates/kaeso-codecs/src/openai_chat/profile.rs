@@ -126,6 +126,9 @@ pub struct ReplyProfile {
     /// Reads the errors Hetzner answers in every format as plain text, or as JSON inside a
     /// message; any other provider's keep what the format's own decoder makes of them.
     pub hetzner_errors: bool,
+    /// Whether the provider's errors are OrcaRouter's, whatever the format, whose codes say more
+    /// than their status.
+    pub orcarouter_errors: bool,
     /// The prefixes of the model ids whose streams' `usage` counts only each chunk's own tokens
     /// instead of everything so far, as Cloudflare's Workers AI models (`@cf/`) do. Kaeso adds
     /// their counts up; a count after the finish that is at least the sum is the total.
@@ -234,6 +237,7 @@ impl ReplyProfile {
         encrypted_reasoning: None,
         error_detail: &[],
         hetzner_errors: false,
+        orcarouter_errors: false,
         incremental_usage: &[],
         cache_counts: CacheCounts::Details,
     };
@@ -428,6 +432,14 @@ impl ChatProfile {
     #[must_use]
     pub const fn with_hetzner_errors(mut self) -> Self {
         self.reply.hetzner_errors = true;
+        self
+    }
+
+    /// The provider's errors are OrcaRouter's ([`ReplyProfile::orcarouter_errors`]), whatever the
+    /// format of the request.
+    #[must_use]
+    pub const fn with_orcarouter_errors(mut self) -> Self {
+        self.reply.orcarouter_errors = true;
         self
     }
 

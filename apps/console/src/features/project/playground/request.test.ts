@@ -8,6 +8,7 @@ const model = (patch: Partial<PlaygroundModel> = {}): PlaygroundModel => ({
   id: "model_1",
   availability: "available",
   max_request_bytes: 33_554_432,
+  free: false,
   mode: "text",
   voices: [],
   translations: false,

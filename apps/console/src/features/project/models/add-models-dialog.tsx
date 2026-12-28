@@ -606,7 +606,7 @@ function hitColumns(providerName: (id: string) => string, prices: Prices, review
       col.custom(
         { id: "price", header: t("models.priceInOut", "Per 1M in / out"), size: 136, priority: 3 },
         (h: SearchHit) => Number(h.input_price ?? -1),
-        (_v: number, h: SearchHit) => priceLabel(h, prices),
+        (_v: number, h: SearchHit) => priceLabel(h, prices, h.free),
         { align: "end" },
       ),
     ),

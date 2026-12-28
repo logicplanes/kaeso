@@ -5535,6 +5535,139 @@ expression: outcomes
     },
     "path": "/v1/responses"
   },
+  "providers/orcarouter/doc-cost-usd": {
+    "body": {
+      "input": [
+        {
+          "content": "What is the capital of France?",
+          "role": "user"
+        }
+      ],
+      "model": "anthropic/claude-sonnet-5.6",
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/orcarouter/doc-cost-usd-stream": {
+    "body": {
+      "input": [
+        {
+          "content": "What is the capital of France?",
+          "role": "user"
+        }
+      ],
+      "model": "anthropic/claude-sonnet-5.6",
+      "store": false,
+      "stream": true
+    },
+    "path": "/v1/responses"
+  },
+  "providers/orcarouter/recorded-free-basic": {
+    "body": {
+      "input": [
+        {
+          "content": "Reply with the single word: ready",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 200,
+      "model": "z-ai/glm-5.3-flash-free",
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/orcarouter/recorded-free-image": {
+    "body": {
+      "input": [
+        {
+          "content": [
+            {
+              "text": "Which color fills this picture? One word.",
+              "type": "input_text"
+            },
+            {
+              "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR4nGO4oKBAU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAE7YQD0suIYSAAAAAElFTkSuQmCC",
+              "type": "input_image"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 300,
+      "model": "z-ai/glm-5.3-flash-free",
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/orcarouter/recorded-free-reasoning": {
+    "body": {
+      "include": [
+        "reasoning.encrypted_content"
+      ],
+      "input": [
+        {
+          "content": "What is 17 times 23? Only the number.",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 600,
+      "model": "deepseek/deepseek-v4.1-flash-1214-free",
+      "reasoning": {
+        "effort": "low"
+      },
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/orcarouter/recorded-free-stream": {
+    "body": {
+      "input": [
+        {
+          "content": "Reply with the single word: ready",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 200,
+      "model": "deepseek/deepseek-v4.1-flash-1214-free",
+      "store": false,
+      "stream": true
+    },
+    "path": "/v1/responses"
+  },
+  "providers/orcarouter/recorded-free-tools-stream": {
+    "body": {
+      "input": [
+        {
+          "content": "What is the weather in Oslo? Use the tool.",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 400,
+      "model": "z-ai/glm-5.3-flash-free",
+      "store": false,
+      "stream": true,
+      "tools": [
+        {
+          "description": "Weather of a city",
+          "name": "get_weather",
+          "parameters": {
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/responses"
+  },
   "providers/ovhcloud/recorded-developer-role-mistral": {
     "message": "`max_completion_tokens 8` is not supported by OpenAI Responses. OpenAI Responses needs an output limit of at least 16 tokens; raise it or route the request to another model.",
     "param": "max_completion_tokens",

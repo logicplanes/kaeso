@@ -2201,6 +2201,147 @@ expression: outcomes
     },
     "user": null
   },
+  "providers/orcarouter/doc-cost-usd": {
+    "background": false,
+    "completed_at": 1760000000,
+    "created_at": 1760000000,
+    "error": null,
+    "id": "msg_00000000000000000000000000",
+    "incomplete_details": null,
+    "instructions": null,
+    "max_output_tokens": null,
+    "max_tool_calls": null,
+    "metadata": {},
+    "model": "claude-sonnet-5.6",
+    "object": "response",
+    "output": [
+      {
+        "content": [
+          {
+            "annotations": [],
+            "logprobs": [],
+            "text": "Paris.",
+            "type": "output_text"
+          }
+        ],
+        "id": "msg_kaeso_msg00000000000000000000000000_0",
+        "role": "assistant",
+        "status": "completed",
+        "type": "message"
+      }
+    ],
+    "parallel_tool_calls": true,
+    "previous_response_id": null,
+    "prompt_cache_key": null,
+    "reasoning": {
+      "effort": null,
+      "summary": null
+    },
+    "safety_identifier": null,
+    "service_tier": "default",
+    "status": "completed",
+    "store": false,
+    "temperature": 1.0,
+    "text": {
+      "format": {
+        "type": "text"
+      }
+    },
+    "tool_choice": "auto",
+    "tools": [],
+    "top_logprobs": 0,
+    "top_p": 1.0,
+    "truncation": "disabled",
+    "usage": {
+      "input_tokens": 1100,
+      "input_tokens_details": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 0
+      },
+      "output_tokens": 420,
+      "output_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "total_tokens": 1520
+    },
+    "user": null
+  },
+  "providers/orcarouter/recorded-free-basic": {
+    "background": false,
+    "completed_at": 1760000000,
+    "created_at": 1760000000,
+    "error": null,
+    "id": "00000000-0000-0000-0000-000000000000",
+    "incomplete_details": null,
+    "instructions": null,
+    "max_output_tokens": null,
+    "max_tool_calls": null,
+    "metadata": {},
+    "model": "glm-5.3-flash",
+    "object": "response",
+    "output": [
+      {
+        "encrypted_content": "kpp:reasoning:v1:eyJvcmlnaW4iOnsiZGlhbGVjdCI6ImFudGhyb3BpY19tZXNzYWdlcyJ9LCJ0ZXh0IjpbIlRoZSB1c2VyIGhhcyBhc2tlZCBtZSB0byByZXBseSB3aXRoIHRoZSBzaW5nbGUgd29yZCBcInJlYWR5XCIuIFRoaXMgaXMgYSBzaW1wbGUgaW5zdHJ1Y3Rpb24tZm9sbG93aW5nIHJlcXVlc3QuIFRoZXJlJ3Mgbm90aGluZyBoYXJtZnVsIGhlcmUg4oCUIGl0J3MganVzdCBhc2tpbmcgbWUgdG8gcmVzcG9uZCB3aXRoIG9uZSB3b3JkLlxuXG5UaGUgdXNlciBzYWlkIFwiUmVwbHkgd2l0aCB0aGUgc2luZ2xlIHdvcmQ6IHJlYWR5XCIg4oCUIHNvIG15IHJlc3BvbnNlIHNob3VsZCBiZSBleGFjdGx5IFwicmVhZHlcIi4iXSwib3BhcXVlIjpbeyJvcmlnaW4iOnsiZGlhbGVjdCI6ImFudGhyb3BpY19tZXNzYWdlcyJ9LCJraW5kIjoiYW50aHJvcGljX3RoaW5raW5nX3NpZ25hdHVyZSIsImRhdGEiOiJBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBIn1dfQ",
+        "id": "rs_kaeso_00000000000000000000000000000000_0",
+        "summary": [
+          {
+            "text": "The user has asked me to reply with the single word \"ready\". This is a simple instruction-following request. There's nothing harmful here — it's just asking me to respond with one word.\n\nThe user said \"Reply with the single word: ready\" — so my response should be exactly \"ready\".",
+            "type": "summary_text"
+          }
+        ],
+        "type": "reasoning"
+      },
+      {
+        "content": [
+          {
+            "annotations": [],
+            "logprobs": [],
+            "text": "ready",
+            "type": "output_text"
+          }
+        ],
+        "id": "msg_kaeso_00000000000000000000000000000000_1",
+        "role": "assistant",
+        "status": "completed",
+        "type": "message"
+      }
+    ],
+    "parallel_tool_calls": true,
+    "previous_response_id": null,
+    "prompt_cache_key": null,
+    "reasoning": {
+      "effort": null,
+      "summary": null
+    },
+    "safety_identifier": null,
+    "service_tier": "default",
+    "status": "completed",
+    "store": false,
+    "temperature": 1.0,
+    "text": {
+      "format": {
+        "type": "text"
+      }
+    },
+    "tool_choice": "auto",
+    "tools": [],
+    "top_logprobs": 0,
+    "top_p": 1.0,
+    "truncation": "disabled",
+    "usage": {
+      "input_tokens": 19,
+      "input_tokens_details": {
+        "cache_write_tokens": 0,
+        "cached_tokens": 0
+      },
+      "output_tokens": 65,
+      "output_tokens_details": {
+        "reasoning_tokens": 0
+      },
+      "total_tokens": 84
+    },
+    "user": null
+  },
   "providers/qianfan/hello": {
     "background": false,
     "completed_at": 1760000000,

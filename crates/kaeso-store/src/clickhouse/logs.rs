@@ -142,6 +142,8 @@ pub struct LogRow {
     /// The searches Kaeso capped a web search the app left uncapped at, because a spend budget
     /// applied; 0 when it set no cap.
     pub search_cap: u16,
+    /// The model a provider's router chose; empty for a request to a model.
+    pub chosen_model: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Row, Serialize, Deserialize)]

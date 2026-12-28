@@ -27,6 +27,23 @@ Sources: OpenRouter's [API reference](https://openrouter.ai/docs/api_reference/o
 | an `error` object after the 200, in the body or in a chunk beside `choices` | `KppError` | See the [rows above](openai-chat.md#streams-createchatcompletionstreamresponse); a numeric `code` decides the kind as a status would. |
 | `GET /api/v1/models`: no `object`, models without `object` and `owned_by`, with `total_count` and `links` | `ModelList`, extras | `GET /api/v1/models/{model}` answers 404 for every model, so a model check relies on the listing, which OpenRouter serves without looking at the key. |
 
+## OrcaRouter
+
+Sources: OrcaRouter's [errors](https://docs.orcarouter.ai/operations/errors.md), [free models](https://docs.orcarouter.ai/routing/free-models.md), [response headers](https://docs.orcarouter.ai/routing/response-headers.md) and [per-request cost](https://docs.orcarouter.ai/operations/per-request-cost.md) pages, read 2026-12-28, and the live recordings with its free models in `fixtures/openai_chat/providers/orcarouter/`. Fixtures whose name starts with `doc-` come from those pages, not from a live answer.
+
+| OrcaRouter field | KPP | Notes |
+|---|---|---|
+| `X-OrcaRouter-Include-Cost: true` (request header) | — | The gateway sends it with every request, so that a Chat Completions or Messages answer has `usage.cost_usd`. The recorded answers of free models have none. |
+| `usage.cost_usd` | `raw` usage | The gateway records it as the request's cost, and writes its own cost members for the app in its place. In a stream, it is in the last usage frame. Absent means unknown, not free. |
+| `X-Orca-Byok: true` (reply header) | — | The workspace's own key at the model's provider answered. `cost_usd` is then only OrcaRouter's fee, so the gateway prices the request from the catalogue. |
+| `X-Orca-Fallback-Model`, `X-Orca-Resolved-Model`, `X-Orca-Route: model=…; fallback=…` (reply headers) | — | The model of the app's `models` list that answered in place of a failed one, or the one a router chose, for the request log and for the price when no cost is stated. |
+| `model` on a reply | `Response.model` | Often the name at the provider behind it, such as `deepseek-v4-1-flash-261214` for `deepseek/deepseek-v4.1-flash-1214-free`. |
+| `message.reasoning_content`, `delta.reasoning_content` | `Block::Reasoning` | Through the profile's `reasoning_fields`. |
+| 402 `insufficient_user_quota` | `KppError` of kind `Billing` | An account without credit. |
+| 402 `free_quota_exhausted`; 429 with `metadata.reason` `err_free_rate` | `KppError` of kind `RateLimited` | A free model's own limits. The wait comes from `metadata.retry_after_seconds` when it is there. |
+| 400 with `metadata.reason` `err_free_prompt_cap` | `KppError` of kind `ContextTooLong` | A free model takes shorter prompts than its context window. |
+| `GET /v1/models` | `ModelList`, extras | The list changes between requests, and now and then holds only the routers. A model check that misses a model is inconclusive. |
+
 ## Vercel
 
 Sources: Vercel's [Chat Completions](https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions), [reasoning](https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions/reasoning) and [advanced configuration](https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions/advanced) pages, read 2026-10-29, and the live recordings in `fixtures/openai_chat/providers/vercel/`. Chat Completions is Vercel's `generation` dialect, which every model it lists speaks.

@@ -2871,6 +2871,36 @@
       "attribution": "OpenTelemetry's logo is shown in its official version under The Linux Foundation's trademark usage guidelines, which the CNCF artwork repository names as the terms for its logos."
     },
     {
+      "id": "orcarouter",
+      "owner": "OrcaRouter",
+      "rightsHolder": "OrcaRouter",
+      "product": "OrcaRouter",
+      "shownFor": {
+        "provider": ["orcarouter"],
+        "maker": ["orcarouter"]
+      },
+      "files": {
+        "light": {
+          "file": "brands/orcarouter/light.png",
+          "sha256": "96ed7062ed766e27bb6002f2831d6b54ec87f2371d4c4ab3bab27823a0b0fb07",
+          "size": [69.9, 69.6],
+          "from": {
+            "url": "https://www.orcarouter.ai/orca-logo-classic.png",
+            "page": "https://www.orcarouter.ai/",
+            "retrieved": "2026-12-28",
+            "sha256": "96ed7062ed766e27bb6002f2831d6b54ec87f2371d4c4ab3bab27823a0b0fb07"
+          }
+        }
+      },
+      "fit": "mark",
+      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "conditions": [],
+      "terms": {
+        "url": "https://www.orcarouter.ai/terms.html",
+        "clause": "The owner's terms grant no right, title or interest in its marks."
+      }
+    },
+    {
       "id": "ovhcloud",
       "owner": "OVHcloud",
       "rightsHolder": "OVH SAS",

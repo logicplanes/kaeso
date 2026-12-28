@@ -361,6 +361,8 @@ pub struct SearchHit {
     #[doc = "USD per million output tokens, as an entry would start with it."]
     #[schema(value_type = Option<String>, example = "15.00")]
     pub output_price: Option<rust_decimal::Decimal>,
+    #[doc = "Whether every price KPMR has for it is 0."]
+    pub free: bool,
     #[doc = "The context window in tokens."]
     pub context_limit: Option<u64>,
 }
@@ -474,6 +476,7 @@ pub async fn search(
                     .map(|id| CatalogueModelId::from_uuid(*id)),
                 input_price: None,
                 output_price: None,
+                free: false,
                 context_limit: None,
             });
         }
@@ -491,6 +494,7 @@ pub async fn search(
         if let Some(f) = core::preview(&h.provider, &h.model_id, &loaded.snapshot) {
             h.input_price = f.input_price;
             h.output_price = f.output_price;
+            h.free = f.is_free();
             h.context_limit = f.context_limit;
         }
     }
@@ -694,29 +698,29 @@ pub async fn offered(
             Unlisted::Answered(e) => {
                 tracing::info!(provider = id, kind = e.kind.as_str(), error = %Said(&e.message), "a custom provider did not list its models");
                 match e.kind {
-                ErrorKind::Authentication if credential.is_keyless() => unlisted(
-                    StatusCode::BAD_GATEWAY,
-                    format!("The custom provider `{id}` asks for a key; set how it signs in under Providers."),
-                ),
-                ErrorKind::Authentication => unlisted(
-                    StatusCode::BAD_GATEWAY,
-                    format!("The custom provider `{id}` refused this project's key; check it under Providers."),
-                ),
-                ErrorKind::PermissionDenied if !credential.is_keyless() => unlisted(
-                    StatusCode::BAD_GATEWAY,
-                    format!("The custom provider `{id}` doesn't let this project's key list models; type the model id."),
-                ),
-                ErrorKind::Billing => unlisted(
-                    StatusCode::BAD_GATEWAY,
-                    format!("The custom provider `{id}` did not list its models for billing reasons; check its account."),
-                ),
-                ErrorKind::NotFound => ApiError::NotFound(format!(
-                    "The custom provider `{id}` has no model listing; type the model id instead."
-                )),
-                _ => unlisted(
-                    StatusCode::BAD_GATEWAY,
-                    format!("The custom provider `{id}` did not list its models; type the model id instead."),
-                ),
+                    ErrorKind::Authentication if credential.is_keyless() => unlisted(
+                        StatusCode::BAD_GATEWAY,
+                        format!("The custom provider `{id}` asks for a key; set how it signs in under Providers."),
+                    ),
+                    ErrorKind::Authentication => unlisted(
+                        StatusCode::BAD_GATEWAY,
+                        format!("The custom provider `{id}` refused this project's key; check it under Providers."),
+                    ),
+                    ErrorKind::PermissionDenied if !credential.is_keyless() => unlisted(
+                        StatusCode::BAD_GATEWAY,
+                        format!("The custom provider `{id}` doesn't let this project's key list models; type the model id."),
+                    ),
+                    ErrorKind::Billing => unlisted(
+                        StatusCode::BAD_GATEWAY,
+                        format!("The custom provider `{id}` did not list its models for billing reasons; check its account."),
+                    ),
+                    ErrorKind::NotFound => ApiError::NotFound(format!(
+                        "The custom provider `{id}` has no model listing; type the model id instead."
+                    )),
+                    _ => unlisted(
+                        StatusCode::BAD_GATEWAY,
+                        format!("The custom provider `{id}` did not list its models; type the model id instead."),
+                    ),
                 }
             }
         })?;
@@ -1260,6 +1264,7 @@ mod tests {
             catalogue_model_id: None,
             input_price: None,
             output_price: None,
+            free: false,
             context_limit: None,
         }
     }

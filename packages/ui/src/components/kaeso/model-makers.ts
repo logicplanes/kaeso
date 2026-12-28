@@ -22,7 +22,7 @@ export const MAKERS: Readonly<Record<string, MakerRule>> = {
   },
   anthropic: { name: "Anthropic", mark: "anthropic", namespaces: ["anthropic"], names: /^claude/ },
   deepseek: { name: "DeepSeek", mark: "deepseek", namespaces: ["deepseek", "deepseek-ai"], names: /^deepseek/ },
-  xai: { name: "SpaceX", mark: "xai", namespaces: ["xai", "x-ai", "spacexai"], names: /^grok/ },
+  xai: { name: "SpaceX", mark: "xai", namespaces: ["xai", "x-ai", "spacexai", "grok"], names: /^grok/ },
   mistral: {
     name: "Mistral",
     mark: "mistral",
@@ -51,6 +51,7 @@ export const MAKERS: Readonly<Record<string, MakerRule>> = {
   fireworks: { name: "Fireworks AI", mark: "fireworks-ai", namespaces: ["fireworks"] },
   cloudflare: { name: "Cloudflare", mark: "cloudflare-ai-gateway", namespaces: ["cloudflare"] },
   openrouter: { name: "OpenRouter", mark: "openrouter", namespaces: ["openrouter"] },
+  orcarouter: { name: "OrcaRouter", mark: "orcarouter", namespaces: ["orcarouter", "orca"] },
   typesafe: { name: "TypeSafe", mark: "typesafe", namespaces: ["typesafe", "typesafe-ai"], names: /^jev-/ },
   cartesia: { name: "Cartesia", mark: "cartesia", namespaces: ["cartesia"] },
   deepgram: { name: "Deepgram", mark: "deepgram", namespaces: ["deepgram"] },

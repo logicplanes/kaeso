@@ -8058,6 +8058,191 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "providers/orcarouter/doc-cost-usd": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "What is the capital of France?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "anthropic/claude-sonnet-5.6"
+    },
+    "path": "/v1/messages"
+  },
+  "providers/orcarouter/doc-cost-usd-stream": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "What is the capital of France?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "anthropic/claude-sonnet-5.6",
+      "stream": true
+    },
+    "path": "/v1/messages"
+  },
+  "providers/orcarouter/recorded-free-basic": {
+    "body": {
+      "max_tokens": 200,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Reply with the single word: ready",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "z-ai/glm-5.3-flash-free"
+    },
+    "path": "/v1/messages"
+  },
+  "providers/orcarouter/recorded-free-image": {
+    "body": {
+      "max_tokens": 300,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "Which color fills this picture? One word.",
+              "type": "text"
+            },
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "source": {
+                "data": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR4nGO4oKBAU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAE7YQD0suIYSAAAAAElFTkSuQmCC",
+                "media_type": "image/png",
+                "type": "base64"
+              },
+              "type": "image"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "z-ai/glm-5.3-flash-free"
+    },
+    "path": "/v1/messages"
+  },
+  "providers/orcarouter/recorded-free-reasoning": {
+    "body": {
+      "max_tokens": 600,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "What is 17 times 23? Only the number.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "deepseek/deepseek-v4.1-flash-1214-free",
+      "output_config": {
+        "effort": "low"
+      },
+      "thinking": {
+        "type": "adaptive"
+      }
+    },
+    "path": "/v1/messages"
+  },
+  "providers/orcarouter/recorded-free-stream": {
+    "body": {
+      "max_tokens": 200,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Reply with the single word: ready",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "deepseek/deepseek-v4.1-flash-1214-free",
+      "stream": true
+    },
+    "path": "/v1/messages"
+  },
+  "providers/orcarouter/recorded-free-tools-stream": {
+    "body": {
+      "max_tokens": 400,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "What is the weather in Oslo? Use the tool.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "z-ai/glm-5.3-flash-free",
+      "stream": true,
+      "tools": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Weather of a city",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "type": "object"
+          },
+          "name": "get_weather"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
   "providers/ovhcloud/recorded-developer-role-mistral": {
     "body": {
       "max_tokens": 8,

@@ -516,6 +516,7 @@ Die API-Adresse jedes Anbieters, als Text. Ändern Sie eine, um die Anfragen die
 | Together AI | `KAESO_PROVIDERS_TOGETHERAI_BASE_URL` | `https://api.together.ai` |
 | Groq | `KAESO_PROVIDERS_GROQ_BASE_URL` | `https://api.groq.com/openai` |
 | OpenRouter | `KAESO_PROVIDERS_OPENROUTER_BASE_URL` | `https://openrouter.ai/api` |
+| OrcaRouter | `KAESO_PROVIDERS_ORCAROUTER_BASE_URL` | `https://api.orcarouter.ai` |
 | Mistral | `KAESO_PROVIDERS_MISTRAL_BASE_URL` | `https://api.mistral.ai` |
 | Vercel | `KAESO_PROVIDERS_VERCEL_BASE_URL` | `https://ai-gateway.vercel.sh` |
 | Cohere | `KAESO_PROVIDERS_COHERE_BASE_URL` | `https://api.cohere.ai/compatibility` |

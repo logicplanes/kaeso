@@ -50,6 +50,22 @@ describe("LogInspector", () => {
     await waitFor(async () => expect(await sheet()).toHaveTextContent("/v1/messages · Streamed · req_0042"));
   });
 
+  it("names the model a router chose beside the router that was asked, and nothing for other requests", async () => {
+    signedIn();
+    projectData({ models: [catalogueModel()] });
+    const asked = logEntry({ id: "req_routed", provider: "openrouter", model: "openrouter/auto", chosen_model: "openai/gpt-5.4-mini" });
+    logsData({ rows: [logRow()], entries: [asked, { ...asked, id: "req_plain", chosen_model: null }] });
+    const { unmount } = await renderApp(projectPath("logs?log=req_routed"));
+    const row = (await within(await sheet()).findByText("Chosen by the router")).parentElement as HTMLElement;
+    expect(row).toHaveTextContent("openai/gpt-5.4-mini");
+    expect(await sheet()).toHaveTextContent("openrouter/auto");
+    unmount();
+
+    await renderApp(projectPath("logs?log=req_plain"));
+    expect(await sheet()).toHaveTextContent("openrouter/auto");
+    expect(within(await sheet()).queryByText("Chosen by the router")).not.toBeInTheDocument();
+  });
+
   it("heads a request with its model's name, or with the id of one without a name in the ids' typeface", async () => {
     signedIn();
     projectData({ models: [catalogueModel()] });

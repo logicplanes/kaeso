@@ -145,7 +145,7 @@ pub(crate) fn note_tier(usage: &mut Usage, tier: Option<&str>) {
 // A JSON number as the plain decimal it stands for, without an exponent. `serde_json` holds a
 // fraction as a double and writes the shortest decimal that reads back as it, which is the one
 // the provider wrote when that had at most 17 significant digits.
-fn decimal(value: &Value) -> Option<String> {
+pub(crate) fn decimal(value: &Value) -> Option<String> {
     let text = value.as_number()?.to_string();
     if text.starts_with('-') {
         return None;
@@ -272,8 +272,10 @@ pub(crate) struct CostKeys {
     partial: &'static str,
     currency: &'static str,
     in_currency: &'static str,
-    // A provider's own account of its cost, which goes when its `cost` does.
+    // A provider's own account of its cost, which goes when its `cost` does, and its cost under
+    // another name.
     details: &'static str,
+    usd: &'static str,
 }
 
 pub(crate) const SNAKE: CostKeys = CostKeys {
@@ -282,6 +284,7 @@ pub(crate) const SNAKE: CostKeys = CostKeys {
     currency: "cost_currency",
     in_currency: "cost_in_currency",
     details: "cost_details",
+    usd: "cost_usd",
 };
 
 pub(crate) const CAMEL: CostKeys = CostKeys {
@@ -290,16 +293,18 @@ pub(crate) const CAMEL: CostKeys = CostKeys {
     currency: "costCurrency",
     in_currency: "costInCurrency",
     details: "costDetails",
+    usd: "costUsd",
 };
 
 impl CostKeys {
-    pub(crate) fn names(self) -> [&'static str; 5] {
+    pub(crate) fn names(self) -> [&'static str; 6] {
         [
             self.cost,
             self.partial,
             self.currency,
             self.in_currency,
             self.details,
+            self.usd,
         ]
     }
 

@@ -191,7 +191,7 @@ Einen Anbieter zu löschen löscht auch seine Anbieter-Schlüssel und seine Mode
 
 ## Zum eingebauten Anbieter wechseln
 
-Kaeso nimmt manchmal einen eingebauten Anbieter für einen Dienst auf, den Sie als eigenen Anbieter aufrufen, wie bei Hetzner. Beide können nebeneinander laufen, sodass Sie Schritt für Schritt wechseln und nichts verlieren:
+Kaeso nimmt manchmal einen eingebauten Anbieter für einen Dienst auf, den Sie als eigenen Anbieter aufrufen, wie bei Hetzner und OrcaRouter. Beide können nebeneinander laufen, sodass Sie Schritt für Schritt wechseln und nichts verlieren:
 
 1. Lassen Sie Apps die Modelle über einen [Alias](aliases.md) oder mit dem Anbieter davor nennen, etwa `mein-hetzner/zai-org/GLM-5.3`. Solange zwei Anbieter ein Modell mit derselben ID haben, schlägt eine Anfrage, die nur die ID nennt, mit 400 fehl.
 2. Fügen Sie unter **Anbieter** einen Schlüssel für den eingebauten Anbieter hinzu. Der Schlüssel, den Sie heute nutzen, funktioniert.
@@ -199,6 +199,8 @@ Kaeso nimmt manchmal einen eingebauten Anbieter für einen Dienst auf, den Sie a
 4. Nehmen Sie die neuen Modelle überall auf, wo die alten oder der eigene Anbieter genannt sind: in den Modellzugriff von Schlüsseln, Mitgliedern, [Gruppen](groups.md) und Dienstkonten und in [Limits und Budgets](limits-and-budgets.md). Ein Limit, das nur den eigenen Anbieter nennt, verschwindet, wenn Sie ihn löschen.
 5. Stellen Sie die Aliasse auf die neuen Modelle um, oder setzen Sie das neue Modell an die erste Stelle und behalten das alte als Fallback, bis Sie sicher sind. Apps, die den Anbieter nennen, ändern `mein-hetzner/…` in `hetzner/…`.
 6. Löschen Sie den eigenen Anbieter, wenn das [Anfrageprotokoll](request-logs.md) keine Anfragen mehr an ihn zeigt.
+
+Ein OrcaRouter, den Sie als eigenen Anbieter hinzugefügt haben, etwa mit der ID `orca-router`, wechselt auf demselben Weg und mit dem Schlüssel, den Sie schon haben. Der eingebaute Anbieter sendet jedes Modell in dem Format, das zu ihm passt. Ein Anbieter ersetzt so die zwei, die Sie vielleicht für zwei Formate hinzugefügt haben.
 
 Anfragen, Nutzung und Kosten von vorher behalten den Namen des eigenen Anbieters. Ein eingebauter Anbieter lehnt Felder ab, die seine API annimmt, ohne etwas damit zu tun, und die ein eigener Anbieter weitergibt; die [Hinweise zu Anbietern](../concepts/provider-notes.md) nennen sie.
 

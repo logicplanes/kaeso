@@ -592,6 +592,8 @@ pub struct PlaygroundModel {
     #[doc = "Prices for long prompts, lowest threshold first; the highest tier a\n\
         prompt exceeds replaces the base prices."]
     pub price_tiers: Vec<kaeso_core::catalogue::PriceTier>,
+    #[doc = "Whether every price it has is 0."]
+    pub free: bool,
     #[doc = "Whether the project has a provider key for its provider (assigned to\n\
         the project, or the org's default); without one, requests fail."]
     pub provider_key: bool,
@@ -716,6 +718,7 @@ pub async fn models(
             input_modalities: f.input_modalities.clone().unwrap_or_default(),
             context_limit: f.context_limit,
             output_limit: f.output_limit,
+            free: f.is_free(),
             input_price: price(f.input_price),
             output_price: price(f.output_price),
             cache_read_price: price(f.cache_read_price),

@@ -1,0 +1,10 @@
+{
+  "model": "z-ai/glm-5.3-flash-free",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Reply with the single word: ready"
+    }
+  ],
+  "max_tokens": 200
+}

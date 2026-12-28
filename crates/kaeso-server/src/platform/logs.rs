@@ -1445,6 +1445,11 @@ pub struct LogView {
     pub groups: Vec<String>,
     #[doc = "The searches Kaeso capped an uncapped web search at, for a spend budget."]
     pub search_cap: Option<u16>,
+    #[doc = "The model a provider's router chose for the request, by the provider's id, when\n\
+        `model` is such a router, as `openrouter/auto` is, or the one of the app's own fallback\n\
+        list that answered at OrcaRouter; `null` for other requests."]
+    #[schema(example = "openai/gpt-5.4-mini")]
+    pub chosen_model: Option<String>,
     #[doc = "What a media request took and made, such as images; `null` for other requests."]
     pub media: Option<MediaView>,
     #[doc = "The app's own tags from the `kaeso-tags` header, in the order it sent them."]
@@ -1908,6 +1913,7 @@ fn view(r: &LogRow) -> LogView {
         agent_tripped: serde_json::from_str(&r.agent_tripped).unwrap_or_default(),
         groups: r.groups.clone(),
         search_cap: (r.search_cap > 0).then_some(r.search_cap),
+        chosen_model: none(&r.chosen_model),
         prompt: (!r.prompt_id.is_nil()).then(|| LogPromptView {
             id: PromptId::from_uuid(r.prompt_id),
             name: r.prompt_name.clone(),
@@ -2390,7 +2396,7 @@ pub struct ExportParams {
     pub include_content: Option<bool>,
 }
 
-const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,repository,branch,price_source,price_id,groups";
+const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,repository,branch,price_source,price_id,groups,chosen_model";
 
 // The cost in the organization's currency follows the USD one, named after its currency.
 fn csv_header(money: &Money) -> String {
@@ -2574,7 +2580,10 @@ fn csv_line(v: &LogView, money: &Money) -> String {
         ),
         Text(v.price_id.map(|p| p.to_string()).unwrap_or_default()),
     ])
-    .chain([Text(v.groups.join(" "))])
+    .chain([
+        Text(v.groups.join(" ")),
+        Text(v.chosen_model.clone().unwrap_or_default()),
+    ])
     .collect::<Vec<_>>();
     let mut line = cells
         .iter()

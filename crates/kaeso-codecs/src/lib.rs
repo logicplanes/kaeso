@@ -22,6 +22,7 @@ mod models;
 pub mod multipart;
 mod neutral;
 mod openai_models;
+pub mod orcarouter;
 mod output_schema;
 pub mod passthrough;
 pub mod raw_text;

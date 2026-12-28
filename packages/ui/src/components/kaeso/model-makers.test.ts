@@ -57,6 +57,7 @@ const UNMARKED_NAMESPACES: Record<string, string> = {
   "anthracite-org": "a community group that fine-tunes other makers' models",
   gryphe: "a community group that fine-tunes other makers' models",
   mancer: "a community group that fine-tunes other makers' models",
+  obsidian: "a group that serves its own builds of other makers' models",
   sao10k: "a community group that fine-tunes other makers' models",
   thedrummer: "a community group that fine-tunes other makers' models",
   undi95: "a community group that fine-tunes other makers' models",
@@ -131,6 +132,7 @@ const FAMILY_MAKERS: readonly (readonly [RegExp, string])[] = [
 // Models whose catalogue family names a maker that didn't make them: another company's model of the same name, and
 // fine-tunes of another maker's model by a group whose namespace the id names.
 const NOT_THE_FAMILY_MAKER = new Set([
+  "orcarouter/obsidian/gemma-4-26B-A4B",
   "deepgram/nova-2",
   "deepgram/nova-3",
   "openrouter/aion-labs/aion-rp-llama-3.1-8b",

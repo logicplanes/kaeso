@@ -1,0 +1,7 @@
+{
+  "error": {
+    "message": "No route for this model runs in your workspace's inference region.",
+    "type": "invalid_request_error",
+    "code": "no_channel_in_region"
+  }
+}

@@ -1733,6 +1733,86 @@ expression: outcomes
     },
     "path": "/v1/chat/completions"
   },
+  "providers/orcarouter/doc-cost-usd": {
+    "body": {
+      "max_completion_tokens": 1024,
+      "messages": [
+        {
+          "content": "What is the capital of France?",
+          "role": "user"
+        }
+      ],
+      "model": "anthropic/claude-sonnet-5.6"
+    },
+    "path": "/v1/chat/completions"
+  },
+  "providers/orcarouter/doc-cost-usd-stream": {
+    "body": {
+      "max_completion_tokens": 1024,
+      "messages": [
+        {
+          "content": "What is the capital of France?",
+          "role": "user"
+        }
+      ],
+      "model": "anthropic/claude-sonnet-5.6",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      }
+    },
+    "path": "/v1/chat/completions"
+  },
+  "providers/orcarouter/recorded-free-basic": {
+    "body": {
+      "max_completion_tokens": 200,
+      "messages": [
+        {
+          "content": "Reply with the single word: ready",
+          "role": "user"
+        }
+      ],
+      "model": "z-ai/glm-5.3-flash-free"
+    },
+    "path": "/v1/chat/completions"
+  },
+  "providers/orcarouter/recorded-free-tools-stream": {
+    "body": {
+      "max_completion_tokens": 400,
+      "messages": [
+        {
+          "content": "What is the weather in Oslo? Use the tool.",
+          "role": "user"
+        }
+      ],
+      "model": "z-ai/glm-5.3-flash-free",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "tools": [
+        {
+          "function": {
+            "description": "Weather of a city",
+            "name": "get_weather",
+            "parameters": {
+              "properties": {
+                "city": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "city"
+              ],
+              "type": "object"
+            }
+          },
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/chat/completions"
+  },
   "providers/qianfan/hello": {
     "body": {
       "max_completion_tokens": 1024,

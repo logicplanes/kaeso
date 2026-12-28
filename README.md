@@ -21,7 +21,7 @@
 <a href="https://kaeso.app/benchmarks/0.10.7">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/numbers-dark.svg">
-    <img alt="52 providers behind one API, 7,957 requests per second on two shared vCPUs with request logs off, 1.6 ms added at p99 with 16 clients, MIT licensed with no paid edition" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/numbers-light.svg" width="100%">
+    <img alt="53 providers behind one API, 7,957 requests per second on two shared vCPUs with request logs off, 1.6 ms added at p99 with 16 clients, MIT licensed with no paid edition" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/numbers-light.svg" width="100%">
   </picture>
 </a>
 
@@ -66,7 +66,7 @@ client = OpenAI(base_url="https://kaeso.example.com/v1", api_key="sk-kso-…")
 print(client.responses.create(model="claude-haiku-5-5", input="Hello").output_text)
 ```
 
-Apps keep their OpenAI, Anthropic, Gemini or ElevenLabs SDK, and Kaeso [translates](https://docs.kaeso.app/concepts/format-translation) for each of the [52 providers](https://docs.kaeso.app/concepts/supported-providers) and your own vLLM, Ollama, LM Studio or llama.cpp.
+Apps keep their OpenAI, Anthropic, Gemini or ElevenLabs SDK, and Kaeso [translates](https://docs.kaeso.app/concepts/format-translation) for each of the [53 providers](https://docs.kaeso.app/concepts/supported-providers) and your own vLLM, Ollama, LM Studio or llama.cpp.
 
 Models, prices and limits come from [KPMR](https://kpmr.kaeso.app), the Kaeso Provider & Model Registry, which anyone can read without a key or an account.
 

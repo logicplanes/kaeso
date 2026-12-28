@@ -150,7 +150,7 @@
   "errors.customProvider.decisionsPath": "`decisions.path` must be a path such as `/v1/systemone`, without a query or `..`.",
   "errors.customProvider.embeddings": "`embeddings` must be `openai_embeddings` or `null`.",
   "errors.customProvider.generation": "`generation` must be `openai_chat`, `openai_responses` or `anthropic_messages`.",
-  "errors.customProvider.idBuiltIn": "`{id}` is a built-in provider; choose another id.",
+  "errors.customProvider.idBuiltIn": "`{id}` is a built-in provider; add its key under Provider keys, or choose another id.",
   "errors.customProvider.idForm": "`id` must be lowercase letters and digits with single hyphens between them.",
   "errors.customProvider.idKpmr": "`{id}` is a provider listed in KPMR that Kaeso may add; choose another id.",
   "errors.customProvider.idLength": "`id` can have at most 40 characters.",

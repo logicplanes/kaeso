@@ -376,7 +376,9 @@ fn parse_id(id: &str) -> ApiResult<ProviderId> {
     if provider::provider(id.as_str()).is_some() {
         return Err(ApiError::invalid(
             "id",
-            format!("`{id}` is a built-in provider; choose another id."),
+            format!(
+                "`{id}` is a built-in provider; add its key under Provider keys, or choose another id."
+            ),
         ));
     }
     if custom::is_reserved(id.as_str()) {

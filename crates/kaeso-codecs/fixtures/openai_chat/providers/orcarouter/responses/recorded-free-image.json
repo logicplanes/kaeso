@@ -1,0 +1,28 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "message": {
+        "content": "Red",
+        "reasoning_content": "The user is showing me an image and asking what color fills it. Looking at the image, it appears to be a solid color image. Based on the dimensions (very wide and short, like 1000x100 or similar), it's a solid colored rectangle.\n\nThe color appears to be dark red or crimson. Looking at the image, it seems to be a dark red/maroon/crimson color. The hex value would be something like #990000 or similar dark red.\n\nThe most common single-word answer would be \"red\" or \"crimson\" or \"maroon\". Given the darkness of the red, it could be \"dark red\" or \"maroon\". But one word answer - likely \"red\" is the simplest, though \"maroon\" or \"crimson\" might be more precise.\n\nLooking at the color which appears to be around RGB (153, 0, 0) or similar - that's a dark red, often called maroon. But the simplest one-word answer would be \"red\".",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 0,
+  "id": "00000000-0000-0000-0000-000000000000",
+  "model": "glm-5.3-flash",
+  "object": "chat.completion",
+  "usage": {
+    "prompt_tokens": 39,
+    "completion_tokens": 215,
+    "total_tokens": 254,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 213
+    }
+  }
+}

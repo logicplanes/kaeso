@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": "model_not_found",
+    "message": "No available capacity for model z-ai/no-such-model right now. Please try again later. Verfügbare Modelle: https://www.orcarouter.ai/console/models?ref=err_model_unknown (request id: 000000000000000000000000000000000000000)",
+    "metadata": {
+      "catalog_url": "https://www.orcarouter.ai/console/models?ref=err_model_unknown",
+      "reason": "err_model_unknown"
+    },
+    "type": "orcarouter_api_error"
+  }
+}

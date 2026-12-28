@@ -1,0 +1,5 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1214-free",
+  "input": "Reply with the single word: ready",
+  "max_output_tokens": 200
+}

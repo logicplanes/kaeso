@@ -1,0 +1,6 @@
+{
+  "status": 402,
+  "headers": {
+    "x-should-retry": "false"
+  }
+}

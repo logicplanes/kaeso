@@ -10,6 +10,7 @@ use kaeso_core::cost;
 use kaeso_core::id::OrgId;
 use kaeso_core::limits::{self, Limit, Past, Since, Subject};
 use kaeso_core::notifications::Kind;
+use kaeso_core::provider::ChargeMember;
 use kaeso_kpp::Usage;
 use kaeso_mail::{Budget, BudgetAlert, LimitKind, LimitMeasure, LimitPeriod};
 use kaeso_store::StoreError;
@@ -1023,7 +1024,7 @@ pub fn cost_known(outcome: &Outcome) -> bool {
 // charge, such as OpenRouter, whose routing can serve a model on an endpoint dearer than the
 // price it lists. Counts Kaeso estimated come with no charge.
 fn charged_by_provider(outcome: &Outcome, usage: &Usage) -> Option<Decimal> {
-    if outcome.usage_estimated {
+    if outcome.usage_estimated || outcome.on_own_key {
         return None;
     }
     charged(outcome.provider, outcome.price_origin.as_ref(), usage)
@@ -1033,8 +1034,11 @@ fn charged_by_provider(outcome: &Outcome, usage: &Usage) -> Option<Decimal> {
 // project pays it: the reported charge is the catalogue's price for the request, so the project's
 // percentage applies to it and its own token prices don't replace it, as overrides never did.
 fn charged(provider: Option<&str>, origin: Option<&PriceOrigin>, usage: &Usage) -> Option<Decimal> {
-    provider.filter(|p| kaeso_core::provider::reports_charge(p))?;
-    let reported: Decimal = kaeso_codecs::charged(usage)?.as_str().parse().ok()?;
+    let reported = match kaeso_core::provider::reports_charge(provider?)? {
+        ChargeMember::Cost => kaeso_codecs::charged(usage),
+        ChargeMember::CostUsd => kaeso_codecs::orcarouter::charged(usage),
+    };
+    let reported: Decimal = reported?.as_str().parse().ok()?;
     Some(at_share(reported, origin))
 }
 
@@ -1170,6 +1174,7 @@ pub fn costed(outcome: &Outcome) -> (Cow<'_, Usage>, Decimal) {
 pub struct ShownCost<'a> {
     cached: bool,
     provider: Option<&'static str>,
+    on_own_key: bool,
     prices: Option<Cow<'a, kaeso_core::catalogue::Fields>>,
     origin: Option<Cow<'a, PriceOrigin>>,
     observed: Option<Decimal>,
@@ -1192,6 +1197,7 @@ impl<'a> ShownCost<'a> {
         (!billed_when_done(outcome)).then(|| ShownCost {
             cached,
             provider: outcome.provider,
+            on_own_key: outcome.on_own_key,
             prices: outcome.prices.as_ref().map(Cow::Borrowed),
             origin: outcome.price_origin.as_ref().map(Cow::Borrowed),
             observed: outcome.observed_cost,
@@ -1205,6 +1211,7 @@ impl<'a> ShownCost<'a> {
         ShownCost {
             cached: self.cached,
             provider: self.provider,
+            on_own_key: self.on_own_key,
             prices: self.prices.map(|p| Cow::Owned(p.into_owned())),
             origin: self.origin.map(|o| Cow::Owned(o.into_owned())),
             observed: self.observed,
@@ -1218,7 +1225,9 @@ impl<'a> ShownCost<'a> {
         if self.cached {
             return Some((Decimal::ZERO, false));
         }
-        if let Some(c) = charged(self.provider, self.origin.as_deref(), usage) {
+        if !self.on_own_key
+            && let Some(c) = charged(self.provider, self.origin.as_deref(), usage)
+        {
             return Some((c, false));
         }
         let media = self.media.as_deref();

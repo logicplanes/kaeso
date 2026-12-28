@@ -25,6 +25,7 @@ const providers: ProviderPickerOption[] = [
   { id: "moonshotai", name: "Moonshot" },
   { id: "ollama-cloud", name: "Ollama Cloud" },
   { id: "openrouter", name: "OpenRouter" },
+  { id: "orcarouter", name: "OrcaRouter" },
   { id: "perplexity", name: "Perplexity" },
   { id: "typesafe", name: "TypeSafe" },
   { id: "deepinfra", name: "DeepInfra" },

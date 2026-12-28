@@ -802,5 +802,6 @@
   "models.prices.keptHint": "Die über die API festgelegten Preise für lange Prompts und pro Einheit bleiben beim neuen Preis, in seiner Währung.",
   "models.prices.importUnchanged": "{count, plural, one {# Zeile wiederholt einen Preis des Projekts und bleibt, wie er ist.} other {# Zeilen wiederholen Preise des Projekts und bleiben, wie sie sind.}}",
   "models.prices.followsTokens": "Leere Preise für Reasoning, Bilder, Audio, lange Prompts und Einheiten folgen Ihren Token-Preisen, nicht denen von KPMR.",
-  "models.retiring.showShort": "Anzeigen"
+  "models.retiring.showShort": "Anzeigen",
+  "models.free": "Kostenlos"
 }

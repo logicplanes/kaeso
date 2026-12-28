@@ -768,6 +768,52 @@ expression: outcomes
       "totalTokenCount": 30
     }
   },
+  "providers/orcarouter/doc-cost-usd": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Paris."
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "claude-sonnet-5.6",
+    "responseId": "msg_00000000000000000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 420,
+      "promptTokenCount": 1100,
+      "totalTokenCount": 1520
+    }
+  },
+  "providers/orcarouter/recorded-free-basic": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "ready"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "glm-5.3-flash",
+    "responseId": "00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 65,
+      "promptTokenCount": 19,
+      "totalTokenCount": 84
+    }
+  },
   "providers/qianfan/hello": {
     "candidates": [
       {

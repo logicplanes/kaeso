@@ -1,0 +1,11 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1214-free",
+  "messages": [
+    {
+      "role": "user",
+      "content": "What is 17 times 23? Only the number."
+    }
+  ],
+  "reasoning_effort": "low",
+  "max_completion_tokens": 600
+}

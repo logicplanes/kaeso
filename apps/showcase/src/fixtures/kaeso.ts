@@ -31,6 +31,7 @@ export const providers = [
   { id: "togetherai", name: "Together AI" },
   { id: "groq", name: "Groq" },
   { id: "openrouter", name: "OpenRouter" },
+  { id: "orcarouter", name: "OrcaRouter" },
   { id: "mistral", name: "Mistral" },
   { id: "venice", name: "Venice" },
   { id: "voyage", name: "Voyage AI" },

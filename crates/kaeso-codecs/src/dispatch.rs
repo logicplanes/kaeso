@@ -508,6 +508,9 @@ pub fn read_own_errors(err: &mut KppError, status: u16, body: &[u8], ctx: &Egres
     if ctx.chat_profile.reply.hetzner_errors {
         crate::hetzner::read_error(err, status, body);
     }
+    if ctx.chat_profile.reply.orcarouter_errors {
+        crate::orcarouter::read_error(err, body);
+    }
 }
 
 pub fn finished_item(dialect: DialectId, start: &RawItem, deltas: &[RawItem]) -> Option<RawItem> {

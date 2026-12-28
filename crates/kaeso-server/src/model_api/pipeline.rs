@@ -15,7 +15,7 @@ use kaeso_core::assembler::Replaced;
 use kaeso_core::catalogue::Entry;
 use kaeso_core::catalogue::resolve::{Access, Alias, Catalogue, ResolveError, Resolved, Via};
 use kaeso_core::catalogue::route::{self, Failure as RouteFailure};
-use kaeso_core::catalogue::{Availability, Effective, capability};
+use kaeso_core::catalogue::{Availability, Effective, Fields, capability};
 use kaeso_core::estimate::{self, OutputCap, Tally};
 use kaeso_core::id::{
     ApiKeyId, CatalogueModelId, OrgId, ProjectId, RequestId, ServiceAccountId, UserId,
@@ -529,6 +529,9 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         answered: false,
         searches_held: 0,
         search_cap: 0,
+        router: false,
+        chosen_model: None,
+        on_own_key: false,
         content_kept: false,
         media_kept: false,
         media_reply: None,
@@ -2855,6 +2858,16 @@ async fn attempt_with(
     in_box(|| attempt(state, rec, sh, entry, shared, own, at, key)).await
 }
 
+fn is_router(state: &AppState, entry: &Entry) -> bool {
+    // A line such as `auto-latest` is a router when the model it stands for is one.
+    state
+        .kpmr
+        .current()
+        .snapshot
+        .model(&entry.provider, entry.called())
+        .is_some_and(kaeso_core::kpmr::Model::is_router)
+}
+
 /// Whether a model's prices are known to be 0, those the project set for it included.
 pub(super) fn is_free(state: &AppState, providers: &OrgProviders, entry: &Entry) -> bool {
     crate::services::catalogue::effective(state, entry, providers)
@@ -3038,6 +3051,9 @@ async fn attempt(
             eff.fields.clone()
         });
         o.price_origin = Some(eff.price.clone());
+        o.router = is_router(state, entry);
+        o.chosen_model = None;
+        o.on_own_key = false;
     }
     let mut plan = capability::prepare(&mut req, ingress, &eff)
         .map_err(|u| fail(Stage::Capability)(refused(u)))?;
@@ -3571,6 +3587,9 @@ async fn attempt(
     if let Some(s) = &scoped {
         s.add_headers(&mut encoded.headers);
     }
+    if let Some((name, value)) = kaeso_core::provider::charge_header(eff.provider.id()) {
+        encoded.headers.push(name, value);
+    }
     ectx.left_out.splice(0..0, plan.left_out.iter().cloned());
     ectx.adapted.splice(0..0, plan.adapted.iter().cloned());
     for named in [&mut ectx.left_out, &mut ectx.adapted] {
@@ -3606,7 +3625,7 @@ async fn attempt(
             dropped: false,
             not_found_in_request: false,
             renewed: false,
-            account: false,
+            account: account.is_some(),
         }
     };
     let cut_key = output_cap.as_ref().map(OutputCap::cache_key);
@@ -3852,8 +3871,28 @@ async fn attempt(
         .or_else(|| resp.headers.get("x-request-id"))
         // Cloudflare AI Gateway's log entry for the request.
         .or_else(|| resp.headers.get("cf-aig-log-id"))
+        .or_else(|| resp.headers.get("x-orca-request-id"))
         .or_else(|| kaeso_codecs::deepgram::request_id(&resp.headers))
         .map(str::to_owned);
+    if eff.provider.id() == "orcarouter" {
+        rec.outcome().on_own_key = kaeso_codecs::orcarouter::on_own_key(&resp.headers);
+    }
+    if eff.provider.id() == "orcarouter"
+        && let Some(chosen) = kaeso_codecs::orcarouter::chosen_model(&resp.headers)
+    {
+        use kaeso_codecs::orcarouter::Choice;
+        let o = rec.outcome();
+        if o.router || chosen.by != Choice::Route {
+            // A router has no price of its own: the request costs what the model it chose does,
+            // as does one that a model of the app's own fallback list answered.
+            if chosen.by == Choice::Fallback
+                || o.router && !o.prices.as_ref().is_some_and(Fields::sets_a_price)
+            {
+                o.prices = crate::services::catalogue::prices_of(state, entry, &chosen.model);
+            }
+            o.chosen_model = Some(chosen.model);
+        }
+    }
     // Replies and errors from here on carry the provider's id for its support.
     let served = Served {
         upstream_request_id: rec.outcome().upstream_request_id.clone(),
@@ -3869,7 +3908,7 @@ async fn attempt(
             dropped: false,
             not_found_in_request: false,
             renewed: false,
-            account: false,
+            account: account.is_some(),
         }
     };
     let billed = match plan.dialect {
@@ -4280,7 +4319,10 @@ async fn attempt(
                         }
                         Probe::Served => {
                             let mut failure = fail(stage)(err);
-                            failure.not_found_in_request = true;
+                            // A provider that refuses a model it lists to this account says so
+                            // with another status, OrcaRouter with 404 too: that holds the model.
+                            failure.not_found_in_request =
+                                status == 404 && eff.provider.id() != "orcarouter";
                             return Err(failure);
                         }
                         Probe::Inconclusive(_) | Probe::Failed(_) => {}
@@ -4341,7 +4383,6 @@ async fn attempt(
                     }
                     let mut failure = fail(Stage::KeyRefused)(refused);
                     failure.provider_said = Some(said);
-                    failure.account = credential.method.is_account();
                     return Err(failure);
                 }
                 if let Some(conversation) = unbound
@@ -5472,6 +5513,16 @@ fn tool_calls_in(r: &kaeso_kpp::Response) -> u32 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_signed_in_accounts_plan_limit_is_no_empty_balance() {
+        let refused = |account| Failure {
+            account,
+            ..Failure::new(KppError::new(ErrorKind::Billing, "limit"), Stage::Provider)
+        };
+        assert!(out_of_credit(&refused(false)));
+        assert!(!out_of_credit(&refused(true)));
+    }
+
     #[test]
     fn no_account_request_is_counted_at_the_providers_base_url() {
         let openai = ProviderRef::from(kaeso_core::provider::provider("openai").unwrap());

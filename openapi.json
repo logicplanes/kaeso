@@ -41559,7 +41559,7 @@
           },
           "provider": {
             "$ref": "#/components/schemas/ProviderId",
-            "description": "The id of a provider Kaeso calls: `openai`, `anthropic`, `deepseek`, `xai`,\n`togetherai`, `groq`, `openrouter`, `mistral`, `vercel`, `cohere`,\n`ollama-cloud`, `moonshotai`, `alibaba`, `cerebras`, `zai`, `minimax`,\n`elevenlabs`, `google`, `gemini-agent-platform`, `fireworks-ai`, `nebius`,\n`sambanova`, `scaleway`, `huggingface`, `nvidia`, `baseten`, `siliconflow`,\n`standardcompute`, `cloudflare-ai-gateway`, `perplexity`, `typesafe`,\n`deepinfra`, `upstage`, `ionos`, `novita-ai`, `volcengine`, `ovhcloud`, `stepfun-ai`,\n`tencent-tokenhub`, `venice`, `amazon-bedrock`, `azure`, `voyage`, `jina`, `fal`,\n`replicate`, `deepgram`, `cartesia`, `qianfan`, `assemblyai`, `digitalocean`,\n`hetzner`, or one of the organization's custom providers that takes a key."
+            "description": "The id of a provider Kaeso calls: `openai`, `anthropic`, `deepseek`, `xai`,\n`togetherai`, `groq`, `openrouter`, `mistral`, `vercel`, `cohere`,\n`ollama-cloud`, `moonshotai`, `alibaba`, `cerebras`, `zai`, `minimax`,\n`elevenlabs`, `google`, `gemini-agent-platform`, `fireworks-ai`, `nebius`,\n`sambanova`, `scaleway`, `huggingface`, `nvidia`, `baseten`, `siliconflow`,\n`standardcompute`, `cloudflare-ai-gateway`, `perplexity`, `typesafe`,\n`deepinfra`, `upstage`, `ionos`, `novita-ai`, `volcengine`, `ovhcloud`, `stepfun-ai`,\n`tencent-tokenhub`, `venice`, `amazon-bedrock`, `azure`, `voyage`, `jina`, `fal`,\n`replicate`, `deepgram`, `cartesia`, `qianfan`, `assemblyai`, `digitalocean`,\n`hetzner`, `orcarouter`, or one of the organization's custom providers that\ntakes a key."
           },
           "secret": {
             "type": "string",
@@ -51407,6 +51407,14 @@
                   "description": "The prompt-cache breakpoints (`cache_control`) in the request Kaeso\nencoded for the provider, for requests in Anthropic's format\n(`anthropic_messages`); `0` means Kaeso marked nothing. Anthropic then\ncaches nothing, but Anthropic-compatible providers may cache by\nthemselves, so `usage` says what was read and written. The\ncount stays when sending the encoded request then failed. `null` for\nother formats, for requests refused before Kaeso encoded them and for\nrequests logged before Kaeso recorded it.",
                   "minimum": 0
                 },
+                "chosen_model": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The model a provider's router chose for the request, by the provider's id, when\n`model` is such a router, as `openrouter/auto` is, or the one of the app's own fallback\nlist that answered at OrcaRouter; `null` for other requests.",
+                  "example": "openai/gpt-5.4-mini"
+                },
                 "client": {
                   "oneOf": [
                     {
@@ -52857,6 +52865,7 @@
                 "temperature",
                 "input_modalities",
                 "price_tiers",
+                "free",
                 "provider_key",
                 "availability",
                 "needs_api_key",
@@ -52927,6 +52936,10 @@
                     "type": "string"
                   },
                   "description": "The reasoning efforts it supports; empty when not listed."
+                },
+                "free": {
+                  "type": "boolean",
+                  "description": "Whether every price it has is 0."
                 },
                 "id": {
                   "$ref": "#/components/schemas/CatalogueModelId",
@@ -55731,6 +55744,14 @@
             "format": "int32",
             "description": "The prompt-cache breakpoints (`cache_control`) in the request Kaeso\nencoded for the provider, for requests in Anthropic's format\n(`anthropic_messages`); `0` means Kaeso marked nothing. Anthropic then\ncaches nothing, but Anthropic-compatible providers may cache by\nthemselves, so `usage` says what was read and written. The\ncount stays when sending the encoded request then failed. `null` for\nother formats, for requests refused before Kaeso encoded them and for\nrequests logged before Kaeso recorded it.",
             "minimum": 0
+          },
+          "chosen_model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The model a provider's router chose for the request, by the provider's id, when\n`model` is such a router, as `openrouter/auto` is, or the one of the app's own fallback\nlist that answered at OrcaRouter; `null` for other requests.",
+            "example": "openai/gpt-5.4-mini"
           },
           "client": {
             "oneOf": [
@@ -60107,6 +60128,7 @@
           "temperature",
           "input_modalities",
           "price_tiers",
+          "free",
           "provider_key",
           "availability",
           "needs_api_key",
@@ -60177,6 +60199,10 @@
               "type": "string"
             },
             "description": "The reasoning efforts it supports; empty when not listed."
+          },
+          "free": {
+            "type": "boolean",
+            "description": "Whether every price it has is 0."
           },
           "id": {
             "$ref": "#/components/schemas/CatalogueModelId",
@@ -65196,7 +65222,8 @@
           "model_id",
           "deprecated",
           "router",
-          "decisions"
+          "decisions",
+          "free"
         ],
         "properties": {
           "catalogue_model_id": {
@@ -65233,6 +65260,10 @@
               "null"
             ],
             "description": "Its family."
+          },
+          "free": {
+            "type": "boolean",
+            "description": "Whether every price KPMR has for it is 0."
           },
           "input_price": {
             "type": [
