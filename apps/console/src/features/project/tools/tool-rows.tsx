@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { Button, Empty, Link, List, Menu, Status, Text, icons, type ListGroup } from "@logicplanes/kaeso-ui";
 import type { ProjectMcpServerView, ProjectToolView } from "~/api/generated/types";
 import { useNeedsRight } from "~/auth/needs-right";
@@ -8,7 +8,7 @@ import { t } from "~/i18n";
 import { hintsOf } from "~/kaeso/mcp-servers";
 import { SavedSwitch } from "~/kaeso/saved-switch";
 import { ServerState, needsOf } from "~/kaeso/server-state";
-import { Calls, DestructiveBadge, ServerMark, ToolTitle } from "~/kaeso/tool-facts";
+import { Calls, DestructiveBadge, isDestructive, ServerMark, ToolTitle } from "~/kaeso/tool-facts";
 import { nameParts, whatItDoes } from "~/kaeso/tool-text";
 import type { SearchPatch } from "~/search";
 import { usePhone } from "~/shell/use-phone";
@@ -30,17 +30,19 @@ function foldedAtFirst(tools: readonly ReadTool[], servers: readonly ProjectMcpS
 }
 
 /** What sets a tool apart from the others: that it waits, or that it can destroy something. */
-function ToolMarks({ tool }: { tool: ProjectToolView }) {
-  return (
+function marksOf(tool: ProjectToolView): ReactNode {
+  const waits = tool.state === "changed";
+  const destroys = isDestructive(tool.annotations);
+  return waits || destroys ? (
     <>
-      {tool.state === "changed" && (
+      {waits && (
         <Status tone="warning" size="sm">
           {t("project.tools.waitsForReview", "Waits for review")}
         </Status>
       )}
       <DestructiveBadge annotations={tool.annotations} />
     </>
-  );
+  ) : undefined;
 }
 
 /** One control for a server's tools: how many are on, and in its menu all of them. While a filter hides some, it speaks of those it shows. */
@@ -169,7 +171,7 @@ export const ToolRows = memo(function ToolRows({ org, project, search, setSearch
           s.name
         ),
         leading: <ServerMark name={s.name} />,
-        state: <ServerState org={org} server={s} quiet />,
+        state: <ServerState org={org} server={s} quiet first={phone} />,
         ...(counted ? { date: <Calls count={s.calls_7d} /> } : {}),
         end: (
           <AllOfServer
@@ -182,7 +184,6 @@ export const ToolRows = memo(function ToolRows({ org, project, search, setSearch
           />
         ),
         items: items.map(({ tool: x, name, does }) => {
-          const marks = <ToolMarks tool={x} />;
           const client = (
             <Text mono variant="small" tone="secondary" truncate={name.length * NAME.character > NAME.max}>
               {name}
@@ -191,22 +192,9 @@ export const ToolRows = memo(function ToolRows({ org, project, search, setSearch
           return {
             id: x.id,
             textValue: x.exposed_name,
-            title: (
-              <ToolTitle does={does} name={name} off={!x.enabled} phone={phone}>
-                {!phone && marks}
-              </ToolTitle>
-            ),
-            ...(phone
-              ? {
-                  subtitle: (
-                    <span className="flex min-w-0 items-center gap-8">
-                      {does && <span className="min-w-0 truncate">{client}</span>}
-                      {/* A badge is higher than the line it stands on; the row isn't. */}
-                      <span className="-my-2 flex shrink-0 items-center gap-8">{marks}</span>
-                    </span>
-                  ),
-                }
-              : { column: does ? client : "" }),
+            title: <ToolTitle does={does} name={name} off={!x.enabled} phone={phone} />,
+            badges: marksOf(x),
+            column: does ? client : "",
             ...(counted ? { date: <Calls count={x.calls_7d} /> } : {}),
             end: (
               <SavedSwitch

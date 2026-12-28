@@ -143,6 +143,24 @@ const server = (over: object) => ({
   last_call_at: AT,
   ...over,
 });
+const tool = (over: object) => ({
+  id: "tool_00000000000000000000000001",
+  server: "mcp_00000000000000000000000001",
+  server_handle: "linear",
+  server_name: "Linear issue tracker for the Northwind checkout team and its partners",
+  name: "archive_every_completed_issue_of_a_project_and_its_sub_issues",
+  exposed_name: "linear__archive_every_completed_issue_of_a_project_and_its_sub_issues",
+  title: null,
+  description: "Archives every completed issue of a project together with its sub-issues, comments and attached files.",
+  input_schema: { type: "object" },
+  annotations: { destructiveHint: true },
+  state: "changed",
+  enabled: true,
+  offered: false,
+  calls_7d: 12_345_678,
+  last_call_at: AT,
+  ...over,
+});
 
 const member = (over: object) => ({
   id: "mem_00000000000000000000000001",
@@ -176,6 +194,7 @@ export const LONGEST: Record<string, unknown> = {
   "projects/[^/]+/deprecations": { ...page([retiring({}), retiring({ id: "model_2", state: "deprecated", days_left: 21 })]), soon: 2 },
   "projects/[^/]+/members": page([member({}), member({ id: "mem_2", user: { ...member({}).user, id: "usr_2" }, grant: grant("Admin") })]),
   "projects/[^/]+/mcp-servers": page([server({})]),
+  "projects/[^/]+/tools": page([tool({}), tool({ id: "tool_2", state: "active", offered: true }), tool({ id: "tool_3", description: "", annotations: null })]),
 };
 
 /** Where a phone shows them, under a project's address; `org` under the organization's settings. */
@@ -187,6 +206,7 @@ export const LONGEST_PAGES = {
     "/keys?scope=all",
     "/limits",
     "/models?tab=retiring",
+    "/tools",
     "/tools?tab=servers",
     "/members",
   ],

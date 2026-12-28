@@ -24,12 +24,13 @@ export function needsOf(s: ProjectMcpServerView): Word[] {
 
 /**
  * A server's state in one line. What needs someone leads to the organization's page of the server, where it is done, for whoever may
- * do it; everybody else reads why they can't. A server that needs nothing says how its calls sign in, unless `quiet` leaves that out.
+ * do it; everybody else reads why they can't; `first` leaves it at the most pressing, for a phone. A server that needs nothing says how its
+ * calls sign in, unless `quiet` leaves that out.
  */
-export function ServerState({ org, server, quiet = false }: { org: string; server: ProjectMcpServerView; quiet?: boolean }) {
+export function ServerState({ org, server, quiet = false, first = false }: { org: string; server: ProjectMcpServerView; quiet?: boolean; first?: boolean }) {
   const canManage = useOrgRights(org).has("mcp_servers.manage");
   const needs = useNeedsRight(org);
-  const open = needsOf(server);
+  const open = needsOf(server).slice(0, first ? 1 : undefined);
   if (open.length === 0) {
     if (quiet) return null;
     const word = projectServerWord(server);

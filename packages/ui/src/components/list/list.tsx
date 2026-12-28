@@ -65,6 +65,8 @@ export interface ListItemData {
   date?: ReactNode | undefined;
   avatar?: ReactNode | undefined;
   actions?: ReactNode | undefined;
+  /** What sets the row apart, such as a badge or a status: beside the title, or on the line under it where the list is too narrow for columns. */
+  badges?: ReactNode | undefined;
   /** A second value in a column of its own, such as the name programs use; where the list is too narrow for the column it is the line under the title. */
   column?: ReactNode | undefined;
   /** A control that always stands at the row's end, such as a switch, in one column with the group's own. */
@@ -451,6 +453,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
         collapsed={collapsed.has(f.group.id)}
         onToggle={() => fold(f.group.id)}
         narrow={narrow}
+        stacked={narrow || (headings?.column !== undefined && !columned)}
         dated={dated && !narrow}
         ended={ended}
         index={i}
@@ -843,9 +846,28 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
   const roomy = paired || (density === "comfortable" && !(narrow && wrapSubtitle));
   const lines = narrow && !roomy && !!(item.meta || item.date);
   // A row whose value is missing stays as high as the others, whose value stands under the title.
-  const under = item.column !== undefined && columnWidth === undefined;
-  const second = item.subtitle ?? (under ? item.column || undefined : undefined);
-  const stacked = (card || narrow || roomy || under) && !!second;
+  const crowded = columnWidth === undefined;
+  const under = item.column !== undefined && crowded;
+  const line = item.subtitle ?? (under ? item.column || undefined : undefined);
+  const second =
+    item.badges && crowded ? (
+      <span className="flex min-w-0 items-center gap-8">
+        {line && <span className="min-w-0 truncate">{line}</span>}
+        {/* A badge is higher than the line it stands on; the row isn't. */}
+        <span className="-my-2 flex shrink-0 items-center gap-8">{item.badges}</span>
+      </span>
+    ) : (
+      line
+    );
+  const stacked = (card || narrow || roomy || under || (crowded && !!item.badges)) && !!second;
+  const title =
+    typeof item.title === "string" ? (
+      <Text truncate weight="medium" tone={off ? "inherit" : "default"} className={cn("min-w-0 shrink", stacked && "max-w-full")}>
+        {item.title}
+      </Text>
+    ) : (
+      <span className={cn("min-w-0 truncate font-medium", off ? "text-inherit" : "text-fg", stacked && "max-w-full")}>{item.title}</span>
+    );
   const wraps = stacked && wrapSubtitle;
   const noted = !!item.note && !stacked && !lines;
   const off = !!item.disabled;
@@ -964,12 +986,13 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
                     : cn("flex min-w-0", !noted && "flex-1", !lines && "row-gives:min-w-1/3", stacked ? "flex-col items-start gap-2" : "items-baseline gap-8"),
                 )}
               >
-                {typeof item.title === "string" ? (
-                  <Text truncate weight="medium" tone={off ? "inherit" : "default"} className={cn("min-w-0 shrink", stacked && "max-w-full")}>
-                    {item.title}
-                  </Text>
+                {item.badges && !crowded ? (
+                  <span className="flex min-w-0 max-w-full items-center gap-12">
+                    {title}
+                    <span className={cn("flex shrink-0 items-center gap-8", off && "opacity-50")}>{item.badges}</span>
+                  </span>
                 ) : (
-                  <span className={cn("min-w-0 truncate font-medium", off ? "text-inherit" : "text-fg", stacked && "max-w-full")}>{item.title}</span>
+                  title
                 )}
                 {second &&
                   (stacked ? (
@@ -1136,6 +1159,8 @@ interface MarkedHeaderProps {
   collapsed: boolean;
   onToggle: () => void;
   narrow: boolean;
+  /** Its state stands under its title, as the rows' second line does. */
+  stacked: boolean;
   dated: boolean;
   ended: boolean;
   index: number;
@@ -1144,12 +1169,12 @@ interface MarkedHeaderProps {
 }
 
 // The button lies under the whole line, so the line folds wherever it is pressed but on what has a job of its own.
-function MarkedHeader({ group, collapsed, onToggle, narrow, dated, ended, index, active, onFocus }: MarkedHeaderProps) {
+function MarkedHeader({ group, collapsed, onToggle, narrow, stacked, dated, ended, index, active, onFocus }: MarkedHeaderProps) {
   const card = useInset();
   const padded = useGutterPadded();
   const headed = useContext(Headed);
   const title = useId();
-  const state = group.state && <span className="pointer-events-auto flex min-w-0 items-center gap-12 text-small">{group.state}</span>;
+  const state = group.state && <span className="pointer-events-auto flex shrink-0 items-center gap-12 text-small">{group.state}</span>;
   return (
     <div role="row" aria-rowindex={index + (headed ? 2 : 1)} onFocus={onFocus} className={card ? cn("px-0", index > 0 && "hairline-t") : pageRow(padded)}>
       <div
@@ -1176,7 +1201,7 @@ function MarkedHeader({ group, collapsed, onToggle, narrow, dated, ended, index,
             <Icon icon={icons.chevronRight} size="sm" className={cn("collapse-turn text-fg-tertiary", !collapsed && "rotate-90")} />
             {group.leading}
           </span>
-          <span className={cn("flex min-w-0", narrow ? "flex-col items-start gap-2" : "items-baseline gap-12")}>
+          <span className={cn("flex min-w-0", stacked ? "flex-col items-start gap-2" : "items-baseline gap-12")}>
             <span id={title} className="min-w-0 max-w-full truncate font-medium text-fg">
               {group.title}
             </span>

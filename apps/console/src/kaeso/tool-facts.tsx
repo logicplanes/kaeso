@@ -27,32 +27,19 @@ export function Calls({ count }: { count: number | null | undefined }) {
 }
 
 /** The one hint a list shows: the server says that the tool can destroy something. */
+export const isDestructive = (annotations: unknown): boolean => hint(annotations, "destructiveHint");
+
 export function DestructiveBadge({ annotations }: { annotations: unknown }) {
-  if (!hint(annotations, "destructiveHint")) return null;
+  if (!isDestructive(annotations)) return null;
   return <Badge tone="warning">{t("project.tools.hint.destructive", "Destructive")}</Badge>;
 }
 
 /** A tool's title in every list: what it does, in its server's own words, else its name. What is off steps back. */
-export function ToolTitle({
-  does,
-  name,
-  off = false,
-  phone = false,
-  children,
-}: {
-  does: string | undefined;
-  name: string;
-  off?: boolean;
-  phone?: boolean;
-  children?: ReactNode;
-}) {
+export function ToolTitle({ does, name, off = false, phone = false }: { does: string | undefined; name: string; off?: boolean; phone?: boolean }) {
   return (
-    <span className="flex min-w-0 items-center gap-12">
-      <Text truncate variant={phone ? "touch" : "body"} weight="regular" tone={off ? "secondary" : "default"} mono={!does}>
-        <bdi>{does ?? name}</bdi>
-      </Text>
-      {children && <span className="flex shrink-0 items-center gap-8">{children}</span>}
-    </span>
+    <Text truncate variant={phone ? "touch" : "body"} weight="regular" tone={off ? "secondary" : "default"} mono={!does}>
+      <bdi>{does ?? name}</bdi>
+    </Text>
   );
 }
 

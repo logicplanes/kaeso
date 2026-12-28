@@ -33,7 +33,7 @@ import { usePhone } from "~/shell/use-phone";
 import { HeaderFields } from "./mcp-header-fields";
 import { HANDLE, MAX_HANDLE, toolPrefix, connectionWord, fatalProblem, hint, hostOf, problemText, serverInfoText, signInLabel } from "./mcp-servers";
 import { useMcpSignIn } from "./mcp-sign-in";
-import { DestructiveBadge, ToolTitle } from "./tool-facts";
+import { DestructiveBadge, isDestructive, ToolTitle } from "./tool-facts";
 import { whatItDoes } from "./tool-text";
 
 type DialogStep = ComponentProps<typeof StepDialog>["steps"][number];
@@ -393,11 +393,8 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
             items={choices.map((c) => ({
               id: c.name,
               textValue: c.name,
-              title: (
-                <ToolTitle does={whatItDoes(c)} name={c.name} phone={phone}>
-                  <DestructiveBadge annotations={c.annotations} />
-                </ToolTitle>
-              ),
+              title: <ToolTitle does={whatItDoes(c)} name={c.name} phone={phone} />,
+              badges: isDestructive(c.annotations) ? <DestructiveBadge annotations={c.annotations} /> : undefined,
               column: whatItDoes(c) ? (
                 <Text mono variant="small" tone="secondary">
                   {c.name}

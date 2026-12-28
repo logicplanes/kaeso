@@ -41,7 +41,7 @@ import { HANDLE, MAX_HANDLE, type Word, toolPrefix, connectionWord, serverInfoTe
 import { McpConnectionFacts } from "~/kaeso/mcp-connection-facts";
 import { HeaderFields } from "~/kaeso/mcp-header-fields";
 import { useMcpSignIn } from "~/kaeso/mcp-sign-in";
-import { CopyToolName, DestructiveBadge, ServerMark, ToolLead, ToolName, ToolServer, ToolTitle } from "~/kaeso/tool-facts";
+import { CopyToolName, DestructiveBadge, isDestructive, ServerMark, ToolLead, ToolName, ToolServer, ToolTitle } from "~/kaeso/tool-facts";
 import { ToolDefinition } from "~/kaeso/tool-definition";
 import { hasUnseen, nameParts, whatItDoes, withUnseen } from "~/kaeso/tool-text";
 import { toast } from "~/shell/toast";
@@ -396,11 +396,8 @@ function ServerTools({
           return {
             id: tool.id,
             textValue: tool.exposed_name,
-            title: (
-              <ToolTitle does={does} name={name} off={tool.state === "removed"} phone={phone}>
-                <DestructiveBadge annotations={tool.annotations} />
-              </ToolTitle>
-            ),
+            title: <ToolTitle does={does} name={name} off={tool.state === "removed"} phone={phone} />,
+            badges: isDestructive(tool.annotations) ? <DestructiveBadge annotations={tool.annotations} /> : undefined,
             column: does ? (
               <Text mono variant="small" tone="secondary">
                 {name}

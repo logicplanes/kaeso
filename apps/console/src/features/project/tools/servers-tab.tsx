@@ -151,14 +151,12 @@ function Servers({
         textValue: s.name,
         leading: <ServerMark name={s.name} size={32} />,
         title: (
-          <span className="flex min-w-0 items-baseline gap-12">
-            <Text truncate variant={phone ? "touch" : "body"} weight="medium">
-              {s.name}
-            </Text>
-            {!phone && <ServerState org={org} server={s} />}
-          </span>
+          <Text truncate variant={phone ? "touch" : "body"} weight="medium">
+            {s.name}
+          </Text>
         ),
-        subtitle: phone && needsOf(s).length > 0 ? <ServerState org={org} server={s} quiet /> : usedAt(s),
+        subtitle: phone && needsOf(s).length > 0 ? undefined : usedAt(s),
+        badges: phone && needsOf(s).length === 0 ? undefined : <ServerState org={org} server={s} first={phone} />,
         ...(counted ? { date: <Calls count={s.calls_7d} /> } : {}),
         end: (
           <Text variant="small" tone="secondary" tabular>
