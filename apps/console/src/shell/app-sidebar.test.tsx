@@ -933,6 +933,7 @@ describe("the account switcher", () => {
         .getAllByRole("menuitem")
         .map((i) => i.textContent);
       expect(items.slice(-2)).toEqual(["Switch", "Sign out"]);
+      expect(within(menu).queryByRole("separator"), "one even list").not.toBeInTheDocument();
       await user.click(within(menu).getByRole("menuitem", { name: "Switch" }));
       expect(posted).toEqual([{ type: "switch-instance" }]);
     } finally {
@@ -1028,6 +1029,7 @@ describe("the account switcher", () => {
       .getAllByRole("menuitem")
       .map((i) => i.textContent);
     expect(items.slice(-3)).toEqual(["Legal notice", "Privacy", "Sign out"]);
+    expect(within(menu).queryByRole("separator"), "one even list").not.toBeInTheDocument();
   });
 
   it("links the installation guide from a demo's account menu, in the console's language", async () => {
