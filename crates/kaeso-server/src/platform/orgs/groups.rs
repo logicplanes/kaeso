@@ -529,7 +529,7 @@ const MAX_GROUP_MODELS: usize = 1000;
 
 /// A group's model list in a project, sorted, once checked against the project's catalogue.
 async fn models_in(
-    state: &AppState,
+    tx: &mut sqlx::PgConnection,
     project: Uuid,
     list: &[CatalogueModelId],
 ) -> ApiResult<Vec<Uuid>> {
@@ -541,7 +541,7 @@ async fn models_in(
     }
     let wanted: std::collections::BTreeSet<Uuid> = list.iter().map(|m| m.uuid()).collect();
     let catalogue: std::collections::BTreeSet<Uuid> =
-        kaeso_store::pg::catalogue::list(&state.pg, project)
+        kaeso_store::pg::catalogue::list(&mut *tx, project)
             .await?
             .into_iter()
             .map(|e| e.id)
@@ -642,8 +642,12 @@ pub async fn set_grants(
             format!("A group gives a role in at most {MAX_GROUP_PROJECTS} projects."),
         ));
     }
-    let book = RoleBook::load(&state.pg, org).await?;
-    let open = sso_groups::active_projects(&state.pg, org).await?;
+    let mut tx = state.pg.begin().await?;
+    // The roles are read under the lock a role change takes, so the rights checked here are the
+    // ones the group gives.
+    store::lock_org(&mut *tx, org).await?;
+    let book = RoleBook::load(&mut *tx, org).await?;
+    let open = sso_groups::active_projects(&mut *tx, org).await?;
     let mut roles = Vec::with_capacity(req.projects.len() + 1);
     if let Some(role) = req.role.as_deref() {
         let (grant, _) = book.org_role(role, "role")?;
@@ -679,7 +683,7 @@ pub async fn set_grants(
         let stored = project_to_store(&grant);
         let models = match &p.models {
             None => None,
-            Some(list) => Some(models_in(&state, id, list).await?),
+            Some(list) => Some(models_in(&mut tx, id, list).await?),
         };
         roles.push(store::Role {
             project_id: Some(id),
@@ -689,8 +693,6 @@ pub async fn set_grants(
         });
     }
     roles.sort_by_key(|r| r.project_id);
-    let mut tx = state.pg.begin().await?;
-    store::lock_org(&mut *tx, org).await?;
     let g = group_of(&mut tx, org, &group).await?;
     let before = store::roles(&mut *tx, org, g.id).await?;
     check_gives(scope, &book, &before)?;

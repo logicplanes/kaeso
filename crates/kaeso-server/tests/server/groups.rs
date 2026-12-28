@@ -956,6 +956,61 @@ async fn groups_give_only_what_the_admin_could_give_and_only_the_organizations_p
 }
 
 #[tokio::test]
+async fn a_group_gives_a_role_only_as_it_stands_once_a_change_to_it_is_saved() {
+    let t = setup("add").await;
+    let (app, owner) = (&t.app, &t.owner);
+    let org = &owner.org_id;
+    let made = |path: &'static str, body: Value| async move {
+        app.post(&format!("/orgs/{org}/{path}"), body, Some(&owner.cookie))
+            .await
+            .expect_status(StatusCode::CREATED)
+            .body["id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    };
+    let reader = json!({ "scope": "org", "name": "Reader", "rights": ["org.view"] });
+    let reader = made("roles", reader).await;
+    let manager = json!({ "scope": "org", "name": "Roles", "rights": ["org.view", "members.view", "members.rights.update"] });
+    let manager = made("roles", manager).await;
+    let group = made("groups", json!({ "name": "Readers" })).await;
+    let (cookie, user_id) = common::join(
+        app,
+        owner,
+        json!({ "email": "grace@example.com", "role": manager }),
+        "Grace",
+    )
+    .await;
+    let grace = Owner {
+        org_id: org.clone(),
+        cookie,
+        user_id,
+    };
+
+    let mut held = app.state.pg.begin().await.unwrap();
+    kaeso_store::pg::groups::lock_org(&mut *held, common::uuid(org))
+        .await
+        .unwrap();
+    sqlx::query("UPDATE org_roles SET rights = '{org.view,audit_log.view}' WHERE id = $1")
+        .bind(common::uuid(&reader))
+        .execute(&mut *held)
+        .await
+        .unwrap();
+    let r = crate::roles::after_the_lock(
+        app,
+        held,
+        grants(app, &grace, &group, json!({ "role": reader })),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{:?}", r.body);
+    assert_eq!(
+        r.body["error"]["message"],
+        "You can't grant `audit_log.view`: you don't hold it yourself."
+    );
+    t.s.cleanup().await;
+}
+
+#[tokio::test]
 async fn a_custom_role_a_group_gives_changes_for_its_members_and_cant_be_deleted() {
     let t = setup("add").await;
     let (app, owner, idp) = (&t.app, &t.owner, &t.idp);
