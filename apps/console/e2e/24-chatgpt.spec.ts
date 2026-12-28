@@ -41,9 +41,13 @@ test("a ChatGPT account becomes an OpenAI key by pasting the address the browser
   await expect(toastText(page, /^(OpenAI · Owner's plan added|Owner's plan is the OpenAI default)$/)).toBeVisible();
 
   const row = page.getByRole("row").filter({ hasText: "Owner's plan" });
-  await expect(row.getByText("owner@example.com")).toBeVisible();
-  await expect(row.getByText("ChatGPT", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Actions for OpenAI · Owner's plan" }).click();
+  await expect(row.getByText("ChatGPT plan", { exact: true })).toBeVisible();
+  await row.getByText("Owner's plan", { exact: true }).click();
+  const key = page.getByRole("dialog", { name: /^(OpenAI|Owner's plan)$/ });
+  await expect(key.getByText("owner@example.com")).toBeVisible();
+  await key.getByRole("button", { name: "Close" }).click();
+  await expect(key).toHaveCount(0);
+  await row.getByRole("button", { name: "Actions for OpenAI · Owner's plan" }).click();
   await expect(page.getByRole("menuitem", { name: /Manage usage/ })).toHaveAttribute("href", "https://chatgpt.com/settings/usage");
   await expect(page.getByRole("menuitem", { name: "Sign in again" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Replace" })).toHaveCount(0);

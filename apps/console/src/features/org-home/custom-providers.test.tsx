@@ -1,12 +1,13 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { MODEL_SERVER_SITES } from "@logicplanes/kaeso-ui";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { CustomProviderDetection, CustomProviderView, ProviderView, ServerView } from "~/api/generated/types";
 import { ADMIN_ORG_RIGHTS, ORG, providers, signedIn, withRights } from "~/test/fixtures";
 import { fill, hoverReason, notifications } from "~/test/fixtures/org";
 import { catalogueModel, modelsApi, projectData, projectPath } from "~/test/fixtures/project";
 import { drawnFor, picturesOf } from "~/test/marks";
 import { apiError, noContent, on, page, requests } from "~/test/network";
+import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
 import { deleteConsequence, idFromName } from "./custom-providers";
 
@@ -91,7 +92,7 @@ async function pickSoftware(user: Awaited<ReturnType<typeof renderApp>>["user"],
   await user.click(within(dialog).getByRole("button", { name: "Continue" }));
 }
 
-const table = () => screen.findByRole("table", { name: "Custom providers" });
+const table = () => screen.findByRole("grid", { name: "Custom providers" });
 
 /** The dialog, once it shows the step with this heading. */
 const findStep = async (name: RegExp) => (await screen.findByRole("region", { name })).closest("[role=dialog]") as HTMLElement;
@@ -104,21 +105,27 @@ describe("custom providers", () => {
 
     const research = (await within(await table()).findByText("Research vLLM")).closest('[role="row"]') as HTMLElement;
     expect(research).toHaveTextContent("research-vllm");
-    // The id is plain mono text on the name's edge, inside the line that ends in an ellipsis, not a chip that can't be cut.
+    // The id is plain mono text beside the name, not a chip.
     const id = within(research).getByText("research-vllm");
     expect(id).toHaveClass("mono");
     expect(id.tagName).not.toBe("CODE");
-    expect(id.parentElement).toHaveClass("truncate");
-    // The hidden field labels a narrow table folds into that line are absolutely placed: the line holds them, so they can't
-    // widen the page on a phone.
-    expect(id.parentElement).toHaveClass("relative");
-    expect(research).toHaveTextContent("https://vllm.example.com/");
+    expect(research).toHaveTextContent("vllm.example.com");
     expect(research).toHaveTextContent("OpenAI Chat Completions");
     expect(research).toHaveTextContent("1 key · 3 models");
     const proxy = (await within(await table()).findByText("Groq proxy")).closest('[role="row"]') as HTMLElement;
     expect(proxy).toHaveTextContent("Replaces Groq");
     expect(proxy).toHaveTextContent("Not used yet");
     expect(screen.getByRole("tab", { name: /Custom providers/ })).toHaveAttribute("aria-selected", "true");
+
+    await user.click(within(proxy).getByText("Groq proxy"));
+    const sheet = await screen.findByRole("dialog", { name: "Groq proxy" });
+    expect(sheet).toHaveTextContent("https://vllm.example.com/");
+    expect(sheet).toHaveTextContent("Bearer token");
+    expect(sheet).toHaveTextContent("Replaces Groq");
+    await user.click(within(sheet).getByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Groq proxy" });
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit Groq proxy" })).not.toBeInTheDocument());
 
     await user.click(screen.getByRole("tab", { name: /Provider keys/ }));
     expect(await screen.findByText("No provider keys yet")).toBeInTheDocument();
@@ -431,12 +438,14 @@ describe("custom providers", () => {
     const { user } = await renderApp(PATH);
 
     const row = (await within(await table()).findByText("Research vLLM")).closest('[role="row"]') as HTMLElement;
-    await waitFor(() => expect(row).toHaveTextContent("research-vllm · vLLM"));
+    await waitFor(() => expect(row).toHaveTextContent("Research vLLMresearch-vllmvllm.example.com"));
     await user.click(within(row).getByRole("button", { name: "Actions for Research vLLM" }));
     await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit Research vLLM" });
     const server = within(dialog).getByRole("combobox", { name: "Server" });
     expect(server).toHaveTextContent("vLLM");
+    // The servers' names are there by now, and this one's isn't said a second time beside a name that has it.
+    expect(row).toHaveTextContent("Research vLLMresearch-vllmvllm.example.com");
     await user.click(server);
     await user.click(await screen.findByRole("option", { name: "Other server or proxy" }));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
@@ -757,6 +766,45 @@ describe("custom providers", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit Research vLLM" })).not.toBeInTheDocument());
   });
 
+  it("shows in a provider's sheet its server, how it is called and what else it serves, and closes it again", async () => {
+    signedIn();
+    withCustom([
+      customProvider({ server: "vllm", embeddings: "openai_embeddings", count_tokens: "anthropic_messages", media: ["transcriptions"] }),
+      customProvider({ id: "plain", name: "Plain proxy" }),
+    ]);
+    const { user, router } = await renderApp(PATH);
+    await user.click(await within(await table()).findByText("Research vLLM"));
+    const sheet = await screen.findByRole("dialog", { name: "Research vLLM" });
+    expect(await within(sheet).findByRole("link", { name: /^vLLM/ })).toBeInTheDocument();
+    expect(sheet).toHaveTextContent("https://vllm.example.com/");
+    expect(
+      within(sheet)
+        .getAllByRole("listitem")
+        .map((l) => l.textContent),
+    ).toEqual(["Serves embeddings", "Counts tokens", "Serves transcriptions"]);
+    await user.click(within(await table()).getByText("Plain proxy"));
+    const plain = await screen.findByRole("dialog", { name: "Plain proxy" });
+    expect(within(plain).queryByText("Server")).not.toBeInTheDocument();
+    expect(within(plain).queryByRole("listitem")).not.toBeInTheDocument();
+    await user.click(within(plain).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "custom" }));
+  });
+
+  it("closes a provider's sheet once the provider is deleted from it", async () => {
+    signedIn();
+    withCustom([customProvider()]);
+    on("DELETE", ONE, noContent());
+    const { user, router } = await renderApp(PATH);
+    await user.click(await within(await table()).findByText("Research vLLM"));
+    const sheet = await screen.findByRole("dialog", { name: "Research vLLM" });
+    await user.click(within(sheet).getByRole("button", { name: "Actions for Research vLLM" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    withCustom([]);
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete provider" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "custom" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Research vLLM" })).not.toBeInTheDocument());
+  });
+
   it("says what deleting removes before it deletes", async () => {
     signedIn();
     withCustom([customProvider()]);
@@ -782,7 +830,7 @@ describe("custom providers", () => {
     withRights(ADMIN_ORG_RIGHTS.filter((r) => !r.startsWith("providers.custom")));
     withCustom([customProvider()]);
     await renderApp(PATH);
-    expect(await screen.findByRole("table", { name: "Provider keys" })).toBeInTheDocument();
+    expect(await screen.findByRole("grid", { name: "Provider keys" })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: /Custom providers/ })).not.toBeInTheDocument();
     expect(requests("GET", LIST)).toEqual([]);
   });
@@ -843,9 +891,13 @@ describe("custom providers", () => {
   it("shows viewers the providers without actions and says when the list can't load", async () => {
     withRights(ADMIN_ORG_RIGHTS.filter((r) => r !== "providers.custom.manage"));
     withCustom([customProvider()]);
-    await renderApp(PATH);
+    const { user } = await renderApp(PATH);
     expect(await within(await table()).findByText("Research vLLM")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Actions for Research vLLM" })).not.toBeInTheDocument();
+    await user.click(screen.getByText("Research vLLM"));
+    const sheet = await screen.findByRole("dialog", { name: "Research vLLM" });
+    expect(sheet).toHaveTextContent("1 key · 3 models");
+    expect(within(sheet).queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
   });
 
   it("offers to load the list again when it fails", async () => {
@@ -855,41 +907,20 @@ describe("custom providers", () => {
     // The route's loader asks first and the page asks again as it opens; both are refused.
     on("GET", LIST, () => (++calls <= 2 ? apiError(400, "invalid_request", "The custom providers are locked.") : page([customProvider()])));
     const { user } = await renderApp(PATH);
-    expect(await within(await table()).findByText("The custom providers couldn't load")).toBeInTheDocument();
-    await user.click(within(await table()).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("The custom providers couldn't load")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await within(await table()).findByText("Research vLLM")).toBeInTheDocument();
   });
 
-  it("folds the address, format and use under the name once their columns give way", async () => {
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
-      width: 360,
-      height: 0,
-      top: 0,
-      left: 0,
-      right: 360,
-      bottom: 0,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
-    try {
-      signedIn();
-      withCustom([customProvider()]);
-      await renderApp(PATH);
-      const headers = within(await table())
-        .getAllByRole("columnheader")
-        .map((h) => h.textContent);
-      expect(headers).not.toContain("Base URL");
-      expect(
-        await within(await table()).findByText(
-          (_, el) =>
-            el?.textContent === "research-vllm · Base URL: https://vllm.example.com/ · API format: OpenAI Chat Completions · In use: 1 key · 3 models" &&
-            el.tagName !== "DIV",
-        ),
-      ).toBeInTheDocument();
-    } finally {
-      vi.restoreAllMocks();
-    }
+  it("on a phone, says a provider's address under its name and what uses it at the end", async () => {
+    asPhone();
+    signedIn();
+    withCustom([customProvider({ base_url: "http://gpus.example.com:8000/" })]);
+    await renderApp(PATH);
+    const row = (await within(await table()).findByText("Research vLLM")).closest('[role="row"]') as HTMLElement;
+    expect(row).toHaveTextContent("Research vLLMhttp://gpus.example.com:8000");
+    expect(row).toHaveTextContent("1 key · 3 models");
+    expect(within(await table()).queryByText("Base URL")).not.toBeInTheDocument();
   });
 
   it("derives ids the gateway accepts from any name", () => {

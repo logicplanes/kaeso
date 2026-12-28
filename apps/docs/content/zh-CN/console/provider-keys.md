@@ -40,7 +40,7 @@ order: 1
 3. 在 Kaeso 的**服务商**页面选择**添加服务商密钥**，然后选择 **Gemini Enterprise Agent Platform**，再选择**服务账号密钥**。
 4. 粘贴密钥文件的内容或选择该文件，选择一个**位置**，并为密钥命名。`global` 提供的模型最多；如果请求必须留在某个区域，请选择该区域，或选择 `us` 或 `eu`。
 
-Kaeso 会检查该文件是否为 `token_uri` 为 `https://oauth2.googleapis.com/token` 的服务账号密钥，否则拒绝。它像其他密钥一样加密保存整个文件，之后不再显示；列表显示服务账号的电子邮件地址、所属项目、位置以及密钥 ID 的末四位。每个请求中，Kaeso 用该密钥签署令牌请求，在 Google 换取有效期一小时的访问令牌，并在内存中保留该令牌，直到过期前五分钟。Google 拒绝该密钥时，应用会收到服务商密钥被拒绝的错误。
+Kaeso 会检查该文件是否为 `token_uri` 为 `https://oauth2.googleapis.com/token` 的服务账号密钥，否则拒绝。它像其他密钥一样加密保存整个文件，之后不再显示；密钥的侧滑面板显示服务账号的电子邮件地址、所属项目、位置以及密钥 ID 的末四位。每个请求中，Kaeso 用该密钥签署令牌请求，在 Google 换取有效期一小时的访问令牌，并在内存中保留该令牌，直到过期前五分钟。Google 拒绝该密钥时，应用会收到服务商密钥被拒绝的错误。
 
 要调用其他位置，请在密钥菜单中选择**编辑**。要为同一个服务账号使用新的密钥文件，请选择**替换**。Kaeso 保存密钥后，请删除您下载的文件。
 
@@ -55,19 +55,19 @@ Kaeso 会检查该文件是否为 `token_uri` 为 `https://oauth2.googleapis.com
 
 第三方模型使用账户的 Unified Billing 额度付费，或使用网关上以别名 `default` 存储的服务商密钥付费（见[自带密钥](https://developers.cloudflare.com/ai-gateway/configuration/bring-your-own-keys/)）。两者都没有时，Cloudflare 会回复余额不足，应用会收到因计费原因被拒绝的服务商密钥。Workers AI 模型通过 Workers AI 计费，即使账户没有额度也可以使用。
 
-列表会在密钥旁显示账户 ID 和网关。要把密钥改到其他账户或网关，请在其菜单中选择**编辑**。
+密钥的侧滑面板显示账户 ID 和网关。要把密钥改到其他账户或网关，请在其菜单中选择**编辑**。
 
 ### Amazon Bedrock 密钥
 
 对于 Amazon Bedrock，服务商密钥注明其请求运行所在的区域，并以三种方式之一登录。在**服务商**页面选择**添加服务商密钥**，然后选择 **Amazon Bedrock**，并回答 **Kaeso 如何登录 Amazon Bedrock？**：
 
 - **Bedrock API 密钥。** 在 [Amazon Bedrock 控制台](https://console.aws.amazon.com/bedrock/)中选择 **API keys**，然后在 **Long-term API keys** 或 **Short-term API keys** 下生成密钥（见 [Bedrock API 密钥](https://docs.aws.amazon.com/bedrock/latest/userguide/api-keys.html)）。长期密钥以 `ABSK` 开头，有效期至您设置的到期时间。短期密钥以 `bedrock-api-key-` 开头，最多有效 12 小时，且只能在生成它的区域使用，因此请在它过期前在 Kaeso 中替换它。粘贴密钥并选择其**区域**：密钥调用其模型的区域；对于短期密钥，即生成它的区域。
-- **访问密钥。** IAM 用户的访问密钥，在 AWS 控制台的 **Security credentials** 下创建（见[管理访问密钥](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html)）。填写**访问密钥 ID** 和**秘密访问密钥**；对于临时凭证，还要填写**会话令牌**，临时凭证过期后即失效。Kaeso 用它们以 [Signature Version 4](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv4.html) 为每个请求签名；列表显示访问密钥 ID。
-- **网关的 AWS 身份。** 仅对实例管理员显示，且仅在实例通过 `aws.ambient_credentials` 允许时可用（见[配置](../self-hosting/configuration.md#服务商调用)）。Kaeso 使用其运行时的 AWS 身份为每个请求签名：按 AWS SDK 的顺序依次为 `AWS_*` 环境变量、Web 身份令牌（EKS 上服务账户的 IAM 角色）、ECS 或 EKS 的容器角色，以及 EC2 实例角色。填写**要代入的角色**后，Kaeso 改为通过 STS `AssumeRole` 登录；角色的信任策略要求时，还要填写**外部 ID**。Kaeso 会在临时凭证过期前五分钟续期。列表显示角色名称，没有角色时显示 `gateway`。
+- **访问密钥。** IAM 用户的访问密钥，在 AWS 控制台的 **Security credentials** 下创建（见[管理访问密钥](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_access-keys.html)）。填写**访问密钥 ID** 和**秘密访问密钥**；对于临时凭证，还要填写**会话令牌**，临时凭证过期后即失效。Kaeso 用它们以 [Signature Version 4](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv4.html) 为每个请求签名；密钥的侧滑面板显示访问密钥 ID。
+- **网关的 AWS 身份。** 仅对实例管理员显示，且仅在实例通过 `aws.ambient_credentials` 允许时可用（见[配置](../self-hosting/configuration.md#服务商调用)）。Kaeso 使用其运行时的 AWS 身份为每个请求签名：按 AWS SDK 的顺序依次为 `AWS_*` 环境变量、Web 身份令牌（EKS 上服务账户的 IAM 角色）、ECS 或 EKS 的容器角色，以及 EC2 实例角色。填写**要代入的角色**后，Kaeso 改为通过 STS `AssumeRole` 登录；角色的信任策略要求时，还要填写**外部 ID**。Kaeso 会在临时凭证过期前五分钟续期。密钥的侧滑面板显示角色名称，没有角色时显示 `gateway`。
 
 密钥的身份需要对其调用的模型拥有 `bedrock:InvokeModel` 权限，流式回复还需要 `bedrock:InvokeModelWithResponseStream`（见[端点](https://docs.aws.amazon.com/bedrock/latest/userguide/endpoints.html)）。密钥能调用哪些推理配置文件（例如 `us.anthropic.claude-sonnet-5` 或 `global.openai.gpt-6-sol`）取决于其区域：`us.` 配置文件可从美国的区域调用，`eu.` 配置文件可从欧洲的区域调用（见[跨区域推理](https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html)）。
 
-列表会在密钥旁显示区域。要把密钥改到其他区域，请在其菜单中选择**编辑**。
+密钥的侧滑面板显示区域。要把密钥改到其他区域，请在其菜单中选择**编辑**。
 
 ### Azure 密钥
 
@@ -78,7 +78,7 @@ Kaeso 会检查该文件是否为 `token_uri` 为 `https://oauth2.googleapis.com
 
 Kaeso 调用该资源的 OpenAI v1 API，即 `{endpoint}/openai/v1`。请求指定的是该资源的部署：Kaeso 发送模型 ID，部署名称不同时发送模型的**服务商模型 ID**（[更改模型的参数](models-and-aliases.md#更改模型的参数)）。
 
-列表会在密钥旁显示端点的主机名；对于服务主体，还会显示租户和客户端 ID 的最后四个字符。要把密钥改到其他资源，请在其菜单中选择**编辑**并填写另一个资源的端点；同一资源的新密钥会保留端点。
+密钥的侧滑面板显示端点的主机名；对于服务主体，还会显示租户和客户端 ID 的最后四个字符。要把密钥改到其他资源，请在其菜单中选择**编辑**并填写另一个资源的端点；同一资源的新密钥会保留端点。
 
 ## 使用账户登录
 
@@ -139,9 +139,13 @@ Grok 账户像 xAI API 密钥一样处理请求，使用该账户的令牌发送
 
 ## 替换、重命名或删除密钥
 
-列表显示每个密钥的名称、最后四个字符、使用它的项目、添加者以及上次使用时间。账户显示其电子邮件地址和产品（例如 **ChatGPT** 或 **Grok**），而不是最后四个字符；Grok 账户还会标记为**实验性**。密钥菜单提供以下操作：
+列表按服务商显示密钥及其最后四个字符（账户则显示其套餐），以及每个密钥的上次使用时间。有多个密钥的服务商列在这些密钥上方，并显示合计。供所有项目使用的密钥不作说明；仅供部分项目使用的密钥会注明项目名称或数量，无人使用的密钥显示**无项目**。与组织同名的密钥，其名称只显示在其侧滑面板中。
 
-如果您有权查看组织的用量和费用，列表还会显示每个密钥最近 30 天的费用。
+选择一个密钥即可打开其侧滑面板：哪些项目在使用它、费用是多少、上次使用时间、由谁添加，以及它的登录方式，例如账户的电子邮件地址、区域或端点。Grok 账户在此标记为**实验性**。
+
+如果您有权查看组织的用量和费用，列表还会显示每个密钥最近 30 天的费用，费用最高的服务商排在最前。**$0.00** 表示密钥已使用但没有产生费用，短横线表示没有请求。没有这些权限时，列表按名称排序。需要处理的密钥始终排在最前。
+
+密钥菜单位于其侧滑面板中，在较宽的窗口中也位于列表中，提供以下操作：
 
 - **测试密钥。** 用该密钥读取服务商的模型列表，询问服务商是否接受该密钥：显示服务商接受该密钥及其列出的模型数量，或显示服务商的拒绝信息，该信息随后也会反映在密钥所在的行中。不产生任何费用。如果服务商在密钥调用的位置不列出模型（例如 Amazon Bedrock），则无法判断；只有模型请求才能确认该密钥。
 - **替换。** 为同一个密钥换上新的密钥值，例如在服务商处轮换之后；服务账号密钥则换上新的 JSON 密钥文件。
@@ -150,7 +154,7 @@ Grok 账户像 xAI API 密钥一样处理请求，使用该账户的令牌发送
 - **重命名。** 更改控制台中显示的名称。服务账号密钥的这一项为**编辑**，还可以更改位置；Cloudflare AI Gateway 密钥的**编辑**还可以更改账户和网关，Amazon Bedrock 密钥的**编辑**还可以更改区域。
 - **删除。** 移除密钥。其项目中没有该服务商其他密钥的改回使用默认密钥。对于账户，Kaeso 还会结束其在 OpenAI 或 xAI 的会话。
 
-当服务商对请求答复密钥错误或已吊销时，该密钥会显示**已被拒绝**；有权更改服务商密钥的人还会看到从何时开始，旁边有**更换密钥**。缺少某个模型的权限、余额用尽或速率限制不算在内。替换密钥或通过**测试密钥**会立即清除该标记；否则由首个成功的请求清除，最早在被拒绝一分钟之后。
+当服务商对请求答复密钥错误或已吊销时，该密钥会显示**已被拒绝**；旁边显示从何时开始，有权更改服务商密钥的人还会看到**替换**；其他人会看到可以向谁求助。缺少某个模型的权限、余额用尽或速率限制不算在内。替换密钥或通过**测试密钥**会立即清除该标记；否则由首个成功的请求清除，最早在被拒绝一分钟之后。
 
 当服务商结束了账户的会话时，例如其所有者在 ChatGPT 中断开了 Kaeso，该账户会显示**已退出登录**。当 xAI 拒绝 Grok 账户的套餐时，该账户会显示**无 API 访问权限**。这两种情况下，账户的请求都会失败，直到拥有**更改服务商密钥**权限的人选择**重新登录**。
 

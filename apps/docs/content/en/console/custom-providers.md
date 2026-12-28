@@ -185,7 +185,7 @@ Adding a provider at such an address fails with "`base_url` points to an address
 
 ## Change or delete a custom provider
 
-A provider's menu has **Edit** and **Delete**. Editing changes everything but the id. A new base URL, key style or format resets the [availability](models-and-aliases.md#availability) of its models to **Not checked**. Before a provider can take **No key**, delete its keys.
+Choose a provider to open its sheet: its server, base URL, API format, how its key is sent, what else it serves and how many keys and models it has. A provider's menu has **Edit** and **Delete**. Editing changes everything but the id. A new base URL, key style or format resets the [availability](models-and-aliases.md#availability) of its models to **Not checked**. Before a provider can take **No key**, delete its keys.
 
 Deleting a provider also deletes its provider keys and its models in every project's catalogue, with their aliases. Requests for those models fail from then on. The dialog says how many keys and models in how many projects go, and the audit log keeps what was removed.
 
