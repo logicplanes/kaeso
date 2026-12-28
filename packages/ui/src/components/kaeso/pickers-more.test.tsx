@@ -3,7 +3,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SecretReveal } from "./moments.js";
 import { RolePicker } from "./role-picker.js";
-import { DateRangePicker, DEFAULT_RANGE_PRESETS, DatePicker } from "../date-picker/date-picker.js";
+import { DateRangePicker, DatePicker, rangePresets } from "../date-picker/date-picker.js";
+import { englishText } from "../../i18n/context.js";
 import { FilterChip } from "../filter-chip/filter-chip.js";
 import { Field } from "../field/field.js";
 
@@ -56,11 +57,12 @@ describe("RolePicker as a select", () => {
 describe("date range presets", () => {
   it("every default preset ends today or at the end of last month", () => {
     const now = new Date();
-    for (const p of DEFAULT_RANGE_PRESETS) {
+    const presets = rangePresets(englishText);
+    for (const p of presets) {
       const r = p.range();
       expect(r.from!.getTime()).toBeLessThanOrEqual(r.to!.getTime());
     }
-    const last = DEFAULT_RANGE_PRESETS.find((p) => p.id === "Last month")!.range();
+    const last = presets.find((p) => p.id === "Last month")!.range();
     expect(last.to!.getDate()).toBe(new Date(now.getFullYear(), now.getMonth(), 0).getDate());
   });
 

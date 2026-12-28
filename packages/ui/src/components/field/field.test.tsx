@@ -4,7 +4,6 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Combobox } from "../combobox/combobox.js";
 import { DatePicker } from "../date-picker/date-picker.js";
-import { TimeInput } from "../date-picker/time-input.js";
 import { Dialog } from "../dialog/dialog.js";
 import { Input } from "../input/input.js";
 import { NumberInput } from "../input/number-input.js";
@@ -14,7 +13,6 @@ import { Textarea } from "../input/textarea.js";
 import { Radio, RadioGroup } from "../radio/radio.js";
 import { Select } from "../select/select.js";
 import { Field, Fieldset } from "./field.js";
-import { withField } from "./use-field-control.js";
 
 describe("labels", () => {
   it("Input's label names its input", () => {
@@ -153,7 +151,6 @@ describe("a field that is off", () => {
         <Combobox aria-label="Search" options={[]} />
         <TagInput aria-label="Tags" />
         <OTPInput aria-label="Code" />
-        <TimeInput aria-label="Time" />
         <DatePicker aria-label="Day" />
         <Input aria-label="Still on" disabled={false} />
       </Field>,
@@ -193,12 +190,6 @@ describe("a message that comes and goes", () => {
     expect(screen.getByRole("textbox")).toHaveFocus();
     expect(screen.getByText("lin@example.com")).toBeInTheDocument();
     expect(screen.getByRole("textbox")).toHaveAccessibleDescription(/^Enter an email address\./);
-  });
-
-  it("wraps a control by hand as before", () => {
-    render(<>{withField({ label: "Name", id: "name" }, <input id="name" />)}</>);
-    expect(screen.getByLabelText("Name")).toBeInstanceOf(HTMLInputElement);
-    expect(withField({}, "control")).toBe("control");
   });
 });
 

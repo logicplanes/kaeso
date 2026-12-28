@@ -42,6 +42,7 @@ export function sectionsOf(markdown, lang, read = () => "") {
 const GUIDES = {
   "/installation": (lang) => `src/guides/installation/${lang}.mdx`,
   "/theming": (lang) => `src/guides/theming/${lang}.mdx`,
+  "/moving-up": (lang) => `src/guides/moving-up/${lang}.mdx`,
   "/for-agents": (lang) => (lang === "en" ? "../../packages/ui/AGENTS.md" : `src/guides/for-agents/${lang}.md`),
 };
 

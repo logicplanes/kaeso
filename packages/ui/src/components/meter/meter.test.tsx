@@ -55,8 +55,6 @@ describe("Meter", () => {
     expect(screen.getByRole("meter")).toHaveAttribute("aria-valuetext", "10,624,184 of 100,000,000");
     rerender(<Meter label="Per day" value={0.9} valueLabel={shown} valueText="90,000,000 of 100,000,000" thresholds={[0.8]} />);
     expect(screen.getByRole("meter")).toHaveAttribute("aria-valuetext", "90,000,000 of 100,000,000, near the limit");
-    rerender(<Meter label="Per day" value={0.106} shape="gauge" valueLabel={shown} valueText="10,624,184 of 100,000,000" />);
-    expect(screen.getByRole("meter")).toHaveAttribute("aria-valuetext", "10,624,184 of 100,000,000, Per day");
   });
   it("parts its track at each alert under the bar, but not at its end, and says where they are", async () => {
     const user = userEvent.setup();

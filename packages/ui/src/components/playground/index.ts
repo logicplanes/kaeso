@@ -1,5 +1,4 @@
-export { Attachments, KAESO_ATTACHMENTS_DEFAULT_VARIANTS, KAESO_ATTACHMENTS_VARIANTS } from "./attachments.js";
-export type { Attachment, AttachmentsProps } from "./attachments.js";
+export type { Attachment } from "./attachments.js";
 export { Composer, KAESO_COMPOSER_DEFAULT_VARIANTS, KAESO_COMPOSER_VARIANTS } from "./composer.js";
 export { KAESO_MEDIA_RESPONSE_DEFAULT_VARIANTS, KAESO_MEDIA_RESPONSE_VARIANTS, MediaResponse } from "./media-response.js";
 export type { MediaItem, MediaKind, MediaResponseProps, MediaStatus } from "./media-response.js";
@@ -10,7 +9,7 @@ export { KAESO_RESPONSE_VIEW_DEFAULT_VARIANTS, KAESO_RESPONSE_VIEW_VARIANTS, Res
 export type { ResponseStatus, ResponseViewProps, ThreadProps, UserMessageProps } from "./response-view.js";
 export { KAESO_REASONING_DEFAULT_VARIANTS, KAESO_REASONING_VARIANTS, Reasoning } from "./reasoning.js";
 export type { ReasoningProps } from "./reasoning.js";
-export { KAESO_RESPONSE_METRICS_DEFAULT_VARIANTS, KAESO_RESPONSE_METRICS_VARIANTS, ResponseMetrics, formatLatency } from "./response-metrics.js";
+export { KAESO_RESPONSE_METRICS_DEFAULT_VARIANTS, KAESO_RESPONSE_METRICS_VARIANTS, ResponseMetrics } from "./response-metrics.js";
 export type { ResponseMetricsProps } from "./response-metrics.js";
 export { KAESO_PARAMETER_PANEL_DEFAULT_VARIANTS, KAESO_PARAMETER_PANEL_VARIANTS, ParameterPanel } from "./parameter-panel.js";
 export type { ImageParameterOptions, ParameterPanelProps, PlaygroundParameters, ReasoningEffort, ReasoningSummary } from "./parameter-panel.js";

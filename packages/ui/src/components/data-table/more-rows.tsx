@@ -1,5 +1,4 @@
 import { forwardRef, useLayoutEffect, useRef, useState } from "react";
-import { cn } from "../../utils/cn.js";
 import { Button } from "../button/button.js";
 import { useUiText } from "../../i18n/context.js";
 
@@ -80,10 +79,9 @@ interface LoadMoreProps {
   hasMore: boolean | undefined;
   loading: boolean | undefined;
   onLoadMore: (() => void) | undefined;
-  className?: string | undefined;
 }
 
-export const LoadMore = forwardRef<HTMLElement, LoadMoreProps>(function LoadMore({ hasMore, loading, onLoadMore, className }, ref) {
+const LoadMore = forwardRef<HTMLElement, LoadMoreProps>(function LoadMore({ hasMore, loading, onLoadMore }, ref) {
   const t = useUiText();
   const loadMore = t("pagination.loadMore", "Load more");
   const [inside, setInside] = useState(false);
@@ -99,7 +97,7 @@ export const LoadMore = forwardRef<HTMLElement, LoadMoreProps>(function LoadMore
     <nav
       ref={ref}
       aria-label={t("pagination.label", "Pagination")}
-      className={cn("flex items-center justify-center py-12", className)}
+      className="flex items-center justify-center py-12"
       onFocus={() => setInside(true)}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) setInside(false);

@@ -107,7 +107,7 @@ export const docs = {
     },
   },
   Sparkline: {
-    description: "A small line chart of one series, inline beside a value, with its last point marked. Set `fluid` to fill a stat tile's width.",
+    description: "A small line chart of one series, inline beside a value, with its last point marked. Set `fluid` to fill the width of a dashboard's cell.",
     props: {
       formatValue: 'Writes a value in the tooltip, such as "1,467" or "$2.06".',
       fromZero: "Starts the scale at zero instead of the lowest value, for a rate: 47% to 49% is a calm line then.",
@@ -116,7 +116,7 @@ export const docs = {
       seriesLabel: "What the values are, named in the tooltip.",
       "aria-label": 'The chart\'s accessible name ("Requests by model").',
       color: "The line's color (`var(--k-viz-1)` by default). Pass `seriesColor(id)` to match the series elsewhere.",
-      fluid: "Fills the container's width at 32px high, without the last point's dot, as in a stat tile. Otherwise it is 80×24.",
+      fluid: "Fills the container's width at 32px high, without the last point's dot, as in a dashboard's cell. Otherwise it is 80×24.",
       values: "The values in order, oldest first. One value is a dot at the newest end; none is a quiet flat line.",
     },
   },

@@ -80,9 +80,9 @@ test("a tooltip is a pill of one line, and wraps inside a narrow screen", async 
   expect(box.height).toBeGreaterThan(28);
 });
 
-test("a layer dialog's title keeps its line when the second layer opens, behind the way back", async ({ page }) => {
-  await open(page, "/components/layer-dialog/examples");
-  await page.getByRole("button", { name: "Add model" }).first().click();
+test("a step dialog that starts with a list keeps its title's line when a step opens, and Back leads to the list", async ({ page }) => {
+  await open(page, "/components/step-dialog/examples");
+  await page.locator("#ex-list").getByRole("button", { name: "Add model" }).first().click();
   const dialog = page.getByRole("dialog");
   const title = dialog.getByRole("heading").first();
   await expect(title).toHaveText("Add model");
@@ -90,14 +90,11 @@ test("a layer dialog's title keeps its line when the second layer opens, behind 
   const line = async () => (await title.boundingBox())!.y - (await dialog.boundingBox())!.y;
   const before = await line();
   await dialog.getByRole("button", { name: "Add a custom model" }).click();
-  await expect(title).toHaveText("Add a custom model");
+  await expect(dialog.getByRole("button", { name: "Back" })).toBeVisible();
   await stands(dialog);
-  const after = (await title.boundingBox())!;
-  const back = (await dialog.getByRole("button", { name: "Back" }).boundingBox())!;
-  expect(after.x).toBeGreaterThanOrEqual(back.x + back.width);
   expect(await line()).toBeCloseTo(before, 1);
   await dialog.getByRole("button", { name: "Back" }).click();
-  await expect(title).toHaveText("Add model");
+  await expect(dialog.getByRole("button", { name: "Add a custom model" })).toBeFocused();
   await stands(dialog);
   expect(await line()).toBeCloseTo(before, 1);
   await page.keyboard.press("Escape");

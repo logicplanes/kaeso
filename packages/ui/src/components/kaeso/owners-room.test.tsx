@@ -7,7 +7,6 @@ import { KAESO_PROVIDER_BADGE_VARIANTS, ModelLabel, ProviderBadge } from "./iden
 import { brandMarks } from "./brands.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
 import { ProviderPicker } from "./provider-picker.js";
-import { ScopePicker } from "./scope-picker.js";
 
 const DOCKER = "docker-model-runner";
 const NAME = "Docker Model Runner";
@@ -64,10 +63,14 @@ describe.skipIf(!mark)("Docker's symbol", () => {
         <ProviderPicker providers={providers} aria-label="List" />
         <ProviderPicker providers={providers} appearance="grid" aria-label="Grid" />
         <ProviderPicker providers={providers} appearance="select" aria-label="Pill" value="build-02" />
-        <ScopePicker
+        <ModelPicker
+          multiple
+          wholeProviders
+          fullWidth
+          appearance="default"
           label="Counts requests to"
           providers={providers}
-          models={models}
+          options={models}
           value={{ providers: [DOCKER], models: ["m-gemma"] }}
           onValueChange={() => undefined}
         />

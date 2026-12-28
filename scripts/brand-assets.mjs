@@ -533,7 +533,7 @@ const saveRegistry = (registry) => writeFileSync(join(root, REGISTRY), `${JSON.s
 function write(registry) {
   for (const [file, text] of Object.entries(tables(registry))) writeFileSync(join(root, file), text);
   for (const file of Object.keys(NOTICES)) writeFileSync(join(root, file), withMarks(file, readFileSync(join(root, file), "utf8"), registry));
-  execFileSync("pnpm", ["exec", "prettier", "--write", TABLE, KEYS, ...Object.values(DRAWINGS), ...Object.keys(NOTICES), REGISTRY], {
+  execFileSync("pnpm", ["exec", "prettier", "--write", TABLE, KEYS, ...Object.keys(NOTICES), REGISTRY], {
     cwd: root,
     stdio: "ignore",
   });
@@ -612,40 +612,14 @@ function copy(folder) {
     if (["light", "dark", "small"].includes(basename(file, extname(file))) && PICTURES.has(extname(file))) copyFileSync(join(folder, file), join(to, file));
 }
 
-// Drawings of owners' marks that the library's public API still holds until its next minor release, by what they stand for.
-export const DRAWINGS = { provider: "packages/ui/src/components/kaeso/provider-marks.ts", source: "packages/ui/src/components/kaeso/source-marks.ts" };
-/** What stands in the place of a drawing that is taken out: a plain square, so an app that reads the entry still works. */
-export const PLAIN = "M5 5h14v14H5z";
-
-/** A drawing's entry in the text of one of those files. */
-function entryIn(text, key) {
-  const start = new RegExp(`^  (?:${key}|"${key}"):`, "m").exec(text)?.index;
-  if (start === undefined) return undefined;
-  const next = text.slice(start + 3).search(/^(?: {2}[\w"]|\};)/m);
-  return text.slice(start, start + 3 + next);
-}
-
-/** Takes out every mark of an owner: the files and drawings go, their fingerprints stay, and the owner's name stands in words. */
+/** Takes out every mark of an owner: the files go, their fingerprints stay, and the owner's name stands in words. */
 export function takeOut(registry, which, read = (file) => readFileSync(join(root, file))) {
   const wanted = plain(which);
   const owner = registry.marks.find((mark) => mark.id === which.toLowerCase() || plain(mark.owner) === wanted)?.owner;
   if (!owner) throw new Error(`Kaeso shows no mark called ${which}`);
   const taken = registry.marks.filter((mark) => mark.owner === owner);
-  const drawings = {};
   const entries = taken.map(({ id, product, shownFor, files }) => {
     const prints = themes({ files }).flatMap(([, { file }]) => fingerprintsOf(read(`${FOLDER}/${file}`), extname(file)));
-    for (const [kind, file] of Object.entries(DRAWINGS))
-      for (const key of list(shownFor[kind])) {
-        const text = drawings[file] ?? String(read(file));
-        const entry = entryIn(text, key);
-        if (!entry) continue;
-        prints.push(
-          ...pathStrings(entry)
-            .filter((path) => path !== PLAIN)
-            .map(sha256),
-        );
-        drawings[file] = text.replace(entry, () => entry.replace(PATH_STRING, (whole, path) => whole.replace(path, () => PLAIN)));
-      }
     return { id, owner, product, shownFor, fingerprints: [...new Set(prints)] };
   });
   return {
@@ -655,7 +629,6 @@ export function takeOut(registry, which, read = (file) => readFileSync(join(root
       named: [...registry.named, ...entries].sort((a, b) => byName(a.id, b.id)),
     },
     taken,
-    drawings,
   };
 }
 
@@ -669,15 +642,12 @@ function change(command, args) {
       files.push(() => copy(folder));
     }
   if (command === "--take-out") {
-    const drawn = {};
     for (const which of args) {
-      const out = takeOut(registry, which, (file) => drawn[file] ?? readFileSync(join(root, file)));
+      const out = takeOut(registry, which);
       registry = out.registry;
-      Object.assign(drawn, out.drawings);
       for (const mark of out.taken) files.push(() => rmSync(join(root, FOLDER, "brands", mark.id), { recursive: true, force: true }));
       console.log(`${out.taken[0].owner}: ${out.taken.map((mark) => mark.id).join(", ")} taken out; Kaeso names it in words`);
     }
-    for (const [file, text] of Object.entries(drawn)) files.push(() => writeFileSync(join(root, file), text));
   }
   const problems = validate(registry);
   if (problems.length) throw new Error(`nothing changed:\n${problems.join("\n")}`);

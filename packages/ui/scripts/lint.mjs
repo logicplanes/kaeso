@@ -54,7 +54,6 @@ const WITHOUT_REF = new Map([
   ["src/components/menu/menu.tsx#Root", "Base UI's root renders no element"],
   ["src/components/menu/menu.tsx#Trigger", "its child is the trigger and takes its own ref"],
   ["src/components/menu/menu.tsx#Sub", "Base UI's submenu root renders no element"],
-  ["src/components/menu/menu.tsx#ContextRoot", "Base UI's root renders no element"],
   ["src/components/dialog/dialog.tsx#Close", "its child is the button and takes its own ref"],
   ["src/components/data-table/more-rows.tsx#MoreRows", "internal: Load more and what it says, two elements under a list or a table"],
   ["src/components/date-picker/date-popup.tsx#DatePopup", "internal, loaded lazily by DatePicker"],
@@ -66,7 +65,6 @@ const WITHOUT_REF = new Map([
   ["src/components/sidebar/sidebar-state.tsx#SidebarState", "a context provider around its children"],
   ["src/components/app-sidebar/app-sidebar-feel.tsx#Feel", "internal, loaded lazily by AppSidebar; draws only the edge"],
   ["src/components/sidebar/sidebar-state.tsx#LazyMenu", "its trigger element is the menu's trigger and takes its own ref; internal to both sidebars"],
-  ["src/components/app-frame/frame-band.tsx#FrameBand", "internal, loaded lazily by AppFrame; a desktop app's title bar"],
   ["src/components/sidebar/sidebar-menu.tsx#SidebarMenuRoot", "internal, loaded lazily by the sidebar's menus"],
   ["src/components/tooltip/tooltip-root.tsx#TooltipRoot", "internal, loaded lazily by Tooltip"],
 ]);

@@ -5,8 +5,6 @@ import { Icon, type IconData } from "../icon/icon.js";
 import { Badge } from "../badge/badge.js";
 import { Meter } from "../meter/meter.js";
 import { meterState } from "../meter/state.js";
-import type { TokenKind } from "../charts/core.js";
-import { ShareBar } from "../charts/share-bar.js";
 import { useUiText } from "../../i18n/context.js";
 
 export const KAESO_USAGE_VARIANTS = {
@@ -16,18 +14,6 @@ export const KAESO_USAGE_VARIANTS = {
   },
 } as const;
 export const KAESO_USAGE_DEFAULT_VARIANTS = { limit: "hard" } as const;
-
-export const KAESO_USAGE_BREAKDOWN_VARIANTS = {} as const;
-export const KAESO_USAGE_BREAKDOWN_DEFAULT_VARIANTS = {} as const;
-
-/** @deprecated The next minor release removes it; `ShareBar` with `tokens` shows the same. */
-export const UsageBreakdown = forwardRef<
-  HTMLDivElement,
-  { tokens: Partial<Record<TokenKind, number>>; loading?: boolean | undefined; className?: string | undefined }
->(function UsageBreakdown(props, ref) {
-  return <ShareBar ref={ref} {...props} />;
-});
-UsageBreakdown.displayName = "UsageBreakdown";
 
 export type LimitKind = "requests" | "tokens" | "spend";
 const KIND_ICON: Record<LimitKind, IconData> = { requests: icons.requestLog, tokens: icons.stack, spend: icons.budget };

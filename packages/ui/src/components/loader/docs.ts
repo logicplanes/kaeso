@@ -12,7 +12,9 @@ export const docs = {
       loading: "Whether the work is underway; true by default. With `delay` and `minDuration`, it times the spinner.",
       minDuration: "Once shown, they stay at least this many milliseconds: 400 by default, 0 with `delay={false}`.",
       size: "The loader's size on the type scale.",
-      tone: "The spinner's and the label's color: `secondary` by default.",
+    },
+    deprecated: {
+      tone: "Leave it out: a loader has the color of secondary text. The next minor release removes it.",
     },
   },
   Spinner: {

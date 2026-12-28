@@ -179,15 +179,11 @@ export const icons = {
   more: More,
   menu: Menu,
   sort: Sort,
-  /** @deprecated The same as `unfold`; the next minor release removes it. */
-  switcher: Switcher,
   unfold: Switcher,
   expand: Expand,
   collapse: Collapse,
   show: Eye,
   hide: EyeClosed,
-  /** @deprecated The same as `show`; the next minor release removes it. */
-  reveal: Eye,
   sidebar: PanelLeft,
   sidePanel: PanelRight,
   list: List,

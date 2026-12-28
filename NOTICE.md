@@ -16,7 +16,7 @@ Kaeso's own code, documentation and artwork are under the [MIT License](LICENSE)
 - other companies' names, trademarks, logos and other artwork, which belong to their owners and which Kaeso can't license to anyone;
 - the dependencies, fonts, icons and data below, each under its own licence.
 
-Other owners' marks are the files in `packages/ui/brands/`, the drawings of six of them in `provider-marks.ts` and `source-marks.ts` in `packages/ui/src/components/kaeso/`, which go with the next minor release, and one icon of the icon set below. Anyone who copies or redistributes Kaeso receives them with this notice and the registry; the basis below is Kaeso's own and doesn't extend to another use of a mark, such as advertising, a fork's own branding or a different product.
+Other owners' marks are the files in `packages/ui/brands/` and one icon of the icon set below. Anyone who copies or redistributes Kaeso receives them with this notice and the registry; the basis below is Kaeso's own and doesn't extend to another use of a mark, such as advertising, a fork's own branding or a different product.
 
 ## An independent project
 

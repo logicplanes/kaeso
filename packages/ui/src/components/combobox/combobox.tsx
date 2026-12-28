@@ -555,32 +555,3 @@ export const Combobox = forwardRef<HTMLInputElement, ComboboxProps>(function Com
   return fc.wrap(control);
 });
 Combobox.displayName = "Combobox";
-
-/** @deprecated The next minor release removes it; a `Combobox` has `KAESO_COMBOBOX_VARIANTS`. */
-export const KAESO_AUTOCOMPLETE_VARIANTS = { size: KAESO_COMBOBOX_VARIANTS.size } as const;
-/** @deprecated The next minor release removes it; a `Combobox` has `KAESO_COMBOBOX_DEFAULT_VARIANTS`. */
-export const KAESO_AUTOCOMPLETE_DEFAULT_VARIANTS = { size: "md" } as const;
-
-/** @deprecated The next minor release removes it with `Autocomplete`; `ComboboxProps`. */
-export interface AutocompleteProps extends FieldWrapProps {
-  suggestions: string[];
-  value?: string | undefined;
-  defaultValue?: string | undefined;
-  onValueChange?: ((value: string) => void) | undefined;
-  placeholder?: string | undefined;
-  size?: InputSize | undefined;
-  disabled?: boolean | undefined;
-  id?: string | undefined;
-  name?: string | undefined;
-  leadingIcon?: IconData | undefined;
-  "aria-label"?: string | undefined;
-  className?: string | undefined;
-  "data-force"?: string | undefined;
-}
-
-/** @deprecated The next minor release removes it; `<Combobox freeText options={…}>` is the same field. */
-export const Autocomplete = forwardRef<HTMLInputElement, AutocompleteProps>(function Autocomplete({ suggestions, ...props }, ref) {
-  const options = useMemo(() => suggestions.map((value) => ({ value, label: value })), [suggestions]);
-  return <Combobox ref={ref} freeText options={options} {...props} />;
-});
-Autocomplete.displayName = "Autocomplete";

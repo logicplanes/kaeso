@@ -113,7 +113,7 @@ export function Basic() {
   const elsewhere = [{ id: "docs", label: `Search the documentation for “${query}”`, icon: icons.externalLink }];
   return (
     <>
-      <Button leadingIcon={icons.search} onClick={() => setOpen(true)} size="lg">
+      <Button leadingIcon={icons.search} onClick={() => setOpen(true)} size="md">
         Search
       </Button>
       <CommandPalette

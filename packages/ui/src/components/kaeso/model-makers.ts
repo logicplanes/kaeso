@@ -12,7 +12,8 @@ interface MakerRule extends ModelMaker {
   names?: RegExp | undefined;
 }
 
-const MAKERS = {
+/** Every maker Kaeso recognises in a model id, with its name and mark. */
+export const MAKERS: Readonly<Record<string, MakerRule>> = {
   openai: {
     name: "OpenAI",
     mark: "openai",
@@ -129,12 +130,7 @@ const MAKERS = {
   unbiased: { name: "Unbiased", mark: "unbiased", namespaces: ["unbiased"] },
   dolphin: { name: "Dolphin AI", mark: "cognitivecomputations", namespaces: ["cognitivecomputations", "dphn"] },
   inferencenet: { name: "Inference.net", mark: "inference-net", namespaces: ["inference-net"], names: /^schematron-/ },
-} as const satisfies Record<string, MakerRule>;
-
-export type ModelMakerId = keyof typeof MAKERS;
-
-/** Every maker Kaeso recognises in a model id, with its name and mark. */
-export const MODEL_MAKERS: Readonly<Record<ModelMakerId, ModelMaker>> = MAKERS;
+};
 
 interface Lookup {
   rules: readonly MakerRule[];
@@ -144,7 +140,7 @@ interface Lookup {
 let lookup: Lookup | undefined;
 function makers(): Lookup {
   if (lookup) return lookup;
-  const rules = Object.values(MAKERS) as readonly MakerRule[];
+  const rules = Object.values(MAKERS);
   const byNamespace = new Map(rules.flatMap((rule) => rule.namespaces.map((space) => [space, rule] as const)));
   // Hosts such as Venice write the namespace into the name with a hyphen: `openai-gpt-54`, `zai-org-glm-5`.
   const prefixes = [...byNamespace.keys()].filter((space) => space.length >= 3).sort((a, b) => b.length - a.length);

@@ -143,14 +143,14 @@ test.describe("for search engines and link previews", () => {
     });
   }
 
-  for (const lang of ["", "/de", "/zh-CN"]) {
-    test(`${lang}/components/client-button leads to Button, which replaced it`, async ({ page, request }) => {
-      expect(await (await request.get(`${lang}/components/client-button`)).text()).toContain('content="noindex"');
-      await page.goto(`${lang}/components/client-button`);
-      await expect(page).toHaveURL(`${lang}/components/button`);
-      await expect(page.getByRole("heading", { level: 1, name: "Button" })).toBeVisible();
-    });
-  }
+  test("the address of a removed component gets the page for unknown addresses, with the search and every component beside it", async ({ page }) => {
+    const answer = await page.goto("/components/client-button");
+    expect(answer?.status()).toBe(404);
+    await expect(page.getByRole("heading", { name: "This page doesn't exist." })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Go to the overview" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Search" })).toBeVisible();
+    await expect(page.getByRole("navigation").getByRole("link", { name: "Button", exact: true })).toBeVisible();
+  });
 
   test("the manifest, the icons and the preview image are served", async ({ request }) => {
     const manifest = (await (await request.get("/site.webmanifest")).json()) as { name: string; icons: { src: string }[] };

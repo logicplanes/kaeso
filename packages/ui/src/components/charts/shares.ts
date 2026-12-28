@@ -1,16 +1,12 @@
 import { plainFormatters, type Formatters } from "../../format/index.js";
+import { englishText, type UiText } from "../../i18n/context.js";
+import type { Slice } from "./share-bar.js";
 
 const written = (percent: number, share: number, { formatPercent }: Formatters): string => {
   if (percent === 0 && share > 0) return `<${formatPercent(0.01, 0)}`;
   if (percent === 100 && share < 1) return `>${formatPercent(0.99, 0)}`;
   return formatPercent(percent / 100, 0);
 };
-
-/** One share of a sum in whole percents; one that isn't nothing never reads 0%, and one that isn't everything never 100%. */
-export function shareLabel(value: number, sum: number, f: Formatters = plainFormatters()): string {
-  const share = sum ? value / sum : 0;
-  return share > 1 ? f.formatPercent(share, 0) : written(Math.round(share * 100), share, f);
-}
 
 /** The shares of all of a list's values in whole percents that add up to 100, however each would round by itself. */
 export function wholeShares(values: number[], f: Formatters = plainFormatters()): string[] {
@@ -26,4 +22,21 @@ export function wholeShares(values: number[], f: Formatters = plainFormatters())
     left--;
   }
   return floors.map((percent, i) => written(percent, (values[i] ?? 0) / sum, f));
+}
+
+export function groupSmall(slices: Slice[], min = 0.02, t: UiText = englishText): Slice[] {
+  const total = slices.reduce((a, s) => a + s.value, 0) || 1;
+  const small = slices.filter((s) => s.value > 0 && s.value / total < min);
+  const big = slices.filter((s) => s.value / total >= min);
+  if (small.length < 2) return [...big, ...small].sort((a, b) => slices.indexOf(a) - slices.indexOf(b));
+  const rest = small.reduce((a, s) => a + s.value, 0);
+  return [
+    ...big,
+    {
+      id: "__other",
+      label: t("donut.other", "Other"),
+      value: rest,
+      color: "var(--k-text-tertiary)",
+    },
+  ];
 }

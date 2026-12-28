@@ -6,10 +6,10 @@ import { formatRelative, formatUSD, setFormatLocale } from "../format/index.js";
 import de from "./locales/de.js";
 import zhCN from "./locales/zh-CN.js";
 import { Dialog } from "../components/dialog/dialog.js";
-import { Pagination } from "../components/pagination/pagination.js";
 import { Calendar } from "../components/calendar/calendar.js";
 import { DateRangePicker } from "../components/date-picker/date-picker.js";
 import { Input } from "../components/input/input.js";
+import { List } from "../components/list/list.js";
 import { CopyButton } from "../components/copy-button/copy-button.js";
 import { TableOfContents } from "../components/toc/toc.js";
 import { RightsMatrix } from "../components/kaeso/rights.js";
@@ -45,12 +45,12 @@ describe("components in German and Chinese", () => {
       locale,
       messages,
       <>
-        <Pagination variant="cursor" hasMore hasPrevious />
+        <List aria-label="Keys" items={[{ id: "a", title: "Key" }]} hasMore onLoadMore={() => undefined} />
         <CopyButton value="sk-1" />
       </>,
     );
     expect(screen.getByRole("navigation", { name: messages["pagination.label"] ?? "" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: messages["pagination.next"] ?? "" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: messages["pagination.loadMore"] ?? "" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: messages["copyButton.copy"] ?? "" })).toBeInTheDocument();
   });
 
@@ -98,8 +98,8 @@ describe("components in German and Chinese", () => {
   });
 
   it("stays English without a provider", () => {
-    render(<Pagination variant="cursor" hasMore hasPrevious />);
-    expect(screen.getByRole("button", { name: "Next page" })).toBeInTheDocument();
+    render(<CopyButton value="sk-1" />);
+    expect(screen.getByRole("button", { name: "Copy" })).toBeInTheDocument();
   });
 });
 

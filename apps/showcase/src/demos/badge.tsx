@@ -113,8 +113,8 @@ export function TooLong() {
     </div>
   );
 }
-const TONES = ["neutral", "success", "warning", "danger", "info", "outline", "ink"] as const;
-const WORD = { neutral: "Inference", success: "Active", warning: "Expiring", danger: "Failed", info: "Syncing", outline: "Platform", ink: "New" };
+const TONES = ["neutral", "success", "warning", "danger", "info"] as const;
+const WORD = { neutral: "Inference", success: "Active", warning: "Expiring", danger: "Failed", info: "Syncing" };
 const SURFACES = [
   { label: "Panel", className: "bg-panel" },
   { label: "Row hover", className: "bg-fill-1 controls-on-fill" },

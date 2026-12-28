@@ -1,28 +1,6 @@
 import type { ComponentDocs } from "../../component-docs.js";
 
 export const docs = {
-  Autocomplete: {
-    description: "Deprecated: the next minor release removes it. A `Combobox` with `freeText` is the same field.",
-    props: {
-      "aria-label": "The accessible name, for when there is no visible label.",
-      defaultValue: "The text in the input on first render.",
-      description: "One sentence of help under the control.",
-      disabled: "Turns it off: it can't be used, and it looks dimmed.",
-      id: "The id of the control, so a label elsewhere can point to it.",
-      label: "The visible label.",
-      layout: "The label above the control (`vertical`) or beside it (`horizontal`).",
-      leadingIcon: "An icon at the start of the input.",
-      name: "The field name the value is sent under in a form.",
-      onValueChange: "Called with the text whenever it changes.",
-      optional: "Adds “Optional” to the label, for forms where most fields are required.",
-      placeholder: "Text shown while there is no value.",
-      required: "Marks it as required in a form.",
-      size: "The height of the input.",
-      suggestions: "Suggestions; the value is free text.",
-      value: "The text in the input, when you control it.",
-      error: "The error message, shown under the control in the danger color; it marks the control invalid and is read out with its description.",
-    },
-  },
   Combobox: {
     description:
       "One or several out of a list one searches by typing. It searches everything a row says, with or without accents and in any order, the best match first, and shows the first 100 with how many more there are. A press on a chosen name marks it, so what is typed next takes its place; leaving the field without choosing brings it back. In a form an empty field shows a magnifier, and a chosen option its own picture; at the end of a settings row the list ends on the row's edge. A value that is cut off is said whole on hover and focus.",

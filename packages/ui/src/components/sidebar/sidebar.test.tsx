@@ -100,7 +100,7 @@ describe("Sidebar", () => {
     const page = (filter: boolean) => (
       <Sidebar.Provider shortcut={false}>
         <Sidebar aria-label="Settings">
-          <Sidebar.Brand lead={<Sidebar.BackLink href="/">Back to app</Sidebar.BackLink>} />
+          <Sidebar.Brand lead={<a href="/">Back to app</a>} />
           {filter && <Sidebar.Filter label="Search settings" value="" onChange={() => undefined} />}
           <Sidebar.Content data-testid="content" ref={(el) => void (el && (el.scrollTop = 80))} />
         </Sidebar>
@@ -177,10 +177,11 @@ describe("Sidebar", () => {
       return this.dataset.testid === "content" ? this.children.length * 400 : 0;
     });
     const visible = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => 600);
+    const brand = createRef<HTMLDivElement>();
     const page = (count: number, top = 0) => (
       <Sidebar.Provider>
         <Sidebar aria-label="Console">
-          <Sidebar.Header data-testid="head" />
+          <Sidebar.Brand ref={brand} />
           <Sidebar.Content data-testid="content" ref={(el) => void (el && (el.scrollTop = top))}>
             {rows(count)}
           </Sidebar.Content>
@@ -190,7 +191,7 @@ describe("Sidebar", () => {
     );
     try {
       const { rerender } = render(page(3));
-      const head = screen.getByTestId("head");
+      const head = brand.current;
       const footer = screen.getByTestId("footer");
       expect(footer).toHaveAttribute("data-rows-under");
       rerender(page(3, 200));
@@ -389,22 +390,6 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: "API" })).toHaveAttribute("aria-expanded", "true");
     localStorage.clear();
   });
-  it("puts an action at the foot as a lone icon named by its label", async () => {
-    const onClick = vi.fn();
-    render(
-      <Sidebar.Provider shortcut={false}>
-        <Sidebar aria-label="Console" resizable={false}>
-          <Sidebar.Footer>
-            <Sidebar.Action icon={icons.search} label="Search" shortcut={["mod", "k"]} onClick={onClick} />
-          </Sidebar.Footer>
-        </Sidebar>
-      </Sidebar.Provider>,
-    );
-    const search = screen.getByRole("button", { name: "Search" });
-    expect(search).not.toHaveTextContent("Search");
-    fireEvent.click(search);
-    expect(onClick).toHaveBeenCalledOnce();
-  });
   it("shows the wordmark as the home link and keeps the circles", () => {
     render(
       <Sidebar.Provider shortcut={false}>
@@ -561,49 +546,6 @@ describe("Sidebar", () => {
     );
     expect(screen.getByRole("button", { name: "Account and sign out" })).not.toHaveAttribute("aria-describedby");
   });
-  it("heads the items with the place, which opens its menu below", async () => {
-    render(
-      <Sidebar.Provider shortcut={false}>
-        <Sidebar aria-label="Console" resizable={false}>
-          <Sidebar.Content>
-            <Sidebar.BackLink href="/orgs/northwind">Northwind Labs</Sidebar.BackLink>
-            <Sidebar.Place avatar={<span data-testid="picture" />} label="Checkout assistant" aria-label="Switch project">
-              <Menu.RadioGroup value="checkout">
-                <Menu.RadioItem value="checkout" leading={<span data-testid="menu-picture" />} hint="Default">
-                  Checkout assistant
-                </Menu.RadioItem>
-                <Menu.RadioItem value="fraud">Fraud screening</Menu.RadioItem>
-              </Menu.RadioGroup>
-            </Sidebar.Place>
-            <Sidebar.Group>
-              <Sidebar.Item href="/keys">API keys</Sidebar.Item>
-            </Sidebar.Group>
-          </Sidebar.Content>
-        </Sidebar>
-      </Sidebar.Provider>,
-    );
-    const place = screen.getByRole("button", { name: "Checkout assistant", description: "Switch project" });
-    expect(place).toHaveClass("h-36", "px-8", "gap-8", "font-medium", "text-fg");
-    expect(screen.getByTestId("picture").parentElement).toHaveClass("size-16");
-    expect(screen.getByRole("link", { name: "Northwind Labs" })).toHaveClass("px-8", "gap-8");
-    fireEvent.click(place);
-    await waitFor(() => expect(screen.getByRole("menuitemradio", { name: /Checkout assistant/ })).toHaveAttribute("aria-checked", "true"));
-    expect(screen.getByTestId("menu-picture").parentElement).toHaveClass("size-16");
-  });
-  it("shows a place without a menu as a link, and in the rail as its picture", () => {
-    render(
-      <Sidebar.Provider shortcut={false} defaultRail>
-        <Sidebar aria-label="Console" resizable={false}>
-          <Sidebar.Content>
-            <Sidebar.Place avatar={null} label="Checkout assistant" href="/projects/checkout" />
-          </Sidebar.Content>
-        </Sidebar>
-      </Sidebar.Provider>,
-    );
-    const link = screen.getByRole("link", { name: "Checkout assistant" });
-    expect(link).toHaveAttribute("href", "/projects/checkout");
-    expect(link).toHaveClass("justify-center", "px-0");
-  });
   it("routes menu links through LinkProvider", async () => {
     const RouterLink = forwardRef<HTMLAnchorElement, LinkComponentProps>(function RouterLink(props, ref) {
       return <a ref={ref} data-router="yes" {...props} />;
@@ -652,21 +594,6 @@ describe("Sidebar part refs", () => {
     fireEvent.click(button);
     await waitFor(() => expect(screen.getByRole("menuitem", { name: "Organization settings" })).toBeInTheDocument());
     expect(ref.current).toBe(button);
-  });
-  it("reach the place's button, link or row", () => {
-    const ref = createRef<HTMLElement>();
-    const place = (props: { href?: string; children?: React.ReactNode }) => (
-      <Sidebar.Provider shortcut={false}>
-        <Sidebar.Place ref={ref} avatar={null} label="Checkout assistant" aria-label="Switch project" {...props} />
-      </Sidebar.Provider>
-    );
-    const { rerender } = render(place({ children: <Menu.Item>Fraud screening</Menu.Item> }));
-    expect(ref.current).toBe(screen.getByRole("button", { name: "Checkout assistant" }));
-    rerender(place({ href: "/projects/checkout" }));
-    expect(ref.current).toBe(screen.getByRole("link", { name: "Checkout assistant" }));
-    rerender(place({}));
-    expect(ref.current?.tagName).toBe("DIV");
-    expect(ref.current).toHaveTextContent("Checkout assistant");
   });
   it("reach the loading rows and both toggles", () => {
     const loading = createRef<HTMLDivElement>();
@@ -747,35 +674,6 @@ describe("Sidebar head and links", () => {
       </Sidebar.Provider>,
     );
     expect(ref.current).toHaveClass("flex-col", "h-auto");
-  });
-
-  it("goes up a level from a row the size of the items, its arrow in their icon column, named by a tooltip in the rail", () => {
-    const { unmount } = render(
-      <Sidebar.Provider shortcut={false}>
-        <Sidebar.BackLink href="/orgs/northwind/projects">All projects</Sidebar.BackLink>
-        <Sidebar.Group>
-          <Sidebar.Item icon={icons.overview} href="/orgs/northwind">
-            Overview
-          </Sidebar.Item>
-        </Sidebar.Group>
-      </Sidebar.Provider>,
-    );
-    const link = screen.getByRole("link", { name: "All projects" });
-    const item = screen.getByRole("link", { name: "Overview" });
-    for (const shared of ["h-30", "px-8", "gap-8", "text-body", "hover:bg-fill-2"]) {
-      expect(link).toHaveClass(shared);
-      expect(item).toHaveClass(shared);
-    }
-    expect(link.querySelector("svg")).toHaveClass("size-16");
-    expect(item.querySelector("svg")).toHaveClass("size-16");
-    unmount();
-    render(
-      <Sidebar.Provider shortcut={false} defaultRail>
-        <Sidebar.BackLink href="/orgs/northwind/projects">All projects</Sidebar.BackLink>
-      </Sidebar.Provider>,
-    );
-    expect(screen.getByRole("link", { name: "All projects" })).toHaveClass("justify-center");
-    expect(screen.getByText("All projects")).toHaveClass("sr-only");
   });
 
   it("filters the sidebar from a field in the search row's place, cleared by its button or Escape", () => {

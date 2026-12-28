@@ -1,16 +1,6 @@
 import type { ComponentDocs } from "../../component-docs.js";
 
 export const docs = {
-  Attachments: {
-    description:
-      "Deprecated: the next minor release removes it from the package. The files sent with a prompt, in a row that wraps: an image as a picture, any other file as a tile of the same height with its name and kind. `Composer` draws them while they wait, `UserMessage` over a sent prompt.",
-    props: {
-      align: "Where the row lines up: the start (in the composer) or the end (above a sent prompt).",
-      "aria-label": 'The list\'s accessible name ("Attachments" by default).',
-      items: "The files: an id, the name, the media type and, for an image, a `blob:` or `data:` URL to draw it from.",
-      onRemove: "Removes a file by its id: a remove button on each picture and tile, named after the file.",
-    },
-  },
   CompareGrid: {
     description:
       "Used inside Kaeso; no component to choose. Columns side by side to compare models: equal widths of at least 320px, a header, a body that scrolls on its own and a footer each. When the columns don't fit, Previous column and Next column reach the hidden ones. A column's body follows its end as content arrives while the reader is there, lets go the moment they scroll up, and follows again when they return to the end or its `followKey` changes. Removing a column is instant, so offer Undo in a toast.",
@@ -111,6 +101,7 @@ export const docs = {
     description:
       "A model from a catalogue of any size, by its name: a button that opens a searchable list, grouped by provider, connected ones first and recent models on top, with a filter for one provider. Each row shows the name, the id where it says something the name doesn't, what the model can do, its context and its price. With `multiple` the chosen ones stand on the field as chips; with `wholeProviders` a provider can be chosen with every model it has. Deprecated models wait behind a switch, and come by themselves when a search finds nothing else.",
     props: {
+      error: "The error message, shown under the control in the danger color; it marks the control invalid and is read out with its description.",
       description: "One sentence of help under the control.",
       label: "The visible label.",
       layout: "The label above the control (`vertical`) or beside it (`horizontal`).",
@@ -145,10 +136,6 @@ export const docs = {
       value: "The chosen model, or models with `multiple`, when you control it.",
       wholeProviders:
         "With `multiple`: whole providers can be chosen beside single models, and `value` is `{ providers, models }`. Choosing a provider drops its models, which it already covers.",
-    },
-    deprecated: {
-      error:
-        "Errors are toasts, never text under a field: `error` marks the control invalid and stays its description for screen readers, but isn't drawn. Pass `invalid` and toast the message.",
     },
   },
   ParameterPanel: {
@@ -207,7 +194,7 @@ export const docs = {
   },
   Reasoning: {
     description:
-      "Used inside Kaeso; no component to choose. A model's reasoning behind a quiet disclosure, closed by default: “Thought for 4.2 s” when it is done, or “Thinking” with the latest line beside it while it streams. The Playground and the request log (ConversationView) show reasoning with it.",
+      "Used inside Kaeso; no component to choose. A model's reasoning behind a quiet disclosure, closed by default: “Thought for 4.2 s” when it is done, or “Thinking” with the latest line beside it while it streams. The Playground and the request log show reasoning with it.",
     props: {
       children: "What the open disclosure shows in place of `text`, such as why the reasoning can't be shown.",
       defaultOpen: "Whether it starts open.",
@@ -232,7 +219,6 @@ export const docs = {
       live: "A response is arriving: Total counts up from `startedAt`, and an unknown cost isn't called Unknown yet.",
       outputTokens: "The tokens received, once known.",
       reasoningTokens: "Of the output tokens, those spent reasoning. Shown when the provider reported them.",
-      size: "The text size.",
       startedAt:
         "When the request was sent (Date.now()): while live, Total counts up quietly, in tenths of a second and in whole seconds past ten, until `duration` arrives.",
       timeToFirstToken: "Milliseconds from sending to the first token.",

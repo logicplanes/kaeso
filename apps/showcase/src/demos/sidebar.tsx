@@ -5,7 +5,6 @@ import {
   Badge,
   Button,
   Empty,
-  Heading,
   Icon,
   LinkProvider,
   List,
@@ -184,9 +183,9 @@ export function Documentation() {
             <PageHeader start={<AppFrame.MenuButton />} title={page.label} />
             <AppFrame.Body padding="page" tabIndex={0} role="region" aria-label={page.label}>
               <div className="flex max-w-480 flex-col gap-8">
-                <Heading level={2} size="title">
+                <Text as="h2" variant="title">
                   {page.title ?? page.label}
-                </Heading>
+                </Text>
                 <Text variant="body-lg" tone="secondary">
                   {page.says}
                 </Text>

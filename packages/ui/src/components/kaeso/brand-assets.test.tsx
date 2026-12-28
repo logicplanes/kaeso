@@ -9,12 +9,9 @@ import { BRAND_KEYS } from "./brand-keys.js";
 import type { BrandKind } from "./brand-mark.js";
 import { brandMarks } from "./brands.js";
 import { ProviderBadge } from "./identity.js";
-import { MODEL_MAKERS } from "./model-makers.js";
+import { MAKERS } from "./model-makers.js";
 import { OWN_ICONS } from "./own-drawings.js";
-import { PROVIDER_MARKS } from "./provider-marks.js";
-import { SOURCE_MARKS } from "./source-marks.js";
 import { SOURCE_NAMES } from "./source-badge.js";
-import { VENDOR_MARK_KEYS } from "./vendor-mark-keys.js";
 
 type ShownFor = Partial<Record<BrandKind, string[]>>;
 interface Registry {
@@ -35,9 +32,6 @@ const fileOf = (address: string) => {
 const KINDS = Object.keys(BRAND_KEYS) as BrandKind[];
 const keysOf = (entries: { shownFor: ShownFor }[], kind: BrandKind) => entries.flatMap((entry) => entry.shownFor[kind] ?? []).sort();
 const known = (kind: BrandKind): string[] => (BRAND_KEYS[kind].match(/\S+/g) ?? []).sort();
-
-// What scripts/brand-assets.mjs puts in the place of a drawing that is taken out.
-const PLAIN = "M5 5h14v14H5z";
 
 describe("brand assets", () => {
   it.each(KINDS)("draws every %s mark the registry lists, and no other", (kind) => {
@@ -69,30 +63,11 @@ describe("brand assets", () => {
     for (const asset of listed) expect(sha256(drawn[asset.drawing!]!), asset.id).toBe(asset.sha256);
   });
 
-  it("holds an older drawing only of a provider or source it shows, or a plain square in its place", () => {
-    const paths = (mark: (typeof PROVIDER_MARKS)[string]): (string | undefined)[] => mark.parts?.map((part) => part.d) ?? [mark.d];
-    const shown = (kind: BrandKind, key: string) => known(kind).includes(key);
-    const other = [
-      ...Object.entries(PROVIDER_MARKS)
-        .filter(([key]) => !OWN_ICONS[key] && !shown("provider", key))
-        .flatMap(([, mark]) => paths(mark)),
-      ...Object.entries(SOURCE_MARKS)
-        .filter(([key]) => !shown("source", key))
-        .map(([, d]) => d),
-    ];
-    expect(other.filter((d) => d !== PLAIN)).toEqual([]);
-    for (const [key, icon] of Object.entries(OWN_ICONS)) expect(paths(PROVIDER_MARKS[key]!)).toEqual([icon.d]);
-  });
-
   it("keeps the name of every maker and source with a mark, or named in words", () => {
     const all = [...registry.marks, ...registry.named];
-    const makers = new Set(Object.values(MODEL_MAKERS).map((maker) => maker.mark));
+    const makers = new Set(Object.values(MAKERS).map((maker) => maker.mark));
     expect(keysOf(all, "maker").filter((key) => !makers.has(key))).toEqual([]);
     expect(keysOf(all, "source").filter((key) => !SOURCE_NAMES[key])).toEqual([]);
-  });
-
-  it("lists the keys of the marks that load by need", () => {
-    expect([...VENDOR_MARK_KEYS].sort()).toEqual([...new Set([...known("provider"), ...known("maker")])].sort());
   });
 
   it("shows an icon and the name of a provider it names in words", async () => {

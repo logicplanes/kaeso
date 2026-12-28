@@ -5,7 +5,7 @@ import { Writable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { LocaleProvider, useFormatters } from "./index.js";
 import { formatLocale } from "../format/index.js";
-import { UsageBreakdown } from "../components/kaeso/usage.js";
+import { ShareBar } from "../components/charts/share-bar.js";
 import { Reasoning } from "../components/playground/reasoning.js";
 import zhCN from "./locales/zh-CN.js";
 import de from "./locales/de.js";
@@ -39,7 +39,7 @@ function Page({ locale, gate }: { locale: string; gate: Promise<void> }) {
       <Suspense fallback={null}>
         <After gate={gate}>
           <Dates />
-          <UsageBreakdown tokens={{ input: 793_640, output: 2_890_000 }} />
+          <ShareBar tokens={{ input: 793_640, output: 2_890_000 }} />
           <Reasoning duration={3_200} text="Checked the route." />
         </After>
       </Suspense>

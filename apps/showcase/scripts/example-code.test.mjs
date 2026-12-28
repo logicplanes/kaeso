@@ -70,9 +70,9 @@ test("a name an example shares with its file is refused, and so is the showcase'
 
 test("a guide's text names parts of the library and its entry points", () => {
   const text =
-    '`ThemeMenu`, `useTheme()`, `Menu.Item`, `<html>`, `href` and `@logicplanes/kaeso-ui/charts/bar`, `/donut`.\n<CodeView code={`import { Other } from "x";`} />';
+    '`Segmented`, `useTheme()`, `Menu.Item`, `<html>`, `href` and `@logicplanes/kaeso-ui/charts/bar`, `/donut`.\n<CodeView code={`import { Other } from "x";`} />';
   assert.deepEqual(namedInGuide(text), {
-    names: ["Menu", "ThemeMenu", "useTheme"],
+    names: ["Menu", "Segmented", "useTheme"],
     entries: ["@logicplanes/kaeso-ui/charts/bar", "@logicplanes/kaeso-ui/charts/donut"],
   });
 });

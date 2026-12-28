@@ -56,10 +56,8 @@ export const docs = {
       figures:
         "Every total under its name with its change, in one row of equal columns, two by two on a phone, over a rule from edge to edge. The chosen one's line slides along the row to the next. Put it in a `DashboardCell`'s `lead`.",
       items:
-        'One tab per total: `id`, `label`, the formatted `value`, an optional `change` and a `detail` such as "vs. prior 30 days"; with `figures`, `about` says in a tooltip and to screen readers what the change compares, or why there is none, and `trendColor` is the colour of its `trend`.',
+        'One tab per total: `id`, `label`, the formatted `value`, an optional `change` and a `detail` such as "vs. prior 30 days"; with `figures`, `about` says in a tooltip and to screen readers what the change compares, or why there is none.',
       loading: "While the totals load: the pills stay usable, and the headline keeps its height and shows the number's shape.",
-      orientation:
-        "Deprecated: the next minor release removes it. Pills over one headline (`horizontal`), or totals in a side column (`vertical`) from 1280px and a two-by-two grid below it, each tab with its number on its own line and its trend underneath.",
       onValueChange: "Called with the chosen tab's id.",
       value: "The chosen tab's id.",
     },
@@ -93,19 +91,6 @@ export const docs = {
       fill: "Shares the cell's height among the rows, up to 56px each, so a short list ends with the cells beside it.",
       onRetry: "Loads the rows again; shows Try again under a failure.",
       rows: "How many lines the list holds room for: the loading state shows that many, and while it can load (`loading` is passed) a short or empty list keeps that room, so nothing under it moves.",
-    },
-  },
-  ModelCard: {
-    description:
-      "A model worth a look, as a cell of a `Dashboard`: its provider's tile, name and id, a line about it, a few facts such as context and price, and one action.",
-    props: {
-      action: 'One button: "Add to this project", "Open in models".',
-      badge: 'A status beside the tile, such as "New".',
-      detail: "One line about the model, such as when it was released.",
-      facts: "Two to four label and value pairs: context, price per million tokens.",
-      model: "The model's id, in mono.",
-      name: "The model's name.",
-      mark: "The provider's tile: a `ProviderBadge` at size `lg`.",
     },
   },
   AboutHeader: {

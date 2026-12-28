@@ -24,7 +24,7 @@ import { Button } from "../button/button.js";
 import { Menu } from "../menu/menu.js";
 import { Status } from "../status/status.js";
 import { Tooltip } from "../tooltip/tooltip.js";
-import { FlowPanel } from "./flow-workspace.js";
+import { FlowPanel } from "./flow-panel.js";
 import { NODE_W, layoutFlow, type FlowCanvasEdge, type FlowCanvasNode, type FlowLayout, type Placed, type Wire } from "./layout.js";
 import { WithInspector } from "./with-inspector.js";
 
@@ -42,7 +42,6 @@ export const KAESO_FLOW_CANVAS_VARIANTS = {
   background: {
     side: { classes: "bg-side", description: "The quiet ground, on which the steps stand out (default)" },
     plain: { classes: "bg-panel", description: "The page's own ground, for a route in a text or in a frame of its own" },
-    dots: { classes: "bg-side", description: "Deprecated: the same as `side`; the next minor release removes it" },
   },
 } as const;
 export const KAESO_FLOW_CANVAS_DEFAULT_VARIANTS = { background: "side" } as const;

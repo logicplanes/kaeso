@@ -1,25 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { open } from "./support";
 
-test("Next stays under the pointer while pages change, and keeps focus on the last page", async ({ page }) => {
-  await open(page, "/components/pagination/examples");
-  const pages = page.getByRole("navigation", { name: "Pagination" }).filter({ has: page.getByRole("button", { name: "Page 12" }) });
-  const next = pages.getByRole("button", { name: "Next page" });
-  await expect(pages.getByRole("button", { name: "Page 4" })).toHaveAttribute("aria-current", "page");
-  const xs = new Set<number>();
-  for (let i = 0; i < 7; i++) {
-    xs.add(Math.round((await next.boundingBox())!.x));
-    await next.click();
-  }
-  expect([...xs]).toHaveLength(1);
-  await next.focus();
-  await page.keyboard.press("Enter");
-  await expect(pages.getByRole("button", { name: "Page 12" })).toHaveAttribute("aria-current", "page");
-  await page.keyboard.press("Enter");
-  await expect(next).toBeFocused();
-  await expect(next).toHaveAttribute("aria-disabled", "true");
-});
-
 test.describe("with a coarse pointer", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
   test("navigation rows grow to 36px", async ({ page }) => {

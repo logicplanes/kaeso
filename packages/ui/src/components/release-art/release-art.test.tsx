@@ -3,18 +3,17 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { art } from "@logicplanes/kaeso-tokens";
 import { ReleaseArt, releaseArtSvg } from "./release-art.js";
 import {
+  RELEASE_ART_STYLES,
   GLOW_LEAST,
   drawReleaseArt,
   isReleaseArtSpec,
   nextReleaseArt,
-  randomReleaseArt,
   releaseArtFor,
   releaseArtGlowLight,
   releaseArtGlowText,
   releaseArtHue,
   serializeArt,
   RELEASE_ART_FLAT_STYLES,
-  RELEASE_ART_STYLES,
   type ArtNode,
   type ReleaseArtSpec,
 } from "./drawing.js";
@@ -92,9 +91,7 @@ describe("release artwork", () => {
     expect(isReleaseArtSpec("spiro")).toBe(false);
   });
 
-  it("picks random specs and a fixed one for a version", () => {
-    expect(randomReleaseArt(sequence(0))).toEqual({ version: 1, seed: 0, style: "bauhaus", palette: 0 });
-    expect(randomReleaseArt(sequence(0.99999999999))).toEqual({ version: 1, seed: 4294967295, style: "glow", palette: art.palettes.length - 1 });
+  it("picks a fixed spec for a version", () => {
     expect(releaseArtFor("0.1.0")).toEqual(releaseArtFor("0.1.0"));
     expect(releaseArtFor("0.1.0").style).toBe("glow");
     expect(isReleaseArtSpec(releaseArtFor("0.1.0"))).toBe(true);

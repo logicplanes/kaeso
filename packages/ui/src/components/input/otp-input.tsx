@@ -28,6 +28,7 @@ export interface OTPInputProps extends Omit<InputHTMLAttributes<HTMLInputElement
   onValueChange?: ((value: string) => void) | undefined;
   onComplete?: ((value: string) => void) | undefined;
   invalid?: boolean | undefined;
+  /** @deprecated The next minor release removes it; leave it out, the cells are as tall as an `xl` input. */
   size?: keyof typeof KAESO_OTP_INPUT_VARIANTS.size | undefined;
   "data-force"?: string | undefined;
 }

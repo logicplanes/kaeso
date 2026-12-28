@@ -91,9 +91,8 @@ export function Figures<Id extends MetricId>({
       onValueChange={(v) => onChange(v as Id)}
       items={ids.map((id) => {
         const label = METRICS[id].label();
-        const trendColor = METRICS[id].color;
-        if (failed) return { id, label, trendColor, value: "—" };
-        return { id, label, trendColor, value: amount(id), detail: detail[id] ?? note, ...figureChange(id, against, s.requests > 0) };
+        if (failed) return { id, label, value: "—" };
+        return { id, label, value: amount(id), detail: detail[id] ?? note, ...figureChange(id, against, s.requests > 0) };
       })}
     />
   );

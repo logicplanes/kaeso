@@ -16,9 +16,6 @@ export const docs = {
       side: "The side it opens on; the other one where there is no room.",
       sideOffset: "Distance from the trigger in px.",
     },
-    deprecated: {
-      shape: "Leave it out: a tooltip takes its shape from its text. The next minor release removes it.",
-    },
   },
   TooltipSurface: {
     description: "The plate of a tooltip as a part of the page, for documentation and pictures of an interface. In an app, use `Tooltip`.",

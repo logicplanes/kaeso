@@ -17,15 +17,12 @@ export interface Attachment {
   src?: string | undefined;
 }
 
-/** @deprecated The next minor release removes it with `Attachments`. */
 export const KAESO_ATTACHMENTS_VARIANTS = {
   align: {
     start: { classes: "justify-start", description: "At the start of the line: in the composer, above the prompt (default)" },
     end: { classes: "justify-end", description: "At the end of the line: above a sent prompt's bubble" },
   },
 } as const;
-/** @deprecated The next minor release removes it with `Attachments`. */
-export const KAESO_ATTACHMENTS_DEFAULT_VARIANTS = { align: "start" } as const;
 
 const isImage = (a: Attachment) => a.type.startsWith("image/") && !!a.src;
 
@@ -40,7 +37,6 @@ export interface AttachmentsProps {
   className?: string | undefined;
 }
 
-/** @deprecated The next minor release removes it from the package; give `attachments` to `Composer` or to `UserMessage`, which draw it. */
 export const Attachments = forwardRef<HTMLUListElement, AttachmentsProps>(function Attachments(
   { items, onRemove, align = "start", "aria-label": ariaLabel, className },
   ref,

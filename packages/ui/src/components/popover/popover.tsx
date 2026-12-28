@@ -18,7 +18,6 @@ export type { PopoverProps } from "./popover-root.js";
 export const KAESO_POPOVER_VARIANTS = {
   padding: {
     form: { classes: "px-20", description: "As far in as a dialog's: forms and free content (default)" },
-    list: { classes: "px-6 pb-6", description: "Deprecated, the next minor release removes it: a list of rows is a `Menu` or a `SearchMenu`" },
     none: { classes: "", description: "From edge to edge: a calendar, or parts with a line between them" },
   },
   width: {
@@ -39,7 +38,6 @@ export interface PopoverContentProps {
   side?: Side | undefined;
   align?: Align | undefined;
   sideOffset?: number | undefined;
-  /** `list` is deprecated: the next minor release removes it. */
   padding?: keyof typeof KAESO_POPOVER_VARIANTS.padding | undefined;
   width?: keyof typeof KAESO_POPOVER_VARIANTS.width | undefined;
   title?: ReactNode | undefined;
@@ -104,7 +102,6 @@ const Content = forwardRef<HTMLDivElement, PopoverContentProps>(function Popover
           KAESO_POPOVER_VARIANTS.padding[padding].classes,
           form && (heading ? "pt-4" : "pt-20"),
           form && (footer ? "pb-4" : "pb-20"),
-          padding === "list" && !heading && "pt-6",
         )}
       >
         <GutterContent padded={form}>

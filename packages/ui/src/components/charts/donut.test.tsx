@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
-import { plainFormatters } from "../../format/index.js";
-import { englishText } from "../../i18n/context.js";
-import { Donut, shareLabel, wholeShares } from "./donut.js";
+import { Donut } from "./donut.js";
 
 const three = [
   { id: "b", label: "Fraud screening", value: 4 },
@@ -31,15 +29,5 @@ describe("Donut", () => {
     };
     expect(at(340)).toContain("flex-col");
     expect(at(720)).not.toContain("flex-col");
-  });
-});
-
-describe("the share functions at the donut's own path", () => {
-  it("still answer as before, with the text function second and the formatters after it", () => {
-    const german = { ...plainFormatters(), formatPercent: (v: number) => `${Math.round(v * 100)} %` };
-    expect(shareLabel(1, 4)).toBe("25%");
-    expect(shareLabel(1, 4, englishText, german)).toBe("25 %");
-    expect(wholeShares([1, 1, 1])).toEqual(["34%", "33%", "33%"]);
-    expect(wholeShares([3, 1], englishText, german)).toEqual(["75 %", "25 %"]);
   });
 });

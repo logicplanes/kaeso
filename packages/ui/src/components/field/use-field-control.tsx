@@ -56,13 +56,3 @@ export function useFieldControl(
       ),
   };
 }
-
-/** @deprecated The next minor release removes it; `useFieldControl(props).wrap(control)` does the same and keeps the control where it is when an error comes. */
-export function withField(
-  props: FieldWrapProps & { id?: string | undefined; disabled?: boolean | undefined; invalid?: boolean | undefined; className?: string | undefined },
-  control: ReactNode,
-) {
-  const { label, description, error } = props;
-  if (label === undefined && description === undefined && error === undefined) return control;
-  return <Field {...props}>{control}</Field>;
-}

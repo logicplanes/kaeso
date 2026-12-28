@@ -30,7 +30,7 @@ export const examples = [
     description:
       "Quick work shows nothing; slower work shows the spinner after 300ms and keeps it at least 400ms, so it never flashes or flickers. Buttons do this by themselves.",
   },
-  { id: "page", title: "A page loading", fn: "PageLoading", description: "The quietest tone at 32px, after the delay." },
+  { id: "page", title: "A page loading", fn: "PageLoading", description: "At 32px in the middle of the page, after the delay." },
 ];
 export function InlineLoader() {
   return <Loader label="Saving provider…" />;
@@ -76,7 +76,7 @@ export function Delayed() {
 export function PageLoading() {
   return (
     <div className="flex h-160 w-full items-center justify-center rounded-well bg-fill-1">
-      <Loader size="xl" tone="tertiary" delay />
+      <Loader size="xl" delay />
     </div>
   );
 }

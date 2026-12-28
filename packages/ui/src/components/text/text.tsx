@@ -5,8 +5,6 @@ import { Tooltip } from "../tooltip/tooltip.js";
 
 export const KAESO_TEXT_VARIANTS = {
   variant: {
-    /** @deprecated The next minor release removes it; `caption`, nothing one reads is smaller. */
-    micro: { classes: "text-micro font-medium", description: "Deprecated: goes with the next minor release. Too small to read" },
     caption: { classes: "text-caption font-medium", description: "The label over a column or beside a chart" },
     small: { classes: "text-small", description: "The second line: who, when, how many, and what explains the line above" },
     body: { classes: "text-body", description: "Names, values, sentences (default)" },
@@ -15,8 +13,6 @@ export const KAESO_TEXT_VARIANTS = {
     title: { classes: "text-title font-semibold", description: "The title of a page with nothing on it yet" },
     "title-lg": { classes: "text-title-lg font-semibold", description: "The title of a settings page, or of a page that stands alone, such as sign-in" },
     display: { classes: "text-display font-semibold", description: "The title of a site's page" },
-    /** @deprecated The next minor release removes it; `Readout` for a figure at a glance. */
-    metric: { classes: "text-metric font-medium tabular", description: "Deprecated: goes with the next minor release. A big figure, which is `Stat`" },
   },
   tone: {
     default: { classes: "text-fg", description: "What one reads first (default)" },
@@ -54,7 +50,6 @@ export interface TextProps extends HTMLAttributes<HTMLElement> {
 
 // Two lines of each type style, from its line height: the room `lines` keeps below 1024px.
 const TWO_LINES: Partial<Record<TextVariant, string>> = {
-  micro: "min-h-32",
   caption: "min-h-32",
   small: "min-h-36",
   body: "min-h-40",
@@ -62,7 +57,6 @@ const TWO_LINES: Partial<Record<TextVariant, string>> = {
   "title-sm": "min-h-48",
   title: "min-h-52",
   "title-lg": "min-h-64",
-  metric: "min-h-64",
 };
 
 export const Text = forwardRef<HTMLElement, TextProps>(function Text(

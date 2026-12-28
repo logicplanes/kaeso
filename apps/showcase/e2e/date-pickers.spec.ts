@@ -123,15 +123,6 @@ test("what is chosen is taken back with the cross, which leaves the field in pla
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("a time is typed as it is written", async ({ page }) => {
-  await open(page, "/components/date-picker");
-  const time = page.getByRole("group", { name: "Daily report at" });
-  await time.getByRole("textbox", { name: "Hours" }).click();
-  await page.keyboard.type("7:45");
-  await expect(time.getByRole("textbox", { name: "Hours" })).toHaveValue("07");
-  await expect(time.getByRole("textbox", { name: "Minutes" })).toHaveValue("45");
-});
-
 test.describe("under a finger", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   test("a day has 44 pixels, and on the narrowest phone a week still fits", async ({ page }) => {

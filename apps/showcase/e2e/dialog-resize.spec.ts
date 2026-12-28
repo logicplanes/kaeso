@@ -34,7 +34,7 @@ interface Sample {
   bottom: number;
 }
 
-// Under 640px a dialog stands on the foot of the screen, whatever its anchor beyond that.
+// Under 640px a dialog stands on the foot of the screen.
 const PHONE = 640;
 
 const popup = (page: Page) => page.locator("[role=dialog]").filter({ has: page.locator("[data-dialog-frame]") });

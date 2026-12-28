@@ -151,7 +151,7 @@ export function States() {
         <div className="flex flex-col items-start gap-12">
           {[false, true].map((disabled) => (
             <div key={String(disabled)} className="flex flex-wrap items-center gap-12">
-              {(["secondary", "primary", "danger", "soft"] as const).map((variant) => (
+              {(["secondary", "primary", "danger", "ghost"] as const).map((variant) => (
                 <Button key={variant} variant={variant} disabled={disabled} shortcut={["mod", "enter"]}>
                   Send
                 </Button>

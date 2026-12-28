@@ -1,5 +1,5 @@
 import { cn } from "../../utils/cn.js";
-import { KAESO_TAG_VARIANTS } from "../tag/tag.js";
+import { KAESO_TAG_VARIANTS, TAG_LOOKS } from "../tag/tag.js";
 import type { InputSize } from "./sizes.js";
 
 /** A field that holds chips: itself, the row the text typed stands in, and that text's start while there is none. */
@@ -18,7 +18,7 @@ export const chipClass = (size: InputSize, fixed: boolean) =>
   cn(
     "inline-flex max-w-full min-w-0 items-center rounded-pill font-medium whitespace-nowrap",
     KAESO_TAG_VARIANTS.size[size === "sm" ? "sm" : "md"].classes,
-    KAESO_TAG_VARIANTS.variant[fixed ? "soft" : "raised"].classes,
+    TAG_LOOKS[fixed ? "soft" : "raised"],
     fixed ? "forced-colors:outline forced-colors:-outline-offset-1" : "pe-2",
   );
 

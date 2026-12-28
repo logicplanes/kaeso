@@ -26,7 +26,6 @@ import { watchKeyboard } from "../../utils/keyboard.js";
 import { moveFocus } from "../../utils/move-focus.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { PageHeader } from "../page-header/page-header.js";
-import type { FrameBandProps } from "./frame-band.js";
 import { useKeptRow } from "./kept-row.js";
 import { createTops, FrameCtx, useAppFrame, useWide } from "./frame-context.js";
 
@@ -50,15 +49,11 @@ export interface AppFrameProps {
   wordmark?: boolean | undefined;
   phoneLead?: ReactNode | undefined;
   phoneActions?: ReactNode | undefined;
-  /** @deprecated The next minor release removes it; the page's own header is the title bar of a desktop app's window. */
-  band?: ReactNode | undefined;
-  /** @deprecated The next minor release removes it with `band`. */
-  bandStart?: number | undefined;
   className?: string | undefined;
 }
 
 const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
-  { sidebar, children, corner, fill = "screen", brandHref, brandLabel, wordmark = true, phoneLead, phoneActions, band, bandStart = 0, phoneScreen, className },
+  { sidebar, children, corner, fill = "screen", brandHref, brandLabel, wordmark = true, phoneLead, phoneActions, phoneScreen, className },
   ref,
 ) {
   const wide = useWide(fill === "parent");
@@ -140,27 +135,21 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
           href={brandHref}
           label={brandLabel}
           actions={phoneActions}
-          band={wide ? null : band}
           open={navOpen}
           // Hidden beside a rail, it is still what installed apps press for "Show Sidebar" in a small window.
           onToggle={() => (wide ? setCollapsed(overlaid ? peeking : !collapsed) : setNavOpen((o) => !o))}
           toggleRef={toggle}
         />
         <Main
+          id={mainId}
           ref={(el: HTMLElement | null) => {
             card.current = el;
           }}
-          id={mainId}
           data-sidebar-follows=""
           className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel safe-area-panel frame-panel"
         >
           {children}
         </Main>
-        {band && wide && (
-          <Band card={card} start={bandStart}>
-            {band}
-          </Band>
-        )}
         {corner && <div className={cn(fill === "parent" ? "absolute" : "fixed", "right-16 bottom-16 z-10 flex items-center gap-8")}>{corner}</div>}
         {fill === "parent" ? <PortalContainer className="contents">{sheet}</PortalContainer> : sheet}
       </div>
@@ -245,7 +234,6 @@ function PhoneBar({
   href,
   label,
   actions,
-  band,
   open,
   onToggle,
   toggleRef,
@@ -256,7 +244,6 @@ function PhoneBar({
   href: string | undefined;
   label: string | undefined;
   actions: ReactNode;
-  band: ReactNode;
   open: boolean;
   onToggle: () => void;
   toggleRef: RefObject<HTMLButtonElement | null>;
@@ -265,45 +252,31 @@ function PhoneBar({
   const wide = useWide();
   const { railed } = useSidebar();
   const t = useUiText();
-  const controls = (
-    <>
-      {actions}
-      <Button
-        variant="ghost"
-        size="sm"
-        ref={toggleRef}
-        icon={icons.menu}
-        aria-label={t("appFrame.openNavigation", "Open navigation")}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        tooltip={false}
-        onClick={onToggle}
-      />
-    </>
-  );
   return (
     <Bar data-phone-bar="" className={cn("shrink-0 bg-panel safe-area-bar", railed ? wide && "hidden" : "beside:hidden")}>
-      {band ? (
-        // A desktop app's tabs take the bar's room; the organization's switcher stays in the navigation sheet.
-        <div className={cn("mt-8 flex h-52 items-center px-gutter", wordmark ? "justify-between" : "justify-end")}>
-          {wordmark && <BrandWordmark href={href} label={label} />}
-          <div data-frame-band="" className="flex h-full min-w-0 flex-1 items-center">
-            {band}
-          </div>
-          <span className="flex items-center">{controls}</span>
-        </div>
-      ) : (
-        <div className="phone-bar-line">
-          {lead ? (
-            <span>
-              <PhoneBarLead>{lead}</PhoneBarLead>
-            </span>
-          ) : (
-            wordmark && <BrandWordmark href={href} label={label} />
-          )}
-          <span>{controls}</span>
-        </div>
-      )}
+      <div className="phone-bar-line">
+        {lead ? (
+          <span>
+            <PhoneBarLead>{lead}</PhoneBarLead>
+          </span>
+        ) : (
+          wordmark && <BrandWordmark href={href} label={label} />
+        )}
+        <span>
+          {actions}
+          <Button
+            variant="ghost"
+            size="sm"
+            ref={toggleRef}
+            icon={icons.menu}
+            aria-label={t("appFrame.openNavigation", "Open navigation")}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            tooltip={false}
+            onClick={onToggle}
+          />
+        </span>
+      </div>
     </Bar>
   );
 }
@@ -312,13 +285,6 @@ PhoneBar.displayName = "AppFrame.PhoneBar";
 const BUILD_AFTER = 1500;
 export const PEEK_DELAY = 750;
 const PEEK_LEAVE = 160;
-
-const frameBand = lazyModule(() => import("./frame-band.js"), { base: () => import.meta.url });
-
-function Band(props: FrameBandProps) {
-  const FrameBand = useLazyModule(frameBand, true, () => undefined)?.FrameBand;
-  return FrameBand ? <FrameBand {...props} /> : null;
-}
 
 const navSheet = lazyModule(() => import("./nav-sheet.js"), { base: () => import.meta.url });
 
@@ -630,25 +596,19 @@ Body.displayName = "AppFrame.Body";
 export interface SettingsPageProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   title: ReactNode;
   place?: ReactNode | undefined;
-  /** @deprecated The next minor release removes it; begin with the content and say it beside the section it is about, or in the empty state. */
-  description?: ReactNode | undefined;
   actions?: ReactNode | undefined;
 }
 
-export const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings(
-  { title, place, description, actions, className, children, ...props },
-  ref,
-) {
+export const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings({ title, place, actions, className, children, ...props }, ref) {
   const phone = usePhoneSheet();
   const wide = useWide();
   const Heading = useAppFrame().embedded ? "h2" : "h1";
-  const about = description && <p className={cn("basis-full text-fg-secondary", wide ? "text-body-lg font-regular" : "text-body")}>{description}</p>;
   const page = (
     <Body ref={ref}>
       {wide && <MenuButton floating />}
       {/* The app for Mac finds the page's title by `settings-column`, which draws nothing. */}
-      <div className={cn("settings-column w-full px-gutter pb-96", wide ? "mx-auto max-w-settings pt-56" : about && "pt-8", className)} {...props}>
-        {wide ? (
+      <div className={cn("settings-column w-full px-gutter pb-96", wide && "mx-auto max-w-settings pt-56", className)} {...props}>
+        {wide && (
           <header data-settings-head="" className="flex flex-wrap items-start gap-x-16 gap-y-8">
             {/* The apps for Mac find it as the head's own h1, so the place stands in it; the page is named by its title alone. */}
             <Heading className="min-w-0 flex-1 text-title-lg font-semibold text-fg text-balance">
@@ -663,14 +623,11 @@ export const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function A
               )}
             </Heading>
             {actions && <div className="flex min-h-32 shrink-0 items-center gap-8">{actions}</div>}
-            {about}
           </header>
-        ) : (
-          about
         )}
-        <div className={about ? (wide ? "mt-24" : "mt-8") : wide ? "pt-16" : undefined}>
+        <div className={wide ? "pt-16" : undefined}>
           {/* On a phone a list runs from edge to edge here too; a settings' rows keep their card. */}
-          <InsetContent inset={!phone} starts={!about}>
+          <InsetContent inset={!phone} starts>
             <GutterContent>{children}</GutterContent>
           </InsetContent>
         </div>

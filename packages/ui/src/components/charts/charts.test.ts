@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupSmall } from "./donut.js";
-import { shareLabel, wholeShares } from "./shares.js";
+import { groupSmall, wholeShares } from "./shares.js";
 import { VIZ, assignSeries, seriesColors, seriesIndex, tickLabel, tokenKindColor } from "./core.js";
 import { swatches } from "@logicplanes/kaeso-tokens";
 import { SWATCHES } from "../avatar/swatches.js";
@@ -61,13 +60,6 @@ describe("chart helpers", () => {
     ]);
     expect(out.map((s) => s.label)).toEqual(["A", "B", "C"]);
   });
-  it("reads a share that rounds to nothing as under one percent", () => {
-    expect(shareLabel(0.4, 100)).toBe("<1%");
-    expect(shareLabel(0, 100)).toBe("0%");
-    expect(shareLabel(96, 100)).toBe("96%");
-    expect(shareLabel(99.7, 100)).toBe(">99%");
-    expect(shareLabel(100, 100)).toBe("100%");
-  });
   it("drops zero cents from axis labels", () => {
     const label = tickLabel((v) => `$${v.toFixed(2)}`);
     expect(label(20)).toBe("$20");
@@ -80,6 +72,7 @@ describe("whole shares", () => {
     expect(wholeShares([0.0003, 0.03, 0.06, 0.0000003])).toEqual(["<1%", "33%", "67%", "<1%"]);
     expect(wholeShares([997, 2, 1])).toEqual([">99%", "<1%", "<1%"]);
     expect(wholeShares([5, 0])).toEqual(["100%", "0%"]);
+    expect(wholeShares([96, 4])).toEqual(["96%", "4%"]);
     expect(wholeShares([1, 1, 1])).toEqual(["34%", "33%", "33%"]);
   });
   it("is 0% for nothing", () => {

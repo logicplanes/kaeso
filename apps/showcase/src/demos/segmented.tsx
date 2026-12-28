@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Field, Input, List, NumberInput, Section, Segmented, Stat, StatGroup, Toolbar, icons } from "@logicplanes/kaeso-ui";
+import { Field, Readout, Input, List, NumberInput, Section, Segmented, Toolbar, icons } from "@logicplanes/kaeso-ui";
 import { keys, members } from "~/fixtures/kaeso";
 import { Matrix, StateSection } from "~/lib/states";
 
@@ -52,10 +52,10 @@ export function Period() {
           />
         }
       >
-        <StatGroup variant="row">
-          <Stat value={usage[days].requests} unit="requests" />
-          <Stat value={usage[days].cost} unit="cost" />
-        </StatGroup>
+        <div className="flex gap-24">
+          <Readout value={usage[days].requests} unit="requests" />
+          <Readout value={usage[days].cost} unit="cost" />
+        </div>
       </Section>
     </div>
   );

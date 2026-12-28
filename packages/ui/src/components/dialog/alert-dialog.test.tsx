@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { AlertDialog, Dialog, LayerDialog } from "./dialog.js";
+import { AlertDialog, Dialog } from "./dialog.js";
 import { Button } from "../button/button.js";
 
 beforeEach(() => vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] }));
@@ -145,29 +145,6 @@ describe("Dialog inline and close", () => {
     await frames();
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
-  });
-});
-
-describe("LayerDialog", () => {
-  const layers = [
-    { title: "Add a model", content: <p>Choose a provider</p> },
-    { title: "OpenAI", description: "Pick a model.", content: <p>gpt-5</p>, footer: <Button>Add model</Button> },
-  ];
-
-  it("follows a controlled layer and reports Back", async () => {
-    const onLayerChange = vi.fn();
-    render(<LayerDialog inline layers={layers} layer={1} onLayerChange={onLayerChange} />);
-    expect(screen.getByRole("heading", { name: "OpenAI" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Back" }));
-    expect(onLayerChange).toHaveBeenCalledWith(0);
-    expect(screen.getByRole("heading", { name: "OpenAI" })).toBeInTheDocument();
-  });
-
-  it("falls back to the first layer and renders nothing without layers", () => {
-    const { container, rerender } = render(<LayerDialog inline layers={layers} layer={7} />);
-    expect(screen.getByRole("heading", { name: "Add a model" })).toBeInTheDocument();
-    rerender(<LayerDialog inline layers={[]} />);
-    expect(container).toBeEmptyDOMElement();
   });
 });
 

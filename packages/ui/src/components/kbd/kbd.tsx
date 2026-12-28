@@ -9,7 +9,6 @@ export const KAESO_KBD_VARIANTS = {
     default: { classes: "rounded-kbd bg-current/10 text-fg-secondary", description: "On a page, in a list or in a field" },
     inherit: { classes: "rounded-kbd bg-current/10", description: "In a button or on ink, in the color of the words beside it" },
     plain: { classes: "min-w-0 px-0", description: "Without a cap, in the color of the row: in a menu, a tooltip or the search window" },
-    onInk: { classes: "rounded-kbd bg-current/10 text-on-ink", description: "Deprecated: goes with the next minor release. Use `inherit`" },
   },
 } as const;
 export const KAESO_KBD_DEFAULT_VARIANTS = { tone: "default" } as const;
@@ -108,11 +107,7 @@ export const Kbd = forwardRef<HTMLElement, KbdProps>(function Kbd({ children, ke
     <span ref={ref} className={cn("inline-flex items-center gap-4 align-middle", className)} {...props}>
       {steps.map((chord, i) => (
         <Fragment key={i}>
-          {i > 0 && (
-            <span className={cn("text-caption font-medium", tone === "onInk" ? "text-on-ink" : tone === "default" && "text-fg-secondary")}>
-              {t("kbd.then", "then")}
-            </span>
-          )}
+          {i > 0 && <span className={cn("text-caption font-medium", tone === "default" && "text-fg-secondary")}>{t("kbd.then", "then")}</span>}
           <span className={cn("inline-flex items-center", tone === "plain" ? "gap-4" : "gap-2")}>
             {chord.map((k, j) => (
               <KeyCap key={`${k}-${j}`} tone={tone}>
