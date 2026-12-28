@@ -26,3 +26,14 @@ Kaeso Vanguard is flat. Structure is hairlines; depth comes from tone first, and
 - A picture takes `image-outline`, never a ring: a grey line on a photo reads as dirt on its edge, while a translucent one deepens whatever colour the edge already has. Logos and transparent art take none.
 - One overlay level at a time. A menu inside a dialog uses the raised level, not a deeper one. A dialog that opens over a dialog dims that one and lets it step back; the page is never dimmed twice.
 - The dim says "this first" and no more: 12% in light and 50% in dark, for dialogs and sheets alike, so the page stays recognisable behind them.
+
+## Lines
+
+Room parts first, tone second, a line last. A line has one source each time:
+
+| Where                                       | Use                                                                                                                                 |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Between two things, as something of its own | `Separator`: faint between parts of one thing, `tone="default"` between regions, `label` for "or".                                  |
+| The edge of a box that is there anyway      | `hairline-t`, `hairline-b`, `hairline-l`, `hairline-r`; `hairline-b-strong` and `hairline-t-strong` where content scrolls under it. |
+| Between rows                                | Nothing of yours: `List`, `DataTable`, `Table` and `SettingsGroup` bring them.                                                      |
+| Between groups of a menu                    | `Menu.Separator`, which is room and draws no line.                                                                                  |

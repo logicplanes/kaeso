@@ -86,10 +86,12 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
       <span className="flex items-center gap-24">
         {showsTrend && (
           <span className="flex w-120 items-center">
-            {!!days?.length && (
+            {days && (
               <Sparkline
                 values={byBucket(days, trendFrom, today).map((d) => d.row?.requests ?? 0)}
                 fluid
+                fromZero
+                partial={{ ongoing: true }}
                 aria-label={t("orgHome.projectTrend", "{project}: requests per day, the last 14 days", { project: name })}
               />
             )}

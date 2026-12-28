@@ -299,6 +299,21 @@ describe("Toolbar's action", () => {
     expect(screen.getByRole("textbox", { name: "Search" })).toBe(search);
     expect(button()).toBeInTheDocument();
   });
+  it("puts the filters set on a line of their own after its end, inside the same tab stop", async () => {
+    render(
+      <Toolbar end={<button type="button">Display options</button>} filters={<FilterChip property="Status" operator="is" value="2xx" onRemove={() => {}} />}>
+        <button type="button">Add filter</button>
+      </Toolbar>,
+    );
+    const toolbar = screen.getByRole("toolbar", { name: "Filters" });
+    expect(within(toolbar).getByRole("group", { name: "Filter: Status" }).parentElement).toHaveClass("w-full");
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Add filter" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+    expect(screen.getByRole("button", { name: "Remove the Status filter" })).toHaveFocus();
+    await userEvent.tab();
+    expect(document.body).toHaveFocus();
+  });
   it("stands after the filters, outside their toolbar", () => {
     render(
       <Toolbar action={invite}>

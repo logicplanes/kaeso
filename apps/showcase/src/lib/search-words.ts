@@ -60,7 +60,7 @@ export const ALSO: Record<string, string[]> = {
   avatar: ["头像"],
   slider: ["Schieberegler", "滑块"],
   "share-bar": ["pie chart", "graph", "Kreisdiagramm", "饼图"],
-  "media-view": ["image"],
+  "media-view": ["image", "thumbnail", "lightbox", "file preview", "audio player", "video player", "Bildvorschau", "图片预览"],
   "response-view": ["chat", "messages"],
   "visually-hidden": ["sr-only", "screen reader"],
   "scroll-area": ["scrollbar"],

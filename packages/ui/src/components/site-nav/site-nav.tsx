@@ -18,7 +18,7 @@ import { useUiText } from "../../i18n/context.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
 import { SiteNavHead } from "../phone-nav/phone-nav-head.js";
-import { PhoneNav } from "../phone-nav/phone-nav.js";
+import { PHONE_ROW, PHONE_ROW_CHOSEN, PhoneNav } from "../phone-nav/phone-nav.js";
 import { useNavigationSheet } from "../sidebar/sidebar-context.js";
 
 export const KAESO_SITE_NAV_VARIANTS = {
@@ -213,7 +213,7 @@ export const SiteNav = forwardRef<HTMLElement, SiteNavProps>(function SiteNav(
         className="relative min-h-0 flex-1 touch-pan-y touch-pinch-zoom overflow-y-auto overscroll-contain px-8 pb-16 sm:px-16 scroll-fade-y scrollbar-quiet"
       >
         {found && !count && (
-          <p aria-hidden className="px-8 py-8 text-touch text-fg-tertiary">
+          <p aria-hidden className="px-8 py-8 text-touch text-fg-secondary">
             {nothing}
           </p>
         )}
@@ -224,7 +224,7 @@ export const SiteNav = forwardRef<HTMLElement, SiteNavProps>(function SiteNav(
             </div>
           ) : found ? (
             <section key={family.id} aria-label={family.title} className={i ? "pt-16" : undefined}>
-              <div aria-hidden className="px-8 pb-4 text-body text-fg-secondary">
+              <div aria-hidden className="px-8 pb-4 text-body font-medium">
                 {family.title}
               </div>
               {rows(family, false)}
@@ -250,8 +250,7 @@ SiteNav.displayName = "SiteNav";
 const FOUR_FROM = 600;
 const SAY_AFTER = 500;
 
-const ROW =
-  "flex min-h-40 w-full min-w-0 cursor-pointer items-center gap-8 rounded-menu px-8 py-8 text-left text-touch transition-control active:bg-fill-2 focus-ring-inset";
+const ROW = `${PHONE_ROW} min-h-40 py-8`;
 
 function Family({ title, here, open, onToggle, children }: { title: string; here: boolean; open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
@@ -289,8 +288,7 @@ function PageList({ pages, items, current, quiet, flat, onPress }: PageListProps
     const fit = () => void ((el.clientWidth >= FOUR_FROM && whole("data-four")) || whole("data-two") || whole("data-one"));
     fit();
     return observeResize([el], fit);
-    // The current page's name is drawn wider than the others.
-  }, [pages, items, current]);
+  }, [pages, items]);
   return (
     <ul ref={list} role="list" className={cn("group/pages", KAESO_SITE_NAV_VARIANTS.pages[pages].classes)}>
       {items.map((page) => {
@@ -313,7 +311,7 @@ function PageList({ pages, items, current, quiet, flat, onPress }: PageListProps
         const common = {
           href: page.href,
           ...(active ? { "aria-current": "page" as const } : {}),
-          className: cn(ROW, active ? "bg-fill-2 font-medium" : quiet && "text-fg-secondary"),
+          className: cn(ROW, quiet && "text-fg-secondary", active && PHONE_ROW_CHOSEN),
         };
         return (
           <li key={page.id} className="min-w-0" {...(page.depth && !flat ? { style: { paddingInlineStart: page.depth * 16 } satisfies CSSProperties } : {})}>

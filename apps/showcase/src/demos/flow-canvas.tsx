@@ -218,7 +218,7 @@ function Settings({ step, onRemove }: { step: Step | undefined; onRemove: () => 
     <FlowCanvas.Panel title="Model" actions={gone}>
       <Select label="Model" defaultValue={step.model} options={[{ value: step.model, label: step.model }]} />
       <Field label="Fall back when">
-        <CheckboxGroup aria-label="Fall back when" defaultValue={["unavailable", "limited"]}>
+        <CheckboxGroup defaultValue={["unavailable", "limited"]}>
           <Checkbox value="unavailable" label="The provider is unavailable" />
           <Checkbox value="limited" label="A rate limit or budget is reached" />
           <Checkbox value="unsupported" label="The model can't take the request" />

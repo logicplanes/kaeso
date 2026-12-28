@@ -34,11 +34,11 @@ export const PhoneNavPending = forwardRef<HTMLElement, PhoneNavPendingProps>(fun
     >
       {brandHref ? <SiteNavHead href={brandHref} label={brandLabel} /> : <PhoneNavHead />}
       {children ? (
-        <p role="alert" className="px-16 py-12 text-body-lg text-fg-secondary">
+        <p role="alert" className="px-16 py-12 text-touch text-fg-secondary">
           {children}
         </p>
       ) : (
-        <ul role="list" className="pt-52">
+        <ul role="list" className="px-8 pt-56">
           <PhoneNavLoading rows={8} />
         </ul>
       )}

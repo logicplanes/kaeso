@@ -59,9 +59,9 @@ test("above a home bar a plate keeps its four corners clear of the display's rou
   await expect.poll(() => foot(plate), "over a home bar").toBeCloseTo(34, 0);
 });
 
-test("a tile of the phone's menu draws the dots of an Ü whole", async ({ page }) => {
+test("a row of the phone's menu draws the dots of an Ü whole", async ({ page }) => {
   await open(page, "/components/phone-nav/examples");
-  const name = page.locator(".phone-tile-name").first();
+  const name = page.locator(".phone-row-name").first();
   await name.scrollIntoViewIfNeeded();
   await name.evaluate((el) => (el.textContent = "ÜÖÄ"));
   const box = (await name.boundingBox())!;

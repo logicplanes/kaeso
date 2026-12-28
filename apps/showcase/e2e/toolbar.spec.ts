@@ -1,8 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { open } from "./support";
 
-/** A filter chip draws its ring over its segments. */
-const ring = (el: Locator) => el.evaluate((node) => getComputedStyle(node, node.classList.contains("ring-over") ? "::after" : null).boxShadow);
+const ring = (el: Locator) => el.evaluate((node) => getComputedStyle(node).boxShadow);
 const top = async (el: Locator) => (await el.boundingBox())?.y ?? Number.NaN;
 
 test("the select, the filter and the field of a bar carry one ring", async ({ page }) => {
@@ -19,13 +18,13 @@ test("the select, the filter and the field of a bar carry one ring", async ({ pa
   }
 });
 
-test("in a narrow bar the filters take a second line and the end keeps its place on the first", async ({ page }) => {
+test("the filters set stand on a line of their own, and the bar's end keeps its place on the first", async ({ page }) => {
   await open(page, "/components/toolbar/states");
   const bar = page.getByRole("region", { name: "Light" }).getByRole("toolbar", { name: "Filter requests" }).nth(1);
   const end = bar.getByRole("button", { name: "Display options" });
-  const first = bar.getByRole("group", { name: "Filter: Status" });
-  expect(await top(end)).toBe(await top(first));
-  expect(await top(bar.getByRole("button", { name: "Add filter" }))).toBeGreaterThan(await top(first));
+  const add = await top(bar.getByRole("button", { name: "Add filter" }));
+  expect(await top(end)).toBe(add);
+  expect(await top(bar.getByRole("group", { name: "Filter: Status" }))).toBeGreaterThan(add);
   const [barBox, endBox] = [await bar.boundingBox(), await end.boundingBox()];
   expect(endBox!.x + endBox!.width).toBeCloseTo(barBox!.x + barBox!.width, 0);
 });

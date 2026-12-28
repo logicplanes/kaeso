@@ -655,6 +655,7 @@
     .shadow-frame,
     .shadow-xs,
     .shadow-control,
+    .chip-plate,
     .shadow-segment,
     .shadow-panel,
     .shadow-raised,
@@ -667,7 +668,7 @@
     outline: 1px solid CanvasText;
     outline-offset: -1px;
   }
-  :where(.material-field, .material-selector, .material-composer):is(
+  :where(.material-field, .material-selector, .material-composer, .filter-field):is(
     :focus-visible,
     :has(:is(input, textarea):focus-visible),
     [data-focused],
@@ -872,6 +873,8 @@
 }
 
 @utility forced-line {
+  /* A line is a background, which browsers leave out on paper. */
+  print-color-adjust: exact;
   @media (forced-colors: active) {
     /* The element also carries a bg-* utility, which Tailwind may emit after this one. */
     background-color: CanvasText !important;
@@ -887,9 +890,13 @@
 @utility grid-cols-meter {
   grid-template-columns: fit-content(200px) minmax(0, 1fr) max-content;
 }
-/* A waterfall: names, the time track, then duration, share and value as wide as the widest, so every bar shares one axis. */
+/* A waterfall: names as wide as the longest up to two fifths, the time track, then share and value as wide as the widest,
+   so every bar shares one axis. Without room the track goes under the names. */
 @utility grid-cols-waterfall {
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) max-content max-content max-content;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr) max-content max-content;
+  @variant @max-cell-lg {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
 }
 
 /* Menus, selects and comboboxes: 360px at most, and never wider than the room the screen leaves beside the anchor, so a
@@ -1588,10 +1595,16 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  /* A chart is as wide as it was on the screen. */
-  svg[role="presentation"] {
-    max-width: 100%;
+  /* A chart was drawn for the width its card had on the screen; it takes the sheet's, and its frame its height. */
+  svg[role="presentation"][viewBox] {
+    width: 100%;
     height: auto;
+  }
+  div:has(> div > div > div > svg[role="presentation"][viewBox]) {
+    height: auto !important;
+    & div {
+      position: static;
+    }
   }
   /* The page stands alone and runs over as many sheets as it fills. */
   .frame-ground:not([data-app-frame="parent"]) {
@@ -1782,6 +1795,11 @@
     --k-gone: 0;
     --k-away: none !important;
   }
+}
+/* A chip in a bar: one ground and one ring around its parts, a phone bar's soft ground there. */
+@utility chip-plate {
+  background-color: var(--k-fill-control, var(--k-bg-raised));
+  box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control));
 }
 /* The button of a chip that can only go covers the whole chip, 44px high for a finger. */
 @utility chip-tap {
@@ -2013,7 +2031,6 @@
   --choice-ring-disabled: none;
   --choice-ring-read: var(--k-shadow-ring);
   --choice-on-disabled: var(--k-text-disabled);
-  --choice-glyph-disabled: var(--k-bg-panel);
   --choice-invalid: inset 0 0 0 1px var(--k-danger);
   --choice-invalid-hover: inset 0 0 0 2px var(--k-danger);
   --choice-focus: var(--k-focus);
@@ -2045,7 +2062,6 @@
     --choice-ring-disabled: inset 0 0 0 1px GrayText;
     --choice-ring-read: inset 0 0 0 1px CanvasText;
     --choice-on-disabled: GrayText;
-    --choice-glyph-disabled: Canvas;
     --choice-invalid: inset 0 0 0 2px CanvasText;
     --choice-invalid-hover: inset 0 0 0 2px CanvasText;
     --choice-focus: Highlight;
@@ -2085,10 +2101,10 @@
       scale: 0.9;
     }
   }
-  :where([data-choice]:is([aria-disabled="true"], [data-force~="disabled"])) > & {
+  :where([data-choice][aria-disabled="true"]) > & {
     background-color: var(--choice-off-disabled);
     box-shadow: var(--choice-ring-disabled);
-    color: var(--choice-glyph-disabled);
+    color: var(--choice-center);
     --choice-tone: var(--choice-on-disabled);
   }
   :where([data-choice]:is([data-checked], [data-indeterminate])) > & {
@@ -2245,8 +2261,13 @@
 
 /* A lone checkbox in a field: its message hangs under the label's text, not under the box (18px box, 10px gap). */
 @utility field-notes {
-  &:has(> [data-choice-row]:first-child > :first-child [data-choice]) > p {
-    padding-inline-start: 28px;
+  &:has(> [data-choice-row]:first-child > :first-child [data-choice]) {
+    > p {
+      padding-inline-start: 28px;
+    }
+    > label {
+      margin-block-end: -6px;
+    }
   }
 }
 
@@ -2353,12 +2374,14 @@
 :root:not([data-k-pointer]) {
   --k-duration-disclosure: 0s;
   --k-duration-indicator: 0s;
+  --k-duration-check: 0s;
 }
 /* Text stands under the title it belongs to, past the arrow; fields share the edge of the form around them. */
 @utility collapse-body {
-  padding: 4px 12px 12px 28px;
+  padding-block: 8px 12px;
+  padding-inline: 28px 12px;
   &:has(input, textarea, [role="combobox"], [data-picker]) {
-    padding-left: 12px;
+    padding-inline: 12px;
   }
 }
 /* What lies on a soft plate takes the next fill, so it stays apart from it, also on a plate on a plate. The steps are read on
@@ -2664,6 +2687,10 @@
 @utility dialog-limits {
   max-height: calc(100dvh - 2 * max(24px, var(--k-shell-titlebar, 0px)));
   max-width: calc(100vw - 32px);
+}
+/* A picture in a dialog is seen whole: what its head, its foot and the room around it take is left free. */
+@utility picture-limits {
+  max-height: calc(100dvh - 224px);
 }
 /* A dialog opens in the middle of the window, between two rooms of one height. `--k-head` keeps the one above it as it was then
    (utils/window-middle.ts), so it grows downwards; 24px over the window's foot that room gives way and the dialog rises, and as
@@ -2995,25 +3022,22 @@
   }
 }
 
-/* A name too long for its tile takes a second line, at a syllable. */
-@utility phone-tile-name {
+/* The search in a navigation takes typing with the ring every field has. */
+@utility filter-field {
+  &:has(input:focus) {
+    background-color: var(--k-fill-2);
+    box-shadow: inset 0 0 0 1.5px var(--k-ink);
+  }
+}
+/* Nothing hovers on a phone to show a name whole: one too long for its row takes a second line, at a syllable. */
+@utility phone-row-name {
   display: -webkit-box;
   overflow: hidden;
-  /* Room for the dots of an Ü, which stand higher than so close a line. */
-  margin-top: -2px;
-  padding-top: 2px;
-  line-height: 18px;
+  line-height: 20px;
   hyphens: auto;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-@utility phone-nav-field {
-  appearance: none;
-  &::-webkit-search-cancel-button,
-  &::-webkit-search-decoration {
-    display: none;
-  }
 }
 
 /* The rail's width, in this one place. Internal, for the app for Mac alone, which sets it on <html> for the room of its window's

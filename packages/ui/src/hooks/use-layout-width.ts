@@ -28,7 +28,8 @@ export function anchorWidthStyle(width: number | null): Record<string, string> |
 }
 
 /** A list under its field: as wide as the field, and at most ten rows and a half, so the half one says that it goes on; six
-    and a half in a dialog, where it lies over what comes next. */
-export function listStyle(width: number | null, inDialog: boolean): Record<string, string> {
-  return { ...anchorWidthStyle(width), maxHeight: `min(var(--available-height), ${inDialog ? 223 : 351}px)` };
+    and a half in a dialog, where it lies over what comes next, unless a row is two or three lines high there: of roles with their
+    sentences that would be two. */
+export function listStyle(width: number | null, inDialog: boolean, sentences = false): Record<string, string> {
+  return { ...anchorWidthStyle(width), maxHeight: `min(var(--available-height), ${inDialog && !sentences ? 223 : 351}px)` };
 }

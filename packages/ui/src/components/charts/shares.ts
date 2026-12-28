@@ -8,6 +8,9 @@ const written = (percent: number, share: number, { formatPercent }: Formatters):
   return formatPercent(percent / 100, 0);
 };
 
+/** One share, from 0 to 1, in whole percents: a little is never written as nothing, nor nearly all as everything. */
+export const shareText = (share: number, f: Formatters): string => written(Math.round(share * 100), share, f);
+
 /** The shares of all of a list's values in whole percents that add up to 100, however each would round by itself. */
 export function wholeShares(values: number[], f: Formatters = plainFormatters()): string[] {
   const sum = values.reduce((a, v) => a + v, 0);

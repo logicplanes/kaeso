@@ -1,6 +1,6 @@
 import { startTransition, useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AppFrame, FilterChip, Select, Toolbar } from "@logicplanes/kaeso-ui";
+import { AppFrame, Select, Toolbar } from "@logicplanes/kaeso-ui";
 import type { ProjectMcpServerView } from "~/api/generated/types";
 import { projectServersQuery, projectToolsQuery } from "~/api/queries/tools";
 import { LoadFailed } from "~/features/org/load-failed";
@@ -55,6 +55,37 @@ export function ToolsTab({
   const facts = useMemo(() => (tools.data ?? []).filter((x) => x.state !== "removed").map(readTool), [tools.data]);
   const serverName = (id: string) => servers.data?.find((s) => s.id === id)?.name ?? id;
   const none = tools.isSuccess && facts.length === 0;
+  const choices = (
+    <>
+      <Select
+        size="sm"
+        {...(phone ? { fullWidth: true } : {})}
+        aria-label={t("project.tools.server", "Server")}
+        value={search.server ?? "any"}
+        onValueChange={(v) => setSearch({ server: v === "any" ? undefined : v })}
+        options={[
+          { value: "any", label: t("project.tools.everyServer", "Every server") },
+          ...(servers.data ?? []).map((s) => ({ value: s.id, label: s.name })),
+        ]}
+      />
+      <Select
+        size="sm"
+        {...(phone ? { fullWidth: true } : {})}
+        aria-label={t("project.tools.state", "State")}
+        value={search.state ?? "any"}
+        onValueChange={(v) => setSearch({ state: STATES.find((s) => s === v) })}
+        options={[{ value: "any", label: t("project.tools.anyState", "Any state") }, ...STATES.map((s) => ({ value: s, label: stateWord(s).label }))]}
+      />
+      <Select
+        size="sm"
+        {...(phone ? { fullWidth: true } : {})}
+        aria-label={t("project.tools.hint", "Effect")}
+        value={search.hint ?? "any"}
+        onValueChange={(v) => setSearch({ hint: HINTS.find((h) => h === v) })}
+        options={[{ value: "any", label: t("project.tools.anyHint", "Any effect") }, ...HINTS.map((h) => ({ value: h, label: hintLabel(h) }))]}
+      />
+    </>
+  );
   return (
     <>
       <AppFrame.Body
@@ -98,64 +129,10 @@ export function ToolsTab({
                       : []),
                   ]}
                 >
-                  <Select
-                    fullWidth
-                    aria-label={t("project.tools.server", "Server")}
-                    value={search.server ?? "any"}
-                    onValueChange={(v) => setSearch({ server: v === "any" ? undefined : v })}
-                    options={[
-                      { value: "any", label: t("project.tools.everyServer", "Every server") },
-                      ...(servers.data ?? []).map((s) => ({ value: s.id, label: s.name })),
-                    ]}
-                  />
-                  <Select
-                    fullWidth
-                    aria-label={t("project.tools.state", "State")}
-                    value={search.state ?? "any"}
-                    onValueChange={(v) => setSearch({ state: STATES.find((s) => s === v) })}
-                    options={[
-                      { value: "any", label: t("project.tools.anyState", "Any state") },
-                      ...STATES.map((s) => ({ value: s, label: stateWord(s).label })),
-                    ]}
-                  />
-                  <Select
-                    fullWidth
-                    aria-label={t("project.tools.hint", "Effect")}
-                    value={search.hint ?? "any"}
-                    onValueChange={(v) => setSearch({ hint: HINTS.find((h) => h === v) })}
-                    options={[{ value: "any", label: t("project.tools.anyHint", "Any effect") }, ...HINTS.map((h) => ({ value: h, label: hintLabel(h) }))]}
-                  />
+                  {choices}
                 </PhoneFilters>
               ) : (
-                <>
-                  <FilterChip
-                    property={t("project.tools.server", "Server")}
-                    operator={t("logs.filter.is", "is")}
-                    value={search.server ? serverName(search.server) : t("logs.filter.any", "any")}
-                    values={(servers.data ?? []).map((s) => ({ value: s.id, label: s.name }))}
-                    selected={search.server ? [search.server] : []}
-                    onSelectedChange={(v) => setSearch({ server: v[0] })}
-                    {...(search.server ? { onRemove: () => setSearch({ server: undefined }) } : {})}
-                  />
-                  <FilterChip
-                    property={t("project.tools.state", "State")}
-                    operator={t("logs.filter.is", "is")}
-                    value={search.state ? stateWord(search.state).label : t("logs.filter.any", "any")}
-                    values={STATES.map((s) => ({ value: s, label: stateWord(s).label }))}
-                    selected={search.state ? [search.state] : []}
-                    onSelectedChange={(v) => setSearch({ state: STATES.find((s) => s === v[0]) })}
-                    {...(search.state ? { onRemove: () => setSearch({ state: undefined }) } : {})}
-                  />
-                  <FilterChip
-                    property={t("project.tools.hint", "Effect")}
-                    operator={t("logs.filter.is", "is")}
-                    value={search.hint ? hintLabel(search.hint) : t("logs.filter.any", "any")}
-                    values={HINTS.map((h) => ({ value: h, label: hintLabel(h) }))}
-                    selected={search.hint ? [search.hint] : []}
-                    onSelectedChange={(v) => setSearch({ hint: HINTS.find((h) => h === v[0]) })}
-                    {...(search.hint ? { onRemove: () => setSearch({ hint: undefined }) } : {})}
-                  />
-                </>
+                choices
               )}
             </Toolbar>
           )

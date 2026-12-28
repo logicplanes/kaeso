@@ -4,7 +4,10 @@ import { StateSection } from "~/lib/states";
 export const meta = {
   title: "Thumbnail",
   description: "A square image someone sent, such as a photo in a request's conversation, cropped to fill a well.",
-  group: "Requests and routes",
+  moved: {
+    to: "media-view",
+    says: "Thumbnail is deprecated: the next minor release removes it. MediaView shows a picture whole, with its name and a download.",
+  },
   entry: "thumbnail",
   import: "Thumbnail",
   a11y: [

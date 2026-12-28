@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { MediaView, Text } from "@logicplanes/kaeso-ui";
-import { kindLabel, leftOutLabel, mediaDetail } from "./left-out";
+import { useEffect, useState, type ReactNode } from "react";
+import { MediaView } from "@logicplanes/kaeso-ui";
+import { kindLabel, leftOutDetail, mediaDetail, mediaKind, type LeftOut } from "./left-out";
 import { cleanName, fileName, shownAs, standard, toBlob, type Kept, type LoggedMedia } from "./logged-media";
 
 // Audio and video play from a blob: address and an image is drawn from a data: URL, the two the console image's
@@ -32,24 +32,21 @@ export function KeptMedia({ media, name, index = 0 }: { media: Kept; name?: stri
       label={cleanName(name) || kindLabel(shown.kind)}
       detail={mediaDetail({ mediaType: shown.kind === "file" ? media.mediaType : shown.type, bytes: media.bytes })}
       filename={fileName(shown, name, index)}
-      className="mx-12"
     />
   );
 }
 
+export function LeftOutMedia({ media, name }: { media: LeftOut; name?: string | undefined }) {
+  const kind = mediaKind(media.mediaType);
+  return <MediaView kind={kind} label={cleanName(name) || kindLabel(kind)} detail={leftOutDetail(media)} />;
+}
+
+/** Files that came one after the other: pictures side by side, everything else as wide as two of them. */
+export function Files({ children }: { children: ReactNode }) {
+  return <div className="grid max-w-480 grid-cols-2 gap-16">{children}</div>;
+}
+
 export function MediaList({ media }: { media: LoggedMedia[] }) {
   if (media.length === 0) return null;
-  return (
-    <div className="flex flex-col gap-12">
-      {media.map((m, i) =>
-        "kept" in m ? (
-          <KeptMedia key={i} media={m.kept} index={i} />
-        ) : (
-          <Text key={i} variant="small" tone="secondary" className="mx-12">
-            {leftOutLabel(m.leftOut)}
-          </Text>
-        ),
-      )}
-    </div>
-  );
+  return <Files>{media.map((m, i) => ("kept" in m ? <KeptMedia key={i} media={m.kept} index={i} /> : <LeftOutMedia key={i} media={m.leftOut} />))}</Files>;
 }

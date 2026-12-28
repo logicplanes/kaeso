@@ -7,7 +7,7 @@ export const KAESO_SEPARATOR_VARIANTS = {
     vertical: { classes: "w-1 self-stretch", description: "A 1px line down" },
   },
   tone: {
-    subtle: { classes: "bg-line-subtle", description: "Inside groups and tables (default)" },
+    subtle: { classes: "bg-line-subtle", description: "Between the parts of one thing (default)" },
     default: { classes: "bg-line", description: "Between regions that tone and space cannot separate" },
     /** @deprecated The next minor release removes it; `default` is the line between regions. */
     strong: { classes: "bg-line-strong", description: "Deprecated: goes with the next minor release. Darker than `default`" },
@@ -31,11 +31,12 @@ export const Separator = forwardRef<HTMLDivElement, SeparatorProps>(function Sep
   ref,
 ) {
   if (label && orientation === "horizontal") {
+    const line = cn("h-1 min-w-20 flex-1 forced-line", KAESO_SEPARATOR_VARIANTS.tone[tone].classes);
     return (
       <div ref={ref} className={cn("flex w-full items-center gap-12", className)} {...props}>
-        <span role="separator" aria-orientation="horizontal" className={cn("h-1 flex-1 forced-line", KAESO_SEPARATOR_VARIANTS.tone[tone].classes)} />
-        <span className="text-caption font-medium text-fg-secondary">{label}</span>
-        <span aria-hidden className={cn("h-1 flex-1 forced-line", KAESO_SEPARATOR_VARIANTS.tone[tone].classes)} />
+        <span role="separator" aria-orientation="horizontal" className={line} />
+        <span className="min-w-0 text-center text-small text-pretty wrap-anywhere text-fg-secondary">{label}</span>
+        <span aria-hidden className={line} />
       </div>
     );
   }
@@ -44,6 +45,8 @@ export const Separator = forwardRef<HTMLDivElement, SeparatorProps>(function Sep
       ref={ref}
       role="separator"
       aria-orientation={orientation}
+      // A mark on a quotation or a list item: it parts nothing, so nothing is read out.
+      aria-hidden={tone === "ink" || tone === "marker" || undefined}
       className={cn(
         "shrink-0 forced-line",
         KAESO_SEPARATOR_VARIANTS.orientation[orientation].classes,

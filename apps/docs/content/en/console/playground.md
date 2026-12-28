@@ -24,7 +24,7 @@ One prompt goes to every column, so a text model and an image model can answer i
 
 | Kind | You send | You get |
 | --- | --- | --- |
-| Images | A prompt, and an image to change when the model edits images | The images, each with **Download** |
+| Images | A prompt, and an image to change when the model edits images | The images, each with **Download**; press one to see it larger |
 | Speech | The text to speak | An audio player with **Download** |
 | Sound effects, music | A description | An audio player with **Download** |
 | Transcription | An audio file, attached or recorded with **Record audio**, and an optional note | The transcript |

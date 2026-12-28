@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import type { GroupDetail, GroupView } from "~/api/generated/types";
-import { ORG, OTHER_PROJECT, PROJECT, project, signedIn, withRights } from "~/test/fixtures";
+import { ADMIN_ORG_RIGHTS, ORG, OTHER_PROJECT, PROJECT, asAdmin, membership, project, signedIn, whoAmI, withRights } from "~/test/fixtures";
 import { OTHER_USER, member, notifications, paged } from "~/test/fixtures/org";
 import { apiError, noContent, on, requests, type ApiRequest } from "~/test/network";
 import { asPhone } from "~/test/phone";
@@ -182,7 +182,7 @@ describe("organization groups", () => {
     const { user, router } = await renderApp(`${PATH}&group=grp_sso`);
     const sheet = await screen.findByRole("dialog", { name: "data-team" });
     await user.click(await within(sheet).findByRole("combobox", { name: "Organization role" }));
-    await user.click(await screen.findByRole("option", { name: "Admin" }));
+    await user.click(await screen.findByRole("option", { name: /^Admin/ }));
     await user.keyboard("{Escape}");
     const question = await screen.findByRole("alertdialog", { name: "Close without saving?" });
     await user.click(within(question).getByRole("button", { name: "Go back" }));
@@ -351,10 +351,10 @@ describe("organization groups", () => {
     const { user } = await renderApp(`${PATH}&group=grp_scim`);
     const sheet = await screen.findByRole("dialog", { name: "Engineering" });
     await user.click(await within(sheet).findByRole("combobox", { name: "Organization role" }));
-    await user.click(await screen.findByRole("option", { name: "Developer" }));
+    await user.click(await screen.findByRole("option", { name: /^Developer/ }));
     await user.click(within(sheet).getByRole("button", { name: "Add a project" }));
     await user.click(within(sheet).getByRole("combobox", { name: "Role in project 1" }));
-    await user.click(await screen.findByRole("option", { name: "Viewer" }));
+    await user.click(await screen.findByRole("option", { name: /^Viewer/ }));
     await user.click(within(sheet).getByRole("button", { name: "Save" }));
     expect(await notifications().findByText("What Engineering gives is saved")).toBeInTheDocument();
     expect(requests("PUT", "orgs/:org/groups/:group/grants").map((r) => r.body)).toEqual([
@@ -364,6 +364,36 @@ describe("organization groups", () => {
     expect(within(sheet).getByRole("button", { name: "Save" })).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
     expect(within(sheet).getByRole("combobox", { name: "Role in project 1" })).toBeInTheDocument();
+  });
+
+  it("says why an admin can't let a group give a role with rights they don't hold, and keeps one it gives already", async () => {
+    asAdmin();
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/projects", paged([project()]));
+    on("GET", "orgs/:org/groups/:group", detail({ ...list[0], grants: { role: "billing", projects: [{ project: PROJECT, role: "admin" }] } }));
+    const { user } = await renderApp(`${PATH}&group=grp_scim`);
+    const sheet = await screen.findByRole("dialog", { name: "Engineering" });
+    const role = await within(sheet).findByRole("combobox", { name: "Organization role" });
+    await waitFor(() => expect(role).toHaveTextContent("Billing"));
+    await user.click(role);
+    const billing = await screen.findByRole("option", { name: /^Billing/ });
+    expect(billing).toHaveAttribute("aria-disabled", "true");
+    expect(billing).toHaveTextContent("You can't give it: you don't hold Manage billing");
+    expect(screen.getByRole("option", { name: /^Developer/ })).not.toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("offers the project roles whose rights somebody holds in every project, as the gateway checks them", async () => {
+    const admin = { id: "admin", kind: "builtin" as const, name: "Admin" };
+    signedIn({ session: whoAmI({ memberships: [membership({ rights: ADMIN_ORG_RIGHTS, project_rights: ["project.view"], role: admin, preset: "admin" })] }) });
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/projects", paged([project()]));
+    on("GET", "orgs/:org/groups/:group", detail({ ...list[0], grants: { role: null, projects: [{ project: PROJECT, role: "admin" }] } }));
+    const { user } = await renderApp(`${PATH}&group=grp_scim`);
+    const sheet = await screen.findByRole("dialog", { name: "Engineering" });
+    const role = await within(sheet).findByRole("combobox", { name: "Role in project 1" });
+    await user.click(role);
+    expect(await screen.findByRole("option", { name: /^Developer/ })).toHaveTextContent("You can't give it: you don't hold");
+    expect(role).toHaveTextContent("Admin");
   });
 
   it("limits a project's models for the group, keeping a model the catalogue no longer has by its id", async () => {

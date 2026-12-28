@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Checkbox, Dialog, Empty, List, Section, Text, icons } from "@logicplanes/kaeso-ui";
+import { Button, Checkbox, CheckboxGroup, Dialog, Empty, List, Section, Text, icons } from "@logicplanes/kaeso-ui";
 import { LoadFailed } from "~/features/org/load-failed";
 import { api, data } from "~/api/client";
 import type { GuardrailView, ProjectGuardrailView } from "~/api/generated/types";
@@ -132,7 +132,7 @@ function ChooseDialog({ org, project, current, onClose }: { org: string; project
           })}
         />
       ) : (
-        <div className="flex flex-col">
+        <CheckboxGroup aria-label={t("project.guardrails.title", "Guardrails")}>
           {ordered.map((g) => {
             const i = live.indexOf(g.id);
             return (
@@ -163,7 +163,7 @@ function ChooseDialog({ org, project, current, onClose }: { org: string; project
               </div>
             );
           })}
-        </div>
+        </CheckboxGroup>
       )}
     </Dialog>
   );

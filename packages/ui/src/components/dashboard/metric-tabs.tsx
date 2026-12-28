@@ -137,7 +137,7 @@ export const MetricTabs = forwardRef<
                     <span
                       aria-hidden
                       data-line=""
-                      className="absolute h-2 transition-control @figures:hidden"
+                      className="absolute h-2 transition-control prints-fill @figures:hidden"
                       style={{ ...UNDER, backgroundColor: selected ? "var(--k-ink)" : "transparent" }}
                     />
                     {/* Quiet under the pointer, in ink under a press. */}
@@ -156,7 +156,7 @@ export const MetricTabs = forwardRef<
           <span
             aria-hidden
             data-line=""
-            className={cn("absolute bottom-0 left-0 h-2 bg-ink @max-figures:hidden", ind.animate && "indicator-motion", !ind.ready && "opacity-0")}
+            className={cn("absolute bottom-0 left-0 h-2 bg-ink prints-fill @max-figures:hidden", ind.animate && "indicator-motion", !ind.ready && "opacity-0")}
             style={{ transform: `translateX(${ind.x + 12}px)`, width: ind.w - 24 }}
           />
         </div>

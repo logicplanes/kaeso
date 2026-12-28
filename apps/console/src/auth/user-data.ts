@@ -11,7 +11,7 @@ export const PLAYGROUND_CONVERSATION = ["playground", "conversation"] as const;
 
 // What stays when a session ends: how this device shows the console, and choices that are kept under the id of whoever made
 // them. Everything else is somebody's, also what is added later and not named here.
-const STAYS = /^kaeso:(kaeso:|sidebar:|(theme|locale|logs-columns|release-dismissed|pins|overview)$)/;
+const STAYS = /^kaeso:(kaeso:|sidebar:|(theme|locale|logs-(columns|density)|release-dismissed|pins|overview)$)/;
 const OWNER_KEY = "kaeso:owner";
 
 function clear(area: "localStorage" | "sessionStorage"): void {

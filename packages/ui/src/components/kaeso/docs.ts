@@ -150,18 +150,25 @@ export const docs = {
   },
   RolePicker: {
     description:
-      "Choosing a role: built-in roles first, then custom ones under their own caption, each with its one-sentence description. A role the person can't give stays in the list, disabled, with the reason under it, so nobody wonders where it went.",
+      "Choosing a role, each with the sentence that says what it may do: built-in roles first, then custom ones under their own caption. A role the person can't give stays in the list, off, with the reason under its sentence, so nobody wonders where it went.",
     props: {
-      appearance: "A list with each role's description, or a compact select.",
-      "aria-label": "The accessible name, for when there is no visible label.",
+      appearance: "Every role as a row of one card (`list`), or a field that opens them (`select`).",
+      "aria-label": "The accessible name, for when there is no visible label. In a `Field` it is named by the field's label.",
+      defaultValue: "The role chosen at first, when you don't control it.",
+      description: "Select only: a note under the field, after what the chosen role may do.",
       disabled: "Turns it off: it can't be used, and it looks dimmed.",
+      disabledReason:
+        "Why no role can be chosen, in a line under the roles or the field; a field without a label shows it as a tooltip. The keyboard still reaches it, so the reason is read with it.",
       fullWidth: "Select only: fill the container.",
-      label: "The select's visible label; a list is named by `aria-label` or the step around it.",
+      label: "The select's visible label. A list is only named by it: for a label in sight put it in a `Field`.",
       name: "The field name the value is sent under in a form.",
       onValueChange: "Called with the chosen role's id.",
-      roles: "The roles to choose from.",
+      readOnly: "Shows the role without letting people change it, in full colour.",
+      roles:
+        "The roles to choose from. `custom` puts one under the caption of custom roles, `apart` an answer that is no role, such as “Every role”, before them all; `hint` stands beside the name in a list.",
       size: "The height of the control.",
-      value: "The chosen role's id, when you control it.",
+      value: "The chosen role's id, when you control it; `null` while none is chosen.",
+      withDescription: "Select only: says under the field what the chosen role may do.",
     },
   },
   SecretReveal: {

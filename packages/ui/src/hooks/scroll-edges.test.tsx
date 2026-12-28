@@ -85,10 +85,11 @@ describe("where the fades lie", () => {
 });
 
 describe("a list under a field", () => {
-  it("shows ten rows and a half on a page, and six and a half in a dialog", () => {
-    expect([listStyle(200, false).maxHeight, listStyle(200, true).maxHeight]).toEqual([
+  it("shows ten rows and a half on a page, six and a half in a dialog, as many as on a page where they have sentences", () => {
+    expect([listStyle(200, false).maxHeight, listStyle(200, true).maxHeight, listStyle(200, true, true).maxHeight]).toEqual([
       "min(var(--available-height), 351px)",
       "min(var(--available-height), 223px)",
+      "min(var(--available-height), 351px)",
     ]);
   });
 });

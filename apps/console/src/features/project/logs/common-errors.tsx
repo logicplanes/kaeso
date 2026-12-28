@@ -89,7 +89,7 @@ export function CommonErrors({
         empty={t("logs.commonErrorsNone", "No failures to group.")}
         onOpen={(id) => onPick(groups[Number(id)] as ErrorGroupView)}
       />
-      <div className={more ? "flex justify-end" : fits ? "hidden" : "invisible flex justify-end"} {...(more ? {} : { "aria-hidden": true })}>
+      <div data-line-end className={more ? "flex justify-end" : fits ? "hidden" : "invisible flex justify-end"} {...(more ? {} : { "aria-hidden": true })}>
         <Button size="sm" variant="ghost" onClick={() => setAll(!open)} {...(more ? {} : { tabIndex: -1 })}>
           {open ? t("logs.commonErrorsFewer", "Show the most common") : t("logs.commonErrorsAll", "Show all {count}", { count: formatNumber(groups.length) })}
         </Button>

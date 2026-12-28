@@ -16,6 +16,7 @@ describe("forgetting a person's data", () => {
       "kaeso:locale": "de",
       "kaeso:sidebar:width": "264",
       "kaeso:logs-columns": "[]",
+      "kaeso:logs-density": "compact",
     };
     for (const [key, value] of Object.entries(local)) window.localStorage.setItem(key, value);
     window.sessionStorage.setItem("kaeso:invite", "inv_token");
@@ -32,6 +33,7 @@ describe("forgetting a person's data", () => {
       "kaeso:kaeso:sidebar:collapsed",
       "kaeso:locale",
       "kaeso:logs-columns",
+      "kaeso:logs-density",
       "kaeso:owner",
       "kaeso:sidebar:width",
       "kaeso:theme",

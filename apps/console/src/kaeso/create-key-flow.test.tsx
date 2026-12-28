@@ -627,8 +627,9 @@ describe("CreateKeyDialog", () => {
 
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "web");
     expect(within(dialog).queryByRole("combobox", { name: "For" })).not.toBeInTheDocument();
-    expect(within(dialog).getByRole("checkbox", { name: "Platform API" })).toHaveAttribute("aria-disabled", "true");
-    expect(within(dialog).getByText("You need Give keys platform access; ask Lin Wei for it.")).toBeInTheDocument();
+    const platform = within(dialog).getByRole("checkbox", { name: "Platform API" });
+    expect(platform).toHaveAttribute("aria-disabled", "true");
+    expect(platform).toHaveAccessibleDescription("Manages this project with its owner's rights. You need Give keys platform access; ask Lin Wei for it.");
   });
 
   it("goes back to the name and says under it why the key is refused", async () => {

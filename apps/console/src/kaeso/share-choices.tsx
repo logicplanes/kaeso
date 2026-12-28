@@ -150,7 +150,6 @@ export function ShareChoices({
         <div className="flex flex-col gap-16">
           <Field label={t("kaeso.share.names", "Names it shows")}>
             <CheckboxGroup
-              aria-label={t("kaeso.share.names", "Names it shows")}
               value={names.map((n) => n.value).filter((v) => !choices.hidden.includes(v))}
               onValueChange={(shown) => set({ hidden: names.map((n) => n.value).filter((v) => !shown.includes(v)) })}
             >

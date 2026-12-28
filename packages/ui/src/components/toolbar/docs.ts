@@ -8,8 +8,9 @@ export const docs = {
       action:
         "What adds to the list below, such as a primary `Button`, last in the bar with a tab stop of its own. The controls give way to it first; in a window narrower than 640px a `Button` with a `leadingIcon` keeps its icon alone where that saves a line, its name as its tooltip.",
       "aria-label": 'What the controls are for, such as "Filter requests", for screen readers. Defaults to "Filters" in the provider\'s language.',
-      children: "What narrows the list, the search first: `Toolbar.Search`, then `Select` or `FilterChip`.",
+      children: "What narrows the list, the search first: `Toolbar.Search`, then `Select`s, or a button that adds a filter.",
       end: "How the list is sorted and shown: a sort `Select`, `DisplayOptions`. It stays together at the end of the first line.",
+      filters: "The filters that are set, as `FilterChip`s, on a line of their own under the controls, so these stay where they are however many there are.",
       size: "The room around the bar. By default `inset` in a settings column, and on a phone in every page with a gutter of its own; `md` elsewhere.",
       tabs: 'The list\'s own views at the start of the bar (`Tabs variant="pill"`); the filters then stand at its end, and under the tabs on a narrow screen.',
     },

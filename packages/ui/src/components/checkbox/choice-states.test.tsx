@@ -70,8 +70,8 @@ describe("Checkbox", () => {
         <Checkbox value="text" label="Text" description="Plain prompts." />
       </CheckboxGroup>,
     );
-    expect(screen.getByText("Text")).toHaveClass("text-fg-disabled");
-    expect(screen.getByText("Plain prompts.")).toHaveClass("text-fg-disabled");
+    expect(screen.getByText("Text")).toHaveClass("text-fg-tertiary");
+    expect(screen.getByText("Plain prompts.")).toHaveClass("text-fg-tertiary");
   });
   it("takes invalid and the error from a Field, so the message is read with it", () => {
     render(

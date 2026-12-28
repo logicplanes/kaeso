@@ -24,7 +24,7 @@ Ein Prompt geht an jede Spalte, sodass ein Textmodell und ein Bildmodell ihn neb
 
 | Art | Sie senden | Sie bekommen |
 | --- | --- | --- |
-| Bilder | Einen Prompt und ein Bild zum Ändern, wenn das Modell Bilder bearbeitet | Die Bilder, jedes mit **Herunterladen** |
+| Bilder | Einen Prompt und ein Bild zum Ändern, wenn das Modell Bilder bearbeitet | Die Bilder, jedes mit **Herunterladen**; ein Klick zeigt eines größer |
 | Sprache | Den Text, der gesprochen werden soll | Einen Audioplayer mit **Herunterladen** |
 | Soundeffekte, Musik | Eine Beschreibung | Einen Audioplayer mit **Herunterladen** |
 | Transkription | Eine Audiodatei, angehängt oder mit **Audio aufnehmen** aufgenommen, und eine optionale Notiz | Das Transkript |

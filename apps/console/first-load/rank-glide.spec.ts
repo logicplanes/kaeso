@@ -35,38 +35,83 @@ async function open(browser: Browser, answers: Answers, reducedMotion: "reduce" 
   return tab;
 }
 
-const LIST = `[...document.querySelectorAll('ol[aria-label="Projects"]')].at(-1)`;
-const order = (tab: Page) => tab.evaluate<string[]>(`[...(${LIST}?.querySelectorAll(":scope > li[data-id]") ?? [])].map((row) => row.dataset.id.slice(5))`);
-const press = (name: string) => `[...document.querySelectorAll('[role="tab"]')].find((tab) => tab.textContent.startsWith(${JSON.stringify(name)})).click()`;
+interface Motion {
+  currentTime: number;
+  effect: { getComputedTiming(): { duration: number } };
+  pause(): void;
+  finish(): void;
+}
+interface Row {
+  dataset: { id: string };
+  getBoundingClientRect(): { top: number };
+  getAnimations(): Motion[];
+}
+interface List {
+  children: Iterable<Row>;
+  getBoundingClientRect(): { top: number };
+}
+interface Tab {
+  textContent: string;
+  click(): void;
+}
+interface InPage {
+  document: { querySelectorAll(selector: string): Iterable<unknown> };
+  requestAnimationFrame(then: () => void): number;
+}
+
+const PROJECTS = 'ol[aria-label="Projects"]';
+const list = (tab: Page) => tab.locator(PROJECTS).last();
+const order = (tab: Page) =>
+  list(tab)
+    .locator(":scope > li[data-id]")
+    .evaluateAll((rows) => rows.map((row) => (row as unknown as Row).dataset.id.slice(5)));
 
 /** Where each row is seen, from the top of the list. */
 const places = (tab: Page) =>
-  tab.evaluate<Places>(
-    `Object.fromEntries([...${LIST}.children].map((row) => [row.dataset.id.slice(5), row.getBoundingClientRect().top - row.parentElement.getBoundingClientRect().top]))`,
-  );
+  list(tab).evaluate((el): Places => {
+    const ol = el as unknown as List;
+    const { top } = ol.getBoundingClientRect();
+    return Object.fromEntries([...ol.children].map((row) => [row.dataset.id.slice(5), row.getBoundingClientRect().top - top]));
+  });
 
-/** Presses a figure and stops every row's motion where it begins. */
+/** Presses a figure and stops every row's motion where it begins, in one go: a search for the figure first would press later. */
 const pressed = (tab: Page, name: string) =>
-  tab.evaluate(`new Promise((done) => {
-    const rows = () => [...${LIST}.children];
-    const order = () => rows().map((row) => row.dataset.id).join();
-    const was = order();
-    ${press(name)};
-    const next = () => {
-      if (order() === was) return requestAnimationFrame(next);
-      for (const motion of rows().flatMap((row) => row.getAnimations())) motion.pause(), (motion.currentTime = 0);
-      done();
-    };
-    next();
-  })`);
+  tab.evaluate(
+    ({ name, projects }) =>
+      new Promise<void>((done) => {
+        const { document, requestAnimationFrame } = globalThis as unknown as InPage;
+        const rows = () => [...(([...document.querySelectorAll(projects)] as List[]).at(-1)?.children ?? [])];
+        const order = () =>
+          rows()
+            .map((row) => row.dataset.id)
+            .join();
+        const was = order();
+        const figure = ([...document.querySelectorAll('[role="tab"]')] as Tab[]).find((tab) => tab.textContent.startsWith(name));
+        if (!figure) throw new Error(`The page has no figure ${name}.`);
+        figure.click();
+        const next = () => {
+          if (order() === was) return void requestAnimationFrame(next);
+          for (const motion of rows().flatMap((row) => row.getAnimations())) {
+            motion.pause();
+            motion.currentTime = 0;
+          }
+          done();
+        };
+        next();
+      }),
+    { name, projects: PROJECTS },
+  );
 
 /** Puts every row's motion at the same share of its time; 1 lets it end. */
 const reach = (tab: Page, share: number) =>
-  tab.evaluate(`(async () => {
-    const motions = [...${LIST}.children].flatMap((row) => row.getAnimations());
-    for (const motion of motions) ${share} === 1 ? motion.finish() : (motion.currentTime = ${share} * motion.effect.getComputedTiming().duration);
-    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
-  })()`);
+  list(tab).evaluate(async (el, share) => {
+    const { requestAnimationFrame } = globalThis as unknown as InPage;
+    for (const motion of [...(el as unknown as List).children].flatMap((row) => row.getAnimations())) {
+      if (share === 1) motion.finish();
+      else motion.currentTime = share * motion.effect.getComputedTiming().duration;
+    }
+    for (let i = 0; i < 3; i++) await new Promise<void>((drawn) => requestAnimationFrame(drawn));
+  }, share);
 
 function near(seen: Places, expected: Places, when: string) {
   for (const id of NAMES)

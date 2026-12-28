@@ -74,6 +74,19 @@ const LOW = 160;
 /** The room of the axis' numbers at the left: a tooltip covers them whole or not at all. */
 const AXIS = 44;
 
+/** What stays free between a chart and the tooltip that covers nothing of it. */
+const CLEAR = 8;
+
+/** What stays free between a tooltip wider than its chart and the window's edge. */
+const EDGE = 8;
+
+/** The upper edge of what is in sight around it: that of the nearest thing that cuts what reaches out of it, such as a list that scrolls. */
+function topInSight(el: Element): number {
+  for (let e = el.parentElement; e && e !== document.body; e = e.parentElement)
+    if (/auto|scroll|hidden|clip/.test(getComputedStyle(e).overflowY)) return Math.max(0, e.getBoundingClientRect().top);
+  return 0;
+}
+
 export interface ChartTooltipProps {
   x: number;
   xLeft?: number | undefined;
@@ -85,8 +98,9 @@ export interface ChartTooltipProps {
   heading?: ReactNode | undefined;
   rows: TooltipRow[];
   visible: boolean;
-  shape?: "square" | "line" | undefined;
-  /** In a chart too narrow for a side of every point, or too low, it stands over the plot instead of on the points; `clear` always does, and covers nothing of it. */
+  /** `none` where the chart has one series, so its colour tells nothing apart. */
+  shape?: "square" | "line" | "none" | undefined;
+  /** In a chart too narrow for a side of every point, or too low, it stands over the plot instead of on the points; `clear` always does and covers nothing of it, or stands under it where a list or the window ends above. */
   over?: boolean | "clear" | undefined;
 }
 
@@ -96,27 +110,44 @@ export const ChartTooltip = forwardRef<HTMLDivElement, ChartTooltipProps>(functi
 ) {
   const el = useRef<HTMLDivElement | null>(null);
   const root = useMemo(() => mergeRefs(el, ref), [ref]);
-  const [own, setOwn] = useState({ w: 0, h: 0, room: Infinity });
+  const [own, setOwn] = useState({ w: 0, h: 0, room: Infinity, from: 0, under: false });
   useLayoutEffect(() => {
     const node = el.current;
-    const next = { w: node?.offsetWidth ?? 0, h: node?.offsetHeight ?? 0, room: (node?.offsetParent as HTMLElement | null)?.clientHeight ?? Infinity };
-    if (next.w !== own.w || next.h !== own.h || next.room !== own.room) setOwn(next);
-  }, [own, heading, rows, visible]);
+    const chart = node?.offsetParent;
+    const h = node?.offsetHeight ?? 0;
+    const next = {
+      w: node?.offsetWidth ?? 0,
+      h,
+      room: chart?.clientHeight ?? Infinity,
+      from: Math.round(chart?.getBoundingClientRect().left ?? 0),
+      under: !!chart && over === "clear" && chart.getBoundingClientRect().top - CLEAR - h < topInSight(chart),
+    };
+    if (next.w !== own.w || next.h !== own.h || next.room !== own.room || next.from !== own.from || next.under !== own.under) setOwn(next);
+  }, [own, heading, rows, visible, over]);
   // Ahead of the point first, over what the chart fades, and behind it only where the edge leaves no room.
   const flip = own.w ? x + 16 + own.w > width : x > width / 2;
   const wanted = flip ? xLeft - 16 - own.w : x + 16;
   const clear = over === "clear";
   const above = !!over && own.w > 0 && (clear || own.room <= LOW || width < 2 * (own.w + 16));
   const beside = own.w ? Math.round(Math.max(0, Math.min(flip && wanted < AXIS ? 0 : wanted, width - own.w))) : undefined;
-  const left = above ? Math.round(Math.max(0, Math.min((x + xLeft - own.w) / 2, width - own.w))) : beside;
-  const top = clear ? -8 - own.h : above ? Math.max(-OVER.above, OVER.into - own.h) : Math.round(Math.max(0, Math.min(y - 24, own.room - own.h)));
+  // One wider than its chart ends where the chart does and stays there, off the words before it.
+  const centred = own.w > width ? Math.max(EDGE - own.from, width - own.w) : Math.max(0, Math.min((x + xLeft - own.w) / 2, width - own.w));
+  const left = above ? Math.round(centred) : beside;
+  const top = clear
+    ? own.under
+      ? own.room + CLEAR
+      : -CLEAR - own.h
+    : above
+      ? Math.max(-OVER.above, OVER.into - own.h)
+      : Math.round(Math.max(0, Math.min(y - 24, own.room - own.h)));
   return (
     <div
       ref={root}
       role="presentation"
       aria-hidden
       className={cn(
-        "pointer-events-none absolute z-10 w-max min-w-160 max-w-360 rounded-tooltip layer-tone bg-raised p-10 text-small shadow-raised opacity-motion @chart-legend:min-w-200",
+        "pointer-events-none absolute z-10 w-max max-w-360 rounded-tooltip layer-tone bg-raised p-10 text-small shadow-raised opacity-motion",
+        shape !== "none" && "min-w-160 @chart-legend:min-w-200",
         visible && own.w ? "opacity-100" : "opacity-0",
       )}
       style={{
@@ -133,7 +164,7 @@ export const ChartTooltip = forwardRef<HTMLDivElement, ChartTooltipProps>(functi
       <div className="flex flex-col gap-4">
         {rows.map((r) => (
           <div key={r.id} className="flex items-center gap-8">
-            <Swatch color={r.color} shape={shape} dotted={r.dotted} />
+            {shape !== "none" && <Swatch color={r.color} shape={shape} dotted={r.dotted} />}
             <span className="min-w-0 flex-1 truncate pr-12 text-fg-secondary">{r.label}</span>
             <span className="font-medium text-fg tabular">{r.value}</span>
             {r.share !== undefined && <span className="w-40 text-right text-fg-secondary tabular">{r.share}</span>}

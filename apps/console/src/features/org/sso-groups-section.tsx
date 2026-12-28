@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Field, Input, Section, Segmented, Select, SettingsGroup, SettingsRow, Text, icons } from "@logicplanes/kaeso-ui";
+import { Button, Field, Input, RolePicker, Section, Segmented, Select, SettingsGroup, SettingsRow, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import type { GroupRule, GroupRuleProject, SsoGroups as SsoGroupsView } from "~/api/generated/types";
 import { orgProjectsQuery } from "~/api/queries/projects";
+import { useOrgGiver } from "~/auth/givers";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
-import { rolesOfScope, useRoles } from "~/kaeso/roles";
+import { useCatalogue } from "~/kaeso/catalogue";
+import { roleOptions, rolesOfScope, useRoles } from "~/kaeso/roles";
 import { CodeText } from "~/kaeso/code-text";
 import { refusal } from "~/kaeso/setting-controls";
 import { useUnsaved } from "~/kaeso/unsaved";
@@ -58,6 +60,10 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
   const change = (part: Partial<GroupsDraft>) => setDraft({ claim, scopes, mode, rules, ...part });
   const setRules = (next: Rule[]) => change({ rules: next });
   const roles = useRoles(org);
+  const cat = useCatalogue(org);
+  const giver = useOrgGiver(org);
+  // A role in a project comes from here only with rights its giver holds in every project, whichever it is.
+  const inProjects = { held: giver.everyProject ?? new Set<string>(), isOwner: giver.isOwner };
   const orgRoles = rolesOfScope(roles, "org").filter((r) => r.id !== "owner");
   const projectRoles = rolesOfScope(roles, "project");
   const projects = useQuery(orgProjectsQuery(org)).data ?? [];
@@ -178,16 +184,14 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
                       onChange={(e) => edit(i, { ...rule, group: e.target.value })}
                     />
                   </div>
-                  <Select
+                  <RolePicker
+                    appearance="select"
                     aria-label={t("org.ssoGroups.role", "Role of rule {n}", { n: i + 1 })}
                     size="sm"
                     disabled={!canManage}
                     value={rule.role ?? NO_ROLE}
                     onValueChange={(v) => edit(i, { ...rule, role: v === NO_ROLE ? null : v })}
-                    options={[
-                      { value: NO_ROLE, label: t("org.ssoGroups.noRole", "No organization role") },
-                      ...orgRoles.map((r) => ({ value: r.id, label: r.name })),
-                    ]}
+                    roles={[{ value: NO_ROLE, label: t("org.ssoGroups.noRole", "No organization role"), apart: true }, ...roleOptions(cat, orgRoles, giver)]}
                   />
                   {canManage && (
                     <Button
@@ -219,14 +223,15 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
                       />
                     </div>
                     <div className="min-w-0 flex-1 sm:flex-none">
-                      <Select
+                      <RolePicker
+                        appearance="select"
                         aria-label={t("org.ssoGroups.projectRole", "Role in project {k} of rule {n}", { k: k + 1, n: i + 1 })}
                         size="sm"
                         fullWidth
                         disabled={!canManage}
                         value={p.role}
                         onValueChange={(v) => editProject(i, rule, k, { role: v })}
-                        options={projectRoles.map((r) => ({ value: r.id, label: r.name }))}
+                        roles={roleOptions(cat, projectRoles, inProjects)}
                       />
                     </div>
                     {canManage && (

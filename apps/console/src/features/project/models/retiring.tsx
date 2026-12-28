@@ -12,7 +12,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useProjectRights } from "~/auth/rights";
 import { useRequestLogs } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
-import { fullDayLabel } from "~/format/period";
+import { dayLabel, daysBetween, fullDayLabel, utcDay } from "~/format/period";
 import { t } from "~/i18n";
 import { usePhone } from "~/shell/use-phone";
 import { common } from "~/i18n/common";
@@ -241,6 +241,8 @@ function RetiringBody({
   const l = m.lifecycle;
   const r = m.replacement;
   const usage = m.usage;
+  // A day without a call has no entry of its own, and the calls stopping is what one looks for here.
+  const days = usage?.daily[0] ? daysBetween(usage.daily[0].day, utcDay(new Date())) : [];
   const movable = !!r && (r.listed || !!r.catalogue_model_id) && m.aliases.length > 0;
   const moveBlocked = movable
     ? undefined
@@ -315,8 +317,17 @@ function RetiringBody({
       {usage && (
         <Section title={t("models.retiring.callers", "Who still calls it, last 30 days")} spacing="none">
           <div className="flex flex-col gap-12">
-            {usage.daily.length > 1 && (
-              <Sparkline values={usage.daily.map((d) => d.requests)} fluid aria-label={t("models.retiring.chart", "Requests per day since the announcement")} />
+            {days.length > 1 && (
+              <Sparkline
+                values={days.map((day) => usage.daily.find((d) => d.day === day)?.requests ?? 0)}
+                labels={days.map(dayLabel)}
+                formatValue={formatNumber}
+                fluid
+                height={48}
+                fromZero
+                partial={{ ongoing: true }}
+                aria-label={t("models.retiring.chart", "Requests per day since the announcement")}
+              />
             )}
             {usage.requests === 0 ? (
               <Empty size="compact" title={t("models.retiring.noCalls", "No requests in the last 30 days.")} />

@@ -53,7 +53,6 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
   const available = projects.data ?? [];
   // Until the names are here, an id would stand in the field.
   const onTheirWay = (value: string) => [{ value, label: t("org.invite.loading", "Loading…") }];
-  const chosen = orgRoles?.find((r) => r.id === role);
 
   const send = useApiMutation({
     mutationFn: async (batch: Batch) => {
@@ -155,30 +154,23 @@ export function InviteDialog({ org, onClose, from }: { org: string; onClose: () 
               {rolesLoad.isLoadingError ? (
                 <LoadFailed size="compact" query={rolesLoad} title={rolesFailed} />
               ) : (
-                <div className="flex flex-col gap-6">
-                  <RolePicker
-                    appearance="select"
-                    label={t("org.invite.orgRole", "Role in the organization")}
-                    fullWidth
-                    roles={allRoles ? roleOptions(cat, orgRoles, giver) : onTheirWay(role)}
-                    value={role}
-                    onValueChange={setRole}
-                  />
-                  {allRoles ? (
-                    chosen?.description && (
-                      <Text variant="small" tone="secondary">
-                        {chosen.description}
-                      </Text>
-                    )
-                  ) : (
-                    // The lines of what Member says of itself, so nothing under it moves when the roles arrive.
-                    <Text variant="small">
+                <RolePicker
+                  appearance="select"
+                  label={t("org.invite.orgRole", "Role in the organization")}
+                  fullWidth
+                  withDescription
+                  // The lines of what Member says of itself, so nothing under it moves when the roles arrive.
+                  description={
+                    allRoles ? undefined : (
                       <Skeleton
                         text={t("rights.role.org.member.description", "Sees the organization and its members; works in the projects they are added to.")}
                       />
-                    </Text>
-                  )}
-                </div>
+                    )
+                  }
+                  roles={allRoles ? roleOptions(cat, orgRoles, giver) : onTheirWay(role)}
+                  value={role}
+                  onValueChange={setRole}
+                />
               )}
               <Field label={t("org.invite.projects", "Projects")} optional>
                 {projects.isLoadingError ? (

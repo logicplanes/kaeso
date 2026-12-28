@@ -461,27 +461,33 @@ function TwoFactorDialog({
       blockedReason={code.length < 6 ? t("account.enterAppCode", "Enter the 6-digit code from the app") : null}
     >
       <div className="flex flex-col gap-16">
-        {s ? (
-          <div className="flex flex-col items-start gap-20 sm:flex-row">
-            <QRCode value={s.otpauth_uri} label={t("account.qrCode", "QR code to add Kaeso to an authenticator app")} />
-            <div className="flex min-w-0 flex-col gap-12">
-              <Text variant="small" tone="secondary">
-                {t("account.scanHint", "Scan the code with the app, or enter the setup key.")}
-              </Text>
-              <Field label={t("account.setupKey", "Setup key")}>
+        <div className="flex flex-col items-start gap-20 sm:flex-row">
+          <QRCode value={s?.otpauth_uri} label={t("account.qrCode", "QR code to add Kaeso to an authenticator app")} />
+          <div className="flex min-w-0 flex-col gap-12">
+            <Text variant="small" tone="secondary">
+              {t("account.scanHint", "Scan the code with the app, or enter the setup key.")}
+            </Text>
+            <Field label={t("account.setupKey", "Setup key")}>
+              {s ? (
                 <div className="flex items-center gap-8">
-                  <Text mono>{groupsOfFour(s.secret)}</Text>
+                  <Text mono className="max-w-160 text-balance">
+                    {groupsOfFour(s.secret)}
+                  </Text>
                   <CopyButton value={s.secret} label={t("account.copySetupKey", "Copy setup key")} size="xs" />
                 </div>
-              </Field>
-              <Text variant="small" tone="secondary">
+              ) : (
+                <Skeleton announce lines={2} className="my-2 w-160" />
+              )}
+            </Field>
+            <Text variant="small" tone="secondary">
+              {s ? (
                 <Link href={s.otpauth_uri}>{t("account.openInApp", "Open in an authenticator app on this device")}</Link>
-              </Text>
-            </div>
+              ) : (
+                <Skeleton shape="word" className="w-240" />
+              )}
+            </Text>
           </div>
-        ) : (
-          <Skeleton announce lines={6} />
-        )}
+        </div>
         <Field label={t("account.appCode", "Code from the app")}>
           <OTPInput aria-label={t("account.appCode", "Code from the app")} value={code} onValueChange={setCode} onComplete={turnOn} />
         </Field>

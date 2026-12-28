@@ -149,8 +149,8 @@ describe("request feedback", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "Feedback" }));
-    expect((await screen.findAllByRole("menuitemradio")).map((o) => o.textContent)).toEqual(["accuracy", "helpful"]);
-    await user.click(screen.getByRole("menuitemradio", { name: "accuracy" }));
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["accuracy", "helpful"]);
+    await user.click(screen.getByRole("option", { name: "accuracy" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ feedback: "accuracy" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "Score at least" }));

@@ -169,7 +169,15 @@ export function Overview() {
           <Readout value="$13.39" detail="On pace for $60.45" />
           <CellInset grow>
             <div className="mt-auto pt-12">
-              <Sparkline fluid height={96} color="var(--k-viz-3)" aria-label="Spend so far in November, day by day" values={SPENT} />
+              <Sparkline
+                fluid
+                height={96}
+                fromZero
+                partial={{ ongoing: true }}
+                color="var(--k-viz-3)"
+                aria-label="Spend so far in November, day by day"
+                values={SPENT}
+              />
             </div>
           </CellInset>
         </DashboardCell>
@@ -212,7 +220,15 @@ export function OneFigure() {
             <Readout value="$13.39" detail="On pace for $60.45" />
             <div className="w-2/5 min-w-0">
               <CellInset>
-                <Sparkline fluid height={48} color="var(--k-viz-3)" aria-label="Spend so far in November, day by day" values={SPENT} />
+                <Sparkline
+                  fluid
+                  height={48}
+                  fromZero
+                  partial={{ ongoing: true }}
+                  color="var(--k-viz-3)"
+                  aria-label="Spend so far in November, day by day"
+                  values={SPENT}
+                />
               </CellInset>
             </div>
           </div>

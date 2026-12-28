@@ -4,6 +4,25 @@ import { expect, test, signInToProject, submitSteps } from "./support";
 
 test.describe.configure({ mode: "serial" });
 
+interface Image {
+  src: string;
+  width: number;
+  height: number;
+  decode(): Promise<void>;
+}
+interface Canvas {
+  width: number;
+  height: number;
+  getContext(kind: "2d"): {
+    drawImage(image: Image, x: number, y: number): void;
+    getImageData(x: number, y: number, width: number, height: number): { data: Uint8ClampedArray };
+  };
+}
+interface Drawing {
+  document: { createElement(name: "img"): Image; createElement(name: "canvas"): Canvas };
+  innerWidth: number;
+}
+
 const row = (page: Page, name: string) =>
   page
     .getByRole("grid", { name: "Keys", exact: true })
@@ -182,19 +201,23 @@ test("a key's sheet lies flush in the page's card, its actions keep the edges of
   /** How light a point of the page beside the sheet and one of the sheet are, 0 to 255. */
   const light = async () => {
     const shot = (await page.screenshot()).toString("base64");
-    return page.evaluate<number[]>(`(async () => {
-      const image = new Image();
-      image.src = "data:image/png;base64,${shot}";
-      await image.decode();
-      const canvas = document.createElement("canvas");
-      canvas.width = image.width;
-      canvas.height = image.height;
-      const drawing = canvas.getContext("2d");
-      drawing.drawImage(image, 0, 0);
-      const scale = image.width / innerWidth;
-      // Above the question, which stands in the middle of the window.
-      return [4, ${lies.left + 6}].map((x) => drawing.getImageData(x * scale, 250 * scale, 1, 1).data[1]);
-    })()`);
+    return page.evaluate(
+      async ({ shot, points }) => {
+        const { document, innerWidth } = globalThis as unknown as Drawing;
+        const image = document.createElement("img");
+        image.src = `data:image/png;base64,${shot}`;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const drawing = canvas.getContext("2d");
+        drawing.drawImage(image, 0, 0);
+        const scale = image.width / innerWidth;
+        // Above the question, which stands in the middle of the window.
+        return points.map((x) => drawing.getImageData(x * scale, 250 * scale, 1, 1).data[1] ?? Number.NaN);
+      },
+      { shot, points: [4, lies.left + 6] },
+    );
   };
   const before = await light();
   await sheet.getByRole("button", { name: "Key actions" }).click();

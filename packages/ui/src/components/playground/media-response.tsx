@@ -5,13 +5,14 @@ import { useUiText } from "../../i18n/context.js";
 import { useFormatters } from "../../i18n/formatters.js";
 import { Button } from "../button/button.js";
 import { Progress } from "../meter/meter.js";
+import { MediaView } from "../thumbnail/media-view.js";
 import { ReplyFailure, ReplyFoot, keepingFocus, useEndAnnouncement } from "./reply-parts.js";
 
 export const KAESO_MEDIA_RESPONSE_VARIANTS = {
   kind: {
-    image: { classes: "", description: "Images in a grid of squares, two across, each with Download (default)" },
-    audio: { classes: "", description: "One audio player a row tall, with Download" },
-    video: { classes: "", description: "A 16:9 video player; while the job runs, its progress and Cancel" },
+    image: { classes: "", description: "Images on square plates, two across, each with its name and Download (default)" },
+    audio: { classes: "", description: "An audio player a row tall, with its name and Download" },
+    video: { classes: "", description: "A 16:9 video player with its name and Download; while the job runs, its progress and Cancel" },
   },
 } as const;
 export const KAESO_MEDIA_RESPONSE_DEFAULT_VARIANTS = { kind: "image" } as const;
@@ -45,36 +46,8 @@ export interface MediaResponseProps {
   className?: string | undefined;
 }
 
-const FRAME = "relative min-w-0 overflow-hidden rounded-well bg-fill-1 image-outline";
+const PLACE = "rounded-group bg-fill-1";
 const WAITING = "animate-pulse-quiet reduced:animate-none";
-const VIDEO_FRAME = { aspectRatio: "16 / 9" } as const;
-
-function Download({ item, label }: { item: MediaItem; label: string }) {
-  return <Button size="sm" variant="secondary" icon={icons.download} aria-label={label} href={item.src} download={item.name} />;
-}
-
-function Images({ items, expected, waiting, t }: { items: readonly MediaItem[]; expected: number; waiting: boolean; t: ReturnType<typeof useUiText> }) {
-  const count = waiting ? Math.max(1, expected) : items.length;
-  return (
-    <ul className={cn("grid gap-8", count > 1 ? "grid-cols-2" : "max-w-480 grid-cols-1")}>
-      {Array.from({ length: count }, (_, i) => {
-        const item = waiting ? undefined : items[i];
-        return (
-          <li key={item?.src ?? i} className={cn(FRAME, "aspect-square", !item && WAITING)}>
-            {item && (
-              <>
-                <img src={item.src} alt={item.alt ?? item.label ?? item.name} decoding="async" className="size-full object-contain" />
-                <span className="absolute right-8 bottom-8">
-                  <Download item={item} label={t("mediaResponse.download", "Download {name}", { name: item.label ?? item.name })} />
-                </span>
-              </>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 function useElapsed(running: boolean) {
   const [seconds, setSeconds] = useState(0);
@@ -110,10 +83,9 @@ export const MediaResponse = forwardRef<HTMLElement, MediaResponseProps>(functio
           ? t("mediaResponse.queued", "Waiting for the provider to start the video")
           : t("mediaResponse.makingVideo", "Making the video, {percent}% done", { percent: formatNumber(Math.round(percent)) });
   const retryLabel = t("responseView.retry", "Retry");
-  const saveVideo = status === "done" && kind === "video" ? items[0] : undefined;
+  const count = waiting ? Math.max(1, kind === "image" ? expected : 1) : items.length;
   const again = status === "done" && onRetry;
   const more = status === "error" ? undefined : actions;
-  const item = items[0];
   return (
     <article
       ref={ref}
@@ -123,38 +95,39 @@ export const MediaResponse = forwardRef<HTMLElement, MediaResponseProps>(functio
       tabIndex={-1}
       className={cn("flex min-w-0 flex-col gap-8 outline-none", className)}
     >
-      {kind === "image" && (waiting || items.length > 0) && <Images items={items} expected={expected} waiting={waiting} t={t} />}
-      {kind === "audio" &&
-        (waiting ? (
-          <div aria-hidden className={cn("h-56 rounded-pill bg-fill-1", WAITING)} />
-        ) : item ? (
-          <div className="flex h-56 min-w-0 items-center gap-8">
-            <audio controls preload="metadata" src={item.src} aria-label={item.label ?? item.name} className="h-40 min-w-0 flex-1" />
-            <Download item={item} label={t("mediaResponse.download", "Download {name}", { name: item.label ?? item.name })} />
-          </div>
-        ) : null)}
-      {kind === "video" &&
-        (waiting || item ? (
-          <div className={cn(FRAME, waiting && "flex flex-col items-center justify-center gap-12 px-24")} style={VIDEO_FRAME}>
-            {waiting ? (
-              <>
-                <Progress aria-label={making} value={percent === null ? undefined : percent / 100} className="max-w-240" />
-                {onCancel && (
-                  <Button size="sm" variant="secondary" onClick={keepingFocus(onCancel)}>
-                    {t("mediaResponse.cancel", "Cancel")}
-                  </Button>
+      {(waiting || items.length > 0) && (
+        <ul className={cn("grid gap-16", count > 1 ? "grid-cols-2" : "grid-cols-1", kind === "image" && count === 1 && "max-w-480")}>
+          {Array.from({ length: count }, (_, i) => {
+            const item = waiting ? undefined : items[i];
+            if (item)
+              return (
+                <li key={item.src} className="min-w-0">
+                  <MediaView size="lg" kind={kind} src={item.src} label={item.label ?? item.name} alt={item.alt} filename={item.name} />
+                </li>
+              );
+            return (
+              <li key={i} className="flex min-w-0 flex-col gap-8">
+                {kind === "video" ? (
+                  <div className={cn(PLACE, "flex aspect-16/9 flex-col items-center justify-center gap-12 px-24")}>
+                    <Progress aria-label={making} value={percent === null ? undefined : percent / 100} className="max-w-240" />
+                    {onCancel && (
+                      <Button size="sm" variant="secondary" onClick={keepingFocus(onCancel)}>
+                        {t("mediaResponse.cancel", "Cancel")}
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <div aria-hidden className={cn(kind === "image" ? cn(PLACE, "aspect-square") : "h-40 rounded-pill bg-fill-1", WAITING)} />
                 )}
-              </>
-            ) : (
-              item && <video controls playsInline preload="metadata" src={item.src} aria-label={item.label ?? item.name} className="size-full object-contain" />
-            )}
-          </div>
-        ) : null)}
-      {waiting && (
-        <p id={said} className="flex min-h-22 items-center gap-8 px-12 text-small text-fg-secondary tabular">
-          <span className="min-w-0 truncate">{making}</span>
-          {kind === "video" && elapsed > 0 && <span>{t("format.seconds", "{s} s", { s: formatNumber(elapsed) })}</span>}
-        </p>
+                {/* On the line where the file's name will stand, so nothing moves as it comes. */}
+                <p {...(i === 0 ? { id: said } : {})} className="flex min-h-24 items-center gap-8 px-12 text-small text-fg-secondary tabular">
+                  {i === 0 && <span className="min-w-0 truncate">{making}</span>}
+                  {kind === "video" && elapsed > 0 && <span>{t("format.seconds", "{s} s", { s: formatNumber(elapsed) })}</span>}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
       )}
       {status === "done" && items.length === 0 && (
         <span className="px-12 text-small text-fg-secondary">{t("mediaResponse.nothing", "The model returned nothing to show")}</span>
@@ -172,18 +145,8 @@ export const MediaResponse = forwardRef<HTMLElement, MediaResponseProps>(functio
       {status === "error" && <ReplyFailure title={t("responseView.noResponse", "No response")} error={error} actions={actions} onRetry={onRetry} />}
       <ReplyFoot
         actions={
-          saveVideo || again || more ? (
+          again || more ? (
             <>
-              {saveVideo && (
-                <Button
-                  size="sm"
-                  variant="quiet"
-                  icon={icons.download}
-                  aria-label={t("mediaResponse.download", "Download {name}", { name: saveVideo.label ?? saveVideo.name })}
-                  href={saveVideo.src}
-                  download={saveVideo.name}
-                />
-              )}
               {again && <Button size="sm" variant="quiet" icon={icons.retry} aria-label={retryLabel} onClick={keepingFocus(onRetry)} />}
               {more}
             </>

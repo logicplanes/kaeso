@@ -475,7 +475,7 @@ describe("LogsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "Status" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: "503" }));
+    await user.click(await screen.findByRole("option", { name: "503" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ status: 503 }));
     await waitFor(() => expect(lastQuery()).toMatchObject({ status: "503", stream: "true" }));
 
@@ -494,7 +494,7 @@ describe("LogsPage", () => {
     await waitFor(() => expect(lastQuery()).toMatchObject({ alias: "fast", fell_back: "true", min_cost: "0.1", endpoint: "nowhere" }));
     const toolbar = screen.getByRole("toolbar", { name: "Filter requests" });
     expect(within(toolbar).getByRole("group", { name: "Filter: Alias" })).toHaveTextContent("fast");
-    expect(within(toolbar).getByRole("group", { name: "Filter: Fell back" })).toHaveTextContent("yes");
+    expect(within(toolbar).getByRole("group", { name: "Filter: Fell back" })).toHaveTextContent("Fell back");
     expect(within(toolbar).getByRole("group", { name: "Filter: Cost at least" })).toHaveTextContent("$0.10");
     await user.click(screen.getByRole("button", { name: "Remove the Endpoint filter" }));
     await user.click(screen.getByRole("button", { name: "Remove the Alias filter" }));
@@ -502,10 +502,10 @@ describe("LogsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "Alias" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: "fast" }));
+    await user.click(await screen.findByRole("option", { name: "fast" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "Endpoint" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: "responses" }));
+    await user.click(await screen.findByRole("option", { name: "responses" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ alias: "fast", endpoint: "responses" }));
     await waitFor(() => expect(lastQuery()).toMatchObject({ alias: "fast", endpoint: "responses", fell_back: "true", min_cost: "0.1" }));
     await user.click(screen.getByRole("button", { name: "Remove the Fell back filter" }));
@@ -526,9 +526,9 @@ describe("LogsPage", () => {
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Requested model filter" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "Requested model" }));
-    expect(await screen.findByRole("menuitemradio", { name: "fast" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitemradio", { name: "claude-sonnet-4-5" })).toBeInTheDocument();
-    await user.click(screen.getByRole("menuitemradio", { name: "anthropic/claude-sonnet-4-5" }));
+    expect(await screen.findByRole("option", { name: "fast" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "claude-sonnet-4-5" })).toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "anthropic/claude-sonnet-4-5" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ requested_model: "anthropic/claude-sonnet-4-5" }));
   });
 
@@ -683,13 +683,13 @@ describe("LogsPage", () => {
     const { user, router } = await renderApp(projectPath("logs?error_message=quota"));
     await waitFor(() => expect(lastQuery()).toMatchObject({ error_message: "quota" }));
     const toolbar = screen.getByRole("toolbar", { name: "Filter requests" });
-    expect(within(toolbar).getByRole("group", { name: "Filter: Error message" })).toHaveTextContent("Error messagecontainsquota");
+    expect(within(toolbar).getByRole("group", { name: "Filter: Error message" })).toHaveTextContent("Error message contains quota");
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Error message filter" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "Error message" }));
     await user.keyboard("context length");
-    await user.click(await screen.findByRole("menuitem", { name: "Contains “context length”" }));
+    await user.click(await screen.findByRole("option", { name: "Contains “context length”" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ error_message: "context length" }));
   });
 
@@ -705,11 +705,11 @@ describe("LogsPage", () => {
     };
     await screen.findByRole("list", { name: "Most common errors" });
     await filter();
-    await user.click(await screen.findByRole("menuitemradio", { name: chosen }));
+    await user.click(await screen.findByRole("option", { name: chosen }));
     await waitFor(() => expect(router.state.location.search).toEqual({ failed: true, error_message: chosen }));
     await user.click(screen.getByRole("button", { name: "Remove the Error message filter" }));
     await filter();
-    await waitFor(() => expect(document.activeElement).toHaveRole("searchbox"));
+    await waitFor(() => expect(document.activeElement).toHaveAccessibleName("Search error message values"));
     await user.paste(`Incorrect API key provided: sk-proj-${"x".repeat(42)}. You can find it at platform.example.com/account/api-keys`);
     await user.keyboard("{Enter}");
     const typed = "Incorrect API key provided: sk-[redacted]. You can find it at platform.example.com/account/api-keys";
@@ -785,7 +785,7 @@ describe("LogsPage", () => {
     await user.click(within(toolbar).getByRole("button", { name: "Remove the Reported by filter" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "Reported by" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: "Codex CI" }));
+    await user.click(await screen.findByRole("option", { name: "Codex CI" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ source_id: "src_codex" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "Source" }));
@@ -816,8 +816,8 @@ describe("LogsPage", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "Tag" }));
-    expect((await screen.findAllByRole("menuitemradio")).map((o) => o.textContent)).toEqual(["checkout", "search"]);
-    await user.click(screen.getByRole("menuitemradio", { name: "search" }));
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["checkout", "search"]);
+    await user.click(screen.getByRole("option", { name: "search" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ tag: "search" }));
   });
 
@@ -841,8 +841,8 @@ describe("LogsPage", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ source: "route" }));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "Route label" }));
-    expect((await screen.findAllByRole("menuitemradio")).map((o) => o.textContent)).toEqual(["complex", "simple", "Else"]);
-    await user.click(screen.getByRole("menuitemradio", { name: "Else" }));
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["complex", "simple", "Else"]);
+    await user.click(screen.getByRole("option", { name: "Else" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ source: "route", route_label: "else" }));
   });
 
@@ -874,8 +874,8 @@ describe("LogsPage", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "Group" }));
-    expect((await screen.findAllByRole("menuitemradio")).map((o) => o.textContent)).toEqual(["grp_old", "Platform"]);
-    await user.click(screen.getByRole("menuitemradio", { name: "grp_old" }));
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["grp_old", "Platform"]);
+    await user.click(screen.getByRole("option", { name: "grp_old" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ group: "grp_old" }));
   });
 
@@ -953,12 +953,12 @@ describe("LogsPage", () => {
     await screen.findByRole("row", { name: /key_web/ });
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "App format" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: "OpenAI Responses" }));
+    await user.click(await screen.findByRole("option", { name: "OpenAI Responses" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ ingress: "openai_responses" }));
 
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "Provider format" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: "Anthropic Messages" }));
+    await user.click(await screen.findByRole("option", { name: "Anthropic Messages" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ ingress: "openai_responses", egress: "anthropic_messages" }));
     await waitFor(() => expect(lastQuery()).toMatchObject({ ingress_dialect: "openai_responses", egress_dialect: "anthropic_messages" }));
   });
@@ -1010,8 +1010,8 @@ describe("LogsPage", () => {
     await screen.findByRole("row", { name: /checkout-web/ });
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "Key" }));
-    expect(await screen.findByRole("searchbox", { name: "Search key values" })).toBeInTheDocument();
-    await user.click(await screen.findByRole("menuitemradio", { name: "checkout-web" }));
+    expect(await screen.findByRole("combobox", { name: "Search key values" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("option", { name: "checkout-web" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ key: "key_web" }));
     const chips = within(screen.getByRole("toolbar", { name: "Filter requests" })).getAllByRole("group", { name: /^Filter: / });
     expect(chips.map((c) => c.getAttribute("aria-label"))).toEqual(["Filter: Status", "Filter: Key"]);
@@ -1030,7 +1030,7 @@ describe("LogsPage", () => {
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "Key" }));
     const chip = await screen.findByRole("group", { name: "Filter: Key" });
-    expect(chip).toHaveTextContent("Loading");
+    expect(chip).toHaveAttribute("aria-busy", "true");
     expect(row).toHaveTextContent("checkout-web");
     const byId = screen.getByRole("searchbox", { name: "Open a request by id" });
     await user.click(byId);
@@ -1065,8 +1065,8 @@ describe("LogsPage", () => {
     expect(await screen.findByRole("row", { name: /open-webui/ })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("option", { name: "Key" }));
-    expect(await screen.findByRole("menuitemradio", { name: "checkout-web" })).toBeInTheDocument();
-    await user.click(screen.getByRole("menuitemradio", { name: "open-webui" }));
+    expect(await screen.findByRole("option", { name: "checkout-web" })).toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "open-webui" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ key: "key_owui" }));
   });
 
@@ -1250,7 +1250,7 @@ describe("LogsPage", () => {
     expect(listQueries().at(-1)).toMatchObject({ after: "cur_2" });
   });
 
-  it("remembers the chosen columns", async () => {
+  it("remembers the chosen columns and the density, and Reset brings the first columns back", async () => {
     signedIn();
     projectData();
     logsData({ rows: [logRow()] });
@@ -1266,13 +1266,22 @@ describe("LogsPage", () => {
 
     await user.click(screen.getByRole("button", { name: "Display options" }));
     const options = await screen.findByRole("dialog", { name: "Display options" });
-    await user.click(within(options).getByRole("button", { name: "User agent" }));
+    await user.click(within(within(options).getByRole("group", { name: "Columns" })).getByRole("checkbox", { name: "User agent" }));
     await waitFor(() => expect(JSON.parse(window.localStorage.getItem("kaeso:logs-columns") ?? "[]")).toEqual(["time", "status", "request"]));
     expect(within(requestsTable()).queryByRole("columnheader", { name: /User agent/ })).not.toBeInTheDocument();
 
-    await user.click(within(options).getByRole("combobox", { name: "Density" }));
-    await user.click(await screen.findByRole("option", { name: "Compact" }));
-    expect(within(options).getByRole("combobox", { name: "Density" })).toHaveTextContent("Compact");
+    await user.click(within(options).getByRole("radio", { name: "Compact" }));
+    expect(within(options).getByRole("radio", { name: "Compact" })).toBeChecked();
+    expect(window.localStorage.getItem("kaeso:logs-density")).toBe("compact");
+
+    await user.click(within(options).getByRole("button", { name: "Reset the columns" }));
+    expect(window.localStorage.getItem("kaeso:logs-columns")).toBeNull();
+    expect(within(options).getByRole("checkbox", { name: "Model" })).toBeChecked();
+    expect(within(options).getByRole("checkbox", { name: "Request id" })).not.toBeChecked();
+    expect(within(options).getByRole("radio", { name: "Compact" })).toBeChecked();
+    expect(within(options).queryByRole("button", { name: "Reset the columns" })).toBeNull();
+    // The button is gone, the keyboard stays in the options.
+    expect(options).toContainElement(document.activeElement as HTMLElement);
   });
 
   it("shows the provider's mark beside the model on a tablet and says which chosen columns don't fit", async () => {
@@ -1301,8 +1310,9 @@ describe("LogsPage", () => {
     expect(within(requestsTable()).queryByRole("columnheader", { name: /Endpoint/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Display options" }));
     const options = await screen.findByRole("dialog", { name: "Display options" });
-    expect(within(options).getByRole("button", { name: "Endpoint" })).toHaveAttribute("aria-description", "Doesn't fit at this width");
-    expect(within(options).getByText(/^Endpoint, .* don't fit at this width\.$/)).toBeInTheDocument();
+    expect(within(options).getByRole("checkbox", { name: "Endpoint" })).toHaveAccessibleDescription("Doesn't fit at this width");
+    await user.click(within(options).getByText(/^\d+ don't fit at this width$/));
+    expect(await screen.findByText(/^Endpoint, .* don't fit at this width\.$/)).toBeInTheDocument();
     vi.restoreAllMocks();
   });
 
