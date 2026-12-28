@@ -56,20 +56,19 @@ describe("update words", () => {
   it("says that Docker's disk is full when that ended the update", async () => {
     const detail = "Docker refused to pull ghcr.io/logicplanes/kaeso-gateway: write /var/lib/docker/tmp/GetImageBlob1: no space left on device";
     const unsaved = "cannot save the update's progress: No space left on device (os error 28)";
-    const full =
-      "Docker's disk is full, so the new version couldn't be installed. Free some space there, for example with docker image prune --all, which deletes the images no container uses.";
-    expect(reasonText("pull_failed", detail)).toBe(full);
-    expect(reasonText("state_unwritable", unsaved)).toBe(full);
+    const full = " Docker's disk is full. Free some space there: this command deletes the images no container uses, also those of other programs.";
+    expect(reasonText("pull_failed", detail)).toBe(`The new images couldn't be downloaded.${full}`);
+    expect(reasonText("state_unwritable", unsaved)).toBe(`The updater couldn't save its progress, so it didn't start.${full}`);
     expect(reasonText("state_unwritable", "Read-only file system (os error 30)")).toBe("The updater couldn't save its progress, so it didn't start.");
     expect(reasonText("pull_failed", "ghcr.io timed out")).toBe("The new images couldn't be downloaded.");
     await applyLanguage("de");
-    expect(reasonText("pull_failed", detail)).toMatch(/^Dockers Datenträger ist voll/);
+    expect(reasonText("pull_failed", detail)).toMatch(/heruntergeladen werden\. Dockers Datenträger ist voll\./);
     await applyLanguage("zh-CN");
-    expect(reasonText("pull_failed", detail)).toMatch(/^Docker 的磁盘已满/);
+    expect(reasonText("pull_failed", detail)).toMatch(/^无法下载新镜像。 ?Docker 的磁盘已满。/);
   });
 
   it("names every result", () => {
-    expect(jobResult(updateJob()).label).toBe("Running");
+    expect(jobResult(updateJob()).label).toBe("Installing");
     expect(jobResult(updateJob({ state: "succeeded" }))).toEqual({ tone: "neutral", label: "Updated", detail: null });
     expect(jobResult(updateJob({ state: "succeeded", reason: "compose_unwritable" }))).toEqual({
       tone: "warning",
@@ -86,7 +85,7 @@ describe("update words", () => {
       label: "Rolled back",
       detail: "The new version didn't start.",
     });
-    expect(jobResult(updateJob({ state: "failed" })).label).toBe("Not installed");
+    expect(jobResult(updateJob({ state: "failed" }))).toMatchObject({ tone: "warning", label: "Not installed" });
     expect(jobResult(updateJob({ state: "rollback_failed" })).tone).toBe("danger");
   });
 

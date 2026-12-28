@@ -1,4 +1,18 @@
-import { Button, CopyButton, Field, Input, Section, Select, SettingsGroup, SettingsRow, Switch, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
+import {
+  Button,
+  CopyButton,
+  Field,
+  Input,
+  Section,
+  Select,
+  SettingsGroup,
+  SettingsPanel,
+  SettingsRow,
+  Switch,
+  Text,
+  Textarea,
+  icons,
+} from "@logicplanes/kaeso-ui";
 import { StateCell, StateMatrix, StateRow, StateSection } from "~/lib/states";
 
 export const meta = {
@@ -6,7 +20,7 @@ export const meta = {
   description: "Settings that belong together, in one card: what each one does, and at the row's end what changes it.",
   group: "Rows and tables",
   entry: "settings",
-  import: "SettingsGroup, SettingsRow",
+  import: "SettingsGroup, SettingsPanel, SettingsRow",
   variants: "SETTINGS",
   a11y: [
     "A control in a row needs a name of its own: the row's title as its aria-label. The row's description is read with it.",
@@ -371,6 +385,19 @@ export function States() {
               control={<CopyButton display="inline" value="org_01m5btmm86ee096rh834eenxs1" label="Copy organization id" />}
             />
             <SettingsRow title="Scheduled for deletion" description="Read-only until 3 Jan 2027; an owner can restore it." danger />
+          </SettingsGroup>
+          <SettingsPanel aria-label="Region" foot={<span>Moves tonight at 03:00</span>}>
+            <Text>Requests are answered from Frankfurt. The move takes about a minute.</Text>
+          </SettingsPanel>
+          <SettingsPanel aria-label="Details" padding="compact">
+            <Text variant="small" tone="secondary">
+              Kaeso 3.1.0, Docker Compose
+            </Text>
+          </SettingsPanel>
+          <SettingsGroup plain aria-label="Moves so far">
+            <SettingsRow title="Frankfurt" value="Today, 03:00" href="#" />
+            <SettingsRow title="Dublin" value="27 Dec" href="https://example.com" />
+            <SettingsRow title="Hover" value="26 Dec" href="#" data-force="hover" />
           </SettingsGroup>
         </div>
       </StateSection>

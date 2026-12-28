@@ -8,7 +8,7 @@ Einmal am Tag sendet das Gateway `update.kaeso.app` einen kurzen anonymen Berich
 
 ## Was der Bericht enthält
 
-Das ist ein ganzer Bericht. Die Konsole zeigt den, den Ihre Installation als Nächstes sendet, unter **Einstellungen** › **Instanz** › **Updates** › **Anonymer Nutzungsbericht**. Er trägt keine Kennung: Jede Installation sendet einen Bericht pro UTC-Tag, sodass die Berichte eines Tages die Installationen zählen, und nichts unterscheidet zwei Berichte einer Installation von zwei Installationen.
+Das ist ein ganzer Bericht. Die Konsole zeigt den, den Ihre Installation als Nächstes sendet, unter **Einstellungen** › **Instanz** › **Updates**: **Ansehen, was drinsteht** neben **Anonymer Nutzungsbericht**. Er trägt keine Kennung: Jede Installation sendet einen Bericht pro UTC-Tag, sodass die Berichte eines Tages die Installationen zählen, und nichts unterscheidet zwei Berichte einer Installation von zwei Installationen.
 
 ```json
 {
@@ -49,7 +49,7 @@ Die Anfrage trägt `User-Agent: kaeso-gateway` ohne Version (die steht im Berich
 
 Der Bericht ist auf jeder Installation aus, neu oder aktualisiert, bis jemand, der sie betreibt, zustimmt:
 
-- **In der Konsole:** Ein Instanz-Admin wird gefragt, wenn er die Konsole nach der ersten erfolgreichen Anfrage das nächste Mal öffnet, nach „Neu in Kaeso“. Die Frage zeigt den genauen Bericht und hat zwei gleich gewichtete Antworten, **Bericht senden** und **Nicht senden**. Wer sie ohne Antwort schließt, sendet nichts und wird beim nächsten Mal wieder gefragt. Dieselbe Wahl ist der Schalter **Nutzungsbericht senden** unter **Einstellungen** › **Instanz** › **Updates** › **Anonymer Nutzungsbericht**.
+- **In der Konsole:** Ein Instanz-Admin wird gefragt, wenn er die Konsole nach der ersten erfolgreichen Anfrage das nächste Mal öffnet, nach „Neu in Kaeso“. Die Frage zeigt den genauen Bericht und hat zwei gleich gewichtete Antworten, **Bericht senden** und **Nicht senden**. Wer sie ohne Antwort schließt, sendet nichts und wird beim nächsten Mal wieder gefragt. Dieselbe Wahl ist der Schalter **Anonymer Nutzungsbericht** unter **Einstellungen** › **Instanz** › **Updates**.
 - **In der Konfiguration,** für Installationen, bei denen sich niemand anmeldet: `KAESO_USAGE_REPORT=on` in `.env` oder `usage_report = true` in der TOML-Datei ([Konfiguration](configuration.md#updates)). Solange sie gesetzt ist, entscheidet die Konfiguration, und die Konsole zeigt ihre Wahl, ohne zu fragen.
 
 Eine Antwort gilt für den Bericht, wie er ist. Bringt ein Release ein neues Feld, bekommt der Bericht eine neue `schema`-Nummer, es wird nichts gesendet, und Instanz-Admins werden erneut gefragt. Das Audit-Log der Instanz hält jede Antwort fest: wer sie gab, wann und für welches Schema.
@@ -67,7 +67,7 @@ Das Gateway protokolliert beim Start eine Zeile: dass der Bericht aus ist und wi
 
 Ausschalten ist so einfach wie Einschalten, und jeder dieser Wege stoppt den Bericht sofort:
 
-- **In der Konsole:** Ein Instanz-Admin schaltet **Nutzungsbericht senden** unter **Einstellungen** › **Instanz** › **Updates** › **Anonymer Nutzungsbericht** aus. Das Audit-Log der Instanz hält die Änderung fest.
+- **In der Konsole:** Ein Instanz-Admin schaltet **Anonymer Nutzungsbericht** unter **Einstellungen** › **Instanz** › **Updates** aus. Das Audit-Log der Instanz hält die Änderung fest.
 - **In der Konfiguration:** Setzen Sie `KAESO_USAGE_REPORT=off` in `.env` oder `usage_report = false` in der TOML-Datei und starten Sie das Gateway neu. Das gilt vor der Einstellung in der Konsole, und niemand wird gefragt.
 - **Mit ausgeschalteter Release-Suche:** `KAESO_UPDATES_CHECK=false` sendet weder die Suche noch den Bericht ([Installationen ohne Internetzugang](upgrades.md#installationen-ohne-internetzugang)).
 - **Mit einem Spiegel:** Zeigt `KAESO_UPDATES_RELEASES_URL` auf Ihren eigenen Spiegel, geht der Bericht stattdessen an dessen `/v1/reports`, und nichts erreicht `update.kaeso.app`. Mit der API von GitHub dort wird kein Bericht gesendet.

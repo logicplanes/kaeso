@@ -10,17 +10,17 @@ Keep your install on the newest release. With the [updater](#the-updater), which
 
 The gateway looks for new releases at `update.kaeso.app` every 5 minutes, and 15 minutes later after a failure. When the feed asks it to wait longer, it waits an hour at most. The request carries nothing about your install, not even its version: it says only `User-Agent: kaeso-gateway`. An unchanged list costs only a short `304` answer. Once an instance admin agrees, a check is followed once a day by the anonymous [usage report](usage-report.md).
 
-Instance admins see the result under **Settings** › **Instance** › **Updates**. The page shows the running version, when it last updated and, while updates install automatically, when the next update window opens. It also shows the newest release with the notes of every release since. **Check now** looks at once, and **Update now** installs the newest release the updater can take, in either mode.
+Instance admins see the result under **Settings** › **Instance** › **Updates**. The page leads with the running version, whether it is up to date and when the gateway last looked. When a release is out, it shows what the release brings and when it installs, with the notes of every release since. **Check now** looks at once, and **Update now** installs the newest release the updater can take, in either mode.
 
 **Check now** and the Platform API's `instance/updates/check` look at once, even when checks are off or the feed asked the gateway to wait. They ask the feed at most once a minute. Instance admins get an email about each new release, with when it installs, unless they turned it off ([choose your emails](../console/account.md#choose-your-emails)). A **New** mark beside **Updates** shows a release that waits for you: every new release while updates are manual, and a new major version in either mode. Kaeso shows no banners about releases.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| **Releases** | **Stable releases** | **Stable and pre-releases** also offers release candidates. An install that runs a pre-release is offered the stable release that follows it. |
+| **Pre-releases too** | Off | Also offers release candidates. An install that runs a pre-release is offered the stable release that follows it. |
 | **How updates install** | **Automatically** | **Manually** installs nothing until an instance admin presses **Update now** ([choose how updates install](#choose-how-updates-install)). |
-| **Update window** | **Daily** at 03:00 | When new releases install by themselves, while updates install automatically ([the update window](#the-update-window)). |
+| **Update window** | **Every day** at 03:00 | When new releases install by themselves, while updates install automatically ([the update window](#the-update-window)). |
 
-On a new install, **Releases** and **How updates install** start from `KAESO_UPDATES_CHANNEL` and `KAESO_UPDATES_MODE` ([configuration](configuration.md#updates)). After that, instance admins change the settings on the page, and the instance audit log records each change. Only `KAESO_UPDATES_CHECK` stops the gateway from looking, for installs without internet access.
+On a new install, **Pre-releases too** and **How updates install** start from `KAESO_UPDATES_CHANNEL` and `KAESO_UPDATES_MODE` ([configuration](configuration.md#updates)). After that, instance admins change the settings on the page, and the instance audit log records each change. Only `KAESO_UPDATES_CHECK` stops the gateway from looking, for installs without internet access.
 
 To watch installs from Prometheus, `/metrics` has `kaeso_update_available` ([metrics](monitoring.md#metrics)): 1 with the newer release as `version` while one is offered on the install's channel, 0 with the running version while the install is up to date, and no series while `KAESO_UPDATES_CHECK` is off. Alert on `kaeso_update_available == 1`. Only the gateway that runs the check refreshes it after a check, so with several gateways use `max()` across them.
 
@@ -112,13 +112,13 @@ Under **Settings** › **Instance** › **Updates**, **How updates install** cho
 - **Automatically**, the default: new releases install by themselves in the [update window](#the-update-window).
 - **Manually**: nothing installs until an instance admin presses **Update now**. A **New** mark beside **Updates** shows each new release, and the email about it says to install it from the page.
 
-**Update now** works in both modes. It shows the release with its notes and asks you to confirm; when your last sign-in isn't recent, Kaeso asks you to sign in again first. It then follows each step [until Kaeso is back](#how-an-update-runs).
+**Update now** works in both modes. It asks you to confirm; when your last sign-in isn't recent, Kaeso asks you to sign in again first. The page then follows each step [until Kaeso is back](#how-an-update-runs).
 
-Choosing **Automatically**, and changing **Releases**, the update window or the install's time zone while it is on, needs `instance.updates.apply` and a sign-in within the last 15 minutes. Choosing **Manually**, and changing the settings while it is on, needs only `instance.updates.manage` ([rights](../concepts/rights.md)). On a new install, the mode starts from `KAESO_UPDATES_MODE`.
+Choosing **Automatically**, and changing **Pre-releases too**, the update window or the install's time zone while it is on, needs `instance.updates.apply` and a sign-in within the last 15 minutes. Choosing **Manually**, and changing the settings while it is on, needs only `instance.updates.manage` ([rights](../concepts/rights.md)). On a new install, the mode starts from `KAESO_UPDATES_MODE`.
 
 ### The update window
 
-While updates install automatically, new releases install in the update window: **Daily**, or **Weekly** on a day, at an hour; it starts as **Daily** at 03:00. Change it under **Settings** › **Instance** › **Updates** with a sign-in within the last 15 minutes. The hour is in the install's time zone, set under **General**, daylight saving time included. The window stays open for an hour, and the page shows when the next one opens.
+While updates install automatically, new releases install in the update window: **Every day** or on one day of the week, at an hour; it starts as **Every day** at 03:00. Change it under **Settings** › **Instance** › **Updates** with a sign-in within the last 15 minutes. The hour is in the install's time zone, set under **General**, daylight saving time included. The window stays open for an hour, and while a release waits for it, the page says when that release installs.
 
 In the window, the gateway looks for releases if it hasn't in the last hour. It then updates to the newest release the updater installs. A new major version or a release with steps by hand waits for you. So does a release whose last update ended **Rolled back**, **Rollback failed** or **Needs attention**: the window skips it and installs the next release.
 
@@ -128,9 +128,9 @@ To install a release outside the window, such as a skipped one after you've foun
 
 ### How an update runs
 
-An update takes about a minute. **Settings** › **Instance** › **Updates** shows it while it runs, and **Update now** follows each step:
+An update takes about a minute. **Settings** › **Instance** › **Updates** follows each step while it runs, also after you left the page and came back:
 
-1. **Check the release's signatures.** The updater checks that the release and every image were built by Kaeso's Release workflow. When any check fails, nothing is installed and Kaeso keeps running. GitHub answers 60 requests an hour from one address, and the check takes about five. When other programs behind the same address have used them up, the update ends **Not installed** and says when GitHub answers again; update after that. An automatic update tries again in its next window.
+1. **Check the signatures.** The updater checks that the release and every image were built by Kaeso's Release workflow. When any check fails, nothing is installed and Kaeso keeps running. GitHub answers 60 requests an hour from one address, and the check takes about five. When other programs behind the same address have used them up, the update ends **Not installed** and says when GitHub answers again; update after that. An automatic update tries again in its next window.
 2. **Download the images.** It pulls the new gateway, console and updater images. When the release changes `compose.yaml`, it writes the new file and keeps the old one. It then checks that the new gateway takes the install's settings, in `.env`, `compose.override.yaml` and the file `KAESO_CONFIG` names, and has Docker Compose pull the release's other images. When the new gateway would refuse a setting at startup, or the updater can't read that file from the install's folder, the update stops here with the reason, puts the old `compose.yaml` back and ends **Not installed**.
 3. **Switch to the new version.** It replaces the console, then the gateway, with containers from the new images, keeping their settings. When the release changes `compose.yaml`, Docker Compose stops both and then starts every service of the new file instead, Caddy last. Until then, Caddy answers in their place ([while Kaeso updates](#while-kaeso-updates)).
 4. **Migrate the database.** The new gateway migrates the databases as it starts. The updater gives it up to 10 minutes to become healthy.

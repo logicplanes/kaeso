@@ -5,7 +5,7 @@ import { api, data } from "~/api/client";
 import { usageReportQuery } from "~/api/queries/instance";
 import { sessionQuery } from "~/auth/session";
 import { docsPage } from "~/format/docs";
-import { reportHost, reportJson, USAGE_REPORT_DOCS } from "~/features/instance/usage-report-settings";
+import { reportHost, reportJson, USAGE_REPORT_DOCS } from "~/features/instance/usage-report";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
 
