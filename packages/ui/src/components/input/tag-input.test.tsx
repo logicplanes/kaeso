@@ -167,6 +167,16 @@ describe("TagInput", () => {
     expect(names()).toEqual(["lin@example.com"]);
   });
 
+  it("takes a long text without an address in it at once", () => {
+    const onValueChange = vi.fn();
+    render(<TagInput aria-label="Emails" onValueChange={onValueChange} />);
+    const text = `<${"!@".repeat(50_000)}`;
+    const start = performance.now();
+    fireEvent.paste(screen.getByRole("textbox", { name: "Emails" }), { clipboardData: { getData: () => `${text}, a@example.com` } });
+    expect(performance.now() - start).toBeLessThan(1_000);
+    expect(onValueChange).toHaveBeenLastCalledWith([text, "a@example.com"]);
+  });
+
   it("takes pasted text where the cursor stands, once each, with other keyboards' commas and names around addresses", async () => {
     const user = userEvent.setup();
     render(<TagInput aria-label="Emails" />);
