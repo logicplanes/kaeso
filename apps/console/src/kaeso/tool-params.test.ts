@@ -1,0 +1,160 @@
+import { describe, expect, it } from "vitest";
+import { meaningsIn, paramsOf, takesNothing, type Param } from "./tool-params";
+
+const brief = (list: Param[]) => list.map((p) => [p.name, p.type, p.required ? "required" : (p.fallback ?? "optional")]);
+
+describe("what a tool takes", () => {
+  it("is read from its schema, in words", () => {
+    const params = paramsOf({
+      type: "object",
+      required: ["url", "tags"],
+      properties: {
+        url: { type: "string", format: "uri", description: "Where it is." },
+        limit: { type: "integer", default: 10 },
+        deep: { type: "boolean", default: false },
+        ratio: { type: "number" },
+        tags: { type: "array", items: { type: "string", enum: ["a", "b"] } },
+        since: { anyOf: [{ type: "string" }, { type: "null" }], default: null, title: "Since" },
+        key: { anyOf: [{ type: "string" }, { type: "integer" }] },
+        either: { type: ["string", "null", "array"] },
+        kind: { enum: ["post", 2, null] },
+        fixed: { const: "v1" },
+        any: {},
+        yes: true,
+      },
+    });
+    // What is required comes first, in the order the server asks for it.
+    expect(brief(params)).toEqual([
+      ["url", "text, uri", "required"],
+      ["tags", "list of text", "required"],
+      ["limit", "whole number", "10"],
+      ["deep", "yes or no", "false"],
+      ["ratio", "number", "optional"],
+      ["since", "text", "optional"],
+      ["key", "text or whole number", "optional"],
+      ["either", "text or list", "optional"],
+      ["kind", "one of these", "optional"],
+      ["fixed", "one of these", "optional"],
+      ["any", "", "optional"],
+      ["yes", "", "optional"],
+    ]);
+    const by = Object.fromEntries(params.map((p) => [p.name, p]));
+    expect(by.url?.means).toBe("Where it is.");
+    expect(by.tags?.values).toEqual(["a", "b"]);
+    expect(by.kind?.values).toEqual(["post", "2"]);
+    expect(by.fixed?.values).toEqual(["v1"]);
+  });
+
+  it("opens an object, a list of objects and references inside the schema", () => {
+    const params = paramsOf({
+      $defs: { Range: { type: "object", properties: { from: { type: "string" } }, required: ["from"] } },
+      properties: {
+        range: { $ref: "#/$defs/Range", description: "The days." },
+        rows: { type: "array", items: { $ref: "#/$defs/Range" } },
+        both: { allOf: [{ $ref: "#/$defs/Range" }, { properties: { to: { type: "string" } } }] },
+        away: { $ref: "https://example.com/schema.json" },
+        lost: { $ref: "#/$defs/Nowhere" },
+      },
+    });
+    expect(brief(params).map((p) => p[1])).toEqual(["object", "list of object", "object", "", ""]);
+    expect(params[0]?.means).toBe("The days.");
+    expect(brief(params[0]?.fields ?? [])).toEqual([["from", "text", "required"]]);
+    expect(brief(params[1]?.fields ?? [])).toEqual([["from", "text", "required"]]);
+    expect(brief(params[2]?.fields ?? [])).toEqual([
+      ["from", "text", "required"],
+      ["to", "text", "optional"],
+    ]);
+  });
+
+  it("ends in a schema that refers to itself", () => {
+    const params = paramsOf({
+      $defs: {
+        Node: { type: "object", properties: { next: { $ref: "#/$defs/Node" }, all: { type: "array", items: { $ref: "#/$defs/Node" } } } },
+        Loop: { $ref: "#/$defs/Loop" },
+      },
+      properties: { node: { $ref: "#/$defs/Node" }, loop: { $ref: "#/$defs/Loop" } },
+    });
+    let depth = 0;
+    for (let at = params[0]; at; at = at.fields[0]) depth++;
+    expect(depth).toBeLessThan(10);
+    expect(params[1]?.type).toBe("");
+  });
+
+  it.each([
+    [null],
+    [undefined],
+    ["x"],
+    [[]],
+    [{}],
+    [{ properties: null }],
+    [{ properties: [] }],
+    [{ properties: "x", required: "y" }],
+    [{ anyOf: [{}, 3] }],
+    [{ $ref: "#/a" }],
+  ])("gives no fields for %j, and never fails", (schema) => expect(paramsOf(schema, "Args: x: y")).toEqual([]));
+
+  it("survives fields of any shape", () => {
+    const odd = {
+      a: null,
+      b: 3,
+      c: [],
+      d: { type: 5, enum: "x", default: { deep: "x".repeat(200) } },
+      e: { type: "array", items: [{ type: "string" }] },
+      __proto__x: { anyOf: "no" },
+    };
+    expect(paramsOf({ properties: odd, required: [1, null, "a"] }).map((p) => p.name)).toEqual(Object.keys(odd));
+    expect(paramsOf({ properties: odd })[3]?.fallback).toHaveLength(80);
+  });
+
+  it("says that a tool takes nothing only when its schema does", () => {
+    for (const none of [{}, { type: "object" }, { type: "object", properties: {} }]) expect(takesNothing(none)).toBe(true);
+    for (const some of [null, "x", { anyOf: [] }, { properties: { a: {} } }, { type: "string" }, { properties: [] }]) expect(takesNothing(some)).toBe(false);
+  });
+});
+
+describe("what the description says under Args:", () => {
+  const LINES = `Compare two periods.
+
+Args:
+    site_url: Exact property URL (e.g. "https://example.com/").
+        Domain properties: filter by page.
+    limit (int, optional): How many (default: 10)
+    page: A page, with
+      a second line
+
+Returns:
+    limit: not this one`;
+
+  it("is taken for names the schema has, with the lines that belong to it", () => {
+    expect([...meaningsIn(LINES, ["site_url", "limit", "page", "other"])]).toEqual([
+      ["site_url", 'Exact property URL (e.g. "https://example.com/"). Domain properties: filter by page.'],
+      ["limit", "How many (default: 10)"],
+      ["page", "A page, with a second line"],
+    ]);
+  });
+
+  it("is found in a description of one line, and never for a part of a name", () => {
+    const flat = "Checks. Args: site_url: Exact URL. Use the property as site_url and filter. urls: List of URLs";
+    expect([...meaningsIn(flat, ["site_url", "urls", "url"])]).toEqual([
+      ["site_url", "Exact URL. Use the property as site_url and filter."],
+      ["urls", "List of URLs"],
+    ]);
+  });
+
+  it("gives way to the schema's own words", () => {
+    const params = paramsOf({ properties: { limit: { type: "integer", description: "The schema's." }, page: { type: "string" } } }, LINES);
+    expect(params.map((p) => p.means)).toEqual(["The schema's.", "A page, with a second line"]);
+  });
+
+  it("gives the fields the order it lists them in, once it names every one", () => {
+    const sorted = { properties: { limit: {}, page: {}, site_url: {} }, required: ["page"] };
+    expect(paramsOf(sorted, LINES).map((p) => p.name)).toEqual(["site_url", "limit", "page"]);
+    expect(paramsOf({ ...sorted, properties: { ...sorted.properties, more: {} } }, LINES).map((p) => p.name)).toEqual(["page", "limit", "site_url", "more"]);
+  });
+
+  it("is nothing without such a part, and takes a name as text, not as a pattern", () => {
+    expect(meaningsIn("limit: How many", ["limit"]).size).toBe(0);
+    expect(meaningsIn("Args: a.b: yes", ["a.b", "(", "a*"]).get("a.b")).toBe("yes");
+    expect(meaningsIn("Args: axb: yes", ["a.b"]).size).toBe(0);
+  });
+});

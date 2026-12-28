@@ -13,6 +13,7 @@ import { columnWidth } from "~/format/text-width";
 import { t } from "~/i18n";
 import { AddServerDialog } from "~/kaeso/mcp-server-dialog";
 import { connectionWord, hostOf, statusWord, type Word } from "~/kaeso/mcp-servers";
+import { ServerMark } from "~/kaeso/tool-facts";
 import { usePageCreateAction } from "~/shell/create-action";
 import { OrgHeader } from "~/shell/org-header";
 import { usePhone } from "~/shell/use-phone";
@@ -44,7 +45,12 @@ function phoneRow(s: McpServerView): ListItemData {
   return {
     id: s.id,
     textValue: s.name,
-    title: s.name,
+    leading: <ServerMark name={s.name} size={32} />,
+    title: (
+      <Text truncate variant="touch" weight="medium">
+        {s.name}
+      </Text>
+    ),
     subtitle: hostOf(s.url),
     meta: (
       <>
@@ -97,21 +103,24 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
           { id: "server", header: t("orgHome.mcp.server", "Server"), size: 240, minWidth: 160, priority: 1, grow: true },
           (s: McpServerView) => s,
           (s: McpServerView) => (
-            <span className="flex min-w-0 flex-col">
-              <Text weight="medium" truncate>
-                {s.name}
-              </Text>
-              <Text variant="small" tone="secondary" truncate>
-                {hostOf(s.url)}
-              </Text>
+            <span className="flex min-w-0 items-center gap-12">
+              <ServerMark name={s.name} size={32} />
+              <span className="flex min-w-0 flex-col">
+                <Text weight="medium" truncate>
+                  {s.name}
+                </Text>
+                <Text variant="small" tone="secondary" truncate>
+                  {hostOf(s.url)}
+                </Text>
+              </span>
             </span>
           ),
         ),
         col.custom(
-          { id: "handle", header: t("orgHome.mcp.handle", "Handle"), size: 160, priority: 2 },
+          { id: "handle", header: t("orgHome.mcp.handle", "Handle"), size: 144, priority: 3 },
           (s: McpServerView) => s.handle,
           (handle: string) => (
-            <Text variant="small" mono truncate>
+            <Text variant="small" tone="secondary" mono truncate>
               {handle}
             </Text>
           ),
@@ -140,7 +149,7 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
           ),
         ),
         col.custom(
-          { id: "tools", header: t("orgHome.mcp.tools", "Tools"), size: 136, priority: 2 },
+          { id: "tools", header: t("orgHome.mcp.tools", "Tools"), size: list.some((s) => s.tools.changed > 0) ? 144 : 80, priority: 2 },
           (s: McpServerView) => s.tools,
           (tools: McpServerView["tools"]) => (
             <span className="flex items-center gap-8">
@@ -152,7 +161,7 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
           ),
         ),
         col.custom(
-          { id: "projects", header: t("common.projects", "Projects"), size: 208, minWidth: 184, priority: 3, grow: true },
+          { id: "projects", header: t("common.projects", "Projects"), size: 200, minWidth: 160, priority: 2, grow: true },
           (s: McpServerView) => s,
           (s: McpServerView) =>
             s.projects.length ? (
@@ -166,7 +175,7 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
             ),
         ),
         col.custom(
-          { id: "checked", header: t("orgHome.mcp.checked", "Checked"), size: 168, priority: 2 },
+          { id: "checked", header: t("orgHome.mcp.checked", "Checked"), size: 136, priority: 3 },
           (s: McpServerView) => s,
           (s: McpServerView) => {
             const word = statusWord(s.status);

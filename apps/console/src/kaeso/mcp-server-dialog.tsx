@@ -1,7 +1,6 @@
 import { useState, type ComponentProps } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Badge,
   Banner,
   Button,
   Checkbox,
@@ -30,9 +29,12 @@ import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
 import { useAskIf, useEdited } from "~/kaeso/unsaved";
 import { toast } from "~/shell/toast";
+import { usePhone } from "~/shell/use-phone";
 import { HeaderFields } from "./mcp-header-fields";
 import { HANDLE, MAX_HANDLE, toolPrefix, connectionWord, fatalProblem, hint, hostOf, problemText, serverInfoText, signInLabel } from "./mcp-servers";
 import { useMcpSignIn } from "./mcp-sign-in";
+import { DestructiveBadge, ToolTitle } from "./tool-facts";
+import { whatItDoes } from "./tool-text";
 
 type DialogStep = ComponentProps<typeof StepDialog>["steps"][number];
 type Method = "none" | "header" | "oauth";
@@ -47,6 +49,7 @@ const nameFrom = (probe: McpServerProbeView): string => {
 
 export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; open: boolean; onClose: () => void; onAdded: (s: McpServerView) => void }) {
   const projects = useQuery(orgProjectsQuery(org));
+  const phone = usePhone();
   const [url, setUrl] = useState("");
   const [probe, setProbe] = useState<{ url: string; view: McpServerProbeView } | null>(null);
   const [name, setName] = useState("");
@@ -390,9 +393,18 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
             items={choices.map((c) => ({
               id: c.name,
               textValue: c.name,
-              title: <Text mono>{c.name}</Text>,
-              subtitle: c.title || c.description || undefined,
-              ...(hint(c.annotations, "destructiveHint") ? { meta: <Badge tone="warning">{t("orgHome.mcp.destructive", "Destructive")}</Badge> } : {}),
+              title: (
+                <ToolTitle does={whatItDoes(c)} name={c.name} phone={phone}>
+                  <DestructiveBadge annotations={c.annotations} />
+                </ToolTitle>
+              ),
+              column: whatItDoes(c) ? (
+                <Text mono variant="small" tone="secondary">
+                  {c.name}
+                </Text>
+              ) : (
+                ""
+              ),
             }))}
           />
         )}

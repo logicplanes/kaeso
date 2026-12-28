@@ -8,16 +8,20 @@ export const docs = {
       activeRowId: "The id of the row whose detail is open, in a sheet beside the list: it keeps the selected fill and is marked aria-current.",
       "aria-label": "The list's accessible name.",
       "data-force-row": "Force a state on the first row for state matrices: hover, pressed, focus.",
+      collapsed: "The ids of the folded groups, when you control it, such as to remember what someone folded.",
+      columnWidth:
+        "How wide the column of the items' `column` is, in pixels (200): as wide as its longest value needs, up to about 280. A value that may be longer is a `Text` with `truncate`. The title keeps the rest, and from where that would be too little the value stands under it.",
       density:
         "How much room each row gets. `comfortable` is for people, servers and events: 64px rows with the subtitle under the title and room for a 32px avatar.",
       empty:
         "Shown when there are no rows and the list isn't loading, usually an `Empty` with the page's sentence. On a page the list draws four faint, still rows of its own shape around it, so the place reads as itself and the first real row lands where the first faint one was; in a card it is the card's one row, a quiet line; in a sheet or a dialog it stands alone.",
       ghost:
-        "The shape of the faint rows behind `empty`, like the real rows: a second line of text (`subtitle`, on by default), how many badges (`meta`), a date (on by default) and a picture before the title (`leading`). `false` leaves them out. The rows drawn while the list loads have the same shape.",
-      groups: "…rows under group headers, each with the number of its rows; `count: false` leaves the number out where the title says it.",
+        "The shape of the faint rows behind `empty`, like the real rows: a second line of text (`subtitle`, on by default), how many badges (`meta`), a date (on by default), a picture before the title (`leading`), a control at the end (`end`) and marks in the groups' heads (`marks`). `false` leaves them out. The rows drawn while the list loads have the same shape.",
+      groups:
+        "…rows under group headers, each with the number of its rows; `count: false` leaves the number out where the title says it. A group with a mark (`leading`) has a line of its own that folds wherever it is pressed, with its `state`, its figure over the rows' dates and one control over theirs.",
       hasMore: "Whether more rows can be loaded.",
       headings:
-        'Column headings above the rows on a line like a table has, for a list whose metadata is bare figures (a context window, a price, a month): one for the title, one laid out like a row\'s `meta`, one for the date. A phone shows them only with `phone`, one line that names the title and what the figure at the end of its rows is, such as "Cost, 30 days".',
+        'Column headings above the rows on a line like a table has, for a list whose metadata is bare figures (a context window, a price, a month): one for the title, one laid out like a row\'s `meta`, one for its `column`, one for the date, one for the control at its `end`. A phone shows them only with `phone`, one line that names the title and what the figure at the end of its rows is, such as "Cost, 30 days".',
       idWidth: "A fixed width for the id column when ids differ in length, so titles align. By default the id takes its own width.",
       inset:
         "Draws the rows on a raised surface of their own, as in a settings section; inside `AppFrame.Settings` lists already do. Pass it where a short list stands alone, such as under a sign-in form's field.",
@@ -25,6 +29,7 @@ export const docs = {
       loading:
         "Loading rows shaped like `ghost`, under the headings' line when the list has `headings` and a group header's shape when it has groups, while the rows aren't known yet.",
       loadingMore: "Shows that more rows are loading.",
+      onCollapsedChange: "Called with the ids of the folded groups when one is folded or opened.",
       onLoadMore:
         "Called to load the next rows. When Load more asked for them, focus moves to the first new row once they arrive; screen readers hear how many came.",
       onOpen: "Called when a row is opened with a click or Enter. Enter with ⌘ or Ctrl is left to the surrounding form.",

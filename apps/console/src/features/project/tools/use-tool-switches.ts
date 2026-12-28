@@ -1,0 +1,49 @@
+import { api, data } from "~/api/client";
+import type { ProjectToolView } from "~/api/generated/types";
+import { projectToolViews } from "~/api/queries/invalidation";
+import { useApiMutation } from "~/auth/mutation";
+import { t } from "~/i18n";
+import { toast } from "~/shell/toast";
+
+interface Change {
+  tools: ProjectToolView[];
+  enabled: boolean;
+  /** The server's name, when they are switched as its tools. */
+  server?: string;
+  undo?: boolean;
+}
+
+/** Turns tools of a project on or off: one with its switch, or all of a server's at once, which can be taken back to what it was. */
+export function useToolSwitches(org: string, project: string) {
+  const change = useApiMutation({
+    mutationFn: async ({ tools, enabled }: Change) =>
+      data(
+        await api.PATCH("/platform/v1/orgs/{org}/projects/{project}/tools", {
+          params: { path: { org, project } },
+          body: { tools: tools.map((x) => ({ id: x.id, enabled })) },
+        }),
+      ),
+    invalidates: [projectToolViews(org)],
+    onSuccess: (_list, { tools, enabled, server, undo }) => {
+      const [only] = tools;
+      if (!server) {
+        if (only)
+          toast(
+            enabled
+              ? t("project.tools.turnedOn", "{tool} is on", { tool: only.exposed_name })
+              : t("project.tools.turnedOff", "{tool} is off", { tool: only.exposed_name }),
+          );
+        return;
+      }
+      const said = enabled
+        ? t("project.tools.turnedAllOn", "{count, plural, one {# tool} other {# tools}} of {server} on", { count: tools.length, server })
+        : t("project.tools.turnedAllOff", "{count, plural, one {# tool} other {# tools}} of {server} off", { count: tools.length, server });
+      // Only tools that stood the other way were switched, so turning just these back is exactly what was there.
+      toast(said, {
+        id: `tools:${only?.server ?? server}`,
+        ...(undo ? {} : { action: { label: t("project.tools.undo", "Undo"), onClick: () => change.mutate({ tools, enabled: !enabled, server, undo: true }) } }),
+      });
+    },
+  });
+  return change;
+}

@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
   Button,
+  ClientLogo,
   CodeBlock,
   CopyButton,
   Dialog,
@@ -13,6 +14,7 @@ import {
   SettingsGroup,
   SettingsRow,
   Text,
+  useHasClientLogo,
   type ClientMark,
 } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
@@ -26,6 +28,7 @@ import { usePartyName } from "~/features/project/keys/party";
 import { t } from "~/i18n";
 import { LastUsed } from "~/kaeso/last-used";
 import { hostOf, portalUrl } from "~/kaeso/mcp-servers";
+import { ServerMark } from "~/kaeso/tool-facts";
 import { toast } from "~/shell/toast";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
@@ -76,8 +79,10 @@ export function ConnectTab({ org, project }: { org: string; project: string }) {
   const url = portalUrl(project);
   const [client, setClient] = useState<ClientMark | null>(null);
   const [shown, setShown] = useState<ClientMark>("claude");
+  // One client with a logo beside one without looks as if a picture had failed to load.
+  const showsLogos = CLIENTS.every(useHasClientLogo());
   return (
-    <div className="@container w-full">
+    <div className="@container mx-auto w-full max-w-settings">
       <Section
         spacing="settings"
         title={t("project.tools.address", "Portal address")}
@@ -103,7 +108,16 @@ export function ConnectTab({ org, project }: { org: string; project: string }) {
           {CLIENTS.map((c) => (
             <SettingsRow
               key={c}
-              title={clientName(c)}
+              title={
+                showsLogos ? (
+                  <span className="flex items-center gap-12">
+                    <ClientLogo client={c} />
+                    {clientName(c)}
+                  </span>
+                ) : (
+                  clientName(c)
+                )
+              }
               control={
                 <Button
                   size="sm"
@@ -168,6 +182,7 @@ function ConnectedClients({ org, project }: { org: string; project: string }) {
         items={list.map((g) => ({
           id: g.id,
           textValue: g.client_name,
+          leading: <ServerMark name={g.client_name} size={32} />,
           title: g.client_name,
           subtitle: t("project.tools.clientFor", "{person} · receives sign-ins at {host}", {
             person: partyName({ kind: "user", id: g.user }),

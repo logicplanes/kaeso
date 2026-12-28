@@ -129,6 +129,12 @@ export function serverInfoText(info: unknown): string | null {
   return typeof o.version === "string" ? t("orgHome.mcp.serverVersion", "{name} {version}", { name, version: o.version }) : name;
 }
 
-export function hint(annotations: unknown, key: "readOnlyHint" | "destructiveHint" | "openWorldHint"): boolean {
-  return !!annotations && typeof annotations === "object" && (annotations as Record<string, unknown>)[key] === true;
+type Annotation = "readOnlyHint" | "destructiveHint" | "idempotentHint" | "openWorldHint";
+
+/** What a server says for one of its hints; a hint of the wrong type says nothing. */
+export function valueOf(annotations: unknown, key: Annotation): boolean | undefined {
+  const value = !!annotations && typeof annotations === "object" ? (annotations as Record<string, unknown>)[key] : undefined;
+  return typeof value === "boolean" ? value : undefined;
 }
+
+export const hint = (annotations: unknown, key: Annotation): boolean => valueOf(annotations, key) === true;

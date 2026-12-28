@@ -24,7 +24,7 @@ Kaeso meldet sich nur an `https`-Adressen aus den Anmelde-Metadaten des Servers 
 
 ## Erneut anmelden oder das Geheimnis ersetzen
 
-Wählen Sie einen Server, um sein Sheet zu öffnen. Unter **Verbindung** startet **Erneut anmelden** eine neue OAuth-Anmeldung, und **Geheimnis ersetzen** setzt einen neuen Header. Ein Server, der die Anmeldung von Kaeso ablehnt, zeigt **Abgemeldet**, bis sich jemand anmeldet.
+Wählen Sie einen Server, um sein Sheet zu öffnen, das seinen Status, seine Verbindung und seine Tools zeigt; wählen Sie ein Tool, um [alles zu sehen, was seine Definition sagt](tools.md#tools-einschalten). Unter **Verbindung** startet **Erneut anmelden** eine neue OAuth-Anmeldung, und **Geheimnis ersetzen** setzt einen neuen Header. Ein Server, der die Anmeldung von Kaeso ablehnt, zeigt **Abgemeldet**, bis sich jemand anmeldet.
 
 Bei einem Server, bei dem sich jede Person anmeldet, listet das Sheet keine Verbindung: Jede Person verbindet ihr eigenes Konto unter **Einstellungen** › **Konto** › **Verbindungen**. Die Tools des Servers erscheinen, sobald sich die erste Person verbunden hat.
 
@@ -36,7 +36,7 @@ Das Sheet listet die Tool-Änderungen des Servers, die neueste zuerst, jeweils m
 
 ## Ein geändertes Tool prüfen
 
-Ändert ein Server, der nicht automatisch freigibt, ein Tool, zeigt das Sheet, wie viele Tools warten, und das Tool zeigt **Geändert** mit **Prüfen**. Die Prüfung zeigt, was sich an Titel, Beschreibung, Ein- und Ausgabeschema und Hinweisen geändert hat, mit dem Hash der freigegebenen und der aktuellen Definition.
+Ändert ein Server, der nicht automatisch freigibt, ein Tool, zeigt das Sheet, wie viele Tools warten, und listet sie zuerst, jedes mit **Prüfen**. Die Prüfung zeigt, was sich an Titel, Beschreibung, Ein- und Ausgabeschema und Hinweisen geändert hat, mit dem Hash der freigegebenen und der aktuellen Definition. Sie zeigt immer die ganze Beschreibung, auch wenn sich nur etwas anderes geändert hat, und schreibt Zeichen aus, die niemand sieht, etwa `[U+202E]`, denn ein Modell liest auch sie.
 
 - **Änderung freigeben** gibt die geprüfte Definition frei. Projekte, in denen das Tool an ist, bieten es wieder an.
 - **Aus lassen** hält das Tool zurück und schaltet es in jedem Projekt aus.

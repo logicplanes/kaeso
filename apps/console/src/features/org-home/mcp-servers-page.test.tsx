@@ -3,7 +3,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { McpServerView, McpToolChangeEntry, McpToolView } from "~/api/generated/types";
 import { ALL_ORG_RIGHTS, ORG, OTHER_PROJECT, PROJECT, USER, signedIn, withRights } from "~/test/fixtures";
 import { hoverReason, member, notifications } from "~/test/fixtures/org";
-import { SERVER, SERVERS, SERVER_CHANGES, SERVER_TOOLS, mcpConnection, mcpServer, mcpTool, mcpToolChange, obj, probeView } from "~/test/fixtures/mcp";
+import {
+  SERVER,
+  SERVERS,
+  SERVER_CHANGES,
+  SERVER_TOOLS,
+  mcpConnection,
+  mcpServer,
+  mcpTool,
+  mcpToolChange,
+  obj,
+  probeView,
+  toolNamed,
+} from "~/test/fixtures/mcp";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
@@ -32,8 +44,10 @@ function serve(servers: McpServerView[], tools: McpToolView[] = [mcpTool(), chan
 }
 
 const table = () => screen.findByRole("grid", { name: "MCP servers" });
-const row = async (name: string) => (await within(await table()).findByText(name)).closest('[role="row"]') as HTMLElement;
-const sheet = (name: string) => screen.findByRole("dialog", { name });
+const row = async (name: string) =>
+  (await within(await table()).findByText(name, { ignore: "[aria-hidden], [aria-hidden] *" })).closest('[role="row"]') as HTMLElement;
+const NAME = toolNamed("x__create_post");
+const sheet = (name: string | ((name: string) => boolean)) => screen.findByRole("dialog", { name });
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -64,7 +78,7 @@ describe("organization MCP servers", () => {
       const github = await row("GitHub");
       expect(github).toHaveTextContent("Unreachable");
       expect(github).not.toHaveTextContent("changed");
-      await user.click(within(x).getByText("X"));
+      await user.click(within(x).getByText("mcp.x.example"));
       expect(await sheet("X")).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
@@ -113,7 +127,7 @@ describe("organization MCP servers", () => {
     const docs = await row("Docs");
     expect(docs).toHaveTextContent("Not checked yet");
     expect(docs).toHaveTextContent("proj_gone");
-    expect(within(await table()).getAllByRole("row")[0]?.style.gridTemplateColumns).toMatch(/^minmax\(240px, 1fr\) 160px /);
+    expect(within(await table()).getAllByRole("row")[0]?.style.gridTemplateColumns).toMatch(/^minmax\(240px, 1fr\) 144px /);
     await user.click(screen.getByRole("button", { name: "Add server" }));
     expect(await screen.findByRole("dialog", { name: "Add MCP server" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
@@ -126,7 +140,7 @@ describe("organization MCP servers", () => {
     signedIn();
     serve([mcpServer({ auth_method: "none", connection: null }), mcpServer({ id: "mcp_docs", name: "Docs", auth_method: "none", connection: null })]);
     await renderApp(PATH);
-    expect(within(await table()).getAllByRole("row")[0]?.style.gridTemplateColumns).toMatch(/^minmax\(240px, 1fr\) 160px 128px /);
+    expect(within(await table()).getAllByRole("row")[0]?.style.gridTemplateColumns).toMatch(/^minmax\(240px, 1fr\) 144px 128px /);
   });
 
   it("widens the Connection column for the account a server is connected as, up to 208px", async () => {
@@ -134,7 +148,7 @@ describe("organization MCP servers", () => {
     serve([mcpServer(), mcpServer({ id: "mcp_long", name: "Long", connection: mcpConnection({ account: "release-notes-drafter@northwind.example.com" }) })]);
     await renderApp(PATH);
     expect(await row("X")).toHaveTextContent("Connected as @kaesoapp");
-    expect(within(await table()).getAllByRole("row")[0]?.style.gridTemplateColumns).toMatch(/^minmax\(240px, 1fr\) 160px 208px /);
+    expect(within(await table()).getAllByRole("row")[0]?.style.gridTemplateColumns).toMatch(/^minmax\(240px, 1fr\) 144px 208px /);
   });
 
   it("adds a server and opens it", async () => {
@@ -231,6 +245,7 @@ describe("an MCP server's sheet", () => {
     expect(within(s).getByText("x-mcp 1.2.0")).toBeInTheDocument();
     expect(within(s).getByText("2026-07-28")).toBeInTheDocument();
     // Handle, version and id are set alike: mono text on the values' edge, not a chip.
+    expect(within(s).getByText("Start with x__")).toBeInTheDocument();
     for (const value of ["x", "2026-07-28", "mcp_x"]) expect(within(s).getByText(value).closest("dd")).toHaveClass("mono");
     expect(within(s).queryByText("x", { selector: "code" })).not.toBeInTheDocument();
     expect(within(s).getByRole("switch", { name: /Auto-approve tool changes/ })).not.toBeChecked();
@@ -238,8 +253,9 @@ describe("an MCP server's sheet", () => {
     expect(within(s).getByText("Ada Okafor (you), 15 Oct 2026")).toBeInTheDocument();
     expect(within(s).getByText("Connected as @kaesoapp")).toBeInTheDocument();
     expect(within(s).getByText("Never")).toBeInTheDocument();
-    expect(await within(s).findByText("x__get_me")).toBeInTheDocument();
-    expect(within(s).getByText("Create a post")).toBeInTheDocument();
+    const rows = within(await within(s).findByRole("grid", { name: "Tools" })).getAllByRole("row");
+    // What waits for a decision stands first; each says what it does, then its name without the server's prefix.
+    expect(rows.map((r) => r.textContent)).toEqual(["The create_post toolDestructivecreate_postReview", "The get_me toolget_me"]);
     expect(within(s).getByText("Checkout assistant")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(window.location.search).toBe(""));
@@ -263,8 +279,8 @@ describe("an MCP server's sheet", () => {
     const { user } = await renderApp(`${PATH}?server=mcp_x`);
     const s = await sheet("X");
     await user.click(await within(s).findByRole("button", { name: "Review" }));
-    const review = await sheet("Review x__create_post");
-    expect(within(review).getByRole("heading", { name: "Review x__create_post" }).closest("[data-sheet-header]")).toHaveTextContent(/^Review x__create_post$/);
+    const review = await sheet(NAME);
+    expect(within(review).getByRole("heading", { level: 2, name: NAME }).closest("[data-sheet-header]")).toHaveTextContent("x__create_postX");
     expect(await within(review).findByText("X changed this tool")).toBeInTheDocument();
     expect(within(review).getByText("Its description is longer than 2,000 characters; read all of it before you approve.")).toBeInTheDocument();
     expect(within(review).getByText("Description")).toBeInTheDocument();
@@ -273,9 +289,9 @@ describe("an MCP server's sheet", () => {
     expect(within(review).queryByText("Hints")).not.toBeInTheDocument();
     expect(within(review).getByText("b".repeat(64))).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Review x__create_post" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: NAME })).not.toBeInTheDocument());
     await user.click(within(s).getByRole("button", { name: "Review" }));
-    await user.click(within(await sheet("Review x__create_post")).getByRole("button", { name: "Approve change" }));
+    await user.click(within(await sheet(NAME)).getByRole("button", { name: "Approve change" }));
     expect(await notifications().findByText("x__create_post approved")).toBeInTheDocument();
     expect(requests("POST", `${SERVER_TOOLS}/:tool/approve`)[0]?.body).toEqual({ hash: changed.hash });
   });
@@ -286,13 +302,68 @@ describe("an MCP server's sheet", () => {
     on("GET", `${SERVER_TOOLS}/:tool/change`, { tool: changed, approved: null, current: { name: "create_post", inputSchema: { type: "object" } } });
     const { user } = await renderApp(`${PATH}?server=mcp_x`);
     const s = await sheet("X");
-    await user.click(await within(s).findByText("x__ping"));
-    expect(screen.queryByRole("dialog", { name: /^Review/ })).not.toBeInTheDocument();
+    await user.click(await within(s).findByText("ping"));
+    const ping = await sheet(toolNamed("x__ping"));
+    expect(within(ping).getByText("Nothing: it is called without any values.")).toBeInTheDocument();
+    expect(within(ping).queryByText("Whole description")).not.toBeInTheDocument();
+    expect(within(ping).queryByRole("button", { name: "Approve change" })).not.toBeInTheDocument();
+    await user.click(within(ping).getByRole("button", { name: "Close" }));
     await user.click(within(s).getByRole("button", { name: "Review" }));
-    const review = await sheet("Review x__create_post");
+    const review = await sheet(NAME);
     expect(await within(review).findByText("Input schema")).toBeInTheDocument();
     expect(within(review).queryByText("Description")).not.toBeInTheDocument();
     expect(within(review).getByText("—")).toBeInTheDocument();
+  });
+
+  describe("a review", () => {
+    const lines = Array.from({ length: 30 }, (_, i) => `Line ${i + 1}.`).join("\n");
+    async function review(before: string, after: string, schema = {}) {
+      signedIn();
+      serve([mcpServer()]);
+      on("GET", `${SERVER_TOOLS}/:tool/change`, {
+        tool: changed,
+        approved: { name: "create_post", description: before, inputSchema: { type: "object" } },
+        current: { name: "create_post", description: after, inputSchema: { type: "object", ...schema } },
+      });
+      const { user } = await renderApp(`${PATH}?server=mcp_x`);
+      await user.click(await within(await sheet("X")).findByRole("button", { name: "Review" }));
+      return sheet(NAME);
+    }
+
+    it("shows a changed description whole, with nothing folded away and what nobody can see written out", async () => {
+      const shown = await review(lines, `${lines.replace("Line 1.", "Line one.")}\u202e\u{e0041}`);
+      expect(await within(shown).findByText("This text has characters nobody can see")).toBeInTheDocument();
+      expect(shown).toHaveTextContent("[U+202E][U+E0041]");
+      for (const i of [2, 15, 29]) expect(shown).toHaveTextContent(`Line ${i}.`);
+      expect(within(shown).queryByRole("button", { name: /unchanged line/ })).not.toBeInTheDocument();
+    });
+
+    it("shows the description also when only something else changed", async () => {
+      const shown = await review(lines, lines, { properties: { text: { type: "string" } } });
+      expect(await within(shown).findByText("Description, unchanged")).toBeInTheDocument();
+      expect(shown).toHaveTextContent("Line 30.");
+      expect(within(shown).queryByText("This text has characters nobody can see")).not.toBeInTheDocument();
+    });
+  });
+
+  it("searches a long list of tools by full name, title and description", async () => {
+    signedIn();
+    serve(
+      [mcpServer()],
+      [...Array.from({ length: 12 }, (_, i) => mcpTool({ name: `tool_${i}` })), mcpTool({ name: "send", title: "Send a letter", description: "Posts it." })],
+    );
+    const { user } = await renderApp(`${PATH}?server=mcp_x`);
+    const s = await sheet("X");
+    const search = await within(s).findByRole("searchbox", { name: "Search tools" });
+    const rows = () => within(within(s).getByRole("grid", { name: "Tools" })).getAllByRole("row");
+    for (const words of ["x__send", "letter", "posts it"]) {
+      await user.clear(search);
+      await user.type(search, words);
+      expect(rows()).toHaveLength(1);
+      expect(rows()[0]).toHaveTextContent("send");
+    }
+    await user.type(search, " nothing");
+    expect(within(s).getByText("No tools match these filters")).toBeInTheDocument();
   });
 
   it("keeps a changed tool off, and says when its change couldn't load", async () => {
@@ -302,8 +373,8 @@ describe("an MCP server's sheet", () => {
     on("POST", `${SERVER_TOOLS}/:tool/reject`, changed);
     const { user } = await renderApp(`${PATH}?server=mcp_x`);
     const s = await sheet("X");
-    await user.click(await within(s).findByText("x__create_post"));
-    const review = await sheet("Review x__create_post");
+    await user.click(await within(s).findByText("create_post"));
+    const review = await sheet(NAME);
     expect(await within(review).findByText("This change couldn't load")).toBeInTheDocument();
     await user.click(within(review).getByRole("button", { name: "Keep off" }));
     expect(await notifications().findByText("x__create_post stays off")).toBeInTheDocument();
@@ -375,7 +446,7 @@ describe("an MCP server's sheet", () => {
     );
     const { user } = await renderApp(`${PATH}?server=mcp_x`);
     const s = await sheet("X");
-    await within(s).findByText("x__create_post");
+    await within(s).findByText("create_post");
     await user.click(within(s).getByRole("switch", { name: /Auto-approve tool changes/ }));
     const confirm = await screen.findByRole("alertdialog", { name: "Auto-approve tool changes?" });
     expect(confirm).toHaveTextContent("The 1 tool waiting for review is approved too; projects that have them on offer them again.");
@@ -415,7 +486,7 @@ describe("an MCP server's sheet", () => {
     on("PATCH", SERVER, mcpServer({ auto_approve_tool_changes: true }));
     const { user } = await renderApp(`${PATH}?server=mcp_x`);
     const s = await sheet("X");
-    await within(s).findByText("x__get_me");
+    await within(s).findByText("get_me");
     await user.click(within(s).getByRole("switch", { name: /Auto-approve tool changes/ }));
     expect(await notifications().findByText("X auto-approves tool changes")).toBeInTheDocument();
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
@@ -648,7 +719,7 @@ describe("an MCP server's sheet", () => {
     on("GET", SERVER_CHANGES, apiError(403, "permission_denied", "You can't see these changes."));
     await renderApp(`${PATH}?server=mcp_x`);
     const s = await sheet("X");
-    expect(await within(s).findByText("No tools listed yet")).toBeInTheDocument();
+    expect(await within(s).findByText("The tools couldn't load")).toBeInTheDocument();
     expect(within(s).queryByRole("button", { name: "Server actions" })).not.toBeInTheDocument();
     expect(within(s).queryByRole("button", { name: "Sign in again" })).not.toBeInTheDocument();
     expect(within(s).getByRole("switch", { name: /Auto-approve tool changes/ })).toHaveAttribute("aria-disabled", "true");
@@ -662,7 +733,7 @@ describe("an MCP server's sheet", () => {
     const { user } = await renderApp(`${PATH}?server=mcp_x`);
     const s = await sheet("X");
     await user.click(await within(s).findByRole("button", { name: "Review" }));
-    const review = await sheet("Review x__create_post");
+    const review = await sheet(NAME);
     expect(within(review).queryByRole("button", { name: "Approve change" })).not.toBeInTheDocument();
     expect(within(review).queryByRole("button", { name: "Keep off" })).not.toBeInTheDocument();
   });

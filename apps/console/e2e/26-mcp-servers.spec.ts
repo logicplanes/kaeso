@@ -33,7 +33,13 @@ test("an MCP server is added with its read-only tools, shown in its sheet and de
 
   const sheet = page.getByRole("dialog", { name: "mock-x" });
   await expect(sheet.getByText("Working")).toBeVisible();
-  await expect(sheet.getByText("e2e_x__search_posts")).toBeVisible();
+  await expect(sheet.getByText("Finds recent posts that match a query")).toBeVisible();
+  await sheet.getByText("search_posts", { exact: true }).click();
+  const tool = page.getByRole("dialog", { name: "e2e_x__search_posts" });
+  await expect(tool.getByRole("listitem").filter({ hasText: "query" })).toContainText("Required");
+  await expect(tool.getByText("It only reads and changes nothing.")).toBeVisible();
+  await tool.getByRole("button", { name: "Close" }).click();
+  await expect(tool).toBeHidden();
   await expect(sheet.getByText(FIRST_PROJECT)).toBeVisible();
 
   const autoApprove = sheet.getByRole("switch", { name: /Auto-approve tool changes/ });

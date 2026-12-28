@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
+import { SAMPLES } from "./mcp-samples.mjs";
 
 const PORT = Number(process.env.PORT ?? 8080);
 const MODERN = "2026-07-28";
@@ -36,6 +37,13 @@ const tools = [
   },
 ];
 
+// The mock itself under each era's path, and the samples, which speak both.
+const SERVERS = {
+  ...Object.fromEntries(Object.entries(ERAS).map(([path, era]) => [path, { ...era, info: SERVER_INFO, tools, instructions: "Posts to X." }])),
+  ...Object.fromEntries(Object.entries(SAMPLES).map(([path, sample]) => [path, { ...ERAS["/mcp"], ...sample }])),
+};
+const EVERY_TOOL = [...new Set(Object.values(SERVERS).flatMap((s) => s.tools))];
+
 const sessions = new Set();
 
 function send(res, status, body, headers = {}) {
@@ -57,8 +65,8 @@ async function read(req) {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-function call(id, params, modern) {
-  const tool = tools.find((t) => t.name === params.name);
+function call(id, params, modern, server) {
+  const tool = server.tools.find((t) => t.name === params.name);
   if (!tool) return error(id, -32602, `Unknown tool: ${params.name}`);
   const text = params.name === "create_post" ? `Posted: ${params.arguments?.text ?? ""}` : `${params.name} ran.`;
   return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text }], isError: false, ...(modern ? { resultType: "complete" } : {}) } };
@@ -69,11 +77,11 @@ async function handle(req, res) {
   if (url.pathname === "/healthz") return send(res, 200, { ok: true });
   if (url.pathname === "/admin/tools" && req.method === "POST") {
     const change = JSON.parse((await read(req)) || "{}");
-    const tool = tools.find((t) => t.name === change.name);
+    const tool = EVERY_TOOL.find((t) => t.name === change.name);
     if (tool && typeof change.description === "string") tool.description = change.description;
     return send(res, tool ? 200 : 404, tool ?? {});
   }
-  const era = ERAS[url.pathname];
+  const era = SERVERS[url.pathname];
   if (!era) return send(res, 404, { error: "not found" });
   if (req.method !== "POST") {
     res.writeHead(405, { allow: "POST" });
@@ -97,7 +105,12 @@ async function handle(req, res) {
     const version = LEGACY.includes(params.protocolVersion) ? params.protocolVersion : LEGACY[0];
     const session = randomUUID();
     sessions.add(session);
-    const result = { protocolVersion: version, capabilities: { tools: { listChanged: false } }, serverInfo: SERVER_INFO, instructions: "Posts to X." };
+    const result = {
+      protocolVersion: version,
+      capabilities: { tools: { listChanged: false } },
+      serverInfo: era.info,
+      ...(era.instructions ? { instructions: era.instructions } : {}),
+    };
     return send(res, 200, { jsonrpc: "2.0", id, result }, { "mcp-session-id": session });
   }
   const modern = declared !== undefined;
@@ -118,20 +131,20 @@ async function handle(req, res) {
       resultType: "complete",
       supportedVersions,
       capabilities: { tools: {} },
-      _meta: { "io.modelcontextprotocol/serverInfo": SERVER_INFO },
-      instructions: "Posts to X.",
+      _meta: { "io.modelcontextprotocol/serverInfo": era.info },
+      ...(era.instructions ? { instructions: era.instructions } : {}),
       ttlMs: 3_600_000,
       cacheScope: "public",
     };
     return send(res, 200, { jsonrpc: "2.0", id, result });
   }
   if (method === "tools/list") {
-    const result = { tools, ...(modern ? { resultType: "complete", ttlMs: 300_000, cacheScope: "private" } : {}) };
+    const result = { tools: era.tools, ...(modern ? { resultType: "complete", ttlMs: 300_000, cacheScope: "private" } : {}) };
     return send(res, 200, { jsonrpc: "2.0", id, result });
   }
   if (method === "tools/call") {
     const progress = { jsonrpc: "2.0", method: "notifications/progress", params: { progressToken: params._meta?.progressToken ?? "p", progress: 1, total: 2 } };
-    return events(res, [progress, call(id, params, modern)]);
+    return events(res, [progress, call(id, params, modern, era)]);
   }
   if (method === "ping") return send(res, 200, { jsonrpc: "2.0", id, result: {} });
   return send(res, 404, error(id, -32601, "Method not found"));
