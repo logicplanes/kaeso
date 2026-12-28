@@ -171,6 +171,8 @@ function ConnectedClients({ org, project }: { org: string; project: string }) {
       <List
         inset
         density="comfortable"
+        // The address it receives sign-ins at is what tells a client from one that only takes its name.
+        wrapSubtitle
         aria-label={t("project.tools.connected", "Connected clients")}
         loading={grants.isPending}
         empty={

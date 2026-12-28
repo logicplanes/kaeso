@@ -8,7 +8,6 @@ import { t } from "~/i18n";
 import { SavedSwitch } from "~/kaeso/saved-switch";
 import { ToolDefinition } from "~/kaeso/tool-definition";
 import { ToolLead } from "~/kaeso/tool-facts";
-import { heldReason } from "./tool-state";
 import { useToolSwitches } from "./use-tool-switches";
 
 export function ToolBody({ org, project, tool }: { org: string; project: string; tool: ProjectToolView; onClose: () => void }) {
@@ -51,7 +50,11 @@ export function ToolBody({ org, project, tool }: { org: string; project: string;
           }
           checked={tool.enabled}
           disabled={!canManage || tool.state !== "active"}
-          {...(!canManage ? { disabledReason: needs("tools.manage") } : tool.state !== "active" ? { disabledReason: heldReason(tool) } : {})}
+          {...(!canManage
+            ? { disabledReason: needs("tools.manage") }
+            : tool.state !== "active"
+              ? { disabledReason: t("project.tools.waitsForReview", "Waits for review") }
+              : {})}
           save={(enabled) => switches.mutateAsync({ tools: [tool], enabled })}
         />
       </div>
