@@ -43,6 +43,14 @@ const EXAMPLES: &[(&str, &[&str])] = &[
         &["kaeso request follow --project Checkout --failed true"],
     ),
     (
+        "usage today",
+        &["kaeso usage today", "kaeso usage today --project Checkout"],
+    ),
+    (
+        "usage split",
+        &["kaeso usage split --by project --top 5 --top-by cost"],
+    ),
+    (
         "usage show",
         &[
             "kaeso usage show --from 2026-12-01 --by model",

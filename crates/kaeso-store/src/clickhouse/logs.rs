@@ -6,7 +6,7 @@ use uuid::Uuid;
 use super::clients::CLIENT_SQL;
 use super::{Bounded, ClickHouse, parts};
 use crate::StoreError;
-use crate::pg::usage::{Filter as UsageFilter, Member};
+use crate::pg::usage::{Filter as UsageFilter, Member, SplitDays, SplitPart, Step, TopBy};
 
 #[derive(Clone, Debug, PartialEq, Row, Serialize, Deserialize)]
 pub struct LogRow {
@@ -337,6 +337,7 @@ pub async fn search(
 enum Bind {
     Uuid(Uuid),
     Uuids(Vec<Uuid>),
+    Strs(Vec<String>),
     Millis(OffsetDateTime),
     Str(String),
     U16(u16),
@@ -350,6 +351,7 @@ impl Bind {
         match self {
             Bind::Uuid(u) => q.bind(u),
             Bind::Uuids(ids) => q.bind(ids),
+            Bind::Strs(all) => q.bind(all),
             Bind::Millis(t) => {
                 q.bind(i64::try_from(t.unix_timestamp_nanos() / 1_000_000).unwrap_or(0))
             }
@@ -607,6 +609,411 @@ pub async fn common_errors(
         q = b.bind(q);
     }
     q.fetch_all::<ErrorGroup>().bounded(ch).await
+}
+
+/// A stretch of one project's time, its end left out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Stretch {
+    pub project: Uuid,
+    pub from: OffsetDateTime,
+    pub until: OffsetDateTime,
+}
+
+/// Why most of a stretch's failed requests failed.
+#[derive(Clone, Debug, PartialEq, Eq, Row, Deserialize)]
+pub struct MainError {
+    /// Which of the stretches asked for, counted from 1.
+    pub stretch: u32,
+    pub error_kind: String,
+    pub status: u16,
+    pub provider: String,
+    pub count: u64,
+}
+
+/// The most frequent error kind, status and provider of each stretch, in one read. A stretch
+/// without a failed request in the log is left out.
+pub async fn main_errors(
+    ch: &ClickHouse,
+    org: Uuid,
+    stretches: &[Stretch],
+) -> Result<Vec<MainError>, StoreError> {
+    let (Some(from), Some(until)) = (
+        stretches.iter().map(|s| s.from).min(),
+        stretches.iter().map(|s| s.until).max(),
+    ) else {
+        return Ok(Vec::new());
+    };
+    let inside = vec![
+        "(project_id = ? AND started_at >= fromUnixTimestamp64Milli(?) AND started_at < fromUnixTimestamp64Milli(?))";
+        stretches.len()
+    ];
+    let sql = format!(
+        "SELECT toUInt32(arrayFirstIndex(x -> x, [{}])) AS stretch, error_kind, status, provider, \
+         count() AS count FROM request_log WHERE org_id = ? AND project_id IN ? \
+         AND started_at >= fromUnixTimestamp64Milli(?) AND started_at < fromUnixTimestamp64Milli(?) \
+         AND status >= 400 GROUP BY stretch, error_kind, status, provider HAVING stretch > 0 \
+         ORDER BY stretch, count DESC, error_kind, status, provider LIMIT 1 BY stretch",
+        inside.join(", ")
+    );
+    let mut binds = Vec::new();
+    for s in stretches {
+        binds.extend([
+            Bind::Uuid(s.project),
+            Bind::Millis(s.from),
+            Bind::Millis(s.until),
+        ]);
+    }
+    let mut projects: Vec<Uuid> = stretches.iter().map(|s| s.project).collect();
+    projects.sort_unstable();
+    projects.dedup();
+    binds.extend([
+        Bind::Uuid(org),
+        Bind::Uuids(projects),
+        Bind::Millis(from),
+        Bind::Millis(until),
+    ]);
+    let mut q = ch.client().query(&sql);
+    for b in binds {
+        q = b.bind(q);
+    }
+    q.fetch_all::<MainError>().bounded(ch).await
+}
+
+/// How the request log is split: as [`crate::pg::usage::Split`], also by what only it knows.
+#[derive(Clone, Copy, Debug)]
+pub struct LogSplit {
+    pub by: TimelineGroup,
+    pub top: u32,
+    pub then: Option<TimelineGroup>,
+    pub then_top: u32,
+    pub top_by: TopBy,
+}
+
+impl LogSplit {
+    fn keys(&self) -> String {
+        let then = self.then.map_or("''", TimelineGroup::key);
+        format!("{} AS split, {then} AS part", self.by.key())
+    }
+
+    // Millions of requests share a few of these; an app's name is found once for each, not once
+    // for every request.
+    fn columns(&self) -> String {
+        let mut columns = self.by.columns().to_vec();
+        columns.extend(self.then.map_or(&[][..], TimelineGroup::columns));
+        columns.sort_unstable();
+        columns.dedup();
+        columns.join(", ")
+    }
+
+    fn size(&self, of: &str) -> String {
+        match self.top_by {
+            TopBy::Requests => format!("countIf({STARTED} AND {of})"),
+            TopBy::Errors => format!("countIf(status >= 400 AND {STARTED} AND {of})"),
+            TopBy::Tokens => format!(
+                "sumIf(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens, {of})"
+            ),
+            TopBy::Cost => format!("sumIf(cost, {of})"),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Row, Deserialize)]
+struct Listed {
+    split: String,
+    part: String,
+    groups: u64,
+    parts: u64,
+}
+
+#[derive(Clone, Debug, Row, Deserialize)]
+struct LogPart {
+    start_unix: i64,
+    // Places in the lists of groups and of parts, counted from 1; 0 for all others.
+    split: u32,
+    part: u32,
+    requests: u64,
+    errors: u64,
+    input_tokens: u64,
+    output_tokens: u64,
+    cache_read_tokens: u64,
+    cache_write_tokens: u64,
+    cost: i128,
+}
+
+// One text for a part of a group: neither key holds a zero byte.
+fn path(split: &str, part: &str) -> String {
+    format!("{split}\0{part}")
+}
+
+const PATH: &str = "concat(split, char(0), part)";
+
+/// The request log split by day, or by hour, and group; costs are in dollars. What a group is made
+/// of is decided first, so that what is read afterwards has a bound, however many there are.
+pub async fn split(
+    ch: &ClickHouse,
+    org: Uuid,
+    project: Option<Uuid>,
+    days: SplitDays,
+    split: LogSplit,
+    filter: &UsageFilter,
+) -> Result<Vec<SplitPart>, StoreError> {
+    let from = days.from.midnight().assume_utc();
+    let day = time::Duration::DAY;
+    let end = days.to.midnight().assume_utc() + day;
+    let first = days.before.map_or(from, |b| b.from.midnight().assume_utc());
+    let before_end = days
+        .before
+        .map_or(from, |b| b.to.midnight().assume_utc() + day);
+    let of = Timeline {
+        project,
+        filter: filter.clone(),
+        ..Timeline::default()
+    };
+    let inside = |sql: &mut String, binds: &mut Vec<Bind>| {
+        timeline_where(org, first, end, &of, sql, binds);
+        sql.push_str(
+            " AND (started_at >= fromUnixTimestamp64Milli(?) OR started_at < fromUnixTimestamp64Milli(?))",
+        );
+        binds.extend([Bind::Millis(from), Bind::Millis(before_end)]);
+    };
+    let now = "started_at >= fromUnixTimestamp64Milli(?)";
+    let mut sql = format!(
+        "SELECT split, part, groups, parts FROM (SELECT split, part, \
+         uniqExact(split) OVER () AS groups, count() OVER (PARTITION BY split) AS parts, \
+         dense_rank() OVER (ORDER BY size DESC, split) AS place, \
+         row_number() OVER (PARTITION BY split ORDER BY greatest(size_now, size_before) DESC, part) AS part_place \
+         FROM (SELECT split, part, size_now, size_before, greatest(sum(size_now) OVER (PARTITION BY split), \
+         sum(size_before) OVER (PARTITION BY split)) AS size FROM (SELECT {keys}, sum(n) AS size_now, \
+         sum(b) AS size_before FROM (SELECT {columns}, {size_now} AS n, {size_before} AS b",
+        keys = split.keys(),
+        columns = split.columns(),
+        size_now = split.size(now),
+        size_before = split.size(&format!("NOT ({now})")),
+    );
+    let mut binds = vec![Bind::Millis(from), Bind::Millis(from)];
+    inside(&mut sql, &mut binds);
+    sql.push_str(&format!(
+        " GROUP BY {}) GROUP BY split, part))) WHERE place <= ? AND part_place <= ?",
+        split.columns()
+    ));
+    binds.push(Bind::I64(i64::from(split.top)));
+    binds.push(Bind::I64(i64::from(split.then_top)));
+    let mut q = ch.client().query(&sql);
+    for b in binds {
+        q = b.bind(q);
+    }
+    let listed = q.fetch_all::<Listed>().bounded(ch).await?;
+    let mut groups: Vec<String> = listed.iter().map(|l| l.split.clone()).collect();
+    groups.sort_unstable();
+    groups.dedup();
+    let paths: Vec<String> = listed.iter().map(|l| path(&l.split, &l.part)).collect();
+
+    let mut sql = format!(
+        "SELECT start_unix, toUInt32(indexOf(?, k.split)) AS split, toUInt32(indexOf(?, k.path)) AS part, \
+         sum(n) AS requests, sum(e) AS errors, sum(i) AS input_tokens, sum(o) AS output_tokens, \
+         sum(cr) AS cache_read_tokens, sum(cw) AS cache_write_tokens, sum(c) AS cost \
+         FROM (SELECT start_unix, {keys}, {PATH} AS path, n, e, i, o, cr, cw, c FROM (SELECT \
+         toInt64(toUnixTimestamp(toStartOfInterval(started_at, toIntervalSecond(?), 'UTC'))) AS start_unix, \
+         {columns}, countIf({STARTED}) AS n, countIf(status >= 400 AND {STARTED}) AS e, \
+         sum(input_tokens) AS i, sum(output_tokens) AS o, sum(cache_read_tokens) AS cr, \
+         sum(cache_write_tokens) AS cw, sum(cost) AS c",
+        keys = split.keys(),
+        columns = split.columns(),
+    );
+    let step = if days.step == Step::Hour {
+        3600
+    } else {
+        86_400
+    };
+    let mut binds = vec![
+        Bind::Strs(groups.clone()),
+        Bind::Strs(paths),
+        Bind::I64(step),
+    ];
+    inside(&mut sql, &mut binds);
+    sql.push_str(&format!(
+        " GROUP BY start_unix, {})) AS k GROUP BY start_unix, split, part",
+        split.columns()
+    ));
+    let mut q = ch.client().query(&sql);
+    for b in binds {
+        q = b.bind(q);
+    }
+    let read = q.fetch_all::<LogPart>().bounded(ch).await?;
+    let place = |n: u32| usize::try_from(n).ok()?.checked_sub(1);
+    let whole = |n: u64| i64::try_from(n).unwrap_or(i64::MAX);
+    Ok(read
+        .into_iter()
+        .filter_map(|r| {
+            let at = OffsetDateTime::from_unix_timestamp(r.start_unix).ok()?;
+            let at = time::PrimitiveDateTime::new(at.date(), at.time());
+            let is_now = at >= days.from.midnight();
+            let until = if is_now {
+                days.until
+            } else {
+                days.before.map_or(days.from.midnight(), |b| b.until)
+            };
+            let group = place(r.split).and_then(|n| groups.get(n)).cloned();
+            let of_group = listed.iter().find(|l| Some(&l.split) == group.as_ref());
+            Some(SplitPart {
+                at,
+                now: is_now,
+                open: at >= until,
+                part: place(r.part)
+                    .and_then(|n| listed.get(n))
+                    .map(|l| l.part.clone()),
+                groups: listed.first().map_or(0, |l| whole(l.groups)),
+                parts: of_group.map(|l| whole(l.parts)),
+                split: group,
+                requests: whole(r.requests),
+                errors: whole(r.errors),
+                input_tokens: whole(r.input_tokens),
+                output_tokens: whole(r.output_tokens),
+                cache_read_tokens: whole(r.cache_read_tokens),
+                cache_write_tokens: whole(r.cache_write_tokens),
+                cost: kaeso_core::cost::cost_from_raw(r.cost),
+            })
+        })
+        .collect())
+}
+
+/// Whose answers took how long: all of them, those of a group, or those of one of its parts, each
+/// `None` standing for all others.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum TimesOf {
+    All,
+    Group(Option<String>),
+    Part(String, Option<String>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Times {
+    pub requests: u64,
+    pub median_ms: f64,
+    pub p95_ms: f64,
+}
+
+#[derive(Clone, Debug, Row, Deserialize)]
+struct TimesRow {
+    split: u32,
+    part: u32,
+    // Which of the two were summed over, as the bits of `grouping`.
+    over: u64,
+    requests: u64,
+    times: Vec<f64>,
+}
+
+/// How long the answered requests from `from` up to `end` took, by the groups and parts listed.
+pub async fn split_times(
+    ch: &ClickHouse,
+    org: Uuid,
+    project: Option<Uuid>,
+    (from, end): (OffsetDateTime, OffsetDateTime),
+    split: LogSplit,
+    listed: &[(String, Vec<String>)],
+    filter: &UsageFilter,
+) -> Result<Vec<(TimesOf, Times)>, StoreError> {
+    let groups: Vec<String> = listed.iter().map(|(g, _)| g.clone()).collect();
+    let parts: Vec<(&String, &String)> = listed
+        .iter()
+        .flat_map(|(g, parts)| parts.iter().map(move |p| (g, p)))
+        .collect();
+    let paths: Vec<String> = parts.iter().map(|(g, p)| path(g, p)).collect();
+    let mut sql = format!(
+        "SELECT g AS split, p AS part, toUInt64(grouping(g, p)) AS over, sum(n) AS requests, \
+         quantilesMerge(0.5, 0.95)(t) AS times FROM (SELECT toUInt32(indexOf(?, split)) AS g, \
+         toUInt32(indexOf(?, {PATH})) AS p, n, t FROM (SELECT {keys}, n, t FROM (SELECT {columns}, \
+         count() AS n, quantilesState(0.5, 0.95)(duration_ms) AS t",
+        keys = split.keys(),
+        columns = split.columns(),
+    );
+    let mut binds = vec![Bind::Strs(groups.clone()), Bind::Strs(paths)];
+    let of = Timeline {
+        project,
+        filter: filter.clone(),
+        failed: Some(false),
+        ..Timeline::default()
+    };
+    timeline_where(org, from, end, &of, &mut sql, &mut binds);
+    sql.push_str(&format!(
+        " AND {STARTED} AND {TIMED} GROUP BY {}))) GROUP BY GROUPING SETS ((g, p), (g), ())",
+        split.columns()
+    ));
+    let mut q = ch.client().query(&sql);
+    for b in binds {
+        q = b.bind(q);
+    }
+    let read = q.fetch_all::<TimesRow>().bounded(ch).await?;
+    Ok(read
+        .into_iter()
+        .filter_map(|r| {
+            let place = |n: u32| usize::try_from(n).ok()?.checked_sub(1);
+            let group = place(r.split).and_then(|n| groups.get(n)).cloned();
+            let of = match (r.over, group) {
+                (0, Some(group)) => {
+                    let part = place(r.part).and_then(|n| parts.get(n));
+                    TimesOf::Part(group, part.map(|(_, p)| (*p).clone()))
+                }
+                (1, group) => TimesOf::Group(group),
+                (3, _) => TimesOf::All,
+                _ => return None,
+            };
+            let [median_ms, p95_ms] = r.times[..] else {
+                return None;
+            };
+            Some((
+                of,
+                Times {
+                    requests: r.requests,
+                    median_ms,
+                    p95_ms,
+                },
+            ))
+        })
+        .collect())
+}
+
+/// How long answered requests took: in the last hour, and in the 24 hours before it.
+#[derive(Clone, Copy, Debug, PartialEq, Row, Deserialize)]
+pub struct AnswerTimes {
+    pub requests: u64,
+    pub median_ms: f64,
+    pub p95_ms: f64,
+    pub before: u64,
+    pub before_median_ms: f64,
+}
+
+pub async fn answer_times(
+    ch: &ClickHouse,
+    org: Uuid,
+    project: Option<Uuid>,
+    now: OffsetDateTime,
+) -> Result<AnswerTimes, StoreError> {
+    let last = "started_at >= fromUnixTimestamp64Milli(?)";
+    let of_project = if project.is_some() {
+        " AND project_id = ?"
+    } else {
+        ""
+    };
+    // The median and the 95th percentile are one read of the hour's durations.
+    let sql = format!(
+        "SELECT requests, times[1] AS median_ms, times[2] AS p95_ms, before, before_median_ms FROM ( \
+         SELECT countIf({last}) AS requests, quantilesIf(0.5, 0.95)(duration_ms, {last}) AS times, \
+         countIf(NOT ({last})) AS before, quantileIf(0.5)(duration_ms, NOT ({last})) AS before_median_ms \
+         FROM request_log WHERE org_id = ?{of_project} AND started_at >= fromUnixTimestamp64Milli(?) \
+         AND started_at <= fromUnixTimestamp64Milli(?) AND status < 400 AND {STARTED} AND {TIMED})"
+    );
+    let hour_ago = now - time::Duration::HOUR;
+    let mut binds: Vec<Bind> = (0..4).map(|_| Bind::Millis(hour_ago)).collect();
+    binds.push(Bind::Uuid(org));
+    binds.extend(project.map(Bind::Uuid));
+    binds.push(Bind::Millis(hour_ago - time::Duration::DAY));
+    binds.push(Bind::Millis(now));
+    let mut q = ch.client().query(&sql);
+    for b in binds {
+        q = b.bind(q);
+    }
+    q.fetch_one::<AnswerTimes>().bounded(ch).await
 }
 
 /// What [`client_groups`] groups a client's requests by.
@@ -1118,6 +1525,8 @@ pub enum TimelineGroup {
     ResponseCache,
     /// The source that reported observed requests, the nil id for the gateway's own.
     Source,
+    /// The provider key that paid, the nil id for requests no provider was sent.
+    BilledTo,
     /// The client app's session, such as Claude Code's; empty for requests without one.
     ClientSession,
     /// The repository a coding tool worked in; empty for requests without one.
@@ -1148,10 +1557,35 @@ impl TimelineGroup {
             TimelineGroup::Status => "toString(status)",
             TimelineGroup::ResponseCache => "response_cache",
             TimelineGroup::Source => "toString(source_id)",
+            TimelineGroup::BilledTo => "toString(credential_id)",
             TimelineGroup::ClientSession => "client_session_id",
             TimelineGroup::Repository => "repository",
             TimelineGroup::Branch => "if(branch = '', '', concat(repository, ':', branch))",
             TimelineGroup::Group => "arrayJoin(if(empty(groups), [''], groups))",
+        }
+    }
+
+    /// What `key` is made of.
+    fn columns(self) -> &'static [&'static str] {
+        match self {
+            TimelineGroup::Client => &["source", "user_agent"],
+            TimelineGroup::Project => &["project_id"],
+            TimelineGroup::Model => &["provider", "resolved_model"],
+            TimelineGroup::Provider => &["provider"],
+            TimelineGroup::Key => &["key_id", "source_id"],
+            TimelineGroup::Member => &["principal_id", "principal_kind"],
+            TimelineGroup::Route => &["egress_dialect", "ingress_dialect", "provider"],
+            TimelineGroup::ErrorKind => &["error_kind"],
+            TimelineGroup::Alias => &["alias"],
+            TimelineGroup::Endpoint => &["endpoint"],
+            TimelineGroup::Status => &["status"],
+            TimelineGroup::ResponseCache => &["response_cache"],
+            TimelineGroup::Source => &["source_id"],
+            TimelineGroup::BilledTo => &["credential_id"],
+            TimelineGroup::ClientSession => &["client_session_id"],
+            TimelineGroup::Repository => &["repository"],
+            TimelineGroup::Branch => &["branch", "repository"],
+            TimelineGroup::Group => &["groups"],
         }
     }
 }

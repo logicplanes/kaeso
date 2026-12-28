@@ -1319,5 +1319,16 @@
   "errors.share.revoked": "此共享链接已停用；请向发送者索取新链接。",
   "errors.share.notKept": "Kaeso 已无法读取此链接的地址；请为其更换新地址。",
   "errors.share.shownOnly": "此链接只保留其曾显示的数据；请分享新链接。",
-  "errors.share.changed": "其他人在此期间更改了此链接；请重新加载后重试。"
+  "errors.share.changed": "其他人在此期间更改了此链接；请重新加载后重试。",
+  "errors.usageTopByCost": "`top_by=cost` 需要查看费用的权限。",
+  "errors.usageTopBy": "请使用 `requests`、`tokens`、`errors` 或 `cost`。",
+  "errors.usageSplitBy": "`by` 按时间以外的内容拆分，例如 `model`；时间由 `step` 设置。",
+  "errors.usageSplitStep": "请使用 `hour`、`day`、`week` 或 `month`。",
+  "errors.usageSplitHourRange": "按小时拆分时最多涵盖 7 天；请改用 `day`。",
+  "errors.usageHoursKept": "小时数据保留 95 天；请改用 `day`。",
+  "errors.usageSplitWeekRange": "按周拆分时最多涵盖 2000 周；请改用 `month`。",
+  "errors.usageSplitTooLong": "`from` 过早，无法拆分。",
+  "errors.usageHoursGroups": "小时数据不区分 `route` 和 `billed_to`；请改用 `day`。",
+  "errors.usageSplitThen": "`then` 须按 `by` 和时间以外的内容拆分。",
+  "errors.usageSplitLogRange": "从请求日志拆分时最多涵盖 90 天。"
 }

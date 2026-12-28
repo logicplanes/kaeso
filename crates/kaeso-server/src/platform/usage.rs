@@ -84,7 +84,7 @@ fn not_a_key(field: &str) -> ApiError {
 }
 
 impl UsageFilter {
-    fn parse(&self) -> ApiResult<store::Filter> {
+    pub(super) fn parse(&self) -> ApiResult<store::Filter> {
         let model = self.model.as_deref().map(|m| match m.split_once('/') {
             Some((provider, id)) => store::Model {
                 provider: Some(provider.to_owned()),
@@ -252,7 +252,7 @@ pub struct UsageMedia {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Ids {
+pub(super) enum Ids {
     Plain,
     Project,
     Key,
@@ -261,7 +261,7 @@ enum Ids {
     Source,
 }
 
-fn ids_of(group: GroupBy) -> Ids {
+pub(super) fn ids_of(group: GroupBy) -> Ids {
     match group {
         GroupBy::Day
         | GroupBy::Week
@@ -277,7 +277,7 @@ fn ids_of(group: GroupBy) -> Ids {
     }
 }
 
-fn public_key(ids: Ids, key: String) -> String {
+pub(super) fn public_key(ids: Ids, key: String) -> String {
     let id = |s: &str| Uuid::parse_str(s).ok();
     match ids {
         Ids::Plain => key,
@@ -338,7 +338,7 @@ fn count(n: i64) -> u64 {
     u64::try_from(n).unwrap_or(0)
 }
 
-fn parse_day(field: &str, s: Option<&str>, default: Date) -> ApiResult<Date> {
+pub(super) fn parse_day(field: &str, s: Option<&str>, default: Date) -> ApiResult<Date> {
     match s {
         None => Ok(default),
         Some(s) => {
@@ -351,20 +351,46 @@ fn parse_day(field: &str, s: Option<&str>, default: Date) -> ApiResult<Date> {
 }
 
 #[derive(Clone, Copy)]
-struct Scope {
-    org: Uuid,
-    project: Option<Uuid>,
-    org_wide: bool,
-    costs: bool,
+pub(super) struct Scope {
+    pub org: Uuid,
+    pub project: Option<Uuid>,
+    pub org_wide: bool,
+    pub costs: bool,
 }
 
 impl Scope {
-    fn narrowed(self, filter: &ProjectFilter) -> Scope {
+    pub(super) fn narrowed(self, filter: &ProjectFilter) -> Scope {
         Scope {
             project: self.project.or(filter.project.map(|p| p.uuid())),
             ..self
         }
     }
+}
+
+pub(super) fn grouping(field: &str, name: &str, org_wide: bool) -> ApiResult<GroupBy> {
+    Ok(match name {
+        "day" => GroupBy::Day,
+        "week" => GroupBy::Week,
+        "month" => GroupBy::Month,
+        "model" => GroupBy::Model,
+        "provider" => GroupBy::Provider,
+        "key" => GroupBy::Key,
+        "member" => GroupBy::Member,
+        "route" => GroupBy::Route,
+        "billed_to" => GroupBy::BilledTo,
+        "source" => GroupBy::Source,
+        "project" if org_wide => GroupBy::Project,
+        _ => {
+            return Err(ApiError::invalid(
+                field,
+                if org_wide {
+                    "Use `project`, `billed_to` or what a project's usage groups by, such as `day`."
+                } else {
+                    "Use a grouping the usage API lists, such as `day`, `model`, `key` or `source`."
+                },
+            ));
+        }
+    })
 }
 
 async fn usage(
@@ -383,29 +409,11 @@ async fn usage(
             "`from` must be on or before `to`.",
         ));
     }
-    let group = match q.group_by.as_deref().unwrap_or("day") {
-        "day" => GroupBy::Day,
-        "week" => GroupBy::Week,
-        "month" => GroupBy::Month,
-        "model" => GroupBy::Model,
-        "provider" => GroupBy::Provider,
-        "key" => GroupBy::Key,
-        "member" => GroupBy::Member,
-        "route" => GroupBy::Route,
-        "billed_to" => GroupBy::BilledTo,
-        "source" => GroupBy::Source,
-        "project" if scope.org_wide => GroupBy::Project,
-        _ => {
-            return Err(ApiError::invalid(
-                "group_by",
-                if scope.org_wide {
-                    "Use `project`, `billed_to` or what a project's usage groups by, such as `day`."
-                } else {
-                    "Use a grouping the usage API lists, such as `day`, `model`, `key` or `source`."
-                },
-            ));
-        }
-    };
+    let group = grouping(
+        "group_by",
+        q.group_by.as_deref().unwrap_or("day"),
+        scope.org_wide,
+    )?;
     if group == GroupBy::Day && (to - from).whole_days() > 400 {
         return Err(ApiError::invalid(
             "from",
@@ -596,7 +604,7 @@ pub async fn project(
     usage(&state, &ctx, project_scope(&ctx)?, &q, &f).await
 }
 
-fn org_scope(ctx: &Ctx) -> ApiResult<Scope> {
+pub(super) fn org_scope(ctx: &Ctx) -> ApiResult<Scope> {
     let scope = ctx.org()?;
     Ok(Scope {
         org: scope.org.id,
@@ -606,7 +614,7 @@ fn org_scope(ctx: &Ctx) -> ApiResult<Scope> {
     })
 }
 
-fn project_scope(ctx: &Ctx) -> ApiResult<Scope> {
+pub(super) fn project_scope(ctx: &Ctx) -> ApiResult<Scope> {
     let scope = ctx.project()?;
     Ok(Scope {
         org: scope.project.org_id,

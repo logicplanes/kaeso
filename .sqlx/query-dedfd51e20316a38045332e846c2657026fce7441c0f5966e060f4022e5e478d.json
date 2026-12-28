@@ -1,0 +1,67 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT t.server_id, s.name AS server, p.project_id, array_agg(t.id ORDER BY t.id) AS \"tools!\", min(t.changed_at) AS since FROM mcp_tools t JOIN mcp_servers s ON s.id = t.server_id JOIN project_tools p ON p.tool_id = t.id AND p.enabled JOIN projects o ON o.id = p.project_id AND o.archived_at IS NULL WHERE t.org_id = $1 AND ($2::uuid IS NULL OR p.project_id = $2) AND t.state = 'changed' GROUP BY t.server_id, s.name, p.project_id ORDER BY t.server_id, p.project_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "server_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "mcp_tools",
+            "name": "server_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "server",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "mcp_servers",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "project_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "project_tools",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "tools!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "since",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "dedfd51e20316a38045332e846c2657026fce7441c0f5966e060f4022e5e478d"
+}

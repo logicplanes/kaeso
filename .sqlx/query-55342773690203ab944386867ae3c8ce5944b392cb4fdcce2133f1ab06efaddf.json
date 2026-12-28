@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT d.n AS \"n!\", u.project_id, (extract(epoch FROM date_bin('1 hour', u.quarter, d.start) - d.start) / 3600)::int AS \"hour!\", sum(u.requests)::bigint AS \"requests!\", sum(u.errors)::bigint AS \"errors!\" FROM unnest($3::timestamptz[]) WITH ORDINALITY AS d (start, n) JOIN usage_quarter_hours u ON u.quarter >= d.start AND u.quarter < d.start + interval '24 hours' WHERE u.org_id = $1 AND u.project_id = ANY($2) AND u.errors > 0 GROUP BY 1, 2, 3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "project_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "usage_quarter_hours",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "hour!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "requests!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "errors!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "55342773690203ab944386867ae3c8ce5944b392cb4fdcce2133f1ab06efaddf"
+}

@@ -75,6 +75,93 @@ fn usage_filters() -> Vec<Param> {
     ]
 }
 
+fn period(first: String) -> Vec<Param> {
+    vec![
+        filter("from", "from", t("DAY", "TAG", "日期"), first).day(),
+        filter(
+            "to",
+            "to",
+            t("DAY", "TAG", "日期"),
+            t(
+                "The last day, in the same forms; by default today",
+                "Der letzte Tag, in denselben Formen; ohne Angabe heute",
+                "结束日期，格式同上；默认今天",
+            ),
+        )
+        .day(),
+    ]
+}
+
+// `used` beside what is usual by now, such as `1,825 (usually 1,654)`.
+fn beside_usual(used: String, usual: String) -> String {
+    if used.is_empty() || usual.is_empty() {
+        return used;
+    }
+    let word = t("usually", "üblich", "通常");
+    format!("{used} ({word} {usual})")
+}
+
+fn today_count(item: &Value, key: &str) -> String {
+    let at = |of: &str| {
+        item.pointer(&format!("/today/{of}/{key}"))
+            .and_then(Value::as_u64)
+            .map(render::grouped)
+            .unwrap_or_default()
+    };
+    beside_usual(at("so_far"), at("usual/by_now"))
+}
+
+fn overview_money(item: &Value, at: &str) -> String {
+    let amount = render::money(item.pointer(at).unwrap_or(&Value::Null));
+    let currency = item.get("currency").and_then(Value::as_str);
+    match currency {
+        Some(currency) if !amount.is_empty() => format!("{amount} {currency}"),
+        _ => String::new(),
+    }
+}
+
+fn today_fields() -> Vec<Col> {
+    vec![
+        col(t("DAY (UTC)", "TAG (UTC)", "日期（UTC）"), "/today/day"),
+        col(t("REQUESTS", "ANFRAGEN", "请求数"), "").with(|o| today_count(o, "requests")),
+        col(t("ERRORS", "FEHLER", "错误数"), "").with(|o| today_count(o, "errors")),
+        col(t("COST", "KOSTEN", "费用"), "").with(|o| {
+            beside_usual(
+                overview_money(o, "/today/so_far/cost"),
+                overview_money(o, "/today/usual/by_now/cost"),
+            )
+        }),
+        col(t("THIS MONTH", "DIESER MONAT", "本月"), "").with(|o| overview_money(o, "/month/cost")),
+        col(t("MONTH'S END", "MONATSENDE", "月底"), "")
+            .with(|o| overview_money(o, "/month/projected_cost")),
+        col(t("BUDGET", "BUDGET", "预算"), "").with(|o| {
+            o.pointer("/month/budget")
+                .map_or_else(String::new, |budget| overview_money(budget, "/amount"))
+        }),
+        col(t("TO SEE TO", "ZU ERLEDIGEN", "待处理"), "/needs/total").count(),
+    ]
+}
+
+fn split_group(item: &Value) -> String {
+    match item.get("key").and_then(Value::as_str) {
+        None => t("all others", "alle anderen", "其他"),
+        Some(_) => group(item),
+    }
+}
+
+fn split_columns() -> Vec<Col> {
+    vec![
+        col(t("GROUP", "GRUPPE", "分组"), "").with(split_group),
+        col(t("REQUESTS", "ANFRAGEN", "请求数"), "/sum/requests").count(),
+        col(t("CHANGE", "ÄNDERUNG", "变化"), "/change/requests").count(),
+        col(t("ERRORS", "FEHLER", "错误数"), "/sum/errors").count(),
+        tokens("/sum/input_tokens"),
+        tokens("/sum/output_tokens"),
+        col(t("COST", "KOSTEN", "费用"), "").with(|g| overview_money(g, "/sum/cost")),
+        col(t("CHANGE", "ÄNDERUNG", "变化"), "").with(|g| overview_money(g, "/change/cost")),
+    ]
+}
+
 pub fn usage() -> Group {
     let rows = || {
         vec![
@@ -117,26 +204,11 @@ pub fn usage() -> Group {
             },
         )
         .alt("project", "orgs/{org}/projects/{project}/usage")
-        .param(filter(
-            "from",
-            "from",
-            t("DAY", "TAG", "日期"),
-            t(
+        .params(period(t(
                 "The first day, as 2026-01-31 in UTC, today or yesterday; by default 30 days ago",
                 "Der erste Tag, als 2026-01-31 in UTC, today oder yesterday; ohne Angabe vor 30 Tagen",
                 "起始日期（UTC），如 2026-01-31、today 或 yesterday；默认 30 天前",
-            ),
-        ).day())
-        .param(filter(
-            "to",
-            "to",
-            t("DAY", "TAG", "日期"),
-            t(
-                "The last day, in the same forms; by default today",
-                "Der letzte Tag, in denselben Formen; ohne Angabe heute",
-                "结束日期，格式同上；默认今天",
-            ),
-        ).day())
+            )))
         .param(
             filter(
                 "by",
@@ -152,6 +224,108 @@ pub fn usage() -> Group {
                 "day", "week", "month", "model", "provider", "key", "member", "route",
                 "billed_to", "source", "project",
             ]),
+        )
+        .params(usage_filters()),
+    )
+    .cmd(
+        Cmd::new(
+            "today",
+            Method::GET,
+            "orgs/{org}/overview",
+            t(
+                "Show today beside a usual day, and the month's cost",
+                "Heute neben einem üblichen Tag anzeigen, und die Kosten des Monats",
+                "查看今天与平常一天的对比，以及本月费用",
+            ),
+            View::Item {
+                at: "",
+                fields: today_fields(),
+            },
+        )
+        .alt("project", "orgs/{org}/projects/{project}/overview"),
+    )
+    .cmd(
+        Cmd::new(
+            "split",
+            Method::GET,
+            "orgs/{org}/usage/split",
+            t(
+                "Show the largest groups of a period, and how they changed since the one before",
+                "Die größten Gruppen eines Zeitraums anzeigen, und ihre Änderung zum Zeitraum davor",
+                "查看一段时间内最大的分组，以及相对上一时段的变化",
+            ),
+            View::List {
+                key: "usage",
+                columns: split_columns(),
+                empty: t(
+                    "There is no usage in this period.",
+                    "In diesem Zeitraum gibt es keine Nutzung.",
+                    "此期间没有用量。",
+                ),
+                paged: false,
+                page: None,
+            },
+        )
+        .alt("project", "orgs/{org}/projects/{project}/usage/split")
+        .params(period(t(
+            "The first day, as 2026-01-31 in UTC, today or yesterday; by default 29 days before the last",
+            "Der erste Tag, als 2026-01-31 in UTC, today oder yesterday; ohne Angabe 29 Tage vor dem letzten",
+            "起始日期（UTC），如 2026-01-31、today 或 yesterday；默认为结束日期前 29 天",
+        )))
+        .param(
+            filter(
+                "by",
+                "by",
+                t("GROUP", "GRUPPE", "分组"),
+                t(
+                    "What usage is split by",
+                    "Wonach die Nutzung geteilt wird",
+                    "按什么拆分用量",
+                ),
+            )
+            .choices(&[
+                "model", "provider", "key", "member", "route", "billed_to", "source", "project", "client", "repository", "branch", "alias", "error_kind",
+            ])
+            .required(),
+        )
+        .param(
+            filter(
+                "step",
+                "step",
+                t("STEP", "SCHRITT", "步长"),
+                t(
+                    "How long a step in the JSON output is, and how far back the period before lies; by default day",
+                    "Wie lang ein Schritt in der JSON-Ausgabe ist, und wie weit der Zeitraum davor zurückliegt; ohne Angabe day",
+                    "JSON 输出中每一步的时长，以及上一时段往前推多久；默认 day",
+                ),
+            )
+            .choices(&["hour", "day", "week", "month"]),
+        )
+        .param(
+            filter(
+                "top",
+                "top",
+                t("NUMBER", "ANZAHL", "数量"),
+                t(
+                    "How many groups are listed, 1 to 20; by default 7",
+                    "Wie viele Gruppen aufgeführt werden, 1 bis 20; ohne Angabe 7",
+                    "列出的分组数，1 到 20；默认 7",
+                ),
+            )
+            .int(),
+        )
+        .param(
+            filter(
+                "top-by",
+                "top_by",
+                t("MEASURE", "MASS", "指标"),
+                t(
+                    "What makes a group large; by default requests",
+                    "Was eine Gruppe groß macht; ohne Angabe requests",
+                    "按什么判断分组大小；默认 requests",
+                ),
+            )
+            .choices(&["requests", "tokens", "errors", "cost"]),
         )
         .params(usage_filters()),
     )

@@ -159,6 +159,7 @@ mod tests {
         let schema = resolved(document, schema);
         let list = schema
             .pointer("/properties/data")
+            .or_else(|| schema.pointer("/properties/groups"))
             .map_or(schema, |d| resolved(document, d));
         list.get("items")
     }

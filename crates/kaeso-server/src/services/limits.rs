@@ -2927,6 +2927,60 @@ async fn invalidate(state: &AppState, doubts: &[(String, Doubt)]) -> Result<(), 
     Ok(())
 }
 
+fn rolling_used(
+    l: &Limit,
+    fields: &std::collections::HashMap<String, i64>,
+    now: OffsetDateTime,
+) -> Option<i64> {
+    let from = first_hour(l, now);
+    fields.contains_key("a").then(|| {
+        fields
+            .iter()
+            .filter_map(|(f, v)| f.strip_prefix('b').map(|h| (h, *v)))
+            .filter(|(h, _)| h.parse::<i64>().is_ok_and(|h| h >= from))
+            .map(|(_, v)| v)
+            .sum()
+    })
+}
+
+/// What each of `budgets` has used in its window, in one read; `None` where nothing counts yet, as
+/// before the window's first request.
+pub async fn counted(
+    state: &AppState,
+    budgets: &[&Limit],
+    now: OffsetDateTime,
+) -> Result<Vec<Option<i64>>, LimitsError> {
+    if budgets.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut pipe = redis::pipe();
+    for l in budgets {
+        let key = state.valkey.key(&l.counter(now));
+        if l.rolling.is_some() {
+            pipe.cmd("HGETALL").arg(key);
+        } else {
+            pipe.cmd("HGET").arg(key).arg("v");
+        }
+    }
+    let mut conn = state.valkey.conn();
+    let read: Vec<redis::Value> =
+        tokio::time::timeout(VALKEY_DEADLINE, pipe.query_async(&mut conn))
+            .await
+            .map_err(|_| LimitsError::Timeout)??;
+    budgets
+        .iter()
+        .zip(read)
+        .map(|(l, value)| {
+            Ok(if l.rolling.is_some() {
+                rolling_used(l, &redis::from_redis_value(value)?, now)
+            } else {
+                redis::from_redis_value(value)?
+            })
+        })
+        .collect::<Result<_, redis::ParsingError>>()
+        .map_err(|e| LimitsError::Valkey(e.into()))
+}
+
 pub async fn current(
     state: &AppState,
     project: Uuid,
@@ -2962,15 +3016,7 @@ pub async fn current(
             .await
             .map_err(|e| unreadable(&LimitsError::Valkey(e)))
             .ok()?;
-        let from = first_hour(l, now);
-        fields.contains_key("a").then(|| {
-            fields
-                .iter()
-                .filter_map(|(f, v)| f.strip_prefix('b').map(|h| (h, *v)))
-                .filter(|(h, _)| h.parse::<i64>().is_ok_and(|h| h >= from))
-                .map(|(_, v)| v)
-                .sum()
-        })
+        rolling_used(l, &fields, now)
     } else {
         redis::cmd("HGET")
             .arg(state.valkey.key(&l.counter(now)))

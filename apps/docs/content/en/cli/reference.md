@@ -287,9 +287,9 @@ The prices a project pays for its models ([project prices](../concepts/currencie
 
 #### `kaeso usage`
 
-Verbs: `show`, `timeline`
+Verbs: `today`, `show`, `split`, `timeline`
 
-Requests, tokens and cost of the organization, or with `--project` of a project. `--from` and `--to` set the time range, as days such as `2026-01-31`, `today` or `yesterday` in UTC, and `--by` the grouping. Costs carry their currency. Where an option takes a time, as for `kaeso request` and `kaeso audit`, it also takes a day; a day given to `--to` includes that day.
+Requests, tokens and cost of the organization, or with `--project` of a project. `--from` and `--to` set the time range, as days such as `2026-01-31`, `today` or `yesterday` in UTC, and `--by` the grouping. Costs carry their currency. Where an option takes a time, as for `kaeso request` and `kaeso audit`, it also takes a day; a day given to `--to` includes that day. `today` shows today beside a usual day, where the month will end and how many things wait for somebody. `split` lists the `--top` largest groups of `--by` and all others, each with its change since the period before; `--top-by` says what makes a group large.
 
 #### `kaeso request`
 

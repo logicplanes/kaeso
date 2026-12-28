@@ -287,9 +287,9 @@ Die Preise, die ein Projekt für seine Modelle zahlt ([Projektpreise](../concept
 
 #### `kaeso usage`
 
-Verben: `show`, `timeline`
+Verben: `today`, `show`, `split`, `timeline`
 
-Anfragen, Tokens und Kosten der Organisation oder mit `--project` eines Projekts. `--from` und `--to` setzen den Zeitraum, als Tage wie `2026-01-31`, `today` oder `yesterday` in UTC, und `--by` die Gruppierung. Kosten tragen ihre Währung. Wo eine Option eine Zeit nimmt, wie bei `kaeso request` und `kaeso audit`, nimmt sie auch einen Tag; ein Tag bei `--to` schließt diesen Tag ein.
+Anfragen, Tokens und Kosten der Organisation oder mit `--project` eines Projekts. `--from` und `--to` setzen den Zeitraum, als Tage wie `2026-01-31`, `today` oder `yesterday` in UTC, und `--by` die Gruppierung. Kosten tragen ihre Währung. Wo eine Option eine Zeit nimmt, wie bei `kaeso request` und `kaeso audit`, nimmt sie auch einen Tag; ein Tag bei `--to` schließt diesen Tag ein. `today` zeigt heute neben einem üblichen Tag, wo der Monat enden wird und wie viel auf jemanden wartet. `split` führt die `--top` größten Gruppen von `--by` und alle anderen auf, jede mit ihrer Änderung zum Zeitraum davor; `--top-by` legt fest, was eine Gruppe groß macht.
 
 #### `kaeso request`
 

@@ -287,9 +287,9 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 
 #### `kaeso usage`
 
-动词：`show`、`timeline`
+动词：`today`、`show`、`split`、`timeline`
 
-组织的请求、Token 和费用，加上 `--project` 则是项目的。`--from` 和 `--to` 设置时间范围，取值为 UTC 日期，如 `2026-01-31`、`today` 或 `yesterday`；`--by` 设置分组方式。费用带有货币。在接受时间的选项中（如 `kaeso request` 和 `kaeso audit`），也可以填日期；`--to` 填日期时包含当天。
+组织的请求、Token 和费用，加上 `--project` 则是项目的。`--from` 和 `--to` 设置时间范围，取值为 UTC 日期，如 `2026-01-31`、`today` 或 `yesterday`；`--by` 设置分组方式。费用带有货币。在接受时间的选项中（如 `kaeso request` 和 `kaeso audit`），也可以填日期；`--to` 填日期时包含当天。`today` 显示今天与平常一天的对比、预计的月底结果以及待处理事项的数量。`split` 列出 `--by` 中最大的 `--top` 个分组和其他，并显示各自相对上一时段的变化；`--top-by` 决定按什么判断分组大小。
 
 #### `kaeso request`
 

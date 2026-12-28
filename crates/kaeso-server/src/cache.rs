@@ -44,6 +44,10 @@ const REFUSED_TOKEN_TTL: Duration = Duration::from_secs(600);
 
 const FLIGHT_IDLE: Duration = Duration::from_secs(60);
 
+// An entry is only asked for within its own quarter of an hour.
+const USUAL_DAYS_TTL: Duration = Duration::from_secs(15 * 60);
+const USUAL_DAYS_BYTES: u64 = 16 * 1024 * 1024;
+
 pub const TOUCH_EVERY: Duration = Duration::from_secs(60);
 // An upstream MCP server's version and, for older ones, its session; a session the server has
 // ended is rebuilt on its 404 before this runs out.
@@ -1075,6 +1079,12 @@ pub struct Caches {
     pub unknown_keys: Cache<String, ()>,
     pub key_blocks: Cache<String, time::OffsetDateTime>,
     pub time_zone: Cache<(), Arc<str>>,
+    /// The days before today an overview compares it with, per organization or project of it and
+    /// quarter of an hour.
+    pub usual_days: Cache<
+        (uuid::Uuid, Option<uuid::Uuid>, time::OffsetDateTime),
+        Arc<crate::platform::overview::Past>,
+    >,
     pub finished_videos: Cache<uuid::Uuid, Arc<kaeso_kpp::VideoJob>>,
     /// The log content parts this gateway wrote, per project, as it last wrote them.
     pub log_parts: Cache<
@@ -1197,6 +1207,11 @@ impl Caches {
                 .time_to_live(KEY_BLOCK_TTL)
                 .build(),
             time_zone: Cache::builder().max_capacity(1).time_to_live(TTL).build(),
+            usual_days: Cache::builder()
+                .max_capacity(USUAL_DAYS_BYTES)
+                .weigher(|_, past: &Arc<crate::platform::overview::Past>| past.weight())
+                .time_to_live(USUAL_DAYS_TTL)
+                .build(),
             finished_videos: Cache::builder()
                 .max_capacity(10_000)
                 .time_to_live(FINISHED_VIDEO_TTL)
@@ -1273,6 +1288,7 @@ impl Caches {
             unknown_keys: _,
             key_blocks: _,
             time_zone: _,
+            usual_days: _,
             finished_videos: _,
             log_parts: _,
             refreshes: _,
