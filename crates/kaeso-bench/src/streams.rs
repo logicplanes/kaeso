@@ -14,6 +14,7 @@ use tokio::task::JoinSet;
 
 use crate::client::{Call, Timing, connect, server_timing};
 use crate::harness::MODEL;
+use crate::machine::Ticks;
 use crate::stats::{Summary, difference};
 
 pub(crate) const PATH: &str = "/v1/chat/completions";
@@ -277,27 +278,34 @@ pub(crate) async fn run_all(
     run_with(target, specs, gateway_pid, Arc::new(Load::default())).await
 }
 
-/// As [`run_all`], and the streams opened one by one while all of `specs` were open.
+/// What was measured from the moment all streams were open until the first one ended.
+pub(crate) struct AllOpen {
+    pub(crate) new: Vec<Run>,
+    pub(crate) machine_busy: Option<f64>,
+}
+
+/// As [`run_all`], with new streams opened one by one while all of `specs` were open.
 pub(crate) async fn run_beside_new_ones(
     target: &Target,
     specs: Vec<Spec>,
     gateway_pid: Option<u32>,
-) -> (Vec<Run>, Memory, Vec<Run>) {
+) -> (Vec<Run>, Memory, AllOpen) {
     let load = Arc::new(Load::default());
-    let new = new_streams(target, &load, specs.len());
-    let ((runs, memory), new) =
-        tokio::join!(run_with(target, specs, gateway_pid, load.clone()), new);
-    (runs, memory, new)
+    let all_open = new_streams(target, &load, specs.len());
+    let ((runs, memory), all_open) =
+        tokio::join!(run_with(target, specs, gateway_pid, load.clone()), all_open);
+    (runs, memory, all_open)
 }
 
 // Opening every stream at once keeps the whole machine busy for a moment, and a stream's first
 // byte then mostly waits for the clients and the mock. One at a time, at a pace that doesn't
 // follow the answers, each meets the gateway as it is with `all` streams open.
-async fn new_streams(target: &Target, load: &Load, all: usize) -> Vec<Run> {
+async fn new_streams(target: &Target, load: &Load, all: usize) -> AllOpen {
     let over = || load.finished.load(Ordering::SeqCst) > 0;
     while load.opened.load(Ordering::SeqCst) < all && !over() {
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
+    let before = (!over()).then(Ticks::now).flatten();
     // Counted apart, so the memory per open stream stays that of the streams it is about.
     let apart = Arc::new(Load::default());
     let mut pace = tokio::time::interval(NEW_STREAM_EVERY);
@@ -313,7 +321,11 @@ async fn new_streams(target: &Target, load: &Load, all: usize) -> Vec<Run> {
         };
         tasks.spawn(run_one(target.clone(), spec, apart.clone()));
     }
-    tasks.join_all().await
+    let machine_busy = before.and_then(|before| Ticks::now()?.busy_share_since(before));
+    AllOpen {
+        new: tasks.join_all().await,
+        machine_busy,
+    }
 }
 
 async fn run_with(

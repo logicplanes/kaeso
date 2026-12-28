@@ -64,6 +64,15 @@ fn every_scenario_runs_at_small_sizes_without_leaks_or_unbounded_memory() {
         );
     }
     let results = &report["results"];
+    let streams = &results["streams"][0];
+    assert!(streams["gateway_cpu_us_per_stream"].as_f64().unwrap() > 0.0);
+    assert_eq!(
+        streams["machine_busy"]
+            .as_f64()
+            .is_some_and(|busy| busy > 0.0 && busy <= 1.0),
+        cfg!(target_os = "linux"),
+        "only Linux tells how busy the machine is: {streams}"
+    );
     assert_eq!(results["cancellation"]["upstream_left_open"], 0);
     assert_eq!(
         results["cancellation"]["reached_the_mock"],

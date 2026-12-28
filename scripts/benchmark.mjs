@@ -7,6 +7,9 @@ export const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z
 const COMMIT = /^[0-9a-f]{40}$/;
 
 export const THRESHOLD = 0.1;
+// On a machine this busy a new stream's first byte mostly waits for a processor, up to three times as long in one run of a
+// release as in the next.
+const FULL_FROM = 0.95;
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
 function parseVersion(text) {
@@ -83,7 +86,16 @@ function streamsMetrics(size) {
     { scenario, name: "Overhead p50", path: [...at, "overhead_ms", "p50"], unit: "ms", better: "lower" },
     // Of single new streams while all of them are open. The streams' own time while they open at once is in each run's
     // report, not here: it differs by a quarter from run to run of one release.
-    { scenario, name: "Added time to first byte p50, all open", path: [...at, "new_stream_added_ttfb_ms", "p50"], unit: "ms", better: "lower" },
+    {
+      scenario,
+      name: "Added time to first byte p50, all open",
+      path: [...at, "new_stream_added_ttfb_ms", "p50"],
+      load: [...at, "machine_busy"],
+      unit: "ms",
+      better: "lower",
+    },
+    { scenario, name: "Machine busy, all open", path: [...at, "machine_busy"], unit: "share", better: "lower" },
+    { scenario, name: "Gateway CPU per stream", path: [...at, "gateway_cpu_us_per_stream"], unit: "us", better: "lower" },
     { scenario, name: "Memory per open stream", path: [...at, "memory", "per_open_stream_bytes"], unit: "bytes", better: "lower" },
     { scenario, name: "Peak memory", path: [...at, "memory", "peak_bytes"], unit: "bytes", better: "lower" },
   ];
@@ -194,13 +206,15 @@ export function compare({ plan, machine, runs, threshold = THRESHOLD }) {
   const usable = (side) => checked.filter((run) => run.side === side && run.counts);
   const first = usable("version")[0] ?? usable("baseline")[0];
   const sizes = Array.isArray(first?.report.parameters?.stream_sizes) ? first.report.parameters.stream_sizes.filter(Number.isInteger) : [];
+  const measured = (side, path) =>
+    usable(side)
+      .map((run) => valueAt(run.report.results, path))
+      .filter((v) => v !== null);
+  // Only when both releases fill the machine: one that fills it alone has become slower and stays judged.
+  const full = (load) => load !== undefined && ["baseline", "version"].every((side) => (median(measured(side, load)) ?? 0) >= FULL_FROM);
   const rows = metrics(sizes).flatMap((metric) => {
-    const base = usable("baseline")
-      .map((run) => valueAt(run.report.results, metric.path))
-      .filter((v) => v !== null);
-    const next = usable("version")
-      .map((run) => valueAt(run.report.results, metric.path))
-      .filter((v) => v !== null);
+    const base = measured("baseline", metric.path);
+    const next = measured("version", metric.path);
     if (!base.length && !next.length) return [];
     return [
       {
@@ -210,6 +224,7 @@ export function compare({ plan, machine, runs, threshold = THRESHOLD }) {
         better: metric.better,
         runs: { baseline: base, version: next },
         ...judge(metric, base, next, threshold),
+        ...(full(metric.load) ? { regression: false, machine_full: true } : {}),
       },
     ];
   });
@@ -223,6 +238,7 @@ export function compare({ plan, machine, runs, threshold = THRESHOLD }) {
     ...(plan.images ? { images: { version: plan.images.version, baseline: plan.images.baseline }, driver: plain(plan.driver, 40) } : {}),
     complete: usable("version").length > 0 && usable("baseline").length > 0,
     threshold,
+    ...(rows.some((row) => row.unit === "share") ? { full_from: FULL_FROM } : {}),
     order: checked.map((run) => run.side),
     machine: {
       size: plain(machine.size, 40),
@@ -270,6 +286,7 @@ export function format(value, unit) {
   if (unit === "us") return formatUs(value);
   if (unit === "bytes") return formatBytes(value);
   if (unit === "mbps") return `${value.toFixed(1)} MiB/s`;
+  if (unit === "share") return `${(value * 100).toFixed(1)} %`;
   return value >= 100 ? per(Math.round(value)) : value.toFixed(1);
 }
 
@@ -285,13 +302,18 @@ function formatChange(change) {
   return `${pct > 0 ? "+" : pct < 0 ? "−" : "±"}${Math.abs(pct).toFixed(1)} %`;
 }
 
+function mark(row) {
+  if (row.machine_full) return "machine full, not judged";
+  return row.regression ? "regression" : "";
+}
+
 export function markdown(b) {
   const m = b.machine;
   const rounds = b.order.filter((side) => side === "version").length;
   const lines = [
     `## Kaeso ${b.version} against ${b.baseline}`,
     "",
-    `${b.images ? "The published gateway images of both releases" : "Both releases"} ran on one droplet in one run, ${rounds} times each in turn (${b.order.map((side) => b[side]).join(", ")}), each run on fresh databases. The table shows the median of each release's runs and, in brackets, the lowest and the highest. A change is a regression when it is more than ${Math.round(b.threshold * 100)} % worse, larger than either release's runs differ among themselves, and every run of ${b.version} is worse than every run of ${b.baseline}.`,
+    `${b.images ? "The published gateway images of both releases" : "Both releases"} ran on one droplet in one run, ${rounds} times each in turn (${b.order.map((side) => b[side]).join(", ")}), each run on fresh databases. The table shows the median of each release's runs and, in brackets, the lowest and the highest. A change is a regression when it is more than ${Math.round(b.threshold * 100)} % worse, larger than either release's runs differ among themselves, and every run of ${b.version} is worse than every run of ${b.baseline}.${b.full_from ? ` The time to first byte isn't judged where the machine was at least ${Math.round(b.full_from * 100)} % busy with both releases: it then says how long work waits for a processor.` : ""}`,
     "",
     "| | |",
     "| --- | --- |",
@@ -309,8 +331,7 @@ export function markdown(b) {
     `| Scenario | Number | ${b.baseline} | ${b.version} | Change | |`,
     "| --- | --- | --- | --- | --- | --- |",
     ...b.metrics.map(
-      (row) =>
-        `| ${row.scenario} | ${row.name} | ${withRange(row, "baseline")} | ${withRange(row, "version")} | ${formatChange(row.change)} | ${row.regression ? "regression" : ""} |`,
+      (row) => `| ${row.scenario} | ${row.name} | ${withRange(row, "baseline")} | ${withRange(row, "version")} | ${formatChange(row.change)} | ${mark(row)} |`,
     ),
     "",
   ];
@@ -319,6 +340,13 @@ export function markdown(b) {
       ? `**${b.regressions.length} regression${b.regressions.length === 1 ? "" : "s"} past ${Math.round(b.threshold * 100)} %:** ${b.regressions.join("; ")}.`
       : `No regression past ${Math.round(b.threshold * 100)} %.`,
   );
+  const unjudged = b.metrics.filter((row) => row.machine_full);
+  if (unjudged.length) {
+    lines.push(
+      "",
+      `Not judged, because both releases filled the machine: ${unjudged.map((row) => `${row.scenario}: ${row.name} (${formatChange(row.change)})`).join("; ")}.`,
+    );
+  }
   const troubled = b.runs.filter((run) => run.problems.length);
   if (troubled.length) {
     lines.push("", "Runs with problems:", "");

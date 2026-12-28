@@ -38,7 +38,7 @@ These options choose the scenarios and their sizes; every scenario and default a
 | --- | --- | --- |
 | `--scenarios` | All | Scenarios to run, comma-separated: `baseline`, `streams`, `cancellation`, `slow-clients`, `mixed`, `portal`, `agent`, `masking` |
 | `--baseline-requests`, `--baseline-concurrency` | 20,000, 64 | Non-streamed requests in the baseline and the connections they go over |
-| `--streams` | 100, 1,000, 5,000 | Concurrent stream counts, one run each |
+| `--streams` | 100, 1,000, 2,500, 5,000 | Concurrent stream counts, one run each |
 | `--gap-ms`, `--chunks` | 100, 100 | The mock's gap between two chunks and the chunks in a stream |
 | `--cancel-streams`, `--cancel-share` | 1,000, 0.3 | Streams in the cancellation scenario and the share that disconnects |
 | `--slow-streams`, `--slow-share` | 1,000, 0.1 | Streams in the slow-client scenario and the share that reads slowly |
@@ -97,6 +97,8 @@ Every time comes as percentiles over all requests or chunks of a run:
 | Latency | The client's time for a whole non-streamed request |
 | Gateway CPU per request | The CPU time, user and system, the gateway process used during the baseline divided by its requests, its background work included. It is what each request costs the machine that runs Kaeso, without the clients and the mock |
 | Added time to first byte | The client's time to the first chunk minus the provider's time to answer, the `upstream` entry of `server-timing`. It holds the overhead, Kaeso's work on the first chunk and the extra connection. **All open** is for the single streams that open while all the others are open: what a new stream waits on a gateway that serves so many. **Opening** is for the streams themselves, which open at once: they mostly wait for each other, the clients and the mock on a machine that is busy for a moment, so it differs widely from run to run |
+| Machine busy, all open | The share of the machine's CPU time that wasn't idle from the moment all streams were open until the first one ended, with the clients, the mock and the databases in it. Close to 100 %, work waits for a processor, and the added time to first byte shows how long. Only Linux reports it |
+| Gateway CPU per stream | The CPU time the gateway process used while one stream count ran, divided by those streams. The single new streams beside them are in it, so it is higher with few streams |
 | Added chunk gap | A percentile of the gaps between the client's reads through Kaeso, minus the same percentile with the mock alone. Values around zero mean Kaeso adds no delay between chunks |
 | Gateway memory | The gateway process's resident memory, read from the operating system: after the warm-up, at the peak, and when the most streams were open |
 | Per open stream | The memory with the most streams open, minus the memory after the warm-up, divided by the streams open then |
@@ -185,11 +187,15 @@ The report's table shows, for each scenario, the median of each release's three 
 
 The report names each regression.
 
+**On a full machine, the first byte isn't judged.** Where the machine was at least 95 % busy with both releases while all streams were open, the added time to first byte shows how long work waits for a processor, and differs up to threefold between runs of the same release. Its row then reads **machine full, not judged** in place of a verdict. Both values and the change stay, and **Machine busy, all open** shows the load. A release that fills the machine alone is still judged, and one that needs more CPU time shows it in **Gateway CPU per stream**, which stays steady on a full machine.
+
 Absolute numbers depend on the host a droplet lands on. Compare the two releases within one report: they ran on the same machine, in the same hour, in turns. The report names the CPU model, the kernel, the Docker version, the droplet's size, region and image, and both commits.
 
 **Reports from 0.10.7 on measure the published images.** Earlier reports measured a gateway that was built into `kaeso-bench` from each tag, with other compiler settings than the image, and scanned the built-in rules' text without the gateway. Compare the two releases within a report, and don't read the step from an earlier report to a later one as a change in Kaeso. The report names both images and the commit of `kaeso-bench`.
 
 **Reports after 0.11.8 time new streams while all are open.** Up to 0.11.8, **Added time to first byte** was that of the streams while they all opened at once. It differed by about a quarter from run to run of the same release, and a regression didn't have to exceed such a difference. Don't compare the old number with **Added time to first byte p50, all open**.
+
+**Reports after 0.12.0 judge the first byte only on a machine with room.** The report of 0.12.0 named the first byte at 5,000 streams a regression, and 22 further rounds, on a machine that was full with both releases, didn't confirm it. Since then the streams also run at 2,500, where the machine has room, and the report shows how busy it was and how much CPU time each stream took. Where both releases fill the machine, the first byte is shown but not judged. Earlier reports stay as they are.
 
 A run whose gateway names another version than its release doesn't count. A run that fails a check keeps its numbers, and the report lists the check under **Runs with problems**.
 

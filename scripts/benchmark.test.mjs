@@ -160,6 +160,104 @@ test("a slower release is named as a regression", () => {
   assert.match(md, /\*\*1 regression past 10 %:\*\* Baseline: Requests\/s\./);
 });
 
+// Rounds of [first byte in ms, share of the machine busy, the gateway's µs per stream] of new streams beside `streams` open ones.
+function streaming(streams, baseline, version) {
+  const side = (name, rounds) =>
+    rounds.map(([p50, machine_busy, gateway_cpu_us_per_stream], i) => {
+      const r = report({ version: name === "version" ? "3.4.6" : "3.4.5", commit: name === "version" ? NEW : OLD, rps: 5000, overhead: 0.05 });
+      r.parameters.stream_sizes = [streams];
+      r.results.streams = [{ streams, new_stream_added_ttfb_ms: { p50 }, machine_busy, gateway_cpu_us_per_stream }];
+      return { side: name, round: i + 1, exit: 0, report: r };
+    });
+  return compare({ plan, machine, runs: [...side("baseline", baseline), ...side("version", version)] });
+}
+const firstByte = (b) => b.metrics.find((m) => m.name === "Added time to first byte p50, all open");
+const slower = (rounds, factor, column) => rounds.map((run) => run.map((v, i) => (i === column ? v * factor : v)));
+
+// Measured rounds of one release at 2,500 streams, where the machine has room.
+const ROOM = [
+  [0.92, 0.617, 5502],
+  [1.001, 0.6, 5497],
+  [0.922, 0.587, 5432],
+];
+// Measured first bytes of two releases that turned out equal in 22 further rounds, on a machine both fill.
+const FULL = [
+  [44.7, 0.991, 5301],
+  [57.0, 0.993, 5320],
+  [52.5, 0.992, 5310],
+];
+const FULL_NEXT = [
+  [88.9, 0.99, 5310],
+  [57.8, 0.994, 5329],
+  [87.8, 0.992, 5301],
+];
+
+test("the first byte on a machine both releases fill isn't judged, and the report says so with the load beside it", () => {
+  const b = streaming(5000, FULL, FULL_NEXT);
+  assert.equal(firstByte(b).machine_full, true);
+  assert.deepEqual(b.regressions, []);
+  const md = markdown(b);
+  assert.match(
+    md,
+    /\| 5,000 streams \| Added time to first byte p50, all open \| 52\.5 ms \(44\.7 ms to 57\.0 ms\) \| 87\.8 ms \(57\.8 ms to 88\.9 ms\) \| \+67\.2 % \| machine full, not judged \|/,
+  );
+  assert.match(md, /\| 5,000 streams \| Machine busy, all open \| 99\.2 % \(99\.1 % to 99\.3 %\) \| 99\.2 % \(99\.0 % to 99\.4 %\) \| ±0\.0 % \| {2}\|/);
+  assert.match(md, /isn't judged where the machine was at least 95 % busy with both releases/);
+  assert.match(md, /^Not judged, because both releases filled the machine: 5,000 streams: Added time to first byte p50, all open \(\+67\.2 %\)\.$/m);
+});
+
+test("without a measured load of at least 95 % for both releases, the first byte is judged", () => {
+  const load = (rounds, busy) => rounds.map(([ms, , us]) => [ms, busy, us]);
+  assert.equal(firstByte(streaming(5000, load(FULL, 0.95), load(FULL_NEXT, 0.95))).machine_full, true);
+  for (const [why, baseline, version] of [
+    ["nobody measured the load", load(FULL), load(FULL_NEXT)],
+    ["the load of the release before is missing", load(FULL), FULL_NEXT],
+    ["the release before had room", load(FULL, 0.949), FULL_NEXT],
+    ["the new release had room", FULL, load(FULL_NEXT, 0.949)],
+  ]) {
+    const row = firstByte(streaming(5000, baseline, version));
+    assert.equal("machine_full" in row, false, why);
+    assert.equal(row.regression, true, why);
+  }
+  const unmeasured = markdown(streaming(5000, load(FULL), load(FULL_NEXT)));
+  assert.ok(!/busy|judged/.test(unmeasured), "a report without the load doesn't speak of it");
+});
+
+test("a release that answers 20 % slower while the machine has room is a regression", () => {
+  assert.deepEqual(streaming(2500, ROOM, ROOM).regressions, []);
+  assert.deepEqual(streaming(2500, ROOM, slower(ROOM, 1.2, 0)).regressions, ["2,500 streams: Added time to first byte p50, all open"]);
+});
+
+test("a release that alone fills the machine is a regression by its first byte, the load and its processor time", () => {
+  const before = [
+    [1.222, 0.767, 5310],
+    [1.599, 0.799, 5340],
+    [1.193, 0.759, 5280],
+  ];
+  const after = [
+    [18.8, 0.994, 7700],
+    [13.3, 0.991, 7740],
+    [17.1, 0.993, 7650],
+  ];
+  const b = streaming(5000, before, after);
+  assert.deepEqual(b.regressions, [
+    "5,000 streams: Added time to first byte p50, all open",
+    "5,000 streams: Machine busy, all open",
+    "5,000 streams: Gateway CPU per stream",
+  ]);
+  assert.ok(!markdown(b).includes("not judged"));
+});
+
+test("a release that needs more processor time on a machine both fill is a regression by that time", () => {
+  const b = streaming(5000, FULL, slower(FULL_NEXT, 1.2, 2));
+  assert.equal(firstByte(b).machine_full, true);
+  assert.deepEqual(b.regressions, ["5,000 streams: Gateway CPU per stream"]);
+  assert.match(
+    markdown(b),
+    /\| 5,000 streams \| Gateway CPU per stream \| 5\.31 ms \(5\.30 ms to 5\.32 ms\) \| 6\.37 ms \(6\.36 ms to 6\.39 ms\) \| \+20\.0 % \| regression \|/,
+  );
+});
+
 test("runs of the wrong build don't count, and failed checks are named", () => {
   const wrong = { report: report({ version: "3.4.6", commit: OLD, rps: 1, overhead: 9 }) };
   const failing = {
@@ -219,6 +317,7 @@ test("numbers read the way kaeso-bench writes them", () => {
   assert.equal(format(200 * 1024 ** 2, "bytes"), "200.0 MiB");
   assert.equal(format(5123.4, "rate"), "5,123");
   assert.equal(format(12.34, "rate"), "12.3");
+  assert.equal(format(0.9917, "share"), "99.2 %");
   assert.equal(format(null, "ms"), "n/a");
 });
 

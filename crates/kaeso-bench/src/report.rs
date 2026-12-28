@@ -52,6 +52,10 @@ fn bytes(v: Option<f64>) -> String {
     }
 }
 
+fn share(v: Option<f64>) -> String {
+    v.map_or_else(|| "n/a".to_owned(), |v| format!("{:.1} %", v * 100.0))
+}
+
 fn int(v: Option<u64>) -> Option<f64> {
     v.map(|v| v as f64)
 }
@@ -288,6 +292,8 @@ pub(crate) fn table(r: &Report<'_>) -> String {
                 "Overhead p50 / p99",
                 "Added time to first byte p50 / p99, opening",
                 "Added time to first byte p50, all open",
+                "Machine busy, all open",
+                "Gateway CPU per stream",
                 "Added chunk gap p50 / p99",
                 "Gateway memory before",
                 "With most open",
@@ -303,6 +309,8 @@ pub(crate) fn table(r: &Report<'_>) -> String {
                     percentiles(&s.overhead_ms),
                     percentiles(&s.added_ttfb_ms),
                     ms(s.new_stream_added_ttfb_ms.p50),
+                    share(s.machine_busy),
+                    us(s.gateway_cpu_us_per_stream),
                     pair(&s.added_chunk_gap_ms),
                     bytes(int(s.memory.before_bytes)),
                     format!(

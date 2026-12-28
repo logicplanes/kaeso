@@ -12,8 +12,8 @@ use crate::baseline::{self, Baseline, Until};
 use crate::harness::{Install, by_label};
 use crate::stats::Summary;
 use crate::streams::{
-    self, Memory, Pair, Profile, Role, Run, SLOW_GAP, SLOW_TEXT_CHUNKS, Spec, Target, added_ttfb,
-    cancel_point, healthy, picked, upstream_left_open,
+    self, AllOpen, Memory, Pair, Profile, Role, Run, SLOW_GAP, SLOW_TEXT_CHUNKS, Spec, Target,
+    added_ttfb, cancel_point, healthy, picked, upstream_left_open,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, ValueEnum)]
@@ -92,6 +92,9 @@ pub(crate) struct StreamsResult {
     pub(crate) added_ttfb_ms: Summary,
     /// Of single new streams while all of them were open.
     pub(crate) new_stream_added_ttfb_ms: Summary,
+    /// The share of the machine's processor time that wasn't idle meanwhile.
+    pub(crate) machine_busy: Option<f64>,
+    pub(crate) gateway_cpu_us_per_stream: Option<f64>,
     pub(crate) added_chunk_gap_ms: Pair,
     pub(crate) memory: Memory,
     pub(crate) incomplete: usize,
@@ -317,7 +320,7 @@ impl Bench<'_> {
             Until::Count(p.baseline_requests),
         )
         .await;
-        b.gateway_cpu_us_per_request = cpu_per_request(cpu_before, pid, b.requests);
+        b.gateway_cpu_us_per_request = cpu_us_per(b.requests, cpu_before, pid);
         let direct = baseline::run(
             self.install.mock_addr,
             &self.target(true).bearer,
@@ -380,7 +383,7 @@ impl Bench<'_> {
             Until::Stopped(stopped),
         )
         .await;
-        b.gateway_cpu_us_per_request = cpu_per_request(cpu_before, pid, b.requests);
+        b.gateway_cpu_us_per_request = cpu_us_per(b.requests, cpu_before, pid);
         self.check(
             "portal",
             "every tool call reached the MCP server",
@@ -570,12 +573,11 @@ impl Bench<'_> {
             self.plan.gap(),
             &format!("s{n}"),
         );
-        let (runs, memory, new) = streams::run_beside_new_ones(
-            &self.target(false),
-            specs,
-            Some(self.install.gateway.pid),
-        )
-        .await;
+        let pid = self.install.gateway.pid;
+        let cpu_before = crate::machine::cpu_seconds(pid);
+        let (runs, memory, AllOpen { new, machine_busy }) =
+            streams::run_beside_new_ones(&self.target(false), specs, Some(pid)).await;
+        let gateway_cpu_us_per_stream = cpu_us_per(n, cpu_before, pid);
         let left = upstream_left_open(&self.install.mock, LEAK_WAIT).await;
         let through = Profile::of(runs.iter());
         let incomplete = incomplete(runs.iter());
@@ -612,6 +614,8 @@ impl Bench<'_> {
             upstream_ms: Summary::of(&upstreams(runs.iter())),
             added_ttfb_ms: added_ttfb(runs.iter()),
             new_stream_added_ttfb_ms: added_ttfb(new.iter()),
+            machine_busy,
+            gateway_cpu_us_per_stream,
             added_chunk_gap_ms: Pair::added(&through.chunk_gap_ms, &alone.chunk_gap_ms),
             through_kaeso: through,
             mock_alone: alone,
@@ -984,8 +988,8 @@ fn first_error(runs: &[Run]) -> String {
 }
 
 // Everything the gateway process did meanwhile counts, its background flushes included, so
-// this is what each request costs a machine running Kaeso.
-fn cpu_per_request(before: Option<f64>, pid: u32, requests: usize) -> Option<f64> {
+// this is what each request or stream costs a machine running Kaeso.
+fn cpu_us_per(count: usize, before: Option<f64>, pid: u32) -> Option<f64> {
     let used = crate::machine::cpu_seconds(pid)? - before?;
-    (requests > 0).then_some(used * 1_000_000.0 / requests as f64)
+    (count > 0).then_some(used * 1_000_000.0 / count as f64)
 }
