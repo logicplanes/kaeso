@@ -201,11 +201,11 @@ describe("client sessions", () => {
       const [from, first, last] = ["2026-12-27T17:40:00Z", "2026-12-27T20:20:00Z", "2026-12-28T01:40:00Z"] as const;
       const rows = promptRows([clientGroup({ id: PROMPT, first_at: first, ended_at: "2026-12-27T21:20:00Z" })], 1);
       const { container } = render(<Waterfall aria-label="By prompt" scale="clock" rows={rows} from={Date.parse(from)} to={Date.parse(last)} />);
-      const place = (el: HTMLElement) => parseFloat(/[\d.]+(?=%)/.exec(el.style.insetInlineStart)![0]);
-      const hours = [...container.querySelectorAll<HTMLElement>("span.absolute.inset-y-0")].map((tick) => ({ at: place(tick), says: tick.textContent! }));
+      const place = (el: HTMLElement) => Number(/[\d.]+(?=%)/.exec(el.style.insetInlineStart)?.[0]);
+      const hours = [...container.querySelectorAll<HTMLElement>("span.absolute.inset-y-0")].map((tick) => ({ at: place(tick), says: tick.textContent }));
       expect(hours.map((hour) => hour.says)).toEqual(["28 Dec", "02:00", "04:00", "06:00"]);
-      const [two, four] = [hours[1]!, hours[2]!];
-      const minutes = 120 + ((place(container.querySelector<HTMLElement>(".rounded-bar")!) - two.at) / (four.at - two.at)) * 120;
+      const [, two, four] = hours.map((hour) => hour.at) as [number, number, number];
+      const minutes = 120 + ((place(container.querySelector(".rounded-bar") as HTMLElement) - two) / (four - two)) * 120;
       expect(Math.round(minutes)).toBe(110);
       expect(startedText(first, false)).toBe("01:50:00");
     } finally {
