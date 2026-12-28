@@ -1,0 +1,21 @@
+{
+  "model": "z-ai/glm-5.3-flash-free",
+  "messages": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "Which color fills this picture? One word."
+        },
+        {
+          "type": "image_url",
+          "image_url": {
+            "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR4nGO4oKBAU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAE7YQD0suIYSAAAAAElFTkSuQmCC"
+          }
+        }
+      ]
+    }
+  ],
+  "max_tokens": 300
+}

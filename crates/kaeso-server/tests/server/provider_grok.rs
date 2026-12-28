@@ -48,7 +48,10 @@ async fn plan() -> Plan {
     let api = MockProvider::start().await;
     let app = App::start_full(
         &s,
-        &[("KAESO_PROVIDERS_XAI_BASE_URL", api.base_url.as_str())],
+        &[
+            ("KAESO_PROVIDERS_XAI_BASE_URL", api.base_url.as_str()),
+            ("KAESO_PROVIDERS_OPENAI_BASE_URL", api.base_url.as_str()),
+        ],
         None,
         None,
         Some(common::accounts_at(grok.base_url())),
@@ -177,6 +180,73 @@ async fn xai_errors_reach_the_app_in_its_format_without_a_retry() {
         .await;
     assert!(r.status.is_client_error() || r.status.is_server_error());
     assert!(!r.text().contains(&p.access_token().await));
+    p.services.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_used_up_plan_holds_every_model_of_it_those_priced_at_0_too() {
+    let p = plan().await;
+    let org = format!("/orgs/{}", p.owner.org_id);
+    let projects = p.app.get(&format!("{org}/projects"), &p.owner.cookie).await;
+    let project = projects.body["data"][0]["id"].as_str().unwrap().to_owned();
+    let base = format!("{org}/projects/{project}");
+    let create = async |path: &str, body: Value| {
+        let r = p
+            .app
+            .post(&format!("{base}/{path}"), body, Some(&p.owner.cookie))
+            .await;
+        assert_eq!(r.status, StatusCode::CREATED, "{path}: {:?}", r.body);
+        r.body
+    };
+    let second = create(
+        "models",
+        json!({ "provider": "xai", "model_id": "grok-4.6" }),
+    )
+    .await;
+    p.app
+        .post(
+            &format!("{org}/credentials"),
+            json!({ "provider": "openai", "name": "openai", "secret": "sk-test-grok-plan-0001" }),
+            Some(&p.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let other = create(
+        "models",
+        json!({ "provider": "openai", "model_id": "gpt-4o" }),
+    )
+    .await;
+    create("prices", json!({ "provider": "xai", "percent": 0 })).await;
+    let models = p.app.get(&format!("{base}/models"), &p.owner.cookie).await;
+    let first = models.body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["model_id"] == "grok-4.3")
+        .unwrap()["id"]
+        .clone();
+    let route = json!({
+        "type": "model", "model": first,
+        "fallback": {
+            "type": "model", "model": second["id"],
+            "fallback": { "type": "model", "model": other["id"] },
+        },
+    });
+    create("aliases", json!({ "name": "grok", "route": route })).await;
+    p.grok.reply_with(Reply::NoCredit);
+    for stream in [false, true] {
+        let mut asked = chat("grok", "Hi");
+        asked["stream"] = json!(stream);
+        let r = p.call("/v1/chat/completions", false, asked).await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        assert_eq!(r.header("kaeso-model"), Some("gpt-4o"));
+    }
+    let asked: Vec<Value> = p.sent().iter().map(|s| s.json()["model"].clone()).collect();
+    assert_eq!(
+        asked,
+        ["grok-4.3"],
+        "the plan is used up for its other models too"
+    );
     p.services.cleanup().await;
 }
 

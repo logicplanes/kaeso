@@ -4272,6 +4272,61 @@ pub const PROVIDERS: &[Provider] = &[
         regional: None,
         key_endpoint: None,
     },
+    Provider {
+        id: "orcarouter",
+        name: "OrcaRouter",
+        // https://docs.orcarouter.ai/getting-started/get-api-key.md
+        key_page: KeyPage {
+            url: "https://www.orcarouter.ai/console",
+            label: "API Keys",
+        },
+        key_prefix: Some("sk-orca-"),
+        default_base_url: "https://api.orcarouter.ai",
+        auth: AuthStyle::Bearer,
+        generation: DialectId::OpenAiChat,
+        count_tokens: None,
+        embeddings: Some(DialectId::OpenAiEmbeddings),
+        embeddings_profile: EmbeddingsProfile::OPENAI,
+        rerank: None,
+        images: &[],
+        speech: &[],
+        transcriptions: &[],
+        videos: &[],
+        decisions: &[],
+        dialects: &[
+            DialectId::OpenAiChat,
+            DialectId::OpenAiResponses,
+            DialectId::AnthropicMessages,
+            DialectId::OpenAiEmbeddings,
+        ],
+        // `/v1/messages` takes every model (https://docs.orcarouter.ai/native-formats/anthropic.md)
+        // with the bearer key (seen live). Only Claude speaks it natively; a router may choose it.
+        native: &[NativeDialect::of(DialectId::AnthropicMessages)
+            .for_models(&["anthropic/*", "orcarouter/*"])],
+        refused_key_messages: &[],
+        // The 403 for a model that isn't on the key's list; the key still calls its others
+        // (https://docs.orcarouter.ai/operations/errors.md).
+        withheld_model_messages: &["This token has no access to model"],
+        context_window_messages: &[],
+        reasoning_beyond_output_limit: false,
+        // About one answer in twenty lists only the routers (seen 2026-12-28), so a model that
+        // is missing says nothing.
+        listing: ModelListing::Partial,
+        end_user_limit: None,
+        chat: ChatProfile::compatible("OrcaRouter")
+            .reasoning_fields(&["reasoning_content"])
+            .with_orcarouter_errors(),
+        responses: ResponsesProfile::compatible("OrcaRouter"),
+        messages: MessagesProfile::compatible("OrcaRouter"),
+        gemini: GeminiProfile::GOOGLE_AI_STUDIO,
+        account: None,
+        routes: &[],
+        service_account: None,
+        account_scope: None,
+        api_root: None,
+        regional: None,
+        key_endpoint: None,
+    },
 ];
 
 const _: () = {
@@ -4314,12 +4369,33 @@ pub fn provider(id: &str) -> Option<&'static Provider> {
 // all of them, so only the reply says what a request cost
 // (https://openrouter.ai/docs/guides/administration/usage-accounting.md). Vercel's replies
 // document no cost; its spend comes from `GET /v1/generation` only.
-const CHARGE_IN_USAGE: &[&str] = &["openrouter"];
+// OrcaRouter names what it charged `cost_usd`, "a calculation made as the response is emitted,
+// with the same formula settlement uses" (https://docs.orcarouter.ai/operations/per-request-cost.md).
+const CHARGE_IN_USAGE: &[(&str, ChargeMember)] = &[
+    ("openrouter", ChargeMember::Cost),
+    ("orcarouter", ChargeMember::CostUsd),
+];
 
-/// Whether the provider's replies say what it charged for a request, which Kaeso bills instead
+/// The member of a reply's usage in which a provider says what it charged.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ChargeMember {
+    Cost,
+    CostUsd,
+}
+
+/// Where the provider's replies say what it charged for a request, which Kaeso bills instead
 /// of the catalogue's price.
-pub fn reports_charge(id: &str) -> bool {
-    CHARGE_IN_USAGE.contains(&id)
+pub fn reports_charge(id: &str) -> Option<ChargeMember> {
+    CHARGE_IN_USAGE
+        .iter()
+        .find(|(p, _)| *p == id)
+        .map(|(_, charge)| *charge)
+}
+
+/// The header that asks a provider to say in its reply what it charged, for a provider that
+/// says so only when asked (<https://docs.orcarouter.ai/operations/per-request-cost.md>).
+pub fn charge_header(id: &str) -> Option<(&'static str, &'static str)> {
+    (id == "orcarouter").then_some(("x-orcarouter-include-cost", "true"))
 }
 
 impl Provider {
@@ -4696,7 +4772,7 @@ mod tests {
         assert!(provider("gemini").is_none());
         assert_eq!(
             ids(),
-            "openai, anthropic, deepseek, xai, togetherai, groq, openrouter, mistral, vercel, cohere, ollama-cloud, moonshotai, alibaba, cerebras, zai, minimax, elevenlabs, google, gemini-agent-platform, fireworks-ai, nebius, sambanova, scaleway, huggingface, nvidia, baseten, siliconflow, standardcompute, cloudflare-ai-gateway, perplexity, typesafe, deepinfra, upstage, ionos, novita-ai, volcengine, ovhcloud, stepfun-ai, tencent-tokenhub, venice, amazon-bedrock, azure, voyage, jina, fal, replicate, deepgram, cartesia, qianfan, assemblyai, digitalocean, hetzner"
+            "openai, anthropic, deepseek, xai, togetherai, groq, openrouter, mistral, vercel, cohere, ollama-cloud, moonshotai, alibaba, cerebras, zai, minimax, elevenlabs, google, gemini-agent-platform, fireworks-ai, nebius, sambanova, scaleway, huggingface, nvidia, baseten, siliconflow, standardcompute, cloudflare-ai-gateway, perplexity, typesafe, deepinfra, upstage, ionos, novita-ai, volcengine, ovhcloud, stepfun-ai, tencent-tokenhub, venice, amazon-bedrock, azure, voyage, jina, fal, replicate, deepgram, cartesia, qianfan, assemblyai, digitalocean, hetzner, orcarouter"
         );
     }
 
@@ -4791,7 +4867,8 @@ mod tests {
                 "replicate",
                 "deepgram",
                 "qianfan",
-                "assemblyai"
+                "assemblyai",
+                "orcarouter"
             ]
         );
     }
@@ -6746,6 +6823,28 @@ mod tests {
     }
 
     #[test]
+    fn orcarouter_takes_one_bearer_key_for_every_format_and_is_asked_for_its_charge() {
+        let p = provider("orcarouter").unwrap();
+        assert_eq!(
+            (p.name, p.auth, p.key_prefix, p.default_base_url),
+            (
+                "OrcaRouter",
+                AuthStyle::Bearer,
+                Some("sk-orca-"),
+                "https://api.orcarouter.ai"
+            )
+        );
+        assert_eq!(p.generation, DialectId::OpenAiChat);
+        assert_eq!(
+            charge_header("orcarouter"),
+            Some(("x-orcarouter-include-cost", "true"))
+        );
+        for other in PROVIDERS.iter().filter(|o| o.id != "orcarouter") {
+            assert_eq!(charge_header(other.id), None, "{}", other.id);
+        }
+    }
+
+    #[test]
     fn hetzner_serves_chat_messages_responses_and_embeddings() {
         let p = provider("hetzner").unwrap();
         assert_eq!(
@@ -6883,7 +6982,8 @@ mod tests {
                 "qianfan",
                 "assemblyai",
                 "digitalocean",
-                "hetzner"
+                "hetzner",
+                "orcarouter"
             ]
         );
         assert_eq!(

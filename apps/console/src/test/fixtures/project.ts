@@ -204,6 +204,7 @@ export function searchHit(overrides: Partial<SearchHit> = {}): SearchHit {
     catalogue_model_id: null,
     input_price: "1.25",
     output_price: "10",
+    free: false,
     context_limit: 400_000,
     ...overrides,
   };
@@ -282,6 +283,7 @@ export function failedLog(overrides: Partial<LogView> = {}): LogView {
     route_labels: [],
     groups: [],
     search_cap: null,
+    chosen_model: null,
     stream: false,
     upstream_request_id: "",
     user_agent: "test",

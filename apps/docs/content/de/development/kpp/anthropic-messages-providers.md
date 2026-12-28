@@ -41,6 +41,7 @@ Viele Anbieter, deren eigenes Format Chat Completions ist, bedienen auch Message
 | Baidu Qianfan (`qianfan`) | `/anthropic/v1/messages` des Hosts | jedes Chat-Modell | — | [Anthropic-Kompatibilität](https://cloud.baidu.com/doc/qianfan-docs/s/6mh3e6gjp) |
 | DeepInfra (`deepinfra`) | `/anthropic/v1/messages` | jedes Chat-Modell | `/anthropic/v1/messages/count_tokens` | [Anthropic](https://docs.deepinfra.com/integrations/anthropic) |
 | OpenRouter (`openrouter`) | `/api/v1/messages` | jedes Modell | — | [Nachricht erstellen](https://openrouter.ai/docs/api/api-reference/anthropic-messages/create-a-message.md) |
+| OrcaRouter (`orcarouter`) | `/v1/messages` | `anthropic/*`, `orcarouter/*` | — | [Anthropic-Format](https://docs.orcarouter.ai/native-formats/anthropic.md) |
 | Hugging Face (`huggingface`) | `/v1/messages` | jedes Chat-Modell | — | [Messages API](https://huggingface.co/docs/inference-providers/guides/messages-api.md) |
 | Ollama Cloud (`ollama-cloud`) | `/v1/messages` | jedes Modell | — | [Anthropic-Kompatibilität](https://docs.ollama.com/api/anthropic-compatibility.md) |
 | Tencent TokenHub (`tencent-tokenhub`) | `/v1/messages` | jedes Modell | — | [Anthropic-Kompatibilität](https://cloud.tencent.com/document/product/1823/130079) |

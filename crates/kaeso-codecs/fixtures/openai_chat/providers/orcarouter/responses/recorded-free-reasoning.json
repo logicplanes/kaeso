@@ -1,0 +1,30 @@
+{
+  "choices": [
+    {
+      "finish_reason": "stop",
+      "index": 0,
+      "logprobs": null,
+      "message": {
+        "content": "391",
+        "reasoning_content": "We need answer only number. 17*23=391. Need only number.",
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 0,
+  "id": "00000000000000000000000000000000000000000000000000000",
+  "model": "deepseek-v4-1-flash-261214",
+  "service_tier": "default",
+  "object": "chat.completion",
+  "usage": {
+    "completion_tokens": 19,
+    "prompt_tokens": 42,
+    "total_tokens": 61,
+    "prompt_tokens_details": {
+      "cached_tokens": 0
+    },
+    "completion_tokens_details": {
+      "reasoning_tokens": 17
+    }
+  }
+}

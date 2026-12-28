@@ -673,7 +673,7 @@
   "errors.customProvider.turnedOff": "Eigene Anbieter sind auf dieser Installation ausgeschaltet; wenden Sie sich an ihren Betreiber.",
   "errors.customProvider.idForm": "`id` besteht aus Kleinbuchstaben und Ziffern, mit einzelnen Bindestrichen dazwischen.",
   "errors.customProvider.idLength": "`id` darf höchstens 40 Zeichen haben.",
-  "errors.customProvider.idBuiltIn": "`{id}` ist ein eingebauter Anbieter; wählen Sie eine andere ID.",
+  "errors.customProvider.idBuiltIn": "`{id}` ist ein eingebauter Anbieter; fügen Sie seinen Schlüssel unter Anbieter-Schlüssel hinzu oder wählen Sie eine andere ID.",
   "errors.customProvider.idKpmr": "`{id}` ist ein Anbieter in KPMR, den Kaeso aufnehmen könnte; wählen Sie eine andere ID.",
   "errors.customProvider.idTaken": "Diese Organisation hat bereits einen eigenen Anbieter `{id}`.",
   "errors.customProvider.name": "Der Name muss 1 bis 100 Zeichen ohne Steuerzeichen haben.",

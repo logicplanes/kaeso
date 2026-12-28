@@ -802,5 +802,6 @@
   "models.prices.keptHint": "通过 API 设置的长提示词价格和按单位价格会保留在新价格中，货币不变。",
   "models.prices.importUnchanged": "{count, plural, other {# 行与项目现有价格相同，保持不变。}}",
   "models.prices.followsTokens": "您留空的推理、图像、音频、长提示词和单位价格将跟随您的 token 价格，而不是 KPMR 的价格。",
-  "models.retiring.showShort": "查看"
+  "models.retiring.showShort": "查看",
+  "models.free": "免费"
 }

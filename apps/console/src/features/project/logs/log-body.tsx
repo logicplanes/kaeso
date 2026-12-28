@@ -528,6 +528,7 @@ function Overview({
                 </Filtered>
               ),
             },
+            ...(e.chosen_model ? [{ label: t("logs.inspector.chosenModel", "Chosen by the router"), value: e.chosen_model, mono: true }] : []),
             ...(e.requested_model === e.model ? [] : [{ label: t("logs.inspector.requestedAs", "Requested as"), value: e.requested_model, mono: true }]),
             {
               label: common.provider(),

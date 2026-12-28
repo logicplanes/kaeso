@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use axum::Router;
 use axum::body::{Body, Bytes};
 use axum::extract::State;
-use axum::http::{HeaderMap, Method, StatusCode, Uri};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
 use kaeso_codecs::gemini::{GeminiAction, split_model_action};
 use kaeso_kpp::DialectId;
@@ -748,8 +748,11 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
     } else {
         headers
     };
+    // OrcaRouter takes the same bearer key for both and answers in Anthropic's form when the
+    // request has its version header.
+    let orca = headers.contains_key("anthropic-version") && key_text(&headers).contains("sk-orca-");
     let anthropic = path.starts_with("/v1/messages")
-        || (path.starts_with("/v1/models") && headers.contains_key("x-api-key"));
+        || (path.starts_with("/v1/models") && (headers.contains_key("x-api-key") || orca));
     let gemini = gemini_call(&path);
     let decision = crate::mock_decisions::dialect(&path, &body);
     let dialect = if let Some((_, action)) = &gemini {
@@ -1038,7 +1041,10 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
         };
         let steps = marker(&text, "steps").map(|name| ctx.shared.gate(name));
         let events = marker(&text, "events").and_then(|n| n.parse().ok());
-        return sse(ctx.shared.clone(), bytes, mode, steps, tag, events);
+        return chosen(
+            sse(ctx.shared.clone(), bytes, mode, steps, tag, events),
+            &text,
+        );
     }
     let file = match (dialect, path.as_str()) {
         ("anthropic_messages", "/v1/messages/count_tokens") => counting_fixture(
@@ -1126,7 +1132,24 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
             )
         }
     };
-    json_file(&file)
+    chosen(json_file(&file), &text)
+}
+
+// `[mock:chosen=MODEL]`: the reply says, as OrcaRouter's does, that its router chose MODEL;
+// `[mock:own-key]`: that the account's own key at the model's provider answered;
+// `[mock:instead=MODEL]`: that MODEL of the app's own list answered for one that failed.
+fn chosen(mut resp: Response, text: &str) -> Response {
+    if let Some(Ok(model)) = marker(text, "chosen").map(HeaderValue::from_str) {
+        resp.headers_mut().insert("x-orca-resolved-model", model);
+    }
+    if let Some(Ok(model)) = marker(text, "instead").map(HeaderValue::from_str) {
+        resp.headers_mut().insert("x-orca-fallback-model", model);
+    }
+    if marker(text, "own-key").is_some() {
+        let header = HeaderValue::from_static("true");
+        resp.headers_mut().insert("x-orca-byok", header);
+    }
+    resp
 }
 
 fn bytes_file(path: &Path, content_type: &str) -> Response {

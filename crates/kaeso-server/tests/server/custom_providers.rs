@@ -359,7 +359,7 @@ async fn ids_and_addresses_are_checked_before_a_custom_provider_is_added() {
         (
             json!({ "id": "groq" }),
             "id",
-            "`groq` is a built-in provider; choose another id.",
+            "`groq` is a built-in provider; add its key under Provider keys, or choose another id.",
         ),
         (
             json!({ "id": "lmstudio" }),
@@ -1565,6 +1565,7 @@ const ANTHROPIC_MODELS: &str = r#"{"data":[
 const BOTH_MODELS: &str = r#"{"data":[
     {"id":"lab-chat","type":"model","display_name":"Lab Chat","created_at":"2025-05-14T00:00:00Z"},
     {"id":"lab-embed","type":"model","display_name":"Lab Embed","created_at":"2025-05-14T00:00:00Z"},
+    {"id":"lab-whisper","type":"model","display_name":"Lab Whisper","created_at":"2025-05-14T00:00:00Z"},
     {"id":"lab-image","type":"model","display_name":"Lab Image","created_at":"2025-05-14T00:00:00Z"},
     {"id":"lab-sonnet","type":"model","display_name":"Lab Sonnet","created_at":"2025-05-14T00:00:00Z","max_input_tokens":200000,"max_tokens":64000}],
     "has_more":false,"first_id":"lab-chat","last_id":"lab-sonnet"}"#;
@@ -1808,6 +1809,7 @@ async fn a_gateway_that_lists_in_both_forms_gets_messages_unless_it_says_a_model
     const SAYS_BOTH: &str = r#"{"object":"list","data":[
         {"id":"lab-chat","object":"model","created":1,"owned_by":"lab","context_length":400000,"supported_endpoint_types":["anthropic","openai"]},
         {"id":"lab-embed","object":"model","created":1,"owned_by":"lab","supported_endpoint_types":["openai"]},
+        {"id":"lab-whisper","object":"model","created":1,"owned_by":"lab","supported_endpoint_types":["openai"]},
         {"id":"lab-image","object":"model","created":1,"owned_by":"lab","supported_endpoint_types":["image-generation","openai"]},
         {"id":"lab-unlisted","object":"model","created":1,"owned_by":"lab","supported_endpoint_types":["openai"]}]}"#;
     const SAYS_NOTHING: &str = r#"{"object":"list","data":[
@@ -1887,6 +1889,7 @@ async fn a_gateway_that_lists_in_both_forms_gets_messages_unless_it_says_a_model
                 { "model_id": "lab-embed", "context_limit": null, "output_limit": null },
                 { "model_id": "lab-image", "context_limit": null, "output_limit": null },
                 { "model_id": "lab-sonnet", "context_limit": 200000, "output_limit": 64000 },
+                { "model_id": "lab-whisper", "context_limit": null, "output_limit": null },
             ]),
             "{case}: each limit from the form that names it, Anthropic's first"
         );

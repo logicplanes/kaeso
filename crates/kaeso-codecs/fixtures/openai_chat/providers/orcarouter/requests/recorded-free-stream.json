@@ -1,0 +1,14 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1214-free",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Reply with the single word: ready"
+    }
+  ],
+  "max_tokens": 200,
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  }
+}

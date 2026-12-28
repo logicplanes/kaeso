@@ -1,0 +1,34 @@
+{
+  "model": "z-ai/glm-5.3-flash-free",
+  "messages": [
+    {
+      "role": "user",
+      "content": "What is the weather in Oslo? Use the tool."
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Weather of a city",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "city"
+          ]
+        }
+      }
+    }
+  ],
+  "max_tokens": 400,
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  }
+}

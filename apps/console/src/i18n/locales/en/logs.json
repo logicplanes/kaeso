@@ -161,6 +161,7 @@
   "logs.inspector.choseBranch": "{by}: branch {n}",
   "logs.inspector.choseNumber": "Branch {n}, {model}: {number}",
   "logs.inspector.choseToMeasure": "{by}: branch {n}, tried to be measured",
+  "logs.inspector.chosenModel": "Chosen by the router",
   "logs.inspector.client": "Client",
   "logs.inspector.clientIp": "Client IP",
   "logs.inspector.copyCurl": "Copy as curl",

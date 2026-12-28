@@ -735,7 +735,9 @@ const messages = (): Rule[] => [
   rule("errors.customProvider.turnedOff", () => t("errors.customProvider.turnedOff", "Custom providers are turned off on this install; ask its operator.")),
   rule("errors.customProvider.idForm", () => t("errors.customProvider.idForm", "`id` must be lowercase letters and digits with single hyphens between them.")),
   rule("errors.customProvider.idLength", () => t("errors.customProvider.idLength", "`id` can have at most 40 characters.")),
-  rule("errors.customProvider.idBuiltIn", (v) => t("errors.customProvider.idBuiltIn", "`{id}` is a built-in provider; choose another id.", v)),
+  rule("errors.customProvider.idBuiltIn", (v) =>
+    t("errors.customProvider.idBuiltIn", "`{id}` is a built-in provider; add its key under Provider keys, or choose another id.", v),
+  ),
   rule("errors.customProvider.idKpmr", (v) =>
     t("errors.customProvider.idKpmr", "`{id}` is a provider listed in KPMR that Kaeso may add; choose another id.", v),
   ),

@@ -2225,6 +2225,19 @@ expression: outcomes
     },
     "path": "/v1/chat/completions"
   },
+  "providers/orcarouter/recorded-free-basic": {
+    "body": {
+      "max_completion_tokens": 200,
+      "messages": [
+        {
+          "content": "Reply with the single word: ready",
+          "role": "user"
+        }
+      ],
+      "model": "deepseek/deepseek-v4.1-flash-1214-free"
+    },
+    "path": "/v1/chat/completions"
+  },
   "providers/vercel/gpt-reasoning-encrypted": {
     "body": {
       "max_completion_tokens": 1024,

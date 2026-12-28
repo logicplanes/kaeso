@@ -4268,6 +4268,101 @@ expression: outcomes
       "totalTokenCount": 403
     }
   },
+  "providers/orcarouter/doc-cost-usd": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Paris."
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "claude-sonnet-5.6",
+    "responseId": "00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 420,
+      "promptTokenCount": 1100,
+      "totalTokenCount": 1520
+    }
+  },
+  "providers/orcarouter/recorded-free-basic": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Ready"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "glm-5.3-flash",
+    "responseId": "00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 2,
+      "promptTokenCount": 19,
+      "thoughtsTokenCount": 26,
+      "totalTokenCount": 47
+    }
+  },
+  "providers/orcarouter/recorded-free-image": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Red"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "glm-5.3-flash",
+    "responseId": "00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 2,
+      "promptTokenCount": 39,
+      "thoughtsTokenCount": 213,
+      "totalTokenCount": 254
+    }
+  },
+  "providers/orcarouter/recorded-free-reasoning": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "391"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "deepseek-v4-1-flash-261214",
+    "responseId": "00000000000000000000000000000000000000000000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 2,
+      "promptTokenCount": 42,
+      "thoughtsTokenCount": 17,
+      "totalTokenCount": 61
+    }
+  },
   "providers/ovhcloud/recorded-greeting": {
     "candidates": [
       {

@@ -187,6 +187,7 @@ export function brandMarks(): Record<BrandKind, Readonly<Record<string, BrandMar
       size: [79.5, 56.7],
     },
     opentelemetry: { image: new URL("../../../brands/opentelemetry/light.svg", import.meta.url).href, size: [76.1, 76.1] },
+    orcarouter: { image: new URL("../../../brands/orcarouter/light.png", import.meta.url).href, size: [69.9, 69.6] },
     ovhcloud: { image: new URL("../../../brands/ovhcloud/light.svg", import.meta.url).href, size: [80, 80], on: "light" },
     "paper-instruments": { image: new URL("../../../brands/paper-instruments/light.svg", import.meta.url).href, fill: true },
     parallel: {
@@ -344,6 +345,7 @@ export function brandMarks(): Record<BrandKind, Readonly<Record<string, BrandMar
       "ollama-cloud": marks.ollama,
       openai: marks.openai,
       openrouter: marks.openrouter,
+      orcarouter: marks.orcarouter,
       ovhcloud: marks.ovhcloud,
       perplexity: marks.perplexity,
       qianfan: marks.baidu,
@@ -422,6 +424,7 @@ export function brandMarks(): Record<BrandKind, Readonly<Record<string, BrandMar
       nvidia: marks.nvidia,
       openai: marks.openai,
       openrouter: marks.openrouter,
+      orcarouter: marks.orcarouter,
       paperinstruments: marks["paper-instruments"],
       parallel: marks.parallel,
       particle: marks["particle-ai"],

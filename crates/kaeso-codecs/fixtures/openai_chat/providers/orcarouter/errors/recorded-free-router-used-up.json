@@ -1,0 +1,13 @@
+{
+  "error": {
+    "code": "free_quota_exhausted",
+    "message": "your orcarouter/free allowance is used up — top up your balance and call a specific model with wallet billing to keep going https://www.orcarouter.ai/console/billing?ref=err_free_used#add-credits (request id: 000000000000000000000000000000000000000)",
+    "metadata": {
+      "base_model": "",
+      "buy_credits_url": "https://www.orcarouter.ai/console/billing?ref=err_free_used#add-credits",
+      "free_model": "orcarouter/free",
+      "reason": "err_free_used"
+    },
+    "type": "insufficient_quota"
+  }
+}

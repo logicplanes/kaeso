@@ -39,7 +39,7 @@ import { useRowUsage } from "~/kaeso/row-usage";
 import { monthLabel } from "~/format/period";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
-import { capabilities, capabilityOptions, contextLabel, overriddenFields, priceLabel } from "./model-fields";
+import { capabilities, capabilityOptions, contextLabel, freeLabel, isFree, overriddenFields, priceLabel } from "./model-fields";
 import { Reach, onPress, onTab, useReach } from "~/shell/on-press";
 import { ModelBody, ModelSheet } from "./model-sheet";
 import { RetiringBanner, RetiringTab, shutdownLabel } from "./retiring";
@@ -543,7 +543,8 @@ function PhoneFact({ m, prices, shutdown, sort }: { m: CatalogueModelView; price
   if (MODEL_STATUSES.some((status) => hasStatus(m, status)) || shutdown) return <StatusBadges m={m} shutdown={shutdown} urgent />;
   const f = m.effective;
   if (sort === "release" && f.release_date) return monthLabel(f.release_date);
-  return f.input_price || f.output_price ? t("models.pricePer1M", "{price} per 1M", { price: priceLabel(f, prices) }) : null;
+  if (isFree(f)) return freeLabel();
+  return f.input_price || f.output_price ? t("models.pricePer1M", "{price} per 1M", { price: priceLabel(f, prices, false) }) : null;
 }
 
 function ModelMeta({ m, prices, shutdown, usage }: { m: CatalogueModelView; prices: Prices; shutdown?: RetiringModelView | undefined; usage: ReactNode }) {
@@ -598,7 +599,7 @@ function ModelMeta({ m, prices, shutdown, usage }: { m: CatalogueModelView; pric
         )}
         <Tooltip content={cache ? t("models.priceWithCache", "{unit}; {cache}", { unit, cache }) : unit}>
           <Text variant="small" tone="secondary" tabular tabIndex={0} className="min-w-120 text-right">
-            {priceLabel(f, prices)}
+            {priceLabel(f, prices, isFree(f))}
           </Text>
         </Tooltip>
       </span>

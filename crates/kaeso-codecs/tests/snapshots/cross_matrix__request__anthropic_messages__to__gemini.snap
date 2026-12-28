@@ -2101,6 +2101,99 @@ expression: outcomes
     },
     "path": "/v1beta/models/anthropic%2Fclaude-sonnet-4:streamGenerateContent?alt=sse"
   },
+  "providers/orcarouter/doc-cost-usd": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "What is the capital of France?"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 1024
+      }
+    },
+    "path": "/v1beta/models/anthropic%2Fclaude-sonnet-5.6:generateContent"
+  },
+  "providers/orcarouter/doc-cost-usd-stream": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "What is the capital of France?"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 1024
+      }
+    },
+    "path": "/v1beta/models/anthropic%2Fclaude-sonnet-5.6:streamGenerateContent?alt=sse"
+  },
+  "providers/orcarouter/recorded-free-basic": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Reply with the single word: ready"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 200
+      }
+    },
+    "path": "/v1beta/models/z-ai%2Fglm-5.3-flash-free:generateContent"
+  },
+  "providers/orcarouter/recorded-free-tools-stream": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "What is the weather in Oslo? Use the tool."
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 400
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Weather of a city",
+              "name": "get_weather",
+              "parametersJsonSchema": {
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/z-ai%2Fglm-5.3-flash-free:streamGenerateContent?alt=sse"
+  },
   "providers/qianfan/hello": {
     "body": {
       "contents": [

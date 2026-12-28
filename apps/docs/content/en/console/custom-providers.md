@@ -191,7 +191,7 @@ Deleting a provider also deletes its provider keys and its models in every proje
 
 ## Move to the built-in provider
 
-Kaeso may add a built-in provider for a service you call as a custom one, as it did for Hetzner. Both can run side by side, so you can move one step at a time and lose nothing:
+Kaeso may add a built-in provider for a service you call as a custom one, as it did for Hetzner and OrcaRouter. Both can run side by side, so you can move one step at a time and lose nothing:
 
 1. Let apps name the models by an [alias](aliases.md) or with the provider in front, such as `my-hetzner/zai-org/GLM-5.3`. While two providers have a model with the same id, a request that names only the id fails with 400.
 2. On **Providers**, add a key for the built-in provider. The key you use today works.
@@ -199,6 +199,8 @@ Kaeso may add a built-in provider for a service you call as a custom one, as it 
 4. Add the new models wherever the old ones or the custom provider are named: the model access of keys, members, [groups](groups.md) and service accounts, and [limits and budgets](limits-and-budgets.md). A limit that names only the custom provider goes when you delete it.
 5. Change the aliases to the new models, or put the new model first and keep the old one as its fallback until you are sure. Apps that name the provider change `my-hetzner/…` to `hetzner/…`.
 6. When the [request log](request-logs.md) shows no more requests for the custom provider, delete it.
+
+An OrcaRouter you added as a custom provider, for example with the id `orca-router`, moves the same way, with the key you already have. The built-in provider sends each model in the format that suits it, so one provider replaces the two you may have added for two formats.
 
 Requests, usage and costs from before keep the custom provider's name. A built-in provider refuses fields its API takes without acting on them, which a custom provider passes on; the [provider notes](../concepts/provider-notes.md) name them.
 

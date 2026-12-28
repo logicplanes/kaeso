@@ -1,0 +1,52 @@
+{
+  "created_at": 0,
+  "id": "resp_00000000000000000000000000000000000000000000000000000",
+  "max_output_tokens": 200,
+  "model": "deepseek-v4-1-flash-261214",
+  "object": "response",
+  "output": [
+    {
+      "id": "rs_00000000000000000000000000000000000000000000000000000",
+      "type": "reasoning",
+      "summary": [],
+      "status": "completed",
+      "encrypted_content": "00000000-0000-0000-0000-000000000000-0",
+      "content": [
+        {
+          "type": "reasoning_text",
+          "text": "We need answer single word ready. Must comply."
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "ready"
+        }
+      ],
+      "status": "completed",
+      "id": "msg_00000000000000000000000000000000000000000000000000000",
+      "phase": "final_answer"
+    }
+  ],
+  "service_tier": "default",
+  "status": "completed",
+  "usage": {
+    "input_tokens": 37,
+    "output_tokens": 12,
+    "total_tokens": 49,
+    "input_tokens_details": {
+      "cached_tokens": 0
+    },
+    "output_tokens_details": {
+      "reasoning_tokens": 10
+    }
+  },
+  "caching": {
+    "type": "disabled"
+  },
+  "store": false
+}

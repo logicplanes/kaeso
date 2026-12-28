@@ -1755,6 +1755,83 @@ expression: outcomes
     },
     "path": "/v1/responses"
   },
+  "providers/orcarouter/doc-cost-usd": {
+    "body": {
+      "input": [
+        {
+          "content": "What is the capital of France?",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 1024,
+      "model": "anthropic/claude-sonnet-5.6",
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/orcarouter/doc-cost-usd-stream": {
+    "body": {
+      "input": [
+        {
+          "content": "What is the capital of France?",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 1024,
+      "model": "anthropic/claude-sonnet-5.6",
+      "store": false,
+      "stream": true
+    },
+    "path": "/v1/responses"
+  },
+  "providers/orcarouter/recorded-free-basic": {
+    "body": {
+      "input": [
+        {
+          "content": "Reply with the single word: ready",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 200,
+      "model": "z-ai/glm-5.3-flash-free",
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/orcarouter/recorded-free-tools-stream": {
+    "body": {
+      "input": [
+        {
+          "content": "What is the weather in Oslo? Use the tool.",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 400,
+      "model": "z-ai/glm-5.3-flash-free",
+      "store": false,
+      "stream": true,
+      "tools": [
+        {
+          "description": "Weather of a city",
+          "name": "get_weather",
+          "parameters": {
+            "properties": {
+              "city": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "city"
+            ],
+            "type": "object"
+          },
+          "strict": false,
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/responses"
+  },
   "providers/qianfan/hello": {
     "body": {
       "input": [

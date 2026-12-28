@@ -6908,6 +6908,156 @@ expression: outcomes
     },
     "path": "/v1beta/models/kaeso-example%2Fno-such-model%3Afree:generateContent"
   },
+  "providers/orcarouter/doc-cost-usd": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "What is the capital of France?"
+            }
+          ],
+          "role": "user"
+        }
+      ]
+    },
+    "path": "/v1beta/models/anthropic%2Fclaude-sonnet-5.6:generateContent"
+  },
+  "providers/orcarouter/doc-cost-usd-stream": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "What is the capital of France?"
+            }
+          ],
+          "role": "user"
+        }
+      ]
+    },
+    "path": "/v1beta/models/anthropic%2Fclaude-sonnet-5.6:streamGenerateContent?alt=sse"
+  },
+  "providers/orcarouter/recorded-free-basic": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Reply with the single word: ready"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 200
+      }
+    },
+    "path": "/v1beta/models/z-ai%2Fglm-5.3-flash-free:generateContent"
+  },
+  "providers/orcarouter/recorded-free-image": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Which color fills this picture? One word."
+            },
+            {
+              "inlineData": {
+                "data": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR4nGO4oKBAU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAE7YQD0suIYSAAAAAElFTkSuQmCC",
+                "mimeType": "image/png"
+              }
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 300
+      }
+    },
+    "path": "/v1beta/models/z-ai%2Fglm-5.3-flash-free:generateContent"
+  },
+  "providers/orcarouter/recorded-free-reasoning": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "What is 17 times 23? Only the number."
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 600,
+        "thinkingConfig": {
+          "thinkingLevel": "LOW"
+        }
+      }
+    },
+    "path": "/v1beta/models/deepseek%2Fdeepseek-v4.1-flash-1214-free:generateContent"
+  },
+  "providers/orcarouter/recorded-free-stream": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Reply with the single word: ready"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 200
+      }
+    },
+    "path": "/v1beta/models/deepseek%2Fdeepseek-v4.1-flash-1214-free:streamGenerateContent?alt=sse"
+  },
+  "providers/orcarouter/recorded-free-tools-stream": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "What is the weather in Oslo? Use the tool."
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 400
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Weather of a city",
+              "name": "get_weather",
+              "parametersJsonSchema": {
+                "properties": {
+                  "city": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "city"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/z-ai%2Fglm-5.3-flash-free:streamGenerateContent?alt=sse"
+  },
   "providers/ovhcloud/recorded-developer-role-mistral": {
     "body": {
       "contents": [

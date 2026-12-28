@@ -41,6 +41,7 @@ nav: Messages 服务商
 | Baidu Qianfan（`qianfan`） | 主机的 `/anthropic/v1/messages` | 所有聊天模型 | — | [Anthropic 兼容性](https://cloud.baidu.com/doc/qianfan-docs/s/6mh3e6gjp) |
 | DeepInfra（`deepinfra`） | `/anthropic/v1/messages` | 所有聊天模型 | `/anthropic/v1/messages/count_tokens` | [Anthropic](https://docs.deepinfra.com/integrations/anthropic) |
 | OpenRouter（`openrouter`） | `/api/v1/messages` | 所有模型 | — | [创建消息](https://openrouter.ai/docs/api/api-reference/anthropic-messages/create-a-message.md) |
+| OrcaRouter（`orcarouter`） | `/v1/messages` | `anthropic/*`、`orcarouter/*` | — | [Anthropic 格式](https://docs.orcarouter.ai/native-formats/anthropic.md) |
 | Hugging Face（`huggingface`） | `/v1/messages` | 所有聊天模型 | — | [Messages API](https://huggingface.co/docs/inference-providers/guides/messages-api.md) |
 | Ollama Cloud（`ollama-cloud`） | `/v1/messages` | 所有模型 | — | [Anthropic 兼容性](https://docs.ollama.com/api/anthropic-compatibility.md) |
 | Tencent TokenHub（`tencent-tokenhub`） | `/v1/messages` | 所有模型 | — | [Anthropic 兼容性](https://cloud.tencent.com/document/product/1823/130079) |

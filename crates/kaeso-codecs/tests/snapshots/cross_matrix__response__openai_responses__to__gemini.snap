@@ -322,6 +322,30 @@ expression: outcomes
       "totalTokenCount": 48
     }
   },
+  "providers/orcarouter/recorded-free-basic": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "ready"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "deepseek-v4-1-flash-261214",
+    "responseId": "resp_00000000000000000000000000000000000000000000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 2,
+      "promptTokenCount": 37,
+      "thoughtsTokenCount": 10,
+      "totalTokenCount": 49
+    }
+  },
   "providers/vercel/recorded-gpt-reasoning-encrypted": {
     "candidates": [
       {

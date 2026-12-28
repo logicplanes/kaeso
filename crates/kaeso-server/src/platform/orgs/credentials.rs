@@ -242,7 +242,8 @@ pub struct CredentialCreate {
         `deepinfra`, `upstage`, `ionos`, `novita-ai`, `volcengine`, `ovhcloud`, `stepfun-ai`,\n\
         `tencent-tokenhub`, `venice`, `amazon-bedrock`, `azure`, `voyage`, `jina`, `fal`,\n\
         `replicate`, `deepgram`, `cartesia`, `qianfan`, `assemblyai`, `digitalocean`,\n\
-        `hetzner`, or one of the organization's custom providers that takes a key."]
+        `hetzner`, `orcarouter`, or one of the organization's custom providers that\n\
+        takes a key."]
     #[schema(value_type = ProviderId, example = "openai")]
     pub provider: String,
     #[doc = "A name to recognise it by."]

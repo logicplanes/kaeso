@@ -19,6 +19,8 @@ Wählen Sie eine Anfrage, um sie zu öffnen:
 
 ![Eine geöffnete Anfrage neben dem Anfrageprotokoll, mit Dauer, Token und Kosten über Zeitverlauf und Route](images/request.webp "Eine geöffnete Anfrage: zuerst das Ergebnis, dann der Zeitverlauf und die Route.")
 
+Ein Router, etwa `orcarouter/auto` oder `openrouter/auto`, wählt für jede Anfrage ein Modell. **Modell** zeigt dann den Router, den die App angefragt hat, und **Vom Router gewählt** das Modell, das geantwortet hat, sofern der Anbieter es nennt. Bei OrcaRouter steht dort auch das Modell aus der `models`-Liste der App, das statt eines ausgefallenen geantwortet hat. CSV-Exporte enthalten es als `chosen_model`.
+
 **Im Playground öffnen** oben an einer Anfrage im Format Anthropic Messages, Chat Completions, Responses oder Gemini probiert sie im [Playground](playground.md) erneut aus. Es nutzt das Modell, das geantwortet hat, sowie System-Prompt, Temperatur, Top P, maximale Tokens und Reasoning-Einstellungen der Anfrage. Der Text ihrer letzten Nutzernachricht steht im Eingabefeld.
 
 Einen dort noch nicht gesendeten Prompt ersetzt es erst, wenn Sie bestätigen, und einen System-Prompt mit mehr als 8.000 Zeichen lässt es mit einem Hinweis weg. Es braucht die Rechte, Anfrageinhalte zu lesen und den Playground zu nutzen. Bei einer Anfrage, deren Inhalt nicht protokolliert wurde, und bei einem Modell, das Sie im Playground nicht nutzen können, bleibt es ausgegraut, mit dem Grund.

@@ -361,6 +361,36 @@ expression: outcomes
       }
     }
   },
+  "providers/orcarouter/recorded-free-basic": {
+    "content": [
+      {
+        "signature": "kpp:reasoning:v1:eyJvcmlnaW4iOnsiZGlhbGVjdCI6Im9wZW5haV9yZXNwb25zZXMifSwidGV4dCI6WyJXZSBuZWVkIGFuc3dlciBzaW5nbGUgd29yZCByZWFkeS4gTXVzdCBjb21wbHkuIl0sIm9wYXF1ZSI6W3sib3JpZ2luIjp7ImRpYWxlY3QiOiJvcGVuYWlfcmVzcG9uc2VzIn0sImtpbmQiOiJvcGVuYWlfcmVhc29uaW5nX2l0ZW1faWQiLCJkYXRhIjoicnNfMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAifSx7Im9yaWdpbiI6eyJkaWFsZWN0Ijoib3BlbmFpX3Jlc3BvbnNlcyJ9LCJraW5kIjoib3BlbmFpX2VuY3J5cHRlZF9yZWFzb25pbmciLCJkYXRhIjoiMDAwMDAwMDAtMDAwMC0wMDAwLTAwMDAtMDAwMDAwMDAwMDAwLTAifV19",
+        "thinking": "We need answer single word ready. Must comply.",
+        "type": "thinking"
+      },
+      {
+        "text": "ready",
+        "type": "text"
+      }
+    ],
+    "id": "resp_00000000000000000000000000000000000000000000000000000",
+    "model": "deepseek-v4-1-flash-261214",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 37,
+      "output_tokens": 12,
+      "output_tokens_details": {
+        "thinking_tokens": 10
+      }
+    }
+  },
   "providers/vercel/recorded-gpt-reasoning-encrypted": {
     "content": [
       {

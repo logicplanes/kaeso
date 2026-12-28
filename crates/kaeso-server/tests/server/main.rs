@@ -131,6 +131,7 @@ mod provider_novita_ai;
 mod provider_nvidia;
 mod provider_ollama_cloud;
 mod provider_openrouter;
+mod provider_orcarouter;
 mod provider_ovhcloud;
 mod provider_perplexity;
 mod provider_qianfan;

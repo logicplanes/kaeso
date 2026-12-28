@@ -75,6 +75,7 @@ export function view(r: RunningView): LogView {
     route_labels: [],
     groups: [],
     search_cap: null,
+    chosen_model: null,
     source_id: null,
     principal_kind: r.principal_kind,
     principal_id: r.principal_id,

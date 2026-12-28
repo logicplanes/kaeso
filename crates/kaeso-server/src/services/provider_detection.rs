@@ -167,14 +167,21 @@ fn detected(models: Vec<ModelInfo>) -> Vec<DetectedModel> {
 // https://github.com/QuantumNous/new-api/blob/main/controller/model.go
 const FORMATS: &str = "supported_endpoint_types";
 
+fn writes_no_text(id: &str) -> bool {
+    let id = id.to_lowercase();
+    ["embed", "bge-", "rerank", "whisper", "transcribe", "tts"]
+        .iter()
+        .any(|part| id.contains(part))
+}
+
 // Whether, by the server's own word, Messages can't be the one format for the models it `lists`
 // in Anthropic's form while Chat Completions can. new-api writes `openai` for models that generate
-// no text too; its image models say so beside it, its embeddings models only by their id.
+// no text too; its image models say so beside it, the others only by their id.
 fn needs_chat(models: &[ModelInfo], listed: &[ModelInfo]) -> bool {
     let listed: HashSet<&str> = listed.iter().map(|m| m.id.as_str()).collect();
     let (mut only_chat, mut only_messages) = (false, false);
     for m in models {
-        if !listed.contains(m.id.as_str()) || m.id.to_lowercase().contains("embed") {
+        if !listed.contains(m.id.as_str()) || writes_no_text(&m.id) {
             continue;
         }
         let Some(formats) = m

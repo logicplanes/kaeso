@@ -1,0 +1,13 @@
+{
+  "error": {
+    "message": "This prompt is longer than the free tier allows for a single request. Shorten it, or add credits to use this model without the free-tier cap: https://www.orcarouter.ai/console/billing (request id: 000000000000000000000000000000000000000)",
+    "type": "invalid_request_error",
+    "param": "",
+    "code": "free_rate_limited",
+    "metadata": {
+      "buy_credits_url": "https://www.orcarouter.ai/console/billing",
+      "reason": "err_free_prompt_cap",
+      "retryable": false
+    }
+  }
+}

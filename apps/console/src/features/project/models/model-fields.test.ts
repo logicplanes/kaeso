@@ -1,7 +1,7 @@
 import { setFormatLocale, setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { afterEach, describe, expect, it } from "vitest";
 import { applyLanguage } from "~/test/language";
-import { contextLabel, decisionLabels, dialectPill, tierLabels, unitPriceLabels } from "./model-fields";
+import { contextLabel, decisionLabels, dialectPill, isFree, priceLabel, tierLabels, unitPriceLabels } from "./model-fields";
 import { changedFields, decisionsOf, draftFrom, draftProblem, editBase, inCurrency, inOrgCurrency, startDraft } from "./model-form";
 import { moneyIn } from "~/format/currency";
 import { pricesIn } from "~/format/prices";
@@ -31,6 +31,23 @@ describe("contextLabel", () => {
     expect(contextLabel(null)).toBe("—");
     expect(contextLabel(undefined)).toBe("—");
     expect(contextLabel(0)).toBe("—");
+  });
+});
+
+describe("isFree", () => {
+  it("holds only where every price a model names is 0", () => {
+    const image = { size: null, quality: null, resolution: null, audio: null, duration: null, minimum_seconds: null, estimate: false };
+    expect(isFree({ input_price: "0", output_price: "0.000" })).toBe(true);
+    expect(isFree({ input_price: null, output_price: null })).toBe(false);
+    expect(isFree({ input_price: "0", output_price: "2" })).toBe(false);
+    expect(isFree({ input_price: "0", output_price: "0", cache_write_price: "0.1" })).toBe(false);
+    expect(isFree({ input_price: "0", output_price: "0", price_tiers: [{ context_above: 200_000, input_price: "1", output_price: "2" }] })).toBe(false);
+    expect(isFree({ input_price: "0", output_price: "0", unit_prices: [{ ...image, per: "image", of: "output", usd: "0.04" }] })).toBe(false);
+  });
+
+  it("is said in a word in place of two zeros", () => {
+    expect(priceLabel({ input_price: "0", output_price: "0" }, dollars, true)).toBe("Free");
+    expect(priceLabel({ input_price: "1", output_price: "2" }, dollars, false)).toBe("$1 / $2");
   });
 });
 

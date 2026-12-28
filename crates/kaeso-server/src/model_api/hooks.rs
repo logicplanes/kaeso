@@ -269,6 +269,14 @@ pub struct Outcome {
     pub catalogue_model_id: Option<Uuid>,
     pub model_id: Option<String>,
     pub response_model: Option<String>,
+    /// Whether the model called is a router of its provider's, such as `openrouter/auto`, which
+    /// chooses a model for each request.
+    pub router: bool,
+    /// The model such a router says it chose, by the provider's id.
+    pub chosen_model: Option<String>,
+    /// Whether the provider, a gateway, answered with the account's own key at another provider,
+    /// which bills that key itself: what the gateway says it charged is then only its fee.
+    pub on_own_key: bool,
     pub prices: Option<Fields>,
     /// Where `prices` come from: the project's own price or the catalogue's.
     pub price_origin: Option<kaeso_core::catalogue::prices::PriceOrigin>,

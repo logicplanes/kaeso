@@ -513,5 +513,6 @@
   "logs.filters.outcome": "结果和费用",
   "logs.filters.prompt": "提示词和反馈",
   "logs.noSuchFilter": "没有这个名称的筛选条件",
-  "logs.addFilterSet": "添加筛选，已设置 {count} 项"
+  "logs.addFilterSet": "添加筛选，已设置 {count} 项",
+  "logs.inspector.chosenModel": "路由器所选模型"
 }

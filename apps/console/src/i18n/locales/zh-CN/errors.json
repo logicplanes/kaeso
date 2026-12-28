@@ -673,7 +673,7 @@
   "errors.customProvider.turnedOff": "此实例已关闭自定义服务商，请联系其运维人员。",
   "errors.customProvider.idForm": "`id` 只能包含小写字母和数字，中间用单个连字符分隔。",
   "errors.customProvider.idLength": "`id` 最多 40 个字符。",
-  "errors.customProvider.idBuiltIn": "`{id}` 是内置服务商，请换一个 ID。",
+  "errors.customProvider.idBuiltIn": "`{id}` 是内置服务商，请在“服务商密钥”下添加其密钥，或选择其他 ID。",
   "errors.customProvider.idKpmr": "`{id}` 是 KPMR 中列出的服务商，Kaeso 将来可能内置，请换一个 ID。",
   "errors.customProvider.idTaken": "此组织已有自定义服务商 `{id}`。",
   "errors.customProvider.name": "名称必须为 1 到 100 个字符，且不含控制字符。",

@@ -83,6 +83,20 @@ pub fn effective(
     Some(eff)
 }
 
+/// What a request costs at `model`, which answered it in place of the router or the model it was
+/// sent to: KPMR's prices of that model, at the `share` of them the project pays.
+pub fn prices_of(
+    state: &AppState,
+    provider: &str,
+    model: &str,
+    share: Option<rust_decimal::Decimal>,
+) -> Option<core::Fields> {
+    let loaded = state.kpmr.current();
+    let listed = core::Fields::from_kpmr(loaded.snapshot.model(provider, model)?);
+    let prices = share.map_or_else(|| listed.clone(), |s| listed.scaled(s));
+    Some(prices.prices_only()).filter(core::Fields::sets_a_price)
+}
+
 /// Where a job's prices came from, as its row keeps it; `None` for a job started before Kaeso
 /// kept it.
 pub fn stored_origin(stored: Option<&serde_json::Value>) -> Option<prices::PriceOrigin> {

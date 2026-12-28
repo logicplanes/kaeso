@@ -141,6 +141,7 @@
   "models.field.upstreamModel": "Provider model ID",
   "models.fieldReset": "{field} reset to KPMR",
   "models.filter": "Filter models",
+  "models.free": "Free",
   "models.heading.capabilities": "Capabilities",
   "models.heading.model": "Model",
   "models.heading.price": "Price per 1M",
