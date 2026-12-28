@@ -163,7 +163,7 @@ function withTile([first]: Inline[], name: ReactNode): ReactNode {
   if (!id) return name;
   return (
     <span className="flex items-start gap-8">
-      <Suspense fallback={<span className="size-20 shrink-0" />}>
+      <Suspense fallback={<span className="w-20 shrink-0" />}>
         <ProviderTile provider={id} />
       </Suspense>
       <span className="min-w-0">{name}</span>
