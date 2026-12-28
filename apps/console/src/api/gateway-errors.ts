@@ -777,6 +777,9 @@ const messages = (): Rule[] => [
   rule("errors.noLocation", () => t("errors.noLocation", "This key calls no location; leave `location` out.")),
   rule("errors.serviceAccount.notTaken", (v) => t("errors.serviceAccount.notTaken", "{provider} takes no service account key; add an API key.", v)),
   rule("errors.ssoGroups.noSso", () => t("errors.ssoGroups.noSso", "Connect an identity provider first; group rules apply to its sign-ins.")),
+  rule("errors.ssoGroups.roleNotHeld", (v) =>
+    t("errors.ssoGroups.roleNotHeld", "Groups give the role `{role}`, which has rights you don't hold; ask an owner.", v),
+  ),
   rule("errors.ssoGroups.noOwners", () => t("errors.ssoGroups.noOwners", "A rule can't make owners; choose another role.")),
   rule("errors.ssoGroups.claim", () => t("errors.ssoGroups.claim", "Name the claim with letters, digits and `_-.:/`, at most 100.")),
   rule("errors.ssoGroups.scopes", () => t("errors.ssoGroups.scopes", "Give at most 10 scopes of letters, digits and `_-.:/`.")),

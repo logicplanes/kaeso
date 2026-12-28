@@ -1007,6 +1007,7 @@
   "errors.ssoGroups.group": "Nennen Sie die Gruppe jeder Regel, höchstens 256 Zeichen.",
   "errors.ssoGroups.duplicate": "Die Gruppe `{group}` hat zwei Regeln.",
   "errors.ssoGroups.project": "`{project}` ist kein offenes Projekt der Organisation oder wird zweimal genannt.",
+  "errors.ssoGroups.roleNotHeld": "Gruppen geben die Rolle `{role}`, deren Rechte Sie nicht alle haben; bitten Sie einen Inhaber.",
   "errors.awsKey.ambientAdmin": "Nur Instanz-Admins können einen Schlüssel hinzufügen, der sich mit der AWS-Identität des Gateways anmeldet.",
   "errors.awsKey.ambientOff": "Diese Installation erlaubt keine Schlüssel, die sich mit der AWS-Identität des Gateways anmelden.",
   "errors.awsKey.badField": "`{field}` des AWS-Schlüssels ist ungültig.",

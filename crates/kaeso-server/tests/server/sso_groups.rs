@@ -418,6 +418,105 @@ async fn owners_are_untouched_and_rules_never_make_owners() {
 }
 
 #[tokio::test]
+async fn choosing_who_fills_the_groups_needs_what_the_groups_give() {
+    let t = setup("add").await;
+    let (app, owner) = (&t.app, &t.owner);
+    let org = &owner.org_id;
+    let role = app
+        .post(
+            &format!("/orgs/{org}/roles"),
+            json!({ "scope": "org", "name": "Sign-in", "rights": ["org.view", "security.sso.manage"] }),
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let member = |email: &'static str, role: String| async move {
+        let (cookie, user_id) =
+            common::join(app, owner, json!({ "email": email, "role": role }), email).await;
+        Owner {
+            org_id: org.clone(),
+            cookie,
+            user_id,
+        }
+    };
+    let keeper = member(
+        "keeper@example.com",
+        role.body["id"].as_str().unwrap().to_owned(),
+    )
+    .await;
+    let admin = member("admin@example.com", "admin".to_owned()).await;
+    let other = MockIdp::start("kaeso", "client-secret").await;
+    let provider = |who: &Owner, idp: &MockIdp| {
+        let body = json!({
+            "issuer": idp.issuer(),
+            "client_id": "kaeso",
+            "client_secret": "client-secret",
+            "domains": ["acme.example"],
+            "name": "Acme ID",
+        });
+        let cookie = who.cookie.clone();
+        async move {
+            let path = format!("/orgs/{org}/security/sso");
+            app.call(Method::PUT, &path, Some(body), Some(&cookie))
+                .await
+        }
+    };
+    let token = |who: &Owner| {
+        let cookie = who.cookie.clone();
+        async move {
+            let path = format!("/orgs/{org}/scim/token");
+            app.post(&path, json!({}), Some(&cookie)).await
+        }
+    };
+    let refused = |r: common::Resp, role: &str| {
+        assert_eq!(r.status, StatusCode::FORBIDDEN, "{:?}", r.body);
+        assert_eq!(
+            r.body["error"]["message"],
+            format!(
+                "Groups give the role `{role}`, which has rights you don't hold; ask an owner."
+            )
+        );
+    };
+
+    provider(&keeper, &t.idp)
+        .await
+        .expect_status(StatusCode::OK);
+    refused(provider(&keeper, &other).await, "Admin");
+    refused(token(&keeper).await, "Admin");
+    let claim = json!({ "claim": "roles", "rules": [] });
+    refused(rules(app, &keeper, claim).await, "Admin");
+
+    rules(app, owner, json!({ "rules": [] }))
+        .await
+        .expect_status(StatusCode::OK);
+    let named = app
+        .post(
+            &format!("/orgs/{org}/groups"),
+            json!({ "name": "Builders", "external_id": "builders" }),
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    app.call(
+        Method::PUT,
+        &format!(
+            "/orgs/{org}/groups/{}/grants",
+            named.body["id"].as_str().unwrap()
+        ),
+        Some(json!({ "projects": [{ "project": t.mapped, "role": "developer" }] })),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    refused(provider(&keeper, &other).await, "Developer");
+    refused(token(&keeper).await, "Developer");
+
+    token(&admin).await.expect_status(StatusCode::CREATED);
+    provider(&admin, &other).await.expect_status(StatusCode::OK);
+    t.s.cleanup().await;
+}
+
+#[tokio::test]
 async fn rules_need_a_connection() {
     let s = TestServices::start().await;
     let app = App::start(&s).await;

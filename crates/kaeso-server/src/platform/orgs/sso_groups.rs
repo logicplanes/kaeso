@@ -3,13 +3,14 @@ use std::collections::BTreeSet;
 use axum::Json;
 use axum::extract::State;
 use kaeso_core::id::{OrgId, ProjectId, RoleId};
-use kaeso_store::pg::oidc;
+use kaeso_core::rights::OrgHolding;
 use kaeso_store::pg::sso_groups::{self as store, Rule, RuleProject, Settings};
+use kaeso_store::pg::{groups, oidc};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 
-use crate::platform::access::Ctx;
+use crate::platform::access::{Ctx, OrgScope};
 use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::grants::{RoleBook, check_org, check_project, org_to_store, project_to_store};
@@ -164,6 +165,57 @@ pub async fn get(
     Ok(Json(view(&state, &ctx, org).await?))
 }
 
+/// Refuses a caller who doesn't hold every right the group rules and the identity provider's
+/// groups give: whoever chooses the provider, the claim or the SCIM token chooses who is in them.
+pub(super) async fn check_given_by_provider(
+    tx: &mut sqlx::PgConnection,
+    scope: &OrgScope,
+) -> ApiResult<()> {
+    let org = scope.org.id;
+    let mut given: Vec<(bool, String, Option<uuid::Uuid>)> = Vec::new();
+    for rule in store::rules(&mut *tx, org).await? {
+        if let Some(preset) = rule.org_preset {
+            given.push((false, preset, rule.org_role_id));
+        }
+        given.extend(
+            rule.projects
+                .into_iter()
+                .map(|p| (true, p.preset, p.role_id)),
+        );
+    }
+    given.extend(
+        groups::roles_from_provider(&mut *tx, org)
+            .await?
+            .into_iter()
+            .map(|r| (r.project_id.is_some(), r.preset, r.role_id)),
+    );
+    if given.is_empty() {
+        return Ok(());
+    }
+    let book = RoleBook::load(&mut *tx, org).await?;
+    for (in_project, preset, role_id) in given {
+        // A custom role deleted since gives nothing.
+        if preset == "custom" && role_id.is_none_or(|id| book.get(id).is_none()) {
+            continue;
+        }
+        let role = role_string(&preset, role_id);
+        let (held, role) = if in_project {
+            let (grant, role) = book.project_role(&role, "rules")?;
+            (grant.effective().is_subset(scope.every_project), role)
+        } else {
+            let (grant, role) = book.org_role(&role, "rules")?;
+            (scope.holding().covers(&OrgHolding::of(&grant)), role)
+        };
+        if !held {
+            return Err(ApiError::PermissionDenied(format!(
+                "Groups give the role `{role}`, which has rights you don't hold; ask an owner.",
+                role = role.name
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn token_like(s: &str) -> bool {
     !s.is_empty()
         && s.len() <= 100
@@ -272,6 +324,12 @@ pub async fn put(
         });
     }
     let mut tx = state.pg.begin().await?;
+    if store::settings(&mut *tx, org)
+        .await?
+        .is_none_or(|s| s.claim != claim)
+    {
+        check_given_by_provider(&mut tx, scope).await?;
+    }
     store::put(
         &mut tx,
         org,

@@ -630,8 +630,9 @@ async fn saml_target(
     description = "A new `protocol`, `issuer` (for SAML, entity id) or `client_id` ends every \
     session the previous provider signed in to the org, and the agents and portal grants \
     approved in them, since that provider no longer vouches for them. While SSO is required, a \
-    new `protocol` or `issuer` is refused. Under the same entity id, only an owner adds a \
-    signing certificate or another metadata address. When someone else connects a provider, \
+    new `protocol` or `issuer` is refused. A new provider or groups attribute needs every right \
+    the group rules and the provider's groups give. Under the same entity id, only an owner adds \
+    a signing certificate or another metadata address. When someone else connects a provider, \
     accounts waiting for their first single sign-on, and for SAML those linked to the same \
     entity id before, must be linked again.",
     tag = "orgs",
@@ -783,11 +784,13 @@ pub async fn put_sso(
             kaeso_core::email::display_domain(&domain)
         )));
     }
+    let mut same_groups = same_client;
     if let Some(settings) = &mut saml {
         // Read under the locks the metadata refresh takes and in its order (the connection row,
         // then these settings), so a refresh that committed after the read above isn't undone by
         // the copy taken then.
         if same_provider && let Some(locked) = saml_store::lock(&mut *tx, scope.org.id).await? {
+            same_groups &= settings.groups_attribute == locked.groups_attribute;
             if keeps_metadata(&req) {
                 settings.sso_url = locked.sso_url;
                 settings.certificates = locked.certificates;
@@ -799,6 +802,9 @@ pub async fn put_sso(
             }
         }
         saml_store::upsert(&mut *tx, settings).await?;
+    }
+    if !same_groups {
+        super::sso_groups::check_given_by_provider(&mut tx, scope).await?;
     }
     // Links carry over to a provider an owner chose or one that proved to be the same: an OpenID
     // Connect issuer does by its address, while a SAML entity id is only a name.
