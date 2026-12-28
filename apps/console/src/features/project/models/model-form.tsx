@@ -218,6 +218,7 @@ export function ModelForm({
   const rates = useQuery(exchangeRatesQuery).data;
   const price = (key: "input_price" | "output_price" | "cache_read_price" | "cache_write_price" | "cache_write_1h_price", label: string) => (
     <NumberInput
+      loneMark="decimal"
       label={label}
       value={value[key]}
       onValueChange={(v) => set({ [key]: v })}
@@ -255,6 +256,7 @@ export function ModelForm({
       </div>
       <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
         <NumberInput
+          loneMark="thousands"
           label={t("models.field.context", "Context")}
           value={value.context_limit}
           onValueChange={(v) => set({ context_limit: v })}
@@ -264,6 +266,7 @@ export function ModelForm({
           unit={t("models.unit.tokens", "tokens")}
         />
         <NumberInput
+          loneMark="thousands"
           label={t("models.field.outputLimit", "Output limit")}
           value={value.output_limit}
           onValueChange={(v) => set({ output_limit: v })}
@@ -351,6 +354,7 @@ export function ModelForm({
         options={EFFORTS.map((e) => ({ value: e, label: e }))}
       />
       <NumberInput
+        loneMark="decimal"
         label={t("models.field.timeout", "Timeout")}
         description={t("models.timeoutHint", "Empty uses the instance's request timeout.")}
         value={value.timeout_seconds}

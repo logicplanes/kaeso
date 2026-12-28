@@ -27,6 +27,7 @@ export interface NumberInputProps extends Omit<
   max?: string | undefined;
   hideStepper?: boolean | undefined;
   integer?: boolean | undefined;
+  loneMark?: "decimal" | "thousands" | undefined;
   align?: keyof typeof KAESO_NUMBER_INPUT_VARIANTS.align | undefined;
 }
 
@@ -88,6 +89,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
     max,
     hideStepper,
     integer,
+    loneMark,
     align,
     onBlur,
     onFocus,
@@ -95,6 +97,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
     className,
     disabled,
     readOnly,
+    maxLength,
     ...props
   },
   ref,
@@ -105,6 +108,8 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
   const [inner, setInner] = useState(defaultValue);
   const [focused, setFocused] = useState(false);
   const [typed, setTyped] = useState<string | null>(null);
+  /** A value whose one mark was taken for thousands: with its decimals it can't be read as the other. */
+  const [spelled, setSpelled] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const refs = useMemo(() => mergeRefs(input, ref), [ref]);
   const selected = useRef<[number, number] | null>(null);
@@ -130,7 +135,8 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
     return true;
   };
   const plain = localizeDecimal(raw, seps);
-  const display = !focused ? (integer && raw.length < 5 ? raw : groupDecimal(raw, seps)) : typed !== null && readDecimal(typed, seps) === raw ? typed : plain;
+  const left = spelled === raw && !raw.includes(".") ? `${raw}.${"0".repeat(step.split(".")[1]?.length || 1)}` : raw;
+  const display = !focused ? (integer && raw.length < 5 ? raw : groupDecimal(left, seps)) : typed !== null && readDecimal(typed, seps) === raw ? typed : plain;
   // Taking the thousands marks out on focus would lose what Tab selected, and the next digit would join the old number.
   useLayoutEffect(() => {
     if (focused && selected.current) input.current?.setSelectionRange(...selected.current);
@@ -177,14 +183,17 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
       trailing={stepper || undefined}
       onChange={(e: ChangeEvent<HTMLInputElement>) => {
         const field = e.target;
-        const v = readDecimal(field.value, seps);
-        if (v === null || (integer && v.includes(".")) || (v.startsWith("-") && min !== undefined && !min.startsWith("-"))) {
+        const v = readDecimal(field.value, seps, integer || loneMark === "thousands" ? "group" : loneMark && "decimal");
+        // The marks of a pasted number don't count: cut to its length, 1,000,000 would be read as another one.
+        const long = !!maxLength && !!v && v.replace(/\D/g, "").length > maxLength;
+        if (v === null || long || (integer && v.includes(".")) || (v.startsWith("-") && min !== undefined && !min.startsWith("-"))) {
           const caret = Math.max(0, (field.selectionStart ?? 0) - Math.max(0, field.value.length - display.length));
           field.value = display;
           field.setSelectionRange(caret, caret);
           return;
         }
         setTyped(/^[-\d.,]*$/.test(field.value) ? field.value : null);
+        setSpelled(!integer && !loneMark && !v.includes(".") && field.value.match(/[.,]/g)?.length === 1 ? v : null);
         set(v);
       }}
       onFocus={(e: FocusEvent<HTMLInputElement>) => {
@@ -200,8 +209,8 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
       onBlur={(e: FocusEvent<HTMLInputElement>) => {
         setFocused(false);
         setTyped(null);
-        const left = clamp(tidyDecimal(raw));
-        if (live && raw !== left) set(left);
+        const tidy = clamp(tidyDecimal(raw));
+        if (live && raw !== tidy) set(tidy);
         onBlur?.(e);
       }}
       onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {

@@ -157,6 +157,7 @@ function Rules({
       {IN_A_ROW.map((rule) => (
         <Rule key={rule} rule={rule} action={draft[rule].action} onActionChange={(action) => act(rule, action)} locked={locked}>
           <NumberInput
+            loneMark="thousands"
             label={t("limits.protection.after", "After")}
             unit={t("limits.protection.inARow", "in a row")}
             value={String(draft[rule].after)}
@@ -170,6 +171,7 @@ function Rules({
       ))}
       <Rule rule="bursts" action={draft.bursts.action} onActionChange={(action) => act("bursts", action)} locked={locked}>
         <NumberInput
+          loneMark="thousands"
           label={t("limits.protection.atLeast", "At least")}
           unit={t("limits.protection.perMinute", "a minute")}
           value={String(draft.bursts.per_minute)}
@@ -179,6 +181,7 @@ function Rules({
           {...lock}
         />
         <NumberInput
+          loneMark="decimal"
           label={t("limits.protection.timesUsual", "Times its usual")}
           unit="×"
           value={String(draft.bursts.factor)}
@@ -191,6 +194,7 @@ function Rules({
       </Rule>
       {slows && (
         <NumberInput
+          loneMark="decimal"
           label={t("limits.protection.slowSeconds", "A slowed session's requests wait")}
           unit={t("limits.protection.seconds", "seconds")}
           value={String(draft.slow_seconds)}

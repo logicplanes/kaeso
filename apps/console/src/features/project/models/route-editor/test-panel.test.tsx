@@ -115,6 +115,9 @@ describe("TestPanel", () => {
     expect(tokens).toHaveValue("150000");
     expect(await within(panel).findByText("1 of 2 rules hold; takes Then")).toBeInTheDocument();
     expect(last().request.input_tokens).toBe(150000);
+    await user.clear(tokens);
+    await user.paste("1,000,000");
+    await waitFor(() => expect(last().request.input_tokens, "marks don't count against its length").toBe(1000000));
   });
 
   it("stays on the trace when the background is clicked, and opens the alias when the start is", async () => {

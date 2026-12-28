@@ -315,7 +315,9 @@ export function LimitEditor({
             hideStepper
             min="0"
             step={value.kind === "spend_budget" ? "0.01" : "1"}
-            {...(value.kind === "spend_budget" ? { prefix: currencySymbol(currency) } : { unit: limitUnit(value.kind, currency) })}
+            {...(value.kind === "spend_budget"
+              ? { prefix: currencySymbol(currency) }
+              : { loneMark: "thousands" as const, unit: limitUnit(value.kind, currency) })}
             {...(rate ? { description: t("kaeso.limitEditor.rateHint", "Counted over a sliding minute; requests above it are refused.") } : {})}
             {...(!fixedKind && onlyPerSession(value.kind)
               ? { description: t("kaeso.limitEditor.eachSession", "Counted for each agent session on its own.") }
@@ -414,6 +416,7 @@ export function LimitEditor({
                 )}
                 {rolling && (
                   <NumberInput
+                    loneMark="decimal"
                     label={value.period === "hour" ? t("kaeso.limitEditor.lastHours", "Last hours") : t("kaeso.limitEditor.lastDays", "Last days")}
                     description={length && t("kaeso.limitEditor.rollingHint", "The last {length}, freeing up hour by hour.", { length })}
                     value={value.rolling ? String(value.rolling) : ""}
@@ -448,6 +451,7 @@ export function LimitEditor({
                 )}
                 {calendar && value.period === "month" && (
                   <NumberInput
+                    loneMark="decimal"
                     label={t("kaeso.limitEditor.startsOnDay", "Starts on day")}
                     description={t("kaeso.limitEditor.startsOnDayHint", "1 to 28, so every month has it.")}
                     value={value.reset_day ? String(value.reset_day) : ""}

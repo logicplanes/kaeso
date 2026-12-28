@@ -2411,5 +2411,7 @@
   "once people put the panel away; an area's pages then come over the page": "收起面板之后；区域的页面会浮在当前页面上方",
   "Something waits there": "有事项待处理",
   "The id of the row whose detail is open, in a sheet beside the list: it keeps the selected fill and is marked aria-current.": "其详情在列表旁的面板中打开的那一行的 ID：该行保持选中填充，并标记为 aria-current。",
-  "The response's accessible name (\"GPT-5 response\" in a comparison). Defaults to \"Response\" in the provider's language.": "回复的无障碍名称（对比时如“GPT-5 回复”）。默认为 LocaleProvider 语言中的“回复”。"
+  "The response's accessible name (\"GPT-5 response\" in a comparison). Defaults to \"Response\" in the provider's language.": "回复的无障碍名称（对比时如“GPT-5 回复”）。默认为 LocaleProvider 语言中的“回复”。",
+  "What the button says while nothing is chosen and that means none, such as \"No model\": `allLabel` isn't ticked then, so everything takes a press of its own.": "未选择任何项且其含义为“无”时按钮显示的文字，例如“没有模型”：此时 `allLabel` 不会被勾选，因此选择全部需要单独点击。",
+  "What one point or comma alone before three digits is, where the language would guess wrong: `decimal` in a price, a factor or a share, so 1.125 pasted from another language's page stays 1.125, `thousands` in a count of tokens. Without it the language decides.": "当语言会猜错时，说明三位数字前单独的一个点或逗号的含义：价格、系数或占比用 `decimal`，这样从其他语言页面粘贴的 1.125 仍为 1.125；Token 数量用 `thousands`。不设置时由语言决定。"
 }

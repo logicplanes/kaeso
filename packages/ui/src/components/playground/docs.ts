@@ -118,6 +118,8 @@ export const docs = {
       required: "Marks it as required in a form.",
       allLabel:
         "What no choice stands for, such as \"All models\": the button's text and the list's first option. Choosing it reports an empty string, or an empty list with `multiple`.",
+      noneLabel:
+        'What the button says while nothing is chosen and that means none, such as "No model": `allLabel` isn\'t ticked then, so everything takes a press of its own.',
       appearance: "A quiet button (`ghost`) for a heading, or a field (`default`).",
       "aria-label":
         'What the picker is for ("Model" by default): it names the list and its popover, and the button, named by the model it shows, reads it as its description.',

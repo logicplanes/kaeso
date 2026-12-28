@@ -232,4 +232,45 @@ describe("NumberInput", () => {
       expect(screen.getByRole("spinbutton")).toHaveValue("25");
     });
   });
+
+  describe("what is pasted from another language's page", () => {
+    const paste = async (text: string, props: object, locale: "en" | "de") => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      const view = render(
+        <LocaleProvider locale={locale}>
+          <NumberInput aria-label="Amount" onValueChange={onChange} {...props} />
+        </LocaleProvider>,
+      );
+      const input = screen.getByRole("spinbutton");
+      await user.click(input);
+      await user.paste(text);
+      await user.tab();
+      const read = { value: onChange.mock.lastCall?.[0] as string | undefined, shown: (input as HTMLInputElement).value };
+      view.unmount();
+      return read;
+    };
+
+    it("stays the same price in every language", async () => {
+      const price = { loneMark: "decimal", step: "0.01", hideStepper: true };
+      expect(await paste("1.125", price, "de")).toEqual({ value: "1.125", shown: "1,125" });
+      expect(await paste("1,125", price, "en")).toEqual({ value: "1.125", shown: "1.125" });
+      expect(await paste("3.125", price, "de")).toMatchObject({ value: "3.125" });
+    });
+
+    it("shows a budget with its decimals where its one mark was taken for thousands", async () => {
+      const budget = { step: "0.01", hideStepper: true };
+      expect(await paste("1.125", budget, "de")).toEqual({ value: "1125", shown: "1.125,00" });
+      expect(await paste("1,125", budget, "en")).toEqual({ value: "1125", shown: "1,125.00" });
+      expect(await paste("1.250,50", budget, "de")).toEqual({ value: "1250.50", shown: "1.250,50" });
+      expect(await paste("1125", budget, "de")).toEqual({ value: "1125", shown: "1.125" });
+    });
+
+    it("is whole where only whole numbers go, and counts digits, not marks, against its length", async () => {
+      const tokens = { integer: true, maxLength: 5, hideStepper: true };
+      expect(await paste("32,000", tokens, "de")).toEqual({ value: "32000", shown: "32.000" });
+      expect(await paste("32.000", tokens, "en")).toEqual({ value: "32000", shown: "32,000" });
+      expect(await paste("1,000,000", tokens, "en"), "refused, never cut to another number").toEqual({ value: undefined, shown: "" });
+    });
+  });
 });

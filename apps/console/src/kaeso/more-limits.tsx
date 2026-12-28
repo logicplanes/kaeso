@@ -100,7 +100,9 @@ export function MoreLimits({
               hideStepper
               min="0"
               step={first.kind === "spend_budget" ? "0.01" : "1"}
-              {...(first.kind === "spend_budget" ? { prefix: currencySymbol(currency) } : { unit: limitUnit(first.kind, currency) })}
+              {...(first.kind === "spend_budget"
+                ? { prefix: currencySymbol(currency) }
+                : { loneMark: "thousands" as const, unit: limitUnit(first.kind, currency) })}
             />
           </div>
           <Button

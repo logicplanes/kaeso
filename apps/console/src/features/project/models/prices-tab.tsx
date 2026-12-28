@@ -648,6 +648,7 @@ function PriceDialog({
   const kpmrHint = (k: PriceKey) => (kpmr?.[k] && !existing?.current?.prices?.[k] ? kpmrPlaceholder(kpmr[k] as string, prices) : undefined);
   const priceInput = (k: PriceKey) => (
     <NumberInput
+      loneMark="decimal"
       key={k}
       label={priceFieldLabel(k)}
       value={draft[k]}
@@ -704,6 +705,7 @@ function PriceDialog({
           />
         </div>
         <NumberInput
+          loneMark="decimal"
           label={t("models.prices.percent", "Percentage of KPMR's price")}
           description={
             everyModel

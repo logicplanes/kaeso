@@ -280,6 +280,7 @@ export function NewEvalDialog({
                   onValueChange={(v) => setScorer(i, { type: v as ScorerType })}
                 />
                 <NumberInput
+                  loneMark="decimal"
                   className="col-span-2 sm:col-span-1"
                   label={t("project.evals.threshold", "Passes at")}
                   hideStepper

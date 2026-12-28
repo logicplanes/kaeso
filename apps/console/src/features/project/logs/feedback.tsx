@@ -176,6 +176,7 @@ function ScoreDialog({
         </Field>
         {verdict === "number" && (
           <NumberInput
+            loneMark="decimal"
             label={t("logs.feedback.numberLabel", "Score from 0 to 1")}
             value={number}
             onValueChange={setNumber}

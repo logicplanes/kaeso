@@ -31,6 +31,8 @@ export const docs = {
       defaultValue: "The number on first render, as text.",
       description: "One sentence of help under the control.",
       hideStepper: "No minus and plus, for what one types rather than nudges: an amount of money, a price, a count of tokens. The arrow keys still step.",
+      loneMark:
+        "What one point or comma alone before three digits is, where the language would guess wrong: `decimal` in a price, a factor or a share, so 1.125 pasted from another language's page stays 1.125, `thousands` in a count of tokens. Without it the language decides.",
       integer: "Whole numbers only, such as a count of days: a numeric keypad on phones, and thousands separators only from five digits on.",
       invalid: "Shows it as invalid; pair it with a message that says what to fix.",
       label: "The visible label.",

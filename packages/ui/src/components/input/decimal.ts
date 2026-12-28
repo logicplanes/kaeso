@@ -52,9 +52,10 @@ export function localizeDecimal(v: string, seps: DecimalSeparators = ENGLISH): s
 
 /**
  * What someone typed or pasted, as a decimal string, or null when it is no number. A phone's keypad offers the decimal sign
- * of its own region, whatever language the page is in, so both signs count as one wherever they can't part thousands.
+ * of its own region, whatever language the page is in, so both signs count as one wherever they can't part thousands. A mark
+ * that stands alone before three digits can be either: `alone` says what it is where the field knows, else the language does.
  */
-export function readDecimal(text: string, seps: DecimalSeparators = ENGLISH): string | null {
+export function readDecimal(text: string, seps: DecimalSeparators = ENGLISH, alone?: "decimal" | "group" | undefined): string | null {
   const v = text
     .normalize("NFKC")
     .replace(/[\s'’\p{Sc}]/gu, "")
@@ -70,7 +71,8 @@ export function readDecimal(text: string, seps: DecimalSeparators = ENGLISH): st
     return marks.indexOf(last) === marks.length - 1 && inThousands(whole, other) ? plain(whole, v.slice(cut + 1)) : null;
   }
   if (marks.length > 1) return inThousands(v, last) || (last === seps.group && THOUSANDS_SO_FAR.test(v)) ? plain(v) : null;
-  return last === seps.group && /^-?[1-9]\d{0,2}.\d{3,}$/.test(v) ? plain(v) : plain(v.slice(0, cut), v.slice(cut + 1));
+  const parts = alone ? alone === "group" : last === seps.group;
+  return parts && /^-?[1-9]\d{0,2}.\d{3}$/.test(v) ? plain(v) : plain(v.slice(0, cut), v.slice(cut + 1));
 }
 
 const THOUSANDS_SO_FAR = /^-?\d{1,3}(?:[.,]\d{3})+[.,]?\d*$/;

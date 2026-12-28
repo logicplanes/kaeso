@@ -180,6 +180,7 @@ function VersionFields({ draft, set, error, at }: { draft: Draft; set: (d: Draft
             error={err("settings.reasoning_effort")}
           />
           <NumberInput
+            loneMark="decimal"
             label={t("project.prompts.temperature", "Temperature")}
             hideStepper
             align="start"
