@@ -3,22 +3,26 @@ import { flushSync } from "react-dom";
 import { Collapsible as BaseCollapsible } from "@base-ui/react/collapsible";
 import { cn } from "../../utils/cn.js";
 import { figures } from "../../utils/figures.js";
-import { PlateContent } from "../../utils/inset.js";
+import { PlateContent, useOnPlate } from "../../utils/inset.js";
 import { useControllable } from "../../utils/use-controllable.js";
 import { useUiText } from "../../i18n/context.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
+import { TruncatedText } from "../text/truncated.js";
 
 export const KAESO_COLLAPSIBLE_VARIANTS = {
   state: {
     closed: { classes: "", description: "Closed: one quiet line, the arrow before the title pointing right (default)" },
-    open: { classes: "bg-fill-1", description: "Open: the arrow turns down, and one soft surface lies under the title and its content" },
+    open: {
+      classes: "bg-fill-1 forced-colors:outline forced-colors:-outline-offset-1",
+      description: "Open: the arrow turns down, and one soft surface lies under the title and its content; within another open part it draws none of its own",
+    },
   },
 } as const;
 export const KAESO_COLLAPSIBLE_DEFAULT_VARIANTS = { state: "closed" } as const;
 
 const HEAD =
-  "flex min-h-40 w-full cursor-pointer items-start rounded-group px-12 py-10 text-left text-body text-fg transition-control focus-ring-inset coarse:min-h-44 coarse:py-12";
+  "flex min-h-40 w-full cursor-pointer items-start rounded-group px-12 py-10 text-start text-body text-fg transition-control focus-ring-inset coarse:min-h-44 coarse:py-12";
 
 export interface CollapsibleProps {
   title: ReactNode;
@@ -37,6 +41,7 @@ export const Collapsible = forwardRef<HTMLDivElement, CollapsibleProps>(function
   ref,
 ) {
   const t = useUiText();
+  const nested = useOnPlate();
   const [open, setOpen] = useControllable(openProp, defaultOpen, onOpenChange);
   const [faulty, setFaulty] = useState(false);
   const isOpen = useRef(open);
@@ -73,14 +78,16 @@ export const Collapsible = forwardRef<HTMLDivElement, CollapsibleProps>(function
   }, [faulty, show]);
 
   const fault = faulty && !open;
+  const surface = open && !nested;
   return (
     <BaseCollapsible.Root
       ref={ref}
       open={open}
       onOpenChange={setOpen}
       className={cn(
-        "flex min-w-0 flex-col rounded-group soft-plate transition-control",
-        open && KAESO_COLLAPSIBLE_VARIANTS.state.open.classes,
+        "flex min-w-0 flex-col rounded-group transition-control",
+        !nested && "soft-plate",
+        surface && KAESO_COLLAPSIBLE_VARIANTS.state.open.classes,
         flush && "-mx-12",
         className,
       )}
@@ -88,10 +95,10 @@ export const Collapsible = forwardRef<HTMLDivElement, CollapsibleProps>(function
       <BaseCollapsible.Trigger
         ref={head}
         data-part-head=""
-        className={cn(HEAD, open ? "hover:bg-fill-2 active:bg-fill-3" : "hover:bg-fill-1 active:bg-fill-2")}
+        className={cn(HEAD, surface ? "hover:bg-fill-2 active:bg-fill-3" : "hover:bg-fill-1 active:bg-fill-2")}
       >
         {/* The arrow is drawn 5px inside its box, so the box is pulled out by 5px. Turned it is wider: the point off its centre moves it 2px in. */}
-        <span style={{ margin: "0 5px 0 -5px" }} className="flex h-20 shrink-0 items-center text-fg-tertiary">
+        <span className="-ms-5 me-5 flex h-20 shrink-0 items-center text-fg-secondary">
           <Icon icon={icons.chevronRight} size="sm" style={{ transformOrigin: "56% 56%" }} className="collapse-turn" />
         </span>
         {fault ? (
@@ -105,16 +112,16 @@ export const Collapsible = forwardRef<HTMLDivElement, CollapsibleProps>(function
             <span className="min-w-0 font-medium wrap-break-word">{title}</span>
             {hint && (
               // Its text needs 64px: with less it falls onto a second line, which is cut off.
-              <span className="flex h-20 min-w-0 flex-1 flex-wrap overflow-hidden pl-12 text-right">
+              <span className="flex h-20 min-w-0 flex-1 flex-wrap overflow-hidden ps-12 text-end">
                 <span className="h-20 w-0" />
-                <span className={cn("min-w-0 flex-1 basis-64 truncate text-small leading-body text-fg-secondary", figures(hint))}>{hint}</span>
+                <TruncatedText className={cn("min-w-0 flex-1 basis-64 text-small leading-body text-fg-secondary", figures(hint))}>{hint}</TruncatedText>
               </span>
             )}
           </>
         )}
       </BaseCollapsible.Trigger>
       <BaseCollapsible.Panel className="collapse-motion" hiddenUntilFound={keepMounted}>
-        <div ref={content} className="collapse-body on-soft-plate">
+        <div ref={content} className={cn("collapse-body", nested ? "pb-4" : "on-soft-plate")}>
           <PlateContent>{children}</PlateContent>
         </div>
       </BaseCollapsible.Panel>

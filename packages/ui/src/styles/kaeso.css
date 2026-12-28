@@ -870,6 +870,8 @@
 }
 
 @utility forced-line {
+  /* A line is a background, which browsers leave out on paper. */
+  print-color-adjust: exact;
   @media (forced-colors: active) {
     /* The element also carries a bg-* utility, which Tailwind may emit after this one. */
     background-color: CanvasText !important;
@@ -2286,9 +2288,10 @@
 }
 /* Text stands under the title it belongs to, past the arrow; fields share the edge of the form around them. */
 @utility collapse-body {
-  padding: 4px 12px 12px 28px;
+  padding-block: 8px 12px;
+  padding-inline: 28px 12px;
   &:has(input, textarea, [role="combobox"], [data-picker]) {
-    padding-left: 12px;
+    padding-inline: 12px;
   }
 }
 /* What lies on a soft plate takes the next fill, so it stays apart from it, also on a plate on a plate. The steps are read on

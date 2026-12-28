@@ -104,8 +104,8 @@ function Blocks({ blocks }: { blocks: LogBlock[] }) {
             );
           case "tool_result":
             return (
-              <div key={i} className="flex gap-16">
-                <Separator orientation="vertical" />
+              <div key={i} className="mx-12 flex gap-16">
+                <Separator aria-hidden orientation="vertical" tone="default" />
                 <div className="flex min-w-0 flex-1 flex-col gap-8">
                   <Text variant="small" weight="medium" tone="secondary" className="flex flex-wrap items-center gap-x-8">
                     {t("logs.conversation.result", "Result")}

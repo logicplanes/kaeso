@@ -331,6 +331,7 @@ export function SessionSummary({
               selected={chosen ?? undefined}
               onOpen={pick}
               empty={t("logs.session.none", "No requests of this session in this range")}
+              className="-mx-12"
             />
           )}
         </div>

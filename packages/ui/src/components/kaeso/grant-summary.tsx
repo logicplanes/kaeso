@@ -1,5 +1,6 @@
 import { forwardRef, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
+import { PlateContent } from "../../utils/inset.js";
 import { Collapsible } from "../collapsible/collapsible.js";
 import { Code } from "../code/code.js";
 import { icons } from "../../icons/vocabulary.js";
@@ -35,19 +36,21 @@ export const GrantSummary = forwardRef<HTMLDivElement, GrantSummaryProps>(functi
     <div ref={ref} className={cn("flex flex-col gap-16 rounded-group bg-fill-1 soft-plate", grouped ? "px-8 pt-8 pb-12" : "p-20", className)}>
       {grouped ? (
         <ul aria-label={ariaLabel} className="flex flex-col gap-4 on-soft-plate">
-          {sections.map((section) => (
-            <li key={section.id}>
-              <Collapsible title={section.title} hint={section.hint} {...(section.defaultOpen !== undefined ? { defaultOpen: section.defaultOpen } : {})}>
-                <ul className="flex flex-wrap gap-6">
-                  {section.items.map((item, i) => (
-                    <li key={i}>
-                      <Code>{item}</Code>
-                    </li>
-                  ))}
-                </ul>
-              </Collapsible>
-            </li>
-          ))}
+          <PlateContent>
+            {sections.map((section) => (
+              <li key={section.id}>
+                <Collapsible title={section.title} hint={section.hint} {...(section.defaultOpen !== undefined ? { defaultOpen: section.defaultOpen } : {})}>
+                  <ul className="flex flex-wrap gap-6">
+                    {section.items.map((item, i) => (
+                      <li key={i}>
+                        <Code>{item}</Code>
+                      </li>
+                    ))}
+                  </ul>
+                </Collapsible>
+              </li>
+            ))}
+          </PlateContent>
         </ul>
       ) : (
         <ul aria-label={ariaLabel} className="flex flex-col gap-10">
