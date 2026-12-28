@@ -217,7 +217,7 @@ function ListPage({ title, items }: { title: string; items: { id: string; title:
 
 function GeneralPage() {
   return (
-    <AppFrame.Settings title="General" place={org.name}>
+    <AppFrame.Settings title="General">
       <Section spacing="settings" title="Organization">
         <SettingsGroup>
           <SettingsRow title="Name" control={<Input size="sm" aria-label="Name" defaultValue={org.name} />} />
@@ -245,7 +245,7 @@ function GeneralPage() {
 
 function MembersPage({ empty = false }: { empty?: boolean }) {
   return (
-    <AppFrame.Settings title="Members" place={org.name}>
+    <AppFrame.Settings title="Members">
       <Toolbar
         action={
           <Button size="sm" variant="primary" leadingIcon={icons.add}>

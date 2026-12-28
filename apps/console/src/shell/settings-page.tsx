@@ -29,6 +29,7 @@ export function SettingsPage({
   children,
 }: {
   title: string;
+  /** Whose page it is, for the browser's tab and history, where "General" alone would be one of three. The page shows its title alone. */
   context?: string | undefined;
   /** What the page is for doing, at most one: `PageFilters` or `PageSection` puts it above the list it adds to. */
   actions?: ReactNode;
@@ -37,7 +38,7 @@ export function SettingsPage({
   usePageTitle(title, context);
   const bar = useBar();
   return (
-    <AppFrame.Settings title={title} place={context} {...(actions && bar ? { actions } : {})}>
+    <AppFrame.Settings title={title} {...(actions && bar ? { actions } : {})}>
       <PageAction value={bar ? null : actions}>{children}</PageAction>
     </AppFrame.Settings>
   );

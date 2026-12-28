@@ -33,3 +33,12 @@ it("shows a bar for the name of settings it doesn't know", async () => {
   await pendingAt("/settings/orgs/org_a/something-new");
   expect(document.querySelector("header h1, h1")?.textContent.trim()).toBe("");
 });
+
+it.each([
+  ["/settings/account/profile", "Profile"],
+  ["/settings/orgs/org_a/members", "Members"],
+  ["/settings/instance/general", "General"],
+])("shows the title of %s alone, as the page itself will", async (path, title) => {
+  await pendingAt(path);
+  expect(document.querySelector("h1")?.textContent).toBe(title);
+});

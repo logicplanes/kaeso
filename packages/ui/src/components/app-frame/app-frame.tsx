@@ -600,6 +600,7 @@ Body.displayName = "AppFrame.Body";
 
 export interface SettingsPageProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   title: ReactNode;
+  /** @deprecated The next minor release removes it; leave it out, the title stands alone. */
   place?: ReactNode | undefined;
   actions?: ReactNode | undefined;
 }
