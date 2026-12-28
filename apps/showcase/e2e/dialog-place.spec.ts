@@ -27,18 +27,22 @@ async function place(page: Page) {
   }));
 }
 
-/** From now on, how far the dialog's middle is from the window's in every painted frame, and how high it is. */
+/**
+ * From now on, how far the dialog's middle is from the window's in every painted frame, and how high it is. A frame measures
+ * what grew as its last step, first for the dialog, then for this element, which is another size in each. A task after the
+ * frame may come only once something new has arrived, and would read what is never painted: the dialog before it sets out.
+ */
 const watch = (page: Page) =>
   page.evaluate(() => {
     const w = window as unknown as { seen: { off: number; height: number }[] };
     w.seen = [];
-    const painted = new MessageChannel();
-    painted.port1.onmessage = () => {
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.cssText = "position: fixed; visibility: hidden; width: 1px; height: 1px";
+    new ResizeObserver(() => {
       const r = document.querySelector("[role=dialog][data-open]")?.getBoundingClientRect();
       if (r) w.seen.push({ off: Math.abs(r.top + r.height / 2 - innerHeight / 2), height: r.height });
-      requestAnimationFrame(() => painted.port2.postMessage(null));
-    };
-    painted.port2.postMessage(null);
+      requestAnimationFrame(() => (probe.style.height = probe.offsetHeight === 1 ? "2px" : "1px"));
+    }).observe(probe);
   });
 const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: { off: number; height: number }[] }).seen);
 
