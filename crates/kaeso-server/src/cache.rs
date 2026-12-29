@@ -21,9 +21,14 @@ pub const REFRESH_AFTER: Duration = Duration::from_secs(20);
 
 // An entry a caller asked for within this long is loaded again before it runs out, even when
 // nobody asks for it meanwhile: an app that pauses between requests, as a person reading an
-// agent's answer does, then finds its key and its project's settings in memory. An entry left
-// alone for longer runs out as before, and every entry is still never older than `TTL`.
+// agent's answer does, then finds its key and its project's settings in memory. Every entry is
+// still never older than `TTL`, and one changed or taken away is dropped at once.
 pub const KEEP_WARM: Duration = Duration::from_secs(60 * 60);
+
+// The entries each cache used last stay loaded for a day, so whoever comes back after a night
+// finds them, with a bound on what an install with many projects asks PostgreSQL for meanwhile.
+const KEEP_LAST_WARM: Duration = Duration::from_secs(24 * 60 * 60);
+const LAST_KEPT: usize = 64;
 
 // How often the entries are looked over for a load ahead of time. Shorter than what is left of
 // an entry when it becomes due, `TTL - REFRESH_AFTER`, so none runs out between two looks.
@@ -144,10 +149,11 @@ impl Flights {
 
 type Reload<V> = Arc<dyn Fn() -> BoxFuture<'static, Result<Option<V>, String>> + Send + Sync>;
 
-// A day before the first use, so a use can be dated back, as the tests do.
+// Two days before the first use, so a use can be dated back, as the tests do.
 static EPOCH: LazyLock<Instant> = LazyLock::new(|| {
     let now = Instant::now();
-    now.checked_sub(Duration::from_secs(86_400)).unwrap_or(now)
+    now.checked_sub(Duration::from_secs(2 * 86_400))
+        .unwrap_or(now)
 });
 
 fn millis_since_epoch(at: Instant) -> u64 {
@@ -174,9 +180,9 @@ impl<V: Send + Sync + 'static> Warm<V> {
             .store(millis_since_epoch(Instant::now()), Ordering::Relaxed);
     }
 
-    fn wanted(&self, now: Instant) -> bool {
-        let idle = millis_since_epoch(now).saturating_sub(self.used.load(Ordering::Relaxed));
-        u128::from(idle) <= KEEP_WARM.as_millis()
+    fn idle(&self, now: Instant) -> Duration {
+        let used = self.used.load(Ordering::Relaxed);
+        Duration::from_millis(millis_since_epoch(now).saturating_sub(used))
     }
 
     // The first loader a caller hands over is kept; every caller of one key loads the same row.
@@ -198,6 +204,21 @@ impl<V: Send + Sync + 'static> Warm<V> {
 
     fn reload(&self) -> Option<Reload<V>> {
         self.reload.get().cloned()
+    }
+}
+
+// How long entries may have been idle and still be loaded ahead of time, given how long each is.
+fn kept_warm_for(idle: impl Iterator<Item = Duration>) -> Duration {
+    let mut last: Vec<Duration> = idle
+        .filter(|idle| *idle > KEEP_WARM && *idle <= KEEP_LAST_WARM)
+        .collect();
+    last.sort_unstable();
+    match last.get(LAST_KEPT) {
+        // One more than are kept: only those idle for less than it are.
+        Some(first_left_out) => first_left_out
+            .saturating_sub(Duration::from_millis(1))
+            .max(KEEP_WARM),
+        None => KEEP_LAST_WARM,
     }
 }
 
@@ -393,7 +414,7 @@ where
         }
     }
 
-    // Loads again, before they run out, the entries callers asked for within `KEEP_WARM`.
+    // Loads again, before they run out, the entries `kept_warm_for` says callers may still want.
     // Returns how many it loaded.
     async fn keep_warm(&self) -> usize {
         let seen = self.subscription.seen();
@@ -401,13 +422,14 @@ where
             return 0;
         }
         let now = Instant::now();
+        let kept_for = kept_warm_for(self.memory.iter().map(|(_, h)| h.warm.idle(now)));
         let due: Vec<(String, Arc<Warm<V>>, Reload<V>)> = self
             .memory
             .iter()
             .filter(|(_, h)| {
                 h.until > now
                     && h.until.saturating_duration_since(now) <= self.fresh_enough()
-                    && h.warm.wanted(now)
+                    && h.warm.idle(now) <= kept_for
             })
             .filter_map(|(key, h)| {
                 let reload = h.warm.reload()?;
@@ -892,7 +914,7 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
         drop(guard);
     }
 
-    // Loads again, before they run out, the entries callers asked for within `KEEP_WARM`.
+    // Loads again, before they run out, the entries `kept_warm_for` says callers may still want.
     // Returns how many it loaded.
     async fn keep_warm(&self) -> usize {
         let seen = self.subscription.seen();
@@ -900,11 +922,13 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
             return 0;
         }
         let now = Instant::now();
+        let kept_for = kept_warm_for(self.memory.iter().map(|(_, l)| l.warm.idle(now)));
         let due: Vec<(String, Arc<Warm<V>>, Reload<V>)> = self
             .memory
             .iter()
             .filter(|(_, l)| {
-                now.saturating_duration_since(l.at) >= self.refresh_after && l.warm.wanted(now)
+                now.saturating_duration_since(l.at) >= self.refresh_after
+                    && l.warm.idle(now) <= kept_for
             })
             .filter_map(|(key, l)| {
                 let reload = l.warm.reload()?;
@@ -2040,9 +2064,56 @@ mod tests {
             .get("k")
             .await
             .unwrap_or_else(|| panic!("kept"));
-        idle_since(&held.warm, KEEP_WARM + Duration::from_secs(1));
+        idle_since(&held.warm, KEEP_LAST_WARM + Duration::from_secs(1));
         assert_eq!(cache.keep_warm().await, 0);
         assert_eq!(loads.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn the_entries_used_last_stay_loaded_over_a_night_and_older_ones_run_out() {
+        let subscription = Arc::new(Subscription::default());
+        subscription.set(true);
+        let mut cache = cache(&subscription);
+        cache.refresh_after = Duration::ZERO;
+        let loads = Arc::new(AtomicUsize::new(0));
+        let night = Duration::from_secs(15 * 60 * 60);
+        for minutes in 0..LAST_KEPT as u64 + 3 {
+            let key = format!("k{minutes}");
+            let _ = cache.get_or_refresh(&key, counting(&loads)).await;
+            let held = cache
+                .memory
+                .get(&key)
+                .await
+                .unwrap_or_else(|| panic!("kept"));
+            idle_since(&held.warm, night + Duration::from_secs(60 * minutes));
+        }
+        let before = loads.load(Ordering::SeqCst);
+        assert_eq!(cache.keep_warm().await, LAST_KEPT);
+        assert_eq!(loads.load(Ordering::SeqCst), before + LAST_KEPT);
+        for (key, loaded_again) in [("k0", true), ("k63", true), ("k64", false), ("k66", false)] {
+            let held = cache
+                .memory
+                .get(key)
+                .await
+                .unwrap_or_else(|| panic!("kept"));
+            let first = key.trim_start_matches('k').parse::<usize>().unwrap() + 1;
+            let is_first = *held.value == format!("v{first}");
+            assert_eq!(is_first, !loaded_again, "{key}: {}", held.value);
+        }
+    }
+
+    #[test]
+    fn any_number_of_entries_used_within_the_hour_stay_loaded() {
+        let hour = std::iter::repeat_n(KEEP_WARM, 10 * LAST_KEPT);
+        assert_eq!(kept_warm_for(hour.clone()), KEEP_LAST_WARM);
+        let older = std::iter::repeat_n(KEEP_WARM * 2, LAST_KEPT);
+        assert_eq!(
+            kept_warm_for(hour.clone().chain(older.clone())),
+            KEEP_LAST_WARM
+        );
+        let one_too_many = hour.chain(older).chain([KEEP_WARM * 3]);
+        assert!(kept_warm_for(one_too_many.clone()) >= KEEP_WARM * 2);
+        assert!(kept_warm_for(one_too_many) < KEEP_WARM * 3);
     }
 
     #[tokio::test]
@@ -2135,7 +2206,7 @@ mod tests {
             .get("org:p:openai")
             .await
             .unwrap_or_else(|| panic!("kept"));
-        idle_since(&loaded.warm, KEEP_WARM + Duration::from_secs(1));
+        idle_since(&loaded.warm, KEEP_LAST_WARM + Duration::from_secs(1));
         assert_eq!(cache.keep_warm().await, 0);
         assert_eq!(loads.load(Ordering::SeqCst), 2);
     }
