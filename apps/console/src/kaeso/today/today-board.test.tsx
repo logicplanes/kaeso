@@ -24,11 +24,10 @@ describe("the organization's overview", () => {
     on("GET", OF_ORG, overview());
   });
 
-  it("says today against a usual day, the month and where it leads, and the moment it speaks of", async () => {
+  it("says today against a usual day, the month and where it leads", async () => {
     await renderApp(`/orgs/${ORG}`);
     expect(await dial()).toHaveAttribute("aria-valuetext", "400, 11% more than usual");
     expect(screen.getByText("A usual Thursday")).toBeInTheDocument();
-    expect(screen.getByText("Thursday 15 October, 12:00 UTC")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "$60.00 in October, $124.00 expected" })).toBeInTheDocument();
     expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(25);
   });

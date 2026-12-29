@@ -779,7 +779,6 @@
   "kaeso.analytics.mediaFull": "Token 之外：图像、字符、音频和视频",
   "kaeso.analytics.unpriced": "价格未知的请求",
   "kaeso.analytics.noKnownCost": "这些请求没有已知价格",
-  "kaeso.today.now": "{day} {time} UTC",
   "kaeso.today.requests": "今天的请求",
   "kaeso.today.cost": "今天的费用",
   "kaeso.today.errors": "今天的失败",

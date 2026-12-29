@@ -779,7 +779,6 @@
   "kaeso.analytics.mediaFull": "Neben Token: Bilder, Zeichen, Audio und Videos",
   "kaeso.analytics.unpriced": "Anfragen ohne bekannten Preis",
   "kaeso.analytics.noKnownCost": "Für diese Anfragen ist kein Preis bekannt",
-  "kaeso.today.now": "{day}, {time} UTC",
   "kaeso.today.requests": "Anfragen heute",
   "kaeso.today.cost": "Kosten heute",
   "kaeso.today.errors": "Fehler heute",

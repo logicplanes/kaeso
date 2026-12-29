@@ -831,7 +831,6 @@
   "kaeso.today.needs.three": "Three things need you",
   "kaeso.today.needs.two": "Two things need you",
   "kaeso.today.needs.unsure": "Not everything could be checked",
-  "kaeso.today.now": "{day}, {time} UTC",
   "kaeso.today.projectsByHour": "Projects by the hour",
   "kaeso.today.requests": "requests today",
   "kaeso.today.since": "since {time}",
