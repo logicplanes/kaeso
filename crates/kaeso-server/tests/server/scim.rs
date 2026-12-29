@@ -884,9 +884,18 @@ async fn what_earlier_deletions_left_never_stops_the_directory_and_the_upgrade_r
     let s = TestServices::start().await;
     let (app, owner) = setup(&s).await;
     let d = directory(&app, &owner).await;
+    d.scim
+        .call(
+            Method::POST,
+            "/Groups",
+            Some(json!({ "displayName": "Engineering", "members": [{ "value": d.ada }] })),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
     // As earlier gateways deleted an account.
     sqlx::raw_sql(
-        "DELETE FROM org_memberships WHERE user_id = (SELECT id FROM users WHERE email = 'ada@acme.example'); \
+        "INSERT INTO notification_settings (user_id, kind, delivery) SELECT id, 'key_expiry', 'daily' FROM users WHERE email = 'ada@acme.example'; \
+         DELETE FROM org_memberships WHERE user_id = (SELECT id FROM users WHERE email = 'ada@acme.example'); \
          UPDATE users SET state = 'deleted', deleted_at = now(), email = NULL, name = NULL WHERE email = 'ada@acme.example';",
     )
     .execute(&app.state.pg)
@@ -900,13 +909,14 @@ async fn what_earlier_deletions_left_never_stops_the_directory_and_the_upgrade_r
     .execute(&app.state.pg)
     .await
     .unwrap();
-    let left: (i64, i64) = sqlx::query_as(
-        "SELECT (SELECT count(*) FROM scim_users), (SELECT count(*) FROM limits WHERE user_id IS NOT NULL)",
+    let left: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM scim_users), (SELECT count(*) FROM limits WHERE user_id IS NOT NULL), \
+                (SELECT count(*) FROM org_group_members), (SELECT count(*) FROM notification_settings)",
     )
     .fetch_one(&app.state.pg)
     .await
     .unwrap();
-    assert_eq!(left, (1, 0), "Bob's entry stays");
+    assert_eq!(left, (1, 0, 0, 0), "only Bob's entry stays");
     d.goes_on_without_ada(&owner).await;
     s.cleanup().await;
 }

@@ -454,8 +454,9 @@ pub async fn set_sso_groups(
     Ok((joined, left))
 }
 
-/// Takes a person who leaves the organization (or, without one, every organization) out of its
-/// groups, except those SCIM manages, whose members its identity provider sets.
+/// Takes a person who leaves the organization out of its groups, except those SCIM manages, whose
+/// members its identity provider sets. Without an organization the account is being deleted, and
+/// they leave every group there is.
 pub async fn leave(
     db: impl PgExecutor<'_>,
     org_id: Option<Uuid>,
@@ -463,7 +464,7 @@ pub async fn leave(
 ) -> Result<(), StoreError> {
     sqlx::query!(
         "DELETE FROM org_group_members gm USING org_groups g WHERE g.id = gm.group_id \
-         AND ($1::uuid IS NULL OR gm.org_id = $1) AND gm.user_id = $2 AND g.source <> 'scim'",
+         AND gm.user_id = $2 AND ($1::uuid IS NULL OR (gm.org_id = $1 AND g.source <> 'scim'))",
         org_id,
         user_id
     )

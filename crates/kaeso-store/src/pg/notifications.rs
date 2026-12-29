@@ -244,6 +244,20 @@ pub async fn forget_digest_before(
     .rows_affected())
 }
 
+/// Forgets what a person chose to be told, what waits for them and what they were told.
+pub async fn forget_user(db: impl PgExecutor<'_>, user_id: Uuid) -> Result<(), StoreError> {
+    sqlx::query!(
+        "WITH mutes AS (DELETE FROM notification_mutes WHERE user_id = $1), \
+              waiting AS (DELETE FROM notification_digest WHERE user_id = $1), \
+              sent AS (DELETE FROM notifications_sent WHERE user_id = $1) \
+         DELETE FROM notification_settings WHERE user_id = $1",
+        user_id
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub async fn instance_admins(db: impl PgExecutor<'_>) -> Result<Vec<Uuid>, StoreError> {
     Ok(sqlx::query_scalar!(
         "SELECT id FROM users WHERE is_instance_admin AND state = 'active' AND email IS NOT NULL ORDER BY id"
