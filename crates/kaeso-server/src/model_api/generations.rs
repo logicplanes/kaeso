@@ -536,7 +536,13 @@ async fn refresh(
     {
         return Ok(row);
     }
-    Box::pin(settle(state, row, &seen)).await
+    // The generation is marked billed before it is charged, so both happen also when the app leaves.
+    let task = state.clone();
+    state
+        .in_flight
+        .through(async move { settle(&task, row, &seen).await })
+        .await
+        .unwrap_or_else(|| Err(pipeline::shutting_down()))
 }
 
 /// Writes what the provider said; the first request to see the generation end bills it.

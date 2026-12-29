@@ -134,6 +134,21 @@ impl InFlight {
         });
     }
 
+    /// Runs `work` to its end also when whoever waits for it leaves, and gives what it came to;
+    /// `None` when the gateway stopped first.
+    pub async fn through<T, F>(&self, work: F) -> Option<T>
+    where
+        T: Send + 'static,
+        F: Future<Output = T> + Send + 'static,
+    {
+        let (done, outcome) = tokio::sync::oneshot::channel();
+        let work = crate::http::request_id::within(work);
+        self.finish(async move {
+            let _ = done.send(work.await);
+        });
+        outcome.await.ok()
+    }
+
     pub async fn settled(&self) {
         let f = &*self.finishing;
         f.watchers.fetch_add(1, Ordering::SeqCst);
@@ -195,6 +210,25 @@ mod tests {
         assert_eq!(in_flight.busy(a), 1);
         drop((second, other));
         assert_eq!((in_flight.busy(a), in_flight.busy(b)), (0, 0));
+    }
+
+    #[tokio::test]
+    async fn work_goes_on_to_its_end_when_whoever_waited_for_it_leaves() {
+        let in_flight = InFlight::default();
+        assert_eq!(in_flight.through(async { 7 }).await, Some(7));
+
+        let (go, wait) = tokio::sync::oneshot::channel::<()>();
+        let done = Arc::new(AtomicUsize::new(0));
+        let noted = done.clone();
+        let mut asked = Box::pin(in_flight.through(async move {
+            let _ = wait.await;
+            noted.store(1, Ordering::SeqCst);
+        }));
+        assert!(futures::poll!(asked.as_mut()).is_pending());
+        drop(asked);
+        go.send(()).unwrap();
+        in_flight.settled().await;
+        assert_eq!(done.load(Ordering::SeqCst), 1);
     }
 
     #[tokio::test]

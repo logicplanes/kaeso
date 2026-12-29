@@ -48,6 +48,50 @@ impl Sink for ChargedCapture {
     }
 }
 
+// Keeps the outcomes `holds` names waiting until `let_go`, so an app can leave while one of them
+// is being charged, and then hands them on as the capture's.
+#[derive(Debug)]
+pub struct Waiting {
+    capture: Arc<Capture>,
+    holds: fn(&Outcome) -> bool,
+    arrived: tokio::sync::watch::Sender<bool>,
+    open: tokio::sync::watch::Sender<bool>,
+}
+
+impl Waiting {
+    pub async fn holds_one(&self) {
+        let _ = self.arrived.subscribe().wait_for(|a| *a).await;
+    }
+
+    pub fn let_go(&self) {
+        self.open.send_replace(true);
+    }
+}
+
+impl Sink for Waiting {
+    fn finish<'a>(
+        &'a self,
+        state: &'a kaeso_server::state::AppState,
+        outcome: Outcome,
+    ) -> futures::future::BoxFuture<'a, ()> {
+        Box::pin(async move {
+            if (self.holds)(&outcome) {
+                self.arrived.send_replace(true);
+                let _ = self.open.subscribe().wait_for(|o| *o).await;
+            }
+            self.capture.finish(state, outcome).await;
+        })
+    }
+}
+
+/// Sends `asked` and leaves, as an app that hangs up does, once `then` has come.
+pub async fn leaves<T>(asked: impl Future<Output = T>, then: impl Future<Output = ()>) {
+    tokio::select! {
+        _ = asked => panic!("answered before the app left"),
+        () = then => {}
+    }
+}
+
 impl Capture {
     pub fn all(&self) -> Vec<Outcome> {
         self.0.lock().unwrap().clone()
@@ -119,6 +163,18 @@ pub async fn env_hooked(
 pub async fn env_charged(capture: Arc<Capture>) -> Env {
     let sink: Arc<dyn Sink> = Arc::new(ChargedCapture(capture.clone()));
     env_with(Some(capture), None, Some(sink), None, false).await
+}
+
+pub async fn env_waiting(holds: fn(&Outcome) -> bool) -> (Env, Arc<Waiting>) {
+    let capture = Arc::new(Capture::default());
+    let waiting = Arc::new(Waiting {
+        capture: capture.clone(),
+        holds,
+        arrived: tokio::sync::watch::Sender::new(false),
+        open: tokio::sync::watch::Sender::new(false),
+    });
+    let env = env_with(Some(capture), None, Some(waiting.clone()), None, false).await;
+    (env, waiting)
 }
 
 pub async fn env_sunk(sink: Arc<dyn Sink>, extra: Option<&[(&str, &str)]>) -> Env {

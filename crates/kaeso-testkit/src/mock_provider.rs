@@ -662,6 +662,11 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
         return stored_response(&ctx.fixtures, &method, id);
     }
     let batch_upload = path == "/v1/files" && text.contains("name=\"purpose\"\r\n\r\nbatch");
+    if (path.starts_with("/v1/batches") || path.starts_with(MESSAGE_BATCHES))
+        && let Some(name) = marker(&text, "gate")
+    {
+        ctx.shared.gate(name).pass().await;
+    }
     if batch_upload || path.starts_with("/v1/files/file-mock") || path.starts_with("/v1/batches") {
         return batch_api(&ctx, &method, &path, &headers, &body);
     }
