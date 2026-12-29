@@ -23,8 +23,10 @@ async function taken(request: Request): Promise<Response | undefined> {
   if (!early) return undefined;
   all.delete(pathname + search);
   const response = await early.answer.catch(() => undefined);
-  // A refusal is asked for again, so what the page says about it is about now. And nobody gets what was asked for as somebody else.
-  return response?.ok && window.kaesoEarly === all && Date.now() - early.since < TAKEN_WITHIN ? response : undefined;
+  // A refusal is asked for again, so what the page says about it is about now. But whoever isn't signed in shouldn't wait for
+  // that twice before the sign-in. And nobody gets what was asked for as somebody else.
+  const says = response?.ok || (response?.status === 401 && pathname.endsWith("/auth/session"));
+  return says && window.kaesoEarly === all && Date.now() - early.since < TAKEN_WITHIN ? response : undefined;
 }
 
 /** Asks the gateway, or takes the answer that is on its way already: each one once. */

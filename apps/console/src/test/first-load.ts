@@ -5,7 +5,7 @@ import { agents } from "./fixtures/agents";
 import { instanceSettings, key as ownKey, updates } from "./fixtures/instance-account";
 import { probeView, SERVERS } from "./fixtures/mcp";
 import { errorGroup, logRow, logsData, playgroundModel } from "./fixtures/project-logs";
-import { apiKey, catalogueModel, limit, modelsApi, projectData, usageRow } from "./fixtures/project";
+import { alias, apiKey, catalogueModel, limit, modelsApi, projectData, usageRow } from "./fixtures/project";
 import { methods } from "./fixtures/public";
 import { createdKey } from "./fixtures/shell";
 import { overview, usedIn } from "./fixtures/overview";
@@ -71,6 +71,7 @@ export function serve(origin: string, signed: boolean): void {
     keys: [apiKey(), ...Array.from({ length: 60 }, (_, i) => apiKey({ id: `key_${i}`, name: `nightly-batch-${i}` }))],
     models: [catalogueModel()],
   });
+  on("GET", "orgs/:org/projects/:project/aliases/al_fast", alias());
   on("GET", "orgs/:org/projects/:project/playground/models", page([playgroundModel()]));
   on("POST", "orgs/:org/projects/:project/keys", createdKey());
   logsData({ rows: [logRow()], errors: [errorGroup()] });

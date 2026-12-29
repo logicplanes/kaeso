@@ -30,7 +30,8 @@ export const NAMED: Page[] = [
 
 /**
  * After how many rounds of the gateway's answers a page's content stands there. In the first come who is signed in and what
- * src/boot.js asks for by the page's address, in the second what the page asks for itself.
+ * src/boot.js asks for by the page's address, in the second what the page asks for itself, and what src/boot.js asks for once
+ * it knows the rights.
  */
 export const ROUNDS: Record<string, number> = {
   "an organization's overview": 2,

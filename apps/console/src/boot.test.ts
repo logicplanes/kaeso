@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import "~/api/early";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const script = readFileSync(join(process.cwd(), "src/boot.js"), "utf8");
@@ -19,16 +20,42 @@ function open(path: string): string[] {
   return asked;
 }
 
+const API = "/platform/v1";
+const ORG = `${API}/orgs/org_1`;
+const PROJECT = `${ORG}/projects/proj_1`;
+
+/** What is asked for early at an address, once the rights are known; `rights` are what the session and the project say one holds. */
+async function askedEarly(path: string, rights: string[], meanwhile: () => void = () => undefined): Promise<string[]> {
+  const answers: Record<string, unknown> = {
+    [`${API}/auth/session`]: {
+      memberships: [
+        { org_id: "org_1", rights },
+        { org_id: "org_2", rights: ["usage.org.view", "costs.org.view"] },
+      ],
+    },
+    [`${PROJECT}/my-rights`]: { rights: rights.map((right) => ({ right })) },
+  };
+  vi.stubGlobal("fetch", (href: string) => Promise.resolve(Response.json(answers[href] ?? {}, { status: rights.length ? 200 : 401 })));
+  open(path);
+  meanwhile();
+  await new Promise((done) => setTimeout(done, 20));
+  return [...(window.kaesoEarly?.keys() ?? [])];
+}
+
 describe("what runs before the console's code is in", () => {
   afterEach(() => {
     root.removeAttribute("data-boot");
     root.removeAttribute("data-theme");
     window.history.replaceState(null, "", "/");
+    window.kaesoEarly = undefined;
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it("asks at once who is signed in and marks the shape of its page", () => {
     // Nothing the console takes only once someone is signed in: a refusal would wait for the page after the sign-in.
-    expect(open("/orgs/org_1/projects/proj_1/keys")).toEqual(["/platform/v1/auth/session", "/platform/v1/me/memberships"]);
+    expect(open("/orgs/org_1/projects/proj_1/keys")).toEqual(["/platform/v1/me/memberships"]);
+    expect(window.kaesoEarly?.has("/platform/v1/auth/session")).toBe(true);
     expect(root.dataset["boot"]).toBe("list");
     open("/orgs/org_1/projects/proj_1");
     expect(root.dataset["boot"]).toBe("overview");
@@ -39,6 +66,69 @@ describe("what runs before the console's code is in", () => {
       expect(open(path)).toEqual([]);
       expect(root).not.toHaveAttribute("data-boot");
     }
+  });
+
+  describe("what the overview and Analytics ask for", () => {
+    const now = () => vi.useFakeTimers({ now: new Date("2026-03-01T00:30:00Z"), toFake: ["Date"] });
+    const usage = (of: string, groups: string, by: string) =>
+      `${of}/usage/split?from=2026-01-31&to=2026-03-01&step=day&${groups}&then_top=8&top=20&top_by=${by}`;
+
+    it("goes out as soon as the rights to it are known, and as the page would ask with them", async () => {
+      now();
+      expect(await askedEarly("/orgs/org_1/projects/proj_1", ["usage.view"])).toContain(`${PROJECT}/overview`);
+      expect(await askedEarly("/orgs/org_1/projects/proj_1/analytics", ["usage.view", "costs.view"])).toContain(usage(PROJECT, "by=model&then=member", "cost"));
+      expect(await askedEarly("/orgs/org_1/projects/proj_1/analytics", ["usage.view"])).toContain(usage(PROJECT, "by=model&then=member", "requests"));
+      expect(await askedEarly("/orgs/org_1/analytics", ["usage.org.view", "costs.org.view"])).toContain(usage(ORG, "by=project&then=model", "cost"));
+      expect(await askedEarly("/orgs/org_1/analytics", ["usage.org.view"])).toContain(usage(ORG, "by=project&then=model", "requests"));
+    });
+
+    it("doesn't go out for somebody without the right to it, nor for nobody", async () => {
+      for (const rights of [["project.view", "costs.view", "org.view", "costs.org.view"], []])
+        for (const path of ["/orgs/org_1/projects/proj_1", "/orgs/org_1/projects/proj_1/analytics", "/orgs/org_1/analytics"])
+          expect(
+            (await askedEarly(path, rights)).filter((href) => /overview|split/.test(href)),
+            `${path} with ${rights.join()}`,
+          ).toEqual([]);
+    });
+
+    it("doesn't go out for an address that says more, whose question the page alone knows", async () => {
+      const all = ["usage.view", "costs.view", "usage.org.view", "costs.org.view"];
+      for (const path of [
+        "/orgs/org_1/analytics/models",
+        "/orgs/org_1/analytics?period=7d",
+        "/orgs/org_1/projects/proj_1/analytics/keys",
+        "/orgs/org_1/projects/proj_1/keys",
+        "/orgs/org_1",
+      ])
+        expect(
+          (await askedEarly(path, all)).filter((href) => /overview|split/.test(href)),
+          path,
+        ).toEqual([]);
+    });
+
+    it("doesn't go out once what was asked for before is nobody's any more", async () => {
+      expect(await askedEarly("/orgs/org_1/projects/proj_1", ["usage.view"], () => (window.kaesoEarly = undefined))).toEqual([]);
+    });
+
+    it("leaves the console the whole answer it read the rights from", async () => {
+      await askedEarly("/orgs/org_1/projects/proj_1", ["usage.view"]);
+      const mine = await window.kaesoEarly?.get(`${PROJECT}/my-rights`)?.answer;
+      expect(await mine?.json()).toEqual({ rights: [{ right: "usage.view" }] });
+    });
+  });
+
+  it("asks on Models for what is in the list, and in the route editor only for the alias its address names", () => {
+    const models = "/orgs/org_1/projects/proj_1/models";
+    const asked = (path: string) => {
+      open(path);
+      return [...(window.kaesoEarly?.keys() ?? [])].filter((href) => /\/(models|aliases)/.test(href)).map((href) => href.slice(PROJECT.length));
+    };
+    vi.stubGlobal("fetch", () => Promise.resolve(Response.json({}, { status: 401 })));
+    expect(asked(models)).toEqual(["/models", "/aliases"]);
+    expect(asked(`${models}/`)).toEqual(["/models", "/aliases"]);
+    expect(asked(`${models}/aliases/al_1`)).toEqual(["/models", "/aliases/al_1"]);
+    expect(asked(`${models}/aliases/new`)).toEqual(["/models"]);
+    expect(asked(`${models}/aliases`), "no page").toEqual(["/models"]);
   });
 
   const colours = () => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].map((m) => m.content);

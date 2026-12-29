@@ -26,34 +26,70 @@
   // Without the console's code there is no page on its way.
   addEventListener("error", (e) => e.target instanceof HTMLScriptElement && root.removeAttribute("data-boot"), true);
   root.dataset.boot = /^\/(orgs\/[^/]+(\/projects\/[^/]+)?\/?)?$/.test(path) ? "overview" : "list";
-  // Only what the console's first route asks for at once, signed in or not. A browser keeps an answer nobody took, a refusal
-  // too, and would hand it to the page a person opens after signing in.
-  for (const href of ["/platform/v1/auth/session", "/platform/v1/me/memberships"]) {
-    const link = document.createElement("link");
-    link.rel = "preload";
-    link.as = "fetch";
-    link.crossOrigin = "use-credentials";
-    link.href = href;
-    document.head.append(link);
-  }
-  // What the page itself asks for as soon as it knows who is signed in, one after the other, though its address names it. A
-  // browser would keep these answers for whoever signs in next, so they stay in this page's memory: see src/api/early.ts.
+  // A browser keeps an answer nobody took, a refusal too, and would hand it to the page a person opens after signing in. So only
+  // this one is left to it, which every page takes at once.
+  const link = document.createElement("link");
+  link.rel = "preload";
+  link.as = "fetch";
+  link.crossOrigin = "use-credentials";
+  link.href = "/platform/v1/me/memberships";
+  document.head.append(link);
+  // Who is signed in, and what the page itself asks for later, one after the other, though its address names it. These answers
+  // stay in this page's memory: see src/api/early.ts.
+  const early = (globalThis.kaesoEarly = new Map());
+  const ask = (href) => {
+    const answer = fetch(href, { credentials: "include" });
+    answer.catch(() => {});
+    early.set(href, { since: Date.now(), answer });
+    return answer;
+  };
+  const session = ask("/platform/v1/auth/session");
   const [, org, project] = /^\/orgs\/([\w-]+)(?:\/projects\/([\w-]+))?/.exec(path) ?? [];
   if (!org) return;
   const at = `/platform/v1/orgs/${org}`;
   const inProject = `${at}/projects/${project}`;
-  const page = path.split("/")[project ? 5 : 3];
-  const early = new Map();
-  for (const href of [
-    `${at}/providers`,
-    ...(project ? [`${at}/projects?include_archived=true&limit=1000`, inProject, `${inProject}/my-rights`] : []),
-    ...(project && page === "models" ? [`${inProject}/models`, `${inProject}/aliases`] : []),
-    ...(project && page === "playground" ? [`${inProject}/playground/models`] : []),
-    ...(!project && page === "providers" ? [`${at}/credentials`, `${at}/custom-providers`] : []),
-  ]) {
-    const answer = fetch(href, { credentials: "include" });
-    answer.catch(() => {});
-    early.set(href, { since: Date.now(), answer });
+  const [page, part, one = "new"] = path.split("/").slice(project ? 5 : 3);
+  ask(`${at}/providers`);
+  if (project) {
+    ask(`${at}/projects?include_archived=true&limit=1000`);
+    ask(inProject);
+    const mine = ask(`${inProject}/my-rights`);
+    if (page === "models") {
+      ask(`${inProject}/models`);
+      // The route editor reads the one alias its address names, and none for a new one.
+      if (!part) ask(`${inProject}/aliases`);
+      else if (part === "aliases" && one !== "new" && /^[\w-]+$/.test(one)) ask(`${inProject}/aliases/${one}`);
+    }
+    if (page === "playground") ask(`${inProject}/playground/models`);
+    // Whoever may not see usage is led from both to another page.
+    if (!page || page === "analytics")
+      knowing(mine, ({ rights }) => {
+        const may = (right) => rights.some((held) => held.right === right);
+        if (!may("usage.view")) return;
+        if (page) askUsage(inProject, "by=model&then=member", may("costs.view"));
+        else ask(`${inProject}/overview`);
+      });
+  } else if (page === "providers") {
+    for (const list of ["credentials", "custom-providers"]) ask(`${at}/${list}`);
+  } else if (page === "analytics") {
+    knowing(session, ({ memberships }) => {
+      const may = (right) => memberships.some((m) => m.org_id === org && m.rights.includes(right));
+      if (may("usage.org.view")) askUsage(at, "by=project&then=model", may("costs.org.view"));
+    });
   }
-  globalThis.kaesoEarly = early;
+
+  /** Goes on with the rights an answer names, which the console still gets whole; not once these answers are nobody's any more. */
+  function knowing(answer, go) {
+    answer
+      .then((response) => response.ok && response.clone().json())
+      .then((body) => body && globalThis.kaesoEarly === early && go(body))
+      .catch(() => {});
+  }
+
+  /** What Analytics shows at an address that says nothing more: the last 30 days by the first split, as askOf() in kaeso/analytics/ask.ts has it. */
+  function askUsage(of, groups, costs) {
+    if (part || location.search) return;
+    const day = (back) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
+    ask(`${of}/usage/split?from=${day(29)}&to=${day(0)}&step=day&${groups}&then_top=8&top=20&top_by=${costs ? "cost" : "requests"}`);
+  }
 })();
