@@ -1,13 +1,16 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ORG, signedIn } from "~/test/fixtures";
+import { overview } from "~/test/fixtures/overview";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { sessionQuery } from "~/auth/session-queries";
+import { setViewAs } from "~/auth/view-as";
 import { forgetUserData, ownNotes } from "~/auth/user-data";
 import { queryClient } from "~/query";
 import { api } from "./client";
 import { askOrTakeEarly, dropEarly } from "./early";
+import { overviewQuery } from "./queries/overview";
 
 const PROVIDERS = `/platform/v1/orgs/${ORG}/providers`;
 const early = (body: unknown, { status = 200, since = Date.now() } = {}) => ({ since, answer: Promise.resolve(Response.json(body, { status })) });
@@ -58,10 +61,50 @@ describe("an answer the page's address asked for before the console was in", () 
     expect(await providers()).toEqual(["asked by the console"]);
   });
 
+  it("is taken as it is when it says that nobody is signed in, so the sign-in comes without asking twice", async () => {
+    const session = "/platform/v1/auth/session";
+    const answer = async (status: number) => {
+      window.kaesoEarly = new Map(Object.entries({ [session]: early({ error: { type: "authentication", message: "From before." } }, { status }) }));
+      return (await askOrTakeEarly(new Request(`${window.location.origin}${session}`))).status;
+    };
+    expect(await answer(401)).toBe(401);
+    expect(requests("GET", "auth/session")).toHaveLength(0);
+    // The gateway away for a moment is another matter.
+    expect(await answer(503)).toBe(200);
+    expect(requests("GET", "auth/session")).toHaveLength(1);
+  });
+
+  it("is taken as it is when it says that a route isn't there, so the page doesn't ask once more than without it", async () => {
+    const gone = `/platform/v1/orgs/${ORG}/projects/proj_1/aliases/al_gone`;
+    window.kaesoEarly = new Map(Object.entries({ [gone]: early({ error: { type: "not_found", message: "No such alias." } }, { status: 404 }) }));
+    const answer = await askOrTakeEarly(new Request(`${window.location.origin}${gone}`));
+    expect([answer.status, await answer.json()]).toEqual([404, { error: { type: "not_found", message: "No such alias." } }]);
+    expect(requests("GET", "orgs/:org/projects/:project/aliases/:alias")).toHaveLength(0);
+  });
+
   it("is asked for again when it got lost on the way, and a second failure is the console's own", async () => {
     window.kaesoEarly = new Map(Object.entries({ [PROVIDERS]: { since: Date.now(), answer: Promise.reject(new TypeError("Failed to fetch")) } }));
     on("GET", "orgs/:org/providers", apiError(403, "permission_denied", "You can't see these providers."));
     await expect(providers()).rejects.toMatchObject({ type: "permission_denied", message: "You can't see these providers." });
+  });
+
+  it("doesn't keep its connection when nobody takes it: refused, too old, or thrown away", async () => {
+    const ended = vi.fn();
+    const answer = (status: number, since = Date.now()) => ({
+      since,
+      answer: Promise.resolve(new Response(new ReadableStream({ cancel: ended }), { status })),
+    });
+    window.kaesoEarly = new Map(Object.entries({ [PROVIDERS]: answer(404) }));
+    expect(await providers()).toEqual(["asked by the console"]);
+    await waitFor(() => expect(ended).toHaveBeenCalledTimes(1));
+    window.kaesoEarly = new Map(Object.entries({ [PROVIDERS]: answer(200, Date.now() - 60_000) }));
+    expect(await providers()).toEqual(["asked by the console"]);
+    await waitFor(() => expect(ended).toHaveBeenCalledTimes(2));
+    window.kaesoEarly = new Map(
+      Object.entries({ [PROVIDERS]: answer(200), "/platform/v1/lost": { since: 0, answer: Promise.reject(new TypeError("Failed to fetch")) } }),
+    );
+    dropEarly();
+    await waitFor(() => expect(ended).toHaveBeenCalledTimes(3));
   });
 
   it("isn't taken any more after half a minute, as when a laptop slept meanwhile", async () => {
@@ -98,6 +141,34 @@ describe("an answer from before a sign-in", () => {
     ownNotes("usr_grace");
     expect(await providers()).toEqual(["asked by the console"]);
   });
+});
+
+it("shows an admin who views the console as somebody else no more than that person may see, also of an answer from before", async () => {
+  const overviewOf = (project: string) => `/platform/v1/orgs/${ORG}/projects/${project}/overview`;
+  const before = overview();
+  expect(before.today?.so_far.cost).toBeTruthy();
+  const role = {
+    org: ORG,
+    kind: "role",
+    id: "role_1",
+    name: "Reader",
+    role: { id: "role_1", kind: "custom", name: "Reader" },
+    rights: [],
+    projects: new Map(),
+  } as const;
+  const seen = async (...everyProject: string[]) => {
+    window.kaesoEarly = new Map(Object.entries({ [overviewOf("proj_1")]: early(before) }));
+    setViewAs({ ...role, everyProject });
+    return queryClient.fetchQuery({ ...overviewQuery(ORG, "proj_1"), staleTime: 0 });
+  };
+  try {
+    expect((await seen("project.view")).today).toBeNull();
+    const { today } = await seen("project.view", "usage.view");
+    expect([today?.so_far.requests, today?.so_far.cost]).toEqual([before.today?.so_far.requests, null]);
+    expect(requests("GET", "orgs/:org/projects/:project/overview"), "the early answer was taken").toHaveLength(0);
+  } finally {
+    setViewAs(null);
+  }
 });
 
 it("shows the console's own message for a project one no longer belongs to, after asking again", async () => {
