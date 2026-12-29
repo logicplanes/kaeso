@@ -32,6 +32,8 @@ SCIM manages only accounts at the organization's verified domains. A guest, whos
 | Pushes a group | Keeps it as one of the organization's [groups](../console/groups.md), with its members, who hold what the group gives. A group a sign-in's claim already named, by `externalId` or by name, becomes this group |
 | Takes someone out of a group, or deletes it | Takes away what the group gave them at once. A project membership only groups gave ends, and their keys in that project are archived |
 
+An account deleted in Kaeso, by an instance admin or by the person, leaves the directory too. When the provider pushes the person again, they get a new account.
+
 The organization's last owner is never removed: the provider gets `409` with a `detail` that says so. The audit log records `member.provision` and `member.deprovision` with the user's `externalId`, and the **Member changes** email goes out as for other members.
 
 **Security** › **Provisioning** shows when the provider last called, how many members it keeps active, and the last request Kaeso refused, with its reason.

@@ -32,6 +32,8 @@ SCIM verwaltet nur Konten an den bestätigten Domains der Organisation. Ein Gast
 | Überträgt eine Gruppe | Behält sie als eine der [Gruppen](../console/groups.md) der Organisation, mit ihren Mitgliedern, die haben, was die Gruppe gibt. Eine Gruppe, die der Claim einer Anmeldung schon genannt hat, über `externalId` oder den Namen, wird zu dieser Gruppe |
 | Nimmt jemanden aus einer Gruppe oder löscht sie | Nimmt sofort, was die Gruppe gab. Eine Projektmitgliedschaft, die nur Gruppen gaben, endet, und die Schlüssel der Person in diesem Projekt werden archiviert |
 
+Ein in Kaeso gelöschtes Konto, ob von einem Instanz-Admin oder von der Person selbst, verlässt auch das Verzeichnis. Überträgt der Anbieter die Person erneut, bekommt sie ein neues Konto.
+
 Der letzte Owner der Organisation wird nie entfernt: Der Anbieter bekommt `409` mit einem `detail`, das es sagt. Das Audit-Log verzeichnet `member.provision` und `member.deprovision` mit der `externalId` des Benutzers, und die E-Mail **Mitgliederänderungen** geht wie bei anderen Mitgliedern hinaus.
 
 **Sicherheit** › **Bereitstellung** zeigt, wann der Anbieter zuletzt anfragte, wie viele Mitglieder er aktiv hält und die letzte Anfrage, die Kaeso ablehnte, mit ihrem Grund.

@@ -391,6 +391,22 @@ pub async fn delete_of_user(
     Ok(projects)
 }
 
+/// Deletes a user's own limits in every organization; answers with the projects they were in.
+pub async fn delete_all_of_user(
+    db: impl PgExecutor<'_>,
+    user_id: Uuid,
+) -> Result<Vec<Uuid>, StoreError> {
+    let mut projects = sqlx::query_scalar!(
+        "DELETE FROM limits WHERE user_id = $1 RETURNING project_id AS \"project_id!\"",
+        user_id
+    )
+    .fetch_all(db)
+    .await?;
+    projects.sort_unstable();
+    projects.dedup();
+    Ok(projects)
+}
+
 /// Which limits [`select`] reads.
 #[derive(Clone, Copy, Debug, Default)]
 struct Which {

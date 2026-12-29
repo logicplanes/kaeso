@@ -698,3 +698,215 @@ async fn groups_are_kept_as_the_identity_provider_pushes_them() {
     );
     s.cleanup().await;
 }
+
+struct Directory<'a> {
+    scim: Scim<'a>,
+    project: String,
+    ada: String,
+    bob: String,
+}
+
+fn person(email: &str, external: &str) -> Value {
+    json!({ "userName": email, "externalId": external, "displayName": email, "active": true })
+}
+
+impl Directory<'_> {
+    async fn create(&self, email: &str, external: &str) -> String {
+        let r = self
+            .scim
+            .call(Method::POST, "/Users", Some(person(email, external)))
+            .await
+            .expect_status(StatusCode::CREATED);
+        r.body["id"].as_str().unwrap().to_owned()
+    }
+
+    async fn listed(&self) -> Vec<String> {
+        let r = self
+            .scim
+            .call(Method::GET, "/Users", None)
+            .await
+            .expect_status(StatusCode::OK);
+        r.body["Resources"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|u| u["userName"].as_str().unwrap().to_owned())
+            .collect()
+    }
+
+    async fn personal_limits(&self, owner: &Owner) -> usize {
+        let r = self
+            .scim
+            .app
+            .get(
+                &format!("/orgs/{}/projects/{}/limits", owner.org_id, self.project),
+                &owner.cookie,
+            )
+            .await
+            .expect_status(StatusCode::OK);
+        r.body["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|l| l["level"] == "member")
+            .count()
+    }
+
+    /// Everything a provider does goes on after Ada's account is gone.
+    async fn goes_on_without_ada(&self, owner: &Owner) {
+        assert_eq!(self.listed().await, ["bob@acme.example"]);
+        assert_eq!(
+            self.scim.find("externalId eq \"ext-ada\"").await["totalResults"],
+            0
+        );
+        assert_eq!(
+            self.personal_limits(owner).await,
+            0,
+            "a deleted person's own limits go with them"
+        );
+        self.scim
+            .call(Method::GET, &format!("/Users/{}", self.ada), None)
+            .await
+            .expect_status(StatusCode::NOT_FOUND);
+        let bob = format!("/Users/{}", self.bob);
+        self.scim
+            .call(Method::GET, &bob, None)
+            .await
+            .expect_status(StatusCode::OK);
+        self.create("carol@acme.example", "ext-carol").await;
+        let r = self
+            .scim
+            .call(
+                Method::PATCH,
+                &bob,
+                Some(json!({ "Operations": [{ "op": "replace", "value": { "active": false } }] })),
+            )
+            .await
+            .expect_status(StatusCode::OK);
+        assert_eq!(r.body["active"], false);
+        assert_eq!(
+            member_preset(self.scim.app, owner, &self.bob).await,
+            None,
+            "who leaves is still taken out"
+        );
+        self.scim
+            .call(Method::DELETE, &bob, None)
+            .await
+            .expect_status(StatusCode::NO_CONTENT);
+
+        let again = self.create("ada@acme.example", "ext-ada").await;
+        assert_ne!(again, self.ada, "the provider may push the person again");
+        assert_eq!(
+            self.listed().await,
+            ["carol@acme.example", "ada@acme.example"]
+        );
+    }
+}
+
+async fn directory<'a>(app: &'a App, owner: &Owner) -> Directory<'a> {
+    let project = common::first_project(app, owner).await;
+    let mut d = Directory {
+        scim: Scim {
+            app,
+            token: token(app, owner).await,
+            org: owner.org_id.clone(),
+        },
+        project,
+        ada: String::new(),
+        bob: String::new(),
+    };
+    d.ada = d.create("ada@acme.example", "ext-ada").await;
+    d.bob = d.create("bob@acme.example", "ext-bob").await;
+    let base = format!("/orgs/{}/projects/{}", owner.org_id, d.project);
+    app.post(
+        &format!("{base}/members"),
+        json!({ "user_id": d.ada, "role": "developer" }),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::CREATED);
+    app.post(
+        &format!("{base}/limits"),
+        json!({ "level": "member", "user": d.ada, "kind": "spend_budget", "period": "month", "amount": "5" }),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::CREATED);
+    assert_eq!(d.personal_limits(owner).await, 1);
+    d
+}
+
+#[tokio::test]
+async fn an_account_an_instance_admin_deletes_leaves_the_providers_directory() {
+    let s = TestServices::start().await;
+    let (app, owner) = setup(&s).await;
+    let d = directory(&app, &owner).await;
+    app.call(
+        Method::DELETE,
+        &format!("/instance/users/{}", d.ada),
+        None,
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::NO_CONTENT);
+    d.goes_on_without_ada(&owner).await;
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn an_account_its_owner_deletes_leaves_the_providers_directory() {
+    let s = TestServices::start().await;
+    let (app, owner) = setup(&s).await;
+    let d = directory(&app, &owner).await;
+    app.post(
+        "/auth/magic-link",
+        json!({ "email": "ada@acme.example" }),
+        None,
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let link = app.wait_for_token("ada@acme.example", 0).await;
+    let ada = app
+        .post("/auth/magic-link/verify", json!({ "token": link }), None)
+        .await
+        .expect_status(StatusCode::OK)
+        .cookie()
+        .unwrap();
+    app.call(Method::DELETE, "/me", None, Some(&ada))
+        .await
+        .expect_status(StatusCode::NO_CONTENT);
+    d.goes_on_without_ada(&owner).await;
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn what_earlier_deletions_left_never_stops_the_directory_and_the_upgrade_removes_it() {
+    let s = TestServices::start().await;
+    let (app, owner) = setup(&s).await;
+    let d = directory(&app, &owner).await;
+    // As earlier gateways deleted an account.
+    sqlx::raw_sql(
+        "DELETE FROM org_memberships WHERE user_id = (SELECT id FROM users WHERE email = 'ada@acme.example'); \
+         UPDATE users SET state = 'deleted', deleted_at = now(), email = NULL, name = NULL WHERE email = 'ada@acme.example';",
+    )
+    .execute(&app.state.pg)
+    .await
+    .unwrap();
+    assert_eq!(d.listed().await, ["bob@acme.example"]);
+
+    sqlx::raw_sql(include_str!(
+        "../../../kaeso-store/migrations/postgres/20261228220000_deleted_accounts.sql"
+    ))
+    .execute(&app.state.pg)
+    .await
+    .unwrap();
+    let left: (i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM scim_users), (SELECT count(*) FROM limits WHERE user_id IS NOT NULL)",
+    )
+    .fetch_one(&app.state.pg)
+    .await
+    .unwrap();
+    assert_eq!(left, (1, 0), "Bob's entry stays");
+    d.goes_on_without_ada(&owner).await;
+    s.cleanup().await;
+}

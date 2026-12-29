@@ -333,25 +333,42 @@ pub async fn reactivate(
     Ok(kaeso_store::pg::key_lifecycle::enable_after_reactivation(&mut *tx, user.uuid()).await?)
 }
 
+/// What deleting an account ended that caches hold, to drop once the transaction committed.
+#[derive(Debug)]
+pub struct Deleted {
+    keys: Vec<uuid::Uuid>,
+    limited: Vec<uuid::Uuid>,
+}
+
+impl Deleted {
+    pub async fn forget(&self, state: &AppState) {
+        crate::services::keys::forget(state, &self.keys).await;
+        for project in &self.limited {
+            crate::services::limits::forget(state, *project).await;
+        }
+    }
+}
+
 pub async fn delete(
     state: &AppState,
     tx: &mut sqlx::PgConnection,
     user: UserId,
     at: time::OffsetDateTime,
-) -> Result<Vec<uuid::Uuid>, LifecycleError> {
+) -> Result<Deleted, LifecycleError> {
     ensure_not_last_owner(&mut *tx, user, "delete the account").await?;
     ensure_not_last_instance_admin(&mut *tx, user).await?;
     // Deleting the memberships waits for a key being created meanwhile, so archiving after it
     // catches that key too.
     kaeso_store::pg::members::delete_all_of_user(&mut *tx, user.uuid()).await?;
     let keys = kaeso_store::pg::key_lifecycle::archive_user_keys(&mut *tx, user.uuid(), at).await?;
+    let limited = kaeso_store::pg::limits::delete_all_of_user(&mut *tx, user.uuid()).await?;
     totp::remove(&mut *tx, user.uuid()).await?;
     kaeso_store::pg::tokens::delete_of_user(&mut *tx, user.uuid()).await?;
     if let Some(avatar) = users::delete_personal_data(&mut *tx, user.uuid(), at).await? {
         kaeso_store::pg::avatars::delete_if_unused(&mut *tx, &avatar).await?;
     }
     sessions::revoke_all(state, user, None).await?;
-    Ok(keys)
+    Ok(Deleted { keys, limited })
 }
 
 pub async fn ensure_can_leave(
