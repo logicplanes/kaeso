@@ -60,7 +60,7 @@ describe("the organization's overview", () => {
   it("says what is in order where nothing waits, and never where something couldn't be checked", async () => {
     await renderApp(`/orgs/${ORG}`);
     expect(await screen.findByRole("heading", { name: "Nothing needs you" })).toBeInTheDocument();
-    expect(screen.getByText("No project fails more than usual")).toBeInTheDocument();
+    expect(screen.getByText("4 of 400 requests failed")).toBeInTheDocument();
   });
 
   it("names a project the reader may not see by the end of its id, and only one that is gone deleted", async () => {
@@ -286,6 +286,37 @@ describe("the organization's overview", () => {
     on("GET", OF_ORG, overview({ today: { projects: [{ ...first!, project_id: "proj_gone" }] } }));
     await renderApp(`/orgs/${ORG}`);
     expect(await screen.findByRole("link", { name: /^Deleted project/ })).toBeInTheDocument();
+  });
+});
+
+describe("what is in order about failures", () => {
+  atFixtureTime();
+  afterEach(() => vi.restoreAllMocks());
+  const CALM = "No more failures than usual";
+  // Failed today, usually by now, and requests today: what the calm tile says beside the dial that shows the first two.
+  it.each([
+    [9, 5, 400, "9 of 400 requests failed"],
+    [5, 5, 400, CALM],
+    [0, 0, 400, CALM],
+    [3, 1, 10, undefined],
+    [3, 3, 10, CALM],
+    [4, undefined, 400, "4 of 400 requests failed"],
+    [3, undefined, 10, undefined],
+  ])("%s failed today, usually %s, of %s requests: %s", async (failed, usually, count, says) => {
+    const { usual } = overview().today!;
+    const today = { so_far: usedIn(count, failed), usual: usually === undefined ? null : { ...usual!, by_now: usedIn(count, usually) } };
+    signedIn();
+    projectData();
+    on("GET", OF_ORG, overview({ today }));
+    on("GET", OF_PROJECT, overview({ today }));
+    for (const path of [`/orgs/${ORG}`, projectPath()]) {
+      const { unmount } = await renderApp(path);
+      expect(await screen.findByRole("heading", { name: "Nothing needs you" })).toBeInTheDocument();
+      const said = [CALM, `${failed} of ${count} requests failed`].filter((words) => screen.queryByText(words));
+      expect(said, path).toEqual(says ? [says] : []);
+      unmount();
+      queryClient.clear();
+    }
   });
 });
 
