@@ -87,6 +87,8 @@ export function ProviderKeyList({
 }: ProviderKeyListProps) {
   const phone = usePhone();
   const wide = useMediaQuery("(min-width: 1680px)");
+  // From here on a key has a column of its own. Before that it shares a line with the row's badges, which would push its name out.
+  const columned = useMediaQuery("(min-width: 1440px)");
   const cost = (g: KeyGroup) => (usage ? Number(together(g.every, usage)?.converted_cost ?? 0) : 0);
   const costs = all.map(cost);
   const most = Math.max(0, ...costs);
@@ -183,7 +185,8 @@ export function ProviderKeyList({
               <>
                 {state(k)}
                 {repair(k)}
-                {only && <Badge>{only}</Badge>}
+                {/* What a refused key needs comes first, and its name stays: whom it serves is in its sheet too. */}
+                {only && (stopped(k) && !columned ? <VisuallyHidden>{only}</VisuallyHidden> : <Badge className="max-w-200">{only}</Badge>)}
                 {under && k.is_default && (
                   <Text variant="small" tone="tertiary">
                     {t("orgHome.default", "Default")}
