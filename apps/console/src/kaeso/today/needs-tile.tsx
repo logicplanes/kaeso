@@ -31,22 +31,21 @@ export function NeedsTile({ overview: { needs, today }, names, hasKeys, budgetLa
   const unsure = needs.missing.length > 0;
   // The gateway looks for all of these, so what it doesn't name is in order.
   const without = (kind: OverviewNeedKind) => !needs.data.some((x) => x.kind === kind) && !needs.missing.includes(kind);
-  // Without a usual day to hold it against, one in ten is what the gateway itself calls failing.
+  // As the figures beside it say it: the gateway names failures only where they are many. One in ten is what it calls failing.
+  const calm = !!today?.usual && today.so_far.errors <= today.usual.by_now.errors;
   const few = !!today && today.so_far.errors * 10 < today.so_far.requests;
   const fine = [
     hasKeys && without("provider_key") && t("kaeso.today.fine.keys", "Every provider key works"),
     today &&
       today.so_far.requests > 0 &&
       without("failures") &&
-      (!today.usual
-        ? few &&
+      (calm
+        ? t("kaeso.today.fine.failures", "No more failures than usual")
+        : few &&
           t("kaeso.today.fine.failed", "{failed} of {count} requests failed", {
             failed: formatNumber(today.so_far.errors),
             count: formatNumber(today.so_far.requests),
-          })
-        : names.project
-          ? t("kaeso.today.fine.failuresHere", "No more failures than usual")
-          : t("kaeso.today.fine.failures", "No project fails more than usual")),
+          })),
     budgetLasts && t("kaeso.today.fine.budget", "The budget lasts the month"),
   ].filter((x): x is string => !!x);
   const row = "flex min-h-64 flex-1 items-center py-10 text-start";
