@@ -8,16 +8,18 @@ struct ShellGeometry: Equatable, Sendable {
     var corner: CGFloat = 0
     // In which windows the instance's pages without a sidebar are a card beside the rail's room, as its console is.
     var card = ShowsCard.never
+    // The card is there at once, as with Reduce Motion. The app alone decides, so that its part and the page's never part ways.
+    var still = false
 
     enum ShowsCard: String { case never, wide, always }
 
     var json: String {
         let values = [("titlebar", titlebar), ("leading", leading), ("rail", rail), ("inset", inset), ("corner", corner)]
-        return "{" + values.map { "\"\($0)\":\(Self.number($1))" }.joined(separator: ",") + ",\"card\":\"\(card.rawValue)\"}"
+        return "{" + values.map { "\"\($0)\":\(Self.number($1))" }.joined(separator: ",") + ",\"card\":\"\(card.rawValue)\",\"still\":\(still)}"
     }
 
     // Whole as whole, and the parts a page zoom leaves with a point whatever the Mac's language writes.
-    private static func number(_ value: CGFloat) -> String {
+    static func number(_ value: CGFloat) -> String {
         value == value.rounded() ? "\(Int(value))" : String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), value)
     }
 }
@@ -51,6 +53,8 @@ struct ShellFrame: Equatable, Sendable {
     var covered = false
     var sidebarWidth: Double = 0
     var panel: String?
+    // A page without the console's sidebar, such as the sign-in, and not one that is still on its way.
+    var bare = false
 }
 
 enum ShellMessage: Equatable, Sendable {
@@ -79,7 +83,8 @@ enum ShellMessage: Equatable, Sendable {
                 rail: body["rail"] as? Bool ?? false,
                 covered: body["covered"] as? Bool ?? false,
                 sidebarWidth: width.isFinite ? max(0, width) : 0,
-                panel: body["panel"] as? String
+                panel: body["panel"] as? String,
+                bare: body["bare"] as? Bool ?? false
             ))
         case "switch-instance": self = .switchInstance
         case "appearance":
@@ -119,7 +124,7 @@ enum ShellScript {
     // The console's policy allows styles only from its own origin; a constructed sheet is outside that rule.
     // The script runs in every page the window shows, a single sign-on's included; only the instance's own pages learn the
     // app's version and update choice. Without an instance no page is its own.
-    static func source(geometry: ShellGeometry, appearance: ShellAppearance, updates: ShellUpdates? = nil, instance: URL? = nil, active: Bool = true, stylesheet: String = stylesheet) -> String {
+    static func source(geometry: ShellGeometry, appearance: ShellAppearance, updates: ShellUpdates? = nil, instance: URL? = nil, active: Bool = true, bare: Bool = false, stylesheet: String = stylesheet) -> String {
         """
         (() => {
           if (window.kaesoShell) return;
@@ -128,7 +133,8 @@ enum ShellScript {
           const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(handlerName);
           const post = (message) => { try { handler && handler.postMessage(message); } catch (_) {} };
           const lg = window.matchMedia("(min-width: 1024px)");
-          let band = 0;
+          const clock = Date.now;
+          let placed = null;
           let appearance = \(appearance.json);
           const style = (a) => {
             appearance = Object.freeze({ sidebar: a.sidebar, transparency: a.transparency, styles: Object.freeze([...a.styles]) });
@@ -140,7 +146,9 @@ enum ShellScript {
           const choose = (u) => { updates = Object.freeze({ automatic: u.automatic === true, version: String(u.version) }); };
           \(updates.map { "if (own) choose(\($0.json));" } ?? "")
           const place = (g) => {
-            band = g.titlebar;
+            // A movement has one measure: with another one, as of a new zoom, the card is there at once.
+            if (placed && (placed.rail !== g.rail || placed.inset !== g.inset)) settle();
+            placed = g;
             for (const name of ["titlebar", "leading", "rail", "inset", "corner"]) root.style.setProperty("--k-shell-" + name, g[name] + "px");
             if (own && !popup && g.card !== "never") root.setAttribute("data-shell-card", g.card);
             else root.removeAttribute("data-shell-card");
@@ -148,6 +156,119 @@ enum ShellScript {
           };
           // A window a page opened has a title bar of its own, and none of the app's buttons stand on its page, which fills it.
           let popup = false;
+          // Where nothing stands in the rail's place, the page's card has its room too. A page on its way doesn't say yet which it will
+          // be, and keeps the place the app last saw: the console's own addresses show a spinner under a name until the session is known.
+          let bare = own && \(bare);
+          const isBare = () => {
+            if (document.querySelector('[data-app-frame="screen"]')) return false;
+            const page = document.body;
+            if (!page || root.hasAttribute("data-boot")) return bare;
+            if (!page.querySelector("#root")) return document.readyState !== "loading" || !!page.querySelector("h1") || bare;
+            if (!page.querySelector("h1") || (/^[/](?:$|(?:orgs|settings)(?:[/]|$))/.test(window.location.pathname) && page.querySelector('main [role="status"]'))) return bare;
+            return true;
+          };
+          // The card's left edge glides to its next place while everything is laid out for it already. Meanwhile the card is drawn here, in two
+          // parts: one that stands still, and one with the left corners, which a transform moves; what stands beside it and in it goes along.
+          let way = null, rail = null, words = null;
+          const room = () => (bare ? placed.inset : placed.rail);
+          const edge = () => way ? placed.rail + new DOMMatrixReadOnly(getComputedStyle(way.corners).transform).m41 : room();
+          const settle = () => {
+            if (!way) return;
+            const { moves, card, waits } = way;
+            way = null;
+            for (const move of moves) move.cancel();
+            card.remove();
+            root.removeAttribute("data-shell-moving");
+            if (waits) queueFrame();
+          };
+          const glide = (from, to, { at = 0, stays = false, arrives = false, gone = null } = {}) => {
+            settle();
+            if (from === to || placed.still || document.hidden || !root.hasAttribute("data-shell-card") || !root.hasAttribute("data-shell-beside") || !beside()) return;
+            // What a page starts takes a few frames to the screen, so the first part of every movement stands still, and none of the way is lost.
+            const lead = \(Int(CardGlide.lead * 1000)), duration = lead + \(Int(CardGlide.duration * 1000));
+            if (at >= duration && !stays) return;
+            const leaves = { offset: lead / duration, easing: getComputedStyle(root).getPropertyValue("--k-ease-drawer").trim() || "cubic-bezier(0.32, 0.72, 0, 1)" };
+            const { rail: far, inset: near } = placed, share = (x) => (x - near) / (far - near);
+            const card = document.createElement("div"), corners = document.createElement("div");
+            card.setAttribute("data-shell-way", "");
+            card.setAttribute("aria-hidden", "true");
+            card.inert = true;
+            card.append(document.createElement("i"), corners);
+            corners.append(document.createElement("i"));
+            const moves = [];
+            // How much of a part shows is told for the start, the moment the card leaves, and the end.
+            const move = (part, x, rest, shown) => {
+              if (!part) return;
+              const step = (at, n) => ({ ...(x && { transform: `translateX(${x(at) - rest}px)` }), ...(shown && { opacity: shown[n] }) });
+              moves.push(part.animate([step(from, 0), { ...step(from, 1), ...leaves }, step(to, 2)], { duration, fill: "both" }));
+            };
+            const column = document.querySelector(".sidebar-motion"), icons = column && column.querySelector("[data-sidebar-rail]");
+            const whole = (x) => x, half = (x) => x / 2, comes = arrives && [0, gone && icons ? 0 : 0.4, 1], shows = [share(from), share(from), share(to)];
+            move(corners.firstChild, whole, far);
+            if (icons) {
+              move(icons, whole, far, shows);
+              move(column.querySelector("[data-sidebar-panel]:not([data-panel-hidden])"), whole, far, comes);
+              if (arrives) {
+                const [margin, width] = settingsColumn(), farther = far - near;
+                const along = 1 - (margin(width + farther) - margin(width)) / farther;
+                // Not a transform, which would take the page's name out of the window's line.
+                move(document.querySelector("[data-sidebar-follows]"), null, 0, comes);
+                for (const part of document.querySelectorAll(FOLLOWS)) move(part, (x) => x * along, far * along);
+              }
+            } else {
+              move(document.querySelector("main"), half, near / 2, comes);
+            }
+            // What was there before leaves with the edge too. The page has let go of it, so it is shown once more here.
+            if (gone) {
+              const last = gone.isConnected ? gone.cloneNode(true) : gone, left = document.createElement("div");
+              left.setAttribute("data-shell-gone", icons ? "words" : "rail");
+              left.append(last);
+              card.append(left);
+              if (icons) move(last, half, near / 2, [1, 0, 0]);
+              else move(last, whole, far, shows);
+            }
+            root.append(card);
+            root.setAttribute("data-shell-moving", "");
+            const mine = (way = { moves, card, corners: corners.firstChild, waits: arrives });
+            const arrive = () => way === mine && settle();
+            const start = () => {
+              if (way !== mine) return;
+              for (const one of moves) arrives ? one.play() : (one.currentTime = at);
+              if (!stays) moves[0].finished.then(arrive, () => {});
+              // WebKit stops a page's clock while nobody sees its window; the card arrives anyway. One that leaves with its page waits for that.
+              setTimeout(arrive, duration - at + (stays ? 1000 : 200));
+              if (!mine.waits) return;
+              mine.waits = false;
+              sendFrame();
+            };
+            if (!arrives) return start();
+            // A page that has only just come takes long to lay out and paint, and would eat most of the way. The card waits where it was
+            // until frames come as usual, and the app hears of the page then, so that both start together.
+            for (const one of moves) one.pause();
+            let last = 0;
+            const ready = (now) => {
+              if (way !== mine || !mine.waits) return;
+              if (last && now - last < 34) return start();
+              last = now;
+              requestAnimationFrame(ready);
+            };
+            requestAnimationFrame(ready);
+            setTimeout(() => mine.waits && start(), 300);
+          };
+          // The page tells the app which it is, and moves its card by itself when it becomes the other while someone looks at it.
+          const turn = () => {
+            const next = isBare(), icons = document.querySelector(".sidebar-motion [data-sidebar-rail]"), page = next && document.querySelector("main");
+            if (own && next !== bare) {
+              const from = edge(), gone = next ? rail : words;
+              bare = next;
+              root.toggleAttribute("data-shell-bare", bare);
+              if (next || icons) glide(from, room(), { arrives: true, gone });
+              else settle();
+              sendFrame();
+            }
+            rail = icons;
+            words = page;
+          };
           // The console's sidebar stands beside its page, and the page's line is the title bar's: at every width where the console says
           // so, or has said so on a page without a sidebar, and from 64rem in an older one, whose narrow window has the phone bar.
           const beside = () => {
@@ -160,6 +281,7 @@ enum ShellScript {
           root.setAttribute("data-shell", "macos");
           // The console's corrections for older versions of this app leave one alone that lays the rail out itself.
           root.setAttribute("data-shell-rail", "");
+          root.toggleAttribute("data-shell-bare", bare);
           if (own) {
             // The library's own mark for a pointer's press: what a page focuses by itself draws no keyboard ring before a key is used.
             root.setAttribute("data-k-pointer", "");
@@ -200,6 +322,7 @@ enum ShellScript {
             if (!e.detail) return;
             if (e.detail.type === "geometry") place(e.detail);
             if (e.detail.type === "appearance") style(e.detail);
+            if (e.detail.type === "card") e.detail.from === null ? settle() : glide(e.detail.from, e.detail.leaves ? e.detail.to : room(), { at: Math.max(0, clock() - e.detail.since), stays: e.detail.leaves });
             if (e.detail.type === "active") front(e.detail.active === true);
             if (e.detail.type === "popup") {
               popup = true;
@@ -228,7 +351,7 @@ enum ShellScript {
           if (own) document.addEventListener("mousedown", (e) => {
             if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
             const target = e.target instanceof Element ? e.target : e.target && e.target.parentElement;
-            if (!target || (e.clientY >= band && !(beside() && target.matches(GROUND))) || onScrollBar(e, target) || target.closest(INTERACTIVE) || target.closest(LAYER) || document.querySelector('[aria-modal="true"]')) return;
+            if (!target || (e.clientY >= placed.titlebar && !(beside() && target.matches(GROUND))) || onScrollBar(e, target) || target.closest(INTERACTIVE) || target.closest(LAYER) || document.querySelector('[aria-modal="true"]')) return;
             post({ type: "drag" });
           }, true);
           const railed = () => !!document.querySelector(".sidebar-motion [data-sidebar-rail]");
@@ -262,6 +385,7 @@ enum ShellScript {
           const sizes = new ResizeObserver(() => queueFrame());
           const sendFrame = () => {
             queued = false;
+            if (way && way.waits) return;
             const screen = document.querySelector('[data-app-frame="screen"]');
             const column = screen && screen.querySelector(".sidebar-motion");
             if (column !== watched) {
@@ -280,10 +404,10 @@ enum ShellScript {
             const covered = beside() && !!document.querySelector("[data-backdrop], .fixed.bg-overlay");
             const width = column && beside() ? Math.round(column.getBoundingClientRect().width) : 0;
             const panel = main ? getComputedStyle(main).getPropertyValue("--shell-page") || getComputedStyle(main).backgroundColor : "";
-            const next = [present, collapsed, over, rail, covered, width, panel].join("|");
+            const next = [present, collapsed, over, rail, covered, width, panel, bare].join("|");
             if (next === frame) return;
             frame = next;
-            post({ type: "frame", present, collapsed, over, rail, covered, width, panel });
+            post({ type: "frame", present, collapsed, over, rail, covered, width, panel, bare });
           };
           // WebKit holds animation frames back while the window moves between spaces; the timer reports the frame anyway, so
           // a change then isn't lost and the queue never stays shut.
@@ -292,6 +416,14 @@ enum ShellScript {
             queued = true;
             requestAnimationFrame(() => queued && sendFrame());
             setTimeout(() => queued && sendFrame(), 200);
+          };
+          // What goes along with the card or the panel: all the page says, but not what stands on the window's line. As in shell.css.
+          const FOLLOWS = [":not(header, :has(> .settings-column))", ":has(> .settings-column) > .settings-column > header > :not(h1)", ":has(> .settings-column) > .settings-column > :not(header)"].map((part) => "[data-sidebar-follows] > " + part).join();
+          // A settings page's column has a new middle, so it goes a shorter way than the panel.
+          const settingsColumn = () => {
+            const column = document.querySelector("[data-sidebar-follows] > [data-frame-body] > .settings-column");
+            const most = (column && parseFloat(getComputedStyle(column).maxWidth)) || Infinity;
+            return [(width) => Math.max(0, (width - most) / 2), column ? column.parentElement.clientWidth : 0];
           };
           // The page's content goes along with a panel on its way: from where it starts, which is where it was when pressed again
           // before it arrived, to where it ends. Without the mark while it is measured, the page is at rest, and turning back is
@@ -302,11 +434,7 @@ enum ShellScript {
             const way = panel && panel.getAnimations().at(-1);
             if (!way) return;
             const [from, to] = way.effect.getKeyframes().map((k) => new DOMMatrixReadOnly(k.transform).m41);
-            // A settings page's column has a new middle, so it goes a shorter way than the panel.
-            const column = document.querySelector("[data-sidebar-follows] > [data-frame-body] > .settings-column");
-            const most = (column && parseFloat(getComputedStyle(column).maxWidth)) || Infinity;
-            const start = (width) => Math.max(0, (width - most) / 2);
-            const width = panel.offsetWidth, room = column ? column.parentElement.clientWidth : 0;
+            const [start, room] = settingsColumn(), width = panel.offsetWidth;
             const [beside, alone] = to < 0 ? [room - width, room] : [room, room + width];
             root.style.setProperty("--k-shell-slide", ((from - to) / width) * (width + start(beside) - start(alone)) + "px");
             root.setAttribute("data-shell-sliding", to < 0 ? "close" : "open");
@@ -314,20 +442,25 @@ enum ShellScript {
             document.getAnimations();
           };
           new MutationObserver((changes) => {
+            turn();
             lay();
             // Beside a rail the page's name is on the line from its first frame on.
             const main = document.querySelector('[data-app-frame="screen"] > [data-sidebar-follows]');
             if (main && railed()) nameLine(main);
             if (changes && changes.some((c) => c.attributeName === "data-sliding")) slide();
             queueFrame();
-          }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsed", "data-sliding", "data-panel-over", "data-frame-nav", "data-theme", "data-shell-sidebar", "lang"] });
+          }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-boot", "data-collapsed", "data-sliding", "data-panel-over", "data-frame-nav", "data-theme", "data-shell-sidebar", "lang"] });
+          document.addEventListener("visibilitychange", () => document.hidden && settle());
           window.addEventListener("resize", queueFrame);
           window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", queueFrame);
           lg.addEventListener("change", () => {
             lay();
             queueFrame();
           });
-          document.addEventListener("DOMContentLoaded", queueFrame);
+          document.addEventListener("DOMContentLoaded", () => {
+            turn();
+            queueFrame();
+          });
         })();
         """
     }
@@ -361,6 +494,14 @@ enum ShellScript {
 
     static func geometryEvent(_ geometry: ShellGeometry) -> String {
         dispatch(geometry.json.replacingOccurrences(of: "{", with: "{\"type\":\"geometry\",", range: geometry.json.range(of: "{")))
+    }
+
+    // Where the card was when its movement began, in the page's own pixels, and when that was: a page hears of it some time later.
+    static func cardEvent(_ glide: CardGlide?, leaves: Bool, zoom: CGFloat, at now: CFTimeInterval) -> String {
+        guard let glide else { return dispatch("{\"type\":\"card\",\"from\":null}") }
+        let since = Date.now.timeIntervalSince1970 - (now - glide.announced)
+        let places = "\"from\":\(ShellGeometry.number(glide.from / zoom)),\"to\":\(ShellGeometry.number(glide.to / zoom)),\"since\":\(Int(since * 1000))"
+        return dispatch("{\"type\":\"card\",\(places),\"leaves\":\(leaves)}")
     }
 
     static func activeEvent(_ active: Bool) -> String {

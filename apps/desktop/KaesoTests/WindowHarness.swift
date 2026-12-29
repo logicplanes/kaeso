@@ -21,6 +21,16 @@ final class WindowHarness {
     private(set) var bar: NSMenu!
     private var previousMenu: NSMenu?
     var html: (Instance) -> String = { FakeConsole.html(title: $0.name) }
+    // The Mac the tests run on may have Reduce Motion on, as the ones in CI do; the card moves or stands still as the test says.
+    var reducesMotion = false {
+        didSet {
+            NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+            // The window tells its pages in the main queue's next turn.
+            var told = false
+            DispatchQueue.main.async { told = true }
+            settle { told }
+        }
+    }
 
     var window: NSWindow { controller.window! }
 
@@ -60,6 +70,7 @@ final class WindowHarness {
             return page
         }
         source.html = { [unowned self] in self.html($0) }
+        controller.reducesMotion = { [unowned self] in self.reducesMotion }
         controller.openURL = { [unowned self] in self.opened.append($0) }
         controller.pasteboard = pasteboard
         controller.findPasteboard = findPasteboard
@@ -123,8 +134,14 @@ final class WindowHarness {
         let page = controller.currentPage!
         settle { page.mode == mode && !page.webView.isLoading }
         XCTAssertEqual(page.mode, mode, "\(instance.name) never showed as \(mode)", file: file, line: line)
+        rest()
         window.contentView?.layoutSubtreeIfNeeded()
         return page
+    }
+
+    // Until the card stands in its place, for the window and for its page.
+    func rest() {
+        settle { controller.glide?.isOver(at: CACurrentMediaTime()) != false && string("String(document.documentElement.hasAttribute('data-shell-moving'))") == "false" }
     }
 
     func settle(seconds: TimeInterval = 5, _ done: () -> Bool) {

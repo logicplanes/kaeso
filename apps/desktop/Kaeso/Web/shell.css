@@ -99,7 +99,7 @@
   box-shadow: none !important;
 }
 :root[data-shell]:not([data-shell-sidebar="solid"]) .sidebar-motion [data-sidebar-root]:not(:has(> [data-sidebar-rail])),
-:root[data-shell] .sidebar-motion [data-sidebar-rail] {
+:root[data-shell] :is(.sidebar-motion, [data-shell-gone]) [data-sidebar-rail] {
   --k-fill-1: var(--shell-fill-1);
   --k-fill-2: var(--shell-fill-1);
   --k-fill-3: var(--shell-fill-2);
@@ -218,9 +218,14 @@
     --shell-band: var(--k-shell-titlebar, 52px);
     --shell-inset: var(--k-shell-inset, 8px);
     --shell-corner: var(--k-shell-corner, 18px);
-    --shell-card: var(--shell-band) var(--shell-inset) var(--shell-inset) var(--k-shell-rail, 52px);
+    --shell-start: var(--k-shell-rail, 52px);
+    --shell-card: var(--shell-band) var(--shell-inset) var(--shell-inset) var(--shell-start);
     --shell-card-edge: 0 0 0 0.5px var(--shell-edge);
     --k-rail-width: var(--k-shell-rail, 52px);
+  }
+  /* Without a rail nothing stands beside the card, so it has that room too. */
+  :root[data-shell-beside][data-shell-bare] {
+    --shell-start: var(--shell-inset);
   }
   :root[data-shell-beside] [data-app-frame="screen"]:has(.sidebar-motion [data-sidebar-rail]) {
     /* The line has two groups: where you are, from the window's buttons on, and at its other end what the page can do. Neither
@@ -249,61 +254,6 @@
       padding: 0;
       background-color: transparent !important;
     }
-    & [data-sidebar-rail] {
-      padding-top: var(--shell-band);
-      cursor: default;
-      & > :first-child {
-        gap: 4px;
-        padding-block: 6px;
-        & > :first-child {
-          gap: 12px;
-        }
-        & > [aria-hidden] {
-          display: none;
-        }
-      }
-      & > :last-child {
-        padding-bottom: 6px;
-      }
-      & > :last-child,
-      & > :first-child > :last-child {
-        gap: 4px;
-      }
-      & :is(a, button, [role="img"]) {
-        width: 40px;
-        height: 40px;
-        border-radius: 10px;
-        color: var(--shell-ink);
-        & > svg {
-          width: 20px;
-          height: 20px;
-          stroke-width: 1.15;
-        }
-        & .size-24 {
-          width: 28px;
-          height: 28px;
-          &.rounded-avatar {
-            border-radius: 7px;
-          }
-        }
-      }
-      & :is(a, button) {
-        &:hover,
-        &[aria-expanded="true"] {
-          color: var(--k-text);
-          background-color: var(--shell-hover);
-        }
-        &:active {
-          background-color: var(--shell-press);
-        }
-        &[aria-current] {
-          color: var(--k-text);
-          background-color: var(--shell-tile);
-          box-shadow: var(--shell-tile-edge);
-        }
-      }
-    }
-
     & [data-sidebar-panel] {
       margin-block: var(--shell-band) var(--shell-inset);
       /* Also while it slides, and over the page, it ends where the card does. */
@@ -494,6 +444,60 @@
       }
     }
   }
+  :root[data-shell-beside] :is([data-app-frame="screen"] .sidebar-motion, [data-shell-gone]) [data-sidebar-rail] {
+    padding-top: var(--shell-band);
+    cursor: default;
+    & > :first-child {
+      gap: 4px;
+      padding-block: 6px;
+      & > :first-child {
+        gap: 12px;
+      }
+      & > [aria-hidden] {
+        display: none;
+      }
+    }
+    & > :last-child {
+      padding-bottom: 6px;
+    }
+    & > :last-child,
+    & > :first-child > :last-child {
+      gap: 4px;
+    }
+    & :is(a, button, [role="img"]) {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      color: var(--shell-ink);
+      & > svg {
+        width: 20px;
+        height: 20px;
+        stroke-width: 1.15;
+      }
+      & .size-24 {
+        width: 28px;
+        height: 28px;
+        &.rounded-avatar {
+          border-radius: 7px;
+        }
+      }
+    }
+    & :is(a, button) {
+      &:hover,
+      &[aria-expanded="true"] {
+        color: var(--k-text);
+        background-color: var(--shell-hover);
+      }
+      &:active {
+        background-color: var(--shell-press);
+      }
+      &[aria-current] {
+        color: var(--k-text);
+        background-color: var(--shell-tile);
+        box-shadow: var(--shell-tile-edge);
+      }
+    }
+  }
   /* A window a page opened has none of the app's buttons on its page's line. */
   :root[data-shell-popup] [data-app-frame="screen"]:has(.sidebar-motion [data-sidebar-rail]) {
     --k-shell-leading: calc(var(--k-shell-rail, 52px) + 24px);
@@ -509,6 +513,10 @@
   /* The install's pages without a sidebar, such as the sign-in, are the same card in the same place. */
   :root[data-shell-beside][data-shell-card]:not(:has([data-app-frame="screen"])) {
     overflow: hidden;
+    /* No rail and no page beside one is on its way. */
+    &[data-shell-bare] #boot {
+      display: none;
+    }
     /* An image, or the browser would paint the body's own colour behind the whole window. */
     background: linear-gradient(transparent, transparent) !important;
     & body {
@@ -552,6 +560,80 @@
           display: none;
         }
       }
+    }
+  }
+}
+/* The card while its left edge glides between the rail and the window's own edge (ShellScript.swift). The page's own card waits
+   until it is there. Its right part stands still; the left one has the corners, and as much of the card behind them as the way
+   is long, so that a transform alone moves the edge and nothing is laid out on the way. */
+[data-shell-way] {
+  display: none;
+}
+@media screen {
+  :root[data-shell-moving][data-shell-beside][data-shell-card] {
+    --shell-part: calc(var(--k-shell-rail, 52px) + var(--shell-corner));
+    background: linear-gradient(transparent, transparent) !important;
+    & [data-app-frame="screen"],
+    & body {
+      background: none !important;
+      box-shadow: none !important;
+    }
+    & [data-app-frame="screen"]::before,
+    & [data-app-frame="screen"]::after {
+      visibility: hidden;
+    }
+    /* Its name stands on the line outside of it, and WebKit clips it away while the page fades in. */
+    & [data-sidebar-follows] {
+      overflow: visible;
+    }
+    & [data-shell-way] {
+      display: block;
+      position: fixed;
+      z-index: -1;
+      inset: 0;
+      overflow: clip;
+      color: var(--k-text);
+      pointer-events: none;
+    }
+    & [data-shell-way] > *,
+    & [data-shell-way] > div:not([data-shell-gone]) > i {
+      position: absolute;
+    }
+    & [data-shell-way] > i,
+    & [data-shell-way] > div:not([data-shell-gone]) > i {
+      box-sizing: border-box;
+      background-color: var(--k-bg-panel);
+      box-shadow: var(--shell-card-edge);
+    }
+    & [data-shell-way] > i {
+      inset: var(--shell-band) var(--shell-inset) var(--shell-inset) var(--shell-part);
+      border-radius: 0 var(--shell-corner) var(--shell-corner) 0;
+      clip-path: inset(-1px -1px -1px 0);
+    }
+    & [data-shell-way] > div:not([data-shell-gone]) {
+      inset: calc(var(--shell-band) - 1px) auto calc(var(--shell-inset) - 1px) 0;
+      width: var(--shell-part);
+      overflow: clip;
+      & > i {
+        inset: 1px auto 1px var(--k-shell-rail, 52px);
+        width: calc(var(--k-shell-rail, 52px) + 2 * var(--shell-corner));
+        border-radius: var(--shell-corner) 0 0 var(--shell-corner);
+      }
+    }
+    & [data-shell-gone="rail"] {
+      display: flex;
+      inset: 0 auto 0 0;
+    }
+    & [data-shell-gone="words"] {
+      inset: var(--shell-band) var(--shell-inset) var(--shell-inset);
+      overflow: clip;
+      & .min-h-dvh {
+        min-height: calc(100dvh - var(--shell-band) - var(--shell-inset));
+      }
+    }
+    /* A page's own ground would lie over the rail that is leaving. */
+    & .min-h-dvh {
+      background-color: transparent;
     }
   }
 }

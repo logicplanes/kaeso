@@ -13,7 +13,7 @@ final class PageRecovery {
     fileprivate var closed = false
 
     // The console announces itself when it mounts; a page that has shown it before waits that long for it, so the window
-    // doesn't flash the bare page first. A sign-in page or an older install never announces anything and shows on load.
+    // doesn't flash the bare page first. A sign-in page says that it is one; another site's never announces anything and shows on load.
     nonisolated static func revealDelay(expectsConsole: Bool) -> Duration {
         expectsConsole ? .milliseconds(2500) : .milliseconds(150)
     }
