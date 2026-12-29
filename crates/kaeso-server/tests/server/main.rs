@@ -171,6 +171,7 @@ mod running_requests;
 mod saml;
 mod scim;
 mod secure_headers;
+mod session_ends;
 mod session_limits;
 mod session_routes;
 mod session_stop;

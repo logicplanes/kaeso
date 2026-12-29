@@ -942,19 +942,24 @@ pub(super) async fn finish(
 
     let mut tx = state.pg.begin().await?;
     still_connected(&mut tx, &connection, identity.signed_by.as_deref()).await?;
+    // Before the account and its membership, as everywhere (see `users::hold`).
+    kaeso_store::pg::groups::lock_org(&mut *tx, org.uuid()).await?;
     let linked =
         sso_identities::user_of(&mut *tx, org.uuid(), &connection.issuer, &identity.subject)
             .await?;
     let (user, new_account) = match linked {
         Some(id) => (
-            users::get(&mut *tx, id)
+            users::hold(&mut tx, id)
                 .await?
                 .ok_or_else(|| ApiError::internal("linked user vanished"))?,
             false,
         ),
         None => match users::get_by_email(&mut *tx, &email).await? {
-            Some(u) if u.state != "active" => return Err(deactivated()),
             Some(u) => {
+                let u = users::hold(&mut tx, u.id)
+                    .await?
+                    .filter(|u| u.state == "active")
+                    .ok_or_else(deactivated)?;
                 if !sso_identities::bind_pending(
                     &mut *tx,
                     org.uuid(),
@@ -1005,9 +1010,6 @@ pub(super) async fn finish(
     if linked.is_some() {
         follow_address(&mut tx, ctx, org, &connection.issuer, &user, &email).await?;
     }
-    // Every change to the organization's memberships takes the group lock first, so a sign-in
-    // never waits on it while holding a membership another change waits on.
-    kaeso_store::pg::groups::lock_org(&mut *tx, org.uuid()).await?;
     if members::get_org(&mut *tx, org.uuid(), user.id)
         .await?
         .is_none()
@@ -1091,9 +1093,10 @@ pub(super) async fn finish(
         },
     )
     .await?;
+    let previous = super::end_previous(&mut tx, ctx, user_id).await?;
     tx.commit().await?;
     regrouped.forget(state).await;
-    super::end_previous(state, ctx, user_id).await?;
+    sessions::forget(state, previous.as_slice()).await;
     let mut response = redirect(&signed_in_location(state, flow.back.next.as_deref()));
     if let Ok(v) = binding_cookie(state, flow.kind, "", 0) {
         response.headers_mut().append(header::SET_COOKIE, v);
@@ -1193,7 +1196,7 @@ async fn confirm(
     let org = flow.org;
     let mut tx = state.pg.begin().await?;
     still_connected(&mut tx, connection, identity.signed_by.as_deref()).await?;
-    let account = users::get(&mut *tx, user.uuid())
+    let account = users::hold(&mut tx, user.uuid())
         .await?
         .filter(|u| u.state == "active")
         .ok_or_else(deactivated)?;
@@ -1259,8 +1262,9 @@ async fn confirm(
         .after(serde_json::json!({ "method": connection.protocol, "issuer": connection.issuer }))
         .write(&mut tx)
         .await?;
+    let replaced = sessions_store::replace(&mut *tx, account.id, session.uuid(), ctx.now).await?;
     tx.commit().await?;
-    sessions::replace(state, user, session).await?;
+    sessions::forget(state, replaced.as_slice()).await;
     let mut response = redirect(&signed_in_location(state, flow.back.next.as_deref()));
     if let Ok(v) = binding_cookie(state, flow.kind, "", 0) {
         response.headers_mut().append(header::SET_COOKIE, v);
@@ -1321,7 +1325,7 @@ async fn link(
     let org = flow.org;
     let mut tx = state.pg.begin().await?;
     still_connected(&mut tx, connection, identity.signed_by.as_deref()).await?;
-    let account = users::get(&mut *tx, user.uuid())
+    let account = users::hold(&mut tx, user.uuid())
         .await?
         .filter(|u| u.state == "active")
         .ok_or_else(deactivated)?;

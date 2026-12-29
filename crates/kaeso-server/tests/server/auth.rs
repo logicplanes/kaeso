@@ -372,7 +372,7 @@ async fn failed_sign_ins_are_throttled_per_account() {
 #[tokio::test]
 async fn concurrent_sign_in_guesses_share_the_account_allowance() {
     let s = TestServices::start().await;
-    let app = App::start(&s).await;
+    let app = App::start_with(&s, &[common::RACING]).await;
     app.setup().await;
     let answers = futures::future::join_all(
         (0..30).map(|_| sign_in(&app, "owner@example.com", "wrong password!!")),
@@ -1341,12 +1341,14 @@ async fn resetting_two_factor_removes_it_and_ends_sessions() {
         .unwrap();
     let user: kaeso_core::id::UserId = owner.user_id.parse().unwrap();
     let mut tx = app.state.pg.begin().await.unwrap();
-    assert!(
-        kaeso_server::services::users::reset_2fa(&app.state, &mut tx, user, "The operator")
+    let now = app.state.clock.now();
+    let (had, after) =
+        kaeso_server::services::users::reset_2fa(&mut tx, user, "The operator", now, None)
             .await
-            .unwrap()
-    );
+            .unwrap();
+    assert!(had);
     tx.commit().await.unwrap();
+    after.run(&app.state).await;
     assert_eq!(
         app.get("/auth/session", &cookie).await.status,
         StatusCode::UNAUTHORIZED

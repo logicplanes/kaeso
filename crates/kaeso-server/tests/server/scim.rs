@@ -57,7 +57,7 @@ async fn connect(app: &App, org: &str, domain: &str) {
     );
     sqlx::query("UPDATE organizations SET sso_default_preset = 'developer' WHERE id = $1")
         .bind(org.uuid())
-        .execute(&app.state.pg)
+        .execute(&mut *conn)
         .await
         .unwrap();
 }
@@ -918,5 +918,23 @@ async fn what_earlier_deletions_left_never_stops_the_directory_and_the_upgrade_r
     .unwrap();
     assert_eq!(left, (1, 0, 0, 0), "only Bob's entry stays");
     d.goes_on_without_ada(&owner).await;
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn taking_a_member_out_takes_their_account_before_their_membership() {
+    let s = TestServices::start().await;
+    let (app, owner) = setup(&s).await;
+    let d = directory(&app, &owner).await;
+    let path = format!("/Users/{}", d.ada);
+    let off = json!({ "Operations": [{ "op": "replace", "value": { "active": false } }] });
+    let r = common::waits_for_the_account_first(
+        &s,
+        &d.ada,
+        d.scim.call(Method::PATCH, &path, Some(off)),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(r.body["active"], false);
     s.cleanup().await;
 }

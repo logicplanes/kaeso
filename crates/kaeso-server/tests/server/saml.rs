@@ -1397,39 +1397,6 @@ async fn a_certificate_removed_while_an_answer_is_in_flight_signs_nobody_in() {
     t.s.cleanup().await;
 }
 
-/// Waits until a request blocks on a row lock `held` has, then commits `held` and lets it go on.
-async fn once_it_waits(
-    app: &App,
-    held: sqlx::Transaction<'static, sqlx::Postgres>,
-    request: impl std::future::Future<Output = common::Resp>,
-) -> common::Resp {
-    tokio::pin!(request);
-    let waiting = async {
-        loop {
-            let waiting: i64 = sqlx::query_scalar(
-                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
-            )
-            .fetch_one(&app.state.pg)
-            .await
-            .unwrap();
-            if waiting > 0 {
-                return;
-            }
-            tokio::task::yield_now().await;
-        }
-    };
-    let early = tokio::select! {
-        r = &mut request => Some(r.body),
-        () = waiting => None,
-    };
-    assert!(
-        early.is_none(),
-        "the save did not wait for the refresh: {early:?}"
-    );
-    held.commit().await.unwrap();
-    request.await
-}
-
 // The metadata refresh can commit between a save's first read and its write. A save that keeps
 // the stored metadata must keep the refreshed sign-in address and certificates, not its copy.
 #[tokio::test]
@@ -1438,7 +1405,7 @@ async fn a_save_that_keeps_the_metadata_keeps_a_refresh_committed_meanwhile() {
     let org = common::uuid(&t.owner.org_id);
     let moved = format!("{}/moved", t.idp.sso_url());
     // A refresh in flight: it holds the connection row, as the job does, and has written.
-    let mut refresh = t.app.state.pg.begin().await.unwrap();
+    let mut refresh = t.s.pg.begin().await.unwrap();
     oidc::lock_pointer(&mut *refresh, org)
         .await
         .unwrap()
@@ -1462,7 +1429,7 @@ async fn a_save_that_keeps_the_metadata_keeps_a_refresh_committed_meanwhile() {
         &t.owner,
         json!({ "protocol": "saml", "domains": ["acme.example"], "default_role": "developer", "saml": { "name_attribute": "cn" } }),
     );
-    let r = once_it_waits(&t.app, refresh, saving).await;
+    let r = common::once_it_waits(&t.s, refresh, saving).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
     assert_eq!(r.body["sso"]["saml"]["sso_url"], moved.as_str());
     assert_eq!(r.body["sso"]["saml"]["name_attribute"], "cn");

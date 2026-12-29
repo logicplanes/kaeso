@@ -12,7 +12,7 @@ const ROUNDS: usize = 20;
 #[tokio::test]
 async fn project_rename_and_content_logging_both_stay() {
     let s = TestServices::start().await;
-    let app = App::start(&s).await;
+    let app = App::start_with(&s, &[common::RACING]).await;
     let owner = app.setup().await;
     let cookie = Some(owner.cookie.as_str());
     let r = app
@@ -58,7 +58,7 @@ async fn project_rename_and_content_logging_both_stay() {
 #[tokio::test]
 async fn org_rename_and_security_setting_both_stay() {
     let s = TestServices::start().await;
-    let app = App::start(&s).await;
+    let app = App::start_with(&s, &[common::RACING]).await;
     let owner = app.setup().await;
     let cookie = Some(owner.cookie.as_str());
     let org = format!("/orgs/{}", owner.org_id);
@@ -127,7 +127,7 @@ async fn send_if_match(
 #[tokio::test]
 async fn model_overrides_changed_at_once_both_stay() {
     let s = TestServices::start().await;
-    let app = App::start(&s).await;
+    let app = App::start_with(&s, &[common::RACING]).await;
     let owner = app.setup().await;
     let cookie = Some(owner.cookie.as_str());
     let project = project_path(&app, &owner).await;
@@ -271,7 +271,7 @@ async fn a_change_meant_for_an_older_revision_is_refused() {
 #[tokio::test]
 async fn limits_changed_at_once_keep_the_hierarchy() {
     let s = TestServices::start().await;
-    let app = App::start(&s).await;
+    let app = App::start_with(&s, &[common::RACING]).await;
     let owner = app.setup().await;
     let cookie = Some(owner.cookie.as_str());
     let project = project_path(&app, &owner).await;
@@ -369,46 +369,16 @@ async fn rate_limits_have_no_alerts() {
     );
 }
 
-async fn until_a_lock_is_awaited(pool: &sqlx::PgPool) {
-    loop {
-        let waiting: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
-        )
-        .fetch_one(pool)
-        .await
-        .unwrap();
-        if waiting > 0 {
-            return;
-        }
-        tokio::task::yield_now().await;
-    }
-}
-
-async fn once_it_waits(
-    app: &App,
-    held: sqlx::Transaction<'static, sqlx::Postgres>,
-    request: impl std::future::Future<Output = common::Resp>,
-) -> common::Resp {
-    tokio::pin!(request);
-    let early = tokio::select! {
-        r = &mut request => Some(r.body),
-        () = until_a_lock_is_awaited(&app.state.pg) => None,
-    };
-    assert!(
-        early.is_none(),
-        "the change did not wait for the owner lock: {early:?}"
-    );
-    held.commit().await.unwrap();
-    request.await
-}
-
 struct Transfer {
     owner: common::Owner,
     admin: String,
     heir: (String, String),
 }
 
-async fn mid_transfer(app: &App) -> (Transfer, sqlx::Transaction<'static, sqlx::Postgres>) {
+async fn mid_transfer(
+    s: &TestServices,
+    app: &App,
+) -> (Transfer, sqlx::Transaction<'static, sqlx::Postgres>) {
     let owner = app.setup().await;
     let (admin, _) = common::join(
         app,
@@ -429,7 +399,7 @@ async fn mid_transfer(app: &App) -> (Transfer, sqlx::Transaction<'static, sqlx::
         preset: p.to_owned(),
         ..Default::default()
     };
-    let mut held = app.state.pg.begin().await.unwrap();
+    let mut held = s.pg.begin().await.unwrap();
     kaeso_store::pg::members::lock_owners(&mut held, org)
         .await
         .unwrap();
@@ -467,10 +437,10 @@ async fn owner_ids(app: &App, t: &Transfer) -> Vec<String> {
 async fn an_admin_cant_demote_someone_who_became_an_owner_meanwhile() {
     let s = TestServices::start().await;
     let app = App::start(&s).await;
-    let (t, held) = mid_transfer(&app).await;
+    let (t, held) = mid_transfer(&s, &app).await;
     let path = format!("/orgs/{}/members/{}", t.owner.org_id, t.heir.1);
-    let r = once_it_waits(
-        &app,
+    let r = common::once_it_waits(
+        &s,
         held,
         app.call(
             Method::PATCH,
@@ -493,10 +463,10 @@ async fn an_admin_cant_demote_someone_who_became_an_owner_meanwhile() {
 async fn an_admin_cant_remove_someone_who_became_an_owner_meanwhile() {
     let s = TestServices::start().await;
     let app = App::start(&s).await;
-    let (t, held) = mid_transfer(&app).await;
+    let (t, held) = mid_transfer(&s, &app).await;
     let path = format!("/orgs/{}/members/{}", t.owner.org_id, t.heir.1);
-    let r = once_it_waits(
-        &app,
+    let r = common::once_it_waits(
+        &s,
         held,
         app.call(Method::DELETE, &path, None, Some(&t.admin)),
     )
@@ -514,10 +484,10 @@ async fn an_admin_cant_remove_someone_who_became_an_owner_meanwhile() {
 async fn someone_who_became_the_last_owner_meanwhile_cant_leave() {
     let s = TestServices::start().await;
     let app = App::start(&s).await;
-    let (t, held) = mid_transfer(&app).await;
+    let (t, held) = mid_transfer(&s, &app).await;
     let path = format!("/me/memberships/{}", t.owner.org_id);
-    let r = once_it_waits(
-        &app,
+    let r = common::once_it_waits(
+        &s,
         held,
         app.call(Method::DELETE, &path, None, Some(&t.heir.0)),
     )
@@ -528,5 +498,34 @@ async fn someone_who_became_the_last_owner_meanwhile_cant_leave() {
         "You are this organization's last owner; transfer ownership before leaving."
     );
     assert_eq!(owner_ids(&app, &t).await, std::slice::from_ref(&t.heir.1));
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn removing_a_member_takes_their_account_before_their_membership() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    for (email, leaving) in [("ada@example.com", false), ("bob@example.com", true)] {
+        let (cookie, id) = common::join(
+            &app,
+            &owner,
+            json!({ "email": email, "role": "member" }),
+            "Ada",
+        )
+        .await;
+        let (path, by) = if leaving {
+            (format!("/me/memberships/{}", owner.org_id), &cookie)
+        } else {
+            (
+                format!("/orgs/{}/members/{id}", owner.org_id),
+                &owner.cookie,
+            )
+        };
+        let removal = app.call(Method::DELETE, &path, None, Some(by));
+        common::waits_for_the_account_first(&s, &id, removal)
+            .await
+            .expect_status(StatusCode::NO_CONTENT);
+    }
     s.cleanup().await;
 }

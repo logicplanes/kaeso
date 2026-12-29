@@ -15,7 +15,11 @@ const OPENAI_NOT_FOUND: &str =
     "The model `gpt-9-ultra` does not exist or you do not have access to it.";
 
 async fn env() -> Env {
-    let env = common::v1::env(Some(Arc::new(Capture::default())), None).await;
+    env_with(&[]).await
+}
+
+async fn env_with(extra: &[(&str, &str)]) -> Env {
+    let env = common::v1::env(Some(Arc::new(Capture::default())), Some(extra)).await;
     for (provider, model, dialect) in [
         ("anthropic", UNSERVED_CLAUDE, "anthropic_messages"),
         ("openai", UNSERVED_GPT, "openai_responses"),
@@ -390,7 +394,7 @@ async fn an_unavailable_model_is_refused_without_calling_the_provider_until_a_re
 
 #[tokio::test]
 async fn concurrent_not_founds_ask_the_provider_about_the_model_once() {
-    let env = env().await;
+    let env = env_with(&[common::RACING]).await;
     let answers = futures::future::join_all((0..16).map(|_| ask(&env, UNSERVED_CLAUDE))).await;
     for r in &answers {
         assert_eq!(r.status, StatusCode::NOT_FOUND, "{}", r.text());

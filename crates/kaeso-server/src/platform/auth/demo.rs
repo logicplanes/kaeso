@@ -32,5 +32,6 @@ pub async fn demo(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Response
         .await?
         .filter(|u| u.state == "active")
         .ok_or_else(|| ApiError::internal("the demo user doesn't exist or is deactivated"))?;
-    sign_in(&state, &ctx, &user, Method::Password, false, None).await
+    let tx = state.pg.begin().await?;
+    sign_in(&state, &ctx, tx, &user, Method::Password, false).await
 }

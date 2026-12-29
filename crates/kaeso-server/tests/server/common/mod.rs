@@ -34,6 +34,11 @@ use tower::ServiceExt;
 pub const ORIGIN: &str = "https://kaeso.test";
 pub const PASSWORD: &str = "correct horse battery";
 
+/// A pool as an install has it: for tests that race requests against each other, which one
+/// connection would put in line, that keep a connection busy on purpose, or that show what the
+/// pool does when PostgreSQL goes away.
+pub const RACING: (&str, &str) = ("KAESO_POSTGRES_POOL_SIZE", "10");
+
 pub fn config(s: &TestServices, extra: &[(&str, &str)]) -> Config {
     config_result(s, extra).unwrap()
 }
@@ -45,6 +50,9 @@ pub fn config_result(
     let mut source = MapSource::new()
         .set("KAESO_PUBLIC_URL", ORIGIN)
         .set("KAESO_POSTGRES_URL", s.pg_url.expose_secret())
+        // One connection, so whatever asks for a second while it holds one waits for itself and
+        // fails here instead of on an install whose pool is busy.
+        .set("KAESO_POSTGRES_POOL_SIZE", "1")
         .set("KAESO_CLICKHOUSE_URL", s.clickhouse_url.expose_secret())
         .set("KAESO_CLICKHOUSE_DATABASE", s.clickhouse_database.clone())
         .set("KAESO_VALKEY_URL", s.valkey_url.expose_secret())
@@ -115,6 +123,75 @@ where
         );
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
+}
+
+pub async fn until_a_lock_is_awaited(pool: &sqlx::PgPool) {
+    loop {
+        let waiting: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
+        )
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        if waiting > 0 {
+            return;
+        }
+        tokio::task::yield_now().await;
+    }
+}
+
+/// Waits until `request` blocks on a lock `held` has, then commits `held` and lets it go on.
+pub async fn once_it_waits(
+    s: &TestServices,
+    held: sqlx::Transaction<'static, sqlx::Postgres>,
+    request: impl std::future::Future<Output = Resp>,
+) -> Resp {
+    tokio::pin!(request);
+    let early = tokio::select! {
+        r = &mut request => Some((r.status, r.body)),
+        () = until_a_lock_is_awaited(&s.pg) => None,
+    };
+    assert!(
+        early.is_none(),
+        "the request did not wait for the change under way: {early:?}"
+    );
+    held.commit().await.unwrap();
+    request.await
+}
+
+/// Starts `removal` while another change holds the person's account, and checks that it waits there
+/// before it takes their membership: the other change takes the two in that order as well.
+pub async fn waits_for_the_account_first(
+    s: &TestServices,
+    person: &str,
+    removal: impl std::future::Future<Output = Resp>,
+) -> Resp {
+    let mut held = s.pg.begin().await.unwrap();
+    let user = uuid(person);
+    kaeso_store::pg::users::hold(&mut held, user)
+        .await
+        .unwrap()
+        .unwrap();
+    tokio::pin!(removal);
+    let early = tokio::select! {
+        r = &mut removal => Some((r.status, r.body)),
+        () = until_a_lock_is_awaited(&s.pg) => None,
+    };
+    assert!(
+        early.is_none(),
+        "the removal did not wait for the account: {early:?}"
+    );
+    let membership =
+        sqlx::query("SELECT 1 FROM org_memberships WHERE user_id = $1 FOR UPDATE NOWAIT")
+            .bind(user)
+            .fetch_one(&mut *held)
+            .await;
+    assert!(
+        membership.is_ok(),
+        "the removal took the membership before the account: {membership:?}"
+    );
+    held.commit().await.unwrap();
+    removal.await
 }
 
 pub struct App {

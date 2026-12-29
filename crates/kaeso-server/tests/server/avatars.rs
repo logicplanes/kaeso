@@ -352,10 +352,11 @@ async fn deleting_an_account_removes_its_picture_and_language() {
         .unwrap();
 
     let mut tx = pg.begin().await.unwrap();
-    kaeso_server::services::users::delete(&mut tx, user, app.state.clock.now())
+    let after = kaeso_server::services::users::delete(&mut tx, user, app.state.clock.now())
         .await
         .unwrap();
     tx.commit().await.unwrap();
+    after.run(&app.state).await;
 
     let (state, avatar, locale): (String, Option<String>, Option<String>) =
         sqlx::query_as("SELECT state, avatar, locale FROM users WHERE id = $1")

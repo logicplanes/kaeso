@@ -501,7 +501,7 @@ async fn a_sessions_counters_expire_a_week_after_its_last_request() {
 
 #[tokio::test]
 async fn parallel_requests_at_a_sessions_start_are_admitted() {
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(None, Some(&[common::RACING])).await;
     limit(
         &env,
         json!({ "level": "project", "kind": "tool_call_budget", "period": "session", "amount": 100 }),

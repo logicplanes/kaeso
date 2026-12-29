@@ -5,7 +5,7 @@ use kaeso_core::id::UserId;
 use kaeso_core::secret;
 use kaeso_crypto::random_token;
 use kaeso_store::pg::tokens::{self, NewToken, TokenKind};
-use kaeso_store::pg::{totp, users};
+use kaeso_store::pg::{Tx, totp, users};
 use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
 use time::{Duration, OffsetDateTime};
@@ -113,9 +113,10 @@ impl Attempts {
     }
 }
 
+/// Asks for the second step within the transaction that checked the first, and commits it.
 pub(crate) async fn challenge(
-    state: &AppState,
     ctx: &Ctx,
+    mut tx: Tx<'_>,
     user: &users::User,
     method: Method,
     by_operator: bool,
@@ -125,7 +126,7 @@ pub(crate) async fn challenge(
     let challenge = random_token();
     let expires_at = ctx.now + CHALLENGE_LIFETIME;
     tokens::insert(
-        &state.pg,
+        &mut *tx,
         NewToken {
             kind: TokenKind::TotpChallenge,
             hash: &secret::hash(&challenge),
@@ -136,12 +137,14 @@ pub(crate) async fn challenge(
         },
     )
     .await?;
+    let failed = totp::failed_codes(&mut *tx, user.id).await?;
+    tx.commit().await?;
     let body = TotpRequired {
         status: "totp_required",
         challenge,
         expires_at,
         attempts: CODES_PER_CHALLENGE,
-        codes_locked: totp::failed_codes(&state.pg, user.id).await? >= CODES_BEFORE_LOCK,
+        codes_locked: failed >= CODES_BEFORE_LOCK,
     };
     Ok((axum::http::StatusCode::ACCEPTED, Json(body)).into_response())
 }
@@ -187,16 +190,23 @@ pub async fn password(
         Some(u) if matches && u.password_hash.is_some() => u,
         _ => return Err(wrong()),
     };
+    let mut tx = state.pg.begin().await?;
+    // Checking a password takes a while, in which a reset may have replaced it and ended every
+    // session; one that no longer is the account's signs nobody in.
+    let user = users::hold(&mut tx, user.id)
+        .await?
+        .filter(|now| now.password_hash == user.password_hash)
+        .ok_or_else(wrong)?;
     if user.state != "active" {
         return Err(ApiError::PermissionDenied(
             "This account is deactivated; contact your Kaeso administrator.".into(),
         ));
     }
     attempts.succeeded(&state).await;
-    if totp::is_enabled(&state.pg, user.id).await? {
-        return challenge(&state, &ctx, &user, Method::Password, false).await;
+    if totp::is_enabled(&mut *tx, user.id).await? {
+        return challenge(&ctx, tx, &user, Method::Password, false).await;
     }
-    sign_in(&state, &ctx, &user, Method::Password, false, None).await
+    sign_in(&state, &ctx, tx, &user, Method::Password, false).await
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -294,23 +304,22 @@ pub async fn totp(
         }
         Err(e) => return Err(ApiError::internal(e)),
     }
-    if tokens::consume(&state.pg, TokenKind::TotpChallenge, &hash, ctx.now)
+    let mut tx = state.pg.begin().await?;
+    let (_, user) = tokens::consume_of_user(&mut tx, TokenKind::TotpChallenge, &hash, ctx.now)
         .await?
-        .is_none()
-    {
-        return Err(challenge_expired());
-    }
-    totp::clear_failed_codes(&state.pg, user_id.uuid()).await?;
+        .ok_or_else(challenge_expired)?;
+    totp::clear_failed_codes(&mut *tx, user_id.uuid()).await?;
     attempts.succeeded(&state).await;
-    let user = users::get(&state.pg, user_id.uuid())
-        .await?
-        .filter(|u| u.state == "active")
-        .ok_or_else(|| ApiError::PermissionDenied("This account is deactivated.".into()))?;
+    if user.state != "active" {
+        return Err(ApiError::PermissionDenied(
+            "This account is deactivated.".into(),
+        ));
+    }
     let method = match challenge.data.get("method").and_then(|m| m.as_str()) {
         Some("magic_link") => Method::MagicLink,
         _ => Method::Password,
     };
-    sign_in(&state, &ctx, &user, method, true, None).await
+    sign_in(&state, &ctx, tx, &user, method, true).await
 }
 
 fn challenge_expired() -> ApiError {

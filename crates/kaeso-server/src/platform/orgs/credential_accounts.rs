@@ -445,7 +445,7 @@ pub async fn start(
     let org = ctx.org()?.org.id;
     let user = ctx.user_id()?;
     let provider = validate_provider(&req.provider)?;
-    if super::credentials::provider_in_org(&state, org, provider.id)
+    if super::credentials::provider_in_org(&state, &state.pg, org, provider.id)
         .await?
         .custom()
         .is_some()

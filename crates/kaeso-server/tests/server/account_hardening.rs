@@ -40,8 +40,7 @@ async fn magic_link(app: &App, email: &str) -> String {
     app.post("/auth/magic-link", json!({ "email": email }), None)
         .await
         .expect_status(StatusCode::OK);
-    app.wait_for_mail(email, before + 1).await;
-    app.last_token(email)
+    app.wait_for_token(email, before).await
 }
 
 fn from(ip: &str, path: &str, body: Value) -> axum::http::Request<axum::body::Body> {

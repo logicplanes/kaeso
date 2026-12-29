@@ -61,6 +61,8 @@ pub(crate) async fn env_through(stores: &Stores, extra: &[(&str, &str)]) -> Env 
         .iter()
         .map(|(k, v)| (k.as_str(), v.as_str()))
         .collect();
+    // What a real pool does in an outage: opens new connections beside the ones in use.
+    settings.push(common::RACING);
     settings.extend_from_slice(extra);
     let env = common::v1::env_on(s, None, None, None, Some(&settings), false).await;
     env.app
@@ -75,7 +77,8 @@ pub(crate) async fn env_through(stores: &Stores, extra: &[(&str, &str)]) -> Env 
 }
 
 pub(crate) async fn env(extra: &[(&str, &str)]) -> Env {
-    let env = common::v1::env(None, Some(extra)).await;
+    let extra = [&[common::RACING][..], extra].concat();
+    let env = common::v1::env(None, Some(&extra)).await;
     env.app
         .state
         .clickhouse

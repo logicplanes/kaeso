@@ -50,7 +50,7 @@ pub(crate) async fn connect(app: &App, owner: &Owner, idp: &MockIdp) {
             .unwrap()
     );
     sqlx::query("UPDATE organizations SET sso_default_preset = 'member'")
-        .execute(&app.state.pg)
+        .execute(&mut *conn)
         .await
         .unwrap();
 }

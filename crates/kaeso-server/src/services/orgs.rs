@@ -182,6 +182,7 @@ pub async fn purge(
     let due = |o: &orgs::Org| {
         o.state == "scheduled_for_deletion" && o.deletion_due_at.is_some_and(|d| d <= now)
     };
+    prepare_logs(state).await?;
     let mut tx = state.pg.begin().await.map_err(StoreError::from)?;
     // The row stays locked until the org is gone, so a restore that started before the due date
     // either commits first and stops this, or waits and finds nothing left to restore.
@@ -201,7 +202,7 @@ pub async fn purge(
         })
         .collect();
     let projects = kaeso_store::pg::projects::ids_of_org(&mut *tx, org).await?;
-    crate::services::keys::forget_org(state, org).await;
+    let keys = kaeso_store::pg::keys::hashes_of_org(&mut *tx, org).await?;
     orgs::delete_final(&mut tx, org).await?;
     crate::platform::audit::system_change(
         &mut tx,
@@ -214,6 +215,7 @@ pub async fn purge(
     )
     .await?;
     tx.commit().await.map_err(StoreError::from)?;
+    crate::services::keys::forget_hashes(state, &keys).await;
     if !counters.is_empty() {
         let mut conn = state.valkey.conn();
         if let Err(e) = redis::cmd("DEL")
@@ -231,13 +233,20 @@ pub async fn purge(
     Ok(true)
 }
 
-async fn delete_logs(state: &crate::state::AppState, org: uuid::Uuid) -> Result<(), StoreError> {
-    let Some(clickhouse) = state.clickhouse.as_ref() else {
-        return Ok(());
-    };
-    if !state.clickhouse_migrated() {
+// Takes a connection of its own, so it comes before the deletion's transaction.
+async fn prepare_logs(state: &crate::state::AppState) -> Result<(), StoreError> {
+    if let Some(clickhouse) = state.clickhouse.as_ref()
+        && !state.clickhouse_migrated()
+    {
         clickhouse.migrate(&state.pg).await?;
         state.set_clickhouse_migrated();
     }
-    kaeso_store::clickhouse::logs::delete_org(clickhouse, org).await
+    Ok(())
+}
+
+async fn delete_logs(state: &crate::state::AppState, org: uuid::Uuid) -> Result<(), StoreError> {
+    match state.clickhouse.as_ref() {
+        Some(clickhouse) => kaeso_store::clickhouse::logs::delete_org(clickhouse, org).await,
+        None => Ok(()),
+    }
 }

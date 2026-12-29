@@ -802,7 +802,7 @@ async fn a_rotation_takes_the_list_the_old_key_has_when_it_is_replaced() {
     .await;
 
     // An admin's change that commits while the rotation runs must reach the new key.
-    let mut change = env.app.state.pg.begin().await.unwrap();
+    let mut change = env.services.pg.begin().await.unwrap();
     sqlx::query("UPDATE api_keys SET allowed_networks = '{198.51.100.0/24}' WHERE id = $1")
         .bind(common::uuid(&old))
         .execute(&mut *change)
@@ -812,7 +812,7 @@ async fn a_rotation_takes_the_list_the_old_key_has_when_it_is_replaced() {
     let rotation = env
         .app
         .post(&path, json!({ "grace_hours": 0 }), Some(&env.owner.cookie));
-    let pg = &env.app.state.pg;
+    let pg = &env.services.pg;
     let commit = async move {
         common::eventually("the rotation waits for the change", || async {
             let waiting: i64 = sqlx::query_scalar(
@@ -860,7 +860,7 @@ async fn a_key_rotating_another_key_is_refused_a_list_widened_meanwhile() {
     .await;
 
     // An admin widens the target while the key's rotation of it is between its check and the copy.
-    let mut widen = env.app.state.pg.begin().await.unwrap();
+    let mut widen = env.services.pg.begin().await.unwrap();
     sqlx::query("UPDATE api_keys SET allowed_networks = '{198.51.100.0/24}' WHERE id = $1")
         .bind(common::uuid(&target))
         .execute(&mut *widen)
@@ -875,7 +875,7 @@ async fn a_key_rotating_another_key_is_refused_a_list_widened_meanwhile() {
         Some(json!({ "grace_hours": 0 })),
         "203.0.113.7",
     );
-    let pg = &env.app.state.pg;
+    let pg = &env.services.pg;
     let commit = async move {
         common::eventually("the rotation waits for the change", || async {
             let waiting: i64 = sqlx::query_scalar(

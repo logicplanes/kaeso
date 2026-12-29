@@ -5,6 +5,7 @@ use kaeso_core::id::{MembershipId, OrgId, UserId};
 use kaeso_core::rights::OrgGrant;
 use kaeso_store::pg::key_lifecycle;
 use kaeso_store::pg::members::{self, OrgMember};
+use kaeso_store::pg::users;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
@@ -312,6 +313,7 @@ pub(crate) async fn remove_member(
     // Read the member under the owner lock, so a role change that committed while this waited
     // counts for the owner checks.
     members::lock_owners(&mut tx, org.uuid()).await?;
+    users::hold(&mut tx, user.uuid()).await?;
     let target = members::lock_org(&mut *tx, org.uuid(), user.uuid())
         .await?
         .ok_or_else(|| {
@@ -345,7 +347,11 @@ pub(crate) async fn remove_member(
     let archived =
         key_lifecycle::archive_user_keys_in_org(&mut *tx, org.uuid(), target.user_id, ctx.now)
             .await?;
-    let remaining = members::org_count_of_user(&mut *tx, target.user_id).await?;
+    let ended = if members::org_count_of_user(&mut *tx, target.user_id).await? == 0 {
+        sessions::revoke_all_in(&mut tx, UserId::from_uuid(target.user_id), None, ctx.now).await?
+    } else {
+        sessions::Ended::default()
+    };
     ctx.audit(Some(org), Action::MemberRemove)
         .target("user", UserId::from_uuid(target.user_id))
         .before(serde_json::json!({ "role": RoleRef::of_org(&target.grant()) }))
@@ -357,8 +363,6 @@ pub(crate) async fn remove_member(
     for project in limited {
         crate::services::limits::forget(state, project).await;
     }
-    if remaining == 0 {
-        sessions::revoke_all(state, UserId::from_uuid(target.user_id), None).await?;
-    }
+    ended.forget(state).await;
     Ok(())
 }

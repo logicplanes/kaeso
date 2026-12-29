@@ -145,6 +145,7 @@ pub async fn unlink(
     let me = ctx.user_id()?;
     let org: OrgId = org.parse().map_err(|_| ApiError::not_found("link"))?;
     let mut tx = state.pg.begin().await?;
+    users::hold(&mut tx, me.uuid()).await?;
     if !sso_identities::unlink(&mut *tx, org.uuid(), me.uuid()).await? {
         return Err(ApiError::not_found("link"));
     }

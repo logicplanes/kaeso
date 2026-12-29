@@ -126,7 +126,11 @@ async fn a_write_a_service_mesh_refuses_says_so_and_its_rows_wait() {
     });
     tokio::spawn(async move { axum::serve(listener, mesh).await });
     let url = format!("http://kaeso:kaeso@127.0.0.1:{port}");
-    let env = crate::common::v1::env(None, Some(&[("KAESO_CLICKHOUSE_URL", &url)])).await;
+    let env = crate::common::v1::env(
+        None,
+        Some(&[crate::common::RACING, ("KAESO_CLICKHOUSE_URL", &url)]),
+    )
+    .await;
     ask(&env, "Hello").await;
     env.app.state.in_flight.settled().await;
     let failed = kaeso_server::services::logs::flush_once(&env.app.state)

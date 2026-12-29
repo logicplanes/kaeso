@@ -428,21 +428,15 @@ pub async fn deactivate(
     }
     let uid = UserId::from_uuid(target.id);
     let mut tx = state.pg.begin().await?;
-    let keys = lifecycle::deactivate(
-        &state,
-        &mut tx,
-        uid,
-        ctx.now,
-        ctx.accept_language.as_deref(),
-    )
-    .await?;
+    let after =
+        lifecycle::deactivate(&mut tx, uid, ctx.now, ctx.accept_language.as_deref()).await?;
     ctx.audit(None, Action::UserDeactivate)
         .target("user", uid)
-        .after(serde_json::json!({ "disabled_keys": keys.len() }))
+        .after(serde_json::json!({ "disabled_keys": after.keys.len() }))
         .write(&mut tx)
         .await?;
     tx.commit().await?;
-    crate::services::keys::forget(&state, &keys).await;
+    after.run(&state).await;
     Ok(Json(view(&state, &user(&state, &id).await?).await?))
 }
 
@@ -502,13 +496,13 @@ pub async fn delete(
     }
     let uid = UserId::from_uuid(target.id);
     let mut tx = state.pg.begin().await?;
-    let deleted = lifecycle::delete(&mut tx, uid, ctx.now).await?;
+    let after = lifecycle::delete(&mut tx, uid, ctx.now).await?;
     ctx.audit(None, Action::UserDelete)
         .target("user", uid)
         .write(&mut tx)
         .await?;
     tx.commit().await?;
-    deleted.forget(&state).await;
+    after.run(&state).await;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -570,11 +564,11 @@ pub async fn reset_2fa(
     let target = user(&state, &id).await?;
     let uid = UserId::from_uuid(target.id);
     let mut tx = state.pg.begin().await?;
-    lifecycle::reset_2fa_requested(
-        &state,
+    let (_, after) = lifecycle::reset_2fa(
         &mut tx,
         uid,
         Actor::InstallAdministrator,
+        ctx.now,
         ctx.accept_language.as_deref(),
     )
     .await?;
@@ -583,6 +577,7 @@ pub async fn reset_2fa(
         .write(&mut tx)
         .await?;
     tx.commit().await?;
+    after.run(&state).await;
     Ok(StatusCode::NO_CONTENT)
 }
 

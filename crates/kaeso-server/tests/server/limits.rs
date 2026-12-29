@@ -869,7 +869,7 @@ async fn a_rebuild_waits_for_a_request_between_its_batch_and_its_charge() {
 
 #[tokio::test]
 async fn parallel_requests_never_overrun_a_budget() {
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(None, Some(&[common::RACING])).await;
     let (secret, id) = key_of(&env, "k", json!({})).await;
     limit(&env, json!({ "level": "key", "key": id, "kind": "request_rate", "period": "minute", "amount": 1000 })).await;
     let lim = limit(&env, json!({ "level": "key", "key": id, "kind": "token_budget", "period": "day", "amount": 200 })).await;
@@ -999,7 +999,7 @@ pub(crate) async fn add_model(env: &Env, provider: &str, model: &str) {
 
 #[tokio::test]
 async fn parallel_transcriptions_never_overrun_a_spend_budget() {
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(None, Some(&[common::RACING])).await;
     add_model(&env, "openai", "whisper-1").await;
     let (secret, id) = key_of(&env, "k", json!({})).await;
     let lim = limit(&env, json!({ "level": "key", "key": id, "kind": "spend_budget", "period": "day", "amount": "0.01" })).await;
@@ -1059,7 +1059,7 @@ async fn parallel_transcriptions_never_overrun_a_spend_budget() {
 #[tokio::test]
 async fn parallel_chat_requests_billed_by_their_audio_never_overrun_a_spend_budget() {
     use super::provider_alibaba::{data_url_part, heard, wav_part};
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(None, Some(&[common::RACING])).await;
     let r = env
         .app
         .post(
@@ -1187,7 +1187,7 @@ async fn parallel_chat_requests_billed_by_their_audio_never_overrun_a_spend_budg
 
 #[tokio::test]
 async fn parallel_voice_changes_never_overrun_a_spend_budget() {
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(None, Some(&[common::RACING])).await;
     let r = env
         .app
         .post(
@@ -1284,7 +1284,7 @@ async fn voice_changes_of_audio_whose_length_is_unknown_count_against_a_spend_bu
 
 #[tokio::test]
 async fn parallel_transcriptions_of_links_run_alone_under_a_spend_budget_without_history() {
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(None, Some(&[common::RACING])).await;
     let r = env
         .app
         .post(
@@ -1699,7 +1699,7 @@ async fn a_spend_budget_refuses_a_model_without_a_price_and_takes_kpmrs_free_one
 
 #[tokio::test]
 async fn a_free_model_runs_requests_side_by_side_under_a_hard_spend_budget() {
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(None, Some(&[common::RACING])).await;
     make_free(&env, "claude-haiku-4-5").await;
     let (secret, id) = key_of(&env, "k", json!({})).await;
     let lim = limit(&env, json!({ "level": "key", "key": id, "kind": "spend_budget", "period": "month", "amount": 1 })).await;
@@ -2276,7 +2276,7 @@ async fn a_budget_charge_without_an_answer_is_dropped_at_once_and_rebuilt() {
 async fn on_flaky_postgres() -> (common::flaky_postgres::FlakyPostgres, Env) {
     let services = kaeso_testkit::services::TestServices::start().await;
     let pg = common::flaky_postgres::FlakyPostgres::start(services.pg_url.expose_secret()).await;
-    let extra = [("KAESO_POSTGRES_URL", pg.url.as_str())];
+    let extra = [("KAESO_POSTGRES_URL", pg.url.as_str()), common::RACING];
     let env = common::v1::env_on(services, None, None, None, Some(&extra), false).await;
     (pg, env)
 }
@@ -2567,7 +2567,7 @@ async fn a_charge_kept_with_a_write_the_answer_did_not_name_counts_once() {
 // loss must be in it, whichever request's question it is built from.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_wave_after_each_loss_builds_a_counter_with_what_the_other_gateway_used_since() {
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(None, Some(&[common::RACING])).await;
     let second = beside(&env, &[]).await;
     let (secret, id) = key_of(&env, "k", json!({})).await;
     let lim = limit(&env, total_of(&id, 1_000_000)).await;
@@ -2709,7 +2709,11 @@ async fn budgets_marked_while_valkey_hangs_wait_no_longer_than_one_of_them() {
     let valkey =
         kaeso_testkit::faults::FaultProxy::start(&kaeso_testkit::services::valkey_url()).await;
     let url = valkey.url(&kaeso_testkit::services::valkey_url());
-    let env = common::v1::env(None, Some(&[("KAESO_VALKEY_URL", url.as_str())])).await;
+    let env = common::v1::env(
+        None,
+        Some(&[("KAESO_VALKEY_URL", url.as_str()), common::RACING]),
+    )
+    .await;
     let limits = budgets_of_many_keys(&env, 12).await;
     let state = &env.app.state;
     let at = kaeso_core::clock::Clock::now(&env.app.clock);
@@ -2733,7 +2737,7 @@ async fn budgets_marked_while_valkey_hangs_wait_no_longer_than_one_of_them() {
 #[tokio::test]
 async fn budgets_missing_at_the_same_moment_share_their_questions() {
     use kaeso_server::services::limits::{hear_others, others};
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(None, Some(&[common::RACING])).await;
     let second = beside(&env, &[]).await;
     let limits = budgets_of_many_keys(&env, 12).await;
     let state = &env.app.state;
@@ -2836,7 +2840,7 @@ async fn a_gateway_of_an_older_release_is_not_waited_for_and_its_usage_raised_la
 
 #[tokio::test]
 async fn a_request_that_ends_elsewhere_while_a_counter_is_built_counts_in_it() {
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(None, Some(&[common::RACING])).await;
     let second = beside(&env, &[]).await;
     let (secret, id) = key_of(&env, "k", json!({})).await;
     let lim = limit(&env, total_of(&id, 1000)).await;
@@ -2885,7 +2889,11 @@ async fn a_gateway_that_does_not_answer_is_waited_for_once_and_its_usage_raised_
     let env = common::v1::env(None, None).await;
     let pg =
         common::flaky_postgres::FlakyPostgres::start(env.services.pg_url.expose_secret()).await;
-    let second = beside(&env, &[("KAESO_POSTGRES_URL", pg.url.as_str())]).await;
+    let second = beside(
+        &env,
+        &[("KAESO_POSTGRES_URL", pg.url.as_str()), common::RACING],
+    )
+    .await;
     let (secret, id) = key_of(&env, "k", json!({})).await;
     let lim = limit(&env, total_of(&id, 1000)).await;
     assert_eq!(ask_at(&second, &secret).await, StatusCode::OK);
@@ -3006,7 +3014,7 @@ fn busy(r: &Answer, what: &str) {
 
 #[tokio::test]
 async fn requests_in_progress_hold_what_they_may_cost_at_most() {
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(None, Some(&[common::RACING])).await;
     for (kind, period, what) in [
         ("token_budget", "day", "daily token budget of"),
         ("token_rate", "minute", "token rate of"),
@@ -3807,7 +3815,7 @@ async fn a_web_search_to_claude_holds_ten_model_calls_and_every_search_its_cap_a
 
 #[tokio::test]
 async fn parallel_web_searches_never_take_a_hard_budget_past_its_amount() {
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(None, Some(&[common::RACING])).await;
     let (secret, id) = key_of(&env, "k", json!({})).await;
     let mut gate = env.mock.gate();
     let mut held = claude_search("claude-haiku-4-5", Some(5));

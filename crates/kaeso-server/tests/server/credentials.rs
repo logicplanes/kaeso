@@ -1213,19 +1213,19 @@ async fn deleting_an_account_ends_its_session_even_when_the_provider_is_down() {
     s.cleanup().await;
 }
 
-async fn waiting_for_a_lock(app: &App) -> bool {
+async fn waiting_for_a_lock(s: &TestServices) -> bool {
     let (waiting,): (i64,) = sqlx::query_as(
         "SELECT count(*) FROM pg_locks l JOIN pg_database d ON d.oid = l.database \
          WHERE l.locktype = 'advisory' AND NOT l.granted AND d.datname = current_database()",
     )
-    .fetch_one(&app.state.pg)
+    .fetch_one(&s.pg)
     .await
     .unwrap();
     waiting > 0
 }
 
-async fn renewing(app: &App, id: &str) -> sqlx::Transaction<'static, sqlx::Postgres> {
-    let mut renewal = app.state.pg.begin().await.unwrap();
+async fn renewing(s: &TestServices, id: &str) -> sqlx::Transaction<'static, sqlx::Postgres> {
+    let mut renewal = s.pg.begin().await.unwrap();
     kaeso_store::pg::credentials::lock_refresh(&mut renewal, common::uuid(id))
         .await
         .unwrap();
@@ -1233,6 +1233,7 @@ async fn renewing(app: &App, id: &str) -> sqlx::Transaction<'static, sqlx::Postg
 }
 
 async fn rotate_once_waited_for(
+    s: &TestServices,
     app: &App,
     owner: &Owner,
     id: &str,
@@ -1240,10 +1241,7 @@ async fn rotate_once_waited_for(
     refresh_token: &str,
 ) {
     let credential = common::uuid(id);
-    common::eventually("the change waits for the renewal", || {
-        waiting_for_a_lock(app)
-    })
-    .await;
+    common::eventually("the change waits for the renewal", || waiting_for_a_lock(s)).await;
     let mut tokens = common::account_tokens(app, owner, id).await;
     tokens.refresh_token = refresh_token.to_owned();
     tokens.access_token = format!("{refresh_token}-access");
@@ -1273,17 +1271,24 @@ async fn rotate_once_waited_for(
 async fn signing_in_again_and_deleting_wait_for_a_renewal_in_progress() {
     let s = TestServices::start().await;
     let oauth = MockOAuth::start().await;
-    let app = App::start_signing_in(&s, &oauth).await;
+    let app = App::start_full(
+        &s,
+        &[common::RACING],
+        None,
+        None,
+        Some(common::accounts_at(oauth.base_url())),
+    )
+    .await;
     let owner = app.setup().await;
     let created = common::sign_in_chatgpt(&app, &owner, &oauth, "Plan", "ada@example.com").await;
     let id = created["id"].as_str().unwrap().to_owned();
 
     let (attempt, url) = begin_again(&app, &owner, &id).await;
     let back = oauth.approve(&url, "sub-ada@example.com", "ada@example.com");
-    let renewal = renewing(&app, &id).await;
+    let renewal = renewing(&s, &id).await;
     let (again, ()) = tokio::join!(
         finish_again(&app, &owner, &id, &attempt, &back),
-        rotate_once_waited_for(&app, &owner, &id, renewal, "rt_from_a_renewal")
+        rotate_once_waited_for(&s, &app, &owner, &id, renewal, "rt_from_a_renewal")
     );
     assert_eq!(again.status, StatusCode::OK, "{:?}", again.body);
     let kept = common::account_tokens(&app, &owner, &id).await;
@@ -1294,10 +1299,10 @@ async fn signing_in_again_and_deleting_wait_for_a_renewal_in_progress() {
     assert!(oauth.issued().contains(&kept.refresh_token));
 
     let path = format!("/orgs/{}/credentials/{id}", owner.org_id);
-    let renewal = renewing(&app, &id).await;
+    let renewal = renewing(&s, &id).await;
     let (deleted, ()) = tokio::join!(
         app.call(Method::DELETE, &path, None, Some(&owner.cookie)),
-        rotate_once_waited_for(&app, &owner, &id, renewal, "rt_rotated_meanwhile")
+        rotate_once_waited_for(&s, &app, &owner, &id, renewal, "rt_rotated_meanwhile")
     );
     assert_eq!(deleted.status, StatusCode::NO_CONTENT, "{:?}", deleted.body);
     assert_eq!(
@@ -1364,11 +1369,18 @@ fn resolving(
 async fn an_account_renews_once_however_many_instances_need_it() {
     let s = TestServices::start().await;
     let oauth = MockOAuth::start().await;
-    let app = App::start_signing_in(&s, &oauth).await;
+    let app = App::start_full(
+        &s,
+        &[common::RACING],
+        None,
+        None,
+        Some(common::accounts_at(oauth.base_url())),
+    )
+    .await;
     let owner = app.setup().await;
     let created = common::sign_in_chatgpt(&app, &owner, &oauth, "Plan", "ada@example.com").await;
     let id = created["id"].as_str().unwrap().to_owned();
-    let other = app.second_instance(&s).await;
+    let other = app.second_instance_with(&s, &[common::RACING]).await;
     let project = common::first_project(&app, &owner).await;
     let (org, project_id) = ids(&owner, &project);
     let first = secret_of(&app, &owner, &project).await.unwrap();
@@ -1387,7 +1399,7 @@ async fn an_account_renews_once_however_many_instances_need_it() {
         .map(|i| resolving(if i % 2 == 0 { &other } else { &app }, org, project_id))
         .collect();
     common::eventually("another instance waits for the renewal", || {
-        waiting_for_a_lock(&app)
+        waiting_for_a_lock(&s)
     })
     .await;
     held.release();
@@ -2132,11 +2144,18 @@ fn resolving_xai(
 async fn a_grok_account_renews_in_its_last_two_minutes_once_across_instances() {
     let s = TestServices::start().await;
     let grok = MockGrok::start().await;
-    let app = App::start_with_grok(&s, &grok).await;
+    let app = App::start_full(
+        &s,
+        &[common::RACING],
+        None,
+        None,
+        Some(common::accounts_at(grok.base_url())),
+    )
+    .await;
     let owner = app.setup().await;
     let created = common::sign_in_grok(&app, &owner, &grok, "Grok", "ada@example.com").await;
     let id = created["id"].as_str().unwrap().to_owned();
-    let other = app.second_instance(&s).await;
+    let other = app.second_instance_with(&s, &[common::RACING]).await;
     let project = common::first_project(&app, &owner).await;
     let (org, project_id) = ids(&owner, &project);
     let first = secret_for(&app, &owner, &project, "xai").await.unwrap();
@@ -2157,7 +2176,7 @@ async fn a_grok_account_renews_in_its_last_two_minutes_once_across_instances() {
         .map(|i| resolving_xai(if i % 2 == 0 { &other } else { &app }, org, project_id))
         .collect();
     common::eventually("another instance waits for the renewal", || {
-        waiting_for_a_lock(&app)
+        waiting_for_a_lock(&s)
     })
     .await;
     held.release();

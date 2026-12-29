@@ -288,7 +288,7 @@ fn named_models(models: &[String]) -> ApiResult<Vec<NamedModel>> {
 }
 
 async fn scope_of(
-    state: &AppState,
+    db: &mut sqlx::PgConnection,
     org: Uuid,
     models: &[String],
     providers: &[String],
@@ -305,20 +305,20 @@ async fn scope_of(
     }
     let named = named_models(models)?;
     let of_models: Vec<String> = named.iter().map(|n| n.provider.clone()).collect();
-    known_providers(state, org, &of_models)
+    known_providers(&mut *db, org, &of_models)
         .await
         .map_err(|e| match e {
             ApiError::InvalidRequest { message, .. } => ApiError::invalid("models", message),
             other => other,
         })?;
-    let providers = known_providers(state, org, providers).await?;
+    let providers = known_providers(db, org, providers).await?;
     Ok(Scope::new(Vec::new(), providers).with_named(named))
 }
 
 // The projects a limit counts: new ones must be active; ones it already counts may have been
 // archived since, so an edit that keeps them still saves.
 async fn projects_of(
-    state: &AppState,
+    db: impl sqlx::PgExecutor<'_>,
     org: Uuid,
     ids: &[ProjectId],
     kept: &[Uuid],
@@ -336,8 +336,7 @@ async fn projects_of(
     }
     let fetch = i64::try_from(added.len()).unwrap_or(i64::MAX);
     let found =
-        kaeso_store::pg::projects::list(&state.pg, org, None, Some(&added), false, None, fetch)
-            .await?;
+        kaeso_store::pg::projects::list(db, org, None, Some(&added), false, None, fetch).await?;
     if let Some(missing) = added.iter().find(|id| !found.iter().any(|p| p.id == **id)) {
         return Err(ApiError::invalid(
             "projects",
@@ -352,6 +351,7 @@ async fn projects_of(
 
 async fn limit_from(
     state: &AppState,
+    db: &mut sqlx::PgConnection,
     org: &kaeso_store::pg::orgs::Org,
     req: &OrgLimitCreate,
 ) -> ApiResult<Limit> {
@@ -368,7 +368,7 @@ async fn limit_from(
         .amount
         .ok_or_else(|| ApiError::invalid("amount", "An amount is required."))?;
     let scope = scope_of(
-        state,
+        &mut *db,
         org.id,
         req.models.as_deref().unwrap_or_default(),
         req.providers.as_deref().unwrap_or_default(),
@@ -376,7 +376,7 @@ async fn limit_from(
     .await?;
     let subject = match &req.group {
         Some(group) => {
-            kaeso_store::pg::groups::get(&state.pg, org.id, group.uuid())
+            kaeso_store::pg::groups::get(&mut *db, org.id, group.uuid())
                 .await?
                 .ok_or_else(|| {
                     ApiError::invalid("group", format!("No group `{group}` in this organization."))
@@ -409,13 +409,7 @@ async fn limit_from(
             .alert_thresholds
             .clone()
             .unwrap_or_else(|| kind.default_thresholds_in(period)),
-        projects: projects_of(
-            state,
-            org.id,
-            req.projects.as_deref().unwrap_or_default(),
-            &[],
-        )
-        .await?,
+        projects: projects_of(db, org.id, req.projects.as_deref().unwrap_or_default(), &[]).await?,
         session: None,
         each: req.each_member.unwrap_or(false),
         bound: None,
@@ -545,7 +539,7 @@ pub async fn create(
     Body(req): Body<OrgLimitCreate>,
 ) -> ApiResult<(StatusCode, Tagged, Json<OrgLimitView>)> {
     let org = ctx.org()?.org.clone();
-    let l = limit_from(&state, &org, &req).await?;
+    let l = limit_from(&state, &mut *state.pg.acquire().await?, &org, &req).await?;
     let mut tx = state.pg.begin().await?;
     store::lock_org(&mut *tx, org.id).await?;
     let all = org_limits(&mut tx, org.id).await?;
@@ -685,10 +679,10 @@ pub async fn update(
             .providers
             .clone()
             .unwrap_or_else(|| before.scope.providers.clone());
-        l.scope = scope_of(&state, org, &models, &providers).await?;
+        l.scope = scope_of(&mut tx, org, &models, &providers).await?;
     }
     if let Some(projects) = &req.projects {
-        l.projects = projects_of(&state, org, projects, &before.projects).await?;
+        l.projects = projects_of(&mut *tx, org, projects, &before.projects).await?;
     }
     limits::validate(&l, &rates::book(&state))
         .map_err(|e| ApiError::invalid(e.field, e.message))?;
@@ -786,7 +780,7 @@ pub async fn preview(
     Body(req): Body<OrgLimitCreate>,
 ) -> ApiResult<Json<LimitPreview>> {
     let org = &ctx.org()?.org;
-    let mut l = limit_from(&state, org, &req).await?;
+    let mut l = limit_from(&state, &mut *state.pg.acquire().await?, org, &req).await?;
     l.zone = org
         .limits_time_zone
         .clone()

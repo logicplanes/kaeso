@@ -7,7 +7,6 @@ use uuid::Uuid;
 
 use crate::platform::access::{Caller, Ctx};
 use crate::platform::error::{ApiError, ApiResult};
-use crate::state::AppState;
 
 pub(crate) fn widens(field: &str) -> ApiError {
     ApiError::PermissionDenied(format!(
@@ -49,9 +48,9 @@ impl Lists {
     }
 }
 
-async fn member_of(state: &AppState, key: &KeyAuth) -> ApiResult<Option<Subject>> {
+async fn member_of(conn: &mut sqlx::PgConnection, key: &KeyAuth) -> ApiResult<Option<Subject>> {
     Ok(match (key.user_id, key.service_account_id) {
-        (Some(user), _) => members::get_project(&state.pg, key.project_id, user)
+        (Some(user), _) => members::get_project(conn, key.project_id, user)
             .await?
             .map(|m| Subject::Membership(m.id)),
         (None, Some(account)) => Some(Subject::ServiceAccount(account)),
@@ -59,17 +58,20 @@ async fn member_of(state: &AppState, key: &KeyAuth) -> ApiResult<Option<Subject>
     })
 }
 
-async fn reach(state: &AppState, key: &KeyAuth, lists: Lists) -> ApiResult<Option<BTreeSet<Uuid>>> {
+async fn reach(
+    conn: &mut sqlx::PgConnection,
+    key: &KeyAuth,
+    lists: Lists,
+) -> ApiResult<Option<BTreeSet<Uuid>>> {
     if matches!(lists, Lists::Tools) && !key.tools {
         return Ok(Some(BTreeSet::new()));
     }
-    let member = member_of(state, key).await?;
-    let mut conn = state.pg.acquire().await?;
+    let member = member_of(&mut *conn, key).await?;
     let own = lists
-        .of(&mut conn, key.project_id, Subject::Key(key.id))
+        .of(&mut *conn, key.project_id, Subject::Key(key.id))
         .await?;
     let above = match member {
-        Some(s) => lists.of(&mut conn, key.project_id, s).await?,
+        Some(s) => lists.of(&mut *conn, key.project_id, s).await?,
         None => None,
     };
     // A member only groups bring into the project reaches the models their groups list.
@@ -97,7 +99,7 @@ fn within(list: Option<&BTreeSet<Uuid>>, bound: Option<&BTreeSet<Uuid>>) -> bool
 // A key acts with its member's rights, so without this a key holding `limits.manage` or
 // `tools.manage` could lift its own model or tool list, or leave another list looser than itself.
 pub(crate) async fn check_list(
-    state: &AppState,
+    conn: &mut sqlx::PgConnection,
     ctx: &Ctx,
     lists: Lists,
     before: Option<&BTreeSet<Uuid>>,
@@ -106,7 +108,7 @@ pub(crate) async fn check_list(
     let Some(key) = calling_key(ctx) else {
         return Ok(());
     };
-    if within(after, before) || within(after, reach(state, key, lists).await?.as_ref()) {
+    if within(after, before) || within(after, reach(conn, key, lists).await?.as_ref()) {
         return Ok(());
     }
     Err(widens(lists.field()))

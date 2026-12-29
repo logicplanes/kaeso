@@ -719,21 +719,6 @@ async fn an_org_past_its_date_can_no_longer_be_restored() {
     s.cleanup().await;
 }
 
-async fn until_a_lock_is_awaited(pool: &sqlx::PgPool) {
-    loop {
-        let waiting: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
-        )
-        .fetch_one(pool)
-        .await
-        .unwrap();
-        if waiting > 0 {
-            return;
-        }
-        tokio::task::yield_now().await;
-    }
-}
-
 async fn logged(app: &App, org: uuid::Uuid) -> u64 {
     kaeso_store::clickhouse::logs::storage(app.state.clickhouse.as_ref().unwrap(), org)
         .await
@@ -769,7 +754,7 @@ async fn a_restore_under_way_when_the_date_passes_keeps_the_logs() {
         .unwrap();
     assert_eq!(logged(&app, org).await, 1);
 
-    let mut restore = app.state.pg.begin().await.unwrap();
+    let mut restore = s.pg.begin().await.unwrap();
     let mut row = kaeso_store::pg::orgs::get_for_update(&mut *restore, org)
         .await
         .unwrap()
@@ -788,7 +773,7 @@ async fn a_restore_under_way_when_the_date_passes_keeps_the_logs() {
     tokio::pin!(run);
     tokio::select! {
         r = &mut run => panic!("the deletion didn't wait for the restore: {:?}", r.map(|_| ())),
-        () = until_a_lock_is_awaited(&app.state.pg) => {}
+        () = common::until_a_lock_is_awaited(&s.pg) => {}
     }
     restore.commit().await.unwrap();
     assert_eq!(

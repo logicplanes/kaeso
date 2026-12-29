@@ -189,7 +189,10 @@ pub async fn env_with_google_token(capture: Option<Arc<Capture>>) -> Env {
         capture,
         None,
         sink,
-        Some(&[("KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS", "127.0.0.0/8")]),
+        Some(&[
+            ("KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS", "127.0.0.0/8"),
+            super::RACING,
+        ]),
         true,
     )
     .await

@@ -184,7 +184,7 @@ async fn warm_requests_do_not_touch_postgres() {
             StatusCode::OK
         );
     }
-    let mut blocker = env.app.state.pg.begin().await.unwrap();
+    let mut blocker = env.services.pg.begin().await.unwrap();
     sqlx::query("LOCK TABLE api_keys, projects, organizations, users, project_memberships, catalogue_models, aliases, model_access, provider_credentials, limits, usage_daily IN ACCESS EXCLUSIVE MODE")
         .execute(&mut *blocker)
         .await
@@ -237,8 +237,8 @@ async fn a_projects_guardrails_are_loaded_again_before_they_run_out() {
 
 #[tokio::test]
 async fn a_busy_key_records_its_use_once_a_minute() {
-    let env = common::v1::env(None, None).await;
-    let pg = env.app.state.pg.clone();
+    let env = common::v1::env(None, Some(&[common::RACING])).await;
+    let pg = env.services.pg.clone();
     let send = || {
         call(
             &env,
@@ -326,7 +326,7 @@ async fn a_repeated_unknown_key_is_refused_without_postgres() {
         )
     };
     assert_eq!(send().await.status, StatusCode::UNAUTHORIZED);
-    let mut blocker = env.app.state.pg.begin().await.unwrap();
+    let mut blocker = env.services.pg.begin().await.unwrap();
     sqlx::query("LOCK TABLE api_keys IN ACCESS EXCLUSIVE MODE")
         .execute(&mut *blocker)
         .await

@@ -170,32 +170,13 @@ pub async fn revoke(state: &AppState, user: UserId, id: SessionId) -> Result<boo
     Ok(hash.is_some())
 }
 
-pub async fn replace(state: &AppState, user: UserId, id: SessionId) -> Result<bool, StoreError> {
-    let hash = sessions::replace(&state.pg, user.uuid(), id.uuid(), state.clock.now()).await?;
-    if let Some(h) = &hash {
-        forget(state, std::slice::from_ref(h)).await;
-    }
-    Ok(hash.is_some())
-}
-
 pub async fn was_replaced(state: &AppState, token: &str) -> Result<bool, StoreError> {
     sessions::is_replaced(&state.pg, &secret::hash(token)).await
 }
 
-pub async fn revoke_all(
-    state: &AppState,
-    user: UserId,
-    keep: Option<SessionId>,
-) -> Result<usize, StoreError> {
-    let mut tx = state.pg.begin().await?;
-    let ended = revoke_all_in(&mut tx, user, keep, state.clock.now()).await?;
-    tx.commit().await?;
-    ended.forget(state).await;
-    Ok(ended.sessions.len())
-}
-
 /// What ending a user's sessions ended, to drop from the caches once the transaction committed.
 #[derive(Debug, Default)]
+#[must_use = "the caches keep these sessions until `forget` runs after the commit"]
 pub struct Ended {
     pub sessions: Vec<Vec<u8>>,
     pub agents: i64,
@@ -263,12 +244,16 @@ pub async fn revoke_other_sign_ins_in(
     })
 }
 
+// Only within the caller's transaction, so nothing that should end the sessions is ever stored
+// while they go on. A sign-in holds the user's row from checking what proves it until its session
+// is stored, so it either ends here with the others or sees the change this belongs to.
 pub async fn revoke_all_in(
     tx: &mut sqlx::PgConnection,
     user: UserId,
     keep: Option<SessionId>,
     now: OffsetDateTime,
 ) -> Result<Ended, StoreError> {
+    kaeso_store::pg::users::hold(&mut *tx, user.uuid()).await?;
     let sessions = sessions::revoke_all(&mut *tx, user.uuid(), keep.map(|k| k.uuid()), now).await?;
     for kind in [TokenKind::EmailChange, TokenKind::EmailChangeCancel] {
         tokens::retire_all(&mut *tx, kind, Some(user.uuid()), now).await?;

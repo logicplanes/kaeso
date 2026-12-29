@@ -798,16 +798,16 @@ async fn copies(
 
 /// Whether the person can see the project, so a source's requests may count for them.
 pub async fn sees_project(
-    state: &AppState,
+    db: &mut sqlx::PgConnection,
     org: Uuid,
     project: Uuid,
     user: Uuid,
 ) -> Result<bool, StoreError> {
-    let Some(member) = kaeso_store::pg::members::get_org(&state.pg, org, user).await? else {
+    let Some(member) = kaeso_store::pg::members::get_org(&mut *db, org, user).await? else {
         return Ok(false);
     };
     let org_grant = crate::platform::grants::org_from_store(&member.grant()).ok();
-    let own = kaeso_store::pg::members::get_project(&state.pg, project, user)
+    let own = kaeso_store::pg::members::get_project(db, project, user)
         .await?
         .and_then(|m| crate::platform::grants::project_from_store(&m.grant()).ok());
     Ok(effective_project_rights(org_grant.as_ref(), own.as_ref())
@@ -834,7 +834,14 @@ async fn members(
         let Some(user) = kaeso_store::pg::users::get_by_email(&state.pg, &email).await? else {
             continue;
         };
-        if sees_project(state, source.org_id, source.project_id, user.id).await? {
+        if sees_project(
+            &mut *state.pg.acquire().await?,
+            source.org_id,
+            source.project_id,
+            user.id,
+        )
+        .await?
+        {
             found.insert(key, user.id);
         }
     }
@@ -845,7 +852,13 @@ async fn members(
 /// active one of the project: who its records count for when no email address names a member.
 async fn owner_counts(state: &AppState, source: &Source) -> Result<bool, StoreError> {
     if let Some(user) = source.user_id {
-        return sees_project(state, source.org_id, source.project_id, user).await;
+        return sees_project(
+            &mut *state.pg.acquire().await?,
+            source.org_id,
+            source.project_id,
+            user,
+        )
+        .await;
     }
     if let Some(account) = source.service_account_id {
         let found =

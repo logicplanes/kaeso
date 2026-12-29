@@ -249,39 +249,6 @@ async fn instance_changes_to_people_need_a_recent_sign_in() {
     s.cleanup().await;
 }
 
-async fn until_a_lock_is_awaited(pool: &sqlx::PgPool) {
-    loop {
-        let waiting: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
-        )
-        .fetch_one(pool)
-        .await
-        .unwrap();
-        if waiting > 0 {
-            return;
-        }
-        tokio::task::yield_now().await;
-    }
-}
-
-async fn once_it_waits(
-    app: &App,
-    held: sqlx::Transaction<'static, sqlx::Postgres>,
-    request: impl std::future::Future<Output = common::Resp>,
-) -> common::Resp {
-    tokio::pin!(request);
-    let early = tokio::select! {
-        r = &mut request => Some(r.body),
-        () = until_a_lock_is_awaited(&app.state.pg) => None,
-    };
-    assert!(
-        early.is_none(),
-        "the key didn't wait for the change under way: {early:?}"
-    );
-    held.commit().await.unwrap();
-    request.await
-}
-
 async fn keys_of(app: &App, owner: &Owner, base: &str, filter: &str) -> Value {
     app.get(
         &format!("{base}/keys?include_archived=true&{filter}"),
@@ -308,13 +275,13 @@ async fn a_key_asked_for_while_its_member_is_removed_is_refused() {
     )
     .await;
     let org = common::uuid(&owner.org_id);
-    let mut removal = app.state.pg.begin().await.unwrap();
+    let mut removal = s.pg.begin().await.unwrap();
     kaeso_store::pg::members::delete_org(&mut removal, org, common::uuid(&dev_id))
         .await
         .unwrap();
 
-    let r = once_it_waits(
-        &app,
+    let r = common::once_it_waits(
+        &s,
         removal,
         app.post(
             &format!("{base}/keys"),
@@ -357,7 +324,7 @@ async fn a_key_asked_for_while_its_member_leaves_the_project_is_refused() {
     )
     .await
     .expect_status(StatusCode::OK);
-    let mut removal = app.state.pg.begin().await.unwrap();
+    let mut removal = s.pg.begin().await.unwrap();
     kaeso_store::pg::members::delete_project(
         &mut *removal,
         common::uuid(&project),
@@ -366,8 +333,8 @@ async fn a_key_asked_for_while_its_member_leaves_the_project_is_refused() {
     .await
     .unwrap();
 
-    let r = once_it_waits(
-        &app,
+    let r = common::once_it_waits(
+        &s,
         removal,
         app.post(
             &format!("{base}/keys"),
@@ -403,7 +370,7 @@ async fn deleting_an_account_archives_a_key_created_meanwhile() {
     )
     .await;
     let key = uuid::Uuid::now_v7();
-    let mut creating = app.state.pg.begin().await.unwrap();
+    let mut creating = s.pg.begin().await.unwrap();
     sqlx::query("SELECT 1 FROM org_memberships WHERE org_id = $1 AND user_id = $2 FOR SHARE")
         .bind(common::uuid(&owner.org_id))
         .bind(common::uuid(&dev_id))
@@ -435,8 +402,8 @@ async fn deleting_an_account_archives_a_key_created_meanwhile() {
     .await
     .unwrap();
 
-    let r = once_it_waits(
-        &app,
+    let r = common::once_it_waits(
+        &s,
         creating,
         app.call(Method::DELETE, "/me", None, Some(&dev)),
     )
@@ -463,7 +430,7 @@ async fn a_key_asked_for_while_its_project_is_archived_is_refused() {
         .expect_status(StatusCode::CREATED);
     let project = created.body["id"].as_str().unwrap().to_owned();
     let base = format!("/orgs/{}/projects/{project}", owner.org_id);
-    let mut archive = app.state.pg.begin().await.unwrap();
+    let mut archive = s.pg.begin().await.unwrap();
     let mut row = kaeso_store::pg::projects::get_for_update(
         &mut *archive,
         common::uuid(&owner.org_id),
@@ -477,8 +444,8 @@ async fn a_key_asked_for_while_its_project_is_archived_is_refused() {
         .await
         .unwrap();
 
-    let r = once_it_waits(
-        &app,
+    let r = common::once_it_waits(
+        &s,
         archive,
         app.post(
             &format!("{base}/keys"),
@@ -512,7 +479,7 @@ async fn a_key_asked_for_while_its_service_account_is_archived_is_refused() {
         .await
         .expect_status(StatusCode::CREATED);
     let account = created.body["id"].as_str().unwrap().to_owned();
-    let mut archive = app.state.pg.begin().await.unwrap();
+    let mut archive = s.pg.begin().await.unwrap();
     let mut row = kaeso_store::pg::service_accounts::get_for_update(
         &mut *archive,
         common::uuid(&project),
@@ -526,8 +493,8 @@ async fn a_key_asked_for_while_its_service_account_is_archived_is_refused() {
         .await
         .unwrap();
 
-    let r = once_it_waits(
-        &app,
+    let r = common::once_it_waits(
+        &s,
         archive,
         app.post(
             &format!("{base}/service-accounts/{account}/keys"),

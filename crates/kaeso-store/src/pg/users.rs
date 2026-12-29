@@ -81,6 +81,24 @@ pub async fn get(db: impl PgExecutor<'_>, id: Uuid) -> Result<Option<User>, Stor
     .await?)
 }
 
+/// The user as they are now, held until the transaction ends: whoever changes what signs them in,
+/// or ends their sessions, waits for it or is seen by it.
+///
+/// A transaction that needs several of these takes them in this order, so no two wait for each
+/// other: the organization's group lock, its owner lock, the account, the membership, the API
+/// keys, then sessions, sign-in tokens and links to single sign-on. Two that both hold the account
+/// are already in line, so deleting it may end the sessions first.
+pub async fn hold(db: &mut sqlx::PgConnection, id: Uuid) -> Result<Option<User>, StoreError> {
+    Ok(sqlx::query_as!(
+        User,
+        "SELECT id, email, name, password_hash, email_verified_at, state, is_instance_admin, \
+         created_at, avatar FROM users WHERE id = $1 FOR NO KEY UPDATE",
+        id
+    )
+    .fetch_optional(db)
+    .await?)
+}
+
 // Two accounts with one email_key() predate the rule, and neither is picked.
 pub async fn get_by_email(
     db: impl PgExecutor<'_>,
