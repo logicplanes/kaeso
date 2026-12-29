@@ -5,13 +5,21 @@ import type { Money } from "~/format/currency";
 import { joinClauses } from "~/format/labels";
 import { t } from "~/i18n";
 import { LINE, names, useRoom } from "~/kaeso/tiles/drawing";
-import { byHour, fitted, handAt, highest, polar, quarterUnder, QUARTERS, timeAt, timeOf, usualLine, type Dial, type Figure } from "./dial";
+import { byHour, fitted, handAt, highest, outlineOf, polar, quarterUnder, QUARTERS, timeAt, timeOf, usualLine, type Dial, type Figure } from "./dial";
 
 const USUAL = "var(--today-usual)";
 const QUIET = "var(--today-line)";
 const FAILED = "var(--k-danger)";
 const INNER = 0.54;
 const GLIDE = 240;
+// Words and pictures keep this from a tile's edge.
+const EDGE = 20;
+// How wide the time is written.
+const TIME = 36;
+// How much nearer to the tile's edge the time may come than the rest.
+const SPARE = 10;
+// The corner the usual day's name stands in, from the edge on.
+const NAME = { width: 160, height: 24 };
 
 export type Write = (value: number) => string;
 export const writeIn = (figure: Figure, money: Money): Write =>
@@ -166,8 +174,14 @@ export interface BigDialProps {
 export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDialProps) {
   const [room, { width, height }] = useRoom<HTMLDivElement>();
   const [quarter, setQuarter] = useState<number | null>(null);
-  const narrow = width < 420;
-  const { size, left, top } = fitted(x, INNER, Math.max(1, width - (narrow ? 48 : 96)), Math.max(1, height - 56), now);
+  const narrow = width < 500;
+  const [w, h] = [Math.max(1, width - 2 * EDGE), Math.max(1, height - 2 * EDGE)];
+  const taken = (px: number, py: number) => x.drawn && (narrow ? px < NAME.width && py < NAME.height : px > w - NAME.width && py > h - NAME.height);
+  const { size, left, top } = fitted(outlineOf(x, INNER), w, h, {
+    lean: height / 10,
+    level: x.drawn ? outlineOf({ ...x, was: x.usual }, INNER) : undefined,
+    taken,
+  });
   const center = size / 2;
   const inner = Math.round(center * INNER);
   const last = Math.floor(now);
@@ -188,9 +202,22 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
     else return;
     e.preventDefault();
   };
-  const end = handAt(x, now, INNER);
-  const [hand, foot] = [polar(center, end * center, now), polar(center, end * center - 20, now)];
-  const time = timeAt(end, now);
+  const beyond = handAt(x, now, INNER);
+  const time = timeAt(beyond, now);
+  // The dial's size and place are the day's, not the hour's: where the time has no room beside the hand, it isn't written.
+  const [near, line] = [left + center + time.x * center, top + center + time.y * center];
+  const far = near + (now > QUARTERS / 2 ? -TIME : TIME);
+  const atHand = Math.min(near, far) > -SPARE && Math.max(near, far) < w + SPARE && line > 0 && line < h && !taken(Math.min(near, far), line - 8);
+  // Then the hand ends before the tile does, and before the usual day's name.
+  let end = beyond * center;
+  const over = ([px, py]: readonly [number, number]) =>
+    Math.min(left + px, top + py) < -SPARE / 2 ||
+    left + px > w + SPARE / 2 ||
+    top + py > h + SPARE / 2 ||
+    taken(left + px, top + py - 8) ||
+    taken(left + px, top + py + 8);
+  while (!atHand && end > inner && over(polar(center, end, now))) end--;
+  const [hand, foot] = [polar(center, end, now), polar(center, end - 20, now)];
   const coming = quarter !== null && quarter > last;
   const usual = quarter === null ? 0 : x.usual[quarter]!;
   const shown = quarter === null ? x.total : coming ? usual : x.was[quarter]!;
@@ -209,7 +236,7 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
   return (
     <div ref={room} className="absolute inset-0">
       {width > 0 && (
-        <div className="absolute" style={{ width: size, height: size, left: left + (narrow ? 24 : 48), top: top + 28 }}>
+        <div className="absolute" style={{ width: size, height: size, left: left + EDGE, top: top + EDGE }}>
           <svg
             width={size}
             height={size}
@@ -248,17 +275,19 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
             />
             <circle cx={center} cy={center} r={inner - 3.5} fill="none" stroke={USUAL} />
             <line x1={foot[0]} y1={foot[1]} x2={hand[0]} y2={hand[1]} stroke="var(--k-text)" strokeWidth={1.5} strokeLinecap="round" />
-            <text
-              x={center + time.x * center}
-              y={center + time.y * center + 4.5}
-              textAnchor={now > QUARTERS / 2 ? "end" : "start"}
-              fontSize={13}
-              fontWeight={500}
-              fill="var(--k-text)"
-              className="tabular"
-            >
-              {timeOf(now)}
-            </text>
+            {atHand && (
+              <text
+                x={center + time.x * center}
+                y={center + time.y * center + 4.5}
+                textAnchor={now > QUARTERS / 2 ? "end" : "start"}
+                fontSize={13}
+                fontWeight={500}
+                fill="var(--k-text)"
+                className="tabular"
+              >
+                {timeOf(now)}
+              </text>
+            )}
             {[0, 6, 12, 18].map((h) => {
               const [px, py] = polar(center, inner - 16, h, 24);
               return (
@@ -287,7 +316,7 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
         <span
           className={names(
             "pointer-events-none absolute flex items-center gap-8 text-small text-fg-secondary",
-            width < 500 ? "top-16 left-20" : "right-20 bottom-16",
+            narrow ? "top-16 left-20" : "right-20 bottom-16",
           )}
         >
           <svg width={16} height={8} aria-hidden>
@@ -300,32 +329,48 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
   );
 }
 
-/** Another figure of the same day, an hour a stroke; pressed, it takes the large dial's place. */
-export function SmallDial({ x, figure, write, now, area, onPress }: { x: Dial; figure: Figure; write: Write; now: number; area: string; onPress: () => void }) {
-  const [room, { width, height }] = useRoom<HTMLSpanElement>();
-  const hours = byHour(x);
-  const { size, left, top } = fitted(hours, 0.44, Math.max(1, width), Math.max(1, height));
-  return (
+export interface SmallDialsProps {
+  dials: readonly { figure: Figure; x: Dial; write: Write; area: string }[];
+  now: number;
+  /** Whether each stands over its words, as on a phone, and not at the end of their line. */
+  over: boolean;
+  onPress: (figure: Figure) => void;
+}
+
+/** The day's other two figures, an hour a stroke; pressed, one takes the large dial's place. Both rings are one size and stand in one place. */
+export function SmallDials({ dials, now, over, onPress }: SmallDialsProps) {
+  const rooms = [useRoom<HTMLSpanElement>(), useRoom<HTMLSpanElement>()] as const;
+  const width = Math.min(rooms[0][1].width, rooms[1][1].width);
+  const height = Math.min(rooms[0][1].height, rooms[1][1].height);
+  const hours = dials.map((d) => byHour(d.x));
+  const { size, left, top } = fitted(
+    hours.flatMap((x) => outlineOf(x, INNER)),
+    Math.max(1, width),
+    Math.max(1, height),
+    { end: !over },
+  );
+  return dials.map(({ figure, x, write, area }, i) => (
     <button
+      key={area + figure}
       type="button"
-      className="tiles-blue today-small relative flex min-h-0 min-w-0 cursor-pointer items-stretch justify-between gap-12 overflow-hidden rounded-panel bg-fill-1 p-16 text-start transition-control hover:bg-fill-2 focus-ring-inset"
+      className="tiles-blue today-small relative flex min-h-0 min-w-0 cursor-pointer items-stretch justify-between gap-12 overflow-hidden rounded-panel bg-fill-1 p-20 text-start transition-control hover:bg-fill-2 focus-ring-inset"
       style={{ gridArea: area }}
-      onClick={onPress}
+      onClick={() => onPress(figure)}
     >
-      <span className="flex shrink-0 flex-col justify-end pb-2 pl-4 whitespace-nowrap">
+      <span className="-mb-2 flex shrink-0 flex-col justify-end whitespace-nowrap">
         <span className="text-metric text-fg tabular">{write(x.total)}</span>
         <span className="mt-4 text-body text-fg">{figureToday(figure)}</span>
         {x.usually !== undefined && (
           <span className="text-body text-fg-secondary tabular">{t("kaeso.today.usuallySo", "usually {amount}", { amount: write(x.usually) })}</span>
         )}
       </span>
-      <span ref={room} className="today-small-dial relative min-w-0 shrink" aria-hidden>
+      <span ref={rooms[i]![0]} className="today-small-dial relative min-w-0 shrink" aria-hidden>
         {width > 0 && (
-          <svg width={size} height={size} className="absolute block overflow-visible" style={{ left, top }}>
-            <Strokes x={hours} size={size} inner={size * 0.22} now={now / 4} thick={2.5} />
+          <svg width={size} height={size} className="absolute block overflow-visible" style={{ right: width - left - size, top }}>
+            <Strokes x={hours[i]!} size={size} inner={(size / 2) * INNER} now={now / 4} thick={2.5} />
           </svg>
         )}
       </span>
     </button>
-  );
+  ));
 }

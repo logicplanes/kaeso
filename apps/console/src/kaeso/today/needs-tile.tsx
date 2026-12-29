@@ -62,7 +62,7 @@ export function NeedsTile({ overview: { needs, today }, names, hasKeys, budgetLa
                 <span className="block text-body font-medium text-pretty text-fg">{x.title}</span>
                 <span className="block text-body text-pretty text-fg-secondary tabular">{x.detail}</span>
               </span>
-              <Icon icon={icons.chevronRight} size="sm" className="shrink-0 text-fg-secondary" />
+              <Icon icon={icons.chevronRight} size="sm" className="-me-5 shrink-0 text-fg-secondary" />
             </RouterLink>
           </li>
         ))}

@@ -14,6 +14,8 @@ import { wholeMoney } from "./whole-money";
 const monthName = dayFormat({ month: "long" });
 const dayOfMonth = dayFormat({ day: "numeric", month: "long" });
 const HEAD = 36;
+// The stair stands over the tile's round corners, which would cut its first steps.
+const FOOT = 12;
 
 export interface MonthTileProps {
   month: OverviewMonth;
@@ -43,7 +45,7 @@ export function MonthTile({ month, currency, money, showCost, dayOver, href, set
   // Without a forecast the days to come stay empty, but keep their room.
   const count = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0)).getUTCDate() - m.first + 1;
   const x = (i: number) => Math.round((i / count) * width);
-  const y = (v: number) => height - Math.round((v / m.top) * (height - HEAD));
+  const y = (v: number) => height - FOOT - Math.round((v / m.top) * (height - HEAD - FOOT));
   const stairs = (from: number, to: number) =>
     m.sums
       .slice(from, to)
@@ -102,7 +104,12 @@ export function MonthTile({ month, currency, money, showCost, dayOver, href, set
             </>
           )}
           {m.budget !== undefined && (
-            <path d={`M0 ${ceiling}H${width}`} stroke={m.gone || m.lastsUntil ? "var(--k-warning)" : "var(--today-line)"} strokeDasharray="1 3" />
+            <path
+              d={`M20 ${ceiling}H${width - 20}`}
+              stroke={m.gone || m.lastsUntil ? "var(--k-warning)" : "var(--today-line)"}
+              strokeDasharray="1 3"
+              pathLength={Math.round((width - 41) / 4) * 4 + 1}
+            />
           )}
         </svg>
       )}

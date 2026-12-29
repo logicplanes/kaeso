@@ -8,12 +8,17 @@
     --today-usual: #303030;
     --today-line: #8a8a8a;
   }
+  /* The board has less above it in a card of its own, and gives that room itself: a low window shows as much of it as before. */
+  @variant card {
+    padding-top: 24px;
+    --today-least: 684px;
+  }
 }
 @utility today-board {
   display: grid;
   flex: 1;
   gap: 8px;
-  min-height: 700px;
+  min-height: var(--today-least, 700px);
   grid-template: "dial need need" minmax(280px, 1.12fr) "dial one two" minmax(128px, 0.5fr) "low low low" minmax(236px, 1fr) / 2fr 1fr 1fr;
   @container today (width < 860px) {
     flex: none;
@@ -51,11 +56,10 @@
 @utility today-small {
   @container today (width < 580px) {
     flex-direction: column-reverse;
-    padding: 14px 12px;
   }
 }
 @utility today-small-dial {
-  width: clamp(84px, 42%, 200px);
+  width: clamp(84px, 48%, 200px);
   @container today (width < 580px) {
     width: 100%;
     height: 96px;

@@ -106,6 +106,22 @@ describe("the large dial", () => {
     expect(rerender).toBeDefined();
   });
 
+  it("writes the time beside its hand where that has room, and otherwise not, which moves nothing", async () => {
+    const even = {
+      ...TODAY,
+      quarters: Array.from({ length: 96 }, () => usedIn(4)),
+      usual: { ...TODAY.usual!, quarters: Array.from({ length: 96 }, () => usedIn(4)) },
+    };
+    size = { width: 452, height: 446 };
+    const { rerender } = await renderUi(<Dial today={even} now={72.3} />);
+    const place = () => (slider().parentElement as HTMLElement).getAttribute("style");
+    expect(screen.queryByText("18:05")).not.toBeInTheDocument();
+    const before = place();
+    rerender(<Dial today={even} now={60.3} />);
+    expect(screen.getByText("15:05")).toBeInTheDocument();
+    expect(place()).toBe(before);
+  });
+
   it("stands beside the name of its line where the tile is narrow", async () => {
     size = { width: 340, height: 420 };
     await renderUi(<Dial figure="tokens" />);
@@ -258,6 +274,15 @@ describe("the month", () => {
     const month = { ...MONTH, budget: { limit_id: "lim_1", currency: "USD", amount: "60.50", used: "60", hard: true, resets_at: null } };
     await renderUi(<Month month={month} />);
     expect(screen.getByText("Lasts until today")).toBeInTheDocument();
+  });
+
+  it("keeps its first step over the round corner, and its budget's line as far from the edges as its words", async () => {
+    size = { width: 300, height: 276 };
+    const month = { ...MONTH, budget: { limit_id: "lim_1", currency: "USD", amount: "4000", used: "60", hard: true, resets_at: null } };
+    await renderUi(<Month month={month} />);
+    const stair = document.querySelector('path[stroke="var(--tile-line)"]')!.getAttribute("d")!;
+    expect(Number(/^M0 ([\d.]+)H/.exec(stair)?.[1])).toBeLessThanOrEqual(276 - 12 + 0.5);
+    expect(document.querySelector("path[stroke-dasharray]")!.getAttribute("d")).toMatch(/^M20 [\d.]+H280$/);
   });
 
   it("draws a budget that lasts as a quiet line", async () => {
