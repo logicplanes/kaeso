@@ -42,10 +42,10 @@ use super::hooks::{
     Admission, CLIENT_DISCONNECTED, CLIENT_STALLED, Caller, Chose, ChoseBranch, FellBack, Outcome,
     Reservation, SESSION_STOPPED, SHUT_DOWN, Sink, Source,
 };
-use super::in_box;
 use super::input_count::InputCounter;
 use super::listing::project_models;
 use super::stream;
+use super::{in_box, made_in_box};
 use crate::http::decompress::{self, Encoding, Failed, Refused};
 use crate::services::availability::{self, Probe};
 use crate::services::continuity;
@@ -191,8 +191,10 @@ impl Recording {
     }
 
     pub(super) fn outcome(&mut self) -> &mut Outcome {
-        self.outcome
-            .get_or_insert_with(|| Box::new(blank_outcome(RequestId::new())))
+        self.outcome.get_or_insert_with(|| {
+            let request_id = RequestId::new();
+            made_in_box(|| blank_outcome(request_id))
+        })
     }
 
     pub(super) fn state(&self) -> &AppState {
@@ -358,7 +360,7 @@ impl Recording {
             }
             (held, o.request_id.to_string())
         });
-        self.state.in_flight.finish(async move {
+        self.state.in_flight.finish(in_box(|| async move {
             if let Some(logging) = logging {
                 match logging.await.and_then(|logged| logged) {
                     Ok((read, left)) => {
@@ -392,7 +394,7 @@ impl Recording {
                     .measurements
                     .add(at.key(&state.valkey), sample, state.clock.now());
             }
-        });
+        }));
         (noted, charged)
     }
 
@@ -739,7 +741,8 @@ async fn serve_attached(
 ) -> Response {
     let _in_flight = state.in_flight.token();
     let now = state.clock.now();
-    let mut outcome = blank_outcome(inc.request_id);
+    let request_id = inc.request_id;
+    let mut outcome = made_in_box(|| blank_outcome(request_id));
     outcome.ingress = inc.ingress;
     outcome.kind = inc.kind;
     outcome.gemini = inc.gemini.as_ref().map(|c| c.action);
@@ -770,7 +773,7 @@ async fn serve_attached(
         in_session: None,
         state: state.clone(),
         sink: state.sink.clone(),
-        outcome: Some(Box::new(outcome)),
+        outcome: Some(outcome),
         started,
         sent_at: None,
         waited: Duration::ZERO,
@@ -792,7 +795,7 @@ async fn serve_attached(
         attempts: 0,
     };
     let done = tokio::select! {
-        done = run(&state, inc, &mut rec) => Some(done),
+        done = in_box(|| run(&state, inc, &mut rec)) => Some(done),
         () = cut.cancelled() => None,
     };
     let Some(done) = done else {
@@ -2114,7 +2117,7 @@ async fn preload(
     user: Option<Uuid>,
     in_session: bool,
 ) -> Preloaded {
-    Box::pin(async {
+    in_box(|| async move {
         let (kept, models, limits, responses, protection) = tokio::join!(
             crate::services::logs::keeps(state, project),
             crate::services::catalogue::project_models(state, project),

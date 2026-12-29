@@ -578,10 +578,12 @@ impl GatewayRequest {
 pub fn note_soon(state: &AppState, r: GatewayRequest) -> Noting {
     let (noted, rx) = tokio::sync::oneshot::channel();
     let st = state.clone();
-    state.in_flight.finish(async move {
-        note(&st, r).await;
-        let _ = noted.send(());
-    });
+    state
+        .in_flight
+        .finish(crate::model_api::in_box(|| async move {
+            note(&st, r).await;
+            let _ = noted.send(());
+        }));
     Noting(rx)
 }
 

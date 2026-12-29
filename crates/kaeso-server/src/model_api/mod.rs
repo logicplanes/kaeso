@@ -48,12 +48,17 @@ use crate::state::AppState;
 // `scripts/benchmark/count-copies.sh` counts the copies in the finished program.
 #[inline(never)]
 pub(crate) fn in_box<F: std::future::Future>(start: impl FnOnce() -> F) -> std::pin::Pin<Box<F>> {
-    Box::into_pin(Box::write(Box::new_uninit(), returned(start)))
+    Box::into_pin(made_in_box(start))
 }
 
 #[inline(never)]
-fn returned<F>(start: impl FnOnce() -> F) -> F {
-    start()
+pub(crate) fn made_in_box<T>(make: impl FnOnce() -> T) -> Box<T> {
+    Box::write(Box::new_uninit(), returned(make))
+}
+
+#[inline(never)]
+fn returned<T>(make: impl FnOnce() -> T) -> T {
+    make()
 }
 
 async fn serve(
