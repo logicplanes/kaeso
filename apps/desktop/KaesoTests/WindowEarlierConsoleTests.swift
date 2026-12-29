@@ -136,7 +136,7 @@ final class WindowEarlierConsoleTests: XCTestCase {
             settle { page.shellFrame.present && page.shellFrame.rail == rail }
             load(FakeConsole.html(title: "Sign in", console: false), page, until: .publicPage)
         }
-        let card = "\(Int(Card.rail)) \(Int(harness.titlebar.height)) 8"
+        let card = "\(Int(Card.inset)) \(Int(harness.titlebar.height)) 8"
         settle { harness.string(body) == card }
         XCTAssertEqual(harness.string(body), card)
         XCTAssertEqual(sidebarButton.minX, afterTheLights(rail: true))

@@ -663,7 +663,7 @@ final class WindowTitleLineTests: XCTestCase {
         XCTAssertEqual(harness.string(strengthened), "false")
     }
 
-    func testASignInPageAnotherSiteAndAProblemStandOnTheConsolesCard() {
+    func testASignInPageAnotherSiteAndAProblemHaveTheRailsRoomTooAndTheButtonsStayWhereTheyAre() {
         harness = WindowHarness(style: .translucent)
         // The first word about the network counts as a change, on which a page that failed loads again, over what the test loads.
         settle { !NetworkMonitor.shared.state.interfaces.isEmpty }
@@ -671,14 +671,14 @@ final class WindowTitleLineTests: XCTestCase {
         harness.html = { FakeConsole.html(title: $0.name, console: false) }
         let page = harness.show(0, until: .publicPage)
         settle { true }
-        let rail = Card.rail, band = harness.titlebar.height
+        let left = Card.inset, band = harness.titlebar.height
         let assertPlaces = { (what: String) in
             XCTAssertFalse(material.isHidden, what)
             XCTAssertEqual(self.buttons[0].minX, self.harness.titlebar.end + SystemWindow.itemGap + Titlebar.Gaps.rail.sidebar, what)
             XCTAssertEqual(self.buttons.map(\.midY), Array(repeating: self.harness.titlebar.center, count: 3), what)
         }
         assertPlaces("signed out")
-        XCTAssertEqual(edges(of: "body"), "\(Int(rail)) \(Int(band)) 8 8")
+        XCTAssertEqual(edges(of: "body"), "\(Int(left)) \(Int(band)) 8 8")
         XCTAssertEqual(style("border-radius", of: "body"), "\(Int(Card.radius))px")
         XCTAssertEqual(style("background-color", of: "html"), "rgba(0, 0, 0, 0)")
         harness.evaluate("document.body.insertAdjacentHTML('beforeend', '<style>.h-dvh { height: 100dvh } .min-h-dvh { min-height: 100dvh }</style><i class=\"h-dvh\" style=\"display: block\"></i><i class=\"min-h-dvh\" style=\"display: block\"></i>')")
@@ -690,16 +690,17 @@ final class WindowTitleLineTests: XCTestCase {
         let load = { (html: String, url: URL, done: () -> Bool) in
             page.webView.loadHTMLString(html, baseURL: url)
             self.settle { done() && page.problem == nil && !page.webView.isLoading }
+            self.harness.rest()
         }
         load("<p>Sign in with the identity provider</p>", URL(string: "https://idp.example.org/authorize")!) { page.mode == .foreign }
         assertPlaces("another site")
-        XCTAssertEqual(harness.fromTop(page), NSRect(x: rail, y: band, width: size.width - rail - 8, height: size.height - band - 8))
+        XCTAssertEqual(harness.fromTop(page), NSRect(x: left, y: band, width: size.width - left - 8, height: size.height - band - 8))
         XCTAssertEqual(style("position", of: "body"), "static", "another site's page is left as it is")
 
         page.recordFailure(URLError(.cannotFindHost), provisional: true)
         settle { page.problem != nil }
         assertPlaces("a problem")
-        XCTAssertEqual(harness.fromTop(page).minX, rail)
+        XCTAssertEqual(harness.fromTop(page).minX, left)
         XCTAssertEqual(page.superview?.layer?.cornerRadius, Card.radius)
 
         // Once the console has shown its rail, the smallest window looks so too.
@@ -708,12 +709,12 @@ final class WindowTitleLineTests: XCTestCase {
         page.recordFailure(URLError(.cannotFindHost), provisional: true)
         settle { page.problem != nil }
         assertPlaces("a problem in the smallest window")
-        XCTAssertEqual(harness.fromTop(page).minX, rail)
+        XCTAssertEqual(harness.fromTop(page).minX, left)
         load("<p>Sign in with the identity provider</p>", URL(string: "https://idp.example.org/authorize")!) { page.mode == .foreign }
         assertPlaces("another site in the smallest window")
-        XCTAssertEqual(harness.fromTop(page), NSRect(x: rail, y: band, width: 600 - rail - 8, height: 460 - band - 8))
+        XCTAssertEqual(harness.fromTop(page), NSRect(x: left, y: band, width: 600 - left - 8, height: 460 - band - 8))
         load(FakeConsole.html(title: "Sign in", console: false), page.instance.url) { page.mode == .publicPage }
         assertPlaces("signed out in the smallest window")
-        XCTAssertEqual(edges(of: "body"), "\(Int(rail)) \(Int(band)) 8 8")
+        XCTAssertEqual(edges(of: "body"), "\(Int(left)) \(Int(band)) 8 8")
     }
 }

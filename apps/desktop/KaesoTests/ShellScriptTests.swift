@@ -27,7 +27,7 @@ final class ShellScriptTests: XCTestCase {
 
     func testGeometryJSONWritesAPointWhateverTheLocale() throws {
         let whole = ShellGeometry(titlebar: 52, leading: 146, rail: 52, inset: 8, corner: 18, card: .always)
-        XCTAssertEqual(whole.json, #"{"titlebar":52,"leading":146,"rail":52,"inset":8,"corner":18,"card":"always"}"#)
+        XCTAssertEqual(whole.json, #"{"titlebar":52,"leading":146,"rail":52,"inset":8,"corner":18,"card":"always","still":false}"#)
         let parsed = try object(ShellGeometry(titlebar: 42, leading: 157, rail: 78.4, inset: 6.4).json)
         XCTAssertEqual(parsed["rail"] as? Double, 78.4)
         XCTAssertEqual(parsed["inset"] as? Double, 6.4)
@@ -57,7 +57,7 @@ final class ShellScriptTests: XCTestCase {
         try page.run(ShellScript.toggleSidebarEvent(byPointer: false))
         try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: false, version: "1.4.2"), at: instance))
         XCTAssertEqual(page.json("dispatched.map(function (e) { return e.type; })"), #"["kaeso:shell","kaeso:shell","kaeso:shell","kaeso:shell"]"#)
-        XCTAssertEqual(page.json("dispatched[0].detail"), #"{"type":"geometry","titlebar":60,"leading":152,"rail":52,"inset":8,"corner":8,"card":"never"}"#)
+        XCTAssertEqual(page.json("dispatched[0].detail"), #"{"type":"geometry","titlebar":60,"leading":152,"rail":52,"inset":8,"corner":8,"card":"never","still":false}"#)
         XCTAssertEqual(page.json("dispatched[1].detail"), #"{"type":"appearance","sidebar":"solid","transparency":0.46,"styles":["translucent","solid"]}"#)
         XCTAssertEqual(page.json("dispatched[2].detail"), #"{"type":"toggle-sidebar","pointer":false}"#)
         XCTAssertEqual(page.json("dispatched[3].detail"), #"{"type":"updates","automatic":false,"version":"1.4.2"}"#)
@@ -353,7 +353,7 @@ final class ShellScriptTests: XCTestCase {
         let frames = "posted.filter(function (m) { return m.type === 'frame'; })"
         XCTAssertEqual(page.json(frames), "[]")
         try page.run(ShellScript.measureEvent)
-        XCTAssertEqual(page.json(frames), #"[{"type":"frame","present":false,"collapsed":false,"over":false,"rail":false,"covered":false,"width":0,"panel":""}]"#)
+        XCTAssertEqual(page.json(frames), #"[{"type":"frame","present":false,"collapsed":false,"over":false,"rail":false,"covered":false,"width":0,"panel":"","bare":false}]"#)
     }
 
     // WebKit holds animation frames back while the window moves between spaces, as on the way out of full screen.

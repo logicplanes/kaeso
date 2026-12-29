@@ -72,17 +72,32 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private var groundShows = false
     private(set) var placementQueued = false
     private var placeholderShown = false
+    var reducesMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    private var cardPlace: CardPlace?
+    private(set) var glide: CardGlide?
+    private weak var leaving: InstancePage?
+    private weak var entering: InstancePage?
+    private var pageDrew = false
+    private var addressShown = false
+    private var addressFades: Float = 0
     private var subscriptions: Set<AnyCancellable> = []
     private let browserSignIn = BrowserSignIn()
     let frameKeeper: WindowFrameKeeper
 
     private static let keptPages = 4
 
+    // Where the card starts: after the rail, or, where nothing stands in the rail's place, in its room too.
+    private struct CardPlace: Equatable {
+        var whole: Bool
+        var start: CGFloat
+    }
+
     private struct ShellState: Equatable {
         var geometry: ShellGeometry
         var appearance: ShellAppearance
         var updates: ShellUpdates?
         var active: Bool
+        var bare: Bool
     }
 
     init(
@@ -129,6 +144,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
                 DispatchQueue.main.async { self?.placePages() }
             }
             .store(in: &subscriptions)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)
+            .sink { [weak self] _ in
+                DispatchQueue.main.async { self?.placePages() }
+            }
+            .store(in: &subscriptions)
     }
 
     @available(*, unavailable)
@@ -162,6 +182,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         root.addSubview(veil)
         root.addSubview(placeholder)
         placeholder.isHidden = true
+        address.isHidden = true
+        address.alphaValue = 0
 
         for view in [stage, dragBand, address] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -303,15 +325,17 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     // What stands on the window's left: the console's sidebar, or how it was when the instance last showed it, while the page
-    // loads. Without a console, such as on a sign-in page or without a connection, the window keeps the rail's room, so its card
-    // and the buttons on it stand where the console's will. Where the console has no rail, a window without a console shows its
-    // page alone, and so does a narrow one, also while nobody knows yet whether it has.
+    // loads. Without a console, such as on a sign-in page or without a connection, nothing stands there, and the card has the
+    // rail's room too; the buttons on the title bar stay where the console's are. Where the console has no rail, a window without
+    // a console shows its page alone, and so does a narrow one, also while nobody knows yet whether it has.
     private var beside: (width: CGFloat, rail: Bool)? {
         // The app's own pages have no rail and nothing that leads to one, so their card stands in the window's middle.
         if local != nil { return (Card.inset, true) }
         guard chromeInput.console else {
             let card = self.card(of: currentPage?.instance.id)
-            return card == .always || card == .wide && isWide ? (railWidth, true) : nil
+            guard card == .always || card == .wide && isWide else { return nil }
+            // A console that loads again has no sidebar for a moment, and its page can't say yet that it won't have one.
+            return (currentPage?.mode == .publicPage && currentPage?.shellFrame.bare == false ? railWidth : Card.inset, true)
         }
         let shown = currentPage.flatMap { $0.mode == .console ? $0.shellFrame.rail : nil }
         let rail = shown ?? (currentSnapshot?.rail == .present)
@@ -339,14 +363,23 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         return layout.card(in: root.bounds, beside: beside.width)
     }
 
+    // The whole card, the console's panel and page together.
+    private var cardFrame: NSRect? { cardStart.map { layout.card(in: root.bounds, beside: $0.start) } }
+
+    private var cardStart: CardPlace? {
+        guard let beside, beside.rail else { return nil }
+        return beside.width < railWidth ? CardPlace(whole: true, start: beside.width) : CardPlace(whole: false, start: railWidth)
+    }
+
     private func placeAll() {
         readTitlebar()
         let input = chromeInput
         let next = ChromeLayout.make(zoom: input.zoom, titlebar: band)
         if next != layout { layout = next }
+        let moves = moveCard()
         let controlsEnd = placeControls()
         if addressCenter.constant != band / 2 { addressCenter.constant = band / 2 }
-        let middle = pageFrame.midX - root.bounds.midX
+        let middle = (cardFrame ?? pageFrame).midX - root.bounds.midX
         if addressMiddle.constant != middle { addressMiddle.constant = middle }
         let after = controlsEnd + gaps.page
         if addressLeading.constant != after { addressLeading.constant = after }
@@ -356,7 +389,68 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         placePlaceholder()
         if local != nil, cover.frame != pageFrame { cover.frame = pageFrame }
         placeOverlays()
+        if moves { carryCard() }
         placePages()
+    }
+
+    // The card goes to its next place in one movement, and on from where it is when it turns round on the way. Where only its
+    // measure changes, as with the zoom, or the window itself is on its way, it is simply there.
+    private func moveCard() -> Bool {
+        let next = cardStart
+        // An empty window has no card yet that could go anywhere.
+        guard next != cardPlace, cardPlace != nil || currentPage != nil || local != nil else { return false }
+        let last = cardPlace
+        cardPlace = next
+        let now = CACurrentMediaTime()
+        guard let last, let next, last.whole != next.whole, animates, !changingFullScreen, window?.inLiveResize == false else {
+            glide = nil
+            for layer in carried { CardGlide.stop(layer) }
+            return false
+        }
+        glide = CardGlide(from: glide?.edge(at: now) ?? last.start, to: next.start, announced: now)
+        return true
+    }
+
+    private var carried: [CALayer?] { [address.layer, stage.layer, cover.layer, progress.layer, currentPage?.problemLayer] + placeholder.carried }
+
+    private func carryCard() {
+        guard let glide else { return }
+        // The name goes with the card, so it fades out while the console comes and in while it leaves.
+        address.isHidden = false
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { [weak self] in MainActor.assumeIsolated { self?.hideAddress() } }
+        glide.carry(address.layer, as: .words)
+        glide.fade(address.layer, from: addressFades, to: addressShown ? 1 : 0)
+        CATransaction.commit()
+        glide.carry(progress.layer, as: .card)
+        glide.carry(cover.layer, as: local == nil ? .wordsLeaving : .words)
+        if stage.layer?.masksToBounds == true { glide.carry(stage.layer, as: .window) }
+        glide.carry(currentPage?.problemLayer, as: .words)
+        placeholder.carry(glide)
+    }
+
+    // A page draws its card itself. One that shows only now, or gives way to another, takes part in the movement of the window's.
+    private func followCard() {
+        let draws = currentPage.map { ($0.mode == .console || $0.mode == .publicPage) && $0.problem == nil } ?? false
+        defer {
+            pageDrew = draws
+            leaving = nil
+        }
+        let way = glide.flatMap { $0.isOver(at: CACurrentMediaTime()) ? nil : $0 }
+        if let way { leaving?.follow(way, leaves: true) }
+        guard let page = currentPage else { return }
+        guard page === entering else {
+            if draws, !pageDrew { page.follow(way, leaves: false) }
+            return
+        }
+        // One that comes back from the background may take a moment to wake, and would show the card at its end or where it was
+        // when it left. So it shows once it has its place in the movement; the page before it carries the card until then.
+        guard draws, way != nil || page.isAway else { return enter(page) }
+        page.follow(way, leaves: false) { [weak self] in self?.enter(page) }
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(200))
+            self?.enter(page)
+        }
     }
 
     private func schedulePlacement() {
@@ -409,6 +503,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let page = currentPage
         let card = beside?.rail == true && (page?.mode == .foreign || page?.problem != nil)
         let frame = card ? pageFrame : root.bounds
+        // The words of a problem that is over leave from where they stood.
+        let words = card ? root.bounds : cardFrame ?? root.bounds
+        page?.problemMargins = NSEdgeInsets(top: root.bounds.height - words.maxY, left: words.minX, bottom: words.minY, right: root.bounds.width - words.maxX)
         let edges = [
             (stageEdges.leading, frame.minX), (stageEdges.trailing, root.bounds.width - frame.maxX),
             (stageEdges.top, root.bounds.height - frame.maxY), (stageEdges.bottom, frame.minY),
@@ -424,7 +521,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private func placePlaceholder() {
         let page = currentPage
         // Beside a rail the console's panel and page are one card, so the whole of it stands there while they load.
-        placeholder.pageFrame = local == nil && beside?.rail == true ? layout.card(in: root.bounds, beside: railWidth) : pageFrame
+        placeholder.pageFrame = cardFrame ?? pageFrame
         placeholder.pageColor = panelColor
         placeholder.look = beside == nil ? .plain : beside?.rail == true ? .card : .parted
         guard waitsForPage || page == nil || page?.mode == .foreign || page?.problem != nil else {
@@ -476,8 +573,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         if findBar.frame != find { findBar.frame = find }
     }
 
-    private func geometry(for page: InstancePage) -> ShellGeometry {
-        ChromeLayout.make(zoom: page.webView.pageZoom, titlebar: band).geometry(leading: leading, card: card(of: page.instance.id))
+    private func geometry(of instance: UUID, zoom: CGFloat) -> ShellGeometry {
+        var geometry = ChromeLayout.make(zoom: zoom, titlebar: band).geometry(leading: leading, card: card(of: instance))
+        geometry.still = reducesMotion()
+        return geometry
     }
 
     private func placePages() {
@@ -487,14 +586,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     private func sync(_ page: InstancePage) {
         let id = page.instance.id
-        let next = ShellState(geometry: geometry(for: page), appearance: appearance.shellState, updates: updates?.shellState, active: window.map(isInFront) ?? true)
+        let next = ShellState(geometry: geometry(of: id, zoom: page.webView.pageZoom), appearance: appearance.shellState, updates: updates?.shellState, active: window.map(isInFront) ?? true, bare: !page.recovery.expectsConsole)
         let last = sent[id]
         guard last != next else { return }
         if last?.geometry != next.geometry { page.place(next.geometry) }
         if last?.appearance != next.appearance { page.apply(next.appearance) }
         if last?.updates != next.updates, let choice = next.updates { page.apply(choice) }
         if last?.active != next.active { page.dim(!next.active) }
-        page.refreshShellScript(geometry: next.geometry, appearance: next.appearance, updates: next.updates, active: next.active)
+        page.refreshShellScript(geometry: next.geometry, appearance: next.appearance, updates: next.updates, active: next.active, bare: next.bare)
         sent[id] = next
     }
 
@@ -524,9 +623,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         showControls(local != nil ? 0 : page?.mode == .console && page?.shellFrame.covered == true ? 0.4 : 1)
         backButton.isEnabled = state.canGoBack
         forwardButton.isEnabled = state.canGoForward
-        address.isHidden = mode != .foreign && mode != .publicPage
-        address.host = page?.foreignHost ?? page?.instance.host ?? ""
-        address.secure = page?.webView.url?.scheme == "https"
+        showAddress(of: mode == .foreign || mode == .publicPage && page?.shellFrame.bare == true ? page : nil)
         dragBand.isHidden = mode == .console || mode == .publicPage
         let name = if case .install(let id) = local { store[id]?.name } else { page.map { store[$0.instance.id]?.name ?? $0.instance.name } }
         let title = WindowTitle.text(pageTitle: page?.webView.title, instanceName: name, mode: mode, failed: failed)
@@ -561,7 +658,23 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         }
     }
 
-    private var animates: Bool { window?.isVisible == true && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    private func showAddress(of page: InstancePage?) {
+        if let page {
+            address.host = page.foreignHost ?? page.instance.host
+            address.secure = page.webView.url?.scheme == "https"
+        }
+        addressFades = address.isHidden ? 0 : address.layer?.presentation()?.opacity ?? Float(address.alphaValue)
+        addressShown = page != nil
+        address.alphaValue = addressShown ? 1 : 0
+        hideAddress()
+    }
+
+    private func hideAddress() {
+        let fading = glide?.isOver(at: CACurrentMediaTime()) == false
+        address.isHidden = !addressShown && !fading
+    }
+
+    private var animates: Bool { window?.isVisible == true && !reducesMotion() }
 
     func windowDidResize(_ notification: Notification) { placeAll() }
     func windowDidChangeBackingProperties(_ notification: Notification) { placeAll() }
@@ -656,6 +769,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         uncover(for: page)
         refresh()
         root.layoutSubtreeIfNeeded()
+        followCard()
     }
 
     func show(_ subject: LocalPage.Subject, remembered: Bool = true) {
@@ -670,13 +784,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         if findBar.isShown { findBar.close(nil) }
         let previous = currentPage
         currentPage = nil
+        entering = nil
         loadObservations = []
         loadingChanged()
         if local != subject || cover.subviews.isEmpty { lay(LocalPage(subject: subject, locals: locals, store: store) { [weak self] in self?.onSwitchInstance() }) }
         local = subject
         refresh()
         fade(cover, to: 1)
-        if let previous { fade(previous, to: 0) { [weak self] in if self?.currentPage !== previous { previous.removeFromSuperview() } } }
+        leavePages()
+        leaving = previous
+        followCard()
         window?.makeFirstResponder(cover.subviews.last)
     }
 
@@ -694,7 +811,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private func leaveLocal() {
         guard local != nil else { return }
         local = nil
-        placeholder.glides = animates
         refresh()
         fade(cover, to: 0) { [weak self] in
             guard let self, self.local == nil else { return }
@@ -719,15 +835,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private func makePage(_ instance: Instance, start: URL? = nil) -> InstancePage {
         let zoom = Zoom.level(for: instance.id, in: defaults)
         rails[instance.id] = memory[instance.id]?.knownRail
-        let geometry = ChromeLayout.make(zoom: zoom, titlebar: band).geometry(leading: leading, card: card(of: instance.id))
+        let geometry = geometry(of: instance.id, zoom: zoom)
         let state = appearance.shellState
         let choice = updates?.shellState
         let page = makeInstancePage(instance, geometry, state, choice, defaults, start ?? memory.takeRelaunch(for: instance.id))
         page.titlebarHeight = band
-        page.recovery.expectsConsole = memory[instance.id]?.console ?? false
         page.delegate = self
         pages[instance.id] = page
-        sent[instance.id] = ShellState(geometry: geometry, appearance: state, updates: choice, active: true)
+        sent[instance.id] = ShellState(geometry: geometry, appearance: state, updates: choice, active: true, bare: false)
+        page.recovery.expectsConsole = memory[instance.id]?.console ?? false
+        sync(page)
         return page
     }
 
@@ -750,10 +867,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         guard currentPage !== page else { return }
         let previous = currentPage
         currentPage = page
+        entering = page
+        leaving = previous
         if findBar.isShown { findBar.close(nil) }
         observeLoading(page)
         page.translatesAutoresizingMaskIntoConstraints = false
-        page.alphaValue = 0
+        if page.superview !== stage { page.alphaValue = 0 }
         stage.addSubview(page)
         NSLayoutConstraint.activate([
             page.leadingAnchor.constraint(equalTo: stage.leadingAnchor),
@@ -761,9 +880,20 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             page.topAnchor.constraint(equalTo: stage.topAnchor),
             page.bottomAnchor.constraint(equalTo: stage.bottomAnchor),
         ])
-        fade(page, to: 1)
-        if let previous { fade(previous, to: 0) { [weak self] in if self?.currentPage !== previous { previous.removeFromSuperview() } } }
         window?.makeFirstResponder(page.webView)
+    }
+
+    private func enter(_ page: InstancePage) {
+        guard page === entering else { return }
+        entering = nil
+        fade(page, to: 1)
+        leavePages()
+    }
+
+    private func leavePages() {
+        for case let page as InstancePage in stage.subviews where page !== currentPage {
+            fade(page, to: 0) { [weak self] in if self?.currentPage !== page { page.removeFromSuperview() } }
+        }
     }
 
     private func observeLoading(_ page: InstancePage) {
@@ -780,8 +910,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     private func remember(_ page: InstancePage) {
-        guard page.revealed, page.problem == nil, page.mode == .console || page.mode == .publicPage else { return }
         let frame = page.shellFrame
+        guard page.revealed, page.problem == nil, page.mode == .console || page.mode == .publicPage && frame.bare else { return }
         let known = page === currentPage ? currentSnapshot : memory[page.instance.id]
         // Only a sidebar tells, shown or hidden; without one the instance keeps what is known of its console.
         let rail: PageSnapshot.Rail = if frame.rail {
@@ -831,6 +961,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         guard page === currentPage else { return }
         if local != nil { uncover(for: page) }
         refresh()
+        followCard()
         loadingChanged()
         let failed = page.problem != nil
         if failed, !failedBefore, let locals { Task { await locals.reconsider(page.instance.id) } }

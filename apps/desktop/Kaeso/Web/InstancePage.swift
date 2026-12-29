@@ -57,7 +57,12 @@ final class InstancePage: NSView {
     private(set) var theme: String?
     var revealed = false
     var titlebarHeight: CGFloat = 0 { didSet { placeWebView() } }
+    // Its card went with another page's and may still be where that one's is.
+    var isAway = false
+    var problemLayer: CALayer? { overlay.isHidden ? nil : overlay.layer }
+    var problemMargins = NSEdgeInsetsZero { didSet { placeOverlay() } }
     private var webTop: NSLayoutConstraint!
+    private var overlayEdges: (leading: NSLayoutConstraint, trailing: NSLayoutConstraint, top: NSLayoutConstraint, bottom: NSLayoutConstraint)!
     private var observations: [NSKeyValueObservation] = []
     private var popups: [PopupWindowController] = []
     private let downloads = DownloadCoordinator()
@@ -122,15 +127,18 @@ final class InstancePage: NSView {
         overlay.isHidden = true
         addSubview(overlay)
         webTop = webView.topAnchor.constraint(equalTo: topAnchor)
+        overlayEdges = (
+            overlay.leadingAnchor.constraint(equalTo: leadingAnchor),
+            trailingAnchor.constraint(equalTo: overlay.trailingAnchor),
+            overlay.topAnchor.constraint(equalTo: topAnchor),
+            bottomAnchor.constraint(equalTo: overlay.bottomAnchor)
+        )
         NSLayoutConstraint.activate([
             webView.leadingAnchor.constraint(equalTo: leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: trailingAnchor),
             webTop,
             webView.bottomAnchor.constraint(equalTo: bottomAnchor),
-            overlay.leadingAnchor.constraint(equalTo: leadingAnchor),
-            overlay.trailingAnchor.constraint(equalTo: trailingAnchor),
-            overlay.topAnchor.constraint(equalTo: topAnchor),
-            overlay.bottomAnchor.constraint(equalTo: bottomAnchor),
+            overlayEdges.leading, overlayEdges.trailing, overlayEdges.top, overlayEdges.bottom,
         ])
 
         bridge.receive = { [weak self] message in self?.handle(message) }
@@ -188,6 +196,11 @@ final class InstancePage: NSView {
     private func placeWebView() {
         let inset = isForeign ? titlebarHeight : 0
         if webTop.constant != inset { webTop.constant = inset }
+    }
+
+    private func placeOverlay() {
+        let edges = [(overlayEdges.leading, problemMargins.left), (overlayEdges.trailing, problemMargins.right), (overlayEdges.top, problemMargins.top), (overlayEdges.bottom, problemMargins.bottom)]
+        for (edge, margin) in edges where edge.constant != margin { edge.constant = margin }
     }
 
     @discardableResult
@@ -325,7 +338,7 @@ final class InstancePage: NSView {
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             webView.animator().alphaValue = 1
         }
-        // A page that never announces the console, such as the sign-in page, shows only here; the window's chrome follows it.
+        // A page that never says what it is, such as another site's, shows only here; the window's chrome follows it.
         changed()
     }
 
@@ -341,7 +354,7 @@ final class InstancePage: NSView {
             changed()
         case .frame(let next):
             shellFrame = next
-            if next.present { reveal() }
+            if next.present || next.bare { reveal() }
             changed()
         case .appearance(let sidebar, let transparency):
             delegate?.page(self, choosesSidebar: sidebar, transparency: transparency)

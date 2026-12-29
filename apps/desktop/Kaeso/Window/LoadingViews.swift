@@ -13,8 +13,6 @@ final class PagePlaceholder: NSView {
     var pageFrame: NSRect? { didSet { needsLayout = true } }
     var pageColor: NSColor? { didSet { needsDisplay = true } }
     var look = Look.parted { didSet { needsLayout = true } }
-    // For the one layout in which the card moves to its next place instead of standing there at once.
-    var glides = false
 
     enum Look { case plain, parted, card }
 
@@ -54,10 +52,7 @@ final class PagePlaceholder: NSView {
     override func layout() {
         super.layout()
         CATransaction.begin()
-        CATransaction.setDisableActions(!glides)
-        CATransaction.setAnimationDuration(0.22)
-        CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
-        glides = false
+        CATransaction.setDisableActions(true)
         page.frame = pageFrame ?? .zero
         page.isHidden = pageFrame == nil || pageColor == nil
         edge.frame = NSRect(x: page.frame.minX - 0.5, y: page.frame.minY, width: 0.5, height: page.frame.height)
@@ -70,6 +65,13 @@ final class PagePlaceholder: NSView {
         spinner.frame = NSRect(x: (area.midX - size.width / 2).rounded(), y: (area.midY - size.height / 2).rounded(), width: size.width, height: size.height)
         let text = caption.fittingSize
         caption.frame = NSRect(x: (area.midX - text.width / 2).rounded(), y: spinner.frame.minY - 14 - text.height, width: text.width, height: text.height)
+    }
+
+    var carried: [CALayer?] { [page, spinner.layer, caption.layer] }
+
+    func carry(_ glide: CardGlide) {
+        glide.carry(page, as: .card)
+        for words in [spinner, caption] { glide.carry(words.layer, as: .words) }
     }
 
     // The progress bar covers an ordinary load; the spinner shows only when it takes long, and the address later still.
