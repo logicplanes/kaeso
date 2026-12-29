@@ -2,7 +2,6 @@ import { AppFrame } from "@logicplanes/kaeso-ui";
 import { useProjectRights } from "~/auth/rights";
 import { shiftDay, utcDay } from "~/format/period";
 import { t } from "~/i18n";
-import { TodayNow } from "~/kaeso/overview/today-now";
 import { Late } from "~/shell/late";
 import { Missing } from "~/shell/missing";
 import { ProjectHeader } from "~/shell/project-header";
@@ -20,12 +19,9 @@ export function OverviewPage({ org, project }: { org: string; project: string })
         project={project}
         page={t("project.overview.title", "Overview")}
         actions={
-          <>
-            <TodayNow org={org} project={project} />
-            <Late>
-              <ShareCard org={org} project={project} from={shiftDay(today, 1 - SHARED_DAYS)} to={today} />
-            </Late>
-          </>
+          <Late>
+            <ShareCard org={org} project={project} from={shiftDay(today, 1 - SHARED_DAYS)} to={today} />
+          </Late>
         }
       />
       <AppFrame.Body>
