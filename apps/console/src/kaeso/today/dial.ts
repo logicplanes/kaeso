@@ -107,26 +107,49 @@ export function handAt(x: Dial, now: number, inner: number): number {
   }
 }
 
-/** As large as the drawing's own outline allows, with that outline in the middle: a day is no circle. */
-export function fitted(x: Dial, inner: number, width: number, height: number, hand?: number): { size: number; left: number; top: number } {
-  const n = x.was.length;
+/** The least a stroke is long: that of a quarter hour without any is a dot. */
+const DOT = 0.04;
+
+/** How far a drawing reaches from its middle, of a dial whose edge is 1: every stroke's end, and with it that of the usual day's line. */
+export function outlineOf(x: Dial, inner: number): (readonly [number, number])[] {
   const max = highest(x);
-  let [l, r, t, b] = [0, 0, 0, 0];
-  const reach = (px: number, py: number) => {
-    l = Math.min(l, px);
-    r = Math.max(r, px);
-    t = Math.min(t, py);
-    b = Math.max(b, py);
+  return x.was.map((v, i) => polar(0, inner + Math.max((Math.max(v, x.usual[i]!) / max) * (1 - inner), DOT), i + 0.5, x.was.length));
+}
+
+export interface Fit {
+  /** Its longest stroke ends where the room does, instead of the ring standing in the middle. */
+  end?: boolean;
+  /** How far the ring may stand over or under the middle, so that the drawing has the same room above and below. */
+  lean?: number;
+  /** The outline that has it, if not all of the drawing: the usual day's stays where it is while today grows. */
+  level?: readonly (readonly [number, number])[] | undefined;
+  /** What stays free. */
+  taken?: (x: number, y: number) => boolean;
+}
+
+/** Where a dial of this outline stands in its room, as large as that allows: a day is no circle, and has most of its use on one side. */
+export function fitted(
+  outline: readonly (readonly [number, number])[],
+  width: number,
+  height: number,
+  { end = false, lean = Infinity, level = outline, taken }: Fit = {},
+): { size: number; left: number; top: number } {
+  const [xs, ys] = [outline.map((p) => p[0]), outline.map((p) => p[1])];
+  const [r, t, b] = [Math.max(0, ...xs), Math.min(0, ...ys), Math.max(0, ...ys)];
+  const downs = level.map((p) => p[1]);
+  const more = (Math.min(0, ...downs) + Math.max(0, ...downs)) / 2;
+  const place = (radius: number) => [end ? width - r * radius : width / 2, height / 2 - Math.max(-lean, Math.min(lean, more * radius))] as const;
+  const fits = (radius: number) => {
+    const [x, y] = place(radius);
+    return outline.every(([px, py]) => {
+      const [at, down] = [x + px * radius, y + py * radius];
+      return at > -0.5 && at < width + 0.5 && down > -0.5 && down < height + 0.5 && !taken?.(at, down);
+    });
   };
-  x.was.forEach((v, i) => reach(...polar(0, inner + (Math.max(v, x.usual[i]!) / max) * (1 - inner), i + 0.5, n)));
-  // The hand's end and the time written beside it.
-  if (hand !== undefined) {
-    const time = timeAt(handAt(x, hand, inner), hand, n);
-    reach(time.from, time.top);
-    reach(time.to, time.bottom);
-  }
-  const radius = Math.max(1, Math.floor(Math.min(width / (r - l), height / (b - t))));
-  return { size: radius * 2, left: Math.round((width - (l + r) * radius) / 2 - radius), top: Math.round((height - (t + b) * radius) / 2 - radius) };
+  let radius = Math.max(1, Math.floor(height / (b - t)));
+  while (radius > 1 && !fits(radius)) radius--;
+  const [x, y] = place(radius);
+  return { size: radius * 2, left: Math.round(x - radius), top: Math.round(y - radius) };
 }
 
 /** Which quarter hour a pointer is on, from the dial's middle; nothing in its hole or outside. */

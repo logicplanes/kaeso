@@ -16,8 +16,9 @@ import { useOrgMoney } from "~/kaeso/org-money";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { useProviders } from "~/kaeso/providers";
 import { orgPath, projectPath } from "~/shell/pages";
+import { useRoom } from "~/kaeso/tiles/drawing";
 import { useLate } from "~/shell/use-loading";
-import { BigDial, figureToday, SmallDial, writeIn } from "./dial-art";
+import { BigDial, figureToday, SmallDials, writeIn } from "./dial-art";
 import { dialOf, polar, quarterOf, QUARTERS, type Figure } from "./dial";
 import { useFirst, waiting } from "./first-tile";
 import { tail } from "~/format/id-tail";
@@ -29,6 +30,8 @@ import { NeedsTile } from "./needs-tile";
 const weekday = dayFormat({ weekday: "long" });
 // How long the board waits for the words that decide its height, in milliseconds.
 const TOO_LONG = 3000;
+// Under this width the board is a phone's, as today.css has it.
+const PHONE = 580;
 
 interface Scope {
   org: string;
@@ -156,6 +159,7 @@ function Board({ scope, overview, never, step, hasKeys }: { scope: Scope; overvi
   // Who sees every project also sees what is logged of them; of a single one the page knows it.
   const logs = useRequestLogs() && (project ? projectRights.has("logs.metadata.view") : orgRights.has("projects.view.all"));
   const [hour, setHour] = useState<number | null>(null);
+  const [room, { width }] = useRoom<HTMLDivElement>();
   const now = quarterOf(at);
   const day = at.slice(0, 10);
   const drawn = month && monthOf(month, showCost, now / QUARTERS, overview.currency);
@@ -174,11 +178,9 @@ function Board({ scope, overview, never, step, hasKeys }: { scope: Scope; overvi
   const base = project ? projectPath(org, project) : orgPath(org);
   const maySet = project ? projectRights.has("limits.manage") : orgRights.has("org.limits.manage");
   const big = dialOf(today, figure);
-  const small = (f: Figure, area: string) => (
-    <SmallDial key={area + f} area={area} figure={f} x={dialOf(today, f)} write={writeIn(f, money)} now={now} onPress={() => setFigure(f)} />
-  );
+  const small = (f: Figure, area: string) => ({ figure: f, area, x: dialOf(today, f), write: writeIn(f, money) });
   return (
-    <div className="today-board">
+    <div ref={room} className="today-board">
       <section
         className="today-dial tiles-blue relative min-h-0 min-w-0 overflow-hidden rounded-panel bg-fill-1"
         style={{ gridArea: "dial" }}
@@ -195,8 +197,7 @@ function Board({ scope, overview, never, step, hasKeys }: { scope: Scope; overvi
         />
       </section>
       {step ?? needs}
-      {small(a, "one")}
-      {small(b, "two")}
+      <SmallDials dials={[small(a, "one"), small(b, "two")]} now={now} over={width < PHONE} onPress={setFigure} />
       <div className="today-low">
         <MonthTile
           currency={overview.currency}

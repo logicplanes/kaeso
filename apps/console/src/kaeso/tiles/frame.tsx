@@ -5,7 +5,7 @@ import { AppFrame } from "@logicplanes/kaeso-ui";
 export function BoardFrame({ children }: { children: ReactNode }) {
   return (
     <AppFrame.Body>
-      <div className="flex min-h-full flex-col gap-20 px-gutter pt-4 pb-24 foot:pb-16">{children}</div>
+      <div className="flex min-h-full flex-col gap-20 px-gutter pt-4 pb-24 card:pt-24 foot:pb-16">{children}</div>
     </AppFrame.Body>
   );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { OverviewToday, OverviewUsed } from "~/api/generated/types";
-import { byHour, dialOf, fitted, handAt, highest, polar, quarterOf, quarterUnder, timeAt, timeOf } from "./dial";
+import { byHour, dialOf, fitted, handAt, highest, outlineOf, polar, quarterOf, quarterUnder, timeAt, timeOf } from "./dial";
 
 const used = (requests: number, errors = 0, cost: string | null = "0.5"): OverviewUsed => ({ requests, errors, tokens: requests * 10, cost });
 const today = (quarters: OverviewUsed[], usual?: OverviewUsed[] | null): OverviewToday =>
@@ -47,12 +47,69 @@ describe("a day as a dial", () => {
     }
   });
 
-  it("is as large as its own outline allows and stays inside the room", () => {
-    const night = dialOf(today(Array.from({ length: 96 }, (_, i) => used(i < 48 ? 10 : 1))), "requests");
-    const { size, left, top } = fitted(night, 0.5, 400, 300);
-    expect(size).toBeGreaterThanOrEqual(300);
-    expect(top).toBeGreaterThanOrEqual(-size / 4);
-    expect(left).toBeLessThan(200);
+  /** Where a dial's outline ends in its room, and how far its middle is from the room's. */
+  const standsIn = (outline: ReturnType<typeof outlineOf>, width: number, height: number, how?: Parameters<typeof fitted>[3]) => {
+    const { size, left, top } = fitted(outline, width, height, how);
+    const [xs, ys] = [outline.map((p) => left + size / 2 + (p[0] * size) / 2), outline.map((p) => top + size / 2 + (p[1] * size) / 2)];
+    return {
+      size,
+      off: [left + size / 2 - width / 2, top + size / 2 - height / 2] as const,
+      room: [Math.min(...xs), width - Math.max(...xs), Math.min(...ys), height - Math.max(...ys)] as const,
+    };
+  };
+  /** A day so far, beside a usual one: most of it round noon, unless told otherwise. */
+  const noon = (i: number) => 2 + (i > 30 && i < 66 ? 60 * Math.sin(((i - 30) / 36) * Math.PI) : 0);
+  const day = (of: (i: number) => number, until = 96) =>
+    dialOf(
+      today(
+        Array.from({ length: until }, (_, i) => used(Math.round(of(i) * (1 + (i % 3) / 9)))),
+        Array.from({ length: 96 }, (_, i) => used(Math.round(of(i)))),
+      ),
+      "requests",
+    );
+  const usual = (x: ReturnType<typeof day>) => outlineOf({ ...x, was: x.usual }, 0.54);
+
+  it("stands in the middle crosswise, with as much room over the drawing as under it, but at most so far from the middle", () => {
+    for (const [width, height] of [
+      [412, 406],
+      [794, 400],
+      [318, 336],
+    ] as const)
+      for (const of of [noon, (i: number) => 20 + (i % 7), (i: number) => (i < 12 || i > 84 ? 40 : 6)]) {
+        const outline = usual(day(of));
+        const [free, held] = [standsIn(outline, width, height), standsIn(outline, width, height, { lean: 20 })];
+        expect(Math.abs(free.off[0])).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(free.room[2] - free.room[3])).toBeLessThanOrEqual(1);
+        expect(Math.min(...free.room)).toBeLessThanOrEqual(3);
+        expect(Math.abs(held.off[0])).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(held.off[1])).toBeLessThanOrEqual(20.5);
+        expect(Math.min(...free.room, ...held.room)).toBeGreaterThanOrEqual(-1);
+      }
+  });
+
+  it("stays where it is while the day goes on", () => {
+    for (const of of [noon, (i: number) => 20 + (i % 7)]) {
+      const places = [25, 49, 73].map((until) => {
+        const x = day(of, until);
+        return standsIn(outlineOf(x, 0.54), 412, 406, { lean: 45, level: usual(x) }).off;
+      });
+      for (const [x, y] of places) {
+        expect(Math.abs(x - places[0]![0])).toBeLessThanOrEqual(1);
+        expect(Math.abs(y - places[0]![1])).toBeLessThanOrEqual(2);
+      }
+    }
+  });
+
+  it("ends with its longest stroke where its room does, and keeps out of a corner that is taken", () => {
+    const outline = outlineOf(
+      day((i) => (i % 12 === 3 ? 40 : 4)),
+      0.54,
+    );
+    expect(Math.abs(standsIn(outline, 200, 98, { end: true }).room[1])).toBeLessThanOrEqual(1);
+    const taken = (x: number, y: number) => x < 160 && y < 60;
+    const { size, left, top } = fitted(outline, 300, 300, { taken });
+    expect(size).toBeLessThan(fitted(outline, 300, 300).size);
+    expect(outline.some(([x, y]) => taken(left + size / 2 + (x * size) / 2, top + size / 2 + (y * size) / 2))).toBe(false);
   });
 
   it("writes the time beside its hand on no stroke, whatever the time and the day", () => {

@@ -1,3 +1,6 @@
+/* The page is a card of its own with its header outside, on the title bar's line, as in the app for Mac. A page of tiles is then as
+   far from the card's top as from its sides. */
+@custom-variant card (:root[data-shell-rail][data-shell-beside] &);
 /* What a board of tiles and the strip under it draw in, in one place: the first chart's blue in four depths, and red for what is
    worse the more there is. `line`, `area` under it, `full` where something stands out and carries words, `on-full` the line there.
    The areas are colours of their own: the line's thinned out would turn grey on dark. `colors.test.ts` holds their contrast. */
