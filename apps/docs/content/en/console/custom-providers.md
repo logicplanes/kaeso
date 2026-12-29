@@ -96,17 +96,30 @@ A custom provider that names its **Server**, such as Ollama, vLLM or llama.cpp, 
 
 KPMR knows nothing about your server, and a model listing names few of a model's values. When you add a model, Kaeso fills in what it can find, and you give the rest:
 
-- **Prices.** Input and output prices, and cache prices if the server reports cached tokens. For a provider that names its [server software](model-servers.md#server-software), they start at `0`, because the software charges nothing per token; set your own to charge budgets for the hardware. Otherwise Kaeso never fills them in, because a price in KPMR is another provider's. It charges every request at these prices and holds budgets to them ([limits and budgets](limits-and-budgets.md)). Set `0` for a server you don't pay per token.
-- **Limits.** The context window and the output limit, from the model listing or else from the model of the same name in KPMR. The listing gives the context window as vLLM, SGLang and TabbyAPI write it (`max_model_len`), as llama.cpp does (`meta.n_ctx`, the context the server runs with) and as Docker Model Runner does (`dmr.context_window`). Kaeso uses them for budgets and to fill in the output limit that Messages requires.
+- **Prices.** Input and output prices, and cache prices if the server reports cached tokens. For a provider that names its [server software](model-servers.md#server-software), they start at `0`, because the software charges nothing per token; set your own to charge budgets for the hardware. For a gateway that names prices in its model listing, Kaeso fills those in ([prices from the listing](#prices-from-the-listing)). It never fills in a price from KPMR, because that is another provider's. It charges every request at these prices and holds budgets to them ([limits and budgets](limits-and-budgets.md)). Set `0` for a server you don't pay per token.
+- **Limits.** The context window and the output limit, from the model listing or else from the model of the same name in KPMR. The listing gives the output limit as OpenRouter writes it (`max_completion_tokens`, also under `top_provider`). It gives the context window as OpenRouter and LM Studio write it (`context_length`), as vLLM, SGLang and TabbyAPI write it (`max_model_len`), as llama.cpp does (`meta.n_ctx`, the context the server runs with) and as Docker Model Runner does (`dmr.context_window`). Kaeso uses them for budgets and to fill in the output limit that Messages requires.
 - **Capabilities.** Inputs, outputs, tool calling, reasoning, structured output, temperature and effort levels, from the model of the same name in KPMR. Kaeso refuses a request that needs a capability the model doesn't have before it calls your server.
 
 These values stay as you set them. Nothing updates them later.
+
+### Prices from the listing
+
+Kaeso reads prices in one form, the one of [OpenRouter's model list](https://openrouter.ai/docs/api-reference/models/get-models), which gateways such as OrcaRouter use too: `pricing.prompt` and `pricing.completion` as decimal text, in US dollars per token. With them come the cache prices, and higher prices for long prompts from `overrides` or `tiers`. Under each value it took over, the dialog says that it is from the provider's list. You can change every one before you add the model.
+
+A price in the wrong unit would be a wrong bill, so Kaeso takes no price when the unit is in doubt:
+
+- The prices are numbers instead of text, the entry names a unit or a currency other than US dollars, or a price is `-1`, which stands for one that varies.
+- One model of the list would cost more than $1,000 per million tokens. The list then counts in another unit, and none of its prices is taken.
+- The price is more than 50 times above or below the price of the same model in KPMR, or `0` for a model that costs something there. When that holds for most models KPMR knows, none of the list's prices is taken.
+- The model has a price per request that isn't 0.
+
+Some lists have more prices, such as for a web search or by the hour of the day. Kaeso names those it can't count.
 
 ## Add its models
 
 On a project's **Models** page, choose **Add models**. Custom providers are in the provider list next to the built-in ones. Choose yours, and the dialog asks the server's model listing, `GET /v1/models`, with the project's key. It lists the ids the server names that the catalogue doesn't have yet.
 
-Choose an id, or **Type a model id**, then check the model's values. Kaeso fills in the limits the listing gives, and the values of the model KPMR lists under the same name, ignoring case and an owner before the `/`: `meta-llama/Llama-3.3-70B-Instruct` takes those of `meta-llama/llama-3.3-70b-instruct`. You enter the prices, which start at `0` for a provider that names its server software. When the listing fails, the dialog says why and you type the id. Adding models needs the right **Manage models** in the project ([models and aliases](models-and-aliases.md)).
+Choose an id, or **Type a model id**, then check the model's values. Kaeso fills in the limits the listing gives, and the values of the model KPMR lists under the same name, ignoring case and an owner before the `/`: `meta-llama/Llama-3.3-70B-Instruct` takes those of `meta-llama/llama-3.3-70b-instruct`. You check the prices, or enter them where the listing names none. For a provider that names its server software they start at `0`. When the listing fails, the dialog says why and you type the id. Adding models needs the right **Manage models** in the project ([models and aliases](models-and-aliases.md)).
 
 Apps then call the model by its name, with the provider's id in front:
 

@@ -184,7 +184,7 @@
   "models.ownNoListing": "{provider} 未列出其模型",
   "models.ownNoneMatch": "{provider} 没有列出该名称的模型，请输入其 ID。",
   "models.ownAllAdded": "{provider} 列出的模型都已在目录中。",
-  "models.ownValuesHint": "Kaeso 会填入它能为 {provider} 的模型找到的限制和能力，价格由您在下一步设置。",
+  "models.ownValuesHint": "Kaeso 会填入它能为 {provider} 的模型找到的限制、能力和价格，您在下一步检查。",
   "models.addOwn": "添加 {provider} 的模型",
   "models.addOwnModelHint": "填写 {provider} 使用的模型 ID，然后填写输入、限制、价格和格式。",
   "models.ownUnknown": "Kaeso 无法得知 {provider} 的这些值；输入、输出、限制、输入和输出价格以及格式均为必填。",
@@ -805,5 +805,9 @@
   "models.retiring.showShort": "查看",
   "models.free": "免费",
   "models.tickedElsewhere": "另外已选：{list}",
-  "models.tickedOf": "{provider} 的 {count} 个"
+  "models.tickedOf": "{provider} 的 {count} 个",
+  "models.fromList": "来自 {provider} 的列表",
+  "models.longPrompts": "长提示词价格更高",
+  "models.ownFoundPrices": "Kaeso 已填入 {provider} 和 KPMR 关于 {model} 的信息。价格来自 {provider} 的列表，按每 Token 美元读取；请在添加前检查。",
+  "models.pricesLeftOut": "{provider} 的列表还为此模型列出了其他价格：{names}。Kaeso 不计入这些价格，因此用到它们的请求的实际费用会高于显示的费用。"
 }

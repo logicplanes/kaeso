@@ -1032,7 +1032,7 @@ describe("a custom provider's models", () => {
     await user.keyboard("Research vLLM");
     await user.click(await screen.findByRole("option", { name: /^Research vLLM/ }));
     expect(
-      await within(dialog).findByText("Kaeso fills in the limits and capabilities it can find for Research vLLM's models; you set their prices next."),
+      await within(dialog).findByText("Kaeso fills in the limits, capabilities and prices it can find for Research vLLM's models; you check them next."),
     ).toBeInTheDocument();
     await user.click(await within(dialog).findByRole("gridcell", { name: /Llama-3.3-70B-Instruct/ }));
 
@@ -1073,6 +1073,129 @@ describe("a custom provider's models", () => {
         structured_output: true,
       },
     });
+  });
+
+  it("fills in the prices its list names, says where they are from, and never leaves them for another model", async () => {
+    signedIn();
+    projectData();
+    modelsApi({ models: [] });
+    const research = customProvider();
+    on("GET", "orgs/:org/providers", page([...providers, listed(research)]));
+    on("GET", "orgs/:org/projects/:project/models/offered", {
+      data: [
+        {
+          model_id: "lab/chat",
+          catalogue_model_id: null,
+          detected: {
+            input_modalities: ["text"],
+            output_modalities: ["text"],
+            context_limit: 400_000,
+            output_limit: 128_000,
+            input_price: "0.1",
+            output_price: "0.5",
+            price_tiers: [{ context_above: 272_000, input_price: "0.2", output_price: "0.75" }],
+          },
+          from_listing: ["context_limit", "input_price", "output_price", "price_tiers"],
+          prices_left_out: ["image_output", "web_search"],
+        },
+        { model_id: "lab/plain", catalogue_model_id: null, detected: {}, from_listing: [], prices_left_out: [] },
+      ],
+    });
+    on("POST", "orgs/:org/projects/:project/models", catalogueModel({ id: "cm_chat", provider: "research-vllm", model_id: "lab/chat", custom: true }));
+    const { user } = await renderApp(projectPath("models?add=true"));
+    const dialog = await screen.findByRole("dialog", { name: /Add models/ });
+    await user.click(within(dialog).getByRole("button", { description: "Provider" }));
+    expect((await screen.findAllByRole("option"))[0]).toHaveAttribute("aria-posinset", "1");
+    await user.keyboard("Research vLLM");
+    await user.click(await screen.findByRole("option", { name: /^Research vLLM/ }));
+    await user.click(await within(dialog).findByRole("gridcell", { name: /lab\/chat/ }));
+
+    const custom = await findStep(/Add a model from Research vLLM/);
+    expect(within(custom).getByText(/The prices are from Research vLLM's list, read as US dollars per token; check them/)).toBeInTheDocument();
+    const more = within(custom).getByText(/has more prices for this model: image_output and web_search\. Kaeso doesn't count them/);
+    const name = within(custom).getByRole("textbox", { name: "Display name" });
+    expect(more.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING, "said before the form, not after it").toBeTruthy();
+    const input = within(custom).getByRole("spinbutton", { name: "Input price" });
+    expect(input).toHaveValue("0.1");
+    expect(input).toHaveAccessibleDescription(/From Research vLLM's list/);
+    expect(within(custom).getByRole("spinbutton", { name: "Context" })).toHaveAccessibleDescription(/From Research vLLM's list/);
+    expect(within(custom).getByRole("spinbutton", { name: "Output limit" })).not.toHaveAccessibleDescription(/From Research vLLM's list/);
+    expect(within(custom).getByRole("checkbox", { name: "Long prompts cost more" })).toBeChecked();
+    expect(within(custom).getByText("Above 272K: $0.20 / $0.75")).toBeInTheDocument();
+
+    const modelId = within(custom).getByRole("combobox", { name: "Model id" });
+    await user.clear(modelId);
+    await user.type(modelId, "lab/plain");
+    expect(within(custom).getByRole("spinbutton", { name: "Input price" })).toHaveValue("");
+    expect(within(custom).queryByRole("checkbox", { name: "Long prompts cost more" })).not.toBeInTheDocument();
+    await user.clear(modelId);
+    await user.type(modelId, "lab/chat");
+
+    const again = within(custom).getByRole("spinbutton", { name: "Input price" });
+    await user.clear(again);
+    await fill(user, again, "0.3");
+    expect(again).not.toHaveAccessibleDescription(/From Research vLLM's list/);
+    await user.click(within(custom).getByRole("button", { name: "Add model" }));
+    expect(await notifications().findByText("Added lab/chat")).toBeInTheDocument();
+    expect(requests("POST", "orgs/:org/projects/:project/models")[0]?.body).toMatchObject({
+      model_id: "lab/chat",
+      overrides: {
+        input_price: "0.3",
+        output_price: "0.5",
+        price_tiers: [{ context_above: 272_000, input_price: "0.2", output_price: "0.75" }],
+      },
+    });
+  });
+
+  it("keeps a refused model's values and another provider's ticks, and goes on to those once it is added", async () => {
+    signedIn();
+    projectData();
+    modelsApi({ hits: [searchHit({ provider: "openai", model_id: "gpt-5" })] });
+    const research = customProvider();
+    on("GET", "orgs/:org/providers", page([...providers, listed(research)]));
+    const detected = {
+      input_modalities: ["text"],
+      output_modalities: ["text"],
+      context_limit: 400_000,
+      output_limit: 128_000,
+      input_price: "0.1",
+      output_price: "0.5",
+    };
+    on("GET", "orgs/:org/projects/:project/models/offered", {
+      data: [{ model_id: "lab/chat", catalogue_model_id: null, detected, from_listing: ["input_price", "output_price"], prices_left_out: [] }],
+    });
+    let refuse = true;
+    on("POST", "orgs/:org/projects/:project/models", () =>
+      refuse
+        ? apiError(409, "conflict", "The catalogue already has `research-vllm/lab/chat`.")
+        : catalogueModel({ id: "cm_chat", provider: "research-vllm", model_id: "lab/chat", custom: true }),
+    );
+    const { user } = await renderApp(projectPath("models?add=true"));
+    const dialog = await screen.findByRole("dialog", { name: /Add models/ });
+    await user.click(await within(dialog).findByRole("checkbox", { name: "Select gpt-5" }));
+    await user.click(within(dialog).getByRole("button", { description: "Provider" }));
+    expect((await screen.findAllByRole("option"))[0]).toHaveAttribute("aria-posinset", "1");
+    await user.keyboard("Research vLLM");
+    await user.click(await screen.findByRole("option", { name: /^Research vLLM/ }));
+    expect(await within(dialog).findByText("Also ticked: 1 from OpenAI")).toBeInTheDocument();
+    await user.click(await within(dialog).findByRole("gridcell", { name: /lab\/chat/ }));
+
+    const custom = await findStep(/Add a model from Research vLLM/);
+    await user.click(within(custom).getByRole("button", { name: "Add model" }));
+    expect((await notifications().findAllByText(/The catalogue already has/)).length).toBeGreaterThan(0);
+    const input = within(custom).getByRole("spinbutton", { name: "Input price" });
+    expect(input).toHaveValue("0.1");
+    expect(input).toHaveAccessibleDescription(/From Research vLLM's list/);
+
+    refuse = false;
+    await user.click(within(custom).getByRole("button", { name: "Add model" }));
+    expect(await notifications().findByText("Added lab/chat")).toBeInTheDocument();
+    expect(await screen.findByText("Also ticked: 1 from OpenAI")).toBeInTheDocument();
+    expect(requests("POST", "orgs/:org/projects/:project/models").map((r) => r.body)).toEqual([
+      expect.objectContaining({ provider: "research-vllm", model_id: "lab/chat" }),
+      expect.objectContaining({ provider: "research-vllm", model_id: "lab/chat" }),
+    ]);
+    expect(requests("POST", "orgs/:org/projects/:project/models/batch")).toEqual([]);
   });
 
   it("falls back to typing an id when the provider lists nothing", async () => {

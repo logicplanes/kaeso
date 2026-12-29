@@ -40,7 +40,7 @@ import { OfferedLines } from "./lines";
 import { contextLabel, priceLabel } from "./model-fields";
 import { useOrgPrices } from "~/kaeso/org-prices";
 import type { Prices } from "~/format/prices";
-import { t } from "~/i18n";
+import { locale, t } from "~/i18n";
 import { useAskIf } from "~/kaeso/unsaved";
 import { CodeText } from "~/kaeso/code-text";
 import { tRich } from "~/i18n/rich";
@@ -76,6 +76,15 @@ interface Adding {
 const LAST_PROVIDER = ["add-models", "provider"];
 const MANY_MODELS = 50;
 
+/** What Kaeso found for a listed model: which values its provider's list gave, and the prices there it can't count. */
+interface Found {
+  names: readonly string[];
+  leftOut: readonly string[];
+  /** The values as they came, in US dollars, and the draft made of them. */
+  base: Fields;
+  start: FieldDraft;
+}
+
 interface AddModelsProps {
   org: string;
   project: string;
@@ -108,9 +117,14 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
   const [deprecated, setDeprecated] = useState(false);
   const [ticks, setTicks] = useState<Ticks>({});
   const [review, setReview] = useState<{ preview: Preview; draft: FieldDraft; start: FieldDraft } | null>(null);
-  const [custom, setCustom] = useState<{ modelId: string; preview: Preview | null; checked: boolean; draft: FieldDraft; start?: FieldDraft; found?: boolean }>(
-    emptyCustom(),
-  );
+  const [custom, setCustom] = useState<{
+    modelId: string;
+    preview: Preview | null;
+    checked: boolean;
+    draft: FieldDraft;
+    start?: FieldDraft;
+    found?: Found | undefined;
+  }>(emptyCustom());
   const prices = useOrgPrices(org);
   const rates = useQuery(exchangeRatesQuery);
   const code = prices.money.code;
@@ -124,8 +138,8 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
   const offered = useQuery({ ...offeredModelsQuery(org, project, provider), enabled: open && ownProvider });
   const offeredIds = (offered.data ?? []).filter((m) => !m.catalogue_model_id).map((m) => m.model_id);
   const detectedFor = (modelId: string) => {
-    const fields = offered.data?.find((m) => m.model_id === modelId)?.detected;
-    return fields && Object.keys(fields).length ? fields : undefined;
+    const m = offered.data?.find((o) => o.model_id === modelId);
+    return m && Object.keys(m.detected).length ? m : undefined;
   };
   const addable = current.data?.not_in_catalogue ?? 0;
 
@@ -196,8 +210,9 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
   const columns = useMemo(() => hitColumns(providerName, prices, (id) => void startReview(id)), [providerName, prices, startReview]);
 
   const ownDraft = (modelId: string) => {
-    const detected = detectedFor(modelId);
-    return { draft: { ...start(detected ?? {}), egress_dialect: dialects[0] ?? "" }, found: !!detected };
+    const m = detectedFor(modelId);
+    const draft = { ...start(m?.detected ?? {}), egress_dialect: dialects[0] ?? "" };
+    return { draft, found: m && { names: m.from_listing ?? [], leftOut: m.prices_left_out ?? [], base: m.detected, start: draft } };
   };
   const typeOwn = (modelId: string) => {
     setCustom({ modelId, preview: null, checked: !!modelId, ...ownDraft(modelId) });
@@ -209,7 +224,9 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
     if (!modelId || custom.checked) return;
     const preview = await queryClient.fetchQuery(modelPreviewQuery(org, project, provider, modelId)).catch(() => null);
     const routed = routedDialect(catalog.get(provider), modelId);
-    const draft = preview ? start(previewFields(preview)) : routed ? { ...custom.draft, egress_dialect: routed } : custom.draft;
+    // Values KPMR filled in for one id aren't those of the next.
+    const own = custom.preview ? start({}) : custom.draft;
+    const draft = preview ? start(previewFields(preview)) : routed ? { ...own, egress_dialect: routed } : own;
     setCustom({ modelId, preview, checked: true, draft, ...(preview ? { start: draft } : {}) });
   };
 
@@ -255,7 +272,9 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
     addOne.mutate({
       model_id: modelId,
       custom: isCustom,
-      overrides: custom.preview ? changedFields(custom.draft, previewFields(custom.preview), dialects, custom.start) : allFields(custom.draft, dialects),
+      overrides: custom.preview
+        ? changedFields(custom.draft, previewFields(custom.preview), dialects, custom.start)
+        : allFields(custom.draft, dialects, custom.found?.base, custom.found?.start),
     });
   };
   const addAll = () => batch.mutate({ left: [{ provider, what: { all_current: true } }], ticks, added: 0, skipped: 0 });
@@ -271,6 +290,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
         if (!p) return;
         remember(LAST_PROVIDER, p);
         setProvider(p);
+        setCustom(emptyCustom());
       }}
     />
   );
@@ -347,7 +367,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
         </div>
         {tickedElsewhere}
         <Text variant="small" tone="secondary">
-          {t("models.ownValuesHint", "Kaeso fills in the limits and capabilities it can find for {provider}'s models; you set their prices next.", {
+          {t("models.ownValuesHint", "Kaeso fills in the limits, capabilities and prices it can find for {provider}'s models; you check them next.", {
             provider: name,
           })}
         </Text>
@@ -484,7 +504,8 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
             options={offeredIds.map((id) => ({ value: id, label: id }))}
             value={custom.modelId}
             onValueChange={(modelId: string) =>
-              setCustom({ ...custom, modelId, checked: !!modelId.trim(), ...(detectedFor(modelId) ? ownDraft(modelId) : { found: false }) })
+              // Values found for one model never stay for the next: its prices would be another model's.
+              setCustom({ ...custom, modelId, checked: !!modelId.trim(), ...(detectedFor(modelId) || custom.found ? ownDraft(modelId) : {}) })
             }
           />
         ) : (
@@ -501,10 +522,16 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
         {custom.checked &&
           (ownProvider && custom.found ? (
             <Banner tone="info">
-              {t("models.ownFound", "Kaeso filled in what {provider} and KPMR say about {model}; check it and set its prices.", {
-                provider: name,
-                model: custom.modelId,
-              })}
+              {custom.found.names.includes("input_price")
+                ? t(
+                    "models.ownFoundPrices",
+                    "Kaeso filled in what {provider} and KPMR say about {model}. The prices are from {provider}'s list, read as US dollars per token; check them before you add it.",
+                    { provider: name, model: custom.modelId },
+                  )
+                : t("models.ownFound", "Kaeso filled in what {provider} and KPMR say about {model}; check it and set its prices.", {
+                    provider: name,
+                    model: custom.modelId,
+                  })}
             </Banner>
           ) : ownProvider ? (
             <Banner tone="neutral">
@@ -523,6 +550,15 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
               {t("models.customUnlisted", "KPMR doesn't list it. Inputs, outputs, limits, input and output prices and the format are required.")}
             </Banner>
           ))}
+        {custom.checked && !!custom.found?.leftOut.length && (
+          <Banner tone="warning">
+            {t(
+              "models.pricesLeftOut",
+              "{provider}'s list has more prices for this model: {names}. Kaeso doesn't count them, so a request that uses them costs more than it shows.",
+              { provider: name, names: new Intl.ListFormat(locale(), { type: "conjunction" }).format(custom.found.leftOut) },
+            )}
+          </Banner>
+        )}
         {custom.checked && (
           <ModelForm
             value={custom.draft}
@@ -530,6 +566,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
             dialects={dialects}
             orgCurrency={code}
             overrideNote={!ownProvider}
+            listed={custom.found && { provider: name, names: custom.found.names, start: custom.found.start }}
           />
         )}
       </div>
