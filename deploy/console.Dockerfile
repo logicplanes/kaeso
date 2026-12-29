@@ -24,6 +24,7 @@ RUN pnpm install --offline --frozen-lockfile --trust-lockfile --filter kaeso-con
 RUN pnpm --filter kaeso-console... build \
   && rm -rf apps/console/dist/.vite \
   && find apps/console/dist -name '*.map' -delete \
+  && node deploy/console/pack.mjs apps/console/dist/assets \
   && node scripts/notices.mjs npm "Kaeso console: third-party notices" kaeso-console > /app/THIRD-PARTY-NOTICES.txt
 
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e

@@ -1,3 +1,4 @@
+import gzip
 import json
 import re
 import shutil
@@ -43,6 +44,11 @@ DIST = {
     "assets/index-a1b2c3d4.js": "export {};",
 }
 
+CODE = "export const plans = ['free', 'team', 'enterprise'];\n" * 40
+# Not Brotli at all: it shows that the file beside the script is sent as it is, not one packed on the way.
+PACKED = {"": CODE.encode(), ".br": b"the script, packed with Brotli", ".gz": gzip.compress(CODE.encode())}
+SCRIPT = "assets/plans-a1b2c3d4.js"
+
 
 def page(robots: str | None, file: str = "index.html") -> str:
     meta = f'<!----><meta name="robots" content="{robots}" /><!---->' if robots else "<!---->"
@@ -64,6 +70,8 @@ def checkout_with_umask_077(base: Path) -> tuple[Path, Path]:
     for name, text in DIST.items():
         (dist / name).parent.mkdir(parents=True, exist_ok=True)
         (dist / name).write_text(text)
+    for ending, content in PACKED.items():
+        (dist / (SCRIPT + ending)).write_bytes(content)
     for tree in (context, build):
         for path in [tree, *tree.rglob("*")]:
             closed(path)
@@ -170,7 +178,6 @@ def test_with_search_engines_on_only_the_sign_in_page_and_what_draws_it_may_be_i
             "User-agent: *",
             "Allow: /sign-in$",
             "Allow: /assets/",
-            "Allow: /theme-init.js",
             "Allow: /favicon",
             "Allow: /apple-touch-icon.png",
             "Disallow: /",
@@ -199,6 +206,30 @@ def test_a_missing_file_carries_the_security_headers_and_stays_out_of_caches(ima
         assert {name: missing.headers.get(name) for name in names} == {name: there.headers[name] for name in names}
         assert there.headers["cache-control"] == "public, max-age=31536000, immutable"
         assert missing.headers["cache-control"] == "no-store", "it may exist a moment later, while the console is being updated"
+
+
+def test_a_file_is_sent_packed_ahead_of_time_to_a_browser_that_can_unpack_it(image):
+    with console(image) as url:
+
+        def asked(path: str, accepted: str) -> tuple[httpx.Headers, bytes]:
+            with httpx.stream("GET", f"{url}/{path}", headers={"Accept-Encoding": accepted}, timeout=5) as reply:
+                assert reply.is_success, reply.status_code
+                return reply.headers, b"".join(reply.iter_raw())
+
+        tags = set()
+        for accepted, encoding, twin in [("gzip, deflate, br, zstd", "br", ".br"), ("gzip, deflate", "gzip", ".gz"), ("identity", None, "")]:
+            headers, content = asked(SCRIPT, accepted)
+            assert (headers.get("content-encoding"), content) == (encoding, PACKED[twin]), accepted
+            assert headers["content-type"].startswith("text/javascript"), accepted
+            assert "accept-encoding" in headers["vary"].lower(), accepted
+            assert headers["cache-control"] == "public, max-age=31536000, immutable", accepted
+            assert headers["content-security-policy"], accepted
+            tags.add(headers["etag"])
+        assert len(tags) == 3, "a cache in between tells the three apart"
+        headers, content = asked("assets/index-a1b2c3d4.js", "br")
+        assert (headers.get("content-encoding"), content) == (None, DIST["assets/index-a1b2c3d4.js"].encode()), "without a twin it is sent as it is"
+        headers, content = asked("sign-in", "br")
+        assert content.decode() == page(NOINDEX), "the page is written for each request"
 
 
 def test_the_console_stops_with_a_message_when_kaeso_search_engines_isnt_true_or_false(image):

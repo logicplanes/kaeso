@@ -18,3 +18,24 @@ export const PAGES: Page[] = [
   { name: "account settings", path: "/settings/account/profile", shows: "usr_ada" },
   { name: "instance settings", path: "/settings/instance/general", shows: "Open to search engines" },
 ];
+
+/** The pages for which src/boot.js asks for more than every page of an organization or a project needs. */
+export const NAMED: Page[] = [
+  { name: "models", path: `${project}/models`, shows: "claude-sonnet-4-5" },
+  { name: "playground", path: `${project}/playground`, shows: "Send a prompt below to start." },
+  { name: "providers", path: `${org}/providers`, shows: "Add provider key" },
+];
+
+/**
+ * After how many rounds of the gateway's answers a page's content stands there. In the first come who is signed in and what
+ * src/boot.js asks for by the page's address, in the second what the page asks for itself.
+ */
+export const ROUNDS: Record<string, number> = {
+  "an organization's overview": 3,
+  "a project's overview": 2,
+  limits: 2,
+  "request logs": 2,
+  models: 2,
+  playground: 2,
+  providers: 2,
+};

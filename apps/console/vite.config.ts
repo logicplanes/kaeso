@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, type Plugin, type Rollup } from "vite";
 import { themeScript } from "@logicplanes/kaeso-ui";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -42,8 +42,9 @@ function libraryEntries(): string[] {
 // What runs before the page is drawn: the theme, and the shape of the page that is on its way.
 const earlyScript = themeScript + readFileSync(new URL("./src/boot.js", import.meta.url), "utf8").replace(/^\/\/.*\n/gm, "\n");
 
+const THEME_INIT = "theme-init.js";
 function themeInit(): Plugin {
-  const file = "theme-init.js";
+  const file = THEME_INIT;
   return {
     name: "kaeso-theme-init",
     configureServer(server) {
@@ -57,6 +58,21 @@ function themeInit(): Plugin {
     },
     transformIndexHtml: () => [{ tag: "script", attrs: { src: `/${file}` }, injectTo: "head-prepend" }],
   };
+}
+
+// No page draws anything before this script is in. Named after what is in it, a browser keeps it like the console's other files
+// instead of asking for it at every visit.
+function nameEarlyScript(build: Rollup.PluginContext, bundle: Rollup.OutputBundle, finish: (script: string) => string): void {
+  const early = bundle[THEME_INIT];
+  const page = bundle["index.html"];
+  const asked = `src="/${THEME_INIT}"`;
+  if (early?.type !== "asset" || page?.type !== "asset" || !String(page.source).includes(asked))
+    return build.error(`The build has no ${THEME_INIT}, or index.html asks for it in another way: see themeInit() in vite.config.ts`);
+  const source = finish(String(early.source));
+  const fileName = `assets/theme-init-${createHash("sha256").update(source).digest("base64url").slice(0, 8)}.js`;
+  delete bundle["theme-init.js"];
+  build.emitFile({ type: "asset", fileName, source });
+  page.source = String(page.source).replace(asked, `src="/${fileName}"`);
 }
 
 // The console's Caddy writes every page's robots meta tag from the page's X-Robots-Tag header, which
@@ -303,8 +319,7 @@ function pageFiles(): Plugin {
           .replace(/__vite__mapDeps\(\[([\d,]*)\]\)/g, (_, deps: string) => `__vite__mapDeps([${inOrder(deps)}])`)
           .replace(declared, `const __vite__mapDeps=(i,d=globalThis.kaesoFiles??${known})=>i.flatMap(i=>d[i]||[]);`)
           .replace(PAGE_FILES, `/${fileName}`);
-        const early = bundle["theme-init.js"];
-        if (early?.type === "asset") early.source = String(early.source).replace(PAGE_FILES, `/${fileName}`);
+        nameEarlyScript(this, bundle, (script) => script.replace(PAGE_FILES, `/${fileName}`));
       },
     },
   };
