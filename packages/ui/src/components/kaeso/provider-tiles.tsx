@@ -5,7 +5,7 @@ import { cn } from "../../utils/cn.js";
 import { useInDialog } from "../../utils/inset.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { SCATTERED } from "../command-list/match.js";
-import { Highlight } from "../combobox/combobox.js";
+import { Highlight } from "../combobox/highlight.js";
 import { Input } from "../input/input.js";
 import { useLocale, useUiText } from "../../i18n/context.js";
 import { providerEntries, providerMark, providerScore, type ProviderEntry, type ProviderPickerOption } from "./provider-options.js";

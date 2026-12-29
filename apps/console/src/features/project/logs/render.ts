@@ -1,3 +1,4 @@
+import { isDecisionDialect } from "./decision-dialects";
 import type { ContentBlock, ConversationMessage } from "@logicplanes/kaeso-ui";
 import type { DecisionAnswer, DecisionQuestion } from "@logicplanes/kaeso-ui/playground";
 import type { LeftOut } from "./left-out";
@@ -573,9 +574,6 @@ export function replyView(reply: Json): ReplyView | null {
     throw e;
   }
 }
-
-export const DECISION_DIALECTS: readonly string[] = ["openai_decisions", "system_one", "gemini_decisions"];
-export const isDecisionDialect = (dialect: string | null | undefined): boolean => !!dialect && DECISION_DIALECTS.includes(dialect);
 
 export interface DecisionView {
   state: Json;

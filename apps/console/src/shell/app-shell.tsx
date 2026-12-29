@@ -1,4 +1,5 @@
 import { useEffect, useReducer } from "react";
+import { useRouter } from "@tanstack/react-router";
 import { AppFrame, AppSidebar, TooltipProvider } from "@logicplanes/kaeso-ui";
 import { lazyModule, preload } from "@logicplanes/kaeso-ui/utils";
 import { RecentSignInHost } from "~/auth/recent-sign-in";
@@ -11,6 +12,7 @@ import { CreateOrgHost } from "./create-org-host";
 import { Late, sayPartIsMissing } from "~/shell/late";
 import { lazyReady } from "~/shell/lazy-ready";
 import "./early-keys";
+import { lookForStill, stillAtTheLatest, whenStill } from "./still";
 import { ViewAsHost } from "./view-as-host";
 import { later } from "./use-phone";
 import { WhatsNewHost } from "./whats-new-host";
@@ -19,7 +21,13 @@ import { ShownPage, ShownPlace } from "./shown-place";
 // Under this the panel would leave the page less than the 768px it has always had, so it starts hidden.
 const PANEL_FROM = 1080;
 
-const ShellListeners = lazyReady(() => import("./listeners").then((m) => m.default));
+// Not with the listeners, which wait: Back may be pressed right after the first dialog opens, and must not lose a key that is shown once.
+const BackClosesLayers = lazyReady(() => import("./back-closes-layers").then((m) => m.default));
+const ShellListeners = lazyReady(() =>
+  whenStill()
+    .then(() => import("./listeners"))
+    .then((m) => m.default),
+);
 const settingsSidebar = lazyModule(() => import("./settings-sidebar"), { base: () => import.meta.url });
 
 if (location.pathname.startsWith("/settings")) preload(settingsSidebar);
@@ -33,7 +41,25 @@ function SettingsPanelSlot() {
   return loaded ? <loaded.SettingsPanel /> : <AppSidebar.Title action={<AppSidebar.CollapseToggle />}>{t("common.settings", "Settings")}</AppSidebar.Title>;
 }
 
+/** The shell stands before its first page does. */
+function useStill() {
+  const router = useRouter();
+  useEffect(() => {
+    stillAtTheLatest();
+    let end = router.state.status === "idle" ? lookForStill() : () => {};
+    const off = router.subscribe("onRendered", () => {
+      end();
+      end = lookForStill();
+    });
+    return () => {
+      off();
+      end();
+    };
+  }, [router]);
+}
+
 export function AppShell() {
+  useStill();
   useEffect(() => {
     const timer = setTimeout(() => preload(settingsSidebar), later());
     return () => clearTimeout(timer);
@@ -47,6 +73,9 @@ export function AppShell() {
               <ViewAsHost />
               <ShownPage />
             </AppFrame>
+            <Late>
+              <BackClosesLayers />
+            </Late>
             <Late>
               <ShellListeners />
             </Late>

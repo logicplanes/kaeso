@@ -1,9 +1,11 @@
 import { useEffect, useReducer, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { lazyModule, preload } from "@logicplanes/kaeso-ui/utils";
+import { whenDrawn } from "./still";
 
 type Menus = typeof import("./sidebar-menus");
 
-const module = lazyModule<Menus>(() => import("./sidebar-menus"), { base: () => import.meta.url });
+const module = lazyModule<Menus>(() => whenDrawn().then(() => import("./sidebar-menus")), { base: () => import.meta.url });
+// Not only once a sidebar asks for it: a phone builds its menu later than somebody may tap for it.
 preload(module);
 
 /** The menus' code, and whether it couldn't be loaded; it is asked for again whenever `again` changes, such as with each opening. */
@@ -14,10 +16,14 @@ export function useSidebarMenusAgain(again: boolean): { menus: Menus | undefined
   useEffect(() => {
     if (menus) return;
     let live = true;
-    module.load().then(
-      () => live && loaded(),
-      () => live && setFailedFor(again),
-    );
+    // Lost once is often there with the next try, and nobody asks for a menu twice.
+    module
+      .load()
+      .catch(() => module.load())
+      .then(
+        () => live && loaded(),
+        () => live && setFailedFor(again),
+      );
     return () => {
       live = false;
     };

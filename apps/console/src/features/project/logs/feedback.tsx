@@ -1,24 +1,18 @@
 import { useState } from "react";
 import { Button, Dialog, DialogScope, Empty, Field, Input, KeyValue, NumberInput, Section, Segmented, Text, Textarea, icons } from "@logicplanes/kaeso-ui";
-import { formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
+import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { FeedbackView, LogEntryView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
 import { useProjectRights } from "~/auth/rights";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
+import { scoreText } from "./scores";
 import { useEdited } from "~/kaeso/unsaved";
 import { serviceAccountName, usePartyName } from "../keys/party";
 
 const NAME = /^[a-z0-9._:-]{1,64}$/;
 const DEFAULT_NAME = "score";
-
-/** A score as the log writes it: yes or no for one sent as `true` or `false`, else the number. */
-export const scoreText = (f: Pick<FeedbackView, "kind" | "score">): string =>
-  f.kind === "boolean" ? (f.score >= 0.5 ? t("logs.feedback.yes", "Yes") : t("logs.feedback.no", "No")) : formatNumber(f.score, { maximumFractionDigits: 3 });
-
-export const namedScore = (f: Pick<FeedbackView, "kind" | "score" | "name">): string =>
-  t("logs.feedback.named", "{name}: {score}", { name: f.name, score: scoreText(f) });
 
 const logViews = (org: string, project: string) => [["orgs", org, "projects", project, "logs"]];
 

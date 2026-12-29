@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 // Another build can be checked too, such as one from before a fix.
@@ -21,6 +22,14 @@ export function file(path: string): { contentType: string; body: Buffer } {
   const asked = join(dist, path);
   const found = existsSync(asked) && statSync(asked).isFile() ? asked : join(dist, "index.html");
   return { contentType: TYPES[extname(found)] ?? "application/octet-stream", body: readFileSync(found) };
+}
+
+const weights = new Map<string, number>();
+/** What a file weighs on its way, in bytes. */
+export function packed(path: string): number {
+  const known = weights.get(path) ?? gzipSync(file(path).body, { level: 9 }).length;
+  weights.set(path, known);
+  return known;
 }
 
 type Manifest = Record<string, { file: string; isDynamicEntry?: boolean; imports?: string[] }>;

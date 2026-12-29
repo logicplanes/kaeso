@@ -5,7 +5,7 @@ import { icons } from "../../icons/vocabulary.js";
 import { moveFocus } from "../../utils/move-focus.js";
 import { useSidebar } from "../sidebar/sidebar-state.js";
 import { CommandList } from "../command-list/command-list.js";
-import { Highlight } from "../combobox/combobox.js";
+import { Highlight } from "../combobox/highlight.js";
 import { Icon } from "../icon/icon.js";
 import { useLinkComponent } from "../../utils/link-provider.js";
 import type { AppSidebarOption, AppSidebarPicker } from "./app-sidebar.js";

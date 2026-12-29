@@ -1,5 +1,5 @@
 import { forwardRef, useState, type ReactElement, type ReactNode } from "react";
-import { CommandList } from "../command-list/command-list.js";
+import { LateList } from "../command-list/late-list.js";
 import { PickerPopover } from "../command-list/picker-popover.js";
 import { MENU_ICON } from "../menu/styles.js";
 import { Icon, type IconData } from "../icon/icon.js";
@@ -39,7 +39,7 @@ export interface SearchMenuProps {
 
 function Rows({ title, groups, placeholder, emptyText, loading, onSelect, inline = false }: Omit<SearchMenuProps, "trigger" | "align" | "onOpenChange">) {
   return (
-    <CommandList
+    <LateList
       aria-label={title}
       autoFocus={!inline}
       counts={false}

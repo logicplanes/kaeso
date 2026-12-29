@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { decisionAnswers, decisionView, embeddingsView, isDecisionDialect, isKnownReplyForm, replyView, requestView, stopLabel } from "./render";
+import { decisionAnswers, decisionView, embeddingsView, isKnownReplyForm, replyView, requestView, stopLabel } from "./render";
+import { isDecisionDialect } from "./decision-dialects";
 
 const anthropicStream = {
   request: { max_tokens: 300, messages: [{ content: "Stream a short answer.", role: "user" }], model: "fast", stream: true },

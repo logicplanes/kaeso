@@ -3,7 +3,9 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { signedIn, signedOut } from "~/test/fixtures";
 import { methods } from "~/test/fixtures/public";
 import { apiError, on, requests } from "~/test/network";
-import { renderApp } from "~/test/render";
+import { renderApp, renderUi } from "~/test/render";
+import { ApiError } from "~/api/errors";
+import { useApiMutation } from "./mutation";
 import { notificationSettings } from "~/test/fixtures/notifications";
 
 const PATH = "/settings/account/notifications";
@@ -68,4 +70,19 @@ describe("a change that fails", () => {
     const shown = region.getAllByText("Kaeso can't reach its database right now; try again shortly.").filter((el) => el.closest(".k-toast"));
     expect(shown).toHaveLength(1);
   });
+});
+
+it("says what went wrong also for a change that can't be written down, such as one that got a press for its input", async () => {
+  function Save() {
+    const save = useApiMutation<unknown, unknown>({
+      mutationFn: () => Promise.reject(new ApiError({ type: "unavailable", status: 503, message: "Not now." })),
+    });
+    // As a press is, which knows the button, which knows the press.
+    const press: { by?: unknown } = {};
+    press.by = press;
+    return <button onClick={() => save.mutate(press)}>Save</button>;
+  }
+  const { user } = await renderUi(<Save />);
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  expect((await (await notifications()).findAllByText("Not now.")).length).toBeGreaterThan(0);
 });

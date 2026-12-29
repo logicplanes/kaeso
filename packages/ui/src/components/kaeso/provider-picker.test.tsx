@@ -30,16 +30,16 @@ const shown = (o: HTMLElement) =>
 const names = (el: HTMLElement) => within(el).getAllByRole("option").map(shown);
 
 describe("ProviderPicker", () => {
-  it("lists connected providers first with their hints, then the rest from A to Z", () => {
+  it("lists connected providers first with their hints, then the rest from A to Z", async () => {
     render(<ProviderPicker providers={providers} aria-label="Provider" />);
-    expect(names(screen.getByRole("group", { name: "Connected" }))).toEqual(["Anthropic1 key", "OpenAI2 keys"]);
+    expect(names(await screen.findByRole("group", { name: "Connected" }))).toEqual(["Anthropic1 key", "OpenAI2 keys"]);
     expect(names(screen.getByRole("group", { name: "Other providers" }))).toEqual(["DeepSeek", "Groq", "Together AI"]);
     expect(screen.getByRole("option", { name: "DeepSeek" })).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("draws the provider icon where a provider has no mark, and names one without a name by its id", () => {
+  it("draws the provider icon where a provider has no mark, and names one without a name by its id", async () => {
     render(<ProviderPicker providers={[{ id: "acme", name: "Zenith Labs" }, { id: "gemini" }]} aria-label="Provider" />);
-    const zenith = screen.getByRole("option", { name: "Zenith Labs" });
+    const zenith = await screen.findByRole("option", { name: "Zenith Labs" });
     expect(zenith.querySelector("[aria-hidden]")).toHaveTextContent(/^$/);
     expect(zenith.querySelector("[aria-hidden] svg")).not.toBeNull();
     expect(screen.getByRole("option", { name: "gemini" })).toBeInTheDocument();
@@ -48,8 +48,8 @@ describe("ProviderPicker", () => {
   it("skips the captions when nothing is connected and says when no provider matches", async () => {
     const user = userEvent.setup();
     render(<ProviderPicker providers={providers.map((p) => ({ ...p, connected: false }))} aria-label="Provider" autoFocus />);
+    expect(names(await screen.findByRole("listbox", { name: "Provider" }))[0]).toBe("Anthropic1 key");
     expect(screen.queryByRole("group")).not.toBeInTheDocument();
-    expect(names(screen.getByRole("listbox", { name: "Provider" }))[0]).toBe("Anthropic1 key");
     await user.keyboard("tgt");
     expect(names(screen.getByRole("listbox"))[0]).toBe("Together AI");
     await user.keyboard("zz");
@@ -75,7 +75,7 @@ describe("ProviderPicker", () => {
       );
     }
     render(<Step />);
-    expect(screen.getByRole("option", { name: "OpenAI 2 keys" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("option", { name: "OpenAI 2 keys" })).toHaveAttribute("aria-selected", "true");
     await user.keyboard("{ArrowDown}{Enter}");
     expect(onValueChange).toHaveBeenCalledWith("groq");
     expect(screen.getByRole("option", { name: "Groq" })).toHaveAttribute("aria-selected", "true");

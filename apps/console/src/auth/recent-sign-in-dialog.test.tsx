@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { signedIn, whoAmI } from "~/test/fixtures";
 import { emailSent, signedInReply, ssoStart, totpRequired } from "~/test/fixtures/public";
 import { apiError, json, on, requests } from "~/test/network";
@@ -61,6 +61,25 @@ describe("signing in again with a password", () => {
     expect(requests("POST", "auth/password").map((r) => r.body)).toEqual([{ email: "owner@example.com", password: "correct horse battery" }]);
     expect(requests("PUT", "me/notifications")).toHaveLength(2);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Sign in again to continue" })).not.toBeInTheDocument());
+  });
+
+  it("sends the password once, however often it is asked to", async () => {
+    needsRecentSignIn();
+    let respond: (reply: unknown) => void = () => undefined;
+    on("POST", "auth/password", () => new Promise((resolve) => (respond = resolve)));
+    const { user } = await renderApp(PATH);
+    const box = await toggle(user);
+    const field = await within(box).findByLabelText("Password");
+    await user.type(field, "correct horse battery");
+    // Both before the dialog can say that it is busy.
+    act(() => {
+      fireEvent.keyDown(field, { key: "Enter", metaKey: true });
+      fireEvent.keyDown(field, { key: "Enter", metaKey: true });
+    });
+    await waitFor(() => expect(requests("POST", "auth/password")).toHaveLength(1));
+    respond(signedInReply());
+    expect(await (await notifications()).findByText("Notifications saved")).toBeInTheDocument();
+    expect(requests("POST", "auth/password")).toHaveLength(1);
   });
 
   it("keeps the dialog open when the password is wrong", async () => {

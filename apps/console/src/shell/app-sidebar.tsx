@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { AppSidebar, type AppSidebarProps, PhoneNavPending, icons, useInNavigationSheet, useNavigationSheet } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { isApiError } from "~/api/errors";
@@ -228,6 +228,32 @@ function HomePanel({ org, marks }: { org: string; marks: MarkedPages }) {
   );
 }
 
+/** The project's name over its pages; it opens the list of the organization's projects, which loads only then. */
+function ProjectTitle({ org, project, name }: { org: string; project: string; name: string | undefined }) {
+  const [open, setOpen] = useState(false);
+  const projects = useQuery({ ...orgProjectsQuery(org), enabled: open }).data;
+  const navigate = useNavigate();
+  const recentProjects = useRecentProjects();
+  // Last used first, then by name, as it was when the list opened: a chosen project is the last used one at once, and would
+  // jump to the top while the list still fades.
+  const [asOpened, setAsOpened] = useState(recentProjects);
+  const menus = useSidebarMenus();
+  const onOpenChange = (next: boolean) => {
+    if (next) setAsOpened(recentProjects);
+    setOpen(next);
+  };
+  const go = (href: string) => void navigate({ href });
+  // One title before and after the list's code is there: another would take the button beside the name from under a pointer or the focus.
+  return (
+    <AppSidebar.Title
+      action={<AppSidebar.CollapseToggle />}
+      picker={menus?.projectPicker({ org, project, projects, recentProjects: asOpened, onOpenChange, go })}
+    >
+      {name}
+    </AppSidebar.Title>
+  );
+}
+
 function ProjectPanel({ org, project, listed, marks }: { org: string; project: string; listed: string | undefined; marks: MarkedPages }) {
   const session = useSession();
   const pages = useProjectPages(org, project);
@@ -237,14 +263,9 @@ function ProjectPanel({ org, project, listed, marks }: { org: string; project: s
   const pathname = useLocation({ select: (l) => l.pathname });
   const menus = useSidebarMenus();
   const base = projectPath(org, project);
-  const action = <AppSidebar.CollapseToggle />;
   return (
     <>
-      {menus && name ? (
-        <menus.ProjectTitle org={org} project={project} name={name} action={action} />
-      ) : (
-        <AppSidebar.Title action={action}>{name}</AppSidebar.Title>
-      )}
+      <ProjectTitle org={org} project={project} name={name} />
       <AppSidebar.Content>
         {waits && (
           <AppSidebar.Section>

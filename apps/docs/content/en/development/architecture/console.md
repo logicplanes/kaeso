@@ -47,7 +47,7 @@ The console has no styles of its own, except for the still shape of a page that 
 
 ## Bundles
 
-The router splits routes (`autoCodeSplitting`), so a page's code loads with the page. The build rewrites imports from `@logicplanes/kaeso-ui` to the library's per-component entry points, and each `icons.name` to that icon's own import (`uiEntryImports` in `vite.config.ts`). A page then carries only the components and icons it draws. What is closed when a page opens, a dialog, the content of a sheet or a hidden tab, isn't imported by the page: `onPress` and `onTab` in `src/shell/on-press.tsx` load it with the first press. `Reach` around the button or list fetches it before that: quietly once the page has nothing left to load, or as soon as a pointer, a finger or the focus is there.
+The router splits routes (`autoCodeSplitting`), so a page's code loads with the page. The build rewrites imports from `@logicplanes/kaeso-ui` to the library's per-component entry points, and each `icons.name` to that icon's own import (`uiEntryImports` in `vite.config.ts`). A page then carries only the components and icons it draws. What is closed when a page opens, a dialog, the content of a sheet or a hidden tab, isn't imported by the page: `onPress` and `onTab` in `src/shell` load it with the first press. `Reach` around the button or list fetches it before that: quietly once the page has nothing left to load, or as soon as a pointer, a finger or the focus is there.
 
 What the first paint doesn't need loads when it is used:
 
@@ -59,8 +59,9 @@ What the first paint doesn't need loads when it is used:
 - The sidebar's menus
 - Tooltips
 - The date picker's calendar
+- The search list behind a filter or a model button
 
-The sidebar's menus and the calendar also load once the page is idle, so the first press opens them at once. The breakdown, cost share and period picker of the project and organization overviews, and the sign-in steps after the email address, load alongside the data they wait for. A page starts its data in its route's loader, which the router runs as soon as someone points at, focuses or touches a link to it, so the data is usually there when the page opens. A loader asks only for what the page itself asks for with the person's rights, and doesn't wait for it, so it never holds up the change of page. The request logs, audit logs and analytics read their filters and periods in a module of their own (`src/api/queries/route-prefetch.ts`) that only those routes load. The account, organization and instance settings each start their pages' data in their layout's loader (`src/api/queries/settings-prefetch.ts`), and the settings sidebar starts it as soon as a pointer or finger reaches a link.
+The sidebar's menus and the search lists load as soon as the page has its answers, the notices and the calendar once it is idle, and all of them when somebody touches it (`src/shell/still.ts`), so the first press opens them at once. After them come the pages somebody is likely to open next, one after the other and by the person's rights (`src/shell/next-pages.tsx`), but not on a device that saves data or on a 2G line. The breakdown, cost share and period picker of the project and organization overviews, and the sign-in steps after the email address, load alongside the data they wait for. A page starts its data in its route's loader, which the router runs as soon as someone points at, focuses or touches a link to it, so the data is usually there when the page opens. A loader asks only for what the page itself asks for with the person's rights, and doesn't wait for it, so it never holds up the change of page. The request logs, audit logs and analytics read their filters and periods in a module of their own (`src/api/queries/route-prefetch.ts`) that only those routes load. The account, organization and instance settings each start their pages' data in their layout's loader (`src/api/queries/settings-prefetch.ts`), and the settings sidebar starts it as soon as a pointer or finger reaches a link.
 
 `pnpm build` fails when a route's first paint grows past its ceiling in `scripts/budget.mjs`, or when page code from `src/features` reaches the entry. To get back under it:
 
@@ -72,7 +73,7 @@ The sidebar's menus and the calendar also load once the page is idle, so the fir
 
 German and Chinese texts load by route the same way: the entry holds none, a language's first texts load before the first paint, and each route brings the texts its code can show ([catalogs by route](../translations.md#catalogs-by-route)).
 
-The check counts the gzipped JavaScript a route loads first, in English and, with the texts they load first, in German and Chinese. It measures each content hash in a file name as a stand-in of the same length that depends only on the file the name points to: a chunk's hash changes whenever a chunk it imports changes, and new hashes gzip a little differently, so a change elsewhere would move a route's number by up to 0.1 kB. Each line says how many bytes are left under the ceiling, or how many over it.
+The check counts the gzipped JavaScript a route loads first, in English and, with the texts they load first, in German and Chinese. It measures each content hash in a file name as a stand-in of the same length that depends only on the file the name points to: a chunk's hash changes whenever a chunk it imports changes, and new hashes gzip a little differently, so a change elsewhere would move a route's number by up to 0.1 kB. Each line says how many bytes are left under the ceiling, or how many over it. What a page's parts ask for by themselves isn't in that number: the first-load suite counts all code asked for before the content of the pages in `CODE` (`first-load/pages.ts`).
 
 ## Errors
 

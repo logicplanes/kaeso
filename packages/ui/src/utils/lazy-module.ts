@@ -105,8 +105,8 @@ export function useLazyModule<T>(m: LazyModule<T>, wanted: boolean, onFail?: (()
   return wanted ? mod : undefined;
 }
 
-export function useLazyModuleRetried<T>(m: LazyModule<T>, wanted: boolean): [T | undefined, () => void] {
+export function useLazyModuleRetried<T>(m: LazyModule<T>, wanted: boolean): [T | undefined, () => void, boolean] {
   const [failed, setFailed] = useState(false);
   const mod = useLazyModule(m, wanted && !failed, () => setFailed(true));
-  return [mod, () => setFailed(false)];
+  return [mod, () => setFailed(false), failed];
 }

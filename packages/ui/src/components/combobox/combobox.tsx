@@ -1,5 +1,5 @@
 import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
-import { Fragment, forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { forwardRef, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Combobox as BaseCombobox } from "@base-ui/react/combobox";
 import { Autocomplete as BaseAutocomplete } from "@base-ui/react/autocomplete";
 import { cn } from "../../utils/cn.js";
@@ -14,7 +14,8 @@ import { MENU_ICON, MENU_ITEM, MENU_POPUP } from "../menu/styles.js";
 import { Spinner, useDelayedLoading } from "../loader/loader.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 import { TruncatedText } from "../text/truncated.js";
-import { marksIn, searchFor, type Mark, type Search } from "../command-palette/find.js";
+import { marksIn, type Search } from "../command-palette/find.js";
+import { Marked } from "./highlight.js";
 import { resultsOf, type Results } from "./results.js";
 
 import { scrollEdges } from "../../hooks/scroll-edges.js";
@@ -59,39 +60,6 @@ export interface ComboboxOption {
 interface CreateItem extends ComboboxOption {
   __create: true;
 }
-
-export interface HighlightProps {
-  text: string;
-  query: string;
-}
-
-// The letters that were typed at full strength, the rest a step back: by colour alone, or a name would move with every letter.
-const Marked = forwardRef<HTMLSpanElement, { text: string; marks: readonly Mark[] }>(function Marked({ text, marks }, ref) {
-  let at = 0;
-  return (
-    <span ref={ref} className="text-fg-secondary group-data-disabled/item:text-fg-disabled">
-      {marks.map(([start, end]) => {
-        const before = text.slice(at, start);
-        at = end;
-        return (
-          <Fragment key={start}>
-            {before}
-            <span className="text-fg group-data-disabled/item:text-fg-disabled">{text.slice(start, end)}</span>
-          </Fragment>
-        );
-      })}
-      {text.slice(at)}
-    </span>
-  );
-});
-Marked.displayName = "Marked";
-
-export const Highlight = forwardRef<HTMLSpanElement, HighlightProps>(function Highlight({ text, query }, ref) {
-  const marks = query.trim() ? marksIn({ label: text }, searchFor(query)) : [];
-  // Found by something else the row says, or by letters far apart: nothing in it is worth more than the rest.
-  return marks.length ? <Marked ref={ref} text={text} marks={marks} /> : <span ref={ref}>{text}</span>;
-});
-Highlight.displayName = "Highlight";
 
 const found = (text: string, search: Search | null) => (search ? <Marked text={text} marks={marksIn({ label: text }, search)} /> : text);
 

@@ -13,16 +13,10 @@ export { KAESO_RESPONSE_METRICS_DEFAULT_VARIANTS, KAESO_RESPONSE_METRICS_VARIANT
 export type { ResponseMetricsProps } from "./response-metrics.js";
 export { KAESO_PARAMETER_PANEL_DEFAULT_VARIANTS, KAESO_PARAMETER_PANEL_VARIANTS, ParameterPanel } from "./parameter-panel.js";
 export type { ImageParameterOptions, ParameterPanelProps, PlaygroundParameters, ReasoningEffort, ReasoningSummary } from "./parameter-panel.js";
-export { KAESO_MODEL_PICKER_DEFAULT_VARIANTS, KAESO_MODEL_PICKER_VARIANTS, ModelPicker, useModelGroups } from "./model-picker.js";
-export type {
-  ModelPickerOption,
-  ModelPickerProps,
-  ModelPickerProvider,
-  ModelScope,
-  MultiModelPickerProps,
-  ScopeModelPickerProps,
-  SingleModelPickerProps,
-} from "./model-picker.js";
+export { KAESO_MODEL_PICKER_DEFAULT_VARIANTS, KAESO_MODEL_PICKER_VARIANTS, ModelPicker } from "./model-picker.js";
+export { useModelGroups } from "./model-groups.js";
+export type { ModelPickerOption, ModelPickerProvider } from "./model-groups.js";
+export type { ModelPickerProps, ModelScope, MultiModelPickerProps, ScopeModelPickerProps, SingleModelPickerProps } from "./model-picker.js";
 export { KAESO_PROBABILITY_BAR_DEFAULT_VARIANTS, KAESO_PROBABILITY_BAR_VARIANTS, ProbabilityBar } from "./probability-bar.js";
 export type { ProbabilityBarProps } from "./probability-bar.js";
 export { DecisionResponse, KAESO_DECISION_RESPONSE_DEFAULT_VARIANTS, KAESO_DECISION_RESPONSE_VARIANTS } from "./decision-response.js";

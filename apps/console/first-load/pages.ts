@@ -39,3 +39,14 @@ export const ROUNDS: Record<string, number> = {
   playground: 2,
   providers: 2,
 };
+
+/**
+ * The console's code and styles that may be asked for before a page's content stands there, packed: with what its parts ask for
+ * by themselves, which scripts/budget.mjs doesn't see. A dialog, a menu, an editor or a chart that shows in here is loaded too
+ * early: `onPress`, `lazyReady` or `whenStill` (src/shell/) bring it after the content. Lower these when a page gets lighter.
+ */
+export const CODE: Record<string, { kB: number; files: number }> = {
+  "request logs": { kB: 513, files: 194 },
+  playground: { kB: 396, files: 124 },
+  providers: { kB: 381, files: 127 },
+};

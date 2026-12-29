@@ -36,6 +36,12 @@ export function endsWithItsTest(router: AnyRouter): void {
   });
 }
 
+/** The menus and the notices wait for the page to be still or for a hand on it; a test begins with one. */
+async function shellIsThere(): Promise<void> {
+  window.dispatchEvent(new Event("pointermove"));
+  await waitFor(() => expect(toasterIsMounted()).toBe(true));
+}
+
 async function providers(children: ReactNode, locale: Locale): Promise<ReactNode> {
   const initial = await load(locale);
   apply(initial);
@@ -60,7 +66,7 @@ export async function renderApp(path: string, { locale = "en" }: { locale?: Loca
   endsWithItsTest(router);
   const view = render(await providers(<RouterProvider router={router} />, locale));
   await waitFor(() => expect(router.state.resolvedLocation && router.state.status === "idle").toBe(true));
-  await waitFor(() => expect(toasterIsMounted()).toBe(true));
+  await shellIsThere();
   return { ...view, user: userEvent.setup(), router };
 }
 
@@ -73,6 +79,6 @@ export async function renderUi(ui: ReactNode, { path = "/", locale = "en" }: { p
   endsWithItsTest(testRouter);
   await testRouter.load();
   const view = render(await providers(<RouterProvider router={testRouter} />, locale));
-  await waitFor(() => expect(toasterIsMounted()).toBe(true));
+  await shellIsThere();
   return { ...view, user: userEvent.setup() };
 }

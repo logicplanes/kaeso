@@ -4,6 +4,7 @@ import { setFormatLocale } from "@logicplanes/kaeso-ui/format";
 import { type Locale } from "~/i18n";
 import { applyLanguage } from "~/test/language";
 import german from "~/i18n/locales/de/rights.json";
+import english from "~/i18n/locales/en/rights.json";
 import { ORG, PROJECT, catalogue, signedIn } from "~/test/fixtures";
 import { member, paged } from "~/test/fixtures/org";
 import { agents } from "~/test/fixtures/agents";
@@ -11,6 +12,7 @@ import { on } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { api, data } from "./client";
 import { rightEnglish, translateBody } from "./vocabulary";
+import { agentRightIds } from "./vocabulary-agents";
 
 const speak = async (l: Locale) => {
   await applyLanguage(l);
@@ -120,4 +122,14 @@ describe("the gateway's words in a German session", () => {
     expect(await translateBody(status)).toBe(false);
     expect(status.message).toBe("Something the console has never seen.");
   });
+});
+
+it("has the words of every right an agent may be given, not only of those a catalogue names today", async () => {
+  await speak("de");
+  const words = (texts: Record<string, string>, id: string) => ["name", "description"].map((what) => texts[`rights.${camel(id)}.${what}`]);
+  const [first] = agents.account.categories;
+  const rights = agentRightIds().map((id) => ({ ...first?.rights[0], id, name: words(english, id)[0], description: words(english, id)[1] }));
+  on("GET", "me/agents/catalogue", { ...agents, account: { ...agents.account, categories: [{ ...first, rights }] } });
+  const got = data(await api.GET("/platform/v1/me/agents/catalogue")).account.categories[0]?.rights;
+  expect(got?.map((right) => [right.id, right.name, right.description])).toEqual(agentRightIds().map((id) => [id, ...words(german, id)]));
 });

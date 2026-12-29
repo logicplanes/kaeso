@@ -5,7 +5,8 @@ import { portalGrantsQuery, projectServersQuery, projectToolsQuery } from "~/api
 import { t } from "~/i18n";
 import { patchSearch, type SearchPatch } from "~/search";
 import { usePageCreateAction } from "~/shell/create-action";
-import { onTab, useReach } from "~/shell/on-press";
+import { useReach } from "~/shell/on-press";
+import { onTab } from "~/shell/on-tab";
 import { ProjectHeader } from "~/shell/project-header";
 import type { Hint } from "~/kaeso/mcp-servers";
 import { ServersTab, UseServer, type ServersSort } from "./servers-tab";

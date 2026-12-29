@@ -1,8 +1,8 @@
 import { expect, type Browser, type Page as Tab } from "@playwright/test";
 import { ORIGIN, served, test, type Answers } from "./answers";
 import { earlyLeft, firstTheme, noteFirstTheme } from "./browser.js";
-import { file } from "./build";
-import { NAMED, PAGES, ROUNDS, type Page } from "./pages";
+import { file, late, packed } from "./build";
+import { CODE, NAMED, PAGES, ROUNDS, type Page } from "./pages";
 
 interface Opened {
   /** How often the page had to hear from the gateway before its content stood there. */
@@ -10,6 +10,9 @@ interface Opened {
   asked: string[];
   /** What was asked for early and never used. */
   left: string[];
+  /** The console's own files that were asked for before the content stood there, and what they weigh packed. */
+  code: string[];
+  kB: number;
 }
 
 /** Opens a page and holds the gateway's answers back until nothing more is asked for; then all of them come, which is one round. */
@@ -18,6 +21,7 @@ async function opened(browser: Browser, answers: Answers, page: Page): Promise<O
   const context = await browser.newContext();
   const tab = await context.newPage();
   const asked: string[] = [];
+  const code: string[] = [];
   let held: (() => void)[] = [];
   let files = 0;
   let moved = Date.now();
@@ -31,6 +35,7 @@ async function opened(browser: Browser, answers: Answers, page: Page): Promise<O
       await new Promise<void>((resolve) => held.push(resolve));
       return route.fulfill(await answers.answer(request.url(), request.method(), request.postData())).catch(() => {});
     }
+    if (/\.(js|css)$/.test(pathname)) code.push(pathname);
     files++;
     await route.fulfill(file(pathname)).catch(() => {});
     files--;
@@ -49,18 +54,29 @@ async function opened(browser: Browser, answers: Answers, page: Page): Promise<O
     }
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
+  const before = [...new Set(code)];
   const left = (await tab.evaluate(earlyLeft)) ?? [];
   for (const go of held) go();
   await context.close();
-  return { rounds, asked, left };
+  return { rounds, asked, left, code: before, kB: before.reduce((sum, path) => sum + packed(path), 0) / 1024 };
 }
 
 for (const page of [...PAGES, ...NAMED].filter(({ name }) => name in ROUNDS))
-  test(`${page.name}: its content waits for no more rounds of answers than it needs, and nothing is asked twice`, async ({ browser, answers, browserName }) => {
+  test(`${page.name}: its content waits for no more rounds of answers and no more code than it needs, and nothing is asked twice`, async ({
+    browser,
+    answers,
+    browserName,
+  }) => {
     test.skip(browserName !== "chromium", "What the console asks for is the same in every browser.");
-    const { rounds, asked, left } = await opened(browser, answers, page);
+    const { rounds, asked, left, code, kB } = await opened(browser, answers, page);
     expect(answers.missing(), "not answered by src/test/first-load.ts").toEqual([]);
     expect(rounds, asked.join("\n")).toBeLessThanOrEqual(ROUNDS[page.name] ?? 0);
+    const most = CODE[page.name];
+    if (most) {
+      const heaviest = code.sort((a, b) => packed(b) - packed(a)).map((path) => `${(packed(path) / 1024).toFixed(1)} kB ${path}`);
+      expect(Math.round(kB), `kB of code before the content, in ${code.length} files:\n${heaviest.join("\n")}`).toBeLessThanOrEqual(most.kB);
+      expect(code.length, "files of code before the content").toBeLessThanOrEqual(most.files);
+    }
     expect(
       asked.filter((each, i) => asked.indexOf(each) !== i),
       "asked twice",
@@ -110,6 +126,34 @@ test("the month's budget on an overview stands as high before Inter is there as 
   arrive();
   await tab.waitForFunction("document.fonts.check('14px \"Inter Variable\"')");
   expect((await budget.boundingBox())?.height).toBe(before);
+  await context.close();
+});
+
+test("the shell's notices come also while a page waits for an answer that never comes, and nobody touches it", async ({ browser, answers }) => {
+  const context = await browser.newContext();
+  const tab = await context.newPage();
+  await served(tab, answers);
+  await context.route(/\/orgs\/org_northwind\/credentials/, () => {});
+  const notices = tab.waitForResponse((response) => response.url().endsWith(late.listeners), { timeout: 15_000 });
+  await tab.goto(`${ORIGIN}/orgs/org_northwind/providers`);
+  await notices;
+  await expect(tab.getByRole("button", { name: "Add provider key" })).toHaveCount(0);
+  await context.close();
+});
+
+// A finger gives no sign before its press, and the menu is a phone's way to every other page.
+test("a phone's menu is asked for as soon as the page has its answers, before what waits until the page is still", async ({ browser, answers }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const tab = await context.newPage();
+  await served(tab, answers);
+  const asked: string[] = [];
+  tab.on("request", (request) => void asked.push(new URL(request.url()).pathname));
+  const notices = tab.waitForRequest((request) => request.url().endsWith(late.listeners));
+  await tab.goto(`${ORIGIN}/orgs/org_northwind/projects`);
+  await notices;
+  const at = (file: RegExp) => asked.findIndex((path) => file.test(path));
+  expect(at(/\/sidebar-menus-/)).toBeGreaterThan(at(/\/orgs\/org_northwind\/projects$/));
+  expect(at(/\/sidebar-menus-/)).toBeLessThan(at(/\/listeners-/));
   await context.close();
 });
 

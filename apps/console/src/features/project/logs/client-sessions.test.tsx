@@ -7,7 +7,8 @@ import { projectData, projectPath } from "~/test/fixtures/project";
 import { SESSION, clientGroup, logEntry, logRow, logsData } from "~/test/fixtures/project-logs";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
-import { agentLabel, agentRows, promptRows, requestClassLabel, shortId, workspaceLabel } from "./client-sessions";
+import { agentLabel, requestClassLabel, shortId } from "./client-sessions";
+import { agentRows, promptRows, workspaceLabel } from "./session-summary";
 import { startedText } from "./columns";
 
 const PROMPT = "0d6a9f6e-5b7f-4a0e-9a3c-6f1e2b8d4c21";

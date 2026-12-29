@@ -2,7 +2,8 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ModelPicker, type ModelPickerOption, type ModelScope } from "./model-picker.js";
+import type { ModelPickerOption } from "./model-groups.js";
+import { ModelPicker, type ModelScope } from "./model-picker.js";
 
 const providers = [
   { id: "openai", name: "OpenAI" },

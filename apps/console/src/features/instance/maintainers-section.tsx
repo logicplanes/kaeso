@@ -12,7 +12,12 @@ import { UsageReportSwitch, reportText } from "./usage-report-settings";
 const UsageReportSheet = lazyReady(() => import("./maintainers-sheets").then((m) => m.UsageReportSheet));
 const FeedbackSheet = lazyReady(() => import("./maintainers-sheets").then((m) => m.FeedbackSheet));
 
-const Details = ({ onClick, children }: { onClick: () => void; children: string }) => <TextAction onClick={onClick}>{children}</TextAction>;
+/** On a phone on a line of its own: behind the sentence it stood there or not by a pixel, and moved once the font arrived. */
+const Details = ({ onClick, children }: { onClick: () => void; children: string }) => (
+  <span className="max-sm:block">
+    <TextAction onClick={onClick}>{children}</TextAction>
+  </span>
+);
 
 function Report({ query }: { query: UseQueryResult<UsageReportView> }) {
   const [open, setOpen] = useState(false);

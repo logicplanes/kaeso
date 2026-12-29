@@ -9,5 +9,6 @@ export { InsetContent, useGutterPadded, useInset } from "./inset.js";
 export type { StatusTone } from "./tone.js";
 export { useCompact, usePhone } from "../hooks/use-compact.js";
 export { PHONE, isPhone, useMediaQuery } from "../hooks/use-phone.js";
+export { preloadCommandList } from "../components/command-list/load-list.js";
 export { lazyModule, preload, type LazyModule, type LazyModuleOptions } from "./lazy-module.js";
 export { closeTopLayer, hasTopLayer } from "./phone-layer.js";

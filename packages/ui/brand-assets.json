@@ -4655,15 +4655,15 @@
       "kind": "font",
       "owner": "Geist Mono",
       "product": "Geist Mono",
-      "source": "Latin and Latin Extended subsets of Geist Mono from Fontsource, byte-identical to the Fontsource variable build.",
+      "source": "Latin and Latin Extended subsets of Geist Mono from Fontsource's variable build, cut to the weights 400 to 700 by scripts/interface-fonts.py.",
       "files": [
         {
           "file": "packages/ui/src/styles/fonts/geist-mono-latin-wght-normal.woff2",
-          "sha256": "684ad5b531f81d43c1e8c7038262d5db7cdc1f68006e04d6c7769efa8d33c8cc"
+          "sha256": "95ef5929337619349230724b52cc467e986e852dbf5e80b146d4fa5c446396f5"
         },
         {
           "file": "packages/ui/src/styles/fonts/geist-mono-latin-ext-wght-normal.woff2",
-          "sha256": "1a189eb997c3e2ece68373e387afaec9e8617424186c4b1ab3cff7c54ba6223b"
+          "sha256": "58e31a3840c8b356a4842f768b86158630c0a53ca8737cb1c95e60ff924ae144"
         }
       ],
       "basis": "Published under an open licence.",
@@ -4692,15 +4692,15 @@
       "kind": "font",
       "owner": "Inter",
       "product": "Inter",
-      "source": "Latin and Latin Extended subsets of Inter from Fontsource, byte-identical to the Fontsource variable build.",
+      "source": "Latin and Latin Extended subsets of Inter from Fontsource's variable build, cut to the weights 400 to 700 by scripts/interface-fonts.py.",
       "files": [
         {
           "file": "packages/ui/src/styles/fonts/inter-latin-opsz-normal.woff2",
-          "sha256": "2c295d99e26dcf357d4d01bcf270fd6924b600c9a13dd8c363ef114f4c6976fa"
+          "sha256": "b56437380cf085795e9a2b08685649770060868cda019bcc7f04d6137482bd03"
         },
         {
           "file": "packages/ui/src/styles/fonts/inter-latin-ext-opsz-normal.woff2",
-          "sha256": "5e6d4fe9d9f4bff8b2a2469d25ab19576bb85331e22c6ed51398e16f95d56a9c"
+          "sha256": "ff06351d65ec10dac075a75a727d123cc6a6949a731a572732e2415808fef920"
         }
       ],
       "basis": "Published under an open licence.",

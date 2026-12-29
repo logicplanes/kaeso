@@ -2,7 +2,7 @@ import { StrictMode, useState } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { KindSwitch } from "./tool-calls";
+import { KindSwitch } from "./kind-switch";
 
 // Each kind is a page of its own: the switch is drawn anew whenever the kind changes.
 function Pages() {

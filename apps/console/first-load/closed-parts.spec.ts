@@ -1,5 +1,6 @@
 import { expect, type Browser, type Page, type Route } from "@playwright/test";
 import { ORIGIN, served, test, type Answers } from "./answers";
+import { late } from "./build";
 
 const project = "/orgs/org_northwind/projects/proj_checkout";
 
@@ -13,8 +14,12 @@ async function open(browser: Browser, answers: Answers, path: string, name: stri
   const tab = await context.newPage();
   await tab.addInitScript({ content: `Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: true } })` });
   await served(tab, answers);
+  const shell = Promise.all([late.listeners, late.toast].map((file) => tab.waitForResponse((r) => r.url().endsWith(file))));
   await tab.goto(ORIGIN + path);
   await expect(tab.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
+  // A hand on the page: the notices and the menus come at once, not when it is still.
+  await tab.evaluate("dispatchEvent(new Event('pointermove'))");
+  await shell;
   await tab.waitForLoadState("networkidle");
   const files = { fail: true, asked: 0 };
   await tab.route(/\/assets\/[^?]+\.js(\?|$)/, async (route) => {
