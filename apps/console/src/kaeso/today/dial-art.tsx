@@ -6,12 +6,15 @@ import { joinClauses } from "~/format/labels";
 import { t } from "~/i18n";
 import { LINE, names, useRoom } from "~/kaeso/tiles/drawing";
 import { byHour, fitted, handAt, highest, outlineOf, polar, quarterUnder, QUARTERS, timeAt, timeOf, usualLine, type Dial, type Figure } from "./dial";
+import { smallWords } from "./lengths";
 
 const USUAL = "var(--today-usual)";
 const QUIET = "var(--today-line)";
 const FAILED = "var(--k-danger)";
 const INNER = 0.54;
 const GLIDE = 240;
+/** Under this width the board is a phone's, as today.css has it. */
+export const PHONE = 560;
 // Words and pictures keep this from a tile's edge.
 const EDGE = 20;
 // How wide the time is written.
@@ -176,14 +179,16 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
   const [quarter, setQuarter] = useState<number | null>(null);
   const narrow = width < 500;
   const [w, h] = [Math.max(1, width - 2 * EDGE), Math.max(1, height - 2 * EDGE)];
+  // The smaller the dial, the more of it its words need.
+  const hole = Math.min(0.66, INNER + Math.max(0, 300 - Math.min(w, h)) / 600);
   const taken = (px: number, py: number) => x.drawn && (narrow ? px < NAME.width && py < NAME.height : px > w - NAME.width && py > h - NAME.height);
-  const { size, left, top } = fitted(outlineOf(x, INNER), w, h, {
+  const { size, left, top } = fitted(outlineOf(x, hole), w, h, {
     lean: height / 10,
-    level: x.drawn ? outlineOf({ ...x, was: x.usual }, INNER) : undefined,
+    level: x.drawn ? outlineOf({ ...x, was: x.usual }, hole) : undefined,
     taken,
   });
   const center = size / 2;
-  const inner = Math.round(center * INNER);
+  const inner = Math.round(center * hole);
   const last = Math.floor(now);
   const point = (q: number | null) => {
     setQuarter(q);
@@ -202,7 +207,7 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
     else return;
     e.preventDefault();
   };
-  const beyond = handAt(x, now, INNER);
+  const beyond = handAt(x, now, hole);
   const time = timeAt(beyond, now);
   // The dial's size and place are the day's, not the hour's: where the time has no room beside the hand, it isn't written.
   const [near, line] = [left + center + time.x * center, top + center + time.y * center];
@@ -210,13 +215,9 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
   const atHand = Math.min(near, far) > -SPARE && Math.max(near, far) < w + SPARE && line > 0 && line < h && !taken(Math.min(near, far), line - 8);
   // Then the hand ends before the tile does, and before the usual day's name.
   let end = beyond * center;
-  const over = ([px, py]: readonly [number, number]) =>
-    Math.min(left + px, top + py) < -SPARE / 2 ||
-    left + px > w + SPARE / 2 ||
-    top + py > h + SPARE / 2 ||
-    taken(left + px, top + py - 8) ||
-    taken(left + px, top + py + 8);
-  while (!atHand && end > inner && over(polar(center, end, now))) end--;
+  const free = ([px, py]: readonly [number, number]) =>
+    Math.abs(left + px - w / 2) < w / 2 + 5 && Math.abs(top + py - h / 2) < h / 2 + 5 && ![-8, 8].some((off) => taken(left + px, top + py + off));
+  while (!atHand && end > inner && !free(polar(center, end, now))) end--;
   const [hand, foot] = [polar(center, end, now), polar(center, end - 20, now)];
   const coming = quarter !== null && quarter > last;
   const usual = quarter === null ? 0 : x.usual[quarter]!;
@@ -289,7 +290,7 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
               </text>
             )}
             {[0, 6, 12, 18].map((h) => {
-              const [px, py] = polar(center, inner - 16, h, 24);
+              const [px, py] = polar(center, inner - (narrow && inner < 90 ? 12 : 16), h, 24);
               return (
                 <text key={h} x={px} y={py + 4} textAnchor="middle" fontSize={12} fill="var(--k-text-secondary)" className="tabular">
                   {String(h).padStart(2, "0")}
@@ -306,7 +307,7 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
                 {write(shown)}
               </div>
               <div className="mt-6 text-body text-fg">{quarter === null ? figureToday(figure) : `${clockAt(quarter)}–${clockAt(quarter + 1)}`}</div>
-              <div className="text-body text-fg-secondary tabular">{says}</div>
+              <div className={names("text-fg-secondary tabular", inner < 90 ? "text-small" : "text-body")}>{says}</div>
             </div>
           </div>
         </div>
@@ -332,37 +333,48 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
 export interface SmallDialsProps {
   dials: readonly { figure: Figure; x: Dial; write: Write; area: string }[];
   now: number;
-  /** Whether each stands over its words, as on a phone, and not at the end of their line. */
-  over: boolean;
+  /** How wide the board is. */
+  board: number;
   onPress: (figure: Figure) => void;
 }
 
 /** The day's other two figures, an hour a stroke; pressed, one takes the large dial's place. Both rings are one size and stand in one place. */
-export function SmallDials({ dials, now, over, onPress }: SmallDialsProps) {
+export function SmallDials({ dials, now, board, onPress }: SmallDialsProps) {
   const rooms = [useRoom<HTMLSpanElement>(), useRoom<HTMLSpanElement>()] as const;
   const width = Math.min(rooms[0][1].width, rooms[1][1].width);
   const height = Math.min(rooms[0][1].height, rooms[1][1].height);
   const hours = dials.map((d) => byHour(d.x));
+  const words = dials.map(({ figure, x, write }) => ({
+    figure: write(x.total),
+    lines: [figureToday(figure), ...(x.usually === undefined ? [] : [t("kaeso.today.usuallySo", "usually {amount}", { amount: write(x.usually) })])],
+  }));
+  const { over, size: type } = smallWords((board < PHONE ? board / 2 - 4 : board / 4 - 4) - 2 * EDGE, words);
   const { size, left, top } = fitted(
     hours.flatMap((x) => outlineOf(x, INNER)),
     Math.max(1, width),
     Math.max(1, height),
-    { end: !over },
+    { end: true },
   );
-  return dials.map(({ figure, x, write, area }, i) => (
+  return dials.map(({ figure, area }, i) => (
     <button
       key={area + figure}
       type="button"
-      className="tiles-blue today-small relative flex min-h-0 min-w-0 cursor-pointer items-stretch justify-between gap-12 overflow-hidden rounded-panel bg-fill-1 p-20 text-start transition-control hover:bg-fill-2 focus-ring-inset"
+      className={names(
+        "tiles-blue today-small relative flex min-w-0 cursor-pointer items-stretch gap-12 overflow-hidden rounded-panel bg-fill-1 p-20 text-start transition-control hover:bg-fill-2 focus-ring-inset",
+        over ? "today-over justify-end" : "justify-between",
+      )}
       style={{ gridArea: area }}
       onClick={() => onPress(figure)}
     >
-      <span className="-mb-2 flex shrink-0 flex-col justify-end whitespace-nowrap">
-        <span className="text-metric text-fg tabular">{write(x.total)}</span>
-        <span className="mt-4 text-body text-fg">{figureToday(figure)}</span>
-        {x.usually !== undefined && (
-          <span className="text-body text-fg-secondary tabular">{t("kaeso.today.usuallySo", "usually {amount}", { amount: write(x.usually) })}</span>
-        )}
+      <span className={names("-mb-2 flex shrink-0 flex-col justify-end", !over && "whitespace-nowrap")}>
+        <span className="text-metric text-fg tabular" style={{ fontSize: type }}>
+          {words[i]!.figure}
+        </span>
+        {words[i]!.lines.map((line, k) => (
+          <span key={k} className={k ? "text-body text-fg-secondary tabular" : "mt-4 text-body text-fg"}>
+            {line}
+          </span>
+        ))}
       </span>
       <span ref={rooms[i]![0]} className="today-small-dial relative min-w-0 shrink" aria-hidden>
         {width > 0 && (

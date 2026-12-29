@@ -14,20 +14,22 @@
     --today-least: 684px;
   }
 }
+/* One bento from the widest panel down to a phone's: the dial at the left with half the width, what needs somebody at its right, the
+   small dials under that, and every row at least as tall as its words. Under 760px the month moves up beside the small dials and
+   the hours take the whole last row, for there the first row's two tiles are as tall as each other by themselves. Only where two
+   tiles have no room beside each other, under 560px, do they stand one over the other. */
 @utility today-board {
   display: grid;
   flex: 1;
   gap: 8px;
   min-height: var(--today-least, 700px);
-  grid-template: "dial need need" minmax(280px, 1.12fr) "dial one two" minmax(128px, 0.5fr) "low low low" minmax(236px, 1fr) / 2fr 1fr 1fr;
-  @container today (width < 860px) {
+  grid-template: "dial need need" minmax(min-content, 1.12fr) "dial one two" minmax(min-content, 0.5fr) "low low low" minmax(236px, 1fr) / 2fr 1fr 1fr;
+  @container today (width < 760px) {
+    grid-template: "dial need need" minmax(min-content, 1.4fr) "month one two" minmax(min-content, 0.6fr) "hours hours hours" minmax(236px, 1fr) / 2fr 1fr 1fr;
+  }
+  @container today (width < 560px) {
     flex: none;
     min-height: 0;
-    grid-template:
-      "dial dial" 440px "need need" auto "month one" minmax(148px, auto) "month two" minmax(148px, auto) "hours hours" minmax(280px, auto)
-      / 2fr 1fr;
-  }
-  @container today (width < 580px) {
     grid-template: "dial dial" 376px "need need" auto "month month" auto "one two" auto "hours hours" auto / 1fr 1fr;
   }
 }
@@ -38,7 +40,7 @@
   grid-template: "month hours" 1fr / 1fr 2fr;
   gap: 8px;
   min-height: 0;
-  @container today (width < 860px) {
+  @container today (width < 760px) {
     display: contents;
   }
 }
@@ -48,25 +50,37 @@
   gap: 2px;
 }
 @utility today-month {
-  @container today (width < 580px) {
+  @container today (width < 560px) {
     height: 252px;
   }
 }
-/* On a phone a small dial stands over its words. */
+/* A small dial stands at the end of its words, and where they leave it no room (lengths.ts), over them, where a long line wraps. Under 870px no
+   words do. */
 @utility today-small {
-  @container today (width < 580px) {
-    flex-direction: column-reverse;
+  min-height: 128px;
+  @container today (width < 870px) {
+    min-height: 208px;
   }
 }
 @utility today-small-dial {
   width: clamp(84px, 48%, 200px);
-  @container today (width < 580px) {
+}
+@utility today-over {
+  flex-direction: column-reverse;
+  min-height: 208px;
+  & .today-small-dial {
     width: 100%;
-    height: 96px;
+    height: 84px;
+    @container today (width < 560px) {
+      height: 96px;
+    }
   }
 }
 /* The dial fills its tile unevenly, so the keyboard's ring goes round the tile. */
 @utility today-dial {
+  @container today (560px <= width < 760px) {
+    min-height: 360px;
+  }
   @variant focus-within-visible {
     outline: 2px solid var(--k-focus);
     outline-offset: -2px;

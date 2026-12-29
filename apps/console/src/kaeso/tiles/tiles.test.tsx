@@ -48,6 +48,33 @@ describe("Tiles", () => {
     expect(area("Claude Opus 5.6") / area("Claude Sonnet 5.6")).toBeCloseTo(70 / 38, 0);
   });
 
+  it("has the sum under a name that leaves it no room beside it, and the comparison after the sum, so two tiles stay beside each other", () => {
+    size = { width: 560, height: 440 };
+    render(<Board tiles={BOARD.map((x) => (x.id === "Checkout assistant" ? { ...x, change: "+24%" } : x))} />);
+    const [one, two] = [tile("Research agent"), tile("Checkout assistant")];
+    expect(two.style.top).toBe(one.style.top);
+    expect(within(one).getByRole("heading")).toHaveTextContent(/^Research agent.*\$94\.00$/);
+    expect(within(two).getByRole("heading")).toHaveTextContent(/^Checkout assistant\$66\.00\+24%$/);
+  });
+
+  it("draws a tile without room for its largest field's name whole, says how many it holds, and still opens it", async () => {
+    size = { width: 640, height: 440 };
+    const long = [field("Somebody with a very long name", 20), field("Ben", 5)];
+    render(
+      <Board
+        tiles={[
+          { ...field("Claude Sonnet", 75), fields: [field("Ada", 75)] },
+          { ...field("GPT-6.2 Sol", 25), fields: long },
+        ]}
+      />,
+    );
+    const whole = tile("GPT-6.2 Sol");
+    expect(whole).toHaveTextContent(/^GPT-6\.2 Sol\$25\.00Split into 2$/);
+    expect(whole.querySelectorAll("[data-course]")).toHaveLength(1);
+    await userEvent.click(within(whole).getByRole("button"));
+    expect(screen.getByText("Somebody with a very long name")).toBeInTheDocument();
+  });
+
   it("glides after what a person does, and stands at once in a new room", async () => {
     const watching = new Set<() => void>();
     vi.stubGlobal(

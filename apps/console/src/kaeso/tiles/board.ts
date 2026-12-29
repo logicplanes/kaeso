@@ -5,6 +5,8 @@ export const GAP = 8;
 export const SEAM = 4;
 export const PAD = 8;
 export const HEAD = 48;
+/** A head whose sum stands under the name. */
+export const HEAD_OF_TWO = 76;
 export const FOOT = 32;
 export const REST = 52;
 /** From here on a field has two lines, its name over its figure. */
@@ -16,6 +18,8 @@ const FRAME = HEAD + PAD + GAP;
 const TILE = 21_000;
 const FIELD = 9_500;
 const MOST = 12;
+// What it costs a board to be a pile of strips: more than any shape, less than a name without room.
+const PILE = 1.5;
 // A narrow board is one column: this high for all its values, at most eight tiles, none lower than a line.
 const COLUMN = 640;
 const MOST_IN_COLUMN = 8;
@@ -54,6 +58,10 @@ export interface PlacedTile {
   id: string;
   box: TileBox;
   fields: PlacedField[];
+  /** Whether its sum stands under its name, for want of room beside it. */
+  two: boolean;
+  /** Whether it stands without its fields, as the largest has no room for its name; its foot then counts them all. */
+  whole: boolean;
   /** The fields its foot counts. */
   foot: readonly string[];
 }
@@ -173,26 +181,37 @@ function moved(words: BoardWords, plan: Inside, w: number, h: number): { fields:
   };
 }
 
-const forFields = (b: TileBox) => [Math.max(0, b.w - GAP - 2 * PAD), Math.max(0, b.h - GAP - HEAD - PAD)] as const;
-/** Room for a tile's name and sum in its head; in a column the sum may be as small as the name. */
-const headed = (words: BoardWords, tile: BoardPart, value: number, w: number, narrow: boolean) =>
-  words.width(tile.label) + words.width(words.write(value), narrow ? 14 : 20) + 76 <= w - GAP;
+const forFields = (b: TileBox, two: boolean) => [Math.max(0, b.w - GAP - 2 * PAD), Math.max(0, b.h - GAP - (two ? HEAD_OF_TWO : HEAD) - PAD)] as const;
+/** How wide a tile's head is with its name and sum beside each other, where the sum may be as small as the name, or, with `two`, one under the other. */
+const headOf = (words: BoardWords, tile: BoardPart, value: number, two: boolean) => {
+  const [name, sum] = [words.width(tile.label), words.width(words.write(value), two ? 20 : 14)];
+  return (two ? Math.max(name + 28, sum) - 40 : name + sum) + 68 + GAP;
+};
+
+/** How a tile is laid out: its fields, whether its sum stands under its name, and whether it stands whole, without fields. */
+interface Laid extends Inside {
+  two: boolean;
+  whole: boolean;
+}
 
 export interface BoardPlan {
   shown: readonly BoardTile[];
   folded: readonly BoardTile[];
   cut: TileCut | undefined;
-  inner: ReadonlyMap<string, Inside>;
+  inner: ReadonlyMap<string, Laid>;
   narrow: boolean;
   w: number;
   h: number;
 }
 
 const stage = (w: number, h: number, folded: number): TileBox => ({ x: 0, y: 0, w: w + GAP, h: h - (folded ? REST : 0) + GAP });
-const column = (tiles: readonly BoardTile[], worth: Worth, w: number) => {
+/** Where a cut puts the tiles, or, on a narrow board, a column. */
+const placed = (cut: TileCut | undefined, tiles: readonly BoardTile[], worth: Worth, w: number, h: number, folded: number, narrow: boolean) => {
   const by = new Map(tiles.map((t) => [t.id, worth(t)]));
-  const live = tiles.filter((t) => worth(t) > 0).length;
-  return stackTiles([...by.keys()], (key) => by.get(key)!, FRAME, { x: 0, y: 0, w: w + GAP, h: COLUMN + live * FRAME });
+  const keys = [...by.keys()];
+  const value = (key: string) => by.get(key)!;
+  const box = stage(w, narrow ? COLUMN + keys.filter(value).length * FRAME - GAP : h, narrow ? 0 : folded);
+  return narrow ? stackTiles(keys, value, FRAME, box) : placeFramed(cut, keys, value, (width) => width * FRAME, box);
 };
 
 /** What the period decides: which tiles stand, and how the board and each of them is cut. It stays while one points at a step. */
@@ -205,22 +224,36 @@ export function planBoard(words: BoardWords, tiles: readonly BoardTile[], w: num
   let folded = live.filter((t) => !shown.includes(t));
   for (;;) {
     const box = stage(w, h, folded.length);
-    const keys = shown.map((t) => t.id);
-    const by = new Map(shown.map((t) => [t.id, t.value]));
-    const solve = (of: TileCut | undefined, value: (key: string) => number) => placeFramed(of, keys, value, (width) => width * FRAME, box);
-    const parts = shown.map((t) => ({
-      key: t.id,
-      value: t.value,
-      needs: words.width(t.label) + words.width(words.write(t.value), 20) + 86,
-      tall: FRAME + (t.fields.length > 1 ? 66 : 40),
-    }));
-    const cut = narrow ? undefined : cutTiles(parts, box, solve);
-    const at = narrow ? column(shown, inPeriod, w) : solve(cut, (key) => by.get(key)!);
-    const inner = new Map(shown.map((t) => [t.id, inside(words, t.fields, ...forFields(at.get(t.id)!))]));
-    const tight = shown.some((t) => !headed(words, t, t.value, at.get(t.id)!.w, narrow) || !inner.get(t.id)!.ok);
-    const last = shown.at(-1);
-    if (!tight || !last || shown.length < 2) return { shown, folded, cut, inner, narrow, w, h };
-    folded = [last, ...folded];
+    const solve = (of: TileCut | undefined) => placed(of, shown, inPeriod, w, h, folded.length, narrow);
+    // Beside each other first, then with the sums under the names, then without the fields of a tile whose largest has no room for its
+    // name, then one over the other, and only then with one tile fewer.
+    let plan: BoardPlan | undefined;
+    for (const way of narrow ? [0] : [0, 1, 2, 3]) {
+      const [under, pile] = [way === 1 || way === 2, way === 3];
+      const parts = shown.map((t) => ({
+        key: t.id,
+        value: t.value,
+        needs: headOf(words, t, t.value, under),
+        tall: FRAME + (t.fields.length > 1 ? 66 : 40),
+      }));
+      const cut = narrow ? undefined : cutTiles(parts, box, solve, pile ? 0 : PILE);
+      const at = solve(cut);
+      const inner = new Map(
+        shown.map((t) => {
+          const box = at.get(t.id)!;
+          const two = under && headOf(words, t, t.value, false) > box.w;
+          const room = forFields(box, two);
+          const fields = inside(words, t.fields, ...room);
+          const whole = !t.fields.length || (way === 2 && !fields.ok && roomy(room[1]));
+          return [t.id, { ...fields, two, whole, ok: (whole || fields.ok) && headOf(words, t, t.value, two) <= box.w }];
+        }),
+      );
+      plan = { shown, folded, cut, inner, narrow, w, h };
+      const piled = !narrow && shown.length > 1 && shown.every((t) => at.get(t.id)!.w >= box.w - 1);
+      if ((pile || !piled) && shown.every((t) => inner.get(t.id)!.ok)) return plan;
+    }
+    if (plan && shown.length < 2) return plan;
+    folded = [...shown.slice(-1), ...folded];
     shown = shown.slice(0, -1);
   }
 }
@@ -232,25 +265,21 @@ export function layBoard(words: BoardWords, plan: BoardPlan, tiles: readonly Boa
   let shown = plan.shown.map(again).filter((t) => t.now > 0);
   let folded = plan.folded.map(again);
   for (;;) {
-    const by = new Map(shown.map((t) => [t.id, t.now]));
-    const keys = plan.shown.map((t) => t.id);
-    const at = plan.narrow
-      ? column(shown, atPresent, plan.w)
-      : placeFramed(
-          plan.cut,
-          keys,
-          (key) => by.get(key) ?? 0,
-          (width) => width * FRAME,
-          stage(plan.w, plan.h, folded.length),
-        );
+    // One that stepped aside keeps its place in the cut, without any room.
+    const at = placed(plan.cut, plan.shown, (p) => shown.find((t) => t.id === p.id)?.now ?? 0, plan.w, plan.h, folded.length, plan.narrow);
     const out = shown.map((tile) => {
       const now = new Map(tile.fields.map((f) => [f.id, f]));
-      const { keep, lost, ...rest } = plan.inner.get(tile.id)!;
-      const today = (p: BoardPart) => now.get(p.id)!;
+      const inner = plan.inner.get(tile.id)!;
+      const { two, whole } = inner;
+      const today = (parts: readonly BoardPart[]) => parts.map((p) => now.get(p.id)!);
       const box = at.get(tile.id)!;
-      return { tile, box, in: moved(words, { ...rest, keep: keep.map(today), lost: lost.map(today) }, ...forFields(box)) };
+      const live = tile.fields.filter((f) => f.now > 0).map((f) => f.id);
+      const { ok, ...rest } = whole
+        ? { fields: [], foot: live.length > 1 ? live : [], ok: true }
+        : moved(words, { ...inner, keep: today(inner.keep), lost: today(inner.lost) }, ...forFields(box, two));
+      return { box, ok: ok && headOf(words, tile, tile.now, two) <= box.w, id: tile.id, two, whole, ...rest };
     });
-    if (shown.length > 1 && out.some((o) => !headed(words, o.tile, o.tile.now, o.box.w, plan.narrow) || !o.in.ok)) {
+    if (shown.length > 1 && out.some((o) => !o.ok)) {
       const gone = smallest(shown) as BoardTile;
       shown = shown.filter((t) => t !== gone);
       folded = [gone, ...folded];
@@ -258,12 +287,7 @@ export function layBoard(words: BoardWords, plan: BoardPlan, tiles: readonly Boa
     }
     const height = plan.narrow ? Math.max(0, sum(out.map((o) => o.box.h)) - GAP) + (folded.length ? REST : 0) : plan.h;
     return {
-      tiles: out.map(({ tile, box, in: { fields, foot } }) => ({
-        id: tile.id,
-        box: { x: box.x, y: box.y, w: Math.max(0, box.w - GAP), h: Math.max(0, box.h - GAP) },
-        fields,
-        foot,
-      })),
+      tiles: out.map(({ box: { x, y, w, h }, ok: _, ...rest }) => ({ ...rest, box: { x, y, w: Math.max(0, w - GAP), h: Math.max(0, h - GAP) } })),
       folded: folded.map((t) => t.id),
       height,
     };

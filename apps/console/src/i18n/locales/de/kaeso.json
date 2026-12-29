@@ -759,6 +759,7 @@
   "kaeso.analytics.allFailures": "Alle Fehlerarten",
   "kaeso.analytics.failed": "Die Nutzung konnte nicht geladen werden",
   "kaeso.tiles.more": "{count, plural, one {# weiteres} other {# weitere}}",
+  "kaeso.tiles.parts": "Auf {count} verteilt",
   "kaeso.analytics.unseenMember": "Mitglied {id}",
   "kaeso.analytics.unseenProject": "Projekt {id}",
   "kaeso.analytics.unseenProviderKey": "Anbieter-Schlüssel {id}",

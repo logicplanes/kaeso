@@ -767,6 +767,7 @@
   "kaeso.shownOnce.close": "Close without copying",
   "kaeso.shownOnce.goBack": "Go back",
   "kaeso.tiles.more": "{count, plural, other {# more}}",
+  "kaeso.tiles.parts": "Split into {count}",
   "kaeso.today.asUsual": "as usual",
   "kaeso.today.budget.gone": "{level, select, org {The organization} group {A group} member {A member} key {An API key} other {{here, select, yes {This project} other {{name}}}}} has used up a budget",
   "kaeso.today.budget.refuses": "requests are refused",

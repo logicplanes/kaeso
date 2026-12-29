@@ -79,12 +79,14 @@ type Value = (key: string) => number;
 
 /**
  * Of all ways to begin the cut, the one under which most parts have room for their words, and of those the calmest shapes.
- * `solve` says where a cut puts the parts, where that isn't simply their share.
+ * `solve` says where a cut puts the parts, where that isn't simply their share, and `stacked` what it costs that they all lie one
+ * over the other, which a board is to do only where the words leave no other way.
  */
 export function cutTiles(
   parts: readonly TilePart[],
   box: TileBox,
   solve: (of: TileCut | undefined, value: Value) => Map<string, TileBox> = (of, value) => placeTiles(of, value, box),
+  stacked = 0,
 ): TileCut | undefined {
   const list = parts.filter((p) => p.value > 0).sort((a, b) => b.value - a.value || a.key.localeCompare(b.key));
   const depth = Math.min(DECIDED, list.length);
@@ -105,7 +107,9 @@ export function cutTiles(
         return (lack > 1 ? 2 + lack : 0) + (r.h < low ? 3 + (4 * (low - r.h)) / low : 0) + shape;
       }),
     );
-    if (bad < least) [least, best] = [bad, tried];
+    const pile = list.length > 1 && list.every((p) => at.get(p.key)!.w >= box.w - 1);
+    const costs = bad + (pile ? stacked : 0);
+    if (costs < least) [least, best] = [costs, tried];
   }
   return best;
 }

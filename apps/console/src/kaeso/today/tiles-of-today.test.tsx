@@ -144,6 +144,7 @@ const Hours = (props: Partial<HoursTileProps>) => {
   return (
     <HoursTile
       title="Projects by the hour"
+      phone={false}
       total={rows.length}
       all="/all"
       figure="requests"
@@ -181,7 +182,7 @@ describe("the day hour by hour", () => {
 
   it("stands name over hours on a phone, where the rest has no names", async () => {
     size = { width: 360, height: 700 };
-    await renderUi(<Hours total={9} rows={Array.from({ length: 9 }, (_, i) => row(`p${i}`, 90 - i))} />);
+    await renderUi(<Hours phone total={9} rows={Array.from({ length: 9 }, (_, i) => row(`p${i}`, 90 - i))} />);
     expect(rows()).toHaveLength(6);
     expect(rows().at(-1)).toMatch(/^4 more\d+$/);
     expect(screen.queryByText("06")).not.toBeInTheDocument();
@@ -274,6 +275,23 @@ describe("the month", () => {
     const month = { ...MONTH, budget: { limit_id: "lim_1", currency: "USD", amount: "60.50", used: "60", hard: true, resets_at: null } };
     await renderUi(<Month month={month} />);
     expect(screen.getByText("Lasts until today")).toBeInTheDocument();
+  });
+
+  it("keeps the last line of its words away from the stair, or has it beside the budget, or leaves it out where neither has room", async () => {
+    const budget = (amount: string) => ({ limit_id: "lim_1", currency: "USD", amount, used: "60", hard: true, resets_at: null });
+    const steep = { ...MONTH, days: MONTH.days.map((d) => ({ ...d, cost: "30" })) };
+    const standing = async (width: number, month: OverviewMonth) => {
+      size = { width, height: width / 2 + 30 };
+      const { unmount } = await renderUi(<Month month={month} />);
+      const line = screen.queryByText(/expected$/)?.parentElement;
+      const where = !line ? "nowhere" : line.classList.contains("top-14") ? "beside the budget" : "under the figure";
+      expect(screen.getByRole("link", { name: /expected/ })).toBeInTheDocument();
+      unmount();
+      return where;
+    };
+    expect(await standing(620, { ...MONTH, budget: budget("400") })).toBe("under the figure");
+    expect(await standing(265, { ...steep, budget: budget("124") })).toBe("beside the budget");
+    expect(await standing(200, { ...steep, budget: budget("124") })).toBe("nowhere");
   });
 
   it("keeps its first step over the round corner, and its budget's line as far from the edges as its words", async () => {
