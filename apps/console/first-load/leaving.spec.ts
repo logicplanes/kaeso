@@ -1,5 +1,6 @@
 import { expect, type Browser, type Page } from "@playwright/test";
-import { ORIGIN, test, type Answers } from "./answers";
+import { ORIGIN, served, test, type Answers } from "./answers";
+import { tellErrors } from "./browser.js";
 import { file, late, shell } from "./build";
 
 const PATH = "/orgs/org_northwind/projects/proj_checkout/logs";
@@ -141,6 +142,62 @@ for (const [part, path] of [
     expect(errors).toEqual([]);
     await tab.context().close();
   });
+
+// The moment somebody quick presses on: the menus come as soon as the page stands, the notices once it is still. They go to
+// another page of the console, since WebKit puts a page aside at once when the next one is another site's.
+const NEXT = `${ORIGIN}/orgs/org_northwind/mcp-servers`;
+const TO_NEXT: Record<string, (tab: Page) => Promise<unknown>> = {
+  "a link": (tab) => press(tab, NEXT),
+  "a typed address": (tab) => tab.goto(NEXT, { waitUntil: "commit" }),
+  "loading the page anew": (tab) => tab.reload({ waitUntil: "commit" }),
+};
+
+for (const [way, leave] of Object.entries(TO_NEXT))
+  test(`${way}, twenty times just as the menus and the notices come, leaves no error in the log`, async ({ browser, answers }) => {
+    test.slow();
+    const context = await browser.newContext();
+    const tab = await context.newPage();
+    const errors: string[] = [];
+    // The page itself tells: the browser's log can lose what is said while the next page comes.
+    await context.exposeBinding("logged", (_, error: string) => void errors.push(error));
+    await context.addInitScript(tellErrors);
+    await served(tab, answers);
+    // Slow enough that they are still on their way when the page is left.
+    await context.route(/\/assets\/(sidebar-menus|listeners|toast)-/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await route.fallback().catch(() => {});
+    });
+    for (let i = 0; i < 20; i++) {
+      const part = i % 2 ? late.listeners : "/assets/sidebar-menus-";
+      const comes = tab.waitForRequest((request) => request.url().includes(part ?? ""));
+      await tab.goto(`${ORIGIN}/orgs/org_northwind${i % 4 < 2 ? "" : "/projects"}`, { waitUntil: "commit" });
+      await comes;
+      const next = tab.waitForEvent("framenavigated");
+      await leave(tab);
+      await next;
+    }
+    expect(errors.filter((error) => !NOT_OURS.test(error))).toEqual([]);
+    await context.close();
+  });
+
+test("the page stays whole when nothing of what comes after it can be had", async ({ browser, answers }) => {
+  const context = await browser.newContext();
+  const tab = await context.newPage();
+  await served(tab, answers);
+  const refused = new Set<string>();
+  await context.route(/\/assets\/.*\.js$/, (route) => {
+    const { pathname } = new URL(route.request().url());
+    if (!pathname.includes("/sidebar-menus-") && pathname !== late.listeners && pathname !== late.toast) return route.fallback();
+    refused.add(pathname);
+    return route.fulfill({ status: 404, contentType: "text/plain", body: "" });
+  });
+  await tab.goto(`${ORIGIN}/orgs/org_northwind`);
+  await expect.poll(() => refused.size, { timeout: 15_000 }).toBe(3);
+  await tab.waitForTimeout(500);
+  await expect(tab.locator("main").getByText("Support triage").first()).toBeVisible();
+  await expect(tab.locator("main").getByRole("alert")).toHaveCount(0);
+  await context.close();
+});
 
 test("a file that is gone, as after an update, reloads the console once, and at once", async ({ browser, answers }) => {
   const { tab, consoles, missed } = await open(browser, answers, { gone: shell.own });

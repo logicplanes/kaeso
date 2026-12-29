@@ -13,17 +13,29 @@ const isThere = (address: URL) =>
 
 // One wait for every file: whoever hasn't left by its end stays.
 let leaving: Promise<void> | undefined;
+let leavesUntil = 0;
+// WebKit says so before it cancels anything, and until the next page is there it refuses every question, also whether a file
+// is still there.
+addEventListener("beforeunload", () => {
+  leavesUntil = Date.now() + LEAVES_WITHIN;
+  leaving = undefined;
+});
 const left = () => (leaving ??= new Promise((resolve) => setTimeout(resolve, LEAVES_WITHIN)));
 
 /**
  * Fetches a file, and asks once more when that fails. WebKit also cancels what still loads the moment someone leaves, and
  * that is no failure. It loads a file it cancelled again, but not one whose own imports it cancelled: then a file that is
- * still there says that someone is leaving, and the failure waits.
+ * still there says that someone is leaving, and the failure waits. Whoever was leaving and is still here after that, since
+ * the link was a download or they came back, gets it with one more try.
  */
 export const fetched = <T>(load: () => Promise<T>): Promise<T> =>
   load()
     .catch(load)
     .catch(async (error: Error) => {
+      if (error.message === CANCELLED && Date.now() < leavesUntil) {
+        await left();
+        return load();
+      }
       const path = error.message === CANCELLED && /import\(.([^"'`$]+)/.exec(String(load))?.[1];
       if (path && (await isThere(new URL(path, import.meta.url)))) await left();
       throw error;
