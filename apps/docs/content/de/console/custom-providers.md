@@ -107,7 +107,7 @@ Ein eigener Anbieter, der seinen **Server** nennt, etwa Ollama, vLLM oder llama.
 
 KPMR kennt Ihren Server nicht, und eine Modellliste nennt nur wenige Werte eines Modells. Wenn Sie ein Modell hinzufügen, trägt Kaeso ein, was es findet, und Sie geben den Rest an:
 
-- **Preise.** Ein- und Ausgabepreis, und Cache-Preise, wenn der Server zwischengespeicherte Tokens meldet. Bei einem Anbieter, der seine [Server-Software](model-servers.md#server-software) nennt, beginnen sie bei `0`, denn die Software berechnet nichts pro Token; setzen Sie eigene, um Budgets mit der Hardware zu belasten. Nennt ein Gateway in seiner Modellliste Preise, trägt Kaeso diese ein ([Preise aus der Liste](#preise-aus-der-liste)). Einen Preis aus KPMR trägt es nie ein, denn das ist der eines anderen Anbieters. Es berechnet jede Anfrage zu diesen Preisen und hält Budgets an ihnen fest ([Limits und Budgets](limits-and-budgets.md)). Setzen Sie `0` für einen Server, den Sie nicht pro Token bezahlen.
+- **Preise.** Ein- und Ausgabepreis, Cache-Preise, wenn der Server zwischengespeicherte Tokens meldet, und ein Preis pro Websuche, wenn das Modell im Web sucht. Bei einem Anbieter, der seine [Server-Software](model-servers.md#server-software) nennt, beginnen sie bei `0`, denn die Software berechnet nichts pro Token; setzen Sie eigene, um Budgets mit der Hardware zu belasten. Nennt ein Gateway in seiner Modellliste Preise, trägt Kaeso diese ein ([Preise aus der Liste](#preise-aus-der-liste)). Einen Preis aus KPMR trägt es nie ein, denn das ist der eines anderen Anbieters. Es berechnet jede Anfrage zu diesen Preisen und hält Budgets an ihnen fest ([Limits und Budgets](limits-and-budgets.md)). Setzen Sie `0` für einen Server, den Sie nicht pro Token bezahlen.
 - **Limits.** Das Kontextfenster und das Ausgabelimit, aus der Modellliste oder sonst vom gleichnamigen Modell in KPMR. Die Liste nennt das Ausgabelimit so, wie OpenRouter es schreibt (`max_completion_tokens`, auch unter `top_provider`). Das Kontextfenster nennt sie so, wie OpenRouter und LM Studio es schreiben (`context_length`), wie vLLM, SGLang und TabbyAPI (`max_model_len`), wie llama.cpp (`meta.n_ctx`, der Kontext, mit dem der Server läuft) und wie Docker Model Runner (`dmr.context_window`). Kaeso nutzt sie für Budgets und um das Ausgabelimit zu ergänzen, das Messages verlangt.
 - **Fähigkeiten.** Eingaben, Ausgaben, Tool-Aufrufe, Reasoning, strukturierte Ausgabe, Temperatur und Aufwandsstufen, vom gleichnamigen Modell in KPMR. Eine Anfrage, die eine Fähigkeit braucht, die das Modell nicht hat, lehnt Kaeso ab, bevor es Ihren Server aufruft.
 
@@ -115,7 +115,7 @@ Diese Werte bleiben, wie Sie sie setzen. Nichts aktualisiert sie später.
 
 ### Preise aus der Liste
 
-Kaeso liest Preise in einer Form, der von [OpenRouters Modellliste](https://openrouter.ai/docs/api-reference/models/get-models), die auch Gateways wie OrcaRouter nutzen: `pricing.prompt` und `pricing.completion` als Dezimalzahl in Textform, in US-Dollar pro Token. Dazu kommen die Cache-Preise und höhere Preise für lange Prompts aus `overrides` oder `tiers`. Unter jedem übernommenen Wert sagt der Dialog, dass er aus der Liste des Anbieters stammt. Sie können jeden ändern, bevor Sie das Modell hinzufügen.
+Kaeso liest Preise in einer Form, der von [OpenRouters Modellliste](https://openrouter.ai/docs/api-reference/models/get-models), die auch Gateways wie OrcaRouter nutzen: `pricing.prompt` und `pricing.completion` als Dezimalzahl in Textform, in US-Dollar pro Token. Dazu kommen die Cache-Preise, der Preis pro Websuche aus `web_search`, in US-Dollar pro Suche, und höhere Preise für lange Prompts aus `overrides` oder `tiers`. Unter jedem übernommenen Wert sagt der Dialog, dass er aus der Liste des Anbieters stammt. Sie können jeden ändern, bevor Sie das Modell hinzufügen.
 
 Ein Preis in der falschen Einheit wäre eine falsche Rechnung, daher übernimmt Kaeso keinen Preis, wenn die Einheit zweifelhaft ist:
 
@@ -124,7 +124,9 @@ Ein Preis in der falschen Einheit wäre eine falsche Rechnung, daher übernimmt 
 - Der Preis liegt mehr als das 50-Fache über oder unter dem Preis desselben Modells in KPMR, oder er ist `0` bei einem Modell, das dort etwas kostet. Gilt das für die meisten Modelle, die KPMR kennt, wird keiner der Preise der Liste übernommen.
 - Das Modell hat einen Preis pro Anfrage, der nicht 0 ist.
 
-Manche Listen nennen weitere Preise, etwa für eine Websuche oder nach Tageszeit. Kaeso nennt die, die es nicht zählen kann.
+Nur der Preis pro Websuche bleibt weg, wenn er kein Text ist, `0` oder `-1` lautet oder über 1 $ liegt, was für tausend Suchen steht.
+
+Manche Listen nennen weitere Preise, etwa für Bilder, die ein Modell erzeugt, oder nach Tageszeit. Kaeso nennt die, die es nicht zählen kann.
 
 ## Seine Modelle hinzufügen
 

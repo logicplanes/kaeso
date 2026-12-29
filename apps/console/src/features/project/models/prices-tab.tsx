@@ -49,6 +49,7 @@ import { PhoneActions } from "~/kaeso/phone-actions";
 import { usePhone } from "~/shell/use-phone";
 import { usePartyName } from "../keys/party";
 import { CSV_PRICES, parsePricesCsv, pricesCsv, type ParsedPrices } from "./price-csv";
+import { otherUnitPrices, perSearch, searchPriceLabel, searchPriceOf, maySearch, withSearchPrice, type UnitPrices } from "./search-price";
 import { t } from "~/i18n";
 import { CodeText } from "~/kaeso/code-text";
 import { useAskIf, useEdited } from "~/kaeso/unsaved";
@@ -109,8 +110,10 @@ export function versionSummary(v: PriceVersionView, prices: Prices): string {
   const others = p ? CSV_PRICES.filter((k) => !io.includes(k as never) && p[k]) : [];
   if (others.length) parts.push(t("models.prices.moreCount", "{count, plural, one {# more price} other {# more prices}}", { count: others.length }));
   if (p?.price_tiers?.length) parts.push(t("models.prices.longPrompts", "long prompts"));
-  if (p?.unit_prices?.length)
-    parts.push(t("models.prices.unitCount", "{count, plural, one {# unit price} other {# unit prices}}", { count: p.unit_prices.length }));
+  const search = searchPriceOf(p?.unit_prices);
+  if (search) parts.push(t("models.unitPriceSearch", "{price} per web search", { price: entered(search, p?.currency, prices) }));
+  const units = otherUnitPrices(p?.unit_prices).length;
+  if (units) parts.push(t("models.prices.unitCount", "{count, plural, one {# unit price} other {# unit prices}}", { count: units }));
   if (v.percent) parts.push(t("models.prices.percentOfKpmr", "{percent}% of KPMR", { percent: v.percent }));
   return parts.join(" · ");
 }
@@ -378,7 +381,13 @@ function PriceBody({
       setCancelling(null);
     },
   });
-  const dims = MAIN_PRICES.concat(MORE_PRICES).filter((k) => row.catalogue?.[k] || row.effective?.[k]);
+  const dims = MAIN_PRICES.concat(MORE_PRICES).map((k) => ({ label: priceFieldLabel(k), own: row.effective?.[k], kpmr: row.catalogue?.[k] }));
+  dims.splice(MAIN_PRICES.length, 0, {
+    label: searchPriceLabel(),
+    own: searchPriceOf(row.effective?.unit_prices),
+    kpmr: searchPriceOf(row.catalogue?.unit_prices),
+  });
+  const inForce = dims.filter((d) => d.own || d.kpmr);
   return (
     <div className="flex flex-col gap-32">
       {canManage && (
@@ -388,21 +397,21 @@ function PriceBody({
           </Button>
         </div>
       )}
-      {row.model_id && dims.length > 0 && (
+      {row.model_id && inForce.length > 0 && (
         <Section
           spacing="none"
           title={t("models.prices.inForceNow", "Prices now")}
-          description={t("models.prices.inForceHint", "Per million tokens; the project's price, else KPMR's.")}
+          description={t("models.prices.inForceHint", "Token prices per million; the project's price, else KPMR's.")}
         >
           <KeyValue
-            items={dims.map((k) => ({
-              label: priceFieldLabel(k),
+            items={inForce.map(({ label, own, kpmr }) => ({
+              label,
               value: (
                 <span className="flex flex-wrap items-baseline gap-8">
-                  <Text tabular>{row.effective?.[k] ? prices.price(row.effective[k] as string) : "—"}</Text>
-                  {row.catalogue?.[k] !== row.effective?.[k] && (
+                  <Text tabular>{own ? prices.price(own) : "—"}</Text>
+                  {(kpmr || "") !== (own || "") && (
                     <Text variant="small" tone="secondary" tabular>
-                      {t("models.prices.kpmrWas", "KPMR {price}", { price: row.catalogue?.[k] ? prices.price(row.catalogue[k] as string) : "—" })}
+                      {t("models.prices.kpmrWas", "KPMR {price}", { price: kpmr ? prices.price(kpmr) : "—" })}
                     </Text>
                   )}
                 </span>
@@ -539,7 +548,7 @@ function startsAt(starts: Starts, day: Date | null): { starts_at?: string } {
   return starts === "date" && day ? { starts_at: dayStart(pickedDay(day)) } : {};
 }
 
-type Draft = Record<PriceKey, string> & { percent: string; currency: string; note: string };
+type Draft = Record<PriceKey | "search_price", string> & { percent: string; currency: string; note: string };
 
 // The model select's value for a provider's percentage, which names no model; an empty value would read as none chosen.
 const EVERY_MODEL = "*";
@@ -547,18 +556,18 @@ const EVERY_MODEL = "*";
 // The API takes starts up to five years ahead.
 const LATEST = () => Date.now() + 5 * 365 * 24 * 60 * 60 * 1000;
 
-// Long-prompt and unit prices are set through the API; a new version from the dialog keeps those of the one in force.
-const KEPT = ["price_tiers", "unit_prices"] as const;
-
-function keptOf(v: PriceVersionView | null | undefined): Partial<Record<(typeof KEPT)[number], unknown>> {
-  const p = v?.prices as Record<string, unknown> | null | undefined;
-  return Object.fromEntries(KEPT.filter((k) => Array.isArray(p?.[k]) && (p?.[k] as unknown[]).length).map((k) => [k, p?.[k]]));
+// Long-prompt prices and those per another unit than a web search are set through the API; a new version from the dialog keeps those
+// of the one in force.
+function keptOf(v: PriceVersionView | null | undefined): { price_tiers?: Fields["price_tiers"]; units: UnitPrices } {
+  const { price_tiers: tiers, unit_prices: units } = v?.prices ?? {};
+  return { ...(tiers?.length ? { price_tiers: tiers } : {}), units: otherUnitPrices(units) };
 }
 
 function draftOf(v: PriceVersionView | null | undefined): Draft {
   const p = v?.prices;
   return {
     ...(Object.fromEntries(CSV_PRICES.map((k) => [k, (p?.[k] as string | null | undefined) ?? ""])) as Record<PriceKey, string>),
+    search_price: searchPriceOf(p?.unit_prices),
     percent: v?.percent ?? "",
     currency: p?.currency ?? USD,
     note: "",
@@ -605,19 +614,20 @@ function PriceDialog({
     setDraft(next);
     setMore(MORE_PRICES.some((k) => next[k]));
   };
-  const kept = keptOf(existing?.current);
-  const keeps = Object.keys(kept).length > 0;
+  const { units: keptUnits, ...kept } = keptOf(existing?.current);
+  const keeps = !!kept.price_tiers || keptUnits.length > 0;
   const entry = models.find((m) => m.provider === provider && m.model_id === model);
   const everyModel = model === "";
   const set = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }));
   const save = useApiMutation({
     mutationFn: async () => {
       const own = everyModel ? {} : Object.fromEntries(CSV_PRICES.filter((k) => draft[k].trim()).map((k) => [k, draft[k].trim()]));
+      const units = withSearchPrice(keptUnits, draft.search_price);
       const body: PriceSet = {
         provider,
         ...(everyModel ? {} : { model_id: model }),
-        ...(Object.keys(own).length || (!everyModel && keeps)
-          ? { prices: { ...own, ...kept, currency: draft.currency } as NonNullable<PriceSet["prices"]> }
+        ...(!everyModel && (Object.keys(own).length || keeps || units.length)
+          ? { prices: { ...own, ...kept, ...(units.length ? { unit_prices: units } : {}), currency: draft.currency } as NonNullable<PriceSet["prices"]> }
           : {}),
         ...(draft.percent.trim() ? { percent: draft.percent.trim() } : {}),
         ...startsAt(starts, day),
@@ -636,7 +646,7 @@ function PriceDialog({
       ? t("models.prices.chooseModel", "Choose a model or a provider first.")
       : starts === "date" && !day
         ? t("models.prices.chooseDay", "Choose the day it starts.")
-        : !draft.percent.trim() && (everyModel || !CSV_PRICES.some((k) => draft[k].trim()))
+        : !draft.percent.trim() && (everyModel || !(draft.search_price.trim() || CSV_PRICES.some((k) => draft[k].trim())))
           ? everyModel
             ? t("models.prices.needPercent", "Enter the percentage of KPMR's price.")
             : t("models.prices.needPrice", "Enter a price or a percentage.")
@@ -645,12 +655,12 @@ function PriceDialog({
   // KPMR's own prices: the list's catalogue column, or the model's values when no project price changes them.
   const kpmr: Partial<Fields> | null | undefined = existing?.catalogue ?? (entry?.price_source === "project" ? null : entry?.effective);
   const symbol = currencySymbol(draft.currency);
-  const kpmrHint = (k: PriceKey) => (kpmr?.[k] && !existing?.current?.prices?.[k] ? kpmrPlaceholder(kpmr[k] as string, prices) : undefined);
-  const priceInput = (k: PriceKey) => (
+  const kpmrHint = (price: string | null | undefined, own: string | null | undefined) => (price && !own ? kpmrPlaceholder(price, prices) : undefined);
+  const priceField = (k: PriceKey | "search_price", label: string, unit: string, hint: string | undefined, error: string | undefined) => (
     <NumberInput
       loneMark="decimal"
       key={k}
-      label={priceFieldLabel(k)}
+      label={label}
       value={draft[k]}
       onValueChange={(v) => set({ [k]: v } as Partial<Draft>)}
       hideStepper
@@ -658,12 +668,15 @@ function PriceDialog({
       step="0.01"
       align="start"
       // KPMR's price brings its own currency, which can be another one.
-      prefix={draft[k] || !kpmrHint(k) ? symbol : undefined}
-      unit={t("models.unit.perMillionTokens", "per M tokens")}
-      placeholder={kpmrHint(k)}
-      error={err(k)}
+      prefix={draft[k] || !hint ? symbol : undefined}
+      unit={unit}
+      placeholder={hint}
+      error={error}
     />
   );
+  const priceInput = (k: PriceKey) =>
+    priceField(k, priceFieldLabel(k), t("models.unit.perMillionTokens", "per M tokens"), kpmrHint(kpmr?.[k], existing?.current?.prices?.[k]), err(k));
+  const searchHint = kpmrHint(searchPriceOf(kpmr?.unit_prices), searchPriceOf(existing?.current?.prices?.unit_prices));
   const codes = [USD, ...(rates?.rates ?? []).map((r) => r.currency).filter((c) => c !== USD)];
   return (
     <Dialog
@@ -734,7 +747,11 @@ function PriceDialog({
                 error={err("currency")}
               />
             )}
-            <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">{MAIN_PRICES.map(priceInput)}</div>
+            <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
+              {MAIN_PRICES.map(priceInput)}
+              {((entry && maySearch(entry.effective)) || draft.search_price) &&
+                priceField("search_price", searchPriceLabel(), perSearch(), searchHint, err("unit_prices"))}
+            </div>
             {more ? (
               <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">{MORE_PRICES.map(priceInput)}</div>
             ) : (
@@ -748,20 +765,20 @@ function PriceDialog({
               <Text variant="small" tone="secondary">
                 {t(
                   "models.prices.followsTokens",
-                  "Prices you leave empty for reasoning, images, audio, long prompts and units follow your token prices, not KPMR's.",
+                  "Prices you leave empty for reasoning, images, audio, long prompts and other units follow your token prices, not KPMR's.",
                 )}
               </Text>
             )}
             {keeps ? (
               <Text variant="small" tone="secondary">
-                {t("models.prices.keptHint", "The long-prompt and unit prices set through the API stay with the new price, in its currency.")}
+                {t("models.prices.keptHint", "The long-prompt and other unit prices set through the API stay with the new price, in its currency.")}
               </Text>
             ) : (
-              (kpmr?.price_tiers?.length || kpmr?.unit_prices?.length) && (
+              (!!kpmr?.price_tiers?.length || otherUnitPrices(kpmr?.unit_prices).length > 0) && (
                 <Text variant="small" tone="secondary">
                   {t(
                     "models.prices.tiersAndUnits",
-                    "KPMR's long-prompt and per-unit prices follow the percentage; a token price of your own turns them off. Set them through the API.",
+                    "KPMR's long-prompt and other unit prices follow the percentage, and a token price of your own turns them off; set yours through the API.",
                   )}
                 </Text>
               )
@@ -778,7 +795,7 @@ function PriceDialog({
           maxLength={200}
           error={err("note")}
         />
-        {save.error && !["provider", "model_id", "percent", "currency", "note", ...CSV_PRICES].some((n) => err(n)) && (
+        {save.error && !["provider", "model_id", "percent", "currency", "note", "unit_prices", ...CSV_PRICES].some((n) => err(n)) && (
           <Banner tone="danger">{save.error.message}</Banner>
         )}
       </div>

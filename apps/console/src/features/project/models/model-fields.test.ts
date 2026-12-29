@@ -2,6 +2,7 @@ import { setFormatLocale, setFormatTimeZone } from "@logicplanes/kaeso-ui/format
 import { afterEach, describe, expect, it } from "vitest";
 import { applyLanguage } from "~/test/language";
 import { contextLabel, decisionLabels, dialectPill, isFree, priceLabel, tierLabels, unitPriceLabels } from "./model-fields";
+import { maySearch } from "./search-price";
 import { allFields, changedFields, decisionsOf, draftFrom, draftProblem, editBase, inCurrency, inOrgCurrency, startDraft } from "./model-form";
 import { moneyIn } from "~/format/currency";
 import { pricesIn } from "~/format/prices";
@@ -275,6 +276,7 @@ describe("prices in another currency", () => {
       cache_read_price: null,
       cache_write_price: null,
       cache_write_1h_price: null,
+      unit_prices: null,
     });
     expect(editBase(inUse, { input_price: "2.777777778" })).toBe(inUse);
     const draft = draftFrom(base);
@@ -294,10 +296,52 @@ describe("prices in another currency", () => {
       cache_read_price: "0.27",
       cache_write_price: null,
       cache_write_1h_price: null,
+      unit_prices: null,
     });
     expect(inCurrency(euros, "USD", rates).output_price).toBe("15");
     expect(changedFields(inCurrency(euros, "USD", rates), { ...inUse, currency: "EUR" }, [])).toMatchObject({ currency: null, output_price: "15" });
     expect(inCurrency(draft, "CHF", rates).input_price).toBe("2.777777778");
+  });
+
+  it("turns the price per web search with the others, and back into the same one", () => {
+    const listed = { ...inUse, unit_prices: [{ per: "search", of: "input", usd: "0.0025" }] };
+    const thirds = { ...rates, rates: [{ currency: "EUR", per_usd: "0.857632933105" }] };
+    const euros = inCurrency(draftFrom(listed), "EUR", thirds);
+    expect(euros.search_price).toBe("0.002144082");
+    const back = inCurrency(euros, "USD", thirds);
+    expect([back.search_price, back.output_price]).toEqual(["0.0025", "15"]);
+    expect(changedFields(euros, listed, [])).toMatchObject({ currency: "EUR", unit_prices: [{ per: "search", of: "input", usd: "0.002144082" }] });
+  });
+
+  it("sends a changed price per web search alone, in any currency, so KPMR's token and other unit prices stay KPMR's", () => {
+    const search = { per: "search", of: "input", usd: "0.01" };
+    const listed = { ...inUse, unit_prices: [{ per: "image", of: "output", usd: "0.04" }, search] };
+    const draft = draftFrom(listed);
+    expect(changedFields({ ...draft, search_price: "0.010" }, listed, [])).toEqual({});
+    expect(changedFields({ ...draft, search_price: "0.02" }, listed, [])).toEqual({ unit_prices: [{ ...search, usd: "0.02" }] });
+    expect(changedFields({ ...draft, search_price: "" }, listed, [])).toEqual({ unit_prices: null });
+    const first = startDraft(listed, "EUR", rates);
+    expect(first.search_price).toBe("0.009");
+    expect(changedFields({ ...first, search_price: "0.02" }, listed, [], first)).toEqual({ currency: "EUR", unit_prices: [{ ...search, usd: "0.02" }] });
+    expect(changedFields({ ...first, input_price: "2" }, listed, [], first)).toMatchObject({ currency: "EUR", input_price: "2", output_price: "13.5" });
+    expect(allFields({ ...first, display_name: "Lab" }, [], listed, first)).toMatchObject({ input_price: inUse.input_price, unit_prices: [search] });
+    expect(draftProblem({ ...draft, search_price: "one cent" }, false)).toBe("Prices are decimal amounts, like 3.00.");
+  });
+
+  it("asks for a price per web search only of a model that may search", () => {
+    expect([{}, { output_modalities: ["text"] }, { input_modalities: ["text", "image"], output_modalities: ["text", "image"] }].map(maySearch)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(
+      [
+        { output_modalities: ["embedding"] },
+        { output_modalities: ["image"] },
+        { input_modalities: ["audio"], output_modalities: ["text"] },
+        { output_modalities: [], decisions: { only: true } },
+      ].map(maySearch),
+    ).toEqual([false, false, false, false]);
   });
 
   it("shows a price entered in another currency in the organization's, or that the currency has no rate", () => {

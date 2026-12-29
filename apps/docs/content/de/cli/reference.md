@@ -281,7 +281,7 @@ Mit `--project` zeigt `list` die Agent-Sitzungen, die gerade gestoppt oder gebre
 
 Verben: `list`, `history`, `set`, `unset`, `cancel`
 
-Die Preise, die ein Projekt für seine Modelle zahlt ([Projektpreise](../concepts/currencies.md#projektpreise)). `set` nimmt den Anbieter, `--model`, Preise wie `--input` und `--output` pro Million Token in `--currency`, `--percent` des Preises von KPMR für die nicht angegebenen Preise, oder ohne `--model` für jedes Modell des Anbieters, und `--starts` für einen späteren Beginn; `--body` fügt Preise für lange Prompts und pro Einheit als JSON hinzu, etwa `{"prices":{"price_tiers":[…]}}`. `unset` beendet einen Preis, und `cancel` zieht einen geplanten zurück, bevor er beginnt.
+Die Preise, die ein Projekt für seine Modelle zahlt ([Projektpreise](../concepts/currencies.md#projektpreise)). `set` nimmt den Anbieter, `--model`, Preise wie `--input` und `--output` pro Million Token und `--search` pro Websuche in `--currency`, `--percent` des Preises von KPMR für die nicht angegebenen Preise, oder ohne `--model` für jedes Modell des Anbieters, und `--starts` für einen späteren Beginn; `--body` fügt Preise für lange Prompts und andere Einheiten als JSON hinzu, etwa `{"prices":{"price_tiers":[…]}}`. Ein neuer Preis ersetzt den geltenden ganz, nennen Sie also jeden Preis, der bleiben soll. `unset` beendet einen Preis, und `cancel` zieht einen geplanten zurück, bevor er beginnt.
 
 ### Nutzung und Protokolle
 

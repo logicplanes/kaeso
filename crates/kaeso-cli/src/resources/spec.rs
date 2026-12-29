@@ -52,6 +52,8 @@ pub enum Kind {
     Time,
     // When a key ends, as days, a day or never: it sets `expires_in_days` or `expires_on`.
     Expiry,
+    // A price per web search, which joins the unit prices --body gives.
+    PerSearch,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

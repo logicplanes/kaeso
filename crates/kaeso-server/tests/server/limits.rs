@@ -3927,8 +3927,9 @@ async fn a_stopped_web_search_stream_counts_every_search_its_cap_allowed() {
 async fn a_model_without_a_price_per_search_is_refused_until_an_admin_sets_one() {
     // KPMR prices searches for every current Claude model, so this feed leaves one out.
     let mut feed = common::kpmr::built_in();
+    let image = json!({ "per": "image", "of": "output", "usd": "0.04" });
     common::kpmr::model(&mut feed, "anthropic", "claude-sonnet-4-6")["pricing"]["per_unit"] =
-        json!([]);
+        json!([image]);
     let url = common::kpmr::serve(common::kpmr::Served::new(feed.to_string())).await;
     let env = common::v1::env(None, Some(&[("KAESO_KPMR_URL", url.as_str())])).await;
     kaeso_server::services::kpmr::sync(&env.app.state)
@@ -3942,7 +3943,7 @@ async fn a_model_without_a_price_per_search_is_refused_until_an_admin_sets_one()
     assert_eq!(r.status, StatusCode::FORBIDDEN, "{}", r.text());
     assert_eq!(
         r.json()["error"]["message"],
-        "This key has a spend budget that can't price `web_search_20250305`; ask an admin."
+        "This key has a spend budget, so a web search needs a price in Models › Prices."
     );
     assert!(env.mock.received().is_empty());
     override_prices(
@@ -3955,6 +3956,17 @@ async fn a_model_without_a_price_per_search_is_refused_until_an_admin_sets_one()
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     // 6,039 input tokens at $3 and 931 output tokens at $15 a million, and one search at $0.02.
     used(&env, lim["id"].as_str().unwrap(), "0.052082").await;
+    let prices = env
+        .app
+        .get(&format!("{}/prices", base(&env)), &env.owner.cookie)
+        .await;
+    let effective = &prices.body["data"][0]["effective"];
+    assert_eq!(effective["input_price"], "3", "KPMR's");
+    assert_eq!(
+        effective["unit_prices"],
+        json!([{ "per": "search", "of": "input", "usd": "0.02" }, image]),
+        "KPMR's price per image stays beside it"
+    );
 }
 
 #[tokio::test]

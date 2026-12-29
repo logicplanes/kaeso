@@ -55,7 +55,7 @@ A project can pay prices of its own instead of KPMR's: a negotiated discount or 
 - **From a start time**: now, or a day up to five years ahead, such as the first day of a contract. A scheduled price can be cancelled until it starts.
 - **With a note**, such as "Contract 2027".
 
-The order is **project price › KPMR's catalogue**. A price the project sets without long-prompt, image, audio, reasoning or unit prices turns KPMR's off, so a negotiated price holds for every prompt. Only KPMR's price per web search stays, because providers bill searches on top of the tokens. OpenRouter's reported cost and the costs providers report for video jobs are KPMR's price for those requests: a percentage applies to them, and a project's own token prices don't replace them.
+The order is **project price › KPMR's catalogue**. A price the project sets without long-prompt, image, audio, reasoning or unit prices turns KPMR's off, so a negotiated price holds for every prompt. Only KPMR's price per web search stays, because providers bill searches on top of the tokens; the project's own price per web search in turn leaves KPMR's other prices on. OpenRouter's reported cost and the costs providers report for video jobs are KPMR's price for those requests: a percentage applies to them, and a project's own token prices don't replace them.
 
 Everything that costs a request uses the project's price: the `kaeso-cost` header and `usage.cost`, the request log and its exports, analytics, spend budgets with what running requests hold ([how limits work](limits.md)), budget alerts, the `best: cheapest` route step, the Playground, evals, and batches at the provider's batch share of it. A model KPMR can't price is priced once the project prices it, so a spend budget admits it.
 

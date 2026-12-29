@@ -728,6 +728,8 @@ async fn value(scope: &mut Scope<'_>, param: &Param) -> Outcome<Option<Value>> {
             Some(text) => Some(crate::setup::lifetime(&text)?),
             None => None,
         },
+        Kind::PerSearch => given(matches, param.id)
+            .map(|usd| json!({ "per": "search", "of": "input", "usd": usd })),
         Kind::Text => match given(matches, param.id) {
             Some(text) => Some(Value::String(match &param.lookup {
                 Some(lookup) => scope.resolve(lookup, &text).await?,
@@ -1003,6 +1005,16 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
                 let given = value(&mut scope, param).await?;
                 if let (Kind::Expiry, Some(Value::Object(ends))) = (param.kind, &given) {
                     body.extend(ends.clone());
+                } else if let (Kind::PerSearch, Some(price)) = (param.kind, &given) {
+                    let listed = Value::Object(body.clone());
+                    let mut units = listed
+                        .pointer(&format!("/{field}"))
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default();
+                    units.retain(|u| u.get("per") != price.get("per"));
+                    units.push(price.clone());
+                    set(&mut body, field, Value::Array(units));
                 } else if let Some(v) = given.or_else(|| param.default.map(|d| json!(d))) {
                     set(&mut body, field, v);
                     if let Some((field, fixed)) = param.also {

@@ -546,7 +546,7 @@ describe("PricesTab, more", () => {
     on("POST", PRICES, version());
     const { user } = await renderApp(projectPath("models?tab=prices&set=anthropic/claude-sonnet-4-5"));
     const dialog = await screen.findByRole("dialog", { name: "Change price" });
-    expect(within(dialog).getByText("The long-prompt and unit prices set through the API stay with the new price, in its currency.")).toBeInTheDocument();
+    expect(within(dialog).getByText("The long-prompt and other unit prices set through the API stay with the new price, in its currency.")).toBeInTheDocument();
     expect(within(dialog).getByRole("combobox", { name: "Currency" })).toHaveTextContent("EUR");
     expect(within(dialog).getByRole("combobox", { name: "Currency" })).toBeDisabled();
     const input = within(dialog).getByRole("spinbutton", { name: /Input price/ });
@@ -560,6 +560,82 @@ describe("PricesTab, more", () => {
       price_tiers: tiers,
       currency: "EUR",
     });
+  });
+
+  it("changes the price per web search and keeps every other unit price, and says what it costs in the list and the sheet", async () => {
+    const image = { per: "image", of: "output", usd: "0.04" };
+    const search = { per: "search", of: "input", usd: "0.01" };
+    setUp({
+      list: [
+        priced({
+          current: version({ prices: { input_price: "2.40", output_price: "12", unit_prices: [search, image] } }),
+          catalogue: { input_price: "3", output_price: "15", unit_prices: [{ ...search, usd: "0.012" }] },
+          effective: { input_price: "2.40", output_price: "12", unit_prices: [search, image] },
+        }),
+      ],
+    });
+    on("POST", PRICES, version());
+    const { user } = await renderApp(projectPath("models?tab=prices"));
+    const row = await screen.findByRole("gridcell", { name: /claude-sonnet-4-5/ });
+    expect(row).toHaveTextContent("$2.40 / $12.00 · $0.01 per web search · 1 unit price");
+    await user.click(row);
+    const sheet = await screen.findByRole("dialog", { name: "claude-sonnet-4-5" });
+    expect(sheet).toHaveTextContent("Price per web search$0.01KPMR $0.012");
+    await user.click(within(sheet).getByRole("button", { name: "Change price" }));
+    const dialog = await screen.findByRole("dialog", { name: "Change price" });
+    const field = within(dialog).getByRole("spinbutton", { name: "Price per web search" });
+    expect(field).toHaveValue("0.01");
+    await user.clear(field);
+    await user.type(field, "0.008");
+    await user.click(within(dialog).getByRole("button", { name: "Save price" }));
+    expect(await screen.findByText("Price saved")).toBeInTheDocument();
+    expect((requests("POST", PRICES)[0]?.body as { prices: unknown }).prices).toEqual({
+      input_price: "2.40",
+      output_price: "12",
+      unit_prices: [image, { ...search, usd: "0.008" }],
+      currency: "USD",
+    });
+  });
+
+  it("takes a price per web search alone, beside KPMR's as the placeholder, in any currency, and names what the gateway refuses on it", async () => {
+    const search = { per: "search", of: "input", usd: "0.01" };
+    setUp({ list: [] });
+    modelsApi({ models: [catalogueModel({ effective: { ...catalogueModel().effective, unit_prices: [search] } })] });
+    on("POST", PRICES, apiError(400, "invalid_request", "Something is off.", { param: "unit_prices" }));
+    const { user } = await renderApp(projectPath("models?tab=prices&set=anthropic/claude-sonnet-4-5"));
+    const dialog = await screen.findByRole("dialog", { name: "Set price" });
+    const field = within(dialog).getByRole("spinbutton", { name: "Price per web search" });
+    expect(field).toHaveAttribute("placeholder", "KPMR: $0.01");
+    expect(within(dialog).queryByText(/KPMR's long-prompt and other unit prices/)).not.toBeInTheDocument();
+    await user.type(field, "0.02");
+    await user.click(within(dialog).getByRole("combobox", { name: "Currency" }));
+    await user.click(await screen.findByRole("option", { name: /^EUR/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Save price" }));
+    expect(await within(dialog).findByText("Something is off.")).toBeInTheDocument();
+    expect(field).toHaveAccessibleDescription(/Something is off\./);
+    expect(requests("POST", PRICES).map((r) => r.body)).toEqual([
+      { provider: "anthropic", model_id: "claude-sonnet-4-5", prices: { unit_prices: [{ ...search, usd: "0.02" }], currency: "EUR" } },
+    ]);
+  });
+
+  it("drops the price per web search once it is emptied", async () => {
+    setUp({ list: [priced({ current: version({ prices: { input_price: "2.40", unit_prices: [{ per: "search", of: "input", usd: "0.01" }] } }) })] });
+    on("POST", PRICES, version());
+    const { user } = await renderApp(projectPath("models?tab=prices&set=anthropic/claude-sonnet-4-5"));
+    const dialog = await screen.findByRole("dialog", { name: "Change price" });
+    await user.clear(within(dialog).getByRole("spinbutton", { name: "Price per web search" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save price" }));
+    await waitFor(() => expect(requests("POST", PRICES)).toHaveLength(1));
+    expect((requests("POST", PRICES)[0]?.body as { prices: unknown }).prices).toEqual({ input_price: "2.40", currency: "USD" });
+  });
+
+  it("asks for no price per web search of a model that only makes images", async () => {
+    setUp({ list: [] });
+    modelsApi({ models: [catalogueModel({ effective: { ...catalogueModel().effective, output_modalities: ["image"] } })] });
+    await renderApp(projectPath("models?tab=prices&set=anthropic/claude-sonnet-4-5"));
+    const dialog = await screen.findByRole("dialog", { name: "Set price" });
+    expect(within(dialog).getByRole("spinbutton", { name: /Input price/ })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("spinbutton", { name: "Price per web search" })).not.toBeInTheDocument();
   });
 
   it("imports a file, and ignores a picker closed without one", async () => {
@@ -627,7 +703,7 @@ describe("PricesTab, edges", () => {
     const dialog = await screen.findByRole("dialog", { name: "Set price" });
     await user.click(within(dialog).getByRole("combobox", { name: "Model" }));
     await user.click(await screen.findByRole("option", { name: "claude-haiku-4-5" }));
-    expect(within(dialog).getByText(/KPMR's long-prompt and per-unit prices follow the percentage/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/KPMR's long-prompt and other unit prices follow the percentage/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("combobox", { name: "Model" }));
     await user.click(await screen.findByRole("option", { name: /Every model/ }));
     expect(within(dialog).getByRole("combobox", { name: "Model" })).toHaveTextContent("Every model");

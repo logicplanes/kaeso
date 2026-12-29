@@ -847,3 +847,89 @@ async fn the_overviews_budget_is_in_its_own_currency() {
     assert!(r.status.is_success(), "{:?}", r.body);
     assert_eq!(shown().await, json!(["90", "7.576721", "GBP"]));
 }
+
+#[tokio::test]
+async fn a_custom_models_web_searches_cost_the_price_per_search_set_for_it() {
+    let (_ecb, url) = Ecb::start().await;
+    let env = common::v1::env(
+        Some(Arc::new(common::v1::Capture::default())),
+        Some(&[
+            ("KAESO_EXCHANGE_RATES_URL", &url),
+            ("KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS", "127.0.0.0/8"),
+        ]),
+    )
+    .await;
+    let org = format!("/orgs/{}", env.owner.org_id);
+    let project = format!("{org}/projects/{}", env.project);
+    let post = async |path: String, body: Value| {
+        let r = env.app.post(&path, body, Some(&env.owner.cookie)).await;
+        assert_eq!(r.status, StatusCode::CREATED, "{path}: {:?}", r.body);
+    };
+    post(
+        format!("{org}/custom-providers"),
+        json!({ "id": "lab", "name": "Lab", "base_url": env.mock.base_url, "auth": "bearer", "generation": "openai_responses" }),
+    )
+    .await;
+    post(
+        format!("{org}/credentials"),
+        json!({ "provider": "lab", "name": "lab", "secret": "lab-test-key-0000000001" }),
+    )
+    .await;
+    with_rates(&env).await;
+    let search = |usd: &str| json!([{ "per": "search", "of": "input", "usd": usd }]);
+    let model = |id: &str, unit_prices: Option<Value>| {
+        let mut overrides = json!({
+            "input_modalities": ["text"], "output_modalities": ["text"], "context_limit": 400_000,
+            "output_limit": 128_000, "input_price": "2", "output_price": "10",
+            "cache_read_price": "0.2", "egress_dialect": "openai_responses",
+        });
+        if let Some(units) = unit_prices {
+            overrides["unit_prices"] = units;
+        }
+        json!({ "provider": "lab", "model_id": id, "custom": true, "overrides": overrides })
+    };
+    post(format!("{project}/models"), model("without", None)).await;
+    post(
+        format!("{project}/models"),
+        model("with", Some(search("0.01"))),
+    )
+    .await;
+    let costed = async |id: &str| {
+        let body = json!({
+            "model": format!("lab/{id}"), "tools": [{ "type": "web_search" }],
+            "input": "What is new? [mock:fixture=web-search]",
+        });
+        let r = call(&env, "/v1/responses", Some(&env.key), false, Some(body)).await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        let o = env.outcomes().await.pop().unwrap();
+        assert_eq!(o.usage.as_ref().unwrap().web_searches, Some(1));
+        (
+            kaeso_server::services::usage::cost_known(&o),
+            kaeso_server::services::usage::costed(&o).1,
+        )
+    };
+    let usd = |s: &str| s.parse::<rust_decimal::Decimal>().unwrap();
+    // 3,261 new and 4,864 cached input tokens at $2 and $0.20, 412 output tokens at $10 a million.
+    let tokens = usd("0.0116148");
+    assert_eq!(costed("without").await, (false, tokens));
+    assert_eq!(costed("with").await, (true, tokens + usd("0.01")));
+
+    let price =
+        |prices: Value| json!({ "provider": "lab", "model_id": "without", "prices": prices });
+    let own = json!({
+        "input_price": "2", "output_price": "10", "cache_read_price": "0.2",
+        "unit_prices": search("0.02"),
+    });
+    post(format!("{project}/prices"), price(own)).await;
+    assert_eq!(costed("without").await, (true, tokens + usd("0.02")));
+
+    // At 1.1014 dollars to the euro.
+    let euros = json!({
+        "input_price": "2", "output_price": "10", "cache_read_price": "0.2",
+        "unit_prices": search("0.01"), "currency": "EUR",
+    });
+    post(format!("{project}/prices"), price(euros)).await;
+    let (known, cost) = costed("without").await;
+    assert!(known);
+    assert_eq!(cost, (tokens + usd("0.01")) * usd("1.1014"));
+}

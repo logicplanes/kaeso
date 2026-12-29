@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use futures::future::BoxFuture;
-use kaeso_core::cost::Unpriced;
+use kaeso_core::cost::{Lacks, Unpriced};
 use kaeso_core::currency::RateBook;
 use kaeso_core::limits::{
     self, Kind, Level, Limit, Measure, Past, Period, SessionKey, Since, Subject, Target,
@@ -1651,21 +1651,41 @@ fn until(now: OffsetDateTime, reset: OffsetDateTime) -> Duration {
 
 fn unpriced_refusal(subject: Subject, u: &Unpriced) -> Refusal {
     let feature = &u.feature;
-    let message = match (subject.level(), u.cap) {
-        (Level::Org, Some(cap)) => {
+    let message = match (subject.level(), u.lacks) {
+        (Level::Org, Some(Lacks::Cap(cap))) => {
             format!("The organization has a spend budget, so a web search needs `{cap}`.")
         }
-        (Level::Project, Some(cap)) => {
+        (Level::Project, Some(Lacks::Cap(cap))) => {
             format!("The project has a spend budget, so a web search needs `{cap}`.")
         }
-        (Level::Member, Some(cap)) => {
+        (Level::Member, Some(Lacks::Cap(cap))) => {
             format!("The member has a spend budget, so a web search needs `{cap}`.")
         }
-        (Level::Key, Some(cap)) => {
+        (Level::Key, Some(Lacks::Cap(cap))) => {
             format!("This key has a spend budget, so a web search needs `{cap}`.")
         }
-        (Level::Group, Some(cap)) => {
+        (Level::Group, Some(Lacks::Cap(cap))) => {
             format!("Your group has a spend budget, so a web search needs `{cap}`.")
+        }
+        (Level::Org, Some(Lacks::Price)) => {
+            "The organization has a spend budget, so a web search needs a price in Models › Prices."
+                .to_owned()
+        }
+        (Level::Project, Some(Lacks::Price)) => {
+            "The project has a spend budget, so a web search needs a price in Models › Prices."
+                .to_owned()
+        }
+        (Level::Member, Some(Lacks::Price)) => {
+            "The member has a spend budget, so a web search needs a price in Models › Prices."
+                .to_owned()
+        }
+        (Level::Key, Some(Lacks::Price)) => {
+            "This key has a spend budget, so a web search needs a price in Models › Prices."
+                .to_owned()
+        }
+        (Level::Group, Some(Lacks::Price)) => {
+            "Your group has a spend budget, so a web search needs a price in Models › Prices."
+                .to_owned()
         }
         (level, None) => unpriced_message(level, feature),
     };

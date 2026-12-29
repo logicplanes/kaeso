@@ -614,6 +614,7 @@ fn detected_fields(
             listed.prices.cache_write_1h_price.is_some(),
         ),
         ("price_tiers", listed.prices.price_tiers.is_some()),
+        ("unit_prices", listed.prices.unit_prices.is_some()),
         ("egress_dialect", format.is_some()),
     ]
     .into_iter()
@@ -693,7 +694,7 @@ pub struct OfferedModel {
     pub from_listing: Vec<&'static str>,
     #[doc = "Prices the listing has besides, by its own names, which `detected` can't hold; a\n\
         request that runs into one costs more than Kaeso counts."]
-    #[schema(example = json!(["web_search"]))]
+    #[schema(example = json!(["audio"]))]
     pub prices_left_out: Vec<String>,
 }
 
@@ -714,7 +715,7 @@ pub struct OfferedModels {
     description = "Calls the provider's model listing (`GET /v1/models`) in its generation\n\
     format, through the same address checks as requests, and for a Messages provider once more\n\
     in OpenAI's, which can name prices. Prices are read in one form only: `pricing` with\n\
-    `prompt` and `completion` as text, in US dollars per token. Nothing is recorded. A public demo\n\
+    `prompt` and `completion` as text, in US dollars per token, and `web_search` per search. Nothing is recorded. A public demo\n\
     (`auth.demo_user`) answers 403 and calls no provider.",
     tag = "models",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path), OfferedParams),

@@ -372,7 +372,7 @@
   "kaeso.usage.media.videos": "{count, plural, other {# 个视频}}",
   "kaeso.usage.costUnknown": "未知",
   "kaeso.usage.unpriced": "{count, plural, other {# 个请求}}未知",
-  "kaeso.usage.unpricedHint": "{requests}；金额不含这些请求。",
+  "kaeso.usage.unpricedHint": "{requests}；金额只含有价格的部分。",
   "kaeso.usage.unpricedShort": "另有 {count} 个未知",
   "kaeso.providerKey.region": "区域",
   "kaeso.providerKey.regionHint": "{provider} 在何处运行此密钥的请求。{link}",

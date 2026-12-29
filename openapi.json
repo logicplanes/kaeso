@@ -27763,7 +27763,7 @@
           "models"
         ],
         "summary": "Asks a custom provider which models it lists, with the project's key for it.",
-        "description": "Calls the provider's model listing (`GET /v1/models`) in its generation\nformat, through the same address checks as requests, and for a Messages provider once more\nin OpenAI's, which can name prices. Prices are read in one form only: `pricing` with\n`prompt` and `completion` as text, in US dollars per token. Nothing is recorded. A public demo\n(`auth.demo_user`) answers 403 and calls no provider.\n\n**Right:** `models.manage` on the project in the path.",
+        "description": "Calls the provider's model listing (`GET /v1/models`) in its generation\nformat, through the same address checks as requests, and for a Messages provider once more\nin OpenAI's, which can name prices. Prices are read in one form only: `pricing` with\n`prompt` and `completion` as text, in US dollars per token, and `web_search` per search. Nothing is recorded. A public demo\n(`auth.demo_user`) answers 403 and calls no provider.\n\n**Right:** `models.manage` on the project in the path.",
         "operationId": "getOrgsOrgProjectsProjectModelsOffered",
         "parameters": [
           {
@@ -52176,7 +52176,7 @@
                 },
                 "cost_known": {
                   "type": "boolean",
-                  "description": "Whether the cost is known. `false` when the model has no price for what the\nrequest made or heard, such as a video model without a price per clip; `cost`\nis then 0 and means unknown."
+                  "description": "Whether the cost is known. `false` when the model has no price for what the\nrequest made or heard, such as a video model without a price per clip or a model\nwithout a price per web search; `cost` then holds only what has a price."
                 },
                 "currency": {
                   "type": "string",
@@ -56527,7 +56527,7 @@
           },
           "cost_known": {
             "type": "boolean",
-            "description": "Whether the cost is known. `false` when the model has no price for what the\nrequest made or heard, such as a video model without a price per clip; `cost`\nis then 0 and means unknown."
+            "description": "Whether the cost is known. `false` when the model has no price for what the\nrequest made or heard, such as a video model without a price per clip or a model\nwithout a price per web search; `cost` then holds only what has a price."
           },
           "currency": {
             "type": "string",
@@ -59355,7 +59355,7 @@
             },
             "description": "Prices the listing has besides, by its own names, which `detected` can't hold; a\nrequest that runs into one costs more than Kaeso counts.",
             "example": [
-              "web_search"
+              "audio"
             ]
           }
         }

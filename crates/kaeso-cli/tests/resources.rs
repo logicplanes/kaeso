@@ -1162,6 +1162,34 @@ async fn a_price_is_set_listed_and_ended_for_a_project() {
         })
     );
 
+    let search = json!({ "per": "search", "of": "input", "usd": "0.01" });
+    let image = json!({ "per": "image", "of": "output", "usd": "0.04" });
+    let units = json!({ "prices": { "unit_prices": [search, image] } }).to_string();
+    for (body, unit_prices) in [
+        (None, json!([search])),
+        (Some(units.replace("0.01", "0.02")), json!([image, search])),
+    ] {
+        let mut args = vec![
+            "price", "set", "openai", "--model", "gpt-4o", "--search", "0.01",
+        ];
+        if let Some(body) = &body {
+            args.extend(["--body", body]);
+        }
+        let searched = stand.run(&args).await;
+        assert_eq!(searched.code, 0, "{}", searched.err);
+        assert_eq!(
+            stand.mock.last().body,
+            json!({ "provider": "openai", "model_id": "gpt-4o", "prices": { "unit_prices": unit_prices } })
+        );
+    }
+    let help = stand.run(&["price", "set", "--help"]).await;
+    let help = help.out.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert!(help.contains("Price per web search"), "{help}");
+    assert!(
+        help.contains("it replaces the whole price in force"),
+        "{help}"
+    );
+
     let cancelled = stand.run(&["price", "cancel", "price_02"]).await;
     assert_eq!(cancelled.code, 0, "{}", cancelled.err);
     let last = stand.mock.last();

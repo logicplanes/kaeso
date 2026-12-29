@@ -372,7 +372,7 @@
   "kaeso.usage.media.videos": "{count, plural, one {# Video} other {# Videos}}",
   "kaeso.usage.costUnknown": "Unbekannt",
   "kaeso.usage.unpriced": "{count, plural, one {# Anfrage} other {# Anfragen}} unbekannt",
-  "kaeso.usage.unpricedHint": "{requests}; der Betrag lässt sie aus.",
+  "kaeso.usage.unpricedHint": "{requests}; der Betrag enthält nur, was einen Preis hat.",
   "kaeso.usage.unpricedShort": "+{count} unbekannt",
   "kaeso.providerKey.region": "Region",
   "kaeso.providerKey.regionHint": "Wo {provider} die Anfragen des Schlüssels ausführt. {link}",

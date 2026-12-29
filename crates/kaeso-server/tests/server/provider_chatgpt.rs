@@ -470,6 +470,24 @@ async fn a_web_search_without_a_stream_answers_with_the_items_openai_would_send(
     );
     assert_eq!(output[1]["status"], "completed");
     assert_eq!(output[1]["action"]["type"], "search");
+
+    let limit = p
+        .app
+        .post(
+            &format!("{}/limits", p.base()),
+            json!({ "level": "project", "kind": "spend_budget", "period": "month", "amount": "100" }),
+            Some(&p.owner.cookie),
+        )
+        .await;
+    assert_eq!(limit.status, StatusCode::CREATED, "{:?}", limit.body);
+    let search = json!({ "model": "openai/gpt-6.2-sol", "tools": [{ "type": "web_search" }], "input": "Hi" });
+    let r = p.call("/v1/responses", false, search).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{}", r.text());
+    assert_eq!(
+        r.json()["error"]["message"],
+        "The project has a spend budget that can't price `web_search`; ask an admin.",
+        "a price alone wouldn't let it through"
+    );
     p.services.cleanup().await;
 }
 

@@ -249,7 +249,7 @@ export function SplitList({ groups, other, whole, by, nameOf, measure, counted, 
             {id === measure ? <Text weight="medium">{text(g, id)}</Text> : <Text tone="secondary">{text(g, id)}</Text>}
             {id === "cost" && !!g.unpriced && !unknown(g) && (
               <Tooltip
-                content={t("kaeso.usage.unpricedHint", "{requests}; the amount leaves them out.", {
+                content={t("kaeso.usage.unpricedHint", "{requests}; the amount holds only what has a price.", {
                   requests: t("kaeso.usage.unpriced", "{count, plural, one {# request} other {# requests}} unknown", { count: g.unpriced }),
                 })}
               >

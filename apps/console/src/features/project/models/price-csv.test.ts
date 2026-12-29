@@ -111,6 +111,23 @@ describe("price list files", () => {
     expect(parsePricesCsv(dollars, NOW, known).sets[0]?.prices).toEqual({ input_price: "2.00", output_price: "8", currency: "USD" });
   });
 
+  it("keep the price per web search, also of a price without token prices in another currency", () => {
+    const search = [{ per: "search", of: "input", usd: "0.01" }];
+    const known = [
+      row({ current: version({ prices: { input_price: "2", unit_prices: search } }) }),
+      row({ model_id: "gpt-4o-mini", current: version({ model_id: "gpt-4o-mini", percent: "80", prices: { unit_prices: search, currency: "EUR" } }) }),
+      row({ model_id: "gpt-5", current: version({ model_id: "gpt-5", prices: { unit_prices: search } }) }),
+    ];
+    const exported = pricesCsv(known);
+    expect(exported, "a line can't say what only the API or the dialog sets").not.toContain("gpt-5");
+    expect(parsePricesCsv(exported, NOW, known)).toEqual({ sets: [], lines: [], unchanged: 2, problem: null });
+    const changed = parsePricesCsv("provider,model_id,percent,input_price\nopenai,gpt-4o,,3\nopenai,gpt-4o-mini,70,\n", NOW, known);
+    expect(changed.sets).toEqual([
+      { provider: "openai", model_id: "gpt-4o", prices: { input_price: "3", unit_prices: search, currency: "USD" } },
+      { provider: "openai", model_id: "gpt-4o-mini", percent: "70", prices: { unit_prices: search, currency: "EUR" } },
+    ]);
+  });
+
   it("leave a provider's own percentage alone when the file repeats it, and take a new one", () => {
     const known = [row({ model_id: null, current: version({ model_id: null, percent: "90" }) })];
     const exported = pricesCsv(known);
