@@ -1855,6 +1855,29 @@ expression: outcomes
       "totalTokenCount": 430
     }
   },
+  "server-side-fallback": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Start with bounds checks on every copy into a buffer."
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "claude-opus-4-8",
+    "responseId": "msg_01XFDUDYJgAACzvnptvVoYEL",
+    "usageMetadata": {
+      "candidatesTokenCount": 264,
+      "promptTokenCount": 412,
+      "totalTokenCount": 676
+    }
+  },
   "structured-output-json-schema": {
     "candidates": [
       {

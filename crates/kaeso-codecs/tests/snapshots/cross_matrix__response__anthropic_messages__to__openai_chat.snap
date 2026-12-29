@@ -2171,6 +2171,33 @@ expression: outcomes
       "total_tokens": 430
     }
   },
+  "server-side-fallback": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "annotations": [],
+          "content": "Start with bounds checks on every copy into a buffer.",
+          "refusal": null,
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1760000000,
+    "id": "msg_01XFDUDYJgAACzvnptvVoYEL",
+    "model": "claude-opus-4-8",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 264,
+      "prompt_tokens": 412,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 676
+    }
+  },
   "structured-output-json-schema": {
     "choices": [
       {
