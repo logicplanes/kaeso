@@ -1,7 +1,9 @@
+use std::borrow::Cow;
+
 use kaeso_kpp::{
     Extras, KppError, Origin, RawItem, RawJson, RawUsage, Reply, Request, RequestKind, StreamEvent,
-    TranscriptEvent, TranscriptFormat, TranscriptSegment, TranscriptWord, TranscriptionOperation,
-    TranscriptionResponse, Usage,
+    TimestampGranularity, TranscriptEvent, TranscriptFormat, TranscriptSegment, TranscriptWord,
+    TranscriptionOperation, TranscriptionResponse, Usage,
 };
 use serde_json::{Map, Value, json};
 
@@ -322,18 +324,22 @@ pub(crate) fn subtitles(segments: &[TranscriptSegment], vtt: bool) -> String {
     out
 }
 
-/// The segments of a reply, or one segment per run of words when it has only words.
-fn timed(r: &TranscriptionResponse) -> Option<Vec<TranscriptSegment>> {
+/// The segments of a reply, or those its timed words make. OpenAI numbers the segments of
+/// `verbose_json` and names those of `diarized_json`.
+fn timed(r: &TranscriptionResponse, diarized: bool) -> Cow<'_, [TranscriptSegment]> {
     if !r.segments.is_empty() {
-        return Some(r.segments.clone());
+        return Cow::Borrowed(&r.segments);
     }
-    let first = r.words.first()?;
-    let last = r.words.last()?;
-    Some(vec![TranscriptSegment::new(
-        first.start,
-        last.end,
-        r.text.clone(),
-    )])
+    let mut made = super::segments::from_words(r);
+    for (i, segment) in made.iter_mut().enumerate() {
+        if diarized {
+            segment.id = Some(format!("seg_{:03}", i + 1));
+        } else {
+            segment.id = Some(i.to_string());
+            segment.extras = Extras::new(DIALECT).with_form(FORM_NUMERIC_ID, true.into());
+        }
+    }
+    Cow::Owned(made)
 }
 
 fn wire_segment(s: &TranscriptSegment, diarized: bool) -> Value {
@@ -377,19 +383,26 @@ fn wire_word(w: &TranscriptWord) -> Value {
 }
 
 /// The transcript in the form the app asked for.
-pub(crate) fn body(
-    r: &TranscriptionResponse,
-    format: &TranscriptFormat,
-    operation: TranscriptionOperation,
-) -> Result<Vec<u8>, KppError> {
+fn body(r: &TranscriptionResponse, ctx: &EncodeCtx) -> Result<Vec<u8>, KppError> {
+    let (format, operation) = app_format(ctx);
+    let format = &format;
+    let segments_wanted = match ctx.request.as_deref() {
+        Some(Request::Transcription(asked)) => {
+            asked.timestamps.is_empty() || asked.timestamps.contains(&TimestampGranularity::Segment)
+        }
+        _ => true,
+    };
     let same = r.format.as_ref() == Some(format);
     let text = |vtt: bool| -> Result<Vec<u8>, KppError> {
         if same {
             return Ok(r.text.clone().into_bytes());
         }
-        let segments = timed(r).ok_or_else(|| {
-            KppError::provider("The provider's transcript has no timing to make subtitles from.")
-        })?;
+        let segments = timed(r, false);
+        if segments.is_empty() {
+            return Err(KppError::provider(
+                "The provider's transcript has no timing to make subtitles from.",
+            ));
+        }
         Ok(subtitles(&segments, vtt).into_bytes())
     };
     match format {
@@ -429,9 +442,10 @@ pub(crate) fn body(
                 let words: Vec<Value> = r.words.iter().filter(spoken).map(wire_word).collect();
                 m.insert("words".to_owned(), words.into());
             }
-            if (verbose || diarized) && (!r.segments.is_empty() || diarized) {
-                let segments: Vec<Value> = timed(r)
-                    .unwrap_or_default()
+            // OpenAI leaves the segments out for an app that asked for timed words only.
+            let made = !own && segments_wanted && !r.words.is_empty();
+            if diarized || (verbose && (made || !r.segments.is_empty())) {
+                let segments: Vec<Value> = timed(r, diarized)
                     .iter()
                     .map(|s| wire_segment(s, diarized))
                     .collect();
@@ -462,8 +476,7 @@ pub(super) fn encode(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>, KppError
         out.extend(enc.encode(&StreamEvent::Transcript(TranscriptEvent::done(r.clone())))?);
         return Ok(out);
     }
-    let (format, operation) = app_format(ctx);
-    body(r, &format, operation)
+    body(r, ctx)
 }
 
 /// Reads `transcript.text.*` events.

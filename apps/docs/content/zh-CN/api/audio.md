@@ -65,7 +65,7 @@ console.log(transcript.text);
 
 ## 转写和翻译
 
-- **各种形式。** 服务商不支持应用要求的形式时，Kaeso 向它请求带时间的片段，自己写出字幕或片段：Groq 由 `verbose_json` 生成 `srt` 和 `vtt`，Mistral 由其片段生成，Gemini 和 SpaceX 由其带时间的词生成，ElevenLabs 和 Cartesia 由其词生成，Deepgram 由其话语生成，AssemblyAI 由其带时间的词生成。任何服务商的时间信息都无法生成的形式，例如没有说话人的 `diarized_json`，会被拒绝。
+- **各种形式。** 服务商不支持应用要求的形式时，Kaeso 向它请求带时间的片段，自己写出字幕或片段：Groq 由 `verbose_json` 生成 `srt` 和 `vtt`，Mistral 由其片段生成，Gemini 和 SpaceX 由其带时间的词生成，ElevenLabs 和 Cartesia 由其词生成，Deepgram 由其话语生成，AssemblyAI 由其带时间的词生成。由带时间的词生成时，`verbose_json` 得到 `segments`，字幕每句一条，换了说话人、停顿超过一秒或将超过 30 秒时另起一条；ElevenLabs 的 `diarized_json` 给出每个片段的 `speaker`。任何服务商的时间信息都无法生成的形式，例如没有说话人的 `diarized_json`，会被拒绝。
 - **链接。** 应用的上传内容以上传形式发送。应用在 `url` 或 `file_url` 中发送的链接，或 ElevenLabs 应用在 `source_url` 中发送的链接，会以链接形式发给接受链接的服务商（Groq、SpaceX 和 Deepgram 的 `url`、Together AI 的 `file`、Mistral 的 `file_url`、OpenRouter 和 ElevenLabs 的 `source_url`）；OpenAI 不接受链接。
 - **流式。** OpenAI、Mistral、Z.ai 和 MiniMax 以流式返回转写稿；Kaeso 把它们写成 `transcript.text.delta` 和 `transcript.text.done`。其他服务商一次性返回，应用会得到一个增量和结束事件。
 - **翻译**只发给有翻译端点的服务商：OpenAI、Groq 和 Together AI。

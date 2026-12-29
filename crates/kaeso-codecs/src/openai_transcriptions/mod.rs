@@ -1,11 +1,14 @@
 mod profile;
 mod reply;
 mod request;
+mod segments;
 
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tests_edges;
+#[cfg(test)]
+mod tests_segments;
 
 use kaeso_kpp::{
     DialectId, KppError, ModelInfo, ModelList, ModelsQuery, Reply, Request, RequestKind,

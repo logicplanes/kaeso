@@ -306,7 +306,9 @@ fn an_openai_app_gets_each_transcript_form_from_a_deepgram_reply() {
 
     let (_, t) = reply("listen-nova3-doc");
     let srt = String::from_utf8(openai(&t, TranscriptFormat::Srt)).unwrap();
-    assert!(srt.starts_with("1\n00:00:00,080 --> 00:00:00,800\nYeah. As as much as"));
+    assert!(srt.starts_with(
+        "1\n00:00:00,080 --> 00:00:00,320\nYeah.\n\n2\n00:00:00,320 --> 00:00:00,800\nAs as much as"
+    ));
 }
 
 #[test]
