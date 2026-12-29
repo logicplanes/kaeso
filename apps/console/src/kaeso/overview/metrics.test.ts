@@ -1,57 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setFormatLocale } from "@logicplanes/kaeso-ui/format";
+import { applyLanguage } from "~/test/language";
 import { usageRow } from "~/test/fixtures/org";
 import { moneyIn } from "~/format/currency";
-import { changeSoFar, forecast, forecastFrom, formatRate, formatShare, formatWith, METRICS, metricTotal, formatTotal, without, runningTotal } from "./metrics";
-import { cellSpan } from "./spans";
-
-describe("the month's spend forecast", () => {
-  it("adds the month so far and projects the last seven days' pace, counting a day without a known cost as nothing", () => {
-    const rows = [
-      usageRow("2026-11-01", { cost: "7" }),
-      usageRow("2026-11-02", { cost: "7" }),
-      usageRow("2026-11-03"),
-      usageRow("2026-11-04", { cost: "7" }),
-      usageRow("2026-11-05", { cost: "7" }),
-      usageRow("2026-11-06", { cost: "7" }),
-      usageRow("2026-11-07", { cost: "7" }),
-      usageRow("2026-11-08", { cost: "7" }),
-      usageRow("2026-11-09", { cost: "1" }),
-    ];
-    expect(forecast(rows, "2026-10-27", "2026-11-09")).toEqual({ soFar: 50, projected: 49 + 6 * 22, month: "2026-11-01" });
-  });
-
-  it("has nothing to say when the range starts after the month began", () => {
-    expect(forecast([usageRow("2026-11-09", { cost: "1" })], "2026-11-05", "2026-11-09")).toBeUndefined();
-  });
-
-  it("takes the pace from the seven days before today in the month's first week too", () => {
-    const every = (from: string, to: string) => {
-      const rows = [];
-      for (let day = from; day <= to; day = new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10))
-        rows.push(usageRow(day, { cost: "10" }));
-      return rows;
-    };
-    for (const [today, soFar] of [
-      ["2026-11-01", 10],
-      ["2026-11-02", 20],
-      ["2026-11-03", 30],
-      ["2026-11-07", 70],
-      ["2026-11-08", 80],
-      ["2026-11-20", 200],
-    ] as const) {
-      const from = forecastFrom(today);
-      expect(forecast(every(from, today), from, today)).toEqual({ soFar, projected: 300, month: "2026-11-01" });
-    }
-    expect(forecastFrom("2026-11-03")).toBe("2026-10-27");
-    expect(forecastFrom("2026-11-08")).toBe("2026-11-01");
-    expect(forecastFrom("2026-11-20")).toBe("2026-11-01");
-  });
-});
+import { changeSoFar, formatRate, formatShare, METRICS, metricTotal, rankedBy, without } from "./metrics";
 
 describe("the cache hit", () => {
   it("is nothing without input tokens, and ranks by the tokens read from the cache", () => {
     expect(metricTotal("cache", [])).toBeNaN();
-    expect(formatTotal("cache", [], moneyIn("USD"))).toBe("—");
     expect(METRICS.cache.rank(usageRow("2026-11-01", { cache_read_tokens: 400 }))).toBe(400);
   });
 });
@@ -64,7 +20,6 @@ describe("a rate", () => {
       expect([METRICS.requests.of(row), METRICS.tokens.of(row), METRICS.tools.of(row)]).toEqual([0, 0, 0]);
     }
     expect(METRICS.errors.of(usageRow("2026-11-01", { requests: 40, errors: 0 }))).toBe(0);
-    expect(formatTotal("errors", [idle], moneyIn("USD"))).toBe("—");
   });
 });
 
@@ -82,13 +37,6 @@ describe("a row without today", () => {
     const unknown = usageRow("proj_a", { requests: 20, cost: null, converted_cost: null });
     expect(Number(without(row, unknown).converted_cost)).toBe(3.5);
     expect(without({ ...unknown, requests: 50 }, unknown)).toMatchObject({ requests: 30, converted_cost: null });
-  });
-});
-
-describe("a chart's formatter", () => {
-  it("writes spend in the organization's currency and counts as numbers", () => {
-    expect(formatWith("cost", moneyIn("EUR"))(12.4)).toBe("€12.40");
-    expect(formatWith("requests", moneyIn("EUR"))(1200)).toBe("1,200");
   });
 });
 
@@ -155,11 +103,24 @@ it("never rounds a share to nothing or to everything", () => {
   expect([0, 0.001, 0.5, 0.997, 1].map(formatShare)).toEqual(["0%", "<1%", "50%", ">99%", "100%"]);
 });
 
-it("adds up day by day", () => {
-  expect(runningTotal([1, 2, 0, 4])).toEqual([1, 3, 3, 7]);
+describe("the title of a ranking", () => {
+  afterEach(async () => {
+    await applyLanguage("en");
+    setFormatLocale("en");
+  });
+  it("names what is ranked and by what, in German with its noun's capital", async () => {
+    expect([rankedBy("project", "cost"), rankedBy("model", "errors"), rankedBy("key", "requests")]).toEqual([
+      "Projects by cost",
+      "Models by failed requests",
+      "Keys by requests",
+    ]);
+    await applyLanguage("de");
+    setFormatLocale("de");
+    expect(rankedBy("model", "cost")).toContain("Kosten");
+  });
 });
 
-it("fills the last row of a glance, however many cells there are", () => {
-  const spans = (n: number) => Array.from({ length: n }, (_, i) => Number(cellSpan(i, n).slice(-1)));
-  expect([1, 2, 3, 4, 5].map(spans)).toEqual([[3], [1, 2], [1, 1, 1], [1, 1, 1, 3], [1, 1, 1, 1, 2]]);
+it("adds up tool calls as any other figure", () => {
+  expect(metricTotal("tools", [usageRow("2026-11-01", { tool_calls: 3 }), usageRow("2026-11-02", { tool_calls: 4 })])).toBe(7);
+  expect(metricTotal("errors", [usageRow("2026-11-01", { requests: 0, errors: 0 })])).toBeNaN();
 });

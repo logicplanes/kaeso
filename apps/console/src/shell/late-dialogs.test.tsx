@@ -26,8 +26,7 @@ vi.mock("./view-as-banner", gone);
 vi.mock("./whats-new-dialog", gone);
 vi.mock("~/auth/recent-sign-in-dialog", gone);
 vi.mock("~/kaeso/share-dialog", gone);
-vi.mock("~/kaeso/overview/period-menu", gone);
-vi.mock("~/features/project/overview-glance", gone);
+vi.mock("~/kaeso/today/today-board", gone);
 vi.mock("~/features/sign-in/sign-in-steps", gone);
 vi.mock("~/kaeso/allowed-networks", gone);
 
@@ -116,10 +115,10 @@ describe("what a person opens after an update took its file", () => {
     expect(warned).not.toHaveBeenCalled();
   });
 
-  it("answers every press on Share, and on a phone on the days shown", async () => {
+  it("answers every press on Share", async () => {
     asPhone();
     const { user } = await renderApp(projectPath());
-    for (const name of [/^Share/, "14d, Days shown"]) {
+    for (const name of [/^Share/]) {
       const button = await screen.findByRole("button", { name });
       await waitFor(() => expect(button).toBeEnabled());
       for (let press = 0; press < 2; press++) {

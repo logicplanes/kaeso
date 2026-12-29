@@ -1,7 +1,5 @@
 import { formatLocale, formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
-import type { Change } from "@logicplanes/kaeso-ui";
 import type { UsageRow } from "~/api/generated/types";
-import { shiftDay } from "~/format/period";
 import { t } from "~/i18n";
 import { totalTokens } from "~/kaeso/tokens";
 import type { Money } from "~/format/currency";
@@ -114,9 +112,6 @@ export const METRICS: Record<MetricId, Metric> = {
   },
 };
 
-/** A metric's formatter for a chart, with amounts of spend in `money`. */
-export const formatWith = (id: MetricId, money: Money) => (v: number) => METRICS[id].format(v, money);
-
 const change = (now: number, before: number | undefined) => (before ? (now - before) / before : undefined);
 
 // Ten times as much says that the days before were hardly used, not how much more this period is.
@@ -145,10 +140,6 @@ export function changeOf(id: MetricId, now: UsageRow[], then: UsageRow[]): numbe
   return c !== undefined && c < TOO_MUCH - 1 && Math.round(Math.abs(c) * 1_000) > 0 ? c : undefined;
 }
 
-/** A change as the library draws it: a rate's in points, and in colour only where one direction is better. */
-export const asChange = (id: MetricId, value: number | undefined): Change | undefined =>
-  value === undefined ? undefined : { value, better: METRICS[id].better, ...(id === "errors" ? { unit: "points" as const } : {}) };
-
 /** A row of a period less what `part` of it holds, such as today; two answers a moment apart never leave less than nothing. */
 export function without(row: UsageRow, part: UsageRow | undefined): UsageRow {
   if (!part) return row;
@@ -167,12 +158,6 @@ export function without(row: UsageRow, part: UsageRow | undefined): UsageRow {
     rest[key] = Math.max(0, row[key] - part[key]);
   if (row.converted_cost) rest.converted_cost = Math.max(0, Number(row.converted_cost) - Number(part.converted_cost ?? 0)).toFixed(9);
   return rest;
-}
-
-export function runningTotal(values: number[]): number[] {
-  const out: number[] = [];
-  for (const v of values) out.push((out.at(-1) ?? 0) + v);
-  return out;
 }
 
 export type Ranked = Exclude<Dimension, "member">;
@@ -204,34 +189,4 @@ export function metricTotal(id: MetricId, rows: UsageRow[]): number {
     case "cache":
       return cacheHit(rows) ?? NaN;
   }
-}
-
-/** A figure over its rows; a rate of nothing is a dash, not 0%. */
-export function formatTotal(id: MetricId, rows: UsageRow[], money: Money): string {
-  const total = metricTotal(id, rows);
-  return Number.isNaN(total) ? "—" : METRICS[id].format(total, money);
-}
-
-/** Spend so far this month and where it lands if the last seven full days keep their pace. */
-// The pace takes the seven days before `today`, which reach into the previous month during the
-// first week; the rows the forecast reads start there.
-export function forecastFrom(today: string): string {
-  const monthStart = `${today.slice(0, 8)}01`;
-  const weekAgo = shiftDay(today, -7);
-  return weekAgo < monthStart ? weekAgo : monthStart;
-}
-
-export function forecast(rows: UsageRow[], from: string, to: string) {
-  const monthStart = `${to.slice(0, 8)}01`;
-  if (from > forecastFrom(to)) return undefined;
-  const byDay = new Map(rows.map((r) => [r.key, Number(r.converted_cost ?? 0)]));
-  const [y = 1970, m = 1, d = 1] = to.split("-").map(Number);
-  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  let soFar = 0;
-  for (let day = monthStart; day <= to; day = shiftDay(day, 1)) soFar += byDay.get(day) ?? 0;
-  let week = 0;
-  for (let i = 1; i <= 7; i++) week += byDay.get(shiftDay(to, -i)) ?? 0;
-  const pace = week / 7;
-  const today = byDay.get(to) ?? 0;
-  return { soFar, projected: soFar - today + pace * (daysInMonth - d + 1), month: monthStart };
 }

@@ -21,9 +21,3 @@ export const dayLabel = dayFormat({ day: "numeric", month: "short" });
 export const monthLabel = dayFormat({ month: "short", year: "numeric" });
 
 export const fullDayLabel = dayFormat({ day: "numeric", month: "short", year: "numeric" });
-
-export function previousPeriod(from: string, to: string): { from: string; to: string; days: number } {
-  const days = daysBetween(from, to).length;
-  const end = Date.parse(`${from}T00:00:00Z`) - 86_400_000;
-  return { from: utcDay(new Date(end - (days - 1) * 86_400_000)), to: utcDay(new Date(end)), days };
-}

@@ -189,8 +189,6 @@
   "format.period.lastMonth": "上个月",
   "format.period.thisMonth": "本月",
   "format.period.today": "今天",
-  "format.period.previousDays": "{count, plural, other {前 # 天}}",
-  "format.period.previousMonths": "{count, plural, other {前 # 个月}}",
   "format.sessionMethod.magicLink": "登录链接",
   "format.sessionMethod.password": "密码",
   "format.sessionMethod.setup": "初始设置",

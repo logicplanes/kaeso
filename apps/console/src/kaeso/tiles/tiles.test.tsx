@@ -254,6 +254,11 @@ describe("Tiles", () => {
     expect(screen.queryByText(/more$/)).not.toBeInTheDocument();
   });
 
+  it("cuts off what lies outside it, as a tile that stands aside keeps its place of a wider board", () => {
+    render(<Board />);
+    expect(tile("Research agent").parentElement).toHaveClass("overflow-clip");
+  });
+
   it("takes tiles that stepped aside back with other fields than they had", () => {
     const parts = (name: string, sizes: readonly number[]) => sizes.map((v, i) => field(`${name} ${i}`, v));
     // One with a single field in its foot, one with several, and a low one that joins several as a field of their own.

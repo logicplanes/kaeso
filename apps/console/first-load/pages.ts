@@ -33,7 +33,7 @@ export const NAMED: Page[] = [
  * src/boot.js asks for by the page's address, in the second what the page asks for itself.
  */
 export const ROUNDS: Record<string, number> = {
-  "an organization's overview": 3,
+  "an organization's overview": 2,
   "a project's overview": 2,
   "an organization's analytics": 2,
   "a project's analytics": 2,
@@ -50,6 +50,8 @@ export const ROUNDS: Record<string, number> = {
  * early: `onPress`, `lazyReady` or `whenStill` (src/shell/) bring it after the content. Lower these when a page gets lighter.
  */
 export const CODE: Record<string, { kB: number; files: number }> = {
+  "an organization's overview": { kB: 337, files: 83 },
+  "a project's overview": { kB: 361, files: 99 },
   "an organization's analytics": { kB: 513, files: 176 },
   "a project's analytics": { kB: 510, files: 172 },
   "request logs": { kB: 513, files: 194 },

@@ -54,18 +54,17 @@ export const BUDGETS = [
     // 0.05 kB is the request log's group filter in its route's search; 0.1 kB more
     // is room, which it left at 34 B. 0.15 kB are the words of group limits in the shared labels (a group's limit, each
     // member's), and room.
-    // 1.4 kB (1.6 kB in German, 1.5 kB in Chinese) are the lead chart's head on both overviews: the metric tabs, the legend
-    // and the buckets that are still filling. The chart itself loads beside the data.
-    ceiling: 225.35,
-    languages: { de: 255.05, "zh-CN": 255.25 },
+    // The board of both overviews loads beside the data, so it isn't in here; 0.8 kB is room.
+    ceiling: 211.3,
+    languages: { de: 237.3, "zh-CN": 237.6 },
   },
-  // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
+  // The org overview holds the shape of its board and starts the board with the route, so it doesn't jump. 0.8 kB is room.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
   // Evals pages in the project sidebar: 0.22 kB of the ceiling are those entries with their icons (66 B, 62 B) and the
   // Evals route (92 B), and 0.04 kB the names of the chunks the feedback dialog shares with pages. 0.15 kB are Vite 8.4's
   // preload helper and React Query 5.108.4, and 0.04 kB the request log's client session filters, as on the project overview.
   // 0.6 kB are the sidebar's head and foot, 0.05 kB the app for Mac's bridge and the head's tooltip, as on the project
-  // overview, and 0.05 kB dashboards that lay their columns out by their own width; 0.2 kB are the app's browser sign-in.
+  // overview; 0.2 kB are the app's browser sign-in.
   // 0.05 kB (in English and Chinese) are the sidebar's scroll lines moving from its root to the bands on either side of
   // its list, which remember the band they marked, so the line under the top sits under the search, not on it. 0.1 kB
   // (0.15 kB in German and Chinese) are the Desktop page's route and name, as on the project overview. 0.05 kB in
@@ -76,13 +75,13 @@ export const BUDGETS = [
   // 0.1 kB are the words of group limits in the shared labels, as on the project overview.
   // 0.05 kB (also in German and Chinese) are the Models page's address keys for its Prices tab, as on sign-in, and 0.15 kB
   // (0.1 kB in Chinese) headroom, as on the project overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 227.05, languages: { de: 256.6, "zh-CN": 256.75 } },
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 212.5, languages: { de: 236.6, "zh-CN": 236.9 } },
   // What these five import outright. What their parts ask for by themselves counts in first-load/pages.ts (CODE).
   { name: "request logs", route: "src/routes/_app/orgs/$org/projects/$project/logs.tsx", target: 400, ceiling: 438.8 },
   { name: "playground", route: "src/routes/_app/orgs/$org/projects/$project/playground.tsx", target: 320, ceiling: 352.1 },
   { name: "providers", route: "src/routes/_app/orgs/$org/providers.tsx", target: 300, ceiling: 337 },
-  { name: "org analytics", route: "src/routes/_app/orgs/$org/analytics.tsx", target: 400, ceiling: 430.4 },
-  { name: "project analytics", route: "src/routes/_app/orgs/$org/projects/$project/analytics.tsx", target: 400, ceiling: 427.7 },
+  { name: "org analytics", route: "src/routes/_app/orgs/$org/analytics.tsx", target: 400, ceiling: 427.4 },
+  { name: "project analytics", route: "src/routes/_app/orgs/$org/projects/$project/analytics.tsx", target: 400, ceiling: 424.8 },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

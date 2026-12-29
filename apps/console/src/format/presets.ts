@@ -1,6 +1,4 @@
-import { t } from "~/i18n";
-import { previousDays } from "./previous";
-import { daysBetween, PERIODS, shiftDay, utcDay, type PeriodId, type PeriodSearch } from "./period";
+import { PERIODS, shiftDay, utcDay, type PeriodId, type PeriodSearch } from "./period";
 
 function shiftMonths(day: string, months: number): string {
   const [y = 1970, m = 1, d = 1] = day.split("-").map(Number);
@@ -27,12 +25,4 @@ export function resolvePeriod(s: PeriodSearch, first?: string | null, now = new 
   if (!known && s.from && s.to) return { from: s.from, to: s.to, period: undefined };
   const period = known ?? "30d";
   return { ...presetDays(period, now, first), period };
-}
-
-export function comparedWith(period: PeriodId | undefined, from: string, to: string, now = new Date()): string | undefined {
-  if (period === "all" || period === "today" || (from === to && to === utcDay(now))) return undefined;
-  const days = daysBetween(from, to).length;
-  if (period === "6m" || period === "12m")
-    return t("format.period.previousMonths", "{count, plural, one {Previous month} other {Previous # months}}", { count: period === "6m" ? 6 : 12 });
-  return previousDays(days);
 }

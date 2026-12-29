@@ -8,7 +8,16 @@ Lesen Sie, was die Organisation und ihre Projekte nutzen, und teilen Sie es mit 
 
 ## Nutzung ablesen
 
-Die **Übersicht** der Organisation ist ihre Startseite. Sie beginnt mit dem Release, das Kaeso ausführt, und zeigt dann Anfragen, Token, Fehlerquote und, mit dem Recht auf Kosten, die Kosten der letzten 7, 14 oder 30 Tage. Jede Zahl steht mit ihrer Änderung gegenüber den Tagen davor, gezählt über ganze Tage ohne heute, sobald die Nutzung so weit zurückreicht und diese Tage mindestens 100 Anfragen hatten. Zeitraum und gewählte Zahl stehen in der Adresse, und dieses Gerät merkt sie sich. Die gewählte Zahl wird Tag für Tag gezeichnet und ordnet die Projekte darunter. Daneben stehen die Cache-Treffer und, mit demselben Recht, die Ausgaben des Monats nach Projekt. Ein Projekt hat eine Farbe in seiner Kachel, in der Seitenleiste und in jedem Diagramm; ein Projekt mit Bild nimmt die Farbe, die dem Bild am nächsten ist. Darunter stehen die letzten Änderungen, Anbieter-Schlüssel, MCP-Server, Mitglieder und die neuesten Modelle im Katalog. Der Titel des Diagramms öffnet **Analysen** bei dieser Kennzahl und diesem Zeitraum.
+Die **Übersicht** der Organisation ist ihre Startseite und sagt, wie es ihr gerade geht. Das neueste Release steht darüber, bis Sie es schließen.
+
+- **Heute.** Das große Zifferblatt ist der heutige Tag in UTC, Mitternacht oben: Jeder Strich ist eine Viertelstunde, so lang wie ihre Anfragen, und sein äußeres Ende ist rot, wo Anfragen fehlschlugen. Die dünne Linie und die blassen Striche sind ein üblicher Tag, der Median der letzten vier gleichen Wochentage. Kennt Kaeso davon weniger als zwei, wird nur die Zahl verglichen, mit den letzten sieben Tagen. Zeigen Sie auf einen Strich, oder nehmen Sie die Pfeiltasten, um ihn abzulesen; die Projekte zeigen dieselbe Stunde. Die beiden kleinen Zifferblätter sind die Kosten und die Fehler von heute; ein Klick tauscht eines mit dem großen.
+- **Was zu tun ist.** Das Dringendste zuerst, jedes einen Klick von der Stelle, an der es gelöst wird: Ein Anbieter lehnt einen Schlüssel ab, Anfragen schlugen eine Stunde oder länger fehl, ein Budget geht aus, ein Modell wird abgeschaltet, eine Modelllinie hat ein neues Modell, ein MCP-Server hat seine Tools geändert oder ist abgemeldet, ein API-Schlüssel läuft ab, ein Webhook wurde abgeschaltet. Wartet nichts, steht dort, was in Ordnung ist.
+- **Der Monat.** Die Treppe zeigt, was der Monat bisher gekostet hat, und nach drei Tagen, wohin er im Tempo der letzten sieben führt. Die gepunktete Linie ist das Budget des Monats; reicht es nicht, sagt die Kachel, bis wann.
+- **Projekte nach Stunde.** Der Tag jedes Projekts, ein Feld pro Stunde: je kräftiger, desto mehr, und rot, soweit Anfragen fehlschlugen. Eine Organisation mit nur einem Projekt zeigt hier dessen Modelle.
+
+![Die Übersicht einer Organisation mit dem heutigen Tag als Zifferblatt, dem, was zu tun ist, den Kosten des Monats und jedem Projekt Stunde für Stunde](images/overview.webp "Übersicht: heute gegenüber einem üblichen Tag, was zu tun ist, der Monat und die Projekte.")
+
+Die **Übersicht** eines Projekts zeigt dasselbe für ein Projekt, mit seinen Modellen nach Stunde; ein Modell führt zu seinen Anfragen von heute. Vor der ersten Anfrage nennt die Übersicht den nächsten Schritt: einen Anbieter-Schlüssel und ein Projekt, dann Modelle, einen API-Schlüssel und den Befehl, der die erste Anfrage sendet. Ohne das Recht auf Kosten zählt sie Token und Anfragen, ohne das Recht auf Nutzung zeigt sie nur, was zu tun ist.
 
 **Analysen** zeigt Kosten, Anfragen, Token oder fehlgeschlagene Anfragen für einen Zeitraum Ihrer Wahl, von heute bis zur gesamten Laufzeit, als Kacheln. Jede Kachel ist ein Projekt, so groß wie sein Anteil an der Summe, und in die Modelle aufgeteilt, die es genutzt hat; die **Analysen** eines Projekts beginnen mit seinen Modellen. Neben der Summe stehen ihre Änderung gegenüber der Zeit davor, wer den Unterschied vor allem ausgemacht hat und was eine Anfrage gekostet hat, bei Token der Anteil aus dem Cache und bei Fehlern ihr Anteil und die häufigste Art. Ein Feld, das deutlich schneller gewachsen ist als das Ganze, ist gefüllt, blau oder bei Fehlern rot; eines, das weit zurückgefallen ist, hat nur einen Rand. Was für eine Kachel zu klein ist, steht in einer Zeile unter den anderen.
 
@@ -26,10 +35,6 @@ Apps, Repositories, Branches, Fehlerarten und Antwortzeiten stammen aus dem Anfr
 
 Für die Nutzung brauchen Sie das Recht **Gesamtnutzung ansehen**, für die Kosten **Gesamtkosten ansehen**. **Teilen** erstellt einen schreibgeschützten Link zur Seite für Personen ohne Konto ([was Sie teilen können](#was-sie-teilen-können)). Kosten stehen in der Währung der Organisation, zum EZB-Kurs des jeweiligen Tages ([Währungen](../concepts/currencies.md)).
 
-![Die Übersicht eines Projekts mit vier Zahlen der letzten 14 Tage über einem Diagramm der Anfragen pro Tag](images/overview.webp "Die Übersicht eines Projekts: Die gewählte Zahl wird Tag für Tag gezeichnet.")
-
-Die **Übersicht** eines Projekts zeigt dieselben Zahlen für ein Projekt, seine neuesten Anfragen, sobald sie eintreffen, seine Modelle nach der gewählten Zahl, seine Schlüssel nach letzter Verwendung, seine Limits mit ihrem Verbrauch, seine Mitglieder und die letzten Änderungen. Ein neues Projekt nennt dort den nächsten Schritt: seine Modelle, einen Schlüssel, dann die erste Anfrage. Außer auf dem Smartphone nennt jede der neuesten Anfragen den Schlüssel, den Playground oder die [Quelle](../sources/index.md), von der sie kam.
-
 ## Was Sie teilen können
 
 Ein geteilter Link zeigt die Zahlen einer Seite Personen ohne Kaeso-Konto, etwa der Buchhaltung oder einer Führungskraft. Er bleibt aktuell oder behält die Zahlen des Tages, an dem er entstand, und funktioniert nicht mehr, wenn er abläuft oder Sie ihn widerrufen.
@@ -41,7 +46,7 @@ Die Schaltfläche **Teilen** steht dort, wo die jeweilige Ansicht steht:
 | Analysen | **Analysen** der Organisation oder eines Projekts | Die Summen des Zeitraums, das Diagramm der gewählten Kennzahl gegenüber den Tagen davor und die Nutzung nach Projekt, Modell, Schlüssel, Mitglied, Anbieter und Client |
 | Mitgliedsstatistik | Das Blatt eines Mitglieds unter **Einstellungen** › Ihre Organisation › **Mitglieder** | Anfragen, Token, Kosten, Cache-Treffer und Verlauf eines Mitglieds, nach Modell und Projekt |
 | Budgetstand | **Limits** eines Projekts | Die Limits und Budgets des Projekts mit Verbrauch und Prognose |
-| Projektübersicht | **Übersicht** eines Projekts | Der Zeitraum, den die Übersicht zeigt: Anfragen, Kosten, Fehlerquote und Top-Modelle |
+| Projektübersicht | **Übersicht** eines Projekts | Die letzten 30 Tage: Anfragen, Kosten, Fehlerquote und Top-Modelle |
 
 Anfrageprotokolle werden nie geteilt: Sie können Prompts und Antworten enthalten. Auch Schlüssel, Adressen und IDs von Mitgliedern nicht.
 

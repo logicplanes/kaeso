@@ -100,35 +100,6 @@ test("what a page asked for before a sign-in is asked for again after it", async
   await context.close();
 });
 
-// What is asked for early can be there before the font is, and then its lines must break where they will in Inter.
-test("the month's budget on an overview stands as high before Inter is there as after", async ({ browser, answers }) => {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const tab = await context.newPage();
-  await served(tab, answers);
-  const month = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), 1)).toISOString();
-  const resets = new Date(Date.now() + 3.5 * 86_400_000).toISOString();
-  await context.route(/\/projects\/proj_checkout\/limits\?/, async (route) => {
-    const { status, body } = await answers.answer(route.request().url(), "GET", null);
-    const [limit] = (JSON.parse(body) as { data: object[] }).data;
-    const spend = { ...limit, kind: "spend_budget", period: "month", window_start: month, resets_at: resets, amount: "50.00", used: "0.00702", rolling: null };
-    await route.fulfill({ status, json: { data: [{ ...spend, models: [], providers: [] }], has_more: false, next_cursor: null } });
-  });
-  let arrive = () => {};
-  const inter = new Promise<void>((resolve) => (arrive = resolve));
-  await context.route(/\/inter-[\w-]+\.woff2$/, async (route) => {
-    await inter;
-    await route.fulfill(file(new URL(route.request().url()).pathname));
-  });
-  await tab.goto(`${ORIGIN}/orgs/org_northwind/projects/proj_checkout`, { waitUntil: "commit" });
-  const budget = tab.getByText("of $50.00").locator("xpath=ancestor::section[1]");
-  await expect(budget).toBeVisible();
-  const before = (await budget.boundingBox())?.height;
-  arrive();
-  await tab.waitForFunction("document.fonts.check('14px \"Inter Variable\"')");
-  expect((await budget.boundingBox())?.height).toBe(before);
-  await context.close();
-});
-
 test("the shell's notices come also while a page waits for an answer that never comes, and nobody touches it", async ({ browser, answers }) => {
   const context = await browser.newContext();
   const tab = await context.newPage();

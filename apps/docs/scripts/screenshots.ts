@@ -98,7 +98,14 @@ const shot = (file: string, path: (s: Seeded) => string, then?: (page: Page, s: 
 });
 
 const SHOTS: Shot[] = [
-  shot("console/images/overview", (s) => project(s)),
+  {
+    file: "console/images/overview",
+    async take(page, s) {
+      // The whole board, whose tiles stand one under the other at this width.
+      await page.setViewportSize({ ...VIEWPORT, height: 1344 });
+      await open(page, `/orgs/${s.org}`);
+    },
+  },
   shot(
     "console/images/command-palette",
     (s) => project(s),

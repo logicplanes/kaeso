@@ -189,8 +189,6 @@
   "format.period.lastMonth": "Letzter Monat",
   "format.period.thisMonth": "Dieser Monat",
   "format.period.today": "Heute",
-  "format.period.previousDays": "{count, plural, one {Vorheriger Tag} other {Vorherige # Tage}}",
-  "format.period.previousMonths": "{count, plural, one {Vorheriger Monat} other {Vorherige # Monate}}",
   "format.sessionMethod.magicLink": "Anmeldelink",
   "format.sessionMethod.password": "Passwort",
   "format.sessionMethod.setup": "Einrichtung",
