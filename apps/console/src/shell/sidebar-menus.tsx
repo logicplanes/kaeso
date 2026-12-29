@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { AppSidebar, AppSidebarSectionAction, Avatar, Menu, icons, type AppSidebarPicker, type IconData } from "@logicplanes/kaeso-ui";
+import { preloadCommandList } from "@logicplanes/kaeso-ui/utils";
 import { api } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import { toastApiError } from "~/api/toast-error";
@@ -31,10 +32,13 @@ export { PhoneMenu } from "./phone-menu";
 import { copyLink } from "./copy-link";
 import { pinProject } from "./pins";
 import { samePage } from "./same-page";
+import { savesData } from "./still";
 
 // This file loads right after the shell, so the loading page is in before a page is slow enough to need it, and costs the
 // first load nothing.
 void Promise.allSettled([RoutePending.preload(), PagePending.preload()]);
+// The searchable lists behind filters and pickers too: a finger gives no sign before its press.
+if (!savesData()) preloadCommandList();
 
 // The dialog's host is among the shell's late listeners, which have loaded by the time a menu opens.
 export const openFeedback = () => void import("./listeners").then((m) => m.openFeedback(), sayPartIsMissing);

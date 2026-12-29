@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { useLocation } from "@tanstack/react-router";
 import { beforeEach, describe, expect, it } from "vitest";
 import { ApiError } from "~/api/errors";
 import { queryClient } from "~/query";
@@ -6,7 +7,8 @@ import { signedIn, signedOut, user as account, whoAmI } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
 import { methods } from "~/test/fixtures/public";
 import { apiError, on, requests } from "~/test/network";
-import { renderApp } from "~/test/render";
+import { renderApp, renderUi } from "~/test/render";
+import { SignInWhenSessionEnds } from "./session-end";
 import { sessionQuery } from "./session-queries";
 import { notificationSettings } from "~/test/fixtures/notifications";
 
@@ -41,6 +43,60 @@ describe("a session that ends while the console is open", () => {
     expect(nextOf()).toBe(NOTIFICATIONS);
     expect(window.localStorage.getItem("kaeso:recent")).toBeNull();
     expect(await screen.findByRole("textbox", { name: "Email" })).toBeInTheDocument();
+  });
+
+  it("sends the person to sign in also when the refusal came before what listens for it, as on a first load", async () => {
+    const refused = new ApiError({ type: "authentication", status: 401, message: "Sign in to continue." });
+    // The session was answered first, and then no longer held.
+    queryClient.setQueryData(sessionQuery.queryKey, whoAmI(), { updatedAt: Date.now() - 50 });
+    await queryClient.prefetchQuery({ queryKey: ["early"], queryFn: () => Promise.reject(refused), retry: false });
+    const Where = () => <p>{useLocation().pathname}</p>;
+    await renderUi(
+      <>
+        <SignInWhenSessionEnds />
+        <Where />
+      </>,
+      { path: PROFILE },
+    );
+    expect(await screen.findByText("/sign-in")).toBeInTheDocument();
+  });
+
+  it("lets a refusal from before the last sign-in rest", async () => {
+    const refused = new ApiError({ type: "authentication", status: 401, message: "Sign in to continue." });
+    await queryClient.prefetchQuery({ queryKey: ["early"], queryFn: () => Promise.reject(refused), retry: false });
+    queryClient.setQueryData(sessionQuery.queryKey, whoAmI(), { updatedAt: Date.now() + 1 });
+    const Where = () => <p>{useLocation().pathname}</p>;
+    await renderUi(
+      <>
+        <SignInWhenSessionEnds />
+        <Where />
+      </>,
+      { path: PROFILE },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(screen.getByText(PROFILE)).toBeInTheDocument();
+  });
+
+  it("stays on the page for someone who signed in again in another tab and comes back to this one", async () => {
+    const { router } = await openProfile();
+    on("GET", "me/notifications", () => {
+      signedOut();
+      return apiError(401, "authentication", "Sign in to continue.");
+    });
+    const visits: string[] = [];
+    router.subscribe("onBeforeNavigate", ({ toLocation }) => void visits.push(toLocation.pathname));
+    void router.navigate({ to: NOTIFICATIONS });
+    await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
+    await screen.findByRole("textbox", { name: "Email" });
+    // The other tab signs in; what this one was refused is still in its memory.
+    signedIn();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await act(() => router.navigate({ to: PROFILE }));
+    expect(await screen.findByRole("textbox", { name: "Name" })).toBeInTheDocument();
+    window.dispatchEvent(new Event("pointermove"));
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(window.location.pathname).toBe(PROFILE);
+    expect(visits.filter((path) => path === "/sign-in")).toHaveLength(1);
   });
 
   it("sends the person to sign in when the session check finds it ended", async () => {

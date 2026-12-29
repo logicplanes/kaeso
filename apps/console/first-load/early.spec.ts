@@ -141,6 +141,22 @@ test("the shell's notices come also while a page waits for an answer that never 
   await context.close();
 });
 
+// A finger gives no sign before its press, and the menu is a phone's way to every other page.
+test("a phone's menu is asked for as soon as the page has its answers, before what waits until the page is still", async ({ browser, answers }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const tab = await context.newPage();
+  await served(tab, answers);
+  const asked: string[] = [];
+  tab.on("request", (request) => void asked.push(new URL(request.url()).pathname));
+  const notices = tab.waitForRequest((request) => request.url().endsWith(late.listeners));
+  await tab.goto(`${ORIGIN}/orgs/org_northwind/projects`);
+  await notices;
+  const at = (file: RegExp) => asked.findIndex((path) => file.test(path));
+  expect(at(/\/sidebar-menus-/)).toBeGreaterThan(at(/\/orgs\/org_northwind\/projects$/));
+  expect(at(/\/sidebar-menus-/)).toBeLessThan(at(/\/listeners-/));
+  await context.close();
+});
+
 async function signIn(tab: Tab): Promise<void> {
   await tab.keyboard.press("Enter");
   await tab.locator('input[type="password"]').fill("correct horse battery staple");

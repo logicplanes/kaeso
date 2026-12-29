@@ -7,6 +7,7 @@ import { defined } from "~/test/defined";
 import { apiError, on, page, type ApiRequest } from "~/test/network";
 import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
+import { PagePending } from "./route-pending-load";
 
 const menu = () => within(defined(document.querySelector<HTMLElement>("[data-nav-sheet][data-open] [data-phone-nav]")));
 const area = (name: string | RegExp) => menu().getByRole("button", { name });
@@ -29,6 +30,15 @@ describe("the console's menu on a phone, as installs and people differ", () => {
     expect(menu().getByRole("link", { name: /^Privacy/ })).toHaveAttribute("href", "https://example.com/privacy");
     await user.click(menu().getByRole("button", { name: "Send feedback" }));
     expect(await screen.findByRole("dialog", { name: /feedback/i })).toBeInTheDocument();
+  });
+
+  it("opens and leads on though the next page's shape can't be loaded", async () => {
+    const load = vi.spyOn(PagePending, "preload").mockRejectedValue(new Error("offline"));
+    onTestFinished(() => load.mockRestore());
+    signedIn();
+    const { router, user } = await open();
+    await user.click(menu().getAllByRole("link", { name: "Security" })[0] as HTMLElement);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/settings/account/security"));
   });
 
   it("lists only the legal page an install sets", async () => {

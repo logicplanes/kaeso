@@ -38,6 +38,24 @@ it("writes down where the pages left last were scrolled when the page goes, and 
   expect(refused).toHaveBeenCalled();
 });
 
+it("knows the places from before a reload, and one noted since goes before them", async () => {
+  sessionStorage.setItem(
+    "kaeso:places",
+    JSON.stringify([
+      ["keys", 320],
+      ["logs", 900],
+    ]),
+  );
+  vi.resetModules();
+  const { places } = await import("./places");
+  places.set("logs", 40);
+  await import("./listeners");
+  expect([...places]).toEqual([
+    ["keys", 320],
+    ["logs", 40],
+  ]);
+});
+
 describe("while the next page still loads", () => {
   const other = (tail: string) => `/orgs/${ORG}/projects/${OTHER_PROJECT}/${tail}`;
   const body = () => document.querySelector<HTMLElement>("main [data-frame-body]");

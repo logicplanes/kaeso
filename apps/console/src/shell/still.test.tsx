@@ -22,14 +22,23 @@ beforeEach(() => {
 });
 
 describe("a page that stands", () => {
-  it("is still once nothing was on its way at three looks in a row", async () => {
-    const { lookForStill } = await fresh();
+  it("is drawn once its answers are in, and still when nothing has been on its way for a moment after", async () => {
+    const { lookForStill, whenDrawn } = await fresh();
+    const { queryClient } = await import("~/query");
+    const fetching = vi.spyOn(queryClient, "isFetching").mockReturnValue(1);
+    let drawn = false;
+    void whenDrawn().then(() => (drawn = true));
     await pass(5000);
     expect(isStill, "before a page is drawn").toBe(false);
     lookForStill();
-    await pass(400);
+    await pass(2000);
+    expect(drawn).toBe(false);
+    fetching.mockReturnValue(0);
+    await pass(50);
+    expect(drawn).toBe(true);
+    await pass(500);
     expect(isStill).toBe(false);
-    await pass(200);
+    await pass(100);
     expect(isStill).toBe(true);
   });
 

@@ -28,10 +28,9 @@ async function fetchPages(router: AnyRouter, queryClient: QueryClient, paths: st
   for (const path of paths) {
     await nothingLoads(queryClient);
     if (left() || savesData() || !navigator.onLine) return;
+    if (known.has(path)) continue;
+    known.add(path);
     const [branch] = router.getMatchedRoutes(path);
-    const page = branch.at(-1)?.id;
-    if (!page || known.has(page)) continue;
-    known.add(page);
     const loaded = await Promise.allSettled(branch.map((route) => router.loadRouteChunk(route)));
     // After an update the files of this tab are gone; the next press says so.
     if (loaded.some(({ status }) => status === "rejected")) return;
@@ -43,9 +42,8 @@ function useFetched(paths: string[]) {
   const queryClient = useQueryClient();
   const all = paths.join(" ");
   useEffect(() => {
-    if (!all) return;
     let left = false;
-    const timer = setTimeout(() => void fetchPages(router, queryClient, all.split(" "), () => left), later());
+    const timer = setTimeout(() => void fetchPages(router, queryClient, all.split(" ").filter(Boolean), () => left), later());
     return () => {
       left = true;
       clearTimeout(timer);
@@ -68,8 +66,8 @@ function FromOrg({ org }: { org: string }) {
     ORG_AREA_PAGES.filter((p) => rights.has(p.right)),
     `/orgs/${org}`,
   );
-  // Which project doesn't matter: its overview is the same code.
-  useFetched(pages.length ? [`/orgs/${org}/projects/next`, ...pages] : []);
+  // Which project doesn't matter: its overview is the same code, and who opens one is told what they may do there.
+  useFetched([`/orgs/${org}/projects/next`, ...pages]);
   return null;
 }
 

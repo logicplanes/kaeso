@@ -1034,11 +1034,10 @@ function useWidth(ref: RefObject<HTMLElement | null>): number {
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
     const el = ref.current;
-    if (!el) return;
-    const measure = () => setWidth(Math.round(el.getBoundingClientRect().width));
+    const measure = () => setWidth(Math.round(el?.getBoundingClientRect().width ?? 0));
     measure();
     const seen = new ResizeObserver(measure);
-    seen.observe(el);
+    if (el) seen.observe(el);
     return () => seen.disconnect();
   }, [ref]);
   return width;

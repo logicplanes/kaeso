@@ -19,7 +19,7 @@ export const toasterIsMounted = () => isMounted;
 
 let wanted: (() => void) | undefined;
 
-let ask = () => {};
+let ask!: () => void;
 const asked = new Promise<void>((resolve) => {
   ask = resolve;
 });

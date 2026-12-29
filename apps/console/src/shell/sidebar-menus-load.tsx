@@ -1,10 +1,12 @@
 import { useEffect, useReducer, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
-import { lazyModule } from "@logicplanes/kaeso-ui/utils";
-import { whenStill } from "./still";
+import { lazyModule, preload } from "@logicplanes/kaeso-ui/utils";
+import { whenDrawn } from "./still";
 
 type Menus = typeof import("./sidebar-menus");
 
-const module = lazyModule<Menus>(() => whenStill().then(() => import("./sidebar-menus")), { base: () => import.meta.url });
+const module = lazyModule<Menus>(() => whenDrawn().then(() => import("./sidebar-menus")), { base: () => import.meta.url });
+// Not only once a sidebar asks for it: a phone builds its menu later than somebody may tap for it.
+preload(module);
 
 /** The menus' code, and whether it couldn't be loaded; it is asked for again whenever `again` changes, such as with each opening. */
 export function useSidebarMenusAgain(again: boolean): { menus: Menus | undefined; failed: boolean } {

@@ -50,11 +50,17 @@ describe("a part split from its page", () => {
   it("tries again later after its code failed to load twice", async () => {
     let loads = 0;
     const Ready = lazyReady(() => (++loads <= 2 ? Promise.reject(new Error("offline")) : Promise.resolve(Banner)));
-    await expect(Ready.preload()).rejects.toThrow("offline");
+    await Ready.preload();
+    expect(loads).toBe(2);
     await Ready.preload();
     render(page(<Ready title="Kaeso 40.4.2" />));
     expect(screen.getByText("Kaeso 40.4.2")).toBeInTheDocument();
     expect(loads).toBe(3);
+  });
+
+  it("is quiet about code that was fetched ahead and couldn't be had: only whoever is shown the part hears of it", async () => {
+    const Part = lazyReady<object>(() => Promise.reject(new TypeError("Importing a module script failed.")));
+    await expect(Part.preload()).resolves.toBeUndefined();
   });
 
   it("is fetched again when it is asked for again, and not when what asked for it closes", async () => {

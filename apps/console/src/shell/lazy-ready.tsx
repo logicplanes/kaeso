@@ -48,5 +48,7 @@ export function lazyReady<P extends object>(load: () => Promise<ComponentType<P>
     const Component = (loaded ?? Lazy) as ComponentType<P>;
     return <Component {...props} />;
   }
-  return Object.assign(Ready, { preload: () => get().then(() => undefined) });
+  // Quiet, as `onPress` is: whoever leaves while it loads, or never opens the part, misses nothing, and the part itself says it is missing.
+  const done = () => undefined;
+  return Object.assign(Ready, { preload: () => get().then(done, done) });
 }

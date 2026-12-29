@@ -1773,6 +1773,8 @@ describe("ProviderKeyDialog", () => {
     await hoverReason(user, within(dialog).getByRole("button", { name: "Add account" }), "Continue with ChatGPT first");
     const second = { ...ATTEMPT, attempt: "019a1b2c-3d4e-7f60-8a9b-0c1d2e3f4a5c" };
     on("POST", `${CREDENTIALS}/oauth`, second);
+    // The tab closes a moment before the button is free again, and a busy one takes no press.
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Continue with ChatGPT" })).not.toHaveAttribute("aria-busy", "true"));
     await user.click(within(dialog).getByRole("button", { name: "Continue with ChatGPT" }));
     await user.click(await within(dialog).findByRole("textbox", { name: "Address of the page" }));
     await user.paste(CALLBACK);

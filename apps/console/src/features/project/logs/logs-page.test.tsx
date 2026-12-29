@@ -596,6 +596,24 @@ describe("LogsPage", () => {
     expect(screen.queryByRole("button", { name: /^Show (all|the most common)/ })).not.toBeInTheDocument();
   });
 
+  it("on a phone, gives the errors of another filter their whole room again until they are there", async () => {
+    asPhone();
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow({ status: 429 })], errors: [errorGroup()] });
+    // The errors are there before the requests, so their room shuts to the one there is.
+    let list = () => {};
+    on("GET", LOGS, () => new Promise((resolve) => (list = () => resolve(listPage([logRow({ status: 429 })])))));
+    const { router } = await renderApp(projectPath("logs?failed=true"));
+    const errors = () => within(screen.getByRole("list", { name: "Most common errors" }));
+    await waitFor(() => expect(errors().getAllByRole("listitem")).toHaveLength(1));
+    await act(async () => list());
+    on("GET", "orgs/:org/projects/:project/logs/errors", () => new Promise(() => undefined));
+    await act(() => router.navigate({ to: projectPath("logs"), search: { failed: true, status: 429 } } as never));
+    await waitFor(() => expect(screen.queryByText(errorGroup().example)).not.toBeInTheDocument());
+    expect(screen.getByRole("list", { name: "Most common errors" })).toBeInTheDocument();
+  });
+
   it.each([
     ["shuts the room fewer errors leave when they arrive before the requests", "logs", "hidden"],
     ["keeps that room when the requests stand there first, so they don't jump", "errors", "invisible"],

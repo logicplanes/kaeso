@@ -1,5 +1,5 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
-import { useQueryClient, type Query } from "@tanstack/react-query";
+import { notifyManager, useQueryClient, type Query } from "@tanstack/react-query";
 
 const stale = { type: "active", predicate: (query: Query) => query.state.isInvalidated } as const;
 
@@ -7,7 +7,8 @@ const stale = { type: "active", predicate: (query: Query) => query.state.isInval
 function useStale(watching: boolean): boolean {
   const cache = useQueryClient().getQueryCache();
   return useSyncExternalStore(
-    useCallback((changed) => (watching ? cache.subscribe(changed) : () => {}), [cache, watching]),
+    // The cache speaks at once, also while another component is being drawn; React Query's own hooks wait for the end of that, too.
+    useCallback((changed) => (watching ? cache.subscribe(notifyManager.batchCalls(changed)) : () => {}), [cache, watching]),
     () => watching && cache.findAll(stale).length > 0,
   );
 }
