@@ -1337,5 +1337,6 @@
   "errors.usageSplitTooLong": "`from` 过早，无法拆分。",
   "errors.usageHoursGroups": "小时数据不区分 `route` 和 `billed_to`；请改用 `day`。",
   "errors.usageSplitThen": "`then` 须按 `by` 和时间以外的内容拆分。",
-  "errors.usageSplitLogRange": "从请求日志拆分时最多涵盖 90 天。"
+  "errors.usageSplitLogRange": "从请求日志拆分时最多涵盖 90 天。",
+  "errors.share.noParts": "此类链接没有可以省略的部分。"
 }

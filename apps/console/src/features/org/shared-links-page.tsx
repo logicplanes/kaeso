@@ -17,7 +17,7 @@ import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
 import { useOrgPartyName } from "./party";
 
-const ChangeLink = lazyReady(() => import("~/kaeso/share-dialog").then((m) => m.ChangeLinkDialog));
+const ChangeLink = lazyReady(() => import("~/shell/late-windows").then(async (late) => (await late.shareDialog()).ChangeLinkDialog));
 
 // With fewer links than this one sees them all at once, and a search would only stand in the way.
 const SEARCHED = 8;

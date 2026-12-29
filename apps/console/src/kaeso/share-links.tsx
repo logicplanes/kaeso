@@ -11,6 +11,7 @@ import { tRich } from "~/i18n/rich";
 import { toast } from "~/shell/toast";
 import { Named } from "./named";
 import { copyLater, useCopied } from "./share-copy";
+import { gains } from "./share-parts";
 
 export const audienceLabel = (l: Pick<SharedLinkView, "audience">) =>
   l.audience === "anyone" ? t("kaeso.share.anyone", "Anyone with the link") : t("kaeso.share.onlyMembers", "Only members");
@@ -119,6 +120,8 @@ interface LinkDialog {
 }
 
 function Renew({ org, link, onAddress, onClose }: LinkDialog) {
+  // One with fixed numbers from before never held more, and stays as it is.
+  const more = link.live ? gains(link, link.leave_out) : undefined;
   const renew = useApiMutation({
     mutationFn: async (): Promise<string> =>
       data(await api.POST("/platform/v1/orgs/{org}/shared-links/{link}/renew", { params: { path: { org, link: link.id } } })).url,
@@ -131,9 +134,14 @@ function Renew({ org, link, onAddress, onClose }: LinkDialog) {
       onOpenChange={(o) => !o && onClose()}
       tone="warning"
       title={t("kaeso.share.renewTitle", "Give it a new address?")}
-      description={tRich("kaeso.share.renewHint", "The old address of {title} stops working at once; send the new one to whoever should have it.", {
-        title: <Named>{link.title}</Named>,
-      })}
+      description={
+        <>
+          {tRich("kaeso.share.renewHint", "The old address of {title} stops working at once; send the new one to whoever should have it.", {
+            title: <Named>{link.title}</Named>,
+          })}
+          {more && ` ${t("kaeso.share.renewShows", "The page then also shows {what}.", { what: more })}`}
+        </>
+      }
       confirmLabel={t("kaeso.share.renewCopy", "Copy new address")}
       loading={renew.isPending}
       onConfirm={async () => {

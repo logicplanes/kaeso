@@ -35,6 +35,11 @@ pub struct SharedLink {
     pub kept: Option<Value>,
     /// The master key its token is sealed with; `None` for a link whose token isn't kept.
     pub token_key_id: Option<String>,
+    /// The parts of its page it leaves out, as its breakdowns name them.
+    pub leave_out: Vec<String>,
+    /// Whether whoever made or last changed it was shown what its page has beyond sums: which
+    /// project uses which model, and the days of each member and key. `false` for one from before.
+    pub detailed: bool,
 }
 
 impl SharedLink {
@@ -82,9 +87,9 @@ pub async fn insert(db: impl PgExecutor<'_>, new: &NewLink<'_>) -> Result<(), St
         "INSERT INTO shared_links (id, org_id, project_id, kind, member_id, title, token_hash, \
          created_by, created_at, expires_at, live, period_days, from_day, to_day, snapshot, metric, \
          show_costs, hide_members, hide_keys, hide_projects, audience, hide_organization, kept, \
-         token_ciphertext, token_nonce, token_wrapped_key, token_key_id) \
+         token_ciphertext, token_nonce, token_wrapped_key, token_key_id, leave_out, detailed) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, \
-         $20, $21, $22, $23, $24, $25, $26, $27)",
+         $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)",
         l.id,
         l.org_id,
         l.project_id,
@@ -111,7 +116,9 @@ pub async fn insert(db: impl PgExecutor<'_>, new: &NewLink<'_>) -> Result<(), St
         new.token.ciphertext,
         new.token.nonce,
         new.token.wrapped_key,
-        new.token.key_id
+        new.token.key_id,
+        &l.leave_out,
+        l.detailed
     )
     .execute(db)
     .await?;
@@ -124,7 +131,7 @@ pub async fn update(db: impl PgExecutor<'_>, l: &SharedLink) -> Result<bool, Sto
         "UPDATE shared_links SET title = $3, expires_at = $4, live = $5, period_days = $6, \
          from_day = $7, to_day = $8, snapshot = $9, kept = $10, metric = $11, show_costs = $12, \
          hide_members = $13, hide_keys = $14, hide_projects = $15, hide_organization = $16, \
-         audience = $17 WHERE org_id = $1 AND id = $2 AND revoked_at IS NULL",
+         audience = $17, leave_out = $18, detailed = $19 WHERE org_id = $1 AND id = $2 AND revoked_at IS NULL",
         l.org_id,
         l.id,
         l.title,
@@ -141,7 +148,9 @@ pub async fn update(db: impl PgExecutor<'_>, l: &SharedLink) -> Result<bool, Sto
         l.hide_keys,
         l.hide_projects,
         l.hide_organization,
-        l.audience
+        l.audience,
+        &l.leave_out,
+        l.detailed
     )
     .execute(db)
     .await?
@@ -155,17 +164,20 @@ pub async fn set_token(
     org: Uuid,
     id: Uuid,
     token: &Token<'_>,
+    detailed: bool,
 ) -> Result<bool, StoreError> {
     Ok(sqlx::query!(
         "UPDATE shared_links SET token_hash = $3, token_ciphertext = $4, token_nonce = $5, \
-         token_wrapped_key = $6, token_key_id = $7 WHERE org_id = $1 AND id = $2 AND revoked_at IS NULL",
+         token_wrapped_key = $6, token_key_id = $7, detailed = $8 \
+         WHERE org_id = $1 AND id = $2 AND revoked_at IS NULL",
         org,
         id,
         token.hash,
         token.ciphertext,
         token.nonce,
         token.wrapped_key,
-        token.key_id
+        token.key_id,
+        detailed
     )
     .execute(db)
     .await?
@@ -223,6 +235,7 @@ pub async fn set_wrapped_key(
         > 0)
 }
 
+/// The link a token opens, without `kept`: its page shows only what `snapshot` holds.
 pub async fn by_token(
     db: impl PgExecutor<'_>,
     token_hash: &[u8],
@@ -231,8 +244,9 @@ pub async fn by_token(
         SharedLink,
         "SELECT id, org_id, project_id, kind, member_id, title, created_by, created_at, expires_at, \
          revoked_at, live, period_days, from_day, to_day, snapshot, metric, show_costs, hide_members, \
-         hide_keys, hide_projects, hide_organization, audience, views, last_opened_at, kept, \
-         token_key_id \
+         hide_keys, hide_projects, hide_organization, audience, views, last_opened_at, \
+         NULL::jsonb AS kept, \
+         token_key_id, leave_out, detailed \
          FROM shared_links WHERE token_hash = $1",
         token_hash
     )
@@ -250,7 +264,7 @@ pub async fn get(
         "SELECT id, org_id, project_id, kind, member_id, title, created_by, created_at, expires_at, \
          revoked_at, live, period_days, from_day, to_day, snapshot, metric, show_costs, hide_members, \
          hide_keys, hide_projects, hide_organization, audience, views, last_opened_at, kept, \
-         token_key_id \
+         token_key_id, leave_out, detailed \
          FROM shared_links WHERE org_id = $1 AND id = $2",
         org,
         id
@@ -270,7 +284,7 @@ pub async fn locked(
         "SELECT id, org_id, project_id, kind, member_id, title, created_by, created_at, expires_at, \
          revoked_at, live, period_days, from_day, to_day, snapshot, metric, show_costs, hide_members, \
          hide_keys, hide_projects, hide_organization, audience, views, last_opened_at, kept, \
-         token_key_id \
+         token_key_id, leave_out, detailed \
          FROM shared_links WHERE org_id = $1 AND id = $2 AND revoked_at IS NULL FOR UPDATE",
         org,
         id
@@ -291,7 +305,8 @@ pub async fn forget_revoked(db: impl PgExecutor<'_>) -> Result<u64, StoreError> 
     .rows_affected())
 }
 
-/// The links of an organization that still work, newest first; only `creator`'s when given.
+/// The links of an organization that still work, newest first; only `creator`'s when given. Without
+/// their numbers, of which each can hold megabytes.
 pub async fn list(
     db: impl PgExecutor<'_>,
     org: Uuid,
@@ -301,9 +316,10 @@ pub async fn list(
     Ok(sqlx::query_as!(
         SharedLink,
         "SELECT id, org_id, project_id, kind, member_id, title, created_by, created_at, expires_at, \
-         revoked_at, live, period_days, from_day, to_day, snapshot, metric, show_costs, hide_members, \
-         hide_keys, hide_projects, hide_organization, audience, views, last_opened_at, kept, \
-         token_key_id \
+         revoked_at, live, period_days, from_day, to_day, NULL::jsonb AS snapshot, metric, show_costs, hide_members, \
+         hide_keys, hide_projects, hide_organization, audience, views, last_opened_at, \
+         NULL::jsonb AS kept, \
+         token_key_id, leave_out, detailed \
          FROM shared_links WHERE org_id = $1 AND ($2::uuid IS NULL OR created_by = $2) \
          AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > $3) \
          ORDER BY created_at DESC, id DESC",
@@ -480,18 +496,20 @@ pub async fn service_account_names(
     .collect())
 }
 
+/// Every project of an organization with its name, the oldest first, archived ones too.
 pub async fn project_names(
     db: impl PgExecutor<'_>,
     org: Uuid,
 ) -> Result<Vec<(Uuid, String)>, StoreError> {
-    Ok(
-        sqlx::query!("SELECT id, name FROM projects WHERE org_id = $1", org)
-            .fetch_all(db)
-            .await?
-            .into_iter()
-            .map(|r| (r.id, r.name))
-            .collect(),
+    Ok(sqlx::query!(
+        "SELECT id, name FROM projects WHERE org_id = $1 ORDER BY created_at, id",
+        org
     )
+    .fetch_all(db)
+    .await?
+    .into_iter()
+    .map(|r| (r.id, r.name))
+    .collect())
 }
 
 pub async fn model_names(

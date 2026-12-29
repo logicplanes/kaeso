@@ -1,11 +1,9 @@
-import { formatNumber, formatPercent } from "@logicplanes/kaeso-ui/format";
-import type { SharedBreakdown, SharedLimit, SharedRow, SharedView, UsageRow } from "~/api/generated/types";
-import { sumAmounts, type Money } from "~/format/currency";
+import type { SharedBreakdown, SharedLimit, SharedPart, SharedRow, SharedView, UsageSplitPart, UsageSplitSum } from "~/api/generated/types";
+import { sumAmounts } from "~/format/currency";
 import { clientLabel } from "~/format/clients";
-import { dayFormat, daysBetween, shiftDay } from "~/format/period";
+import { dayFormat, dayLabel, fullDayLabel } from "~/format/period";
 import { locale, t } from "~/i18n";
 import { csvText } from "~/kaeso/csv";
-import { changeSoFar, formatShare, METRICS, metricTotal, type MetricId } from "~/kaeso/overview/metrics";
 
 /** What a link leaves out. */
 export interface Hidden {
@@ -14,12 +12,29 @@ export interface Hidden {
   keys: boolean;
   projects: boolean;
   organization: boolean;
+  /** The parts of the page it leaves out, as the breakdowns name them. */
+  parts: readonly string[];
 }
+
+const freeSum = (s: UsageSplitSum | null | undefined): UsageSplitSum | null => (s ? { ...s, cost: null } : null);
+const uncosted = (p: UsageSplitPart) => ({
+  sum: { ...p.sum, cost: null },
+  compared: freeSum(p.compared),
+  before: freeSum(p.before),
+  change: freeSum(p.change),
+  steps: { ...p.steps, cost: null },
+  steps_before: p.steps_before ? { ...p.steps_before, cost: null } : null,
+});
 
 /** A preview's answer, which holds everything its maker sees, as the link shows it: the page and its miniature are drawn from the same thing. */
 export function asShown(v: SharedView, hidden: Hidden, over: Partial<Pick<SharedView, "title" | "live" | "metric">> = {}): SharedView {
   const names: Record<string, boolean> = { project: hidden.projects, key: hidden.keys, member: hidden.members };
   const row = (r: SharedRow): SharedRow => (hidden.costs ? { ...r, cost: null, converted_cost: null } : r);
+  const left = (by: string) => hidden.parts.includes(by === "route" ? "provider" : by);
+  const pairs = !left("project") && !left("model");
+  const bare = <P extends SharedPart>(p: P): P => (hidden.costs ? { ...p, ...uncosted(p) } : p);
+  const part = <P extends SharedPart>(by: string, p: P): P => ({ ...bare(p), ...(names[by] ? { name: null, swatch: null } : {}) });
+  const other = (p: UsageSplitPart | null | undefined): UsageSplitPart | null => (!p ? null : hidden.costs ? { ...p, ...uncosted(p) } : p);
   return {
     ...v,
     ...over,
@@ -28,36 +43,31 @@ export function asShown(v: SharedView, hidden: Hidden, over: Partial<Pick<Shared
     project: hidden.projects ? null : (v.project ?? null),
     member: hidden.members ? null : (v.member ?? null),
     costs: v.costs && !hidden.costs,
+    unpriced: hidden.costs ? null : (v.unpriced ?? null),
     days: v.days.map(row),
     previous_days: v.previous_days.map(row),
-    breakdowns: v.breakdowns.map((b) => ({
-      ...b,
-      rows: b.rows.map((r) => ({ ...row(r), ...(names[b.by] ? { name: null } : {}) })),
-    })),
+    splits: v.splits
+      .filter((s) => !left(s.by))
+      .map((s) => ({
+        ...s,
+        total: hidden.costs ? { ...s.total, ...uncosted(s.total) } : s.total,
+        other: other(s.other),
+        groups: s.groups.map((g) => ({
+          ...part(s.by, g),
+          groups: pairs && g.groups ? g.groups.map((p) => part(s.by === "project" ? "model" : "project", p)) : null,
+          other: pairs ? other(g.other) : null,
+          groups_total: pairs ? (g.groups_total ?? null) : null,
+        })),
+      })),
+    breakdowns: v.breakdowns
+      .filter((b) => !left(b.by))
+      .map((b) => ({
+        ...b,
+        rows: b.rows.map((r) => ({ ...row(r), ...(names[b.by] ? { name: null } : {}) })),
+      })),
     limits: v.limits
       .filter((l) => !hidden.costs || l.kind !== "spend_budget")
       .map((l) => ((l.level === "key" ? hidden.keys : hidden.members) ? { ...l, name: null } : l)),
-  };
-}
-
-/** A shared row as the usage panels count it. */
-export function asUsage(r: SharedRow, currency: string): UsageRow {
-  return {
-    key: r.key ?? "",
-    requests: r.requests,
-    errors: r.errors,
-    input_tokens: r.input_tokens,
-    output_tokens: r.output_tokens,
-    cache_read_tokens: r.cache_read_tokens,
-    cache_write_tokens: r.cache_write_tokens,
-    reasoning_tokens: r.reasoning_tokens,
-    cost: r.cost ?? null,
-    converted_cost: r.converted_cost ?? null,
-    currency,
-    tool_calls: r.tool_calls,
-    tool_call_errors: 0,
-    unpriced: 0,
-    media: { images: 0, characters: 0, audio_ms: 0, videos: 0, video_ms: 0 },
   };
 }
 
@@ -137,7 +147,6 @@ export function breakdownsOf(v: SharedView): SharedBreakdown[] {
     .filter((b) => b.rows.length > 0);
 }
 
-export const longDay = dayFormat({ weekday: "long", day: "numeric", month: "long" });
 const dayMonth = dayFormat({ day: "numeric", month: "long" });
 const dayMonthYear = dayFormat({ day: "numeric", month: "long", year: "numeric" });
 
@@ -152,84 +161,16 @@ export function periodWords(v: Pick<SharedView, "from" | "to">): string {
   });
 }
 
-/** The figures that lead the page: what it cost when the link says so, and how much it was used. */
-export const leading = (v: SharedView): [MetricId, MetricId] => (v.costs ? ["cost", "requests"] : ["requests", "tokens"]);
+/** When the numbers were counted; a gateway from before says only when the link was made. */
+export const countedAt = (v: Pick<SharedView, "as_of" | "created_at">): string => v.as_of ?? v.created_at;
 
-/** The figures one can have drawn; tool calls only where the link charts them, for most pages have none. */
-export const metricsOf = (v: SharedView): MetricId[] => [
-  ...(v.costs ? (["cost"] as const) : []),
-  "requests",
-  "tokens",
-  "errors",
-  "cache",
-  ...(v.metric === "tools" ? (["tools"] as const) : []),
-];
-
-/** The period against the one before, day for day; today, which still runs, and its counterpart stay out of a live one. */
-export function changeOf(v: SharedView, id: MetricId): number | undefined {
-  const row = (list: SharedRow[], day: string) => {
-    const found = list.find((r) => r.key === day);
-    return { row: found && asUsage(found, v.currency) };
-  };
-  const days = daysBetween(v.from, v.to);
-  return changeSoFar(
-    id,
-    days.map((d) => row(v.days, d)),
-    days.map((d) => row(v.previous_days, shiftDay(d, -days.length))),
-    v.live,
-  );
+/** The same where there is little room: "29 Nov – 28 Dec 2026". */
+export function periodShort(v: Pick<SharedView, "from" | "to">): string {
+  if (v.from === v.to) return fullDayLabel(v.from);
+  const once = v.from.slice(0, 4) === v.to.slice(0, 4);
+  const yearFirst = locale() === "zh-CN";
+  return `${(once && !yearFirst ? dayLabel : fullDayLabel)(v.from)} \u2013 ${(once && yearFirst ? dayLabel : fullDayLabel)(v.to)}`;
 }
-
-/** A change in words, for whom an arrow beside a figure says nothing. */
-export const changeWords = (id: MetricId, change: number, days: number): string =>
-  t("kaeso.share.change", "{share} {more, select, yes {more} other {less}} than {days, plural, one {the day before} other {the # days before}}", {
-    share: formatPercent(Math.abs(change), Math.abs(change) < 0.1 && id !== "errors" ? 1 : 0),
-    more: change > 0 ? "yes" : "no",
-    days,
-  });
-
-/** One or two sentences on what stands out, for a reader who doesn't study charts; nothing where nothing does. */
-export function standsOut(v: SharedView, money: Money): string[] {
-  const requests = v.days.reduce((a, r) => a + r.requests, 0);
-  if (!requests) return [];
-  const said: string[] = [];
-  const id: MetricId = v.costs ? "cost" : "requests";
-  const value = (r: SharedRow) => METRICS[id].of(asUsage(r, v.currency));
-  const peak = [...v.days].sort((a, b) => value(b) - value(a))[0];
-  // A day a little over the others isn't worth a sentence.
-  const usual = v.days.reduce((a, r) => a + value(r), 0) / daysBetween(v.from, v.to).length;
-  if (peak?.key && v.days.length > 2 && value(peak) > usual * 1.2)
-    said.push(
-      v.costs
-        ? t("kaeso.share.dearestDay", "The most was spent on {day}: {amount}.", { day: longDay(peak.key), amount: METRICS.cost.formatRank(value(peak), money) })
-        : t("kaeso.share.busiestDay", "The busiest day was {day}, with {count} requests.", { day: longDay(peak.key), count: formatNumber(peak.requests) }),
-    );
-  const lead = breakdownsOf(v).find((b) => (b.by === "project" || b.by === "model") && b.rows.length > 1);
-  const top = lead && [...lead.rows].sort((a, b) => value(b) - value(a))[0];
-  const total = metricTotal(
-    id,
-    v.days.map((r) => asUsage(r, v.currency)),
-  );
-  if (lead && top && total > 0)
-    said.push(
-      t("kaeso.share.mostlyCost", "{name} accounts for {share} of {what, select, cost {the cost} other {all requests}}.", {
-        name: rowLabel(lead.by, top),
-        share: formatShare(value(top) / total),
-        what: id,
-      }),
-    );
-  return said;
-}
-
-/** What a figure counts, for somebody who has never heard of tokens. */
-export const METRIC_WORDS: Record<MetricId, () => string> = {
-  requests: () => t("kaeso.share.aboutRequests", "A request is one question an app or a person sends to a model."),
-  tokens: () => t("kaeso.share.aboutTokens", "Models read and write text in tokens, pieces of about four letters."),
-  cost: () => t("kaeso.share.aboutCost", "What the models' providers charge for these requests."),
-  errors: () => t("kaeso.share.aboutErrors", "The share of requests that failed."),
-  cache: () => t("kaeso.share.aboutCache", "The share of the text sent that models had read before, which costs less."),
-  tools: () => t("kaeso.share.aboutTools", "How often a model used a tool, such as a search."),
-};
 
 const usageCells = (v: SharedView, r: SharedRow) => [
   r.requests,

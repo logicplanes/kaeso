@@ -161,8 +161,7 @@ const SHOTS: Shot[] = [
     async take(page, s) {
       const link = {
         kind: "analytics",
-        project: s.project,
-        title: "Checkout usage",
+        title: "Northwind Labs usage",
         days: 30,
         show_costs: true,
         metric: "cost",
@@ -171,7 +170,6 @@ const SHOTS: Shot[] = [
       };
       const call = api(page.context().request);
       const made = await call<{ link: { id: string }; url: string }>("POST", `orgs/${s.org}/shared-links`, link);
-      await page.setViewportSize({ ...VIEWPORT, height: 1400 });
       await open(page, new URL(made.url).pathname);
       // The next picture's window lists the links there are.
       await call("DELETE", `orgs/${s.org}/shared-links/${made.link.id}`);

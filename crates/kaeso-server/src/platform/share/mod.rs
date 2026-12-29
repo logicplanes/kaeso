@@ -17,7 +17,9 @@ use time::{Date, OffsetDateTime};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use self::data::{KINDS, METRICS, Seen, SharedBreakdown, SharedData, SharedLimit, SharedRow};
+use self::data::{
+    KINDS, METRICS, Seen, SharedBreakdown, SharedData, SharedLimit, SharedRow, SharedSplit,
+};
 use crate::auth::agents::AgentCaller;
 use crate::auth::throttle::Throttle;
 use crate::platform::access::{Area, Caller, Ctx, agent_scope, require_policy};
@@ -102,6 +104,14 @@ pub struct SharedLinkView {
     pub hide_projects: bool,
     #[doc = "Whether the organization's name and picture are left out."]
     pub hide_organization: bool,
+    #[doc = "The parts of its page it leaves out: `project`, `model`, `key`, `member`, `provider`\n\
+        or `client`."]
+    pub leave_out: Vec<String>,
+    #[doc = "Whether it shows more than sums where its parts allow: which project uses which model,\n\
+        and the days of each member and key. `false` for a link from before Kaeso showed that,\n\
+        until somebody who sees as much changes it or gives it a new address; one with fixed\n\
+        numbers from then stays without until it takes new ones."]
+    pub detailed: bool,
     #[doc = "Who can open it: `anyone` with the link, or `members` of the organization\n\
         signed in to Kaeso."]
     pub audience: String,
@@ -141,6 +151,8 @@ impl SharedLinkView {
             hide_keys: l.hide_keys,
             hide_projects: l.hide_projects,
             hide_organization: l.hide_organization,
+            leave_out: l.leave_out.clone(),
+            detailed: l.detailed,
             audience: l.audience.clone(),
             can_copy: l
                 .token_key_id
@@ -198,6 +210,13 @@ pub struct SharedLinkCreate {
     pub hide_projects: Option<bool>,
     #[doc = "Leave out the organization's name and picture."]
     pub hide_organization: Option<bool>,
+    #[doc = "Parts of its page it leaves out, none by default: `project`, `model`, `member`,\n\
+        `provider` and `client` for `analytics`, with `key` instead of `project` for one of a\n\
+        project; `project`, `model` and `client` for `member`. What is left out isn't in the\n\
+        answer, though a model's id still begins with its provider's. A link that shows both projects and models shows which project uses\n\
+        which model."]
+    #[schema(example = json!(["member"]))]
+    pub leave_out: Option<Vec<String>>,
     #[doc = "`members` (default): people signed in to an account in the organization.\n\
         `anyone` with the link, where the organization allows it."]
     pub audience: Option<String>,
@@ -246,6 +265,9 @@ pub struct SharedLinkUpdate {
     pub hide_projects: Option<bool>,
     #[doc = "Leave out the organization's name and picture."]
     pub hide_organization: Option<bool>,
+    #[doc = "The parts of its page it leaves out, in place of those before; an empty list leaves\n\
+        none out."]
+    pub leave_out: Option<Vec<String>>,
     #[doc = "`members`, or `anyone` where the organization allows it."]
     pub audience: Option<String>,
     #[doc = "1, 7, 30 or 90 days from now; `null` for a link that never expires, where the\n\
@@ -430,6 +452,35 @@ fn checked_metric(metric: &str) -> ApiResult<String> {
     }
 }
 
+/// The parts somebody leaves out, each once and in the page's order.
+fn checked_parts(link: &SharedLink, left_out: &[String]) -> ApiResult<Vec<String>> {
+    let parts = data::parts(link);
+    if let Some(unknown) = left_out.iter().find(|p| !parts.contains(&p.as_str())) {
+        return Err(ApiError::invalid(
+            "leave_out",
+            if parts.is_empty() {
+                "This kind of link has no parts to leave out.".to_owned()
+            } else {
+                format!("`{unknown}` is not one of {}.", parts.join(", "))
+            },
+        ));
+    }
+    Ok(parts
+        .iter()
+        .filter(|p| left_out.iter().any(|l| l == *p))
+        .map(|p| (*p).to_owned())
+        .collect())
+}
+
+/// The link with every part on: what a snapshot keeps and a preview shows, for its maker to choose from.
+fn whole(link: &SharedLink) -> SharedLink {
+    SharedLink {
+        leave_out: Vec::new(),
+        detailed: true,
+        ..link.clone()
+    }
+}
+
 fn checked_audience(audience: &str, policy: &Policy) -> ApiResult<String> {
     match (audience, policy.allow.as_str()) {
         ("members", _) | ("anyone", "anyone") => Ok(audience.to_owned()),
@@ -561,7 +612,7 @@ async fn snapshot(state: &AppState, link: &mut SharedLink, maker: &Sight) -> Api
     };
     let all = data::compute(
         state,
-        link,
+        &whole(link),
         maker.seen.can_name(link),
         maker.costs,
         (from, to),
@@ -573,8 +624,8 @@ async fn snapshot(state: &AppState, link: &mut SharedLink, maker: &Sight) -> Api
 }
 
 fn shown_of(all: &SharedData, link: &SharedLink, seen: &Seen) -> ApiResult<Value> {
-    serde_json::to_value(all.clone().shown(seen.names(link), link.show_costs))
-        .map_err(ApiError::internal)
+    let shown = all.clone().shown(seen.names(link), link.show_costs);
+    serde_json::to_value(shown.only(link)).map_err(ApiError::internal)
 }
 
 struct Draft {
@@ -647,7 +698,10 @@ async fn draft(state: &AppState, ctx: &Ctx, req: &SharedLinkCreate) -> ApiResult
         last_opened_at: None,
         kept: None,
         token_key_id: None,
+        leave_out: Vec::new(),
+        detailed: true,
     };
+    link.leave_out = checked_parts(&link, req.leave_out.as_deref().unwrap_or_default())?;
     Span::checked(
         req.live.unwrap_or(true),
         req.days,
@@ -847,7 +901,7 @@ async fn everything(
         Some(kept) if !link.live => serde_json::from_value::<SharedData>(kept.clone())
             .map_err(ApiError::internal)?
             .kept(),
-        _ => data::compute(state, link, names, sight.costs, window).await?,
+        _ => data::compute(state, &whole(link), names, sight.costs, window).await?,
     };
     let data = data.within(names, sight.costs);
     let as_of = if link.live {
@@ -855,11 +909,11 @@ async fn everything(
     } else {
         data.taken_at(link)
     };
-    let whole = SharedLink {
+    let named = SharedLink {
         hide_organization: false,
         ..link.clone()
     };
-    view(state, &whole, data, names, window, as_of).await
+    view(state, &named, data, names, window, as_of).await
 }
 
 struct Managed {
@@ -970,6 +1024,9 @@ pub async fn update(
     link.hide_keys = req.hide_keys.unwrap_or(link.hide_keys);
     link.hide_projects = req.hide_projects.unwrap_or(link.hide_projects);
     link.hide_organization = req.hide_organization.unwrap_or(link.hide_organization);
+    if let Some(parts) = &req.leave_out {
+        link.leave_out = checked_parts(&link, parts)?;
+    }
     if req.live.is_some() || req.days.is_some() || req.from.is_some() || req.to.is_some() {
         let live = req.live.unwrap_or(link.live);
         Span::checked(
@@ -985,6 +1042,7 @@ pub async fn update(
     let names_added = (before.hide_members && !link.hide_members)
         || (before.hide_keys && !link.hide_keys)
         || (before.hide_projects && !link.hide_projects);
+    let parts_added = before.leave_out.iter().any(|p| !link.leave_out.contains(p));
     let moved = Span::of(&link) != Span::of(&before);
     let opened_up = link.audience == "anyone" && before.audience != "anyone";
     let prolonged = match (link.expires_at, before.expires_at) {
@@ -992,7 +1050,7 @@ pub async fn update(
         (Some(at), Some(before)) => at > before,
         (Some(_), None) => false,
     };
-    if costs_added || names_added || moved || opened_up || prolonged {
+    if costs_added || names_added || parts_added || moved || opened_up || prolonged {
         if costs_added
             && !sight(&state, &ctx, &link, actor)
                 .await?
@@ -1012,6 +1070,10 @@ pub async fn update(
     if costs_added && !maker.costs {
         return Err(ApiError::invalid("show_costs", COSTS_UNSEEN));
     }
+    // The console says before a change what the page shows from then on.
+    if !link.detailed {
+        link.detailed = shown_more(&state, &ctx, &link, moved, actor).await?;
+    }
     // A title nobody gave follows the names the link shows.
     if req.title.is_none()
         && before.title == own_title(&state, &before, maker.seen.names(&before)).await?
@@ -1024,7 +1086,7 @@ pub async fn update(
     } else if moved {
         snapshot(&state, &mut link, &maker).await?;
     } else {
-        if link.kept.is_none() && (costs_added || names_added) {
+        if link.kept.is_none() && (costs_added || names_added || parts_added) {
             return Err(ApiError::Conflict(SHOWN_ONLY.into()));
         }
         if let Some(all) = link.kept.as_ref().or(link.snapshot.as_ref()) {
@@ -1055,6 +1117,33 @@ pub async fn update(
         .await?;
     tx.commit().await?;
     Ok(Json(view))
+}
+
+/// Whether a link from before shows more than sums once `actor` changes it: they see that much
+/// themselves, and a snapshot that keeps its numbers holds it.
+async fn shown_more(
+    state: &AppState,
+    ctx: &Ctx,
+    link: &SharedLink,
+    counted_anew: bool,
+    actor: Uuid,
+) -> ApiResult<bool> {
+    let has = if link.live || counted_anew {
+        true
+    } else {
+        let kept = link.kept.clone().map(serde_json::from_value::<SharedData>);
+        kept.transpose()
+            .map_err(ApiError::internal)?
+            .is_some_and(|all| all.holds_steps())
+    };
+    if !has {
+        return Ok(false);
+    }
+    match seeing(state, ctx, link, actor).await {
+        Ok(_) => Ok(true),
+        Err(ApiError::PermissionDenied(_)) => Ok(false),
+        Err(e) => Err(e),
+    }
 }
 
 /// A link whose address the caller may have: their own, or with a recent sign-in one they manage
@@ -1119,7 +1208,8 @@ pub async fn copy(
     summary = "Gives a shared link a new address; the old one stops working at once.",
     description = "For a link that reached the wrong person, or one made before Kaeso kept\n\
     addresses. One's own link, or with a recent sign-in any with `usage.share.manage` whose\n\
-    numbers one sees. Everything else about the link stays.",
+    numbers one sees. Everything else about the link stays, but one from before Kaeso showed more\n\
+    than sums does so from then on (`detailed`).",
     tag = "orgs",
     params(("org" = OrgId, Path), ("link" = SharedLinkId, Path)),
     responses((status = 200, body = SharedLinkSecret))
@@ -1130,12 +1220,26 @@ pub async fn renew(
     Path((_org, id)): Path<(String, String)>,
 ) -> ApiResult<Json<SharedLinkSecret>> {
     let mut link = addressed(&state, &ctx, &id).await?;
+    let before = SharedLinkView::of(&state, &link);
     let address = Address::new(&state, link.id)?;
+    if !link.detailed {
+        link.detailed = shown_more(&state, &ctx, &link, false, person(&ctx)?).await?;
+    }
     let mut tx = state.pg.begin().await?;
-    if !store::set_token(&mut *tx, link.org_id, link.id, &address.stored()).await? {
+    if !store::set_token(
+        &mut *tx,
+        link.org_id,
+        link.id,
+        &address.stored(),
+        link.detailed,
+    )
+    .await?
+    {
         return Err(ApiError::not_found("shared link"));
     }
     audited(&ctx, &link, Action::SharedLinkRenew)
+        .before(before)
+        .after(SharedLinkView::of(&state, &link))
         .write(&mut tx)
         .await?;
     tx.commit().await?;
@@ -1322,6 +1426,9 @@ pub struct SharedView {
         keeps the one it was made with."]
     #[schema(example = "EUR")]
     pub currency: String,
+    #[doc = "Requests of the period whose cost is unknown, as their model has no price: every\n\
+        `cost` leaves them out. `null` without costs and in a snapshot from before it was kept."]
+    pub unpriced: Option<u64>,
     #[doc = "When the link was made."]
     #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
@@ -1340,6 +1447,10 @@ pub struct SharedView {
     #[doc = "The period's usage split by model, key, member, route, project or client,\n\
         as the kind of link shows it."]
     pub breakdowns: Vec<SharedBreakdown>,
+    #[doc = "The same splits step by step, each beside the period before; empty for a snapshot\n\
+        from before Kaeso kept them. A link that shows both projects and models has in each\n\
+        project its models, and in each model its projects."]
+    pub splits: Vec<SharedSplit>,
     #[doc = "The project's limits and budgets, for `budget`."]
     pub limits: Vec<SharedLimit>,
 }
@@ -1453,13 +1564,14 @@ async fn numbers(
             let data = serde_json::from_value::<SharedData>(kept.clone())
                 .map_err(ApiError::internal)?
                 .kept();
-            if o.costs { data } else { data.without_costs() }
+            if o.costs { data } else { data.without_costs() }.only(&o.link)
         }
         _ => match part {
             Part::Whole => data::compute(state, &o.link, o.names, o.costs, window).await?,
             Part::Lead => data::headline(state, &o.link, o.names, o.costs, window).await?,
         }
-        .shown(o.names, o.costs),
+        .shown(o.names, o.costs)
+        .only(&o.link),
     })
 }
 
@@ -1505,6 +1617,7 @@ async fn view(
         metric: link.metric.clone(),
         costs: data.costs,
         currency: data.currency,
+        unpriced: data.unpriced,
         created_at: link.created_at,
         as_of,
         expires_at: link.expires_at,
@@ -1512,6 +1625,7 @@ async fn view(
         days: data.days,
         previous_days: data.previous_days,
         breakdowns: data.breakdowns,
+        splits: data.splits,
         limits: data.limits,
     })
 }
@@ -1568,8 +1682,8 @@ pub async fn picture(
     get,
     path = "/share/{token}/image.png",
     summary = "The preview image of a shared link, for chats and social posts.",
-    description = "A 1200×630 PNG with the link's title, its period, its main figure and the\n\
-    chart of its metric; one for members only says just that. Not counted as an open.",
+    description = "A 1200×630 PNG with the link's title, its period, its main figure and\n\
+    where most of it went, or its course by day; one for members only says just that. Not counted as an open.",
     tag = "share",
     params(("token" = String, Path, description = "The token after `/share/` in the link's address.")),
     responses((status = 200, description = "The image", content_type = "image/png"))

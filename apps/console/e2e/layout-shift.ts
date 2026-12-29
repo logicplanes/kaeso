@@ -154,6 +154,15 @@ async function signInWithPages(browser: Browser): Promise<Owner> {
     const ready = (await made(`${api}/projects`, { name: "Ready" })).id;
     await made(`${api}/projects/${ready}/models`, { provider: "openai", model_id: "gpt-5.4-mini" });
     await made(`${api}/projects/${ready}/keys`, { name: "ready", access: "inference" });
+    // What a link opens for somebody without an account.
+    const shared = async (of: string, its: string) => {
+      const at = `/platform/v1/orgs/${of}`;
+      expect((await page.request.put(`${at}/security/shared-links`, { headers, data: { allow: "anyone", max_days: 90 } })).ok()).toBe(true);
+      const link = { kind: "analytics", project: its, audience: "anyone", days: 30, show_costs: true, metric: "cost", expires_in_days: 30 };
+      const answer = await page.request.post(`${at}/shared-links`, { headers, data: link });
+      expect(answer.ok(), "a shared link").toBe(true);
+      return new URL(((await answer.json()) as { url: string }).url).pathname;
+    };
     const p = `/orgs/${org}/projects/${project}`;
     const paths = {
       "organization overview": `/orgs/${org}`,
@@ -166,6 +175,8 @@ async function signInWithPages(browser: Browser): Promise<Owner> {
       "analytics by member": `${p}/analytics/members`,
       "analytics as a list": `${p}/analytics?view=list`,
       "organization analytics": `/orgs/${org}/analytics`,
+      "shared page": await shared(org, project),
+      "shared page of an empty project": await shared(fresh, empty),
       "request logs": `${p}/logs`,
       "API keys": `${p}/keys`,
       models: `${p}/models`,

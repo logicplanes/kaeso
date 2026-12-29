@@ -124,37 +124,219 @@
   }
 }
 
-/* The page of a shared link (features/share/shared-body.tsx) is a document, not a screen of the console: one column on the
-   panel's ground that scrolls with the window and prints on a sheet or two. */
+/* The page behind a shared link (features/share/shared-body.tsx): the board of Analytics as a page of its own, as wide as the
+   window and at least as high, so its tiles fill what the sum, the days and the foot leave. Its steps follow `data-width`, not
+   the window, since the window that shares it draws the same page small. */
 .shared-page {
-  @apply mx-auto flex flex-col gap-48 bg-panel px-24 py-40 text-fg max-sm:gap-40 max-sm:px-16 max-sm:py-20;
-  max-width: 960px;
+  @apply flex flex-col bg-panel text-fg;
+  min-height: 100dvh;
+  padding-bottom: 14px;
+  & > * {
+    margin-inline: 24px;
+  }
+  & > .shared-top {
+    @apply flex shrink-0 items-center gap-12;
+    height: 60px;
+    padding-top: 4px;
+  }
+  & > .shared-second {
+    @apply flex items-center gap-12 pt-6 pb-8;
+  }
+  & > .shared-head {
+    @apply pt-12 pb-16;
+  }
+  & > .shared-stage {
+    @apply mb-16;
+    flex: 1 0 auto;
+    min-height: 370px;
+  }
+  & > .shared-over {
+    @apply mb-16 flex flex-col gap-12;
+  }
+  & > .shared-foot {
+    @apply mt-auto flex shrink-0 flex-wrap items-center gap-x-20 gap-y-6;
+  }
+  &:is([data-width="phone"], [data-width="tiny"]) {
+    & > * {
+      margin-inline: 16px;
+    }
+    & > .shared-head {
+      @apply pt-6;
+    }
+    & > .shared-stage {
+      flex: none;
+      min-height: 0;
+      /* From here on the board fills the room it is given instead of being as tall as its one column (tiles.tsx). */
+      @media (width >= 592px) {
+        min-height: 480px;
+      }
+    }
+    & .shared-title {
+      @apply block;
+      & > h1 {
+        @apply line-clamp-2 whitespace-normal text-body-lg;
+      }
+    }
+    & .shared-controls {
+      @apply w-full;
+    }
+    & > .shared-foot > .flex-1 {
+      display: none;
+    }
+    & > .shared-foot {
+      @apply flex-col items-start;
+    }
+  }
+  &[data-stage="miniature"] {
+    height: 860px;
+    min-height: 0;
+  }
+  /* One sheet: the board, then every row in tables, as nothing opens on paper. It stands beside the page before the browser turns
+     to print, since the board is measured as it is laid out. */
+  &[data-stage="paper"] {
+    @apply absolute top-0;
+    left: -9999px;
+    width: 912px;
+    min-height: 0;
+    padding: 0;
+    & > * {
+      margin-inline: 0;
+    }
+    & > .shared-stage {
+      flex: none;
+      height: 470px;
+    }
+    & > .shared-foot {
+      @apply mt-20;
+    }
+    & .shared-rows :is(th, td) {
+      @apply text-small;
+      padding-block: 5px;
+    }
+    & :is(.shared-rows, .shared-budget) {
+      break-inside: avoid;
+    }
+  }
 }
-.shared-chart {
-  min-height: 348px;
+.shared-title {
+  @apply flex min-w-0 items-baseline gap-10;
+  & > h1 {
+    @apply truncate text-title font-medium;
+  }
 }
-/* A heading with a button beside it is as high as one without, so the lists beside each other begin on one line. */
-.shared-lists > section > :first-child {
-  min-height: 32px;
+.shared-whole {
+  white-space: nowrap;
+}
+.shared-controls {
+  @apply flex shrink-0 items-center gap-8;
+}
+.shared-strip {
+  @apply shrink-0 mb-14;
+}
+.shared-over > .shared-strip {
+  margin-bottom: 0;
+}
+.shared-empty {
+  @apply flex flex-col items-center justify-center gap-8 rounded-panel bg-fill-1 p-24 text-center text-balance;
+}
+.shared-mark {
+  @apply inline-flex text-fg-secondary;
+}
+.shared-key {
+  @apply flex flex-wrap items-center gap-x-18 gap-y-4 text-small text-fg-secondary;
+  & > span {
+    @apply inline-flex items-center gap-8;
+  }
+  & .shared-lead {
+    @apply size-12;
+    border-radius: 3px;
+    background: var(--tile-full);
+  }
+  & .shared-mark-before {
+    width: 14px;
+    height: 1px;
+    background: currentColor;
+  }
+  & .shared-time {
+    width: 1px;
+    height: 14px;
+    background: var(--k-text);
+  }
+}
+.shared-rows {
+  @apply w-full text-body tabular;
+  border-collapse: collapse;
+  & :is(th, td) {
+    @apply border-b border-line font-regular whitespace-nowrap;
+    padding: 9px 0 9px 16px;
+    text-align: right;
+  }
+  & th:first-child {
+    max-width: 0;
+    width: 45%;
+    padding-left: 0;
+    text-align: left;
+  }
+  & :is(thead th, td:nth-child(2)) {
+    @apply text-fg-secondary;
+  }
+}
+.shared-papers {
+  @apply mb-4 flex gap-28;
+  & > div {
+    @apply flex min-w-0 flex-1 basis-0 flex-col gap-20;
+  }
+}
+.shared-budgets {
+  @apply mb-16 grid gap-8;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+.shared-budget {
+  @apply relative flex flex-col gap-10 overflow-hidden rounded-panel bg-fill-1;
+  min-height: 158px;
+  padding: 16px 18px 44px;
+  &[data-lead] {
+    grid-column: 1 / -1;
+    min-height: 160px;
+  }
+}
+/* What is used of a budget, and a line where the time stands. */
+.shared-used {
+  @apply absolute inset-x-0 bottom-0;
+  height: 31px;
+  background: linear-gradient(transparent 5px, var(--k-fill-2) 5px);
+  & > svg {
+    @apply block size-full;
+  }
+  & [data-tone] {
+    fill: var(--k-viz-1);
+  }
+  & [data-tone="near"] {
+    fill: var(--k-viz-2);
+  }
+  & [data-tone="over"] {
+    fill: var(--k-danger);
+  }
+  & [data-time] {
+    fill: var(--k-text);
+  }
+  @media (forced-colors: active) {
+    & [data-tone] {
+      fill: Highlight;
+    }
+  }
 }
 /* The same page, small, in the window that shares it: laid out as wide as it would stand elsewhere, then drawn at the plate's width. */
 .shared-miniature {
-  @apply relative h-full min-h-320 overflow-hidden rounded-group bg-panel shadow-ring;
-  --page: 760px;
+  @apply relative overflow-hidden rounded-group bg-panel shadow-ring;
+  --page: 1120px;
+  aspect-ratio: 1120 / 860;
   container-type: inline-size;
-  @variant foot {
-    @apply h-240 min-h-0;
-    --page: 460px;
-  }
   & > [inert] {
     @apply absolute top-0 left-0;
     width: var(--page);
     transform: scale(tan(atan2(100cqw, var(--page))));
     transform-origin: 0 0;
-  }
-  /* In a dialog a ranking's plates reach beside the words; here they stand as on the page. */
-  & ol {
-    margin-inline: 0;
   }
   /* The ring lies over the page, whose ground reaches the edge. */
   &::after {
@@ -175,24 +357,14 @@
     display: none;
   }
   .shared-page {
-    @apply gap-32 p-0;
-    width: 912px;
-    max-width: none;
-    margin: 0;
     zoom: 0.74;
     print-color-adjust: exact;
-    & .shared-screen,
-    & [role="tab"][aria-selected="false"],
-    & .shared-chart button:not([role="tab"]) {
+    /* The page itself, unless the browser gave no time to lay out the sheet. */
+    &:has(+ [data-stage="paper"]) {
       display: none;
     }
-    & .shared-lists {
-      gap: 20px;
-    }
-    & section section,
-    & header,
-    & .shared-chart {
-      break-inside: avoid;
+    &[data-stage="paper"] {
+      position: static;
     }
   }
 }

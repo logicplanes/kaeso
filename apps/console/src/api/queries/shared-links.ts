@@ -29,6 +29,8 @@ export const sharedViewQuery = (token: string) =>
     queryKey: ["share", token],
     retry: false,
     refetchOnWindowFocus: false,
+    // Somebody reads these numbers; they change on opening the page anew, as it says when they were counted.
+    refetchOnReconnect: false,
     meta: { quiet: true },
     queryFn: async (): Promise<SharedView> => data(await api.GET("/platform/v1/share/{token}", { params: { path: { token } } })),
   });

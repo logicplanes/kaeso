@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE shared_links SET token_hash = $3, token_ciphertext = $4, token_nonce = $5, token_wrapped_key = $6, token_key_id = $7, detailed = $8 WHERE org_id = $1 AND id = $2 AND revoked_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Bytea",
+        "Bytea",
+        "Bytea",
+        "Bytea",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a78aff2acc52f7550715770da88552d6218b1ef7f32f5d0b06758cfebbf7b536"
+}

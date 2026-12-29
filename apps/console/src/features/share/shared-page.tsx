@@ -27,7 +27,10 @@ function Opened({ token, v }: { token: string; v: SharedView }) {
   const phone = usePhone();
   const actions = [
     { icon: icons.download, word: "CSV", label: t("kaeso.share.csv", "Download as CSV"), run: () => saveCsv(csvName(v), csvOf(v)) },
-    { icon: icons.pdf, word: t("kaeso.share.printWord", "Print"), label: t("kaeso.share.print", "Print or save as PDF"), run: () => window.print() },
+    // Browsers inside other apps often can't print, and then have no such function.
+    ...(typeof window.print === "function"
+      ? [{ icon: icons.pdf, word: t("kaeso.share.printWord", "Print"), label: t("kaeso.share.print", "Print or save as PDF"), run: () => window.print() }]
+      : []),
   ];
   return (
     <main>
@@ -51,18 +54,16 @@ function Opened({ token, v }: { token: string; v: SharedView }) {
 function Loading() {
   return (
     <main>
-      <div className="shared-page">
-        <div className="flex flex-col gap-32">
-          <div className="flex items-center gap-12">
-            <Skeleton shape="circle" />
-            <Skeleton shape="line" className="w-160" />
-          </div>
+      <div className="shared-page" data-stage="screen">
+        <div className="shared-top">
+          <Skeleton shape="circle" />
+          <Skeleton shape="line" className="w-240" />
+        </div>
+        <div className="shared-head">
           <Skeleton announce shape="line" className="w-320" />
         </div>
-        <Skeleton shape="line" className="w-200" />
-        <div className="shared-chart grid">
-          <Skeleton />
-        </div>
+        <Skeleton className="shared-stage" />
+        <div className="shared-foot" />
       </div>
     </main>
   );

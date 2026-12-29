@@ -13,6 +13,7 @@ import { renderApp } from "~/test/render";
 import { member, membersData } from "~/test/fixtures/org";
 import { lastDays } from "./share";
 import { defaultTitle } from "./share-choices";
+import { gains } from "./share-parts";
 
 const PERIOD = "from=2026-10-01&to=2026-10-14";
 const LINKS = "orgs/:org/shared-links";
@@ -83,6 +84,29 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, "share");
 });
 
+const SUM = { requests: 1, errors: 0, input_tokens: 1, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0, cost: null, tool_calls: null };
+const STEPS = Object.fromEntries(Object.entries(SUM).map(([k, v]) => [k, v === null ? null : [v]]));
+const PART = { key: null, name: null, number: null, sum: SUM, compared: SUM, before: SUM, change: SUM, steps: STEPS, steps_before: STEPS };
+const SPLIT = {
+  by: "project",
+  step: "day",
+  from: "2026-10-14",
+  to: "2026-10-14",
+  before_from: "2026-10-07",
+  before_to: "2026-10-07",
+  before_counted: "whole",
+  counted_since: null,
+  compared_until: null,
+  currency: "USD",
+  steps: ["2026-10-14"],
+  steps_before: ["2026-10-07"],
+  first_partial: false,
+  last_partial: false,
+  total: PART,
+  other: null,
+  groups_total: 1,
+};
+
 describe("sharing a page as a read-only link", () => {
   it("leaves the analytics header only Share's icon on a phone, and it still opens the dialog", async () => {
     asPhone();
@@ -129,6 +153,8 @@ describe("sharing a page as a read-only link", () => {
   });
 
   it("shows the page the other person gets, and each choice in it at once", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1072);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(520);
     signedIn();
     projectData();
     usageApi();
@@ -166,6 +192,39 @@ describe("sharing a page as a read-only link", () => {
     await user.click(within(dialog).getByRole("button", { name: "Show it in the light" }));
     expect(mini).toHaveAttribute("data-theme", "light");
     expect(requests("POST", `${LINKS}/preview`), "one answer holds every choice").toHaveLength(1);
+  });
+
+  it("says on the small page until when it can be viewed, as chosen beside it, and nothing where there is no end", async () => {
+    signedIn();
+    projectData();
+    usageApi();
+    policy("anyone", null);
+    // The preview is of a link for a day, whatever is chosen.
+    sharing({ shows: { expires_at: "2026-10-15T09:30:00Z" } });
+    const { user, dialog } = await openWindow(projectPath(`analytics?${PERIOD}`));
+    const ends = () => /You can view this page until (.*?)\./.exec(miniature(dialog).textContent ?? "")?.[1];
+    const chosen = () => within(dialog).getByRole("combobox", { name: "How long it works" });
+    await within(miniature(dialog)).findByText("Checkout assistant usage");
+    for (const days of [/^For 30 days/, /^For 7 days/, /^For a day/]) {
+      await choose(user, dialog, "How long it works", days);
+      expect(ends()).toMatch(/^\d+ \w+ \d{4}$/);
+      expect(chosen()).toHaveTextContent(`until ${ends()}`);
+    }
+    await choose(user, dialog, "How long it works", "No end date");
+    expect(ends()).toBeUndefined();
+  });
+
+  it("keeps its light and dark off the small page, which it would cover", async () => {
+    signedIn();
+    projectData();
+    usageApi();
+    policy("anyone", null);
+    sharing();
+    const { dialog } = await openWindow(projectPath(`analytics?${PERIOD}`));
+    const button = await within(dialog).findByRole("button", { name: "Show it in the dark" });
+    expect(miniature(dialog)).not.toContainElement(button);
+    expect(miniature(dialog).compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(button.closest(".absolute")).toBeNull();
   });
 
   it("shows which names a page gives away as soon as anyone may open it, until somebody closes that part", async () => {
@@ -224,6 +283,7 @@ describe("sharing a page as a read-only link", () => {
         hide_keys: true,
         hide_projects: false,
         hide_organization: true,
+        leave_out: [],
         audience: "anyone",
         metric: "cost",
       },
@@ -399,7 +459,7 @@ describe("sharing a page as a read-only link", () => {
     const { user, dialog } = await openWindow(projectPath(`analytics?${PERIOD}`));
     await more(user, dialog);
     await choose(user, dialog, "Numbers", "This period, as it is now");
-    expect(miniature(dialog)).toHaveTextContent("These numbers no longer change");
+    expect(miniature(dialog)).toHaveTextContent("Counted 14 Oct 2026");
     await user.click(within(dialog).getByRole("combobox", { name: "Who can open it" }));
     expect(await screen.findByRole("option", { name: /^Anyone with the link/ })).toHaveAttribute("aria-disabled", "true");
     await user.keyboard("{Escape}");
@@ -541,7 +601,7 @@ describe("sharing from other pages", () => {
 });
 
 describe("links to the page that are there already", () => {
-  const start = async (links: SharedLinkView[]) => {
+  const start = async (links: SharedLinkView[], path = projectPath(`analytics?${PERIOD}`)) => {
     signedIn();
     projectData();
     usageApi();
@@ -549,7 +609,7 @@ describe("links to the page that are there already", () => {
     sharing({ links });
     on("POST", `${LINKS}/:link/copy`, { url: SHARE_URL });
     on("GET", `${LINKS}/:link/preview`, sharedView({ title: "October spend", costs: true, days: [sharedRow({ cost: "7.5" })] }));
-    const opened = await openWindow(projectPath(`analytics?${PERIOD}`));
+    const opened = await openWindow(path);
     return { ...opened, list: await within(opened.dialog).findByRole("grid", { name: "Links to this page" }) };
   };
 
@@ -697,6 +757,60 @@ describe("links to the page that are there already", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Change" }));
     await more(user, change);
     expect(within(change).getByRole("textbox", { name: "Title" })).toHaveValue("Usage");
+  });
+
+  it("says before a change or a new address that a link from before then shows which project uses which model", async () => {
+    const old = sharedLink({ project: null, detailed: false });
+    const { user, dialog, list } = await start([old], `/orgs/${ORG}/analytics?${PERIOD}`);
+    await user.click(within(list).getByRole("button", { name: "Actions for October spend" }));
+    await user.click(await screen.findByRole("menuitem", { name: "New address" }));
+    const question = await screen.findByRole("alertdialog", { name: "Give it a new address?" });
+    expect(question).toHaveTextContent("The page then also shows which project uses which model and each member's usage day by day.");
+    await user.click(within(question).getByRole("button", { name: "Cancel" }));
+    const group = { ...PART, name: "Checkout", number: 1, groups: [{ ...PART, key: "openai/gpt-5.6", name: "GPT-5.6" }] };
+    on("GET", `${LINKS}/:link/preview`, sharedView({ project: null, splits: [{ ...SPLIT, groups: [group] }] as never }));
+    await user.click(within(dialog).getByRole("button", { name: "Actions for October spend" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Change" }));
+    const line = "Once you save a change, the page also shows";
+    expect(await screen.findByText(`${line} which project uses which model and each member's usage day by day.`)).toBeInTheDocument();
+    await more(user, dialog);
+    await user.click(within(dialog).getByRole("checkbox", { name: "Models" }));
+    expect(screen.getByText(`${line} each member's usage day by day.`)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("checkbox", { name: "Members" }));
+    expect(screen.queryByText(new RegExp(line))).not.toBeInTheDocument();
+    on("PATCH", `${LINKS}/:link`, old);
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(requests("PATCH", `${LINKS}/:link`)[0]?.body).toEqual({ leave_out: ["model", "member"] }));
+  });
+
+  it("names each part an old link gains, and none for one that stays or has none to gain", () => {
+    const old = { kind: "analytics", project: "proj_checkout", detailed: false };
+    expect(gains(old, [])).toBe("each member's usage day by day and each key's usage day by day");
+    expect(gains(old, ["member", "key"])).toBeUndefined();
+    expect(gains({ ...old, detailed: true }, [])).toBeUndefined();
+    expect(gains({ ...old, kind: "budget" }, [])).toBeUndefined();
+    expect(gains({ ...old, kind: "member", project: null }, [])).toBe("which project uses which model");
+  });
+
+  it("promises nothing for the new address of an old link with fixed numbers", async () => {
+    const { user, list } = await start([sharedLink({ detailed: false, live: false })]);
+    await user.click(within(list).getByRole("button", { name: "Actions for October spend" }));
+    await user.click(await screen.findByRole("menuitem", { name: "New address" }));
+    expect(await screen.findByRole("alertdialog", { name: "Give it a new address?" })).not.toHaveTextContent("The page then also shows");
+  });
+
+  it("says so of an old link with fixed numbers only once it takes new ones", async () => {
+    const { user, dialog, list } = await start(
+      [sharedLink({ project: null, detailed: false, live: false, days: null, from: "2026-10-13", to: "2026-10-14" })],
+      `/orgs/${ORG}/analytics?${PERIOD}`,
+    );
+    await user.click(within(list).getByRole("button", { name: "Actions for October spend" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Change" }));
+    expect(await within(dialog).findByText(/^What the other person sees: October spend/)).toBeInTheDocument();
+    expect(screen.queryByText(/Once you save a change/)).not.toBeInTheDocument();
+    await more(user, dialog);
+    await choose(user, dialog, "Numbers", /^Always the last/);
+    expect(screen.getByText(/Once you save a change, the page also shows which project uses which model/)).toBeInTheDocument();
   });
 
   it("gives one from before addresses were kept a new one, and says what that ends", async () => {

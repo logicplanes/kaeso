@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, kind, member_id, title, created_by, created_at, expires_at, revoked_at, live, period_days, from_day, to_day, snapshot, metric, show_costs, hide_members, hide_keys, hide_projects, hide_organization, audience, views, last_opened_at, kept, token_key_id FROM shared_links WHERE org_id = $1 AND id = $2 AND revoked_at IS NULL FOR UPDATE",
+  "query": "SELECT id, org_id, project_id, kind, member_id, title, created_by, created_at, expires_at, revoked_at, live, period_days, from_day, to_day, snapshot, metric, show_costs, hide_members, hide_keys, hide_projects, hide_organization, audience, views, last_opened_at, NULL::jsonb AS kept, token_key_id, leave_out, detailed FROM shared_links WHERE token_hash = $1",
   "describe": {
     "columns": [
       {
@@ -271,12 +271,7 @@
         "ordinal": 24,
         "name": "kept",
         "type_info": "Jsonb",
-        "origin": {
-          "Table": {
-            "table": "shared_links",
-            "name": "kept"
-          }
-        }
+        "origin": "Expression"
       },
       {
         "ordinal": 25,
@@ -288,12 +283,33 @@
             "name": "token_key_id"
           }
         }
+      },
+      {
+        "ordinal": 26,
+        "name": "leave_out",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "shared_links",
+            "name": "leave_out"
+          }
+        }
+      },
+      {
+        "ordinal": 27,
+        "name": "detailed",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "shared_links",
+            "name": "detailed"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Uuid"
+        "Bytea"
       ]
     },
     "nullable": [
@@ -321,9 +337,11 @@
       false,
       false,
       true,
+      null,
       true,
-      true
+      false,
+      false
     ]
   },
-  "hash": "45d340c9404f2c16f7df0e9649429b06e157f9a1e93f0daa1b4706041a5396d5"
+  "hash": "2c4b6cce0f04c02cbd33138ab500448e1ef93c3631b65c2ab4acf99258f087bb"
 }

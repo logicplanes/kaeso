@@ -1163,6 +1163,7 @@
   "errors.share.membersOnlyPolicy": "This organization allows links only for its members.",
   "errors.share.needsMember": "A member's stats need a `member`.",
   "errors.share.needsProject": "This kind of link needs a `project`.",
+  "errors.share.noParts": "This kind of link has no parts to leave out.",
   "errors.share.notKept": "Kaeso can't read this link's address any more; give it a new one.",
   "errors.share.off": "This organization doesn't allow shared links; ask one of its admins.",
   "errors.share.onlyWhatYouSee": "You can share only what you can see; ask an admin for the right to see it.",
