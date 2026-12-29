@@ -1840,3 +1840,88 @@ async fn an_invitation_no_email_leaves_for_is_not_said_to_be_on_its_way() {
         );
     }
 }
+
+#[tokio::test]
+async fn usage_today_and_split_say_how_it_stands_and_what_changed() {
+    let stand = stand("overview", |seen| {
+        if seen.path == org_path("overview") {
+            return Some(ok(json!({
+                "currency": "EUR",
+                "today": {
+                    "day": "2026-12-28",
+                    "so_far": { "requests": 1825, "errors": 122, "cost": "2.74" },
+                    "usual": { "by_now": { "requests": 1654, "errors": 6, "cost": "1.77" } },
+                },
+                "month": { "cost": "161.86", "projected_cost": "181.8", "budget": { "currency": "USD", "amount": "200" } },
+                "needs": { "data": [], "total": 3, "missing": [] },
+            })));
+        }
+        if seen.path == project_path("overview") {
+            return Some(ok(json!({
+                "currency": "EUR", "today": null, "month": null,
+                "needs": { "data": [], "total": 0, "missing": [] },
+            })));
+        }
+        if seen.path == org_path("usage/split") {
+            let group = |key: Value, name: Value, requests: i64, change: i64| {
+                json!({
+                    "key": key, "name": name,
+                    "sum": { "requests": requests, "errors": 1, "input_tokens": 10, "output_tokens": 2, "cost": "3.5" },
+                    "change": { "requests": change, "cost": "-1.25" },
+                })
+            };
+            return Some(ok(json!({
+                "currency": "EUR",
+                "groups": [group(json!("anthropic/claude-haiku-5-5"), json!("Claude Haiku 5.5"), 40, -12)],
+                "other": group(Value::Null, Value::Null, 7, 7),
+            })));
+        }
+        scope(seen)
+    })
+    .await;
+    let today = stand.run(&["usage", "today"]).await;
+    assert_eq!(today.code, 0, "{}", today.err);
+    for words in [
+        "1,825 (usually 1,654)",
+        "122 (usually 6)",
+        "2.74 EUR (usually 1.77 EUR)",
+        "161.86 EUR",
+        "181.80 EUR",
+        "200.00 USD",
+    ] {
+        assert!(today.out.contains(words), "{words}: {}", today.out);
+    }
+    let hidden = stand.run(&["usage", "today", "--project", PROJECT]).await;
+    assert_eq!(hidden.code, 0, "{}", hidden.err);
+    assert!(!hidden.out.contains("EUR"), "{}", hidden.out);
+
+    let split = stand
+        .run(&[
+            "usage", "split", "--by", "model", "--top", "1", "--top-by", "cost",
+        ])
+        .await;
+    assert_eq!(split.code, 0, "{}", split.err);
+    let rows: Vec<&str> = split.out.lines().collect();
+    assert_eq!(rows.len(), 3, "{}", split.out);
+    assert!(
+        rows[1].contains("Claude Haiku 5.5") && rows[1].contains("-12"),
+        "{}",
+        split.out
+    );
+    assert!(
+        rows[1].contains("3.50 EUR") && rows[1].contains("-1.25 EUR"),
+        "{}",
+        split.out
+    );
+    assert!(rows[2].starts_with("all others"), "{}", split.out);
+    let asked = stand.mock.seen.lock().unwrap();
+    let query = &asked
+        .iter()
+        .find(|s| s.path == org_path("usage/split"))
+        .unwrap()
+        .query;
+    assert!(
+        query.contains("by=model") && query.contains("top_by=cost"),
+        "{query}"
+    );
+}

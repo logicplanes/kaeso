@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT c.project_id, m.provider AS \"provider!\", m.model_id AS \"model_id!\", COALESCE(s.serve_replacement, false) AS \"serve_replacement!\" FROM unnest($3::text[], $4::text[]) AS m (provider, model_id) JOIN catalogue_models c ON c.provider = m.provider AND COALESCE(c.line_target, c.model_id) = m.model_id AND NOT c.custom LEFT JOIN catalogue_lines l ON l.catalogue_model_id = c.id LEFT JOIN project_model_lifecycle s ON s.project_id = c.project_id WHERE c.org_id = $1 AND ($2::uuid IS NULL OR c.project_id = $2) AND (l.policy IS NULL OR l.policy IN ('ask', 'pin')) AND EXISTS ( SELECT 1 FROM usage_daily u WHERE u.project_id = c.project_id AND u.day >= $5 AND u.provider = m.provider AND u.model_id = m.model_id) ORDER BY 2, 3, 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "project_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "catalogue_models",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "provider!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "model_id!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "serve_replacement!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "TextArray",
+        "TextArray",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "c8ee06b378274f219cbd9f99834d6ef08ff677ec1534563cb72f026458b9542b"
+}

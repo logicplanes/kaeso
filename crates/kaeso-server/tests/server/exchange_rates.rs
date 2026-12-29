@@ -591,6 +591,26 @@ async fn spend_is_read_in_the_org_currency_at_each_days_rate() {
         )
         .await;
     assert_eq!(by_model.body["data"][0]["converted_cost"], "22.968328");
+    let split = env
+        .app
+        .get(
+            &format!("{base}/split?by=model&then=key&step=month&from=2026-11-01&to=2026-11-16"),
+            &env.owner.cookie,
+        )
+        .await;
+    assert_eq!(split.status, StatusCode::OK, "{:?}", split.body);
+    assert_eq!(split.body["currency"], "GBP");
+    for group in [
+        &split.body["total"],
+        &split.body["groups"][0],
+        &split.body["groups"][0]["groups"][0],
+    ] {
+        assert_eq!(
+            group["sum"]["cost"], "22.968328",
+            "each day at its own rate"
+        );
+        assert_eq!(group["steps"]["cost"], json!(["22.968328"]));
+    }
 
     // The request log and the timeline read $10 an hour ago at the latest rate.
     let at = env.app.clock.now().replace_nanosecond(0).unwrap() - time::Duration::hours(1);
@@ -775,4 +795,54 @@ async fn a_reply_says_its_cost_in_the_org_currency_beside_dollars() {
     let rate: rust_decimal::Decimal = per_usd(&rates(&env).await, "EUR").unwrap().parse().unwrap();
     assert_eq!(eur, (usd * rate).round_dp(12).normalize());
     assert!(usage.get("cost_partial").is_none(), "{usage}");
+}
+
+#[tokio::test]
+async fn the_overviews_budget_is_in_its_own_currency() {
+    let (_ecb, url) = Ecb::start().await;
+    let env = env_with(&url).await;
+    with_rates(&env).await;
+    let today = env.app.clock.now().date().to_string();
+    spend_on(&env, &today, rust_decimal::Decimal::TEN).await;
+    let project = format!("/orgs/{}/projects/{}", env.owner.org_id, env.project);
+    assert_eq!(set_currency(&env, "GBP").await.status, StatusCode::OK);
+    let limits = format!("{project}/limits");
+    let body =
+        json!({ "level": "project", "kind": "spend_budget", "period": "month", "amount": "90" });
+    env.app
+        .post(&limits, body, Some(&env.owner.cookie))
+        .await
+        .expect_status(StatusCode::CREATED);
+    // As a budget is left whose currency had no rate when the organization's changed. 90 pounds are
+    // 119 dollars: the smaller number is the larger budget.
+    let dollars: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO limits SELECT (jsonb_populate_record(l, jsonb_build_object( \
+         'id', gen_random_uuid(), 'amount', 100, 'currency', 'USD'))).* FROM limits l RETURNING id",
+    )
+    .fetch_one(&env.app.state.pg)
+    .await
+    .unwrap();
+    let shown = async || {
+        let r = env
+            .app
+            .get(&format!("{project}/overview"), &env.owner.cookie)
+            .await;
+        assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+        assert_eq!(r.body["currency"], "GBP");
+        let b = &r.body["month"]["budget"];
+        json!([b["amount"], b["used"], b["currency"]])
+    };
+    assert_eq!(shown().await, json!(["100", "10", "USD"]));
+    let id = kaeso_core::id::LimitId::from_uuid(dollars);
+    let r = env
+        .app
+        .call(
+            Method::DELETE,
+            &format!("{limits}/{id}"),
+            None,
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert!(r.status.is_success(), "{:?}", r.body);
+    assert_eq!(shown().await, json!(["90", "7.576721", "GBP"]));
 }

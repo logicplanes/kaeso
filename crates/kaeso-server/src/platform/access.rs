@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
@@ -650,31 +650,59 @@ pub(crate) async fn projects_with(
     right: ProjectRight,
     projects: BTreeSet<uuid::Uuid>,
 ) -> ApiResult<BTreeSet<uuid::Uuid>> {
-    // An agent's rights also depend on each project's networks, so only `rights_in` decides for it.
-    if ctx.agent().is_none() {
-        let scope = ctx.org()?;
-        if scope.every_project.contains(right) {
-            return Ok(projects);
-        }
-        // A person's other rights come from their memberships: one query instead of several per project.
-        if let (Some(me), Some(grant)) = (ctx.acting_user(), scope.grant.as_ref()) {
-            let mut held = BTreeSet::new();
-            for p in members::projects_in_org(&state.pg, me.uuid(), scope.org.id).await? {
-                let own = super::grants::project_from_store(&p.grant())?;
-                if projects.contains(&p.project_id)
-                    && effective_project_rights(Some(grant), Some(&own)).contains(right)
-                {
-                    held.insert(p.project_id);
-                }
-            }
-            return Ok(held);
-        }
+    if ctx.agent().is_none() && ctx.org()?.every_project.contains(right) {
+        return Ok(projects);
     }
-    let mut held = BTreeSet::new();
+    let rights = rights_by_project(state, ctx, projects).await?;
+    Ok(rights
+        .into_iter()
+        .filter(|(_, held)| held.contains(right))
+        .map(|(project, _)| project)
+        .collect())
+}
+
+/// The caller's rights in each of `projects`, as a request to each would decide; one that is hidden
+/// from the caller is left out.
+pub(crate) async fn rights_by_project(
+    state: &AppState,
+    ctx: &Ctx,
+    projects: BTreeSet<uuid::Uuid>,
+) -> ApiResult<BTreeMap<uuid::Uuid, ProjectRights>> {
+    if projects.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let scope = ctx.org()?;
+    // A person's rights come from their memberships: one query instead of several per project.
+    if let (None, Some(me), Some(grant)) = (ctx.agent(), ctx.acting_user(), scope.grant.as_ref()) {
+        let anywhere = effective_project_rights(Some(grant), None);
+        let mut held: BTreeMap<uuid::Uuid, ProjectRights> = projects
+            .iter()
+            .filter(|_| !anywhere.is_empty())
+            .map(|p| (*p, anywhere))
+            .collect();
+        for p in members::projects_in_org(&state.pg, me.uuid(), scope.org.id).await? {
+            if projects.contains(&p.project_id) {
+                let own = super::grants::project_from_store(&p.grant())?;
+                held.insert(
+                    p.project_id,
+                    effective_project_rights(Some(grant), Some(&own)),
+                );
+            }
+        }
+        return Ok(held);
+    }
+    // An organization's key has the same rights in every project; an agent's also depend on each
+    // project's networks, so only `rights_in` decides for it.
+    if matches!(ctx.caller, Caller::OrgKey(_)) {
+        return Ok(projects
+            .into_iter()
+            .map(|p| (p, scope.every_project))
+            .collect());
+    }
+    let mut held = BTreeMap::new();
     for project in projects {
-        let rights = rights_in(state, ctx, ProjectId::from_uuid(project)).await?;
-        if rights.is_some_and(|r| r.contains(right)) {
-            held.insert(project);
+        if let Some(rights) = rights_in(state, ctx, ProjectId::from_uuid(project)).await? {
+            held.insert(project, rights);
         }
     }
     Ok(held)

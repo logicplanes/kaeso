@@ -15192,6 +15192,73 @@
         "x-kaeso-access": "right:members.view"
       }
     },
+    "/platform/v1/orgs/{org}/overview": {
+      "get": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "How the organization is doing right now: today against a usual day, the month's cost and what needs somebody.",
+        "description": "Everything the console's Overview needs in one answer. `today` and\n`month` need `usage.org.view`, every cost needs `costs.org.view`, and the month's `budget`\nalso `org.limits.view`; a part the caller has no right to see is `null`. `needs`\nlists what waits for somebody, as far as the caller may see it. Days are UTC. For other\nperiods and groupings use `usage`.\n\n**Right:** `org.view` on the organization in the path.",
+        "operationId": "getOrgsOrgOverview",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:org.view"
+      }
+    },
     "/platform/v1/orgs/{org}/ownership-transfer": {
       "post": {
         "tags": [
@@ -28360,6 +28427,81 @@
         "x-kaeso-access": "right:project.view"
       }
     },
+    "/platform/v1/orgs/{org}/projects/{project}/overview": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "How the project is doing right now: today against a usual day, the month's cost and what needs somebody.",
+        "description": "Everything the console's Overview needs in one answer. `today` and\n`month` need `usage.view`, every cost needs `costs.view`, and the month's `budget` also\n`limits.view`; a part the caller has no right to see is `null`. `needs`\nlists what waits for somebody, as far as the caller may see it. Days are UTC. For other\nperiods and groupings use `usage`.\n\n**Right:** `project.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectOverview",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Overview"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:project.view"
+      }
+    },
     "/platform/v1/orgs/{org}/projects/{project}/playground/audio/speech": {
       "post": {
         "tags": [
@@ -34480,6 +34622,234 @@
         "x-kaeso-access": "right:usage.view"
       }
     },
+    "/platform/v1/orgs/{org}/projects/{project}/usage/split": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "The project's usage split into its largest groups, beside the period before.",
+        "description": "What each model, key, member or other group used in every step of a\nperiod and of the one before it, and by how much that changed: the changes of the listed\ngroups and of `other` add up to the change of `total`. What isn't over\nyet, today or by hour this hour, is left out of the changes. Takes the filters of `usage`. Costs are `null` without `costs.view`.\n\n**Right:** `usage.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectUsageSplit",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "description": "Required. What usage is split by: `model`, `provider`, `key`, `member`, `route`,\n`billed_to`, `source` or, for orgs, `project`, each as in `usage`; or what only the request\nlog knows, over at most 90 days: `client` (the app), `repository`, `branch` (as `repository:branch`), `alias` or\n`error_kind`, each empty for requests without one.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "model"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First day (UTC, `YYYY-MM-DD`); default 29 days before `to`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Last day (UTC, inclusive), today at the latest; default today.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "step",
+            "in": "query",
+            "description": "What a step covers: `day` (default, `from` and `to` at most 400 days apart), `week`\n(Monday to Sunday) or `month`, both as far back as you like, or `hour` (at most 7 days, of\nthe last 95). All are UTC.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "month"
+          },
+          {
+            "name": "then",
+            "in": "query",
+            "description": "A second grouping: splits each listed group further, such as `then=model` with\n`by=project`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "model"
+          },
+          {
+            "name": "then_top",
+            "in": "query",
+            "description": "How many parts of each group are listed, 1 to 12; default 7. All others are its\n`other`.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 12,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "top",
+            "in": "query",
+            "description": "How many groups are listed, 1 to 20; default 7. All others are `other`. An answer holds\nat most 12,000 steps of groups and parts, so a long period in short steps lists fewer.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 20,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "times",
+            "in": "query",
+            "description": "`true` adds `answer_time` to every group and part, from the request log; it takes a\nmoment longer.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "top_by",
+            "in": "query",
+            "description": "What makes a group large, in the period or in the one before: `requests` (default),\n`tokens`, `errors` or, with the right to see costs, `cost`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "description": "Only this model, as `provider/model` like the `key` of a row grouped\nby `model`, such as `openai/gpt-5`; a model id without `/` matches it at\nevery provider.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "description": "Only this provider, such as `openai`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProviderId"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "description": "Only this key: a key id, `playground` for the requests members made\nin the console's Playground, or `source:<id>` for a source's requests.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "member",
+            "in": "query",
+            "description": "Only this member: `user:<id>` or `service_account:<id>`, as grouping by\n`member` names them.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "route",
+            "in": "query",
+            "description": "Only this route, `<app format>:<provider format>:<provider>` as\ngrouping by `route` names it, such as\n`openai_responses:anthropic_messages:anthropic`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "billed_to",
+            "in": "query",
+            "description": "Only the requests this provider key paid for, as grouping by `billed_to`\nnames it: a provider key id, or `none`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "description": "Only the requests this source reported, as grouping by `source` names it: a\nsource id, or `gateway` for the gateway's own requests.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageSplit"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:usage.view"
+      }
+    },
     "/platform/v1/orgs/{org}/projects/{project}/usage/timeline": {
       "get": {
         "tags": [
@@ -37768,6 +38138,235 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/UsageSpan"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:usage.org.view"
+      }
+    },
+    "/platform/v1/orgs/{org}/usage/split": {
+      "get": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "The org's usage split into its largest groups, beside the period before.",
+        "description": "What each project, model, key or other group used in every step of a\nperiod and of the one before it, and by how much that changed: the changes of the listed\ngroups and of `other` add up to the change of `total`. What isn't over\nyet, today or by hour this hour, is left out of the changes. Takes the filters of `usage`. Costs are `null` without `costs.org.view`.\n\n**Right:** `usage.org.view` on the organization in the path.",
+        "operationId": "getOrgsOrgUsageSplit",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "by",
+            "in": "query",
+            "description": "Required. What usage is split by: `model`, `provider`, `key`, `member`, `route`,\n`billed_to`, `source` or, for orgs, `project`, each as in `usage`; or what only the request\nlog knows, over at most 90 days: `client` (the app), `repository`, `branch` (as `repository:branch`), `alias` or\n`error_kind`, each empty for requests without one.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "model"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First day (UTC, `YYYY-MM-DD`); default 29 days before `to`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Last day (UTC, inclusive), today at the latest; default today.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "step",
+            "in": "query",
+            "description": "What a step covers: `day` (default, `from` and `to` at most 400 days apart), `week`\n(Monday to Sunday) or `month`, both as far back as you like, or `hour` (at most 7 days, of\nthe last 95). All are UTC.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "month"
+          },
+          {
+            "name": "then",
+            "in": "query",
+            "description": "A second grouping: splits each listed group further, such as `then=model` with\n`by=project`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "model"
+          },
+          {
+            "name": "then_top",
+            "in": "query",
+            "description": "How many parts of each group are listed, 1 to 12; default 7. All others are its\n`other`.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 12,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "top",
+            "in": "query",
+            "description": "How many groups are listed, 1 to 20; default 7. All others are `other`. An answer holds\nat most 12,000 steps of groups and parts, so a long period in short steps lists fewer.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 20,
+              "minimum": 1
+            }
+          },
+          {
+            "name": "times",
+            "in": "query",
+            "description": "`true` adds `answer_time` to every group and part, from the request log; it takes a\nmoment longer.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "top_by",
+            "in": "query",
+            "description": "What makes a group large, in the period or in the one before: `requests` (default),\n`tokens`, `errors` or, with the right to see costs, `cost`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "description": "Only this model, as `provider/model` like the `key` of a row grouped\nby `model`, such as `openai/gpt-5`; a model id without `/` matches it at\nevery provider.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "description": "Only this provider, such as `openai`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProviderId"
+            }
+          },
+          {
+            "name": "key",
+            "in": "query",
+            "description": "Only this key: a key id, `playground` for the requests members made\nin the console's Playground, or `source:<id>` for a source's requests.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "member",
+            "in": "query",
+            "description": "Only this member: `user:<id>` or `service_account:<id>`, as grouping by\n`member` names them.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "route",
+            "in": "query",
+            "description": "Only this route, `<app format>:<provider format>:<provider>` as\ngrouping by `route` names it, such as\n`openai_responses:anthropic_messages:anthropic`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "billed_to",
+            "in": "query",
+            "description": "Only the requests this provider key paid for, as grouping by `billed_to`\nnames it: a provider key id, or `none`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "description": "Only the requests this source reported, as grouping by `source` names it: a\nsource id, or `gateway` for the gateway's own requests.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "description": "Only this project.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageSplit"
                 }
               }
             }
@@ -59686,6 +60285,1134 @@
           }
         }
       },
+      "Overview": {
+        "type": "object",
+        "description": "How an organization or a project is doing right now. A part the caller has no\nright to see is `null`.",
+        "required": [
+          "at",
+          "currency",
+          "needs"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was read."
+          },
+          "currency": {
+            "type": "string",
+            "description": "The organization's currency, which every cost is in.",
+            "example": "EUR"
+          },
+          "month": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OverviewMonth",
+                "description": "This month; `null` without the right to see usage."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "needs": {
+            "$ref": "#/components/schemas/OverviewNeeds",
+            "description": "What waits for somebody, as far as the caller may see it."
+          },
+          "today": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OverviewToday",
+                "description": "Today against a usual day; `null` without the right to see usage."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "OverviewAnswerTime": {
+        "type": "object",
+        "description": "How long the requests answered in the last hour took, from start to end.",
+        "required": [
+          "requests",
+          "median_ms",
+          "p95_ms"
+        ],
+        "properties": {
+          "median_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The median, in milliseconds.",
+            "example": 1840,
+            "minimum": 0
+          },
+          "p95_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The 95th percentile, in milliseconds.",
+            "example": 6200,
+            "minimum": 0
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many there were.",
+            "minimum": 0
+          },
+          "usual_median_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The median of the 24 hours before; `null` when nothing was answered in them.",
+            "example": 1650,
+            "minimum": 0
+          }
+        }
+      },
+      "OverviewBasis": {
+        "type": "string",
+        "description": "The days a usual day is made of.",
+        "enum": [
+          "weekday",
+          "week"
+        ]
+      },
+      "OverviewBudget": {
+        "type": "object",
+        "description": "A monthly spend budget.",
+        "required": [
+          "limit_id",
+          "currency",
+          "amount",
+          "hard"
+        ],
+        "properties": {
+          "amount": {
+            "type": "string",
+            "description": "Its amount, in its own `currency`.",
+            "example": "200"
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency of `amount` and `used`: the organization's, or the budget's former one when\nit couldn't be converted as the organization's changed.",
+            "example": "EUR"
+          },
+          "hard": {
+            "type": "boolean",
+            "description": "Whether it refuses requests once it is used up; otherwise it only alerts."
+          },
+          "limit_id": {
+            "$ref": "#/components/schemas/LimitId",
+            "description": "The limit."
+          },
+          "resets_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When its window ends."
+          },
+          "used": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Used in its current window, in its own `currency`; `null` when that isn't known.",
+            "example": "161.86"
+          }
+        }
+      },
+      "OverviewDay": {
+        "type": "object",
+        "description": "The requests and the cost of one day.",
+        "required": [
+          "day",
+          "requests"
+        ],
+        "properties": {
+          "cost": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its cost in `currency`; `null` without the right to see costs.",
+            "example": "5.12"
+          },
+          "day": {
+            "type": "string",
+            "description": "The day (UTC, `YYYY-MM-DD`).",
+            "example": "2026-12-01"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Its model requests, refusals included.",
+            "minimum": 0
+          }
+        }
+      },
+      "OverviewHours": {
+        "type": "object",
+        "description": "What each hour of today used, from midnight (UTC) to the one that runs now.",
+        "required": [
+          "requests",
+          "errors",
+          "tokens"
+        ],
+        "properties": {
+          "cost": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Cost of each hour in `currency`; `null` without the right to see costs."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Failed requests of each hour."
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Model requests of each hour."
+          },
+          "tokens": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "description": "Tokens of each hour."
+          }
+        }
+      },
+      "OverviewModel": {
+        "type": "object",
+        "description": "A model's day in a project.",
+        "required": [
+          "key",
+          "so_far",
+          "hours"
+        ],
+        "properties": {
+          "hours": {
+            "$ref": "#/components/schemas/OverviewHours",
+            "description": "The day by the hour."
+          },
+          "key": {
+            "type": "string",
+            "description": "The model, as `usage` grouped by `model` names it.",
+            "example": "anthropic/claude-haiku-5-5"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its name in KPMR.",
+            "example": "Claude Haiku 5.5"
+          },
+          "so_far": {
+            "$ref": "#/components/schemas/OverviewUsed",
+            "description": "The day up to now."
+          }
+        }
+      },
+      "OverviewMonth": {
+        "type": "object",
+        "description": "This calendar month (UTC), and where it leads.",
+        "required": [
+          "requests",
+          "days"
+        ],
+        "properties": {
+          "budget": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OverviewBudget",
+                "description": "The smallest monthly spend budget that counts every request; `null` without one, and\nwithout the rights to see limits and costs."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cost": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The cost of the month up to now, in `currency`; `null` without the right to see costs.",
+            "example": "161.86"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewDay"
+            },
+            "description": "Each day from the 1st to today, also the ones without requests."
+          },
+          "projected_cost": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The month's cost, projected the same way; `null` also without the right to see costs.",
+            "example": "181.80"
+          },
+          "projected_requests": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "The month's requests if every day to come has as many as the last seven whole days had on\naverage, or as many of them as there are; `null` before the first whole day.",
+            "minimum": 0
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Model requests of the month up to now.",
+            "minimum": 0
+          }
+        }
+      },
+      "OverviewNeed": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OverviewNeedWhat"
+          },
+          {
+            "type": "object",
+            "required": [
+              "urgency",
+              "projects",
+              "projects_total",
+              "can_act"
+            ],
+            "properties": {
+              "can_act": {
+                "type": "boolean",
+                "description": "Whether the caller can act on it, in at least one of the projects."
+              },
+              "due": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "When it stops working: a key expires, a model shuts down, or a budget is used up at\nthe pace of the last seven whole days. `null` when it already has or won't by itself."
+              },
+              "projects": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ProjectId"
+                },
+                "description": "The projects it hits, at most 10 and only ones the caller can see."
+              },
+              "projects_total": {
+                "type": "integer",
+                "format": "int64",
+                "description": "How many projects the caller can see it hits, the ones left out of `projects`\nincluded.",
+                "minimum": 0
+              },
+              "right": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The right it takes to act on it; `null` when there is nothing to do but look.",
+                "example": "provider_credentials.replace"
+              },
+              "since": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "Since when; `null` when Kaeso doesn't know."
+              },
+              "urgency": {
+                "$ref": "#/components/schemas/OverviewUrgency",
+                "description": "How urgent it is."
+              }
+            }
+          }
+        ],
+        "description": "One thing that waits for somebody."
+      },
+      "OverviewNeedKind": {
+        "type": "string",
+        "description": "A kind of thing that waits for somebody.",
+        "enum": [
+          "provider_key",
+          "budget",
+          "model_retiring",
+          "model_line",
+          "tool_change",
+          "mcp_sign_in",
+          "key_expiring",
+          "webhook_off",
+          "failures"
+        ]
+      },
+      "OverviewNeedWhat": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "A provider refuses a key, or its account is signed out.",
+            "required": [
+              "credential_id",
+              "name",
+              "provider",
+              "kind"
+            ],
+            "properties": {
+              "auth_error": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AuthErrorView",
+                    "description": "Why an account can't make requests; `null` when the provider refuses the key\nitself."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "credential_id": {
+                "$ref": "#/components/schemas/CredentialId",
+                "description": "The key."
+              },
+              "failed_today": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "Requests with it that failed today, for whatever reason, in the projects whose\nusage the caller can see; `null` when there is none.",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "provider_key"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "Its name.",
+                "example": "Production OpenAI key"
+              },
+              "provider": {
+                "type": "string",
+                "description": "Its provider.",
+                "example": "openai"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A budget is at least 90% used, or 75% and used up before its window ends.",
+            "required": [
+              "limit_id",
+              "level",
+              "measures",
+              "period",
+              "rolling",
+              "scoped",
+              "amount",
+              "used",
+              "percent",
+              "hard",
+              "kind"
+            ],
+            "properties": {
+              "amount": {
+                "type": "string",
+                "description": "The budget, in tokens, requests or `currency`.",
+                "example": "200"
+              },
+              "api_key_id": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ApiKeyId",
+                    "description": "The API key, of a key's budget."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "currency": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The currency of a spend budget; `null` for tokens and requests.",
+                "example": "EUR"
+              },
+              "group_id": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/GroupId",
+                    "description": "The group, of a group's budget."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "hard": {
+                "type": "boolean",
+                "description": "Whether it refuses requests once it is used up; otherwise it only alerts."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "budget"
+                ]
+              },
+              "level": {
+                "type": "string",
+                "description": "`org`, `group`, `project`, `member` or `key`."
+              },
+              "limit_id": {
+                "$ref": "#/components/schemas/LimitId",
+                "description": "The limit."
+              },
+              "measures": {
+                "type": "string",
+                "description": "`spend_budget`, `token_budget` or `request_budget`."
+              },
+              "percent": {
+                "type": "integer",
+                "format": "int32",
+                "description": "Used in percent, rounded down; above 100 when more was used.",
+                "minimum": 0
+              },
+              "period": {
+                "type": "string",
+                "description": "`hour`, `day`, `week`, `month` or `total`; `hour` only for a rolling window of a day\nor longer."
+              },
+              "resets_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "When its window ends; `null` for a rolling one and for `total`."
+              },
+              "rolling": {
+                "type": "boolean",
+                "description": "Whether it counts the last so many hours or days instead of a calendar window."
+              },
+              "scoped": {
+                "type": "boolean",
+                "description": "Whether it counts only some models or providers."
+              },
+              "service_account_id": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ServiceAccountId",
+                    "description": "The service account, of a service account's budget."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "used": {
+                "type": "string",
+                "description": "Used in its current window, in the same unit.",
+                "example": "183.2"
+              },
+              "user_id": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/UserId",
+                    "description": "The member, of a member's budget."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A model that was called in the last 30 days shuts down within 30 days or\nalready has, and the projects don't have its replacement answer instead.",
+            "required": [
+              "provider",
+              "model_id",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "model_retiring"
+                ]
+              },
+              "model_id": {
+                "type": "string",
+                "description": "The provider's model id.",
+                "example": "claude-sonnet-4-5-20250929"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The model's name in KPMR."
+              },
+              "provider": {
+                "type": "string",
+                "description": "The provider.",
+                "example": "anthropic"
+              },
+              "replacement": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The model id the provider recommends instead, if it names one it still serves.",
+                "example": "claude-sonnet-5-5"
+              },
+              "shutdown_on": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date",
+                "description": "The day the provider stops serving it; `null` when KPMR only says that it has.",
+                "example": "2027-02-04"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "A model line has a new model, and the project wants to be asked.",
+            "required": [
+              "catalogue_model_id",
+              "provider",
+              "line",
+              "from",
+              "to",
+              "kind"
+            ],
+            "properties": {
+              "catalogue_model_id": {
+                "$ref": "#/components/schemas/CatalogueModelId",
+                "description": "The project's catalogue model for the line."
+              },
+              "from": {
+                "type": "string",
+                "description": "The model it calls now.",
+                "example": "claude-sonnet-5"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "model_line"
+                ]
+              },
+              "line": {
+                "type": "string",
+                "description": "The line.",
+                "example": "claude-sonnet"
+              },
+              "provider": {
+                "type": "string",
+                "description": "The provider.",
+                "example": "anthropic"
+              },
+              "to": {
+                "type": "string",
+                "description": "The new model.",
+                "example": "claude-sonnet-5-5"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Tools of an MCP server changed; projects that switched them on can't call\nthem until somebody approves the change.",
+            "required": [
+              "server_id",
+              "name",
+              "tools",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "tool_change"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "Its name.",
+                "example": "Linear"
+              },
+              "server_id": {
+                "$ref": "#/components/schemas/McpServerId",
+                "description": "The server."
+              },
+              "tools": {
+                "type": "integer",
+                "format": "int64",
+                "description": "How many of its tools wait.",
+                "minimum": 0
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "An MCP server's connection for everyone is signed out.",
+            "required": [
+              "server_id",
+              "name",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "mcp_sign_in"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "Its name.",
+                "example": "Linear"
+              },
+              "server_id": {
+                "$ref": "#/components/schemas/McpServerId",
+                "description": "The server."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "An API key that was used in the last 7 days expires within 7 days.",
+            "required": [
+              "api_key_id",
+              "name",
+              "kind"
+            ],
+            "properties": {
+              "api_key_id": {
+                "$ref": "#/components/schemas/ApiKeyId",
+                "description": "The key."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "key_expiring"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "Its name.",
+                "example": "Checkout"
+              },
+              "service_account_id": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ServiceAccountId",
+                    "description": "The service account it belongs to."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "user_id": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/UserId",
+                    "description": "The member it belongs to, who alone can rotate it."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Kaeso turned a webhook off after 20 failed tries in a row.",
+            "required": [
+              "webhook_id",
+              "name",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "webhook_off"
+                ]
+              },
+              "last_status": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32",
+                "description": "The receiver's status at the last try; `null` when it couldn't be reached."
+              },
+              "name": {
+                "type": "string",
+                "description": "Its name.",
+                "example": "On-call"
+              },
+              "webhook_id": {
+                "$ref": "#/components/schemas/WebhookId",
+                "description": "The webhook."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Hours of today, one after the other, in each of which at least 20 requests\nand one in ten failed, three times as many as in the same hour of a usual day.",
+            "required": [
+              "requests",
+              "errors",
+              "kind"
+            ],
+            "properties": {
+              "errors": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Of those, the failed ones.",
+                "minimum": 0
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "failures"
+                ]
+              },
+              "reason": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/OverviewReason",
+                    "description": "What most of them failed with; `null` without the right to see the request log or\nwhile the log can't say."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "requests": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Requests in these hours.",
+                "minimum": 0
+              },
+              "until": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "When the last of the hours ended; `null` while it runs."
+              }
+            }
+          }
+        ],
+        "description": "What it is, by its `kind`."
+      },
+      "OverviewNeeds": {
+        "type": "object",
+        "description": "What waits for somebody, the most urgent first.",
+        "required": [
+          "data",
+          "total",
+          "missing"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewNeed"
+            },
+            "description": "At most 50, one per key, budget, model or other thing: what fails now, then what\nwill, the soonest first, then what waits for an answer, the oldest first, then what is\nover."
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewNeedKind"
+            },
+            "description": "The kinds that couldn't be read just now, so `data` may lack some of them; empty when\neverything was."
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many there are, the ones left out of `data` included.",
+            "minimum": 0
+          }
+        }
+      },
+      "OverviewProject": {
+        "type": "object",
+        "description": "A project's day.",
+        "required": [
+          "project_id",
+          "so_far",
+          "hours"
+        ],
+        "properties": {
+          "hours": {
+            "$ref": "#/components/schemas/OverviewHours",
+            "description": "The day by the hour."
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ProjectId",
+            "description": "The project."
+          },
+          "so_far": {
+            "$ref": "#/components/schemas/OverviewUsed",
+            "description": "The day up to now."
+          },
+          "usual_by_now": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OverviewUsed",
+                "description": "What its usual day has used by this time; `null` while it has too few whole days."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "OverviewReason": {
+        "type": "object",
+        "description": "Why requests failed, as the request log has it.",
+        "required": [
+          "error_kind",
+          "status",
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many failed this way.",
+            "minimum": 0
+          },
+          "error_kind": {
+            "type": "string",
+            "description": "The error kind.",
+            "example": "rate_limited"
+          },
+          "provider": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The provider; `null` when the requests reached none.",
+            "example": "openai"
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The HTTP status the app got.",
+            "example": 429,
+            "minimum": 0
+          }
+        }
+      },
+      "OverviewToday": {
+        "type": "object",
+        "description": "Today, a UTC day, up to now.",
+        "required": [
+          "day",
+          "so_far",
+          "quarters",
+          "projects",
+          "projects_total",
+          "models",
+          "models_total"
+        ],
+        "properties": {
+          "answer_time": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OverviewAnswerTime",
+                "description": "How long answers took in the last hour; `null` without an answered request in it, and\nwhile the request log is off or can't say."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "day": {
+            "type": "string",
+            "description": "The day (UTC, `YYYY-MM-DD`).",
+            "example": "2026-12-28"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewModel"
+            },
+            "description": "For a project, up to 30 of the models it used today, the one with the most requests\nfirst; empty for an organization."
+          },
+          "models_total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many models it used today, the ones left out of `models` included.",
+            "minimum": 0
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewProject"
+            },
+            "description": "For an organization, up to 30 of its projects used today or on a usual day, the one\nwith the most requests today first; empty for a project."
+          },
+          "projects_total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many such projects there are, the ones left out of `projects` included.",
+            "minimum": 0
+          },
+          "quarters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverviewUsed"
+            },
+            "description": "Each quarter of an hour from midnight (UTC) to the one that runs now, also the ones\nwithout requests."
+          },
+          "so_far": {
+            "$ref": "#/components/schemas/OverviewUsed",
+            "description": "The day up to now."
+          },
+          "usual": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OverviewUsual",
+                "description": "What the day usually looks like; `null` while there are too few whole days."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "OverviewUrgency": {
+        "type": "string",
+        "description": "How urgent it is.",
+        "enum": [
+          "failing",
+          "soon",
+          "waiting",
+          "past"
+        ]
+      },
+      "OverviewUsed": {
+        "type": "object",
+        "description": "What a stretch of time used.",
+        "required": [
+          "requests",
+          "errors",
+          "tokens"
+        ],
+        "properties": {
+          "cost": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cost in `currency`; `null` without the right to see costs.",
+            "example": "2.74"
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of those, the ones answered with a status of 400 or above.",
+            "minimum": 0
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Model requests, refusals included.",
+            "minimum": 0
+          },
+          "tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Tokens of every kind, the cache's included.",
+            "minimum": 0
+          }
+        }
+      },
+      "OverviewUsual": {
+        "type": "object",
+        "description": "A usual day: the median of the days in `days`. Medians don't add up, so a sum of\n`quarters` is not `whole_day`.",
+        "required": [
+          "basis",
+          "days",
+          "by_now",
+          "whole_day"
+        ],
+        "properties": {
+          "basis": {
+            "$ref": "#/components/schemas/OverviewBasis",
+            "description": "What the days are."
+          },
+          "by_now": {
+            "$ref": "#/components/schemas/OverviewUsed",
+            "description": "What a usual day has used by this time of day, the running quarter of an hour in\nproportion."
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The days (UTC), the latest first."
+          },
+          "quarters": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/OverviewUsed"
+            },
+            "description": "The 96 quarters of an hour of a usual day; `null` with the basis `week`, whose days\nare too different to draw as one."
+          },
+          "whole_day": {
+            "$ref": "#/components/schemas/OverviewUsed",
+            "description": "What a usual day uses from midnight to midnight."
+          }
+        }
+      },
       "OwnRedirectRequest": {
         "type": "object",
         "description": "Where to come back to from the identity provider.",
@@ -69489,6 +71216,15 @@
           }
         }
       },
+      "UsageBeforeCounted": {
+        "type": "string",
+        "description": "How much of the period before was counted.",
+        "enum": [
+          "whole",
+          "part",
+          "none"
+        ]
+      },
       "UsageMedia": {
         "type": "object",
         "description": "What a usage group's media requests made or heard.",
@@ -69829,6 +71565,450 @@
             "description": "The last day with usage (UTC); `null` before the first request."
           }
         }
+      },
+      "UsageSplit": {
+        "type": "object",
+        "description": "The usage of a period and of the one before it, split into groups.",
+        "required": [
+          "step",
+          "from",
+          "to",
+          "before_from",
+          "before_to",
+          "before_counted",
+          "currency",
+          "steps",
+          "steps_before",
+          "first_partial",
+          "last_partial",
+          "total",
+          "groups",
+          "groups_total"
+        ],
+        "properties": {
+          "before_counted": {
+            "$ref": "#/components/schemas/UsageBeforeCounted",
+            "description": "How much of the period before was counted."
+          },
+          "before_from": {
+            "type": "string",
+            "description": "The first day of the period before: the period moved back by the fewest whole steps\nthat make it end before `from`, by hour and by day by whole weeks. So a Monday stands\nbeside a Monday, and a year up to today by month beside the same days of the year before.",
+            "example": "2025-01-01"
+          },
+          "before_to": {
+            "type": "string",
+            "description": "The last day of the period before.",
+            "example": "2025-12-28"
+          },
+          "compared_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Where the stretch ends that `change` compares: the end of `to`, or while that isn't\nover the start of today, by hour of this hour. `null` when nothing of the period is over."
+          },
+          "counted_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Since when usage was counted: the day of the first request or, by hour, when Kaeso\nbegan to keep hours, or for what only the request log knows its first whole day, if that\nwas later. Steps before it are 0 because nothing was counted;\n`null` without any usage."
+          },
+          "currency": {
+            "type": "string",
+            "description": "The organization's currency, which every cost is in.",
+            "example": "EUR"
+          },
+          "first_partial": {
+            "type": "boolean",
+            "description": "Whether the first step began before `from`, so that it counts only its days from then\non. The same holds for the period before."
+          },
+          "from": {
+            "type": "string",
+            "description": "The period's first day (UTC).",
+            "example": "2026-01-01"
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageSplitGroup"
+            },
+            "description": "The largest groups, the largest of the period first."
+          },
+          "groups_total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many groups there are in both periods, the ones in `other` included.",
+            "minimum": 0
+          },
+          "last_partial": {
+            "type": "boolean",
+            "description": "Whether the last step ends after `to`, so that it counts only its days up to then."
+          },
+          "other": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UsageSplitPart",
+                "description": "All groups that aren't listed, together; `null` when every group is."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "step": {
+            "$ref": "#/components/schemas/UsageStep",
+            "description": "What a step covers."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "When each step of the period begins: a day, or by hour an instant, up to the hour that\nruns.",
+            "example": [
+              "2026-01-01",
+              "2026-02-01"
+            ]
+          },
+          "steps_before": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "When each step of the period before begins, each beside the one it is compared with.",
+            "example": [
+              "2025-01-01",
+              "2025-02-01"
+            ]
+          },
+          "to": {
+            "type": "string",
+            "description": "The period's last day.",
+            "example": "2026-12-28"
+          },
+          "total": {
+            "$ref": "#/components/schemas/UsageSplitPart",
+            "description": "All groups together."
+          }
+        }
+      },
+      "UsageSplitGroup": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/UsageSplitPart"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "groups": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "$ref": "#/components/schemas/UsageSplitPart"
+                },
+                "description": "Its largest parts by `then`, the largest of the period first; `null` without `then`.\nThey and `other` add up to the group."
+              },
+              "groups_total": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "How many parts it has, the ones in `other` included; `null` without `then`.",
+                "minimum": 0
+              },
+              "other": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/UsageSplitPart",
+                    "description": "All its parts that aren't listed, together; `null` when every part is."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "description": "A listed group, and with `then` what it is made of."
+      },
+      "UsageSplitPart": {
+        "type": "object",
+        "description": "A group's usage beside its usage in the period before.",
+        "required": [
+          "sum",
+          "steps"
+        ],
+        "properties": {
+          "answer_time": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UsageSplitTimes",
+                "description": "With `times`, how long its answers took in the period; `null` without an answered\nrequest, and when the period is over 90 days or reaches back further than the request log."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "before": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UsageSplitSum",
+                "description": "The same stretch of the period before; `null` with `compared_until`, and when\n`before_counted` is `none`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "change": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UsageSplitSum",
+                "description": "`compared` minus `before`, or `null` with it. The changes of all groups and `other`\nadd up to the change of `total`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "compared": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UsageSplitSum",
+                "description": "The period up to `compared_until`, which `change` compares; `null` when that is."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The group, as `usage` grouped the same way names it; `null` for `total` and `other`."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A model's name in KPMR; `null` for other groups.",
+            "example": "Gemini 4 Carbon"
+          },
+          "steps": {
+            "$ref": "#/components/schemas/UsageSplitSteps",
+            "description": "Each step of the period, as `steps` names them."
+          },
+          "steps_before": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UsageSplitSteps",
+                "description": "Each step of the period before, as `steps_before` names them; `null` when\n`before_counted` is `none`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sum": {
+            "$ref": "#/components/schemas/UsageSplitSum",
+            "description": "The whole period."
+          }
+        }
+      },
+      "UsageSplitSteps": {
+        "type": "object",
+        "description": "What a group used in each step, every list as long as the period's steps, with 0\nfor a step without usage; before `counted_since` nothing was counted.",
+        "required": [
+          "requests",
+          "errors",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens"
+        ],
+        "properties": {
+          "cache_read_tokens": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Cache reads of each step."
+          },
+          "cache_write_tokens": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Cache writes of each step."
+          },
+          "cost": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Cost of each step in `currency`; `null` without the right to see costs."
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Failed requests of each step."
+          },
+          "input_tokens": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Uncached input tokens of each step."
+          },
+          "output_tokens": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Output tokens of each step."
+          },
+          "requests": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Model requests of each step."
+          },
+          "tool_calls": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Tool calls of each step, or `null` as in the sums."
+          }
+        }
+      },
+      "UsageSplitSum": {
+        "type": "object",
+        "description": "What a group used, or by how much that changed.",
+        "required": [
+          "requests",
+          "errors",
+          "input_tokens",
+          "output_tokens",
+          "cache_read_tokens",
+          "cache_write_tokens"
+        ],
+        "properties": {
+          "cache_read_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cache reads."
+          },
+          "cache_write_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Cache writes."
+          },
+          "cost": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Cost in `currency`; `null` without the right to see costs.",
+            "example": "94.35"
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of those, the ones answered with a status of 400 or above."
+          },
+          "input_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Uncached input tokens."
+          },
+          "output_tokens": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Output tokens."
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Model requests, refusals included."
+          },
+          "tool_calls": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Tool calls through the projects' MCP portals; `null` unless split by `project`\nwithout a filter, and in `groups` of a group, as they are counted by day and project\nonly."
+          }
+        }
+      },
+      "UsageSplitTimes": {
+        "type": "object",
+        "description": "How long answered requests took, from start to end.",
+        "required": [
+          "requests",
+          "median_ms",
+          "p95_ms"
+        ],
+        "properties": {
+          "median_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The median, in milliseconds.",
+            "example": 1840,
+            "minimum": 0
+          },
+          "p95_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The 95th percentile, in milliseconds.",
+            "example": 6200,
+            "minimum": 0
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many there were in the request log.",
+            "minimum": 0
+          }
+        }
+      },
+      "UsageStep": {
+        "type": "string",
+        "description": "What a step covers, in UTC.",
+        "enum": [
+          "hour",
+          "day",
+          "week",
+          "month"
+        ]
       },
       "UsageView": {
         "type": "object",

@@ -1,0 +1,80 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT n AS \"n!\", q AS \"q?\", project_id AS \"project_id?\", part AS \"part?\", sum(requests)::bigint AS \"requests!\", sum(errors)::bigint AS \"errors!\", sum(tokens)::bigint AS \"tokens!\", sum(cost) AS \"cost!\" FROM (SELECT d.n, u.project_id, u.requests, u.errors, u.cost, u.input_tokens + u.output_tokens + u.cache_read_tokens + u.cache_write_tokens AS tokens, (extract(epoch FROM u.quarter - d.start) / 900)::int AS q, sign((extract(epoch FROM u.quarter - d.start) / 900)::int - $4)::int AS part FROM unnest($3::timestamptz[]) WITH ORDINALITY AS d (start, n) JOIN usage_quarter_hours u ON u.quarter >= d.start AND u.quarter < d.start + interval '24 hours' WHERE u.org_id = $1 AND ($2::uuid[] IS NULL OR u.project_id = ANY($2))) used GROUP BY GROUPING SETS ((n, q), (n, project_id, part))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "q?",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "project_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "usage_quarter_hours",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "part?",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "requests!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "errors!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "tokens!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "cost!",
+        "type_info": "Numeric",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "TimestamptzArray",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "f57618e10baa0ed13e7f3dd4f33b8861a8197cdf20d5a5d3c3033a3ac30ca935"
+}

@@ -1319,5 +1319,16 @@
   "errors.share.revoked": "Dieser geteilte Link wurde beendet; bitten Sie die Person, die ihn geschickt hat, um einen neuen.",
   "errors.share.notKept": "Kaeso kann die Adresse dieses Links nicht mehr lesen; geben Sie ihm eine neue.",
   "errors.share.shownOnly": "Dieser Link behält nur die Zahlen, die er gezeigt hat; teilen Sie einen neuen.",
-  "errors.share.changed": "Jemand anderes hat diesen Link inzwischen geändert; laden Sie ihn neu und versuchen Sie es erneut."
+  "errors.share.changed": "Jemand anderes hat diesen Link inzwischen geändert; laden Sie ihn neu und versuchen Sie es erneut.",
+  "errors.usageTopByCost": "`top_by=cost` braucht das Recht, Kosten zu sehen.",
+  "errors.usageTopBy": "Verwenden Sie `requests`, `tokens`, `errors` oder `cost`.",
+  "errors.usageSplitBy": "`by` teilt nach etwas anderem als der Zeit, etwa `model`; `step` legt die Zeit fest.",
+  "errors.usageSplitStep": "Verwenden Sie `hour`, `day`, `week` oder `month`.",
+  "errors.usageSplitHourRange": "Nach Stunden geteilt sind höchstens 7 Tage möglich; nehmen Sie `day`.",
+  "errors.usageHoursKept": "Stunden werden 95 Tage aufbewahrt; nehmen Sie `day`.",
+  "errors.usageSplitWeekRange": "Nach Wochen geteilt sind höchstens 2000 Wochen möglich; nehmen Sie `month`.",
+  "errors.usageSplitTooLong": "`from` liegt für eine Aufteilung zu lange zurück.",
+  "errors.usageHoursGroups": "Stunden unterscheiden `route` und `billed_to` nicht; nehmen Sie `day`.",
+  "errors.usageSplitThen": "`then` teilt nach etwas anderem als `by` und der Zeit.",
+  "errors.usageSplitLogRange": "Aus dem Anfrageprotokoll sind höchstens 90 Tage möglich."
 }

@@ -16,7 +16,7 @@ pub const TOOLSETS: &[Toolset] = &[
     },
     Toolset {
         name: "logs",
-        summary: "The request log in depth: errors, client sessions, exports, tool calls, feedback, log settings and deletions",
+        summary: "How things are right now and what needs somebody, usage split into its largest groups, and the request log in depth: errors, client sessions, exports, tool calls, feedback, log settings and deletions",
     },
     Toolset {
         name: "models",
@@ -98,7 +98,18 @@ pub const CORE_TOOLS: &[&str] = &[
 // order puts narrow routes (`org_limits_models`) before the wide ones that would take them.
 const ROUTES: &[(&str, &[&str])] = &[
     ("instance", &["instance"]),
-    ("logs", &["project_logs", "project_log", "org_logs"]),
+    (
+        "logs",
+        &[
+            "project_logs",
+            "project_log",
+            "org_logs",
+            "org_overview",
+            "project_overview",
+            "org_usage_split",
+            "project_usage_split",
+        ],
+    ),
     ("prompts", &["project_prompts", "project_prompt"]),
     (
         "evals",
@@ -310,6 +321,8 @@ mod tests {
             ("get_project_logs_errors", "logs"),
             ("get_project_logs_sessions", "logs"),
             ("get_org_logs_settings", "logs"),
+            ("get_org_overview", "logs"),
+            ("get_project_usage_split", "logs"),
             ("get_org_limits_models", "models"),
             ("patch_org_limit", "limits"),
             ("post_project_aliases_trace", "aliases"),

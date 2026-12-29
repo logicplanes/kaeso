@@ -265,8 +265,18 @@ fn text_at<'a>(value: &'a Value, pointer: &str) -> &'a str {
 fn rows(reply: Value) -> Vec<Value> {
     match reply {
         Value::Array(items) => items,
-        Value::Object(mut map) => match map.remove("data") {
-            Some(Value::Array(items)) => items,
+        Value::Object(mut map) => match (map.remove("data"), map.remove("groups")) {
+            (Some(Value::Array(items)), _) => items,
+            // Usage that is split has everything beyond its largest groups apart.
+            (None, Some(Value::Array(mut groups))) => {
+                groups.extend(map.remove("other").filter(|o| !o.is_null()));
+                if let Some(currency) = map.remove("currency") {
+                    for group in groups.iter_mut().filter_map(Value::as_object_mut) {
+                        group.insert("currency".to_owned(), currency.clone());
+                    }
+                }
+                groups
+            }
             _ => Vec::new(),
         },
         _ => Vec::new(),
