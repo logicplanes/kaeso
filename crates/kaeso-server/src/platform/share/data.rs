@@ -4,7 +4,7 @@ use kaeso_core::rights::{OrgRight, OrgRights, ProjectRight, ProjectRights};
 use kaeso_store::clickhouse::logs::{self as ch_logs, TimelineGroup};
 use kaeso_store::pg::limits as limits_store;
 use kaeso_store::pg::shared_links::{self as store, SharedLink};
-use kaeso_store::pg::usage::{self as usage_store, GroupBy};
+use kaeso_store::pg::usage::{self as usage_store, GroupBy, TopBy};
 use serde::{Deserialize, Serialize};
 use time::Date;
 use utoipa::ToSchema;
@@ -12,6 +12,10 @@ use uuid::Uuid;
 
 use crate::platform::error::ApiResult;
 use crate::platform::usage::{UsageOf, UsageRow, rows};
+use crate::platform::usage_split::{
+    SplitAsk, SplitBy, SplitInto, UsageBeforeCounted, UsageSplit, UsageSplitGroup, UsageSplitPart,
+    UsageSplitSteps, UsageSplitSum, UsageStep, split,
+};
 use crate::services::exchange_rates::Money;
 use crate::state::AppState;
 
@@ -120,14 +124,248 @@ pub struct SharedLimit {
     pub window_start: Option<time::OffsetDateTime>,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+#[schema(description = "A project, model, key, member or provider in a shared view, step by step.")]
+pub struct SharedPart {
+    // Its `name` is filled for projects, keys, members and providers too.
+    #[serde(flatten)]
+    pub used: UsageSplitPart,
+    #[doc = "The place of a hidden project, key or member, the same as in the breakdown; `null`\n\
+        when its name shows. A preview has both, so it can show either."]
+    pub number: Option<u32>,
+    #[doc = "Which of the console's colours a project's letter has by its age, counted from 0. In\n\
+        an organization with project pictures the console may give it another. `null` for other\n\
+        groups and where the link hides the project's name, which its colour would tell."]
+    #[serde(default)]
+    pub swatch: Option<u32>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+#[schema(description = "One of the largest groups of a shared view, and what it is made of.")]
+pub struct SharedGroup {
+    #[serde(flatten)]
+    pub whole: SharedPart,
+    #[doc = "Its largest parts, a project's models or a model's projects; `null` for other groups\n\
+        and in a link that doesn't show which project uses which model."]
+    pub groups: Option<Vec<SharedPart>>,
+    #[doc = "All its parts that aren't listed, together; `null` when every part is."]
+    pub other: Option<UsageSplitPart>,
+    #[doc = "How many parts it has; `null` with `groups`."]
+    pub groups_total: Option<u64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+#[schema(
+    description = "The period's usage split one way, step by step and beside the period before. A\n\
+    project, key, member or provider goes by `name`, or by `number` where the link hides it; an\n\
+    organization's own provider by `key`."
+)]
+pub struct SharedSplit {
+    #[doc = "`project`, `model`, `key`, `member` or `provider`."]
+    pub by: String,
+    #[doc = "What a step covers: a day, a week for more than 92 days, and for a single day an hour\n\
+        while Kaeso still has its hours."]
+    pub step: UsageStep,
+    #[doc = "The period's first day (UTC)."]
+    pub from: String,
+    #[doc = "The period's last day."]
+    pub to: String,
+    #[doc = "The first day of the period before: the period moved back by whole weeks, so a Monday\n\
+        stands beside a Monday."]
+    pub before_from: String,
+    #[doc = "The last day of the period before."]
+    pub before_to: String,
+    #[doc = "How much of the period before was counted."]
+    pub before_counted: UsageBeforeCounted,
+    #[doc = "Since when usage was counted, no earlier than `before_from`; `null` without any usage."]
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub counted_since: Option<time::OffsetDateTime>,
+    #[doc = "Where the stretch ends that `change` compares; `null` when nothing of the period is\n\
+        over."]
+    #[serde(with = "time::serde::rfc3339::option")]
+    pub compared_until: Option<time::OffsetDateTime>,
+    #[doc = "The currency every cost is in."]
+    pub currency: String,
+    #[doc = "When each step of the period begins."]
+    pub steps: Vec<String>,
+    #[doc = "When each step of the period before begins."]
+    pub steps_before: Vec<String>,
+    #[doc = "Whether the first step began before `from`."]
+    pub first_partial: bool,
+    #[doc = "Whether the last step ends after `to`."]
+    pub last_partial: bool,
+    #[doc = "All groups together."]
+    pub total: UsageSplitPart,
+    #[doc = "The groups with the most requests, the most first; whatever a link shows, their order\n\
+        says nothing about costs."]
+    pub groups: Vec<SharedGroup>,
+    #[doc = "All groups that aren't listed, together; `null` when every group is."]
+    pub other: Option<UsageSplitPart>,
+    #[doc = "How many groups there are, the ones in `other` included."]
+    pub groups_total: u64,
+}
+
+fn uncosted(part: &mut UsageSplitPart) {
+    let sum = |s: &mut UsageSplitSum| s.cost = None;
+    let steps = |s: &mut UsageSplitSteps| s.cost = None;
+    sum(&mut part.sum);
+    for s in [&mut part.compared, &mut part.before, &mut part.change] {
+        s.iter_mut().for_each(sum);
+    }
+    steps(&mut part.steps);
+    part.steps_before.iter_mut().for_each(steps);
+}
+
+/// What a page shows of a group: not its cost in another currency, nor its media, which nobody chose to share.
+fn bare(part: UsageSplitPart) -> UsageSplitPart {
+    UsageSplitPart {
+        cost_usd: None,
+        unpriced: None,
+        media: None,
+        ..part
+    }
+}
+
+impl SharedSplit {
+    fn of(by: &str, s: UsageSplit, naming: &Naming<'_>, then: Option<&str>) -> SharedSplit {
+        let start = s.before_from.clone();
+        let since = s.counted_since.map(|at| {
+            let format = time::macros::format_description!("[year]-[month]-[day]");
+            Date::parse(&start, &format).map_or(at, |d| at.max(d.midnight().assume_utc()))
+        });
+        let groups = s
+            .groups
+            .into_iter()
+            .map(
+                |UsageSplitGroup {
+                     whole,
+                     groups,
+                     other,
+                     groups_total,
+                 }| SharedGroup {
+                    whole: naming.part(by, bare(whole)),
+                    groups: groups.zip(then).map(|(parts, then)| {
+                        parts
+                            .into_iter()
+                            .map(|p| naming.part(then, bare(p)))
+                            .collect()
+                    }),
+                    other: other.map(bare),
+                    groups_total,
+                },
+            )
+            .collect();
+        SharedSplit {
+            by: by.to_owned(),
+            step: s.step,
+            from: s.from,
+            to: s.to,
+            before_from: s.before_from,
+            before_to: s.before_to,
+            before_counted: s.before_counted,
+            counted_since: since,
+            compared_until: s.compared_until,
+            currency: s.currency,
+            steps: s.steps,
+            steps_before: s.steps_before,
+            first_partial: s.first_partial,
+            last_partial: s.last_partial,
+            total: bare(s.total),
+            groups,
+            other: s.other.map(bare),
+            groups_total: s.groups_total,
+        }
+    }
+
+    /// Every group and part with what it is one of.
+    fn parts_mut(&mut self) -> impl Iterator<Item = (&str, &mut SharedPart)> {
+        let by = self.by.as_str();
+        let then = parted(by).unwrap_or(by);
+        self.groups.iter_mut().flat_map(move |g| {
+            std::iter::once((by, &mut g.whole))
+                .chain(g.groups.iter_mut().flatten().map(move |p| (then, p)))
+        })
+    }
+
+    fn without_costs(&mut self) {
+        uncosted(&mut self.total);
+        self.other.iter_mut().for_each(uncosted);
+        for g in &mut self.groups {
+            uncosted(&mut g.whole.used);
+            g.groups
+                .iter_mut()
+                .flatten()
+                .for_each(|p| uncosted(&mut p.used));
+            g.other.iter_mut().for_each(uncosted);
+        }
+    }
+
+    /// Without what was used only in the period before, which a link used not to name.
+    fn without_gone(&mut self) {
+        let all = self.groups.len();
+        self.groups.retain(|g| g.whole.used.sum.requests > 0);
+        self.groups_total -= (all - self.groups.len()) as u64;
+    }
+
+    fn without_pairs(&mut self) {
+        for g in &mut self.groups {
+            g.groups = None;
+            g.other = None;
+            g.groups_total = None;
+        }
+    }
+}
+
+/// What a project or a model is split into: each other.
+fn parted(by: &str) -> Option<&'static str> {
+    match by {
+        "project" => Some("model"),
+        "model" => Some("project"),
+        _ => None,
+    }
+}
+
+/// Whether its days tell when somebody worked: a member's, and a key's, which is one person's.
+fn is_somebodys(by: &str) -> bool {
+    matches!(by, "member" | "key")
+}
+
+/// The parts of a link's page its maker can leave out, in the page's order.
+pub fn parts(link: &SharedLink) -> &'static [&'static str] {
+    match (link.kind.as_str(), link.project_id) {
+        ("analytics", None) => &["project", "model", "member", "provider", "client"],
+        ("analytics", _) => &["model", "key", "member", "provider", "client"],
+        ("member", _) => &["project", "model", "client"],
+        _ => &[],
+    }
+}
+
+fn leaves_out(link: &SharedLink, by: &str) -> bool {
+    // A route names its provider.
+    let by = if by == "route" { "provider" } else { by };
+    link.leave_out.iter().any(|p| p == by)
+}
+
+/// Whether the link shows which project uses which model: somebody was shown that, and left both on.
+pub fn shows_pairs(link: &SharedLink) -> bool {
+    let shown = |by: &str| parts(link).contains(&by) && !leaves_out(link, by);
+    link.detailed && shown("project") && shown("model")
+}
+
 /// What a link shows: kept as it was made for a snapshot, worked out anew for a live link.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct SharedData {
     pub days: Vec<SharedRow>,
     pub previous_days: Vec<SharedRow>,
     pub breakdowns: Vec<SharedBreakdown>,
+    // Absent in a snapshot from before its groups were kept step by step.
+    #[serde(default)]
+    pub splits: Vec<SharedSplit>,
     pub limits: Vec<SharedLimit>,
     pub costs: bool,
+    // Of the period's requests; absent without costs and in a snapshot from before it was kept.
+    #[serde(default)]
+    pub unpriced: Option<u64>,
     // Kept with a snapshot, so it reads as it was made even after the org changes currency.
     #[serde(default = "usd")]
     pub currency: String,
@@ -164,6 +402,23 @@ impl SharedData {
 
     // One from before names that are addresses were left out may hold some: they show by place.
     fn without_addresses(mut self) -> SharedData {
+        let places: HashMap<String, u32> = self
+            .breakdowns
+            .iter()
+            .filter(|b| b.by == "member")
+            .flat_map(|b| b.rows.iter().zip(1..))
+            .filter_map(|(r, place)| Some((r.name.clone()?, place)))
+            .collect();
+        for g in self
+            .splits
+            .iter_mut()
+            .filter(|s| s.by == "member")
+            .flat_map(|s| &mut s.groups)
+        {
+            if let Some(name) = g.whole.used.name.take_if(|n| n.contains('@')) {
+                g.whole.number = g.whole.number.or_else(|| places.get(&name).copied());
+            }
+        }
         for b in self.breakdowns.iter_mut().filter(|b| b.by == "member") {
             for (i, r) in b.rows.iter_mut().enumerate() {
                 if r.name.as_deref().is_some_and(|n| n.contains('@')) {
@@ -196,6 +451,10 @@ impl SharedData {
                     .limits
                     .iter()
                     .any(|l| l.level == by && l.name.is_some())
+                || self
+                    .splits
+                    .iter()
+                    .any(|s| s.by == by && s.groups.iter().any(|g| g.whole.used.name.is_some()))
         };
         (holds("member"), holds("key"))
     }
@@ -217,8 +476,33 @@ impl SharedData {
         })
     }
 
+    /// Whether it holds more than sums.
+    pub fn holds_steps(&self) -> bool {
+        !self.splits.is_empty()
+    }
+
+    /// Without what the link leaves out.
+    pub fn only(mut self, link: &SharedLink) -> SharedData {
+        self.breakdowns.retain(|b| !leaves_out(link, &b.by));
+        self.splits.retain(|s| !leaves_out(link, &s.by));
+        if !shows_pairs(link) {
+            self.splits.iter_mut().for_each(SharedSplit::without_pairs);
+        }
+        if !link.detailed {
+            self.splits.retain(|s| !is_somebodys(&s.by));
+            self.splits.iter_mut().for_each(SharedSplit::without_gone);
+        }
+        self
+    }
+
     /// What someone who sees only these names and costs may see of it; every place stays.
     pub fn within(mut self, names: Names, costs: bool) -> SharedData {
+        for (by, p) in self.splits.iter_mut().flat_map(SharedSplit::parts_mut) {
+            if !names.of(by) {
+                p.used.name = None;
+                p.swatch = None;
+            }
+        }
         for (b, show) in self.named(names) {
             for (i, r) in b.rows.iter_mut().enumerate() {
                 if r.key.as_deref() == Some("playground") {
@@ -253,6 +537,11 @@ impl SharedData {
                 r.key = None;
             }
         }
+        for (_, p) in data.splits.iter_mut().flat_map(SharedSplit::parts_mut) {
+            if p.used.name.is_some() {
+                p.number = None;
+            }
+        }
         for l in data.limits.iter_mut().filter(|l| l.name.is_some()) {
             l.number = None;
         }
@@ -271,7 +560,9 @@ impl SharedData {
         for b in &mut self.breakdowns {
             strip(&mut b.rows);
         }
+        self.splits.iter_mut().for_each(SharedSplit::without_costs);
         self.limits.retain(|l| l.kind != "spend_budget");
+        self.unpriced = None;
         self.costs = false;
         self
     }
@@ -345,6 +636,18 @@ pub struct Names {
     pub projects: bool,
 }
 
+impl Names {
+    /// Whether these names show; what isn't somebody's own always does.
+    fn of(self, by: &str) -> bool {
+        match by {
+            "project" => self.projects,
+            "key" => self.keys,
+            "member" => self.members,
+            _ => true,
+        }
+    }
+}
+
 pub(crate) fn period(link: &SharedLink, today: Date) -> (Date, Date) {
     match (link.live, link.period_days, link.from_day, link.to_day) {
         (true, Some(days), _, _) => (today - time::Duration::days(i64::from(days - 1)), today),
@@ -400,17 +703,86 @@ fn name_rows(rows: &mut [SharedRow], names: &HashMap<String, String>, seen: bool
 
 struct Book {
     projects: HashMap<String, String>,
+    swatches: HashMap<String, u32>,
     keys: HashMap<String, String>,
     members: HashMap<String, String>,
 }
 
+impl Book {
+    fn of(&self, by: &str) -> Option<&HashMap<String, String>> {
+        match by {
+            "project" => Some(&self.projects),
+            "key" => Some(&self.keys),
+            "member" => Some(&self.members),
+            _ => None,
+        }
+    }
+}
+
+/// How the groups of a split are named: as the rows of its breakdown, with the same places.
+struct Naming<'a> {
+    book: &'a Book,
+    names: Names,
+    places: &'a HashMap<&'static str, HashMap<String, u32>>,
+}
+
+impl Naming<'_> {
+    fn part(&self, by: &str, mut used: UsageSplitPart) -> SharedPart {
+        let Some(known) = self.book.of(by) else {
+            if by == "provider" {
+                used.name = used.key.as_deref().and_then(provider_name);
+            }
+            return SharedPart {
+                used,
+                number: None,
+                swatch: None,
+            };
+        };
+        let key = used.key.take().unwrap_or_default();
+        if key == "playground" {
+            used.key = Some(key);
+            return SharedPart {
+                used,
+                number: None,
+                swatch: None,
+            };
+        }
+        used.name = known.get(&key).filter(|_| self.names.of(by)).cloned();
+        let swatch = (by == "project" && self.names.projects)
+            .then(|| self.book.swatches.get(&key).copied())
+            .flatten();
+        let number = self.places.get(by).and_then(|p| p.get(&key)).copied();
+        if key.starts_with("source:") {
+            used.key = Some("source".to_owned());
+        }
+        SharedPart {
+            used,
+            number,
+            swatch,
+        }
+    }
+}
+
+fn provider_name(id: &str) -> Option<String> {
+    kaeso_core::provider::lookup(id)
+        .ok()
+        .map(|p| p.name.to_owned())
+}
+
+// As many as `swatches` in packages/tokens/src/tokens.ts: a project has the one of its place by age
+// (apps/console/src/kaeso/project-picture.tsx), so a link tells no more than which of these it is.
+const SWATCHES: u32 = 10;
+
 async fn book(state: &AppState, org: Uuid) -> ApiResult<Book> {
     let projects = store::project_names(&state.pg, org).await?;
+    let id = |id| kaeso_core::id::ProjectId::from_uuid(id).to_string();
     Ok(Book {
-        projects: projects
-            .into_iter()
-            .map(|(id, n)| (kaeso_core::id::ProjectId::from_uuid(id).to_string(), n))
+        swatches: projects
+            .iter()
+            .map(|(p, _)| id(*p))
+            .zip((0..SWATCHES).cycle())
             .collect(),
+        projects: projects.into_iter().map(|(p, n)| (id(p), n)).collect(),
         keys: HashMap::new(),
         members: HashMap::new(),
     })
@@ -419,22 +791,22 @@ async fn book(state: &AppState, org: Uuid) -> ApiResult<Book> {
 async fn fill_names(
     state: &AppState,
     book: &mut Book,
-    rows: &[UsageRow],
+    found: &[String],
     by: &str,
 ) -> ApiResult<()> {
     use kaeso_core::id::{ApiKeyId, ServiceAccountId, SourceId, UserId};
     match by {
         "key" => {
-            let ids: Vec<Uuid> = rows
+            let ids: Vec<Uuid> = found
                 .iter()
-                .filter_map(|r| r.key.parse::<ApiKeyId>().ok().map(|k| k.uuid()))
+                .filter_map(|key| key.parse::<ApiKeyId>().ok().map(|k| k.uuid()))
                 .collect();
             for (id, name) in store::key_names(&state.pg, &ids).await? {
                 book.keys.insert(ApiKeyId::from_uuid(id).to_string(), name);
             }
-            let sources: Vec<Uuid> = rows
+            let sources: Vec<Uuid> = found
                 .iter()
-                .filter_map(|r| r.key.strip_prefix("source:")?.parse::<SourceId>().ok())
+                .filter_map(|key| key.strip_prefix("source:")?.parse::<SourceId>().ok())
                 .map(|s| s.uuid())
                 .collect();
             for (id, name) in store::source_names(&state.pg, &sources).await? {
@@ -445,8 +817,8 @@ async fn fill_names(
         "member" => {
             let mut users = Vec::new();
             let mut accounts = Vec::new();
-            for r in rows {
-                match r.key.split_once(':') {
+            for key in found {
+                match key.split_once(':') {
                     Some(("user", id)) => users.extend(id.parse::<UserId>().ok().map(|u| u.uuid())),
                     Some(("service_account", id)) => {
                         accounts.extend(id.parse::<ServiceAccountId>().ok().map(|s| s.uuid()));
@@ -535,7 +907,8 @@ async fn clients(
     Some(rows)
 }
 
-/// The numbers that lead a link's page and fill its picture: its days and those before, or its limits.
+/// The numbers of a link's picture: its days and its first part, or its limits. Which project uses
+/// which model isn't among them, whatever its page shows: more people see a picture than open a link.
 pub(crate) async fn headline(
     state: &AppState,
     link: &SharedLink,
@@ -543,8 +916,19 @@ pub(crate) async fn headline(
     costs: bool,
     window: (Date, Date),
 ) -> ApiResult<SharedData> {
-    let money = Money::of_org(state, link.org_id).await?;
-    lead(state, link, names, costs, window, &money).await
+    let first = parts(link)
+        .iter()
+        .find(|p| **p != "client" && !leaves_out(link, p));
+    let lead = SharedLink {
+        leave_out: parts(link)
+            .iter()
+            .filter(|p| Some(*p) != first)
+            .map(|p| (*p).to_owned())
+            .collect(),
+        detailed: false,
+        ..link.clone()
+    };
+    compute(state, &lead, names, costs, window).await
 }
 
 fn filter_of(link: &SharedLink) -> usage_store::Filter {
@@ -584,11 +968,9 @@ async fn lead(
         costs,
     };
     let day_rows = |window| rows(state, of(), window, GroupBy::Day, &filter, money);
-    data.days = day_rows((from, to))
-        .await?
-        .iter()
-        .map(|r| shared(r, costs))
-        .collect();
+    let days = day_rows((from, to)).await?;
+    data.unpriced = costs.then(|| days.iter().map(|r| r.unpriced).sum());
+    data.days = days.iter().map(|r| shared(r, costs)).collect();
     data.previous_days = day_rows(before)
         .await?
         .iter()
@@ -619,9 +1001,9 @@ pub(crate) async fn compute(
         project,
         costs,
     };
-    let dims: &[(&str, GroupBy)] = match (link.kind.as_str(), project) {
+    let dims: &[(&'static str, GroupBy)] = match (link.kind.as_str(), project) {
         ("project_card", _) => &[("model", GroupBy::Model)],
-        ("member", _) => &[("model", GroupBy::Model), ("project", GroupBy::Project)],
+        ("member", _) => &[("project", GroupBy::Project), ("model", GroupBy::Model)],
         ("analytics", None) => &[
             ("project", GroupBy::Project),
             ("model", GroupBy::Model),
@@ -635,33 +1017,96 @@ pub(crate) async fn compute(
             ("route", GroupBy::Route),
         ],
     };
-    let mut book = book(state, org).await?;
+    let dims: Vec<(&'static str, GroupBy)> = dims
+        .iter()
+        .filter(|(by, _)| !leaves_out(link, by))
+        .copied()
+        .collect();
+    let mut found = Vec::with_capacity(dims.len());
+    let mut splits = Vec::with_capacity(dims.len());
     for (by, group) in dims {
-        let found = rows(state, of(), (from, to), *group, &filter, &money).await?;
-        fill_names(state, &mut book, &found, by).await?;
-        let mut out: Vec<SharedRow> = found.iter().map(|r| shared(r, costs)).collect();
-        match *by {
-            "project" => name_rows(&mut out, &book.projects, names.projects),
-            "key" => name_rows(&mut out, &book.keys, names.keys),
-            "member" => name_rows(&mut out, &book.members, names.members),
-            _ => by_requests(&mut out),
+        found.push((
+            by,
+            rows(state, of(), (from, to), group, &filter, &money).await?,
+        ));
+        let (by, group) = match group {
+            GroupBy::Route => ("provider", GroupBy::Provider),
+            other => (by, other),
+        };
+        if !link.detailed && is_somebodys(by) {
+            continue;
         }
-        if *by == "route" {
+        let then = parted(by).filter(|_| shows_pairs(link));
+        let ask = SplitInto {
+            by: SplitBy::Total(group),
+            top: GROUPS,
+            then: then.map(|then| {
+                SplitBy::Total(match then {
+                    "project" => GroupBy::Project,
+                    _ => GroupBy::Model,
+                })
+            }),
+            then_top: PARTS_OF_A_GROUP,
+            // By cost, what is listed would tell what costs the most in a link that hides it.
+            top_by: TopBy::Requests,
+        };
+        let split = steps(state, of, (from, to), ask, &filter, &money).await?;
+        splits.push((by, then, split));
+    }
+
+    let mut book = book(state, org).await?;
+    let mut places: HashMap<&'static str, HashMap<String, u32>> = HashMap::new();
+    for (by, rows) in &found {
+        if *by == "route" || *by == "model" {
+            continue;
+        }
+        let mut keys = placed(rows);
+        // Used only in the period before: they come after all others.
+        for key in splits.iter().flat_map(|(b, then, s)| {
+            let whole = s.groups.iter().filter(move |_| b == by).map(|g| &g.whole);
+            let inner = s.groups.iter().filter(move |_| *then == Some(*by));
+            whole
+                .chain(inner.flat_map(|g| g.groups.iter().flatten()))
+                .filter_map(|p| p.key.as_ref())
+        }) {
+            if !keys.contains(key) {
+                keys.push(key.clone());
+            }
+        }
+        fill_names(state, &mut book, &keys, by).await?;
+        places.insert(by, keys.into_iter().zip(1..).collect());
+    }
+    let naming = Naming {
+        book: &book,
+        names,
+        places: &places,
+    };
+    data.splits = splits
+        .into_iter()
+        .map(|(by, then, s)| SharedSplit::of(by, s, &naming, then))
+        .collect();
+    for (by, found) in found {
+        let mut out: Vec<SharedRow> = found.iter().map(|r| shared(r, costs)).collect();
+        match book.of(by) {
+            Some(known) => name_rows(&mut out, known, names.of(by)),
+            None => by_requests(&mut out),
+        }
+        if by == "route" {
             for r in &mut out {
                 r.name = r
                     .key
                     .as_deref()
                     .and_then(|k| k.rsplit(':').next())
-                    .and_then(|id| kaeso_core::provider::lookup(id).ok())
-                    .map(|p| p.name.to_owned());
+                    .and_then(provider_name);
             }
         }
         data.breakdowns.push(SharedBreakdown {
-            by: (*by).to_owned(),
+            by: by.to_owned(),
             rows: out,
         });
     }
     if link.kind != "project_card"
+        && !leaves_out(link, "client")
         && let Some(rows) = clients(state, org, project, &filter, (from, to), costs, &money).await
     {
         data.breakdowns.push(SharedBreakdown {
@@ -670,6 +1115,53 @@ pub(crate) async fn compute(
         });
     }
     Ok(data)
+}
+
+const GROUPS: u32 = 20;
+const PARTS_OF_A_GROUP: u32 = 12;
+const MOST_BY_DAY: i64 = 92;
+
+/// The keys of a breakdown in the order its rows are numbered in.
+fn placed(rows: &[UsageRow]) -> Vec<String> {
+    let mut rows: Vec<&UsageRow> = rows.iter().collect();
+    rows.sort_by(|a, b| b.requests.cmp(&a.requests).then_with(|| a.key.cmp(&b.key)));
+    rows.into_iter().map(|r| r.key.clone()).collect()
+}
+
+/// A split in steps that suit the period: hours for a day, weeks for more than a quarter.
+async fn steps(
+    state: &AppState,
+    of: impl Fn() -> UsageOf,
+    (from, to): (Date, Date),
+    ask: SplitInto,
+    filter: &usage_store::Filter,
+    money: &Money,
+) -> ApiResult<UsageSplit> {
+    let now = state.clock.now();
+    let asked = |step| SplitAsk {
+        days: (from, to),
+        step,
+        split: ask,
+        times: false,
+        filter,
+    };
+    let kept = now - from.midnight().assume_utc() < limits_store::QUARTERS_KEPT;
+    if from == to && kept {
+        let by_hour = split(state, of(), asked(UsageStep::Hour), money, now).await?;
+        // Kaeso didn't keep hours yet when that day began: only the day has all of it.
+        if by_hour
+            .counted_since
+            .is_some_and(|at| at <= from.midnight().assume_utc())
+        {
+            return Ok(by_hour);
+        }
+    }
+    let step = if (to - from).whole_days() < MOST_BY_DAY {
+        UsageStep::Day
+    } else {
+        UsageStep::Week
+    };
+    split(state, of(), asked(step), money, now).await
 }
 
 async fn limits(state: &AppState, link: &SharedLink, names: Names) -> ApiResult<Vec<SharedLimit>> {

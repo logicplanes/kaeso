@@ -6,16 +6,26 @@ import { periodWords } from "~/features/share/shared-view";
 import { t } from "~/i18n";
 
 /** The page a link opens, drawn small from the same component: what somebody sees here is what the other person gets. */
-export function ShareMiniature({ v, picture, failed }: { v: SharedView | undefined; picture?: string | undefined; failed: boolean }) {
+export function ShareMiniature({
+  v,
+  picture,
+  failed,
+  note,
+}: {
+  v: SharedView | undefined;
+  picture?: string | undefined;
+  failed: boolean;
+  note?: string | undefined;
+}) {
   const { resolvedTheme } = useTheme();
   const [theme, setTheme] = useState(resolvedTheme);
   const other = theme === "dark" ? "light" : "dark";
   return (
-    <figure className="relative h-full min-w-0">
+    <figure className="min-w-0 lg:sticky lg:top-0">
       <div className="shared-miniature" data-theme={theme}>
         {v ? (
           <div inert>
-            <SharedBody v={v} picture={picture} />
+            <SharedBody v={v} picture={picture} stage="miniature" />
           </div>
         ) : failed ? (
           <div className="flex h-full items-center justify-center">
@@ -30,14 +40,19 @@ export function ShareMiniature({ v, picture, failed }: { v: SharedView | undefin
       <figcaption className="sr-only">
         {v && t("kaeso.share.miniature", "What the other person sees: {title}, {period}", { title: v.title, period: periodWords(v) })}
       </figcaption>
-      <Button
-        size="sm"
-        variant="secondary"
-        icon={other === "dark" ? icons.themeDark : icons.themeLight}
-        aria-label={other === "dark" ? t("kaeso.share.dark", "Show it in the dark") : t("kaeso.share.light", "Show it in the light")}
-        className="absolute top-12 right-12 z-10"
-        onClick={() => setTheme(other)}
-      />
+      {/* Under the small page, all of which is what the other person sees. */}
+      <div className="mt-8 flex items-center justify-between gap-12">
+        <Text as="p" variant="small" tone="secondary" className="text-pretty">
+          {note}
+        </Text>
+        <Button
+          size="sm"
+          variant="quiet"
+          icon={other === "dark" ? icons.themeDark : icons.themeLight}
+          aria-label={other === "dark" ? t("kaeso.share.dark", "Show it in the dark") : t("kaeso.share.light", "Show it in the light")}
+          onClick={() => setTheme(other)}
+        />
+      </div>
     </figure>
   );
 }

@@ -407,7 +407,7 @@ export default defineConfig({
           groups: [
             {
               name: "framework",
-              test: /node_modules[\\/](react|react-dom|scheduler|@tanstack)[\\/]|[\\/]src[\\/]((api|auth|format)[\\/]|kaeso[\\/]key-sort\.ts)/,
+              test: /node_modules[\\/](react|react-dom|scheduler|@tanstack)[\\/]|[\\/]src[\\/]((api|auth|format)[\\/]|kaeso[\\/](key-sort|analytics[\\/]measures)\.ts)/,
               tags: ["$initial"],
             },
             {

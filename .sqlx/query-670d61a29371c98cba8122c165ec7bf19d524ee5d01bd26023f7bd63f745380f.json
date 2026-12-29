@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, name FROM projects WHERE org_id = $1",
+  "query": "SELECT id, name FROM projects WHERE org_id = $1 ORDER BY created_at, id",
   "describe": {
     "columns": [
       {
@@ -36,5 +36,5 @@
       false
     ]
   },
-  "hash": "e1817956f08d5e707cdfc0d6b64f2ab6d8f4587889d7b71b09f2e94e3d87c23f"
+  "hash": "670d61a29371c98cba8122c165ec7bf19d524ee5d01bd26023f7bd63f745380f"
 }

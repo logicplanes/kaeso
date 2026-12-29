@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, kind, member_id, title, created_by, created_at, expires_at, revoked_at, live, period_days, from_day, to_day, snapshot, metric, show_costs, hide_members, hide_keys, hide_projects, hide_organization, audience, views, last_opened_at, kept, token_key_id FROM shared_links WHERE org_id = $1 AND id = $2",
+  "query": "SELECT id, org_id, project_id, kind, member_id, title, created_by, created_at, expires_at, revoked_at, live, period_days, from_day, to_day, snapshot, metric, show_costs, hide_members, hide_keys, hide_projects, hide_organization, audience, views, last_opened_at, kept, token_key_id, leave_out, detailed FROM shared_links WHERE org_id = $1 AND id = $2",
   "describe": {
     "columns": [
       {
@@ -288,6 +288,28 @@
             "name": "token_key_id"
           }
         }
+      },
+      {
+        "ordinal": 26,
+        "name": "leave_out",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "shared_links",
+            "name": "leave_out"
+          }
+        }
+      },
+      {
+        "ordinal": 27,
+        "name": "detailed",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "shared_links",
+            "name": "detailed"
+          }
+        }
       }
     ],
     "parameters": {
@@ -322,8 +344,10 @@
       false,
       true,
       true,
-      true
+      true,
+      false,
+      false
     ]
   },
-  "hash": "6205ff21689aee5ae542eaede4848fa98368171fef747ce8eb2246ba4a14dba2"
+  "hash": "6803e2e8f122d876d862c012ea2e4e39746583b0a8eef73e96b010333f92aa10"
 }

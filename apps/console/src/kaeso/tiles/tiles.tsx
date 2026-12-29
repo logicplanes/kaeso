@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon, icons } from "@logicplanes/kaeso-ui";
 import { joinClauses, joinList } from "~/format/labels";
 import { t } from "~/i18n";
@@ -48,6 +48,8 @@ export interface TilesProps {
 export const TILES_REST = "tiles:rest";
 
 const NARROW = 560;
+// How long what a person did may still change the board's height, in milliseconds.
+const GLIDE = 600;
 
 const sum = (values: readonly number[]) => values.reduce((a, v) => a + v, 0);
 const nowOf = (f: TileField) => f.now ?? f.value;
@@ -357,6 +359,7 @@ export function Tiles({
   "aria-label": ariaLabel,
 }: TilesProps) {
   const [measure, { width, height }] = useRoom<HTMLDivElement>();
+  const ground = useRef<HTMLDivElement>(null);
   // Before its width is known it takes all its room, or it would be measured without a height and grow into it afterwards.
   const narrow = width > 0 && width < NARROW;
   const wordWidth = useWordWidth();
@@ -393,8 +396,26 @@ export function Tiles({
         : inRest
           ? onAll
           : () => onOpen(TILES_REST);
+  // Tiles glide after what a person does. In a new room, or with words that turned out wider, they stand where they belong at once.
+  const did = useRef({ open, period, at: -Infinity });
+  useLayoutEffect(() => {
+    if (did.current.open !== open || did.current.period !== period) did.current = { open, period, at: performance.now() };
+  }, [open, period]);
+  const laid = useRef({ wordWidth, width });
+  useLayoutEffect(() => {
+    const same = laid.current.wordWidth === wordWidth && laid.current.width === width;
+    laid.current = { wordWidth, width };
+    const el = ground.current;
+    if (!el || (same && performance.now() - did.current.at < GLIDE)) return;
+    el.dataset.still = "";
+    let frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => delete el.dataset.still)));
+    return () => {
+      cancelAnimationFrame(frame);
+      delete el.dataset.still;
+    };
+  }, [wordWidth, width, height]);
   return (
-    <div className={names("relative min-w-0", colorsOf(worse), !narrow && "min-h-400", className)} role="group" aria-label={ariaLabel}>
+    <div ref={ground} className={names("relative min-w-0", colorsOf(worse), !narrow && "min-h-400", className)} role="group" aria-label={ariaLabel}>
       {/* A narrow board is as tall as its tiles need, and the page scrolls it; any other fills the room it is given. A tile that
           stands aside may have its place of a larger board, which must not make the page scroll. */}
       <div

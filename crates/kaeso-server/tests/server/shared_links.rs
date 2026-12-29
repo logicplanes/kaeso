@@ -1567,3 +1567,644 @@ async fn a_revoked_links_address_is_forgotten_whoever_revoked_it() {
     .unwrap();
     assert_eq!(kept, 0);
 }
+
+async fn spend_in(env: &Env, project: &str, model: &str, requests: i64, cost: &str) {
+    kaeso_store::pg::limits::add_usage(
+        &env.app.state.pg,
+        &[kaeso_store::pg::limits::UsageRow {
+            day: env.app.clock.now().date(),
+            quarter: None,
+            org_id: uuid(&env.owner.org_id),
+            project_id: uuid(project),
+            user_id: Some(uuid(&env.owner.user_id)),
+            service_account_id: None,
+            api_key_id: None,
+            catalogue_model_id: None,
+            model_id: model.into(),
+            provider: "openai".into(),
+            ingress_dialect: "openai_chat".into(),
+            egress_dialect: "openai_chat".into(),
+            credential_id: None,
+            source_id: None,
+            requests,
+            errors: 0,
+            input_tokens: 100,
+            output_tokens: 10,
+            cache_read_tokens: 0,
+            cache_write_tokens: 0,
+            reasoning_tokens: 0,
+            cost: cost.parse().unwrap(),
+            media: Default::default(),
+        }],
+    )
+    .await
+    .unwrap();
+}
+
+/// Two projects, the one with fewer requests costing far more. The second one's id.
+async fn two_projects(env: &Env) -> String {
+    let other = common::create_project(
+        &env.app,
+        &env.owner.org_id,
+        &env.owner.cookie,
+        "Secret plans",
+    )
+    .await;
+    spend_in(env, &env.project, "gpt-4o", 10, "1").await;
+    spend_in(env, &env.project, "gpt-4o-mini", 5, "0.5").await;
+    spend_in(env, &other, "gpt-4o", 3, "90").await;
+    other
+}
+
+fn split<'a>(view: &'a Value, by: &str) -> &'a Value {
+    let splits = view["splits"].as_array().unwrap();
+    splits
+        .iter()
+        .find(|s| s["by"] == by)
+        .unwrap_or_else(|| panic!("no split by {by} in {view:?}"))
+}
+
+/// Every group of every split that says what it is made of.
+fn pairs(view: &Value) -> usize {
+    let splits = view["splits"].as_array().unwrap();
+    let groups = splits.iter().flat_map(|s| s["groups"].as_array().unwrap());
+    groups
+        .filter(|g| !g["groups"].is_null() || !g["other"].is_null() || !g["groups_total"].is_null())
+        .count()
+}
+
+/// The names of the fields that hold something, wherever they are.
+fn held<'a>(v: &'a Value, name: &str, out: &mut Vec<&'a Value>) {
+    match v {
+        Value::Object(fields) => {
+            for (k, v) in fields {
+                if k == name && !v.is_null() {
+                    out.push(v);
+                }
+                held(v, name, out);
+            }
+        }
+        Value::Array(all) => all.iter().for_each(|v| held(v, name, out)),
+        _ => {}
+    }
+}
+
+async fn seen(env: &Env, token: &str) -> Value {
+    open(env, token, Some(&env.owner.cookie))
+        .await
+        .expect_status(StatusCode::OK)
+        .body
+}
+
+#[tokio::test]
+async fn a_new_link_shows_which_project_uses_which_model_and_each_step_by_step() {
+    let env = env().await;
+    two_projects(&env).await;
+    let (_, token) = made(
+        &env,
+        json!({ "kind": "analytics", "days": 7, "show_costs": true, "expires_in_days": 7 }),
+    )
+    .await;
+    let v = seen(&env, &token).await;
+    let by_project = split(&v, "project");
+    assert_eq!(by_project["step"], "day");
+    assert_eq!(by_project["steps"].as_array().unwrap().len(), 7);
+    let checkout = &by_project["groups"][0];
+    assert_eq!(
+        (&checkout["name"], &checkout["key"], &checkout["number"]),
+        (&json!("Checkout"), &Value::Null, &Value::Null),
+        "a name, and neither an id nor a place"
+    );
+    assert_eq!(checkout["sum"]["requests"], 15);
+    assert_eq!(
+        (&checkout["swatch"], &by_project["groups"][1]["swatch"]),
+        (&json!(0), &json!(1)),
+        "the console's colours, by age"
+    );
+    assert_eq!(checkout["steps"]["requests"][6], 15);
+    let models: Vec<&Value> = checkout["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| &m["key"])
+        .collect();
+    assert_eq!(models, ["openai/gpt-4o", "openai/gpt-4o-mini"]);
+    let gpt = &split(&v, "model")["groups"][0];
+    let projects: Vec<&Value> = gpt["groups"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| &p["name"])
+        .collect();
+    assert_eq!(projects, ["Checkout", "Secret plans"]);
+    assert_eq!(split(&v, "provider")["groups"][0]["name"], "OpenAI");
+    assert_eq!(split(&v, "member")["groups"][0]["name"], "Owner");
+    assert_eq!(split(&v, "member")["groups"][0]["groups"], Value::Null);
+}
+
+#[tokio::test]
+async fn a_link_from_before_says_nothing_of_which_project_uses_which_model_until_it_is_changed() {
+    let env = env().await;
+    two_projects(&env).await;
+    let day = today(&env);
+    let live = json!({ "kind": "analytics", "days": 7, "expires_in_days": 7 });
+    let still = json!({
+        "kind": "analytics", "live": false, "from": day, "to": day, "expires_in_days": 7,
+    });
+    let (id, token) = made(&env, live.clone()).await;
+    let (renewed, _) = made(&env, live).await;
+    let (snap, snap_token) = made(&env, still.clone()).await;
+    let (moved, moved_token) = made(&env, still).await;
+    // As links stand that were made before, the snapshots without what wasn't kept then.
+    sql(
+        &env,
+        "UPDATE shared_links SET detailed = false, kept = kept - 'splits', snapshot = snapshot - 'splits'",
+    )
+    .await;
+
+    let v = seen(&env, &token).await;
+    assert_eq!(pairs(&v), 0);
+    assert_eq!(split(&v, "project")["groups"].as_array().unwrap().len(), 2);
+    let listed = env.app.get(&links(&env), &env.owner.cookie).await;
+    let all = listed.body["data"].as_array().unwrap();
+    assert!(all.iter().all(|l| l["detailed"] == false), "{all:?}");
+    let v = seen(&env, &snap_token).await;
+    assert_eq!(v["splits"], json!([]), "a snapshot shows what it kept");
+
+    let who = &env.owner.cookie;
+    let before = act(&env, Method::GET, &format!("{id}/preview"), None, who).await;
+    assert!(
+        pairs(&before.body) > 0,
+        "the window shows what a change brings"
+    );
+    let r = change(&env, &id, json!({ "title": "Autumn" }), who).await;
+    assert_eq!(r.body["detailed"], true, "{:?}", r.body);
+    assert!(pairs(&seen(&env, &token).await) > 0);
+    let r = act(&env, Method::POST, &format!("{renewed}/renew"), None, who).await;
+    assert_eq!(r.body["link"]["detailed"], true, "{:?}", r.body);
+    assert!(pairs(&seen(&env, &token_in(&r.body["url"])).await) > 0);
+
+    let r = change(&env, &snap, json!({ "title": "Autumn" }), who).await;
+    assert_eq!(
+        r.body["detailed"], false,
+        "its numbers stay, and they never held it"
+    );
+    assert_eq!(seen(&env, &snap_token).await["splits"], json!([]));
+    let r = change(&env, &moved, json!({ "live": true, "days": 7 }), who).await;
+    assert_eq!(r.body["detailed"], true, "{:?}", r.body);
+    assert!(pairs(&seen(&env, &moved_token).await) > 0);
+}
+
+#[tokio::test]
+async fn a_snapshot_that_holds_the_pairs_shows_them_only_once_somebody_was_told() {
+    let env = env().await;
+    two_projects(&env).await;
+    let day = today(&env);
+    let (id, token) = made(
+        &env,
+        json!({ "kind": "analytics", "live": false, "from": day, "to": day, "expires_in_days": 7 }),
+    )
+    .await;
+    assert!(pairs(&seen(&env, &token).await) > 0);
+    sql(&env, "UPDATE shared_links SET detailed = false").await;
+    assert_eq!(pairs(&seen(&env, &token).await), 0);
+    let r = change(&env, &id, json!({ "title": "Told" }), &env.owner.cookie).await;
+    assert_eq!(r.body["detailed"], true);
+    assert!(pairs(&seen(&env, &token).await) > 0);
+}
+
+#[tokio::test]
+async fn whoever_does_not_see_the_usage_changes_a_link_from_before_without_growing_it() {
+    let env = env().await;
+    two_projects(&env).await;
+    let (id, token) = made(
+        &env,
+        json!({ "kind": "analytics", "days": 7, "expires_in_days": 30 }),
+    )
+    .await;
+    sql(&env, "UPDATE shared_links SET detailed = false").await;
+    let keeper = with_rights(
+        &env,
+        "Kim",
+        &["org.view", "usage.share", "usage.share.manage"],
+    )
+    .await;
+    let r = change(&env, &id, json!({ "expires_in_days": 1 }), &keeper).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["detailed"], false);
+    assert_eq!(pairs(&seen(&env, &token).await), 0);
+}
+
+#[tokio::test]
+async fn what_a_link_leaves_out_is_nowhere_in_its_answer() {
+    let env = env().await;
+    two_projects(&env).await;
+    let day = today(&env);
+    let who = &env.owner.cookie;
+    let parts = ["project", "model", "member", "provider", "client"];
+    for live in [true, false] {
+        let body = if live {
+            json!({ "kind": "analytics", "days": 7, "expires_in_days": 7, "leave_out": parts })
+        } else {
+            json!({
+                "kind": "analytics", "live": false, "from": day, "to": day,
+                "expires_in_days": 7, "leave_out": parts,
+            })
+        };
+        let (id, token) = made(&env, body).await;
+        let v = seen(&env, &token).await;
+        assert_eq!((&v["splits"], &v["breakdowns"]), (&json!([]), &json!([])));
+        assert_eq!(
+            v["days"][0]["requests"], 18,
+            "the whole stays, live: {live}"
+        );
+        let text = v.to_string();
+        for word in ["Checkout", "Secret plans", "gpt-4o", "Owner", "openai"] {
+            assert!(!text.contains(word), "{word} in {text}");
+        }
+
+        for (off, on) in [("project", "model"), ("model", "project")] {
+            let r = change(&env, &id, json!({ "leave_out": [off] }), who).await;
+            assert_eq!(r.body["leave_out"], json!([off]), "{:?}", r.body);
+            let v = seen(&env, &token).await;
+            assert_eq!(pairs(&v), 0, "both parts or no pairs");
+            split(&v, on);
+            let text = v.to_string();
+            let hidden = if off == "project" {
+                "Checkout"
+            } else {
+                "gpt-4o"
+            };
+            assert!(!text.contains(hidden), "{hidden} in {text}");
+        }
+        let r = change(&env, &id, json!({ "leave_out": ["member"] }), who).await;
+        assert_eq!(r.body["leave_out"], json!(["member"]));
+        let v = seen(&env, &token).await;
+        assert!(pairs(&v) > 0);
+        assert!(!v.to_string().contains("Owner"));
+        let r = change(&env, &id, json!({ "leave_out": [] }), who).await;
+        assert_eq!(r.body["leave_out"], json!([]));
+        assert!(seen(&env, &token).await.to_string().contains("Owner"));
+    }
+}
+
+#[tokio::test]
+async fn a_link_leaves_out_only_parts_its_page_has() {
+    let env = env().await;
+    let refused = |body: Value| {
+        let env = &env;
+        async move {
+            let r = share(env, &env.owner.cookie, body).await;
+            assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
+            r.body["error"]["message"].as_str().unwrap().to_owned()
+        }
+    };
+    let said =
+        refused(json!({ "kind": "analytics", "leave_out": ["key"], "expires_in_days": 7 })).await;
+    assert!(
+        said.contains("project, model, member, provider, client"),
+        "{said}"
+    );
+    let said = refused(json!({
+        "kind": "analytics", "project": env.project, "leave_out": ["project"], "expires_in_days": 7,
+    }))
+    .await;
+    assert!(
+        said.contains("model, key, member, provider, client"),
+        "{said}"
+    );
+    let said = refused(json!({
+        "kind": "budget", "project": env.project, "leave_out": ["member"], "expires_in_days": 7,
+    }))
+    .await;
+    assert!(said.contains("no parts to leave out"), "{said}");
+}
+
+#[tokio::test]
+async fn hidden_costs_are_nowhere_in_the_answer_not_even_as_an_order() {
+    let env = env().await;
+    two_projects(&env).await;
+    let day = today(&env);
+    let who = &env.owner.cookie;
+    let shown = json!({
+        "kind": "analytics", "live": false, "from": day, "to": day, "show_costs": true,
+        "metric": "cost", "expires_in_days": 7,
+    });
+    let (id, token) = made(&env, shown).await;
+    let order = |v: &Value| -> Vec<Value> {
+        let groups = split(v, "project")["groups"].as_array().unwrap().clone();
+        groups.iter().map(|g| g["name"].clone()).collect()
+    };
+    let v = seen(&env, &token).await;
+    let mut costs = Vec::new();
+    held(&v["splits"], "cost", &mut costs);
+    assert!(!costs.is_empty());
+    assert_eq!(v["unpriced"], 0);
+    // What the split has beyond the page: nobody chose to share it.
+    for name in ["cost_usd", "media"] {
+        let mut beyond = Vec::new();
+        held(&v, name, &mut beyond);
+        assert_eq!(beyond, Vec::<&Value>::new(), "{name}");
+    }
+    let with_costs = order(&v);
+
+    change(&env, &id, json!({ "show_costs": false }), who)
+        .await
+        .expect_status(StatusCode::OK);
+    let v = seen(&env, &token).await;
+    let mut costs = Vec::new();
+    held(&v, "cost", &mut costs);
+    held(&v, "converted_cost", &mut costs);
+    held(&v, "cost_usd", &mut costs);
+    held(&v, "unpriced", &mut costs);
+    assert_eq!(costs, Vec::<&Value>::new());
+    assert_eq!(order(&v), ["Checkout", "Secret plans"], "by requests");
+    assert_eq!(with_costs, order(&v), "the order never followed the costs");
+
+    let (_, token) = made(
+        &env,
+        json!({ "kind": "analytics", "days": 7, "expires_in_days": 7 }),
+    )
+    .await;
+    let v = seen(&env, &token).await;
+    let mut costs = Vec::new();
+    held(&v, "cost", &mut costs);
+    assert_eq!(costs, Vec::<&Value>::new());
+}
+
+#[tokio::test]
+async fn requests_without_a_known_price_are_told_apart_from_free_ones() {
+    let env = env().await;
+    spend(&env, &today(&env), "gpt-4o", 4, "0").await;
+    let link = json!({
+        "kind": "analytics", "days": 7, "show_costs": true, "metric": "cost", "expires_in_days": 7,
+    });
+    let (_, token) = made(&env, link).await;
+    assert_eq!(seen(&env, &token).await["unpriced"], 0, "free");
+    sql(&env, "UPDATE usage_daily SET unpriced = requests").await;
+    let v = seen(&env, &token).await;
+    assert_eq!(
+        (&v["unpriced"], &v["days"][0]["requests"]),
+        (&json!(4), &json!(4))
+    );
+}
+
+#[tokio::test]
+async fn a_hidden_project_goes_by_one_place_everywhere_and_nothing_names_it() {
+    let env = env().await;
+    let other = two_projects(&env).await;
+    let (_, token) = made(
+        &env,
+        json!({
+            "kind": "analytics", "days": 7, "expires_in_days": 7,
+            "hide_projects": true, "hide_members": true,
+        }),
+    )
+    .await;
+    let v = seen(&env, &token).await;
+    let text = v.to_string();
+    for word in ["Checkout", "Secret plans", "Owner", &env.project, &other] {
+        assert!(!text.contains(word), "{word} in {text}");
+    }
+    let mut colours = Vec::new();
+    held(&v, "swatch", &mut colours);
+    assert_eq!(
+        colours,
+        Vec::<&Value>::new(),
+        "a colour names a project too"
+    );
+    let places = |rows: &Value| -> Vec<(Value, i64)> {
+        let rows = rows.as_array().unwrap();
+        rows.iter()
+            .map(|r| (r["number"].clone(), r["sum"]["requests"].as_i64().unwrap()))
+            .collect()
+    };
+    let by_project = [(json!(1), 15), (json!(2), 3)];
+    assert_eq!(places(&split(&v, "project")["groups"]), by_project);
+    assert_eq!(breakdown(&v, "project")[1]["number"], 2);
+    assert_eq!(breakdown(&v, "project")[1]["requests"], 3);
+    let gpt = &split(&v, "model")["groups"][0];
+    assert_eq!(places(&gpt["groups"]), [(json!(1), 10), (json!(2), 3)]);
+    assert_eq!(split(&v, "member")["groups"][0]["number"], 1);
+}
+
+#[tokio::test]
+async fn a_members_link_has_their_projects_and_models_and_a_long_one_goes_by_week() {
+    let env = env().await;
+    two_projects(&env).await;
+    let (_, token) = made(
+        &env,
+        json!({
+            "kind": "member", "member": env.owner.user_id, "days": 365, "expires_in_days": 7,
+        }),
+    )
+    .await;
+    let v = seen(&env, &token).await;
+    let by_project = split(&v, "project");
+    assert_eq!(by_project["step"], "week");
+    assert!(pairs(&v) > 0);
+    let by: Vec<&Value> = v["splits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| &s["by"])
+        .collect();
+    assert_eq!(by, ["project", "model"]);
+}
+
+#[tokio::test]
+async fn a_link_from_before_does_not_tell_the_days_of_a_member_or_key_until_it_is_changed() {
+    let env = env().await;
+    two_projects(&env).await;
+    let ended = common::create_project(
+        &env.app,
+        &env.owner.org_id,
+        &env.owner.cookie,
+        "Ended early",
+    )
+    .await;
+    let earlier = env.app.clock.now().date() - time::Duration::days(8);
+    spend(&env, &earlier.to_string(), "gpt-4o", 1, "1").await;
+    sqlx::query("UPDATE usage_daily SET project_id = $1 WHERE day = $2")
+        .bind(uuid(&ended))
+        .bind(earlier)
+        .execute(&env.app.state.pg)
+        .await
+        .unwrap();
+    let who = &env.owner.cookie;
+    let link = json!({ "kind": "analytics", "days": 7, "expires_in_days": 7 });
+    let (id, token) = made(&env, link).await;
+    let (own, own_token) = made(
+        &env,
+        json!({ "kind": "analytics", "project": env.project, "days": 7, "expires_in_days": 7 }),
+    )
+    .await;
+    sql(&env, "UPDATE shared_links SET detailed = false").await;
+    let by = |v: &Value| -> Vec<String> {
+        let splits = v["splits"].as_array().unwrap();
+        splits
+            .iter()
+            .map(|s| s["by"].as_str().unwrap().to_owned())
+            .collect()
+    };
+
+    let v = seen(&env, &token).await;
+    assert_eq!(by(&v), ["project", "model", "provider"]);
+    assert_eq!(breakdown(&v, "member")[0]["name"], "Owner", "its sum stays");
+    assert!(
+        !v.to_string().contains("Ended early"),
+        "nothing used only before the period is named"
+    );
+    assert_eq!(split(&v, "project")["groups_total"], 2);
+    let v = seen(&env, &own_token).await;
+    assert_eq!(by(&v), ["model", "provider"]);
+
+    change(&env, &id, json!({ "title": "Autumn" }), who).await;
+    let v = seen(&env, &token).await;
+    assert_eq!(by(&v), ["project", "model", "member", "provider"]);
+    assert_eq!(split(&v, "project")["groups_total"], 3);
+    change(&env, &own, json!({ "title": "Autumn" }), who).await;
+    let v = seen(&env, &own_token).await;
+    assert_eq!(by(&v), ["model", "key", "member", "provider"]);
+}
+
+#[tokio::test]
+async fn a_new_address_says_in_the_audit_log_what_the_link_shows_from_then_on() {
+    let env = env().await;
+    let link = json!({ "kind": "analytics", "days": 7, "expires_in_days": 7 });
+    let (id, _) = made(&env, link).await;
+    sql(&env, "UPDATE shared_links SET detailed = false").await;
+    act(
+        &env,
+        Method::POST,
+        &format!("{id}/renew"),
+        None,
+        &env.owner.cookie,
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let all = actions(&env).await;
+    let renewed = all
+        .iter()
+        .find(|e| e["action"] == "shared_link.renew")
+        .unwrap();
+    let text = renewed.to_string();
+    assert!(
+        text.contains("detailed"),
+        "what it shows from then on: {text}"
+    );
+}
+
+#[tokio::test]
+async fn a_part_comes_back_only_for_somebody_who_sees_it_and_from_numbers_that_hold_it() {
+    let env = env().await;
+    two_projects(&env).await;
+    let day = today(&env);
+    let (id, token) = made(
+        &env,
+        json!({ "kind": "analytics", "days": 7, "expires_in_days": 7, "leave_out": ["project"] }),
+    )
+    .await;
+    let blind = with_rights(
+        &env,
+        "Kim",
+        &["org.view", "usage.share", "usage.share.manage"],
+    )
+    .await;
+    let r = change(&env, &id, json!({ "leave_out": [] }), &blind).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{:?}", r.body);
+    assert!(!seen(&env, &token).await.to_string().contains("Checkout"));
+    let r = change(
+        &env,
+        &id,
+        json!({ "leave_out": ["project", "model"] }),
+        &blind,
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "less needs no right to see it");
+
+    let (fixed, _) = made(
+        &env,
+        json!({
+            "kind": "analytics", "live": false, "from": day, "to": day,
+            "expires_in_days": 7, "leave_out": ["project"],
+        }),
+    )
+    .await;
+    // As snapshots were kept that hold only what they show.
+    sql(&env, "UPDATE shared_links SET kept = NULL").await;
+    let r = change(&env, &fixed, json!({ "leave_out": [] }), &env.owner.cookie).await;
+    assert_eq!(r.status, StatusCode::CONFLICT, "{:?}", r.body);
+}
+
+#[tokio::test]
+async fn a_projects_link_hides_its_keys_by_place_and_the_playground_goes_by_itself() {
+    let env = env().await;
+    spend(&env, &today(&env), "gpt-4o", 4, "2").await;
+    let (_, token) = made(
+        &env,
+        json!({
+            "kind": "analytics", "project": env.project, "days": 7,
+            "expires_in_days": 7, "hide_keys": true,
+        }),
+    )
+    .await;
+    let v = seen(&env, &token).await;
+    let key = &split(&v, "key")["groups"][0];
+    assert_eq!(
+        (&key["key"], &key["name"], &key["number"]),
+        (&json!("playground"), &Value::Null, &Value::Null)
+    );
+    assert_eq!(key["groups"], Value::Null, "a project has one level");
+}
+
+#[tokio::test]
+async fn a_single_day_goes_by_the_hour_once_hours_were_kept_all_day() {
+    let env = env().await;
+    spend(&env, &today(&env), "gpt-4o", 4, "2").await;
+    let link = json!({ "kind": "analytics", "days": 1, "expires_in_days": 7 });
+    let (_, token) = made(&env, link).await;
+    // Where the install began to keep hours during the day, only the day has all of it.
+    for (hour, step) in [(12, "day"), (0, "hour")] {
+        let at = time::Time::from_hms(hour, 0, 0).unwrap();
+        sqlx::query("UPDATE usage_quarter_hours_since SET since = $1")
+            .bind(env.app.clock.now().replace_time(at))
+            .execute(&env.app.state.pg)
+            .await
+            .unwrap();
+        let v = seen(&env, &token).await;
+        assert_eq!(split(&v, "project")["step"], step, "kept since {hour}:00");
+    }
+}
+
+#[tokio::test]
+async fn the_list_of_links_works_without_reading_their_numbers() {
+    let env = env().await;
+    two_projects(&env).await;
+    let day = today(&env);
+    let still =
+        json!({ "kind": "analytics", "live": false, "from": day, "to": day, "expires_in_days": 7 });
+    let (id, token) = made(&env, still).await;
+    let org = uuid(&env.owner.org_id);
+    let now = env.app.clock.now();
+    let listed = kaeso_store::pg::shared_links::list(&env.app.state.pg, org, None, now)
+        .await
+        .unwrap();
+    assert!(listed[0].snapshot.is_none() && listed[0].kept.is_none());
+    let hash = kaeso_core::secret::hash(&token);
+    let opened = kaeso_store::pg::shared_links::by_token(&env.app.state.pg, &hash)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(opened.snapshot.is_some() && opened.kept.is_none());
+    // What everyone could see is still there for a change.
+    let r = change(
+        &env,
+        &id,
+        json!({ "hide_projects": true }),
+        &env.owner.cookie,
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert!(!seen(&env, &token).await.to_string().contains("Checkout"));
+}

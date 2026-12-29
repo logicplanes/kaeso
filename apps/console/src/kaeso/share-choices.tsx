@@ -2,9 +2,10 @@ import { useState, type ReactNode } from "react";
 import { Checkbox, CheckboxGroup, Collapsible, Field, Input, Select, Switch } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { SharedLinkView, SharedView } from "~/api/generated/types";
-import { asShown, type Hidden } from "~/features/share/shared-view";
+import { asShown, breakdownTitle, type Hidden } from "~/features/share/shared-view";
 import { t } from "~/i18n";
 import { EXPIRIES, NEVER, type ShareKind } from "./share-button";
+import { partsOf } from "./share-parts";
 
 export type Expiry = number | typeof NEVER | "kept";
 export const HIDEABLE = ["organization", "projects", "members", "keys"] as const;
@@ -16,6 +17,8 @@ export interface Choices {
   live: boolean;
   costs: boolean;
   hidden: readonly Hideable[];
+  /** The parts of the page it leaves out. */
+  left: readonly string[];
   audience: string;
   /** Days from now; `kept` leaves a link that is made as long as it has. */
   expires: Expiry;
@@ -41,10 +44,15 @@ export const flags = (c: Choices) => ({
   hide_keys: c.hidden.includes("keys"),
   hide_projects: c.hidden.includes("projects"),
   hide_organization: c.hidden.includes("organization"),
+  leave_out: [...c.left],
   audience: c.audience,
   // A link that says what something cost leads with it.
   metric: c.costs ? "cost" : "requests",
 });
+
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+// When the link ends by what is chosen: the page says it to whoever opens it, so the small one does too.
+const endOf = (c: Choices, v: SharedView) => (c.expires === "kept" ? (v.expires_at ?? null) : c.expires === NEVER ? null : inDays(c.expires));
 
 export const shownBy = (v: SharedView, c: Choices, title: string, metric = flags(c).metric): SharedView => {
   const hidden: Hidden = {
@@ -53,8 +61,9 @@ export const shownBy = (v: SharedView, c: Choices, title: string, metric = flags
     keys: c.hidden.includes("keys"),
     projects: c.hidden.includes("projects"),
     organization: c.hidden.includes("organization"),
+    parts: c.left,
   };
-  return asShown(v, hidden, { title, live: c.live, metric });
+  return { ...asShown(v, hidden, { title, live: c.live, metric }), expires_at: endOf(c, v) };
 };
 
 export const choicesOf = (l: SharedLinkView): Choices => ({
@@ -62,16 +71,15 @@ export const choicesOf = (l: SharedLinkView): Choices => ({
   live: l.live,
   costs: l.show_costs,
   hidden: HIDEABLE.filter((h) => l[`hide_${h}`]),
+  left: l.leave_out,
   audience: l.audience,
   expires: "kept",
 });
 
-const inDays = (days: number) => formatDate(new Date(Date.now() + days * 86_400_000).toISOString());
-
 export function untilLabel(expiry: Expiry, kept: string | null | undefined): string {
   if (expiry === "kept") return kept ? t("kaeso.share.until", "Until {date}", { date: formatDate(kept) }) : t("kaeso.share.noEnd", "No end date");
   if (expiry === NEVER) return t("kaeso.share.noEnd", "No end date");
-  return t("kaeso.share.untilIn", "{count, plural, one {For a day} other {For # days}}, until {date}", { count: expiry, date: inDays(expiry) });
+  return t("kaeso.share.untilIn", "{count, plural, one {For a day} other {For # days}}, until {date}", { count: expiry, date: formatDate(inDays(expiry)) });
 }
 
 export function ShareChoices({
@@ -118,6 +126,7 @@ export function ShareChoices({
     ...(kind === "project_card" ? [] : [{ value: "members" as const, label: t("kaeso.share.hideMembers", "Member names") }]),
     ...(project && kind !== "project_card" ? [{ value: "keys" as const, label: t("kaeso.share.hideKeys", "Key names") }] : []),
   ];
+  const parts = partsOf(kind, project);
   return (
     <div className="flex min-w-0 flex-col gap-16">
       <Select
@@ -148,6 +157,18 @@ export function ShareChoices({
       {costs && <Switch label={t("kaeso.share.costs", "Show what it cost")} checked={choices.costs} onCheckedChange={(on) => set({ costs: on })} />}
       <Collapsible flush title={t("kaeso.share.more", "Title, names and more")} open={open} onOpenChange={setOpen}>
         <div className="flex flex-col gap-16">
+          {parts.length > 0 && (
+            <Field label={t("kaeso.share.parts", "What it shows")}>
+              <CheckboxGroup
+                value={parts.filter((p) => !choices.left.includes(p))}
+                onValueChange={(shown) => set({ left: parts.filter((p) => !shown.includes(p)) })}
+              >
+                {parts.map((p) => (
+                  <Checkbox key={p} value={p} label={breakdownTitle(p)} />
+                ))}
+              </CheckboxGroup>
+            </Field>
+          )}
           <Field label={t("kaeso.share.names", "Names it shows")}>
             <CheckboxGroup
               value={names.map((n) => n.value).filter((v) => !choices.hidden.includes(v))}

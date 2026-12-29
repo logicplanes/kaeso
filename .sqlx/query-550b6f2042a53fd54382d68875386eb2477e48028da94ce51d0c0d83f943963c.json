@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, kind, member_id, title, created_by, created_at, expires_at, revoked_at, live, period_days, from_day, to_day, snapshot, metric, show_costs, hide_members, hide_keys, hide_projects, hide_organization, audience, views, last_opened_at, kept, token_key_id FROM shared_links WHERE token_hash = $1",
+  "query": "SELECT id, org_id, project_id, kind, member_id, title, created_by, created_at, expires_at, revoked_at, live, period_days, from_day, to_day, snapshot, metric, show_costs, hide_members, hide_keys, hide_projects, hide_organization, audience, views, last_opened_at, kept, token_key_id, leave_out, detailed FROM shared_links WHERE org_id = $1 AND id = $2 AND revoked_at IS NULL FOR UPDATE",
   "describe": {
     "columns": [
       {
@@ -288,11 +288,34 @@
             "name": "token_key_id"
           }
         }
+      },
+      {
+        "ordinal": 26,
+        "name": "leave_out",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "shared_links",
+            "name": "leave_out"
+          }
+        }
+      },
+      {
+        "ordinal": 27,
+        "name": "detailed",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "shared_links",
+            "name": "detailed"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Bytea"
+        "Uuid",
+        "Uuid"
       ]
     },
     "nullable": [
@@ -321,8 +344,10 @@
       false,
       true,
       true,
-      true
+      true,
+      false,
+      false
     ]
   },
-  "hash": "1c361ec6540194020ec8a2190eedef0a2bf4555d47429e02db5d799427ba0e81"
+  "hash": "550b6f2042a53fd54382d68875386eb2477e48028da94ce51d0c0d83f943963c"
 }

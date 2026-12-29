@@ -14,6 +14,7 @@ import { toast } from "~/shell/toast";
 import { usePhone } from "~/shell/use-phone";
 import { NEVER, type ShareKind, type ShareTarget } from "./share-button";
 import { choicesOf, flags, ShareChoices, shownBy, titleOf, untilLabel, type Choices } from "./share-choices";
+import { gains } from "./share-parts";
 import { copyLater, useCopied } from "./share-copy";
 import { audienceLabel, endLabel, openedLabel, useLinkActions } from "./share-links";
 import { ShareMiniature } from "./share-miniature";
@@ -57,6 +58,7 @@ export default function ShareDialog({
     live: true,
     costs: false,
     hidden: [],
+    left: [],
     audience: "members",
     expires: Math.min(30, policy.maxDays ?? 30),
   });
@@ -282,6 +284,11 @@ function useChange(org: string, link: SharedLinkView | null, policy: Policy, pic
       onDone(saved);
     },
   });
+  // A link from before shows more with any change, so whoever makes one reads it first. One that keeps its fixed numbers doesn't:
+  // they never held it, which only its page can tell.
+  const holds = link?.live || choices?.live || !preview.data || preview.data.splits.length > 0;
+  const more = link && choices && holds ? gains(link, choices.left) : undefined;
+  const news = more && t("kaeso.share.changeShows", "Once you save a change, the page also shows {what}.", { what: more });
   const days = link?.days ?? (preview.data ? daysBetween(preview.data.from, preview.data.to).length : 30);
   const submit = () => {
     if (!link || !choices || !changed) return onDone();
@@ -289,7 +296,7 @@ function useChange(org: string, link: SharedLinkView | null, policy: Policy, pic
     const had: Record<string, unknown> = flags(choicesOf(link));
     save.mutate({
       ...(title.trim() === link.title ? {} : { title: title.trim() }),
-      ...Object.fromEntries(Object.entries(flags(choices)).filter(([field, value]) => had[field] !== value)),
+      ...Object.fromEntries(Object.entries(flags(choices)).filter(([field, value]) => JSON.stringify(had[field]) !== JSON.stringify(value))),
       ...(choices.live === link.live
         ? {}
         : choices.live
@@ -312,6 +319,7 @@ function useChange(org: string, link: SharedLinkView | null, policy: Policy, pic
               v={preview.data && shownBy(preview.data, choices, title, choices.costs === link.show_costs ? link.metric : undefined)}
               picture={picture}
               failed={preview.isError}
+              note={news}
             />
           </div>
           <div className="min-w-0 lg:col-span-2">

@@ -821,6 +821,7 @@ const messages = (): Rule[] => [
   rule("errors.share.off", () => t("errors.share.off", "This organization doesn't allow shared links; ask one of its admins.")),
   rule("errors.share.needsProject", () => t("errors.share.needsProject", "This kind of link needs a `project`.")),
   rule("errors.share.needsMember", () => t("errors.share.needsMember", "A member's stats need a `member`.")),
+  rule("errors.share.noParts", () => t("errors.share.noParts", "This kind of link has no parts to leave out.")),
   rule("errors.share.membersOnlyPolicy", () => t("errors.share.membersOnlyPolicy", "This organization allows links only for its members.")),
   rule("errors.share.days", () => t("errors.share.days", "`days` must be 1 to 400.")),
   rule("errors.share.snapshot", () => t("errors.share.snapshot", "A snapshot needs `from` and `to`, at most 400 days apart and not after today.")),

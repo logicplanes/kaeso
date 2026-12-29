@@ -43,10 +43,10 @@ The **Share** button is where each view is shown:
 
 | Shared | Where | What the link shows |
 | --- | --- | --- |
-| Analytics | **Analytics** of the organization or a project | The totals of the period, the chart of the metric you choose against the days before, and the usage by project, model, key, member, provider and client |
-| Member stats | A member's sheet under **Settings** › your organization › **Members** | One member's requests, tokens, cost, cache hits and trend, by model and project |
+| Analytics | **Analytics** of the organization or a project | How much was used in the period and how that changed, day by day, and the usage by project, model, key, member, provider and app; an organization's also which project uses which model |
+| Member stats | A member's sheet under **Settings** › your organization › **Members** | One member's cost, requests, tokens and failed requests, day by day, by project, model and app |
 | Budget status | A project's **Limits** | The project's limits and budgets with what they used and where they are heading |
-| Project summary | A project's **Overview** | The last 30 days: requests, cost, error rate and top models |
+| Project summary | A project's **Overview** | The last 30 days: cost, requests, tokens and failed requests, day by day, by model |
 
 Request logs are never shared: they can hold prompts and replies. Nor are keys, members' addresses or ids.
 
@@ -65,6 +65,7 @@ Three choices are in view:
 The rest is under **Title, names and more**:
 
 - **Title**, which the page shows. It names the project, organization or member unless you hide that name.
+- **What it shows**: the parts of an Analytics or member page, such as **Members** or **Providers**. A part you leave out isn't on the page, on paper or in its CSV. With both **Projects** and **Models** on, the page shows which project uses which model.
 - **Names it shows**: the names of members, keys and projects, and the organization's name with its picture. Members, keys and projects left out show as *Member 1*, *Key 2* and so on, by the number of requests. A member whose name holds an email address always shows as a number.
 - **Numbers**: the last days, up to date whenever the page is opened, or this period as it is now, which no longer changes.
 
@@ -72,13 +73,13 @@ A link never shows more than its maker can see. Each time it is opened, Kaeso ch
 
 ## The shared page
 
-The page opens at `https://kaeso.example.com/share/…` in the viewer's language and light or dark mode, on a phone or a computer. It is written for people who don't know Kaeso: the figures lead, with a sentence on what stands out, one chart with an explanation of what it counts, and what the usage went to. Below its title it says how fresh the numbers are, and at its foot until when it can be viewed.
+The page opens at `https://kaeso.example.com/share/…` in the viewer's language and light or dark mode, on a phone or a computer. It is written for people who don't know Kaeso. The sum leads, with a sentence on how it changed and who made most of the difference, and what the figure counts. Under it a board shows where the usage went: each tile is as large as its share, and a tile in full blue grew the most. Pressing a tile opens it, pointing at a day shows the board on that day, and a list shows the same in rows. It says when the numbers were counted, and at its foot until when it can be viewed.
 
-![A shared page titled Checkout usage with its cost and requests, a chart by day and the providers and models it went to](images/shared-page.webp "A shared page, as somebody without an account sees it.")
+![A shared page titled Northwind Labs usage: its cost, a board of projects cut into their models, and the period's days under it](images/shared-page.webp "A shared page, as somebody without an account sees it.")
 
-**CSV** saves its rows as a file, and **Print** puts the page on paper or in a PDF, always in light. The page has no links into the console, and search engines are asked not to index it. A small **Made with Kaeso** mark sits at its foot, which an instance admin can turn off.
+**CSV** saves its rows as a file, and **Print** puts the page on paper or in a PDF, always in light. The printed page also lists each part in rows, as nothing opens on paper, and gives its time in UTC. The page has no links into the console, and search engines are asked not to index it. A small **Made with Kaeso** mark sits at its foot, which an instance admin can turn off.
 
-Chats and posts show a picture of the page: its title, its main figure and the chart. The picture of a link for members says only that, without a title or a number. Its words are English, or German when the link's maker uses Kaeso in German.
+Chats and posts show a picture of the page: its title, its main figure, how that changed, and the two largest projects, or else models, beside all others. It never says which project uses which model. The picture of a link for members says only that, without a title or a number. Its words are English, or German when the link's maker uses Kaeso in German.
 
 A link that expired or was revoked says so to whoever has its address.
 
@@ -87,7 +88,7 @@ A link that expired or was revoked says so to whoever has its address.
 The window of **Share** lists the links to the same page, and **Settings** › your organization › **Shared links** all that still work, by who can open them, with their maker, how often they were opened, when last and until when they work. On both you can:
 
 - **Copy** the address again. Kaeso keeps it encrypted with the [master key](../self-hosting/backups.md); a link made before Kaeso kept addresses, or whose master key is gone, can't be copied and takes a new address instead.
-- **Change** a link: its title, names, costs, days, audience and expiry. The address stays, so whoever has it sees the change the next time they open it. A link can only be widened, or made to work longer, within what both its maker and you see.
+- **Change** a link: its title, names, costs, days, audience and expiry. The address stays, so whoever has it sees the change the next time they open it. A link can only be widened, or made to work longer, within what both its maker and you see. A link from before Kaeso showed which project uses which model, and each member's and key's usage day by day, shows only their sums until it is changed or gets a new address, and the window says so first. One from then with fixed numbers keeps to sums until it takes new ones.
 - Give it a **New address**, when the old one reached the wrong person. The old one stops working at once.
 - **Revoke** it. It stops working at once, and Kaeso deletes its address.
 

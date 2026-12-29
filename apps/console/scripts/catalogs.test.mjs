@@ -16,6 +16,10 @@ describe("the catalogs a translated language loads", () => {
     // What people also call each page is only for a search, and nobody searches before the page is there.
     expect(plan.late).toEqual(expect.arrayContaining(["shell.pageWords.limits", "shell.palette.searchDocs"]));
     expect(plan.shell.filter((k) => k.startsWith("shell.pageWords."))).toEqual([]);
+    // The window that shares a page brings its texts and those of the page it draws small; a shared page has its own.
+    expect(plan.late).toEqual(expect.arrayContaining(["kaeso.share.moreParts", "kaeso.share.whatCost"]));
+    expect(plan.routes.get("/_app/orgs/$org/projects/$project/")?.texts).not.toContain("kaeso.share.whatCost");
+    expect(plan.routes.get("/share/$token")?.texts).toContain("kaeso.share.whatCost");
     const logs = plan.routes.get("/_app/orgs/$org/projects/$project/logs");
     expect(logs?.file).toBe("src/routes/_app/orgs/$org/projects/$project/logs.tsx");
     expect(logs?.texts).toEqual(expect.arrayContaining(["logs.inspector.overview"]));

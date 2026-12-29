@@ -9,7 +9,7 @@ import { ShareTrigger } from "./share";
 import { Late } from "~/shell/late";
 import { lazyReady } from "~/shell/lazy-ready";
 
-const ShareDialog = lazyReady(() => import("./share-dialog").then((m) => m.default));
+const ShareDialog = lazyReady(() => import("~/shell/late-windows").then(async (late) => (await late.shareDialog()).default));
 
 export type ShareKind = "analytics" | "member" | "budget" | "project_card";
 

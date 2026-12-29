@@ -42,7 +42,6 @@ import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { dayLabel } from "~/format/period";
-import { METRICS } from "~/kaeso/overview/metrics";
 import { toast } from "~/shell/toast";
 import { usePartyName } from "../keys/party";
 import { eventsByDay, kindName, refusalText, statusLabel, statusTone, totals } from "./labels";
@@ -236,13 +235,13 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
               {
                 id: "requests",
                 label: t("project.sources.requests", "Requests"),
-                color: METRICS.requests.color,
+                color: "var(--k-viz-1)",
                 values: days.map((d) => s.activity.find((a) => a.day === d.day)?.requests ?? 0),
               },
               {
                 id: "tool_calls",
                 label: t("project.sources.toolCalls", "Tool calls"),
-                color: METRICS.tools.color,
+                color: "var(--k-viz-5)",
                 values: days.map((d) => s.activity.find((a) => a.day === d.day)?.tool_calls ?? 0),
               },
             ]}

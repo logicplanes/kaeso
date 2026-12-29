@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { applyLanguage } from "~/test/language";
 import { TILES_REST, Tiles, type TileGroup } from "./tiles";
@@ -21,7 +21,10 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => size.width);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => size.height);
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const tile = (name: string) => screen.getByRole("region", { name });
 const areaOf = (el: HTMLElement) => parseFloat(el.style.width) * parseFloat(el.style.height);
@@ -43,6 +46,42 @@ describe("Tiles", () => {
     render(<Board />);
     const area = (name: string) => areaOf(screen.getByText(name).closest<HTMLElement>("[style*='left']")!);
     expect(area("Claude Opus 5.6") / area("Claude Sonnet 5.6")).toBeCloseTo(70 / 38, 0);
+  });
+
+  it("glides after what a person does, and stands at once in a new room", async () => {
+    const watching = new Set<() => void>();
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(private readonly read: () => void) {}
+        observe = () => void watching.add(this.read);
+        unobserve = () => void watching.delete(this.read);
+        disconnect = () => void watching.delete(this.read);
+      },
+    );
+    const frames: (() => void)[] = [];
+    vi.stubGlobal("requestAnimationFrame", (f: () => void) => frames.push(f));
+    vi.stubGlobal("cancelAnimationFrame", () => void frames.splice(0));
+    const pass = () => frames.splice(0).forEach((f) => f());
+    const user = userEvent.setup();
+    render(<Board />);
+    const still = () => "still" in screen.getByRole("group", { name: "Cost by project" }).dataset;
+    const room = (width: number, height: number) => {
+      size = { width, height };
+      act(() => watching.forEach((read) => read()));
+    };
+    [pass, pass].forEach((f) => f());
+    expect(still()).toBe(false);
+    room(900, 520);
+    expect(still(), "a narrower window").toBe(true);
+    [pass, pass].forEach((f) => f());
+    expect(still()).toBe(false);
+    room(900, 540);
+    expect(still(), "a line more above it, that nobody asked for").toBe(true);
+    [pass, pass].forEach((f) => f());
+    await user.click(within(tile("Research agent")).getByRole("button", { name: /^Research agent/ }));
+    room(900, 500);
+    expect(still(), "the head of an open tile is another").toBe(false);
   });
 
   it("gathers what is too small in one line, which opens", async () => {

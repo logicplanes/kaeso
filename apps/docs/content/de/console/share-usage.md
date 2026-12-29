@@ -43,10 +43,10 @@ Die Schaltfläche **Teilen** steht dort, wo die jeweilige Ansicht steht:
 
 | Geteilt | Wo | Was der Link zeigt |
 | --- | --- | --- |
-| Analysen | **Analysen** der Organisation oder eines Projekts | Die Summen des Zeitraums, das Diagramm der gewählten Kennzahl gegenüber den Tagen davor und die Nutzung nach Projekt, Modell, Schlüssel, Mitglied, Anbieter und Client |
-| Mitgliedsstatistik | Das Blatt eines Mitglieds unter **Einstellungen** › Ihre Organisation › **Mitglieder** | Anfragen, Token, Kosten, Cache-Treffer und Verlauf eines Mitglieds, nach Modell und Projekt |
+| Analysen | **Analysen** der Organisation oder eines Projekts | Wie viel im Zeitraum genutzt wurde und wie sich das geändert hat, Tag für Tag, und die Nutzung nach Projekt, Modell, Schlüssel, Mitglied, Anbieter und App; bei einer Organisation auch, welches Projekt welches Modell nutzt |
+| Mitgliedsstatistik | Das Blatt eines Mitglieds unter **Einstellungen** › Ihre Organisation › **Mitglieder** | Kosten, Anfragen, Token und fehlgeschlagene Anfragen eines Mitglieds, Tag für Tag, nach Projekt, Modell und App |
 | Budgetstand | **Limits** eines Projekts | Die Limits und Budgets des Projekts mit Verbrauch und Prognose |
-| Projektübersicht | **Übersicht** eines Projekts | Die letzten 30 Tage: Anfragen, Kosten, Fehlerquote und Top-Modelle |
+| Projektübersicht | **Übersicht** eines Projekts | Die letzten 30 Tage: Kosten, Anfragen, Token und fehlgeschlagene Anfragen, Tag für Tag, nach Modell |
 
 Anfrageprotokolle werden nie geteilt: Sie können Prompts und Antworten enthalten. Auch Schlüssel, Adressen und IDs von Mitgliedern nicht.
 
@@ -65,6 +65,7 @@ Drei Angaben sind immer zu sehen:
 Alles Weitere steht unter **Titel, Namen und mehr**:
 
 - **Titel**, den die Seite zeigt. Er nennt Projekt, Organisation oder Mitglied, außer Sie verbergen diesen Namen.
+- **Was sie zeigt**: die Teile einer Analyse- oder Mitgliedsseite, zum Beispiel **Mitglieder** oder **Anbieter**. Ein weggelassener Teil fehlt auf der Seite, auf Papier und in ihrer CSV. Sind **Projekte** und **Modelle** beide an, zeigt die Seite, welches Projekt welches Modell nutzt.
 - **Namen, die sie zeigt**: die Namen von Mitgliedern, Schlüsseln und Projekten sowie den Namen der Organisation mit ihrem Bild. Weggelassene Mitglieder, Schlüssel und Projekte erscheinen als *Mitglied 1*, *Schlüssel 2* und so weiter, nach der Zahl der Anfragen. Ein Mitglied, dessen Name eine E-Mail-Adresse enthält, erscheint immer als Nummer.
 - **Zahlen**: die letzten Tage, bei jedem Öffnen aktuell, oder dieser Zeitraum, wie er jetzt ist; er ändert sich dann nicht mehr.
 
@@ -72,13 +73,13 @@ Ein Link zeigt nie mehr, als die Person sieht, die ihn erstellt hat. Bei jedem �
 
 ## Die geteilte Seite
 
-Die Seite öffnet sich unter `https://kaeso.example.com/share/…` in der Sprache und im hellen oder dunklen Modus des Betrachters, auf dem Telefon oder dem Computer. Sie ist für Menschen geschrieben, die Kaeso nicht kennen: Zuerst kommen die Zahlen mit einem Satz dazu, was auffällt, dann ein Diagramm mit einer Erklärung, was es zählt, und wohin die Nutzung ging. Unter dem Titel steht, wie aktuell die Zahlen sind, und am Fuß, bis wann die Seite angesehen werden kann.
+Die Seite öffnet sich unter `https://kaeso.example.com/share/…` in der Sprache und im hellen oder dunklen Modus des Betrachters, auf dem Telefon oder dem Computer. Sie ist für Menschen geschrieben, die Kaeso nicht kennen: Zuerst kommt die Summe mit einem Satz dazu, wie sie sich geändert hat und wer den größten Teil davon ausmacht, und was die Zahl zählt. Darunter zeigt eine Fläche aus Kacheln, wohin die Nutzung ging: Jede Kachel ist so groß wie ihr Anteil, und eine Kachel in vollem Blau ist am stärksten gewachsen. Drücken Sie auf eine Kachel, öffnet sie sich; zeigen Sie auf einen Tag, sehen Sie die Fläche an diesem Tag. Eine Liste zeigt dasselbe in Zeilen. Die Seite sagt, wann die Zahlen gezählt wurden, und am Fuß, bis wann sie angesehen werden kann.
 
-![Eine geteilte Seite mit dem Titel Checkout usage, ihren Kosten und Anfragen, einem Diagramm nach Tagen und den Anbietern und Modellen](images/shared-page.webp "Eine geteilte Seite, wie jemand ohne Konto sie sieht.")
+![Eine geteilte Seite mit dem Titel Northwind Labs usage: ihre Kosten, eine Fläche aus Projekten mit ihren Modellen und darunter die Tage des Zeitraums](images/shared-page.webp "Eine geteilte Seite, wie jemand ohne Konto sie sieht.")
 
-**CSV** speichert ihre Zeilen als Datei, und **Drucken** bringt die Seite aufs Papier oder in ein PDF, immer im hellen Modus. Sie führt nicht in die Konsole, und Suchmaschinen werden gebeten, sie nicht zu indexieren. Am Fuß steht ein kleines Zeichen **Erstellt mit Kaeso**, das Instanz-Admins ausschalten können.
+**CSV** speichert ihre Zeilen als Datei, und **Drucken** bringt die Seite aufs Papier oder in ein PDF, immer im hellen Modus. Auf Papier steht jeder Teil zusätzlich in Zeilen, weil sich dort nichts öffnen lässt, und die Zeit in UTC. Sie führt nicht in die Konsole, und Suchmaschinen werden gebeten, sie nicht zu indexieren. Am Fuß steht ein kleines Zeichen **Erstellt mit Kaeso**, das Instanz-Admins ausschalten können.
 
-Chats und Beiträge zeigen ein Bild der Seite: ihren Titel, ihre wichtigste Zahl und das Diagramm. Das Bild eines Links für Mitglieder sagt nur, dass er für Mitglieder ist, ohne Titel und Zahlen. Seine Wörter sind englisch, oder deutsch, wenn die Person, die den Link erstellt hat, Kaeso auf Deutsch benutzt.
+Chats und Beiträge zeigen ein Bild der Seite: ihren Titel, ihre wichtigste Zahl, wie sie sich geändert hat, und die beiden größten Projekte, sonst Modelle, neben allen anderen. Es sagt nie, welches Projekt welches Modell nutzt. Das Bild eines Links für Mitglieder sagt nur, dass er für Mitglieder ist, ohne Titel und Zahlen. Seine Wörter sind englisch, oder deutsch, wenn die Person, die den Link erstellt hat, Kaeso auf Deutsch benutzt.
 
 Ein abgelaufener oder widerrufener Link sagt das allen, die seine Adresse haben.
 
@@ -87,7 +88,7 @@ Ein abgelaufener oder widerrufener Link sagt das allen, die seine Adresse haben.
 Das Fenster von **Teilen** listet die Links zu derselben Seite, **Einstellungen** › Ihre Organisation › **Geteilte Links** alle, die noch funktionieren, danach geordnet, wer sie öffnen kann, mit Ersteller, Zahl der Aufrufe, letztem Öffnen und Ablauf. An beiden Stellen können Sie:
 
 - die Adresse erneut **kopieren**. Kaeso behält sie, verschlüsselt mit dem [Hauptschlüssel](../self-hosting/backups.md); ein Link von bevor Kaeso Adressen behielt oder einer, dessen Hauptschlüssel es nicht mehr gibt, lässt sich nicht kopieren und bekommt stattdessen eine neue Adresse.
-- einen Link **ändern**: Titel, Namen, Kosten, Tage, Zielgruppe und Ablauf. Die Adresse bleibt; wer sie hat, sieht die Änderung beim nächsten Öffnen. Erweitern oder verlängern lässt sich ein Link nur innerhalb dessen, was sein Ersteller und Sie beide sehen.
+- einen Link **ändern**: Titel, Namen, Kosten, Tage, Zielgruppe und Ablauf. Die Adresse bleibt; wer sie hat, sieht die Änderung beim nächsten Öffnen. Erweitern oder verlängern lässt sich ein Link nur innerhalb dessen, was sein Ersteller und Sie beide sehen. Ein Link aus der Zeit, bevor Kaeso zeigte, welches Projekt welches Modell nutzt und wie viel jedes Mitglied und jeder Schlüssel Tag für Tag nutzt, zeigt nur die Summen, bis er geändert wird oder eine neue Adresse bekommt; das Fenster sagt es vorher. Einer mit festen Zahlen aus dieser Zeit bleibt bei den Summen, bis er neue Zahlen bekommt.
 - ihm eine **neue Adresse** geben, wenn die alte an die falsche Person geraten ist. Die alte funktioniert sofort nicht mehr.
 - ihn **widerrufen**. Er funktioniert sofort nicht mehr, und Kaeso löscht seine Adresse.
 

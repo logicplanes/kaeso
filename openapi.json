@@ -37740,7 +37740,7 @@
           "orgs"
         ],
         "summary": "Gives a shared link a new address; the old one stops working at once.",
-        "description": "For a link that reached the wrong person, or one made before Kaeso kept\naddresses. One's own link, or with a recent sign-in any with `usage.share.manage` whose\nnumbers one sees. Everything else about the link stays.\n\n**Right:** `usage.share` on the organization in the path; a console session only.",
+        "description": "For a link that reached the wrong person, or one made before Kaeso kept\naddresses. One's own link, or with a recent sign-in any with `usage.share.manage` whose\nnumbers one sees. Everything else about the link stays, but one from before Kaeso showed more\nthan sums does so from then on (`detailed`).\n\n**Right:** `usage.share` on the organization in the path; a console session only.",
         "operationId": "postOrgsOrgSharedLinksLinkRenew",
         "parameters": [
           {
@@ -39250,7 +39250,7 @@
           "share"
         ],
         "summary": "The preview image of a shared link, for chats and social posts.",
-        "description": "A 1200×630 PNG with the link's title, its period, its main figure and the\nchart of its metric; one for members only says just that. Not counted as an open.\n\n**Access:** public; no authentication.",
+        "description": "A 1200×630 PNG with the link's title, its period, its main figure and\nwhere most of it went, or its course by day; one for members only says just that. Not counted as an open.\n\n**Access:** public; no authentication.",
         "operationId": "getShareTokenImagePng",
         "parameters": [
           {
@@ -55209,6 +55209,8 @@
                 "hide_keys",
                 "hide_projects",
                 "hide_organization",
+                "leave_out",
+                "detailed",
                 "audience",
                 "can_copy",
                 "created_by",
@@ -55240,6 +55242,10 @@
                   ],
                   "format": "int32",
                   "description": "The days a live link shows, today included."
+                },
+                "detailed": {
+                  "type": "boolean",
+                  "description": "Whether it shows more than sums where its parts allow: which project uses which model,\nand the days of each member and key. `false` for a link from before Kaeso showed that,\nuntil somebody who sees as much changes it or gives it a new address; one with fixed\nnumbers from then stays without until it takes new ones."
                 },
                 "expires_at": {
                   "type": [
@@ -55288,6 +55294,13 @@
                   ],
                   "format": "date-time",
                   "description": "When it was last opened."
+                },
+                "leave_out": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The parts of its page it leaves out: `project`, `model`, `key`, `member`, `provider`\nor `client`."
                 },
                 "live": {
                   "type": "boolean",
@@ -67906,6 +67919,49 @@
           }
         }
       },
+      "SharedGroup": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SharedPart"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "groups": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "$ref": "#/components/schemas/SharedPart"
+                },
+                "description": "Its largest parts, a project's models or a model's projects; `null` for other groups\nand in a link that doesn't show which project uses which model."
+              },
+              "groups_total": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int64",
+                "description": "How many parts it has; `null` with `groups`.",
+                "minimum": 0
+              },
+              "other": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/UsageSplitPart",
+                    "description": "All its parts that aren't listed, together; `null` when every part is."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "description": "One of the largest groups of a shared view, and what it is made of."
+      },
       "SharedLimit": {
         "type": "object",
         "description": "A limit or budget of a shared project, with what it used.",
@@ -68106,6 +68162,19 @@
             "description": "`analytics` (the org's usage, or a project's with `project`), `member` (one\nmember's usage across the org), `budget` (a project's limits and budgets) or\n`project_card` (a project's summary).",
             "example": "analytics"
           },
+          "leave_out": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Parts of its page it leaves out, none by default: `project`, `model`, `member`,\n`provider` and `client` for `analytics`, with `key` instead of `project` for one of a\nproject; `project`, `model` and `client` for `member`. What is left out isn't in the\nanswer, though a model's id still begins with its provider's. A link that shows both projects and models shows which project uses\nwhich model.",
+            "example": [
+              "member"
+            ]
+          },
           "live": {
             "type": [
               "boolean",
@@ -68257,6 +68326,16 @@
             ],
             "description": "Show projects as *Project 1*, *Project 2* and so on."
           },
+          "leave_out": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The parts of its page it leaves out, in place of those before; an empty list leaves\nnone out."
+          },
           "live": {
             "type": [
               "boolean",
@@ -68310,6 +68389,8 @@
           "hide_keys",
           "hide_projects",
           "hide_organization",
+          "leave_out",
+          "detailed",
           "audience",
           "can_copy",
           "created_by",
@@ -68341,6 +68422,10 @@
             ],
             "format": "int32",
             "description": "The days a live link shows, today included."
+          },
+          "detailed": {
+            "type": "boolean",
+            "description": "Whether it shows more than sums where its parts allow: which project uses which model,\nand the days of each member and key. `false` for a link from before Kaeso showed that,\nuntil somebody who sees as much changes it or gives it a new address; one with fixed\nnumbers from then stays without until it takes new ones."
           },
           "expires_at": {
             "type": [
@@ -68389,6 +68474,13 @@
             ],
             "format": "date-time",
             "description": "When it was last opened."
+          },
+          "leave_out": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The parts of its page it leaves out: `project`, `model`, `key`, `member`, `provider`\nor `client`."
           },
           "live": {
             "type": "boolean",
@@ -68465,6 +68557,37 @@
             "example": 90
           }
         }
+      },
+      "SharedPart": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/UsageSplitPart"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "number": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32",
+                "description": "The place of a hidden project, key or member, the same as in the breakdown; `null`\nwhen its name shows. A preview has both, so it can show either.",
+                "minimum": 0
+              },
+              "swatch": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32",
+                "description": "Which of the console's colours a project's letter has by its age, counted from 0. In\nan organization with project pictures the console may give it another. `null` for other\ngroups and where the link hides the project's name, which its colour would tell.",
+                "minimum": 0
+              }
+            }
+          }
+        ],
+        "description": "A project, model, key, member or provider in a shared view, step by step."
       },
       "SharedRow": {
         "type": "object",
@@ -68567,6 +68690,127 @@
           }
         }
       },
+      "SharedSplit": {
+        "type": "object",
+        "description": "The period's usage split one way, step by step and beside the period before. A\nproject, key, member or provider goes by `name`, or by `number` where the link hides it; an\norganization's own provider by `key`.",
+        "required": [
+          "by",
+          "step",
+          "from",
+          "to",
+          "before_from",
+          "before_to",
+          "before_counted",
+          "currency",
+          "steps",
+          "steps_before",
+          "first_partial",
+          "last_partial",
+          "total",
+          "groups",
+          "groups_total"
+        ],
+        "properties": {
+          "before_counted": {
+            "$ref": "#/components/schemas/UsageBeforeCounted",
+            "description": "How much of the period before was counted."
+          },
+          "before_from": {
+            "type": "string",
+            "description": "The first day of the period before: the period moved back by whole weeks, so a Monday\nstands beside a Monday."
+          },
+          "before_to": {
+            "type": "string",
+            "description": "The last day of the period before."
+          },
+          "by": {
+            "type": "string",
+            "description": "`project`, `model`, `key`, `member` or `provider`."
+          },
+          "compared_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Where the stretch ends that `change` compares; `null` when nothing of the period is\nover."
+          },
+          "counted_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Since when usage was counted, no earlier than `before_from`; `null` without any usage."
+          },
+          "currency": {
+            "type": "string",
+            "description": "The currency every cost is in."
+          },
+          "first_partial": {
+            "type": "boolean",
+            "description": "Whether the first step began before `from`."
+          },
+          "from": {
+            "type": "string",
+            "description": "The period's first day (UTC)."
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedGroup"
+            },
+            "description": "The groups with the most requests, the most first; whatever a link shows, their order\nsays nothing about costs."
+          },
+          "groups_total": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many groups there are, the ones in `other` included.",
+            "minimum": 0
+          },
+          "last_partial": {
+            "type": "boolean",
+            "description": "Whether the last step ends after `to`."
+          },
+          "other": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UsageSplitPart",
+                "description": "All groups that aren't listed, together; `null` when every group is."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "step": {
+            "$ref": "#/components/schemas/UsageStep",
+            "description": "What a step covers: a day, a week for more than 92 days, and for a single day an hour\nwhile Kaeso still has its hours."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "When each step of the period begins."
+          },
+          "steps_before": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "When each step of the period before begins."
+          },
+          "to": {
+            "type": "string",
+            "description": "The period's last day."
+          },
+          "total": {
+            "$ref": "#/components/schemas/UsageSplitPart",
+            "description": "All groups together."
+          }
+        }
+      },
       "SharedView": {
         "type": "object",
         "description": "What a shared link shows.",
@@ -68587,6 +68831,7 @@
           "days",
           "previous_days",
           "breakdowns",
+          "splits",
           "limits"
         ],
         "properties": {
@@ -68688,6 +68933,13 @@
             ],
             "description": "The project's name; `null` for the whole organization or when the link\nhides project names."
           },
+          "splits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedSplit"
+            },
+            "description": "The same splits step by step, each beside the period before; empty for a snapshot\nfrom before Kaeso kept them. A link that shows both projects and models has in each\nproject its models, and in each model its projects."
+          },
           "title": {
             "type": "string",
             "description": "The title its maker gave it."
@@ -68696,6 +68948,15 @@
             "type": "string",
             "format": "date",
             "description": "The last day shown (UTC)."
+          },
+          "unpriced": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Requests of the period whose cost is unknown, as their model has no price: every\n`cost` leaves them out. `null` without costs and in a snapshot from before it was kept.",
+            "minimum": 0
           }
         }
       },
