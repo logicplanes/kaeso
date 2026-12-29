@@ -28,7 +28,7 @@
 # and the only ones robots.txt allows. A query's `next` names another page; the sign-up page isn't one,
 # since only the Platform API, which crawlers may not fetch, says whether it is open.
 (search-engines-true) {
-	@noindex not expression `(path('/sign-in') && {query} == '') || (path('/assets/*', '/theme-init.js', '/favicon*', '/apple-touch-icon.png') && file())`
+	@noindex not expression `(path('/sign-in') && {query} == '') || (path('/assets/*', '/favicon*', '/apple-touch-icon.png') && file())`
 	header @noindex X-Robots-Tag "noindex, nofollow"
 	handle /robots.txt {
 		header Content-Type "text/plain; charset=utf-8"
@@ -37,7 +37,6 @@
 			User-agent: *
 			Allow: /sign-in$
 			Allow: /assets/
-			Allow: /theme-init.js
 			Allow: /favicon
 			Allow: /apple-touch-icon.png
 			Disallow: /
@@ -76,7 +75,11 @@
 		# While the console is being updated, a file that is missing now may be there a moment later.
 		@missing not file
 		header @missing Cache-Control "no-store"
-		file_server
+		# The build packs each file once, tighter than there is time for here (deploy/console/pack.mjs). A file without a packed
+		# twin is packed as it is sent.
+		file_server {
+			precompressed br gzip
+		}
 	}
 
 	# A shared link's page, with the link's preview image in its Open Graph tags. Never indexed,

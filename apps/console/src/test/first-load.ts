@@ -4,7 +4,7 @@ import { fetchStub, on, page, resetNetwork } from "./network";
 import { agents } from "./fixtures/agents";
 import { instanceSettings, key as ownKey, updates } from "./fixtures/instance-account";
 import { probeView, SERVERS } from "./fixtures/mcp";
-import { errorGroup, logRow, logsData } from "./fixtures/project-logs";
+import { errorGroup, logRow, logsData, playgroundModel } from "./fixtures/project-logs";
 import { apiKey, catalogueModel, limit, modelsApi, projectData, usageRow } from "./fixtures/project";
 import { methods } from "./fixtures/public";
 import { createdKey } from "./fixtures/shell";
@@ -33,6 +33,8 @@ export function serve(origin: string, signed: boolean): void {
   on("GET", "me/keys", page([ownKey({ project_id: PROJECT, expires_at: new Date(Date.now() + 86_400_000).toISOString() })]));
   on("GET", "orgs/:org/audit-log", page([]));
   on("GET", "orgs/:org/credentials", page([]));
+  on("GET", "orgs/:org/custom-providers", { data: [] });
+  on("GET", "orgs/:org/platform-keys", page([]));
   on("GET", "orgs/:org/groups", page([]));
   on("GET", "orgs/:org/invites", page([]));
   on("GET", "orgs/:org/limits", page([]));
@@ -50,6 +52,7 @@ export function serve(origin: string, signed: boolean): void {
     keys: [apiKey(), ...Array.from({ length: 60 }, (_, i) => apiKey({ id: `key_${i}`, name: `nightly-batch-${i}` }))],
     models: [catalogueModel()],
   });
+  on("GET", "orgs/:org/projects/:project/playground/models", page([playgroundModel()]));
   on("POST", "orgs/:org/projects/:project/keys", createdKey());
   logsData({ rows: [logRow()], errors: [errorGroup()] });
 }

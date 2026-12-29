@@ -1,3 +1,4 @@
+import { dropEarly } from "~/api/early";
 import { forget } from "~/shell/session-memory";
 import { readStored, writeStored } from "~/storage";
 import { setViewAs } from "./view-as";
@@ -23,6 +24,7 @@ function clear(area: "localStorage" | "sessionStorage"): void {
 }
 
 function forgetInMemory(): void {
+  dropEarly();
   forget(PLAYGROUND_CONVERSATION);
   setViewAs(null);
 }

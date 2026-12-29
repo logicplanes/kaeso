@@ -36,4 +36,24 @@
     link.href = href;
     document.head.append(link);
   }
+  // What the page itself asks for as soon as it knows who is signed in, one after the other, though its address names it. A
+  // browser would keep these answers for whoever signs in next, so they stay in this page's memory: see src/api/early.ts.
+  const [, org, project] = /^\/orgs\/([\w-]+)(?:\/projects\/([\w-]+))?/.exec(path) ?? [];
+  if (!org) return;
+  const at = `/platform/v1/orgs/${org}`;
+  const inProject = `${at}/projects/${project}`;
+  const page = path.split("/")[project ? 5 : 3];
+  const early = new Map();
+  for (const href of [
+    `${at}/providers`,
+    ...(project ? [`${at}/projects?include_archived=true&limit=1000`, inProject, `${inProject}/my-rights`] : []),
+    ...(project && page === "models" ? [`${inProject}/models`, `${inProject}/aliases`] : []),
+    ...(project && page === "playground" ? [`${inProject}/playground/models`] : []),
+    ...(!project && page === "providers" ? [`${at}/credentials`, `${at}/custom-providers`] : []),
+  ]) {
+    const answer = fetch(href, { credentials: "include" });
+    answer.catch(() => {});
+    early.set(href, { since: Date.now(), answer });
+  }
+  globalThis.kaesoEarly = early;
 })();

@@ -1,6 +1,7 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import { locale, t } from "~/i18n";
 import type { paths } from "./generated/schema";
+import { askOrTakeEarly } from "./early";
 import { ApiError, errorFromResponse, networkError } from "./errors";
 import { rememberInstanceZone } from "./instance-zone";
 import { viewingAs } from "~/auth/view-as";
@@ -49,7 +50,7 @@ const translateGatewayWords: Middleware = {
   },
 };
 
-export const api = createClient<paths>({ baseUrl: "", credentials: "include" });
+export const api = createClient<paths>({ baseUrl: "", credentials: "include", fetch: askOrTakeEarly });
 api.use(previewChangesNothing, throwOnError, translateGatewayWords, rememberInstanceZone);
 
 export function data<T>(result: { data?: T }): T {

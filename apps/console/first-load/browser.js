@@ -66,3 +66,21 @@ export function inPage({ frame, step }) {
   };
   if (frame) later(late, 1500);
 }
+
+/** What src/boot.js asked for early and nobody has taken, by address; undefined once it was thrown away. */
+export const earlyLeft = () => (window.kaesoEarly ? [...window.kaesoEarly.keys()] : undefined);
+
+/** Notes the theme the page has at the first moment it can be drawn. */
+export function noteFirstTheme() {
+  new MutationObserver((_, watch) => {
+    if (!document.body) return;
+    watch.disconnect();
+    window.firstTheme = document.documentElement.dataset.theme;
+  }).observe(document, { childList: true, subtree: true });
+}
+
+/** That theme, and the red, green and blue the page stands on. */
+export const firstTheme = () => ({
+  theme: window.firstTheme,
+  ground: (getComputedStyle(document.documentElement).backgroundColor.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number),
+});
