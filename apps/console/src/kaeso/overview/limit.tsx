@@ -8,8 +8,11 @@ import { t } from "~/i18n";
 import { usePhone } from "~/shell/use-phone";
 import { LimitFigure } from "../limit-figure";
 
-/** `href` leads a phone from a budget that runs out to where it is raised, without the way through the menu. */
-export function Limit({ limit, href }: { limit: LimitView; href?: string | undefined }) {
+/**
+ * `href` leads a phone from a budget that runs out to where it is raised, without the way through the menu. `inMonth` is for one
+ * under the month's name, which says already what it is counted over; without those words the line has room in every font.
+ */
+export function Limit({ limit, href, inMonth = false }: { limit: LimitView; href?: string | undefined; inMonth?: boolean }) {
   const phone = usePhone();
   const label = limitKindLabel(limit.kind, limit.measure);
   const money = limit.kind === "spend_budget";
@@ -26,7 +29,7 @@ export function Limit({ limit, href }: { limit: LimitView; href?: string | undef
           label
         )
       }
-      window={windowLabel(limit)}
+      window={inMonth ? "" : windowLabel(limit)}
       used={Number(limit.used ?? 0)}
       limit={Number(limit.amount)}
       valueLabel={<LimitFigure figure={limitUse(limit, ({ used, amount }) => t("project.overview.limitUse", "{used} of {limit}", { used, limit: amount }))} />}

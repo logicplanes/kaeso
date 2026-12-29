@@ -63,7 +63,7 @@ export function OverviewPage({ org, project, search }: { org: string; project: s
               monthExtra={
                 spend && (
                   <Late>
-                    <Limit limit={spend} href={`${projectPath(org, project)}/limits`} />
+                    <Limit limit={spend} inMonth href={`${projectPath(org, project)}/limits`} />
                   </Late>
                 )
               }
