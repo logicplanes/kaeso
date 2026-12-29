@@ -43,6 +43,8 @@ Schlagen Sie nach, wie die Endpunkte von ElevenLabs zum Erzeugen, Transkribieren
 | `timestamps_granularity` `word` (der Standard) oder `none` | `format` `verbose_json` oder `json`; `word` auch `timestamps`; `character` die Markierung `timestamps_granularity` | typisiert, Form |
 | `tag_audio_events`, `additional_formats`, `keyterms`, `entity_detection`, `webhook`, … | das Feld | Extras |
 
+Ein Feld eines Uploads, das ElevenLabs mehrfach nimmt, etwa `keyterms` oder `entity_detection`, wird in den Extras zur Liste und geht wieder als ein Feld je Eintrag hinaus; `keyterms` und `secondary_language_codes` sind auch bei einem Eintrag Listen. Ein Feld mit einem Wert, etwa `model_id` oder `additional_formats`, ist `InvalidRequest` mit dem Feld in `param`, wenn es zweimal kommt. Ein `seed` in JSON ist eine ganze Zahl in jeder Schreibweise (`7`, `7.0`, `1e3`); jeder andere Wert ist `InvalidRequest` mit `param: seed`.
+
 Aus einem anderen Format werden `mp3`, `opus`, `wav`, `pcm16`, μ-law und A-law ein `output_format`, das ElevenLabs listet, mit Raten, die jeder Tarif bietet, wenn die Anfrage keine nennt: 44,1 kHz bei 128 kbit/s für MP3, 48 kHz bei 64 kbit/s für Opus, 24 kHz für WAV und PCM. `aac`, `flac` und Raten, die ElevenLabs nicht listet, sind `Unsupported`. `speed` geht an `voice_settings.speed`; `instructions` ist `Unsupported`.
 
 ## Antworten

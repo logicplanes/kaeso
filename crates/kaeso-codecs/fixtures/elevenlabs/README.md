@@ -17,6 +17,7 @@ ElevenLabs' API, as ElevenLabs-format apps send it and as ElevenLabs answers. Ea
 | `requests/music.json` | music with `music_length_ms` | recorded; ElevenLabs refused it for a plan without music |
 | `requests/transcribe.multipart` | speech to text with `scribe_v2` | recorded (the fields sent; the form is rebuilt with a fixed boundary) |
 | `requests/transcribe-every-field.multipart` | language, diarization, speakers, character timestamps, `tag_audio_events`, `temperature` | schema: `Body_speech_to_text_v1_speech_to_text_post` |
+| `requests/transcribe-lists.multipart` | the list fields `keyterms`, `entity_detection`, `entity_redaction` and `secondary_language_codes`, one form field per item, beside `additional_formats` as JSON | schema: `Body_speech_to_text_v1_speech_to_text_post`; the form as the official JavaScript SDK writes it (`speechToText/client/Client.ts`, read 2026-12-29) |
 | `requests/voice-change.multipart` | the voice changer's upload | recorded (rebuilt with a fixed boundary) |
 | `responses/recorded-speech.mp3`, `recorded-speech-stream.pcm` | the audio of the plain and streamed calls | recorded |
 | `responses/recorded-speech-with-timestamps.json` | `audio_base64` with `alignment` and `normalized_alignment` | recorded |

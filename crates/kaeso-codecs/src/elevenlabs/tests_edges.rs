@@ -6,7 +6,7 @@ use kaeso_kpp::{
 use serde_json::{Value, json};
 
 use super::*;
-use crate::multipart::{FormField, FormWriter};
+use crate::multipart::{FormField, FormLimits, FormWriter, form_boundary, read_form};
 
 const VOICE: &str = "hpp4J3VqNfWAUOO0d1Us";
 
@@ -180,6 +180,118 @@ fn uploads_name_the_field_that_is_wrong_or_missing() {
     let (enc, _) = encode(&linked).unwrap();
     let body = String::from_utf8_lossy(&enc.body).into_owned();
     assert!(body.contains("https://example.com/a.mp3") && body.contains("source_url"));
+}
+
+fn sent_texts(enc: &EncodedRequest, name: &str) -> Vec<String> {
+    let boundary = form_boundary(enc.headers.get("content-type").unwrap()).unwrap();
+    read_form(&enc.body, &boundary, FormLimits::new(2_000, 1 << 20))
+        .unwrap()
+        .iter()
+        .filter(|p| p.name == name)
+        .map(|p| p.text().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn every_item_of_a_list_field_reaches_elevenlabs() {
+    let stt = "/v1/speech-to-text";
+    let model = FormField::Text("model_id", "scribe_v2");
+    let file = FormField::File("file", "a.mp3", "audio/mpeg", b"ID3");
+    let term = |t| FormField::Text("keyterms", t);
+    let req = upload(
+        stt,
+        &[
+            model,
+            term("Kaeso"),
+            FormField::Text("additional_formats", r#"[{"format":"srt"}]"#),
+            term("gateway key"),
+            FormField::Text("entity_detection", "pii"),
+            FormField::Text("entity_detection", "phi"),
+            file,
+            term("[\"KPMR\"]"),
+        ],
+    )
+    .unwrap();
+    let Request::Transcription(t) = &req else {
+        panic!()
+    };
+    assert_eq!(
+        t.extras.fields["keyterms"].to_value().unwrap(),
+        json!(["Kaeso", "gateway key", "[\"KPMR\"]"])
+    );
+    let logged = serde_json::to_value(t).unwrap();
+    assert_eq!(
+        logged["extras"]["fields"]["entity_detection"],
+        json!(["pii", "phi"])
+    );
+    let (enc, _) = encode(&req).unwrap();
+    assert_eq!(
+        sent_texts(&enc, "keyterms"),
+        ["Kaeso", "gateway key", "[\"KPMR\"]"]
+    );
+    assert_eq!(sent_texts(&enc, "entity_detection"), ["pii", "phi"]);
+    assert_eq!(
+        sent_texts(&enc, "additional_formats"),
+        [r#"[{"format":"srt"}]"#]
+    );
+
+    let one = upload(stt, &[model, file, term("Kaeso")]).unwrap();
+    let Request::Transcription(t) = &one else {
+        panic!()
+    };
+    assert_eq!(
+        t.extras.fields["keyterms"].to_value().unwrap(),
+        json!(["Kaeso"])
+    );
+    let (enc, _) = encode(&one).unwrap();
+    assert_eq!(sent_texts(&enc, "keyterms"), ["Kaeso"]);
+}
+
+#[test]
+fn a_field_that_holds_one_value_is_refused_when_sent_twice() {
+    let model = FormField::Text("model_id", "scribe_v2");
+    let file = FormField::File("file", "a.mp3", "audio/mpeg", b"ID3");
+    for name in ["model_id", "language_code", "additional_formats"] {
+        let field = FormField::Text(name, "1");
+        let mut fields = vec![file, field, field];
+        if name != "model_id" {
+            fields.push(model);
+        }
+        let err = upload("/v1/speech-to-text", &fields).unwrap_err();
+        assert_eq!(err.kind, ErrorKind::InvalidRequest, "{name}");
+        assert_eq!(err.param.as_deref(), Some(name));
+    }
+    let twice = upload("/v1/speech-to-text", &[model, file, file]);
+    assert_eq!(param(twice).as_deref(), Some("file"));
+    let changer = format!("/v1/voice-changer/{VOICE}");
+    let audio = FormField::File("audio", "a.mp3", "audio/mpeg", b"ID3");
+    let settings = FormField::Text("voice_settings", "{}");
+    assert_eq!(
+        param(upload(&changer, &[audio, settings, settings])).as_deref(),
+        Some("voice_settings")
+    );
+}
+
+#[test]
+fn a_seed_is_a_whole_number_however_json_spells_it() {
+    let path = format!("/v1/text-to-speech/{VOICE}");
+    let speak = |seed: &str| json_call(&path, "", &format!(r#"{{"text":"Hi","seed":{seed}}}"#));
+    for (spelled, seed) in [
+        ("7", 7_i64),
+        ("7.0", 7),
+        ("1e3", 1000),
+        ("4294967295", 4_294_967_295),
+    ] {
+        let (enc, _) = encode(&speak(spelled).unwrap()).unwrap();
+        let sent: Value = serde_json::from_slice(&enc.body).unwrap();
+        assert_eq!(sent["seed"], json!(seed), "{spelled}");
+    }
+    for spelled in ["7.5", "1e300", "18446744073709551615", "\"7\"", "true"] {
+        assert_eq!(param(speak(spelled)).as_deref(), Some("seed"), "{spelled}");
+    }
+    let (enc, _) = encode(&speak("null").unwrap()).unwrap();
+    let sent: Value = serde_json::from_slice(&enc.body).unwrap();
+    assert!(sent.get("seed").is_none());
 }
 
 #[test]
