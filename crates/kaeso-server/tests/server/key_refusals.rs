@@ -196,22 +196,45 @@ async fn only_an_answer_that_calls_the_key_wrong_counts() {
     );
 }
 
+/// Counts what is sent about provider keys while it lives.
+struct Counted {
+    statements: Statements,
+    _second: tracing::Dispatch,
+    _counted: tracing::subscriber::DefaultGuard,
+}
+
+impl Counted {
+    async fn from_now(key: &Key) -> Counted {
+        use tracing_subscriber::layer::SubscriberExt;
+
+        let statements = Statements::about(&[KEY]);
+        // With a single subscriber, a test on another thread could switch sqlx's events off for
+        // every thread; a second one keeps them on.
+        let second = tracing::Dispatch::new(tracing_subscriber::registry());
+        let counted = tracing::subscriber::set_default(
+            tracing_subscriber::registry().with(statements.clone()),
+        );
+        let counted = Counted {
+            statements,
+            _second: second,
+            _counted: counted,
+        };
+        // The key's last use, which its row already shows, may not have been noted yet.
+        counted.sent(key).await;
+        counted
+    }
+
+    async fn sent(&self, key: &Key) -> Vec<String> {
+        let state = &key.env.app.state;
+        state.in_flight.settled().await;
+        self.statements.taken(&state.pg).await
+    }
+}
+
 #[tokio::test]
-async fn a_thousand_refusals_write_once_and_no_request_asks_more_than_before() {
-    use tracing_subscriber::layer::SubscriberExt;
-
+async fn a_thousand_refusals_write_once() {
     let key = Key::with(&[common::RACING]).await;
-    let statements = Statements::about(&[KEY]);
-    // With a single subscriber, a test on another thread could switch sqlx's events off for
-    // every thread; a second one keeps them on.
-    let _second = tracing::Dispatch::new(tracing_subscriber::registry());
-    let _counted =
-        tracing::subscriber::set_default(tracing_subscriber::registry().with(statements.clone()));
-
-    assert_eq!(key.ask("").await, StatusCode::OK);
-    key.env.app.state.in_flight.settled().await;
-    assert_eq!(statements.taken(), Vec::<String>::new(), "a key that works");
-
+    let counted = Counted::from_now(&key).await;
     let refusal = format!("[mock:key-fail={OPENAI_SECRET} invalid-api-key-401]");
     let refused = futures::stream::iter(0..1000)
         .map(|_| key.ask(&refusal))
@@ -220,17 +243,33 @@ async fn a_thousand_refusals_write_once_and_no_request_asks_more_than_before() {
         .count()
         .await;
     assert_eq!(refused, 1000);
-    key.env.app.state.in_flight.settled().await;
+    // On a slow machine the cache reads the key again meanwhile and notes its use once more.
+    let sent = counted.sent(&key).await;
+    let writes = sent.iter().filter(|s| s.contains("SET refused_at"));
+    assert_eq!(writes.count(), 1, "{sent:#?}");
     key.until(true).await;
-    let writes = |all: &[String]| all.iter().filter(|s| s.starts_with("UPDATE")).count();
-    let sent = statements.taken();
-    assert_eq!(writes(&sent), 1, "{sent:#?}");
+}
+
+#[tokio::test]
+async fn a_refusal_is_one_write_and_no_request_asks_more_than_before() {
+    let key = Key::new().await;
+    let counted = Counted::from_now(&key).await;
+    let nothing = Vec::<String>::new();
+    assert_eq!(key.ask("").await, StatusCode::OK);
+    assert_eq!(counted.sent(&key).await, nothing, "a key that works");
 
     // The key in the cache stays: nothing told the gateways to load it again.
-    key.fail("invalid-api-key-401").await;
-    assert_eq!(key.ask("").await, StatusCode::OK);
-    key.env.app.state.in_flight.settled().await;
-    assert_eq!(statements.taken(), Vec::<String>::new(), "a refused key");
+    let refused_and_asked = async || {
+        key.fail("invalid-api-key-401").await;
+        assert_eq!(key.ask("").await, StatusCode::OK);
+        counted.sent(&key).await
+    };
+    let sent = refused_and_asked().await;
+    assert!(
+        sent.len() == 1 && sent[0].contains("SET refused_at"),
+        "{sent:#?}"
+    );
+    assert_eq!(refused_and_asked().await, nothing, "a refused key");
 }
 
 #[tokio::test]

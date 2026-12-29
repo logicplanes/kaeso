@@ -3,7 +3,7 @@
 use crate::common;
 
 use axum::http::StatusCode;
-use common::statements::Statements;
+use common::statements::{Statements, twice_alike};
 use common::{App, Owner, uuid};
 use kaeso_testkit::services::TestServices;
 use tracing_subscriber::layer::SubscriberExt;
@@ -69,12 +69,14 @@ async fn a_list_of_short_rows_answers_with_a_thousand_in_the_statements_of_one()
         format!("{at}/keys"),
         format!("{at}/service-accounts"),
     ] {
-        get(format!("{list}?limit=1")).await;
-        statements.taken();
-        get(format!("{list}?limit=1")).await;
-        let for_one = statements.taken();
+        let sent_for = async |limit: usize| {
+            get(format!("{list}?limit={limit}")).await;
+            statements.taken(&app.state.pg).await
+        };
+        sent_for(1).await;
+        let for_one = twice_alike(async || sent_for(1).await).await;
+        let for_all = twice_alike(async || sent_for(WHOLE).await).await;
         let whole = get(format!("{list}?limit={WHOLE}")).await;
-        let for_all = statements.taken();
         assert_eq!(whole.status, StatusCode::OK, "{list}: {:?}", whole.body);
         assert_eq!(
             whole.body["data"].as_array().unwrap().len(),

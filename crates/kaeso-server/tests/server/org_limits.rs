@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
-use common::statements::Statements;
+use common::statements::{Statements, twice_alike};
 use common::v1::{Answer, Env, call, messages};
 use common::{App, uuid};
 use kaeso_core::clock::Clock;
@@ -1025,15 +1025,16 @@ async fn the_models_offered_take_one_statement_for_a_hundred_projects() {
         env.app.state.in_flight.settled().await;
         // Nothing read project by project may hide in the cache.
         let org = uuid(&env.owner.org_id);
-        let projects = projects::ids_of_org(&env.app.state.pg, org).await.unwrap();
+        let pg = &env.app.state.pg;
+        let projects = projects::ids_of_org(pg, org).await.unwrap();
         for project in projects {
             catalogue::forget(&env.app.state, project).await;
         }
-        statements.taken();
+        statements.taken(pg).await;
         offered(&env, &env.app, &env.owner.cookie).await;
-        statements.taken()
+        statements.taken(pg).await
     };
-    let for_one = asked().await;
+    let for_one = twice_alike(&asked).await;
     assert_eq!(
         for_one.len(),
         3,
@@ -1045,11 +1046,15 @@ async fn the_models_offered_take_one_statement_for_a_hundred_projects() {
         .unwrap()
         .clone();
     copies(&env, &env.project, 99).await;
-    assert_eq!(asked().await, for_one, "a hundred projects");
+    assert_eq!(twice_alike(&asked).await, for_one, "a hundred projects");
     copies(&env, &env.project, 1).await;
     let mut for_more = for_one;
     for_more.push(of_models);
-    assert_eq!(asked().await, for_more, "a hundred and one projects");
+    assert_eq!(
+        twice_alike(&asked).await,
+        for_more,
+        "a hundred and one projects"
+    );
 }
 
 /// Grace, a developer of the project with a key of her own, and a group of her and the owner.
