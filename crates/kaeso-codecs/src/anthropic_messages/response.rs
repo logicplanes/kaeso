@@ -18,6 +18,7 @@ use crate::codec::{EgressCtx, EncodeCtx, HeaderList};
 use crate::cost::Pricer;
 use crate::wire::without_position;
 use crate::wire::{Ext, Maybe, extra_for, extras_from, to_body, verbatim_from_form};
+use crate::write::Written;
 use kaeso_kpp::{Extras, RequestKind};
 
 pub(crate) fn decode_response(
@@ -288,7 +289,10 @@ pub(crate) fn encode_response(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>,
     }
 }
 
-fn encode_message(r: &Response, pricer: Option<&Pricer>) -> Result<Ext<MessageRespW>, KppError> {
+fn encode_message(
+    r: &Response,
+    pricer: Option<&Pricer>,
+) -> Result<Ext<MessageRespW<Written>>, KppError> {
     let own = r.extras.is_from(D);
     let mut enc = BlockEncoder::new(Origin::new(D), Side::Reply);
     let stop = if own {

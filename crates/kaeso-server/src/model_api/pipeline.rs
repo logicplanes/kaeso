@@ -3683,7 +3683,12 @@ async fn attempt(
         Consulted::Skip => None,
         Consulted::NotCached => return Err(fail(Stage::NotCached)(not_cached())),
     };
-    let sent_req = counted_at_provider(account, &eff.provider, plan.dialect).then_some(req);
+    let sent_req = if counted_at_provider(account, &eff.provider, plan.dialect) {
+        Some(req)
+    } else {
+        crate::off_thread::let_go(request_bytes, req);
+        None
+    };
     let kept = retained(1 + u64::from(sent_req.is_some()));
     let sent_bytes = encoded.body.len();
     let sent = u64::try_from(sent_bytes).unwrap_or(u64::MAX);

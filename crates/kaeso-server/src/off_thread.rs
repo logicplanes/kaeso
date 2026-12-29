@@ -34,6 +34,21 @@ where
     done
 }
 
+/// Frees a value of a request of `bytes` bytes. A long conversation is thousands of texts, which
+/// the caller doesn't wait for; a short one is freed sooner than it is handed over. Only a turn
+/// that is free at once is taken, so freeing never queues, and never before a computation.
+pub(crate) fn let_go<T: Send + 'static>(bytes: usize, value: T) {
+    if bytes < crate::model_api::pipeline::OFF_THREAD_BYTES {
+        return;
+    }
+    if let Ok(turn) = TURNS.clone().try_acquire_owned() {
+        tokio::task::spawn_blocking(move || {
+            drop(value);
+            drop(turn);
+        });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
@@ -76,5 +91,38 @@ mod tests {
             );
         }
         assert_eq!(compute(|| 3).await.unwrap(), 3);
+    }
+
+    struct Freed(tokio::sync::mpsc::UnboundedSender<std::thread::ThreadId>);
+
+    impl Drop for Freed {
+        fn drop(&mut self) {
+            let _ = self.0.send(std::thread::current().id());
+        }
+    }
+
+    #[tokio::test]
+    async fn a_long_request_is_let_go_elsewhere_and_a_short_one_or_a_busy_pool_here() {
+        let here = std::thread::current().id();
+        let long = crate::model_api::pipeline::OFF_THREAD_BYTES;
+        let (sender, mut freed) = tokio::sync::mpsc::unbounded_channel();
+        let_go(long - 1, Freed(sender.clone()));
+        assert_eq!(freed.try_recv(), Ok(here));
+        // Another test may hold every turn for a moment, and then it is freed here.
+        let mut elsewhere = false;
+        for _ in 0..1_000 {
+            let_go(long, Freed(sender.clone()));
+            elsewhere = freed.recv().await != Some(here);
+            if elsewhere {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        assert!(elsewhere);
+        let all = u32::try_from(at_once()).unwrap();
+        let turns = TURNS.clone().acquire_many_owned(all).await.unwrap();
+        let_go(long, Freed(sender));
+        assert_eq!(freed.try_recv(), Ok(here));
+        drop(turns);
     }
 }

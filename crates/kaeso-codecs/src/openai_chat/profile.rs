@@ -2,7 +2,7 @@ use indexmap::IndexMap;
 use kaeso_kpp::{Block, GenerateRequest, KppError, Role};
 
 use super::DIALECT;
-use super::wire::ChatRequest;
+use super::wire::{ChatRequest, SentRequest};
 use crate::wire::Ext;
 use crate::{ToolPatterns, ToolSchemaRoot};
 use serde_json::value::RawValue;
@@ -584,7 +584,7 @@ impl ChatProfile {
     pub(crate) fn refuse(
         &self,
         req: &GenerateRequest,
-        wire: &Ext<ChatRequest>,
+        wire: &Ext<SentRequest>,
     ) -> Result<(), KppError> {
         let rules = &self.request;
         if !rules.assistant_prefill {
@@ -745,7 +745,7 @@ impl Default for ChatProfile {
     }
 }
 
-pub(crate) fn sends_known(w: &ChatRequest, key: &str) -> bool {
+pub(crate) fn sends_known<M>(w: &ChatRequest<Vec<M>>, key: &str) -> bool {
     match key {
         "model" => true,
         "messages" => !w.messages.is_empty(),

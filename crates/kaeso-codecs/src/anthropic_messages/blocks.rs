@@ -6,7 +6,7 @@ use kaeso_kpp::{
 use serde_json::value::RawValue;
 
 use super::common::{
-    D, Rewrites, empty_object, is_data_url, nested_ext, parse_base64_data_url, scoped, to_raw,
+    D, Rewrites, empty_object, is_data_url, nested_ext, parse_base64_data_url, scoped, to_written,
 };
 use super::wire::{
     BytesSourceW, CacheControlW, CitationsConfigW, DataSourceW, DocumentW, FileSourceW, ImageW,
@@ -23,6 +23,7 @@ use crate::wire::{
     verbatim_into_form,
 };
 use crate::wire::{leading_type, without_position};
+use crate::write::Written;
 use serde_json::Value;
 
 pub(crate) const CONTENT_FORM: &str = "content";
@@ -550,9 +551,9 @@ impl BlockEncoder {
         w
     }
 
-    pub(crate) fn passed_through(&mut self, raw: &RawJson) -> Raw {
+    pub(crate) fn passed_through(&mut self, raw: &RawJson) -> Written {
         self.breakpoints += usize::from(marks_cache(raw.get()));
-        raw.clone().into_inner()
+        raw.into()
     }
 
     fn id(&mut self, id: &str) -> String {
@@ -569,7 +570,7 @@ impl BlockEncoder {
         }
     }
 
-    pub(crate) fn blocks(&mut self, blocks: &[Block]) -> Result<Vec<Raw>, KppError> {
+    pub(crate) fn blocks(&mut self, blocks: &[Block]) -> Result<Vec<Written>, KppError> {
         let mut out = Vec::with_capacity(blocks.len());
         for b in blocks {
             if let Some(raw) = self.block(b)? {
@@ -584,7 +585,7 @@ impl BlockEncoder {
         blocks: &[Block],
         extras: &kaeso_kpp::Extras,
         scope: &str,
-    ) -> Result<Option<StringOr<Raw>>, KppError> {
+    ) -> Result<Option<StringOr<Written>>, KppError> {
         let form = extras.form_str(D, &scoped(scope, CONTENT_FORM));
         if form == Some("string")
             && let [Block::Text(t)] = blocks
@@ -601,7 +602,7 @@ impl BlockEncoder {
         Ok(Some(StringOr::List(list)))
     }
 
-    pub(crate) fn block(&mut self, block: &Block) -> Result<Option<Raw>, KppError> {
+    pub(crate) fn block(&mut self, block: &Block) -> Result<Option<Written>, KppError> {
         let own = block.extras().is_some_and(|e| e.is_from(D));
         if self.side == Side::Reply
             && !own
@@ -639,7 +640,7 @@ impl BlockEncoder {
                     cache_control: self.cache(t.cache.as_ref()),
                     citations: (!citations.is_empty()).then_some(citations),
                 };
-                to_raw(&own_ext(w, &t.extras))?
+                to_written(&own_ext(w, &t.extras))?
             }
             Block::Image(b) => {
                 let source = self.source(&b.source, &b.extras, false)?;
@@ -648,7 +649,7 @@ impl BlockEncoder {
                     source,
                     cache_control: self.cache(b.cache.as_ref()),
                 };
-                to_raw(&own_ext(w, &b.extras))?
+                to_written(&own_ext(w, &b.extras))?
             }
             Block::Video(b) => {
                 let source = self.source(&b.source, &b.extras, false)?;
@@ -657,7 +658,7 @@ impl BlockEncoder {
                     source,
                     cache_control: self.cache(b.cache.as_ref()),
                 };
-                to_raw(&own_ext(w, &b.extras))?
+                to_written(&own_ext(w, &b.extras))?
             }
             Block::Document(b) => {
                 let source = self.source(&b.source, &b.extras, true)?;
@@ -678,7 +679,7 @@ impl BlockEncoder {
                     }),
                     cache_control: self.cache(b.cache.as_ref()),
                 };
-                to_raw(&own_ext(w, &b.extras))?
+                to_written(&own_ext(w, &b.extras))?
             }
             Block::ToolCall(c) => {
                 if self.side == Side::Reply && !own && !c.arguments.is_object() {
@@ -694,7 +695,7 @@ impl BlockEncoder {
                     input: c.arguments.clone().into_inner(),
                     cache_control: self.cache(c.cache.as_ref()),
                 };
-                to_raw(&own_ext(w, &c.extras))?
+                to_written(&own_ext(w, &c.extras))?
             }
             Block::ToolResult(r) => {
                 let content = self.content(&r.content, &r.extras, "")?;
@@ -705,11 +706,11 @@ impl BlockEncoder {
                     is_error: r.is_error.then_some(true),
                     cache_control: self.cache(r.cache.as_ref()),
                 };
-                to_raw(&own_ext(w, &r.extras))?
+                to_written(&own_ext(w, &r.extras))?
             }
             Block::Reasoning(r) => return self.reasoning(r),
             Block::Refusal(r) => match self.side {
-                Side::Reply => to_raw(&TextW {
+                Side::Reply => to_written(&TextW {
                     ty: "text".into(),
                     text: r.text.clone(),
                     cache_control: None,
@@ -747,7 +748,7 @@ impl BlockEncoder {
         Ok(Some(raw))
     }
 
-    fn reasoning(&mut self, r: &ReasoningBlock) -> Result<Option<Raw>, KppError> {
+    fn reasoning(&mut self, r: &ReasoningBlock) -> Result<Option<Written>, KppError> {
         let keep = match self.side {
             Side::Request => replays_to(r, &self.target),
             Side::Reply => match reasoning_reply_policy(r.origin.as_ref(), D) {
@@ -759,7 +760,7 @@ impl BlockEncoder {
                         thinking: carried_thinking(r),
                         signature: Some(crate::continuity::wrap_reasoning(r)),
                     };
-                    return Ok(Some(to_raw(&w)?));
+                    return Ok(Some(to_written(&w)?));
                 }
                 _ => false,
             },
@@ -772,7 +773,7 @@ impl BlockEncoder {
                 ty: "redacted_thinking".into(),
                 data: redacted.data.clone(),
             };
-            return Ok(Some(to_raw(&own_ext(w, &r.extras))?));
+            return Ok(Some(to_written(&own_ext(w, &r.extras))?));
         }
         let signature = match r
             .opaque_of(OpaqueKind::AnthropicThinkingSignature)
@@ -788,7 +789,7 @@ impl BlockEncoder {
             thinking: r.text.concat(),
             signature,
         };
-        Ok(Some(to_raw(&own_ext(w, &r.extras))?))
+        Ok(Some(to_written(&own_ext(w, &r.extras))?))
     }
 
     fn source(
@@ -796,9 +797,9 @@ impl BlockEncoder {
         source: &Source,
         extras: &kaeso_kpp::Extras,
         document: bool,
-    ) -> Result<Raw, KppError> {
+    ) -> Result<Written, KppError> {
         let raw = match source {
-            Source::Base64(s) => to_raw(&nested_ext(
+            Source::Base64(s) => to_written(&nested_ext(
                 BytesSourceW {
                     ty: "base64",
                     media_type: &s.media_type,
@@ -807,7 +808,7 @@ impl BlockEncoder {
                 extras,
                 "source",
             ))?,
-            Source::Text(s) if document => to_raw(&nested_ext(
+            Source::Text(s) if document => to_written(&nested_ext(
                 DataSourceW {
                     ty: "text".into(),
                     media_type: s.media_type.clone(),
@@ -824,13 +825,13 @@ impl BlockEncoder {
                         "Send the file as a base64 data URL or as base64 data.",
                     ));
                 };
-                to_raw(&DataSourceW {
+                to_written(&DataSourceW {
                     ty: "base64".into(),
                     media_type,
                     data,
                 })?
             }
-            Source::Url(url) => to_raw(&nested_ext(
+            Source::Url(url) => to_written(&nested_ext(
                 UrlSourceW {
                     ty: "url".into(),
                     url: url.clone(),
@@ -839,7 +840,7 @@ impl BlockEncoder {
                 "source",
             ))?,
             Source::FileId(f) if f.origin.is(D) || self.side == Side::Request => {
-                to_raw(&nested_ext(
+                to_written(&nested_ext(
                     FileSourceW {
                         ty: "file".into(),
                         file_id: f.id.clone(),

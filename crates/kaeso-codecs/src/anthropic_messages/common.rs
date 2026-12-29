@@ -6,11 +6,16 @@ use serde_json::value::RawValue;
 
 use super::wire::Raw;
 use crate::wire::{Ext, nested_extra_for, verbatim_from_form};
+use crate::write::Written;
 
 pub(crate) const D: DialectId = DialectId::AnthropicMessages;
 
 pub(crate) fn to_raw<T: Serialize + ?Sized>(value: &T) -> Result<Raw, KppError> {
     serde_json::value::to_raw_value(value).map_err(internal)
+}
+
+pub(crate) fn to_written<T: Serialize + ?Sized>(value: &T) -> Result<Written, KppError> {
+    Written::of(value).map_err(internal)
 }
 
 pub(crate) fn internal(e: impl std::fmt::Display) -> KppError {

@@ -484,7 +484,7 @@ fn a_refused_field_kaeso_models_is_found_as_well_as_one_it_passes_through() {
                 .to_owned()
         )
     );
-    let every: ChatRequest = serde_json::from_value(json!({
+    let every: ChatRequest<Vec<Value>> = serde_json::from_value(json!({
         "model": "m", "messages": [{}], "temperature": 1, "top_p": 1,
         "max_completion_tokens": 1, "max_tokens": 1, "stop": "x", "seed": 1,
         "frequency_penalty": 0, "presence_penalty": 0, "n": 1, "reasoning_effort": "low",
@@ -495,10 +495,13 @@ fn a_refused_field_kaeso_models_is_found_as_well_as_one_it_passes_through() {
         "audio": {"voice": "marin"}
     }))
     .unwrap();
-    for field in crate::wire::struct_fields::<ChatRequest>() {
+    for field in crate::wire::struct_fields::<ChatRequest<Vec<Value>>>() {
         assert!(sends_known(&every, field), "{field}");
     }
-    assert!(!sends_known(&ChatRequest::default(), "parallel_tool_calls"));
+    assert!(!sends_known(
+        &ChatRequest::<Vec<Value>>::default(),
+        "parallel_tool_calls"
+    ));
 }
 
 #[test]

@@ -3,6 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::read::Piece;
 use crate::wire::{Ext, StringOr};
+use crate::write::Written;
 
 #[cfg(test)]
 pub(crate) const PASSTHROUGH_REQUEST_FIELDS: &[&str] = &[
@@ -61,9 +62,9 @@ pub(crate) fn role_tag<'a>(raw: impl Into<Piece<'a>>) -> Result<Option<String>, 
 }
 
 // The decoder reads `messages` as `&RawValue` borrowed from the body, the encoder writes
-// `RawJson`.
+// [`Written`].
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub(crate) struct ChatRequest<M = Vec<RawJson>> {
+pub(crate) struct ChatRequest<M> {
     pub(crate) model: String,
     pub(crate) messages: M,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -113,6 +114,8 @@ pub(crate) struct ChatRequest<M = Vec<RawJson>> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) audio: Option<Ext<AudioParam>>,
 }
+
+pub(crate) type SentRequest = ChatRequest<Vec<Written>>;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct AudioParam {
