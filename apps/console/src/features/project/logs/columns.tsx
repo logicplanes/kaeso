@@ -15,7 +15,7 @@ import { isDecisionDialect } from "./decision-dialects";
 import { namedScore } from "./scores";
 import { readStoredJson, writeStored } from "~/storage";
 import { CodeText } from "~/kaeso/code-text";
-import { logMessage, type LogMessage, type useGatewayErrors } from "./messages";
+import { logMessage, useGatewayErrors } from "./messages";
 import type { LiveRow, Output } from "./running";
 import { RunningDuration, RunningStatus, RunningTokens, phaseLabel } from "./running-cells";
 
@@ -209,7 +209,6 @@ export function logColumns({
   partyName,
   providerName,
   sourceOf,
-  errors,
   timeZone,
   output,
   shown = COLUMNS,
@@ -222,7 +221,6 @@ export function logColumns({
   timeZone?: string | undefined;
   layout?: LogsLayout | undefined;
   withProvider?: boolean | undefined;
-  errors?: ReturnType<typeof useGatewayErrors>;
   keyName: (id: string) => string;
   partyName: (p: Party) => string;
   providerName: (id: string) => string;
@@ -260,7 +258,7 @@ export function logColumns({
             started={r.error_kind ? shortStarted(r.started_at, spansDays, timeZone) : startedText(r.started_at, spansDays, timeZone)}
           />
         ) : (
-          <ModelCell row={r} message={logMessage(errors, r.error_message, r.provider, providerName)} provider={withProvider ? mark : null} />
+          <ModelCell row={r} providerName={providerName} provider={withProvider ? mark : null} />
         );
       },
     ),
@@ -478,7 +476,10 @@ function ProviderMark({ provider, name, model }: { provider: string; name: strin
 
 const TOLD_SOURCES = new Set(["playground", "eval", "observed", "route"]);
 
-function ModelCell({ row, message, provider }: { row: LiveRow; message: LogMessage | null; provider: ReactNode }) {
+function ModelCell({ row, providerName, provider }: { row: LiveRow; providerName: (id: string) => string; provider: ReactNode }) {
+  // The texts are many and come after the rows: asked for here, only a request that failed is drawn again for them, not the table.
+  const errors = useGatewayErrors(!!row.error_message);
+  const message = logMessage(errors, row.error_message, row.provider, providerName);
   const running = row.running && !row.running.ended ? row.running : undefined;
   const aliased = !!row.model && row.requested_model !== row.model && !row.requested_model.endsWith(`/${row.model}`);
   return (
