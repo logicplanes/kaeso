@@ -5,7 +5,7 @@ use axum::response::{IntoResponse, Response};
 use kaeso_core::id::{OrgId, SessionId};
 use kaeso_core::rights::OrgPreset;
 use kaeso_crypto::{ExposeSecret, Sealed};
-use kaeso_store::pg::{oidc, orgs, saml as saml_store};
+use kaeso_store::pg::{oidc, orgs, saml as saml_store, sso_identities};
 use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -26,6 +26,10 @@ use crate::platform::pagination::List;
 use crate::platform::params::Path;
 use crate::services::dns;
 use crate::state::AppState;
+
+const STOP_REQUIRING_FIRST: &str = "SSO is required in this organization; stop requiring it first.";
+const OWNERS_ADD_TRUST: &str =
+    "Only owners can add a certificate or metadata address to a connected provider.";
 
 #[derive(Debug, Serialize, ToSchema)]
 #[schema(description = "The SSO connection, without its secret.")]
@@ -460,6 +464,18 @@ fn keeps_metadata(req: &SsoRequest) -> bool {
     })
 }
 
+/// Whether the new settings trust nothing the stored ones don't: the same metadata address, which
+/// the refresh reads certificates from too, or pasted metadata without a new certificate.
+fn already_trusted(stored: &saml_store::Settings, new: &saml_store::Settings) -> bool {
+    match &new.metadata_url {
+        Some(url) => stored.metadata_url.as_ref() == Some(url),
+        None => new
+            .certificates
+            .iter()
+            .all(|c| stored.certificates.contains(c)),
+    }
+}
+
 async fn saml_target(
     state: &AppState,
     org: OrgId,
@@ -613,7 +629,12 @@ async fn saml_target(
     document or SAML metadata is read first, so a mistake shows now, not at sign-in.",
     description = "A new `protocol`, `issuer` (for SAML, entity id) or `client_id` ends every \
     session the previous provider signed in to the org, and the agents and portal grants \
-    approved in them, since that provider no longer vouches for them.",
+    approved in them, since that provider no longer vouches for them. While SSO is required, a \
+    new `protocol` or `issuer` is refused. A new provider or groups attribute needs every right \
+    the group rules and the provider's groups give. Under the same entity id, only an owner adds \
+    a signing certificate or another metadata address. When someone else connects a provider, \
+    accounts waiting for their first single sign-on, and for SAML those linked to the same \
+    entity id before, must be linked again.",
     tag = "orgs",
     params(("org" = OrgId, Path)),
     request_body = SsoRequest,
@@ -724,9 +745,15 @@ pub async fn put_sso(
     let mut tx = state.pg.begin().await?;
     let mut row = lock_changeable(&mut tx, &ctx).await?;
     let before = oidc::get(&mut *tx, scope.org.id).await?;
-    let repointed = before
+    let same_provider = before
         .as_ref()
-        .is_some_and(|c| c.protocol != protocol || c.issuer != issuer || c.client_id != client_id);
+        .is_some_and(|c| c.protocol == protocol && c.issuer == issuer);
+    // Its sessions would end and its links no longer count, while no other sign-in is allowed.
+    if row.require_sso && before.is_some() && !same_provider {
+        return Err(ApiError::Conflict(STOP_REQUIRING_FIRST.into()));
+    }
+    let same_client = same_provider && before.as_ref().is_some_and(|c| c.client_id == client_id);
+    let repointed = before.is_some() && !same_client;
     let stored = oidc::upsert(
         &mut tx,
         &oidc::Connection {
@@ -757,25 +784,36 @@ pub async fn put_sso(
             kaeso_core::email::display_domain(&domain)
         )));
     }
+    let mut same_groups = same_client;
     if let Some(settings) = &mut saml {
-        // Kept metadata is read again here, under the locks the metadata refresh takes and in its
-        // order (the connection row, then these settings), so a refresh that committed after the
-        // read above isn't undone by the copy taken then.
-        let same_provider = before
-            .as_ref()
-            .is_some_and(|c| c.protocol == oidc::SAML && c.issuer == issuer);
-        if keeps_metadata(&req)
-            && same_provider
-            && let Some(locked) = saml_store::lock(&mut *tx, scope.org.id).await?
-        {
-            settings.sso_url = locked.sso_url;
-            settings.certificates = locked.certificates;
-            settings.metadata_url = locked.metadata_url;
-            settings.metadata_read_at = locked.metadata_read_at;
-            settings.metadata_checked_at = locked.metadata_checked_at;
+        // Read under the locks the metadata refresh takes and in its order (the connection row,
+        // then these settings), so a refresh that committed after the read above isn't undone by
+        // the copy taken then.
+        if same_provider && let Some(locked) = saml_store::lock(&mut *tx, scope.org.id).await? {
+            same_groups &= settings.groups_attribute == locked.groups_attribute;
+            if keeps_metadata(&req) {
+                settings.sso_url = locked.sso_url;
+                settings.certificates = locked.certificates;
+                settings.metadata_url = locked.metadata_url;
+                settings.metadata_read_at = locked.metadata_read_at;
+                settings.metadata_checked_at = locked.metadata_checked_at;
+            } else if !scope.is_owner() && !already_trusted(&locked, settings) {
+                return Err(ApiError::PermissionDenied(OWNERS_ADD_TRUST.into()));
+            }
         }
         saml_store::upsert(&mut *tx, settings).await?;
     }
+    if !same_groups {
+        super::sso_groups::check_given_by_provider(&mut tx, scope).await?;
+    }
+    // Links carry over to a provider an owner chose or one that proved to be the same: an OpenID
+    // Connect issuer does by its address, while a SAML entity id is only a name.
+    let unlinked = if same_provider || scope.is_owner() {
+        0
+    } else {
+        let named = (protocol == oidc::SAML).then_some(issuer.as_str());
+        sso_identities::forget_provider(&mut *tx, scope.org.id, named).await?
+    };
     row.sso_default_preset = default_role.as_ref().map(|g| g.preset.clone());
     row.sso_default_role_id = default_role.and_then(|g| g.role_id);
     orgs::update(&mut *tx, &row).await?;
@@ -789,6 +827,9 @@ pub async fn put_sso(
     let mut after = serde_json::json!({ "protocol": protocol, "issuer": issuer, "client_id": client_id, "domains": domains, "default_preset": row.sso_default_preset, "default_role": row.sso_default_role_id.map(|r| kaeso_core::id::RoleId::from_uuid(r).to_string()), "secret_replaced": req.client_secret.is_some(), "name": display_name, "auto_redirect": auto_redirect, "require_email_verified": require_email_verified });
     if let Some(fields) = after.as_object_mut() {
         fields.extend(ended.counts());
+        if unlinked > 0 {
+            fields.insert("accounts_unlinked".into(), unlinked.into());
+        }
         if let Some(settings) = &saml {
             let fingerprints: Vec<String> = crate::platform::auth::saml::certificates(settings)?
                 .into_iter()
@@ -958,9 +999,7 @@ pub async fn delete_sso(
     let mut tx = state.pg.begin().await?;
     let mut row = lock_changeable(&mut tx, &ctx).await?;
     if row.require_sso {
-        return Err(ApiError::Conflict(
-            "SSO is required in this organization; stop requiring it first.".into(),
-        ));
+        return Err(ApiError::Conflict(STOP_REQUIRING_FIRST.into()));
     }
     if !oidc::delete(&mut *tx, row.id).await? {
         return Err(ApiError::not_found("SSO connection"));

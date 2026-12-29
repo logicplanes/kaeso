@@ -553,6 +553,24 @@ pub async fn roles(
     .await?)
 }
 
+/// What the groups an identity provider fills give, group by group: those sign-ins name and those
+/// SCIM pushes.
+pub async fn roles_from_provider(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+) -> Result<Vec<Role>, StoreError> {
+    Ok(sqlx::query_as!(
+        Role,
+        "SELECT gr.project_id, gr.preset, gr.role_id, gr.models FROM org_group_roles gr \
+         JOIN org_groups g ON g.id = gr.group_id AND g.org_id = gr.org_id \
+         WHERE gr.org_id = $1 AND g.source <> 'manual' \
+         ORDER BY g.display_name, g.id, gr.project_id NULLS FIRST",
+        org_id
+    )
+    .fetch_all(db)
+    .await?)
+}
+
 /// Replaces what the group gives in the organization and its open projects; what it gives in
 /// archived projects stays with them.
 pub async fn set_roles(

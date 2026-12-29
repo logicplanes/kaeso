@@ -9,7 +9,7 @@ order: 19
 ## 设置
 
 1. 连接单点登录并验证您的邮箱域名（见[单点登录](../console/single-sign-on.md)）。在**未受邀的人员能否加入？** 中选择加入时的角色：预配的成员会获得该角色。
-2. 在**安全** › **预配**中选择**创建令牌**并复制。令牌只显示一次，Kaeso 只保存其哈希。此操作需要**管理 SSO** 权限和近期登录；智能体和平台密钥无法执行。
+2. 在**安全** › **预配**中选择**创建令牌**并复制。令牌只显示一次，Kaeso 只保存其哈希。此操作需要**管理 SSO** 权限、您的组规则和身份提供方的组所授予的全部权限，以及近期登录；智能体和平台密钥无法执行。
 3. 在身份提供方处，为应用填写同一区域中的 **SCIM 基础 URL**（`https://kaeso.example.com/platform/v1/orgs/{org}/scim/v2`），并把令牌作为 HTTP Bearer 令牌。
 
 **Okta**：在应用的 **Provisioning** 选项卡中选择 **SCIM 2.0**，填写基础 URL，将 **Unique identifier field for users** 设为 `userName`、认证方式设为 **HTTP Header**，并开启 **Push New Users**、**Push Profile Updates** 和 **Push Groups**（见 [Okta 的 SCIM 指南](https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20)）。

@@ -471,7 +471,7 @@ async fn until_a_lock_is_awaited(pool: &sqlx::PgPool) {
     }
 }
 
-async fn after_the_lock(
+pub(crate) async fn after_the_lock(
     app: &App,
     held: sqlx::Transaction<'static, sqlx::Postgres>,
     request: impl std::future::Future<Output = common::Resp>,

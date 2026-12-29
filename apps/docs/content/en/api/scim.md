@@ -9,7 +9,7 @@ An organization with single sign-on can let its identity provider add and remove
 ## Set it up
 
 1. Connect single sign-on and verify your email domains ([single sign-on](../console/single-sign-on.md)). Choose the role people join with under **Can people join without an invitation?**: provisioned members get it.
-2. Under **Security** › **Provisioning**, choose **Create token** and copy it. It's shown once, and Kaeso keeps only its hash. This needs the **Manage SSO** right and a recent sign-in; agents and platform keys can't.
+2. Under **Security** › **Provisioning**, choose **Create token** and copy it. It's shown once, and Kaeso keeps only its hash. This needs the **Manage SSO** right, every right your group rules and the provider's groups give, and a recent sign-in; agents and platform keys can't.
 3. At your identity provider, give the app the **SCIM base URL** from the same section, `https://kaeso.example.com/platform/v1/orgs/{org}/scim/v2`, and the token as an HTTP bearer token.
 
 **Okta**: in the app's **Provisioning** tab, choose **SCIM 2.0**, enter the base URL, set **Unique identifier field for users** to `userName` and authentication to **HTTP Header**, and turn on **Push New Users**, **Push Profile Updates** and **Push Groups** ([Okta's SCIM guide](https://developer.okta.com/docs/api/openapi/okta-scim/guides/scim-20)).

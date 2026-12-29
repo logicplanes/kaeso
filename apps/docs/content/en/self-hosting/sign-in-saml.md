@@ -44,7 +44,9 @@ Kaeso links an account to the provider's entity id and the person's name id, not
 Kaeso reads the sign-in address and the signing certificates from the provider's metadata. Where they come from decides how a certificate change reaches Kaeso:
 
 - **From an address**, Kaeso reads the metadata when you save, every six hours, and as soon as an answer's signature doesn't verify, at most every five minutes. A new certificate therefore works without you. The audit log records each change as `security.sso_update` with `"by": "metadata"`.
-- **Pasted metadata** never changes by itself. Paste the new metadata while the provider lists both the old and the new certificate, before it signs with the new one.
+- **Pasted metadata** never changes by itself. An owner pastes the new metadata while the provider lists both the old and the new certificate, before it signs with the new one.
+
+The certificates decide whose sign-ins count, so only owners add a certificate or another metadata address to a connected provider; changes read from the stored address need nobody. When an admin who isn't an owner connects a SAML provider, members link their accounts again, even under an entity id the organization used before.
 
 Metadata that names another entity id is another provider, so Kaeso doesn't take it from an address; save the connection again. A connection keeps up to four signing certificates. The **Security** page shows each one's SHA-256 fingerprint and expiry date. Kaeso checks the signature against the key, not the expiry, as SAML providers often sign with self-signed certificates.
 
@@ -97,7 +99,7 @@ For an action that needs a recent sign-in, Kaeso asks the provider to sign the p
 4. Under **Attribute mapping**, map **Primary email** to `email`. For group rules, choose groups under **Group membership** and name the app attribute `groups`.
 5. Under **User access**, turn the app on for the people who sign in to Kaeso.
 
-Google sends only the groups you choose in step 4. To change its certificate, add the new one in the app's settings, then paste the metadata again.
+Google sends only the groups you choose in step 4. To change its certificate, add the new one in the app's settings, then have an owner paste the metadata again.
 
 ## Next steps
 

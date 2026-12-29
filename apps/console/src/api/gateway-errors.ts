@@ -353,6 +353,7 @@ const messages = (): Rule[] => [
   rule("errors.ssoRequiredStopFirst", () => t("errors.ssoRequiredStopFirst", "SSO is required in this organization; stop requiring it first.")),
   rule("errors.setUpSsoFirst", () => t("errors.setUpSsoFirst", "Set up an SSO connection before requiring SSO.")),
   rule("errors.ssoOwnRedirectAlready", () => t("errors.ssoOwnRedirectAlready", "This connection already uses the organization's own redirect URL.")),
+  rule("errors.ssoOwnersAddTrust", () => t("errors.ssoOwnersAddTrust", "Only owners can add a certificate or metadata address to a connected provider.")),
   rule("errors.ssoProtocol", () => t("errors.ssoProtocol", "`protocol` is `oidc` or `saml`.")),
   rule("errors.samlOnlyWithSaml", () => t("errors.samlOnlyWithSaml", "Send `saml` only with the protocol `saml`.")),
   rule("errors.samlRequired", () => t("errors.samlRequired", "`saml` is required for a SAML connection.")),
@@ -787,6 +788,9 @@ const messages = (): Rule[] => [
   rule("errors.noLocation", () => t("errors.noLocation", "This key calls no location; leave `location` out.")),
   rule("errors.serviceAccount.notTaken", (v) => t("errors.serviceAccount.notTaken", "{provider} takes no service account key; add an API key.", v)),
   rule("errors.ssoGroups.noSso", () => t("errors.ssoGroups.noSso", "Connect an identity provider first; group rules apply to its sign-ins.")),
+  rule("errors.ssoGroups.roleNotHeld", (v) =>
+    t("errors.ssoGroups.roleNotHeld", "Groups give the role `{role}`, which has rights you don't hold; ask an owner.", v),
+  ),
   rule("errors.ssoGroups.noOwners", () => t("errors.ssoGroups.noOwners", "A rule can't make owners; choose another role.")),
   rule("errors.ssoGroups.claim", () => t("errors.ssoGroups.claim", "Name the claim with letters, digits and `_-.:/`, at most 100.")),
   rule("errors.ssoGroups.scopes", () => t("errors.ssoGroups.scopes", "Give at most 10 scopes of letters, digits and `_-.:/`.")),

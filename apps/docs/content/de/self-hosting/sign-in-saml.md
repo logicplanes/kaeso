@@ -44,7 +44,9 @@ Kaeso verknüpft ein Konto mit der Entitäts-ID des Anbieters und der Name-ID de
 Kaeso liest die Anmeldeadresse und die Signaturzertifikate aus den Metadaten des Anbieters. Ihre Herkunft entscheidet, wie ein Zertifikatswechsel Kaeso erreicht:
 
 - **Von einer Adresse** liest Kaeso die Metadaten beim Speichern, alle sechs Stunden und sobald die Signatur einer Antwort nicht stimmt, höchstens alle fünf Minuten. Ein neues Zertifikat funktioniert daher ohne Ihr Zutun. Das Audit-Log hält jede Änderung als `security.sso_update` mit `"by": "metadata"` fest.
-- **Eingefügte Metadaten** ändern sich nie von selbst. Fügen Sie die neuen Metadaten ein, solange der Anbieter das alte und das neue Zertifikat nennt, bevor er mit dem neuen signiert.
+- **Eingefügte Metadaten** ändern sich nie von selbst. Ein Inhaber fügt die neuen Metadaten ein, solange der Anbieter das alte und das neue Zertifikat nennt, bevor er mit dem neuen signiert.
+
+Die Zertifikate entscheiden, wessen Anmeldungen gelten. Daher fügen nur Inhaber einem verbundenen Anbieter ein Zertifikat oder eine andere Metadaten-Adresse hinzu; Änderungen von der gespeicherten Adresse brauchen niemanden. Verbindet ein Admin, der kein Inhaber ist, einen SAML-Anbieter, verknüpfen Mitglieder ihre Konten neu, auch unter einer Entitäts-ID, die die Organisation schon einmal nutzte.
 
 Metadaten mit einer anderen Entitäts-ID stammen von einem anderen Anbieter, daher übernimmt Kaeso sie nicht von einer Adresse; speichern Sie die Verbindung neu. Eine Verbindung behält bis zu vier Signaturzertifikate. Die Seite **Sicherheit** zeigt für jedes den SHA-256-Fingerabdruck und das Ablaufdatum. Kaeso prüft die Signatur gegen den Schlüssel, nicht gegen den Ablauf, da SAML-Anbieter oft mit selbstsignierten Zertifikaten signieren.
 
@@ -97,7 +99,7 @@ Für eine Aktion, die eine kürzliche Anmeldung verlangt, bittet Kaeso den Anbie
 4. Ordnen Sie unter **Attribute mapping** **Primary email** dem Attribut `email` zu. Für Gruppenregeln wählen Sie Gruppen unter **Group membership** und nennen das App-Attribut `groups`.
 5. Schalten Sie die App unter **User access** für die Personen ein, die sich bei Kaeso anmelden.
 
-Google sendet nur die Gruppen, die Sie in Schritt 4 wählen. Um sein Zertifikat zu wechseln, fügen Sie das neue in den Einstellungen der App hinzu und fügen dann die Metadaten erneut ein.
+Google sendet nur die Gruppen, die Sie in Schritt 4 wählen. Um sein Zertifikat zu wechseln, fügen Sie das neue in den Einstellungen der App hinzu und lassen dann einen Inhaber die Metadaten erneut einfügen.
 
 ## Nächste Schritte
 

@@ -118,7 +118,8 @@ pub async fn rotate(
     ctx: Ctx,
     Path(_o): Path<String>,
 ) -> ApiResult<(StatusCode, Json<ScimTokenCreated>)> {
-    let org = ctx.org()?.id();
+    let scope = ctx.org()?;
+    let org = scope.id();
     if oidc::get(&state.pg, org.uuid()).await?.is_none() {
         return Err(ApiError::Conflict(NO_SSO.to_owned()));
     }
@@ -132,6 +133,7 @@ pub async fn rotate(
     let token = format!("{TOKEN_PREFIX}{random}");
     let hash = kaeso_core::secret::hash(&token);
     let mut tx = state.pg.begin().await?;
+    super::sso_groups::check_given_by_provider(&mut tx, scope).await?;
     let replaced = store::token(&mut *tx, org.uuid()).await?.is_some();
     store::set_token(
         &mut *tx,

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM sso_identities WHERE org_id = $1 AND (issuer IS NULL OR issuer = $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ddfb2b6e5af44ca7440284b8baa007e6679b6eefe0a420fce03851e11b6c72f4"
+}

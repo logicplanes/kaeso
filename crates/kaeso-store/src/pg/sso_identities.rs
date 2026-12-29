@@ -99,6 +99,23 @@ pub async fn unlink(
         == 1)
 }
 
+/// Drops the organization's accounts still waiting for their first single sign-on, and those
+/// linked to `issuer`: none of them follows to the provider that is connected now.
+pub async fn forget_provider(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    issuer: Option<&str>,
+) -> Result<u64, StoreError> {
+    Ok(sqlx::query!(
+        "DELETE FROM sso_identities WHERE org_id = $1 AND (issuer IS NULL OR issuer = $2)",
+        org_id,
+        issuer
+    )
+    .execute(db)
+    .await?
+    .rows_affected())
+}
+
 #[derive(Clone, Debug)]
 pub struct Linkable {
     pub org_id: Uuid,
