@@ -19,7 +19,6 @@ With the right to see usage, a chart above the list shows how many of these requ
 
 - **Add filter** narrows the list by key, member, model, the model or alias name the app sent (also one that no longer exists), provider, alias, app and provider format, endpoint, status, outcome (**Failed** or **Succeeded**), error kind, streaming, source (the API, the Playground, an [eval](evals.md)'s calls as **Eval**, **Observed**, the requests that [sources](../sources/index.md) reported, or **Route**, the decision requests a route's classify step sent), **Reported by** (one source), **Route label** (the label a [classify step](../concepts/alias-routes.md#classify) gave, or **Else**), the [response cache](response-cache.md)'s answer, a duration of at least **Slower than**, and a cost of at least an amount.
   - **Fell back** keeps the requests whose alias route fell back to a later step.
-  - Choosing an hour under **Slowest hours** in the overview opens that day's requests at least as slow as the hour's 95th percentile.
   - **Tag** keeps the requests an app tagged with `kaeso-tags` ([Model API](../api/model-api.md)), offering the tags of the requests shown; a tag in a request's **Sent by** section sets it too.
   - **Error message** keeps the requests whose error message contains the text you type, in any case.
   - **Client** keeps the requests from one client app, such as Codex or the OpenAI Python SDK, with those of the period first ([which clients Kaeso names](#see-which-client-sent-a-request)).
@@ -81,7 +80,7 @@ Kaeso names the client behind each request from its user agent, also for request
 - An app counts before the SDK it is built with, and an SDK before its HTTP library: `Kilo-Code/7.8.32 ai-sdk/provider-utils/4.0.33` is Kilo Code. The version is the one beside that name.
 - Any other client shows the name and version its own user agent begins with, such as **MyApp 1.2** for `MyApp/1.2`, in the request, among the running requests and in its session. The **Client** filter and the analytics count these together as **Other client**. Give your own app a user agent like this, and its requests say who sent them.
 - **Kaeso** stands for the requests Kaeso sends itself, such as an eval's, and for its own apps.
-- A request whose app sent no user agent shows no client; the analytics list it as **No user agent**.
+- A request whose app sent no user agent shows no client; Analytics lists it as **No app**.
 - A request a [source](../sources/index.md) reported gets the same name as one sent through Kaeso.
 
 A user agent is what the app says about itself, and any app can send any text: use [keys](api-keys.md) and members to decide who may do what, never the client.
@@ -95,7 +94,7 @@ Kaeso records the repository and branch a coding tool works in with each of its 
 - Any tool or agent can send them in the `kaeso-repository` and `kaeso-branch` headers, which win over what Codex names. Kaeso never sends them on to the provider.
 - Kaeso keeps a repository as the host and path of its remote, such as `git.example.com/acme/shop`, without user name, password, token, port, query or `.git`. Of a local path it keeps only the last folder's name, so no path on a developer's machine is stored. It leaves out a repository with an `@` outside its credentials, where it could hold a token, a branch of more than 200 characters or with a `:`, and either with a line break or characters that hide or reorder text; the request still goes through.
 - **Repository** and **Branch** in **Add filter** keep one repository's or branch's requests. A request's **Sent by** section names both, and a session's summary names where it worked.
-- In Analytics, **By repository** and **By branch** split a project's usage for periods of up to 62 days, and a row opens its requests.
+- In Analytics, **Repositories** and **Branches** under **More** split usage for periods of up to 90 days, and in a project each leads to its requests.
 
 The usage timeline takes `group_by=repository` and `group_by=branch`, the request log the filters `repository` and `branch`, and the CSV export has the columns `repository` and `branch`.
 

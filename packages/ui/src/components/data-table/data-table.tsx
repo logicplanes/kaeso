@@ -66,6 +66,7 @@ export interface DataTableProps<T> {
   getRowId?: ((row: T) => string) | undefined;
   density?: keyof typeof KAESO_DATA_TABLE_VARIANTS.density | undefined;
   onRowClick?: ((row: T) => void) | undefined;
+  rowOpens?: ((row: T) => boolean) | undefined;
   rowMenu?: ((row: T) => ReactNode) | undefined;
   selectable?: boolean | undefined;
   canSelectRow?: ((row: T) => boolean) | undefined;
@@ -166,6 +167,7 @@ function DataTableInner<T>(
     getRowId,
     density = "default",
     onRowClick,
+    rowOpens,
     rowMenu,
     selectable,
     canSelectRow,
@@ -360,7 +362,8 @@ function DataTableInner<T>(
   const onRaised = inset || raised;
   // In a card the last row ends on the card's own edge.
   const rule = (last: boolean) => (inset ? !last && "row-rule-pinned" : "row-rule");
-  const stickyCol = (i: number, header = false, on = false, last = false) =>
+  const opens = (row: T) => !!onRowClick && rowOpens?.(row) !== false;
+  const stickyCol = (i: number, header = false, on = false, last = false, opening = false) =>
     ((stickyFirstColumn && i === 0) || (pinEnd && i === cols.length - 1)) &&
     cn(
       "sticky z-10",
@@ -372,7 +375,7 @@ function DataTableInner<T>(
           ? "bg-inherit"
           : cn(
               onRaised ? "bg-raised group-hover/tr:bg-raised-hover" : "bg-panel group-hover/tr:bg-fill-1",
-              onRowClick && (onRaised ? "group-active/tr:bg-raised-pressed" : "group-active/tr:bg-fill-2"),
+              opening && (onRaised ? "group-active/tr:bg-raised-pressed" : "group-active/tr:bg-fill-2"),
             ),
       i === 0 ? "left-0" : "right-0",
       !header && !(inset && last) && "row-rule-pinned",
@@ -531,7 +534,7 @@ function DataTableInner<T>(
       first.focus();
     } else if (e.key === "Enter") {
       e.preventDefault();
-      onRowClick?.(row.original);
+      if (opens(row.original)) onRowClick?.(row.original);
     } else if ((e.key === " " || e.key === "x") && selectable) {
       e.preventDefault();
       anchor.current = null;
@@ -557,10 +560,11 @@ function DataTableInner<T>(
     const selected = !!selectable && row.getIsSelected();
     const on = active || selected;
     const last = i === rows.length - 1;
-    const state = `${active} ${selected} ${inset && last}`;
+    const opening = opens(row.original);
+    const state = `${active} ${selected} ${inset && last} ${opening}`;
     const data: object = Object(row.original) === row.original ? (row.original as object) : row;
     const kept = drawnRows.get(data);
-    const cells = kept?.state === state ? kept.cells : drawCells(row, on, last);
+    const cells = kept?.state === state ? kept.cells : drawCells(row, on, last, opening);
     if (kept?.state !== state) drawnRows.set(data, { state, cells });
     const el = (
       <div
@@ -582,7 +586,7 @@ function DataTableInner<T>(
         onClick={(e) => {
           anchor.current = null;
           if ((e.target as HTMLElement).closest("button, a, [role=checkbox]") || selectsText(e.currentTarget)) return;
-          onRowClick?.(row.original);
+          if (opening) onRowClick?.(row.original);
         }}
         onKeyDown={(e) => onRowKeyDown(e, row, i)}
         style={gridStyle}
@@ -590,8 +594,8 @@ function DataTableInner<T>(
           "group/tr grid w-full text-body text-fg transition-control focus-ring-inset",
           rule(last),
           KAESO_DATA_TABLE_VARIANTS.density[density].classes,
-          onRowClick && "cursor-pointer",
-          rowTone(onRaised, on, !!onRowClick),
+          opening && "cursor-pointer",
+          rowTone(onRaised, on, opening),
           "data-fresh:animate-row-fresh",
           "forced-colors:data-active:outline-2 forced-colors:data-active:-outline-offset-2 forced-colors:data-active:outline-solid",
         )}
@@ -616,7 +620,7 @@ function DataTableInner<T>(
     );
   };
 
-  function drawCells(row: Row<T>, on: boolean, last: boolean) {
+  function drawCells(row: Row<T>, on: boolean, last: boolean, opening: boolean) {
     return row
       .getVisibleCells()
       .filter((c) => !hidden.has(c.column.id))
@@ -635,7 +639,7 @@ function DataTableInner<T>(
               meta?.align === "end" && "justify-end text-right tabular",
               meta?.mono && "mono text-small",
               tone && STATUS_TONE_TEXT[tone],
-              stickyCol(i, false, on, last),
+              stickyCol(i, false, on, last, opening),
             )}
           >
             {text !== undefined && typeof content !== "object" ? (
@@ -665,11 +669,12 @@ function DataTableInner<T>(
             type="button"
             onClick={h.column.getToggleSortingHandler()}
             className={cn(
-              "relative -mx-6 inline-flex h-28 min-w-0 cursor-pointer items-center gap-4 rounded-pill px-6 text-caption font-medium transition-control focus-ring tap-target",
+              "relative inline-flex h-28 min-w-0 cursor-pointer items-center gap-4 rounded-pill text-caption font-medium transition-control focus-ring tap-target",
               onRaised ? "hover:bg-raised-hover active:bg-raised-pressed" : "hover:bg-fill-1 active:bg-fill-2",
               "hover:text-fg",
               dir ? "text-fg" : "text-fg-secondary",
-              meta?.align === "end" && "flex-row-reverse",
+              // Before a label at the end, the arrow stands in the padding between two columns, so the label has the whole width.
+              meta?.align === "end" ? "-mx-20 -me-6 flex-row-reverse px-2 pe-6" : "-mx-6 px-6",
             )}
           >
             <TruncatedText>{label}</TruncatedText>

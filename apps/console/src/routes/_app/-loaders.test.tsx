@@ -1,6 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ALL_ORG_RIGHTS, ALL_PROJECT_RIGHTS, ORG, PROJECT, membership, signedIn, whoAmI } from "~/test/fixtures";
+import { usageSplit } from "~/test/fixtures/split";
 import { on, page, requests } from "~/test/network";
 import { renderApp, type RenderedApp } from "~/test/render";
 
@@ -115,11 +116,12 @@ describe("a route's loader on hover, focus or touch", () => {
     await waitFor(() => expect(sections.map(asked)).toEqual([1, 1, 1, 1, 1, 1, 1]));
   });
 
-  it("starts the organization's usage by day for its analytics", async () => {
+  it("starts the organization's board for its analytics", async () => {
     signedIn();
+    on("GET", "orgs/:org/usage/split", usageSplit([]));
     const { router } = await start();
     await router.preloadRoute({ to: "/orgs/$org/analytics", params: { org: ORG }, search: { period: "today" } });
-    await waitFor(() => expect(groupedBy("orgs/:org/usage")).toEqual(["day"]));
+    await waitFor(() => expect(requests("GET", "orgs/:org/usage/split").map((r) => [r.query.get("by"), r.query.get("step")])).toEqual([["project", "hour"]]));
   });
 
   it("starts the organization's MCP servers, provider keys with what they cost, and projects' usage", async () => {
@@ -185,6 +187,7 @@ describe("a route's loader on hover, focus or touch", () => {
     expect(asked("orgs/:org/mcp-servers")).toBe(0);
     expect(asked("orgs/:org/credentials")).toBe(0);
     expect(asked("orgs/:org/usage")).toBe(0);
+    expect(asked("orgs/:org/usage/split")).toBe(0);
     expect(asked("orgs/:org/audit-log")).toBe(0);
     expect(asked(`${P}/sources`)).toBe(0);
     expect(asked(`${P}/model-lifecycle`)).toBe(0);

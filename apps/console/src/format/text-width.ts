@@ -41,3 +41,21 @@ export function headerWidth(header: string, min: number): number {
 export function columnWidth(header: string, values: Iterable<string>, { min, max }: { min: number; max: number }): number {
   return Math.max(headerWidth(header, min), cellWidth(values, { min, max }));
 }
+
+// Where a dozen columns stand side by side an average is too coarse: it cuts "+3.8%" and leaves "Fehlerquote" air. These are
+// Inter's own advances at medium weight, rounded up, tabular figures at 14px and headers at 12px.
+const FIGURE_CHARS: Record<string, number> = { "%": 14, M: 13, m: 12, K: 10, ".": 4, ",": 4, " ": 4, "\u00a0": 4, i: 4 };
+const HEADER_CHARS: Record<string, number> = { M: 10.5, m: 10.5, w: 10, W: 12, i: 4, l: 4, t: 4, ".": 4, " ": 4, r: 5, f: 5 };
+const exactly = (text: string, chars: Record<string, number>, usual: (ch: string) => number, wide: number): number =>
+  [...text].reduce((width, ch) => width + (isWide(ch.charCodeAt(0)) ? wide : (chars[ch] ?? usual(ch))), 0);
+
+/** A column of figures in a table of many, exactly as wide as it needs: its sort arrow stands in the padding beside it. */
+export function figureWidth(header: string, values: Iterable<string>, min: number): number {
+  let widest = exactly(header, HEADER_CHARS, (ch) => (/[\p{Lu}\d]/u.test(ch) ? 8 : 7.2), HEADER.wide);
+  for (const text of values)
+    widest = Math.max(
+      widest,
+      exactly(text, FIGURE_CHARS, () => TABULAR_DIGIT, CELL.wide),
+    );
+  return Math.max(min, Math.ceil(widest + CELL_PADDING));
+}

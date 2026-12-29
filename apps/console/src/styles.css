@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@logicplanes/kaeso-ui/tailwind.css";
+@import "./kaeso/tiles/tiles.css";
 
 /* The shape of the page that is on its way, in a small window (index.html); the first page drawn takes it away. On a phone
    that is a bar and the page, anywhere else the rail and the page beside it. From 960px on, where the panel may stand between

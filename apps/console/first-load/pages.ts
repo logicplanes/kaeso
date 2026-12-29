@@ -19,8 +19,10 @@ export const PAGES: Page[] = [
   { name: "instance settings", path: "/settings/instance/general", shows: "Open to search engines" },
 ];
 
-/** The pages for which src/boot.js asks for more than every page of an organization or a project needs. */
+/** Pages whose rounds or code are counted beside those: the ones src/boot.js asks for more than others need, and the boards of usage. */
 export const NAMED: Page[] = [
+  { name: "an organization's analytics", path: `${org}/analytics`, shows: "GPT-6.2 Sol" },
+  { name: "a project's analytics", path: `${project}/analytics`, shows: "GPT-6.2 Sol" },
   { name: "models", path: `${project}/models`, shows: "claude-sonnet-4-5" },
   { name: "playground", path: `${project}/playground`, shows: "Send a prompt below to start." },
   { name: "providers", path: `${org}/providers`, shows: "Add provider key" },
@@ -33,6 +35,8 @@ export const NAMED: Page[] = [
 export const ROUNDS: Record<string, number> = {
   "an organization's overview": 3,
   "a project's overview": 2,
+  "an organization's analytics": 2,
+  "a project's analytics": 2,
   limits: 2,
   "request logs": 2,
   models: 2,
@@ -46,6 +50,8 @@ export const ROUNDS: Record<string, number> = {
  * early: `onPress`, `lazyReady` or `whenStill` (src/shell/) bring it after the content. Lower these when a page gets lighter.
  */
 export const CODE: Record<string, { kB: number; files: number }> = {
+  "an organization's analytics": { kB: 513, files: 176 },
+  "a project's analytics": { kB: 510, files: 172 },
   "request logs": { kB: 513, files: 194 },
   playground: { kB: 396, files: 124 },
   providers: { kB: 381, files: 127 },

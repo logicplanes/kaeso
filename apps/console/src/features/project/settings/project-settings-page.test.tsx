@@ -305,6 +305,19 @@ describe("key lifetime", () => {
     await waitFor(() => expect(requests("PUT", KEY_POLICY).map((r) => r.body)).toContainEqual({ max_key_lifetime_days: null }));
   });
 
+  it("asks for nothing where a name or a lifetime was only written another way", async () => {
+    setUp({ view: project({ max_key_lifetime_days: 14 }) });
+    const { user } = await renderApp(projectPath("settings"));
+    const input = await screen.findByRole("textbox", { name: "Project name" });
+    await user.type(input, "  {Enter}");
+    await waitFor(() => expect(input).toHaveValue("Checkout assistant"));
+    const days = await screen.findByRole("spinbutton", { name: "Maximum key lifetime" });
+    await user.clear(days);
+    await user.type(days, "014{Enter}");
+    await waitFor(() => expect(days).toHaveValue("14"));
+    expect([...requests("PATCH", PROJECT_URL), ...requests("PUT", KEY_POLICY)]).toEqual([]);
+  });
+
   it("starts at 90 days when the organization sets no limit", async () => {
     setUp();
     on("PUT", KEY_POLICY, ({ body }: { body: { max_key_lifetime_days: number | null } }) => body);

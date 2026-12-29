@@ -131,7 +131,7 @@ for (const [part, path] of [
   ["listeners", "/orgs/org_northwind"],
   ["palette-ui", "/orgs/org_northwind"],
   ["toast", "/orgs/org_northwind"],
-  ["route-prefetch", PATH.replace("logs", "analytics")],
+  ["route-prefetch", PATH],
   ["allowed-networks", PATH.replace("logs", "settings")],
 ] as const)
   test(`whoever leaves while the page's part "${part}" is still on its way leaves no error in the log`, async ({ browser, answers }) => {

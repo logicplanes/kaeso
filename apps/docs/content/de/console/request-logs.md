@@ -19,8 +19,6 @@ Mit dem Recht, die Nutzung zu sehen, zeigt ein Diagramm über der Liste, wann wi
 
 - **Filter hinzufügen** grenzt die Liste nach Schlüssel, Mitglied, Modell, dem Modell- oder Aliasnamen, den die App sendete (auch einem, den es nicht mehr gibt), Anbieter, Alias, App- und Anbieterformat, Endpunkt, Status, Ergebnis (**Fehlgeschlagen** oder **Erfolgreich**), Fehlerart, Streaming, Quelle (die API, der Playground, die Aufrufe eines [Evals](evals.md) als **Eval**, **Beobachtet**, die Anfragen, die [Quellen](../sources/index.md) gemeldet haben, oder **Route**, die Entscheidungsanfragen, die der Klassifizierungsschritt einer Route sendete), **Gemeldet von** (eine Quelle), **Routen-Label** (das Label, das ein [Klassifizierungsschritt](../concepts/alias-routes.md#klassifizierung) vergab, oder **Sonst**), der Antwort des [Antwort-Caches](response-cache.md), einer Dauer ab **Langsamer als** und Kosten ab einem Betrag ein.
   - **Zurückgefallen** behält die Anfragen, deren Alias-Route auf einen späteren Schritt zurückfiel.
-  - Eine Stunde unter **Langsamste Stunden** in der Übersicht öffnet die Anfragen dieses Tages, die mindestens so langsam waren wie das 95.
-  - Perzentil der Stunde.
   - **Tag** behält die Anfragen, die eine App mit `kaeso-tags` markiert hat ([Model API](../api/model-api.md)), und bietet die Tags der angezeigten Anfragen an; ein Tag im Abschnitt **Gesendet von** einer Anfrage setzt ihn ebenfalls.
   - **Fehlermeldung** behält die Anfragen, deren Fehlermeldung den eingegebenen Text enthält, gleich in welcher Schreibweise.
   - **Client** behält die Anfragen einer Client-App, etwa Codex oder das OpenAI Python SDK, die des Zeitraums zuerst ([welche Clients Kaeso benennt](#sehen-welcher-client-eine-anfrage-gesendet-hat)).
@@ -82,7 +80,7 @@ Kaeso benennt den Client hinter jeder Anfrage nach ihrem User-Agent, auch bei An
 - Eine App zählt vor dem SDK, mit dem sie gebaut ist, und ein SDK vor seiner HTTP-Bibliothek: `Kilo-Code/7.8.32 ai-sdk/provider-utils/4.0.33` ist Kilo Code. Die Version ist die, die bei diesem Namen steht.
 - Jeder andere Client zeigt den Namen und die Version, mit denen sein User-Agent beginnt, etwa **MyApp 1.2** für `MyApp/1.2`, in der Anfrage, unter den laufenden Anfragen und in seiner Sitzung. Der Filter **Client** und die Analysen zählen sie zusammen als **Anderer Client**. Geben Sie Ihrer eigenen App einen solchen User-Agent, und ihre Anfragen sagen, wer sie gesendet hat.
 - **Kaeso** steht für die Anfragen, die Kaeso selbst sendet, etwa die eines Evals, und für seine eigenen Apps.
-- Eine Anfrage, deren App keinen User-Agent gesendet hat, zeigt keinen Client; die Analysen führen sie unter **Kein User-Agent**.
+- Eine Anfrage, deren App keinen User-Agent gesendet hat, zeigt keinen Client; die Analysen führen sie unter **Ohne App**.
 - Eine Anfrage, die eine [Quelle](../sources/index.md) gemeldet hat, bekommt denselben Namen wie eine, die durch Kaeso ging.
 
 Ein User-Agent ist, was die App über sich selbst sagt, und jede App kann jeden Text senden: Entscheiden Sie über [Schlüssel](api-keys.md) und Mitglieder, wer was darf, nie über den Client.
@@ -96,7 +94,7 @@ Kaeso speichert zu jeder Anfrage eines Coding-Tools das Repository und den Branc
 - Jedes Tool und jeder Agent kann sie in den Headern `kaeso-repository` und `kaeso-branch` senden, die Vorrang vor den Angaben von Codex haben. Kaeso gibt sie nie an den Anbieter weiter.
 - Kaeso speichert ein Repository als Host und Pfad seines Remotes, etwa `git.example.com/acme/shop`, ohne Nutzernamen, Passwort, Token, Port, Query oder `.git`. Von einem lokalen Pfad behält es nur den Namen des letzten Ordners, sodass kein Pfad auf dem Rechner eines Entwicklers gespeichert wird. Es lässt ein Repository mit einem `@` außerhalb seiner Zugangsdaten aus, wo es ein Token enthalten könnte, einen Branch mit mehr als 200 Zeichen oder einem `:`, und beides mit einem Zeilenumbruch oder mit Zeichen, die Text verbergen oder umordnen; die Anfrage geht trotzdem durch.
 - **Repository** und **Branch** unter **Filter hinzufügen** behalten die Anfragen eines Repositorys oder Branches. Der Abschnitt **Gesendet von** einer Anfrage nennt beide, und die Zusammenfassung einer Sitzung nennt, wo sie gearbeitet hat.
-- In den Analysen teilen **Nach Repository** und **Nach Branch** die Nutzung eines Projekts für Zeiträume bis 62 Tage auf, und eine Zeile öffnet ihre Anfragen.
+- In den Analysen teilen **Repositories** und **Branches** unter **Mehr** die Nutzung für Zeiträume bis 90 Tage auf, und in einem Projekt führt jedes zu seinen Anfragen.
 
 Die Nutzungszeitleiste nimmt `group_by=repository` und `group_by=branch`, das Anfrageprotokoll die Filter `repository` und `branch`, und der CSV-Export hat die Spalten `repository` und `branch`.
 

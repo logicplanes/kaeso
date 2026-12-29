@@ -4,7 +4,7 @@ import { sumAmounts, type Money } from "~/format/currency";
 import { clientLabel } from "~/format/clients";
 import { dayFormat, daysBetween, shiftDay } from "~/format/period";
 import { locale, t } from "~/i18n";
-import { csvText } from "~/kaeso/usage-table";
+import { csvText } from "~/kaeso/csv";
 import { changeSoFar, formatShare, METRICS, metricTotal, type MetricId } from "~/kaeso/overview/metrics";
 
 /** What a link leaves out. */

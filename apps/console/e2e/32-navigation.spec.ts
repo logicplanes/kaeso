@@ -524,7 +524,10 @@ test("the settings' list shows the open page from its first frame, and stands st
   const places = () => page.evaluate<{ at: number; inView: boolean }[]>("window.listPlaces");
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByRole("dialog").getByRole("combobox").fill("instance updates");
-  await page.getByRole("option", { name: /^Updates/ }).first().click();
+  await page
+    .getByRole("option", { name: /^Updates/ })
+    .first()
+    .click();
   await expect(heading(page, "Updates")).toBeVisible();
   // The heading can stand before the next frame is drawn; a few more show that nothing moves later either.
   await expect.poll(async () => (await places()).length).toBeGreaterThan(10);

@@ -157,6 +157,19 @@ describe("DataTable keyboard model", () => {
     expect(onRowClick).toHaveBeenCalledWith(rows[1]);
   });
 
+  it("leaves a row that can't be opened plain, for the pointer and the keyboard", () => {
+    const onRowClick = vi.fn();
+    render(<DataTable aria-label="Keys" data={rows} columns={columns} getRowId={(r) => r.id} onRowClick={onRowClick} rowOpens={(r) => r !== rows[1]} />);
+    const [opens, plain] = screen.getAllByRole("row").slice(1);
+    expect(opens).toHaveClass("cursor-pointer");
+    expect(plain).not.toHaveClass("cursor-pointer");
+    fireEvent.click(screen.getByText("ci-runner"));
+    fireEvent.keyDown(plain as HTMLElement, { key: "Enter" });
+    expect(onRowClick).not.toHaveBeenCalled();
+    fireEvent.keyDown(opens as HTMLElement, { key: "Enter" });
+    expect(onRowClick).toHaveBeenCalledOnce();
+  });
+
   it("hovers a step past the selected fill on the panel and in a card", () => {
     const { rerender } = render(<DataTable aria-label="Keys" data={rows} columns={columns} getRowId={(r) => r.id} selectable selection={{ b: true }} />);
     expect(row("ci-runner")).toHaveClass("bg-fill-2", "hover:bg-fill-3");

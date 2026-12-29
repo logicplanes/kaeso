@@ -77,10 +77,12 @@ export const BUDGETS = [
   // 0.05 kB (also in German and Chinese) are the Models page's address keys for its Prices tab, as on sign-in, and 0.15 kB
   // (0.1 kB in Chinese) headroom, as on the project overview.
   { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 227.05, languages: { de: 256.6, "zh-CN": 256.75 } },
-  // What these three import outright. What their parts ask for by themselves counts in first-load/pages.ts (CODE).
+  // What these five import outright. What their parts ask for by themselves counts in first-load/pages.ts (CODE).
   { name: "request logs", route: "src/routes/_app/orgs/$org/projects/$project/logs.tsx", target: 400, ceiling: 438.8 },
   { name: "playground", route: "src/routes/_app/orgs/$org/projects/$project/playground.tsx", target: 320, ceiling: 352.1 },
   { name: "providers", route: "src/routes/_app/orgs/$org/providers.tsx", target: 300, ceiling: 337 },
+  { name: "org analytics", route: "src/routes/_app/orgs/$org/analytics.tsx", target: 400, ceiling: 430.4 },
+  { name: "project analytics", route: "src/routes/_app/orgs/$org/projects/$project/analytics.tsx", target: 400, ceiling: 427.7 },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

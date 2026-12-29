@@ -34,7 +34,7 @@ Instance admins turn the fetch off under **Fetch exchange rates** in [instance a
 
 Analytics, the overviews, the breakdowns, the request logs, the Playground, shared links and the weekly and monthly cost emails show spend in the organization's currency, such as `€12.40`.
 
-- **Each day's rate.** Spend converts at the rate of the day it was spent, a weekend or holiday at the working day before; a total adds up each day's amount. Days before the oldest rates use the latest, and Analytics says which rates it used.
+- **Each day's rate.** Spend converts at the rate of the day it was spent, a weekend or holiday at the working day before; a total adds up each day's amount. Days before the oldest rates use the latest, and the list in Analytics says which rates it used.
 - **Your locale's format.** The symbol, its position and the separators follow your language, such as `€12.40` in English and `12,40 €` in German.
 - **Downloads.** A breakdown's CSV and the request log's CSV export have the cost in the organization's currency, named by its code, and the cost in US dollars beside it for accounting.
 

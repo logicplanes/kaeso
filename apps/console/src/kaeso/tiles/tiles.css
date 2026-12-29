@@ -1,0 +1,39 @@
+/* What a board of tiles and the strip under it draw in, in one place: the first chart's blue in four depths, and red for what is
+   worse the more there is. `line`, `area` under it, `full` where something stands out and carries words, `on-full` the line there.
+   The areas are colours of their own: the line's thinned out would turn grey on dark. `colors.test.ts` holds their contrast. */
+@utility tiles-blue {
+  --tile-line: #2f74ea;
+  --tile-area: #c3d7fc;
+  --tile-full: #92b8fa;
+  --tile-on-full: #1d4ed8;
+  @variant night {
+    --tile-line: #60a5fa;
+    --tile-area: #1b3a63;
+    --tile-full: #1f5fae;
+    --tile-on-full: #a9cdfb;
+  }
+}
+@utility tiles-red {
+  --tile-line: #dc2626;
+  --tile-area: #f9cccc;
+  --tile-full: #f4a5a5;
+  --tile-on-full: #991b1b;
+  @variant night {
+    --tile-line: #f87171;
+    --tile-area: #5c1e20;
+    --tile-full: #9b2c2c;
+    --tile-on-full: #fecaca;
+  }
+}
+/* The one figure a page is about. */
+@utility text-figure {
+  font-size: 48px;
+  line-height: 48px;
+  letter-spacing: -0.045em;
+}
+/* Tiles and their fields go to their new places together; one that steps aside is gone once it has faded. */
+@utility tile-motion {
+  transition-property: left, top, width, height, opacity, visibility, background-color;
+  transition-duration: var(--k-duration-chart);
+  transition-timing-function: var(--k-ease-move);
+}

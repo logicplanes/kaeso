@@ -11,7 +11,7 @@ const { defaultBrowserType: _browser, ...phone } = devices["iPhone 15"];
 // Without motion: a sheet or row still fading in would read as low contrast.
 const PHONE = { ...phone, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" as const };
 
-// Read from the generated route tree and the views' list, so a new page or view is checked without being listed here.
+// Read from the generated route tree and Analytics' splits, so a new page or view is checked without being listed here.
 const tree = readFileSync(new URL("../src/routeTree.gen.ts", import.meta.url), "utf8");
 const byFullPath = tree.slice(tree.indexOf("export interface FileRoutesByFullPath {"));
 const ROUTES = [
@@ -28,9 +28,16 @@ const WIDTHS = [
   [844, 390],
 ] as const;
 const PUBLIC = /^\/(authorize|invite|setup|sign-in|sign-up|signed-in-again|unsubscribe|auth\/|me\/email\/|share\/)/;
-const viewsSource = readFileSync(new URL("../src/kaeso/overview/views.ts", import.meta.url), "utf8");
-const views = (name: string) => [...(new RegExp(`${name} = \\[([^\\]]*)\\]`).exec(viewsSource)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? "");
-const VIEWS = { org: views("ORG_VIEWS"), project: views("PROJECT_VIEWS") };
+const splitsSource = readFileSync(new URL("../src/kaeso/analytics/address.ts", import.meta.url), "utf8");
+const block = (start: string, end: string) => {
+  const from = splitsSource.indexOf(start);
+  return from < 0 ? "" : splitsSource.slice(from, splitsSource.indexOf(end, from));
+};
+const quoted = (text: string) => [...text.matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? "");
+const PATHS = new Map([...block("export const PATHS", "\n};").matchAll(/(\w+): "([^"]+)"/g)].map((m) => [m[1] ?? "", m[2] ?? ""]));
+const splits = (name: string) => [...quoted(block(`export const ${name}`, "\n};")), "error_kind"].flatMap((by) => PATHS.get(by) ?? []);
+const VIEWS = { org: splits("ORG_SPLITS"), project: splits("PROJECT_SPLITS") };
+if (VIEWS.org.length < 9 || VIEWS.project.length < 10) throw new Error(`Analytics has fewer views than it should: ${JSON.stringify(VIEWS)}`);
 const TABS: Record<string, string[]> = {
   "/orgs/$org/projects/$project/models": ["?tab=aliases", "?tab=prices", "?tab=retiring", "?cap=tools&status=unavailable&overridden=true"],
   "/orgs/$org/projects/$project/audit-log": ["?by_agents=true&from=2026-01-01&to=2026-01-31"],
