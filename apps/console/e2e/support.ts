@@ -156,12 +156,15 @@ export const toastText = (page: Page, text: string | RegExp) => page.getByRole("
 
 export async function stepTo(dialog: Locator, target: Locator): Promise<void> {
   const step = dialog.getByText(/^Step \d+ of \d+$/);
-  // A form in one window has no steps: its target is there from the start.
-  await expect(step.or(target).first()).toBeVisible();
+  const next = dialog.getByRole("button", { name: "Continue", exact: true });
+  // A form in one window has no steps: its target is there from the start. Later steps are in the page too, only hidden.
+  await expect(next.or(target).filter({ visible: true }).first()).toBeVisible();
   for (let i = 0; i < 8 && !(await target.isVisible()); i++) {
-    const at = (await step.textContent()) ?? "";
-    await dialog.getByRole("button", { name: "Continue", exact: true }).click();
-    await expect(step).not.toHaveText(at);
+    // A first step that decides how many there are says no number, and the step after it does.
+    const at = (await step.isVisible()) ? await step.textContent() : null;
+    await next.click();
+    await expect(step).toBeVisible();
+    if (at !== null) await expect(step).not.toHaveText(at);
   }
   await expect(target).toBeVisible();
 }
