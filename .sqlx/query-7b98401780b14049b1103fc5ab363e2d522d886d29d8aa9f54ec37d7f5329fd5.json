@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"models!\", min(model_id) AS first FROM catalogue_models WHERE org_id = $1 AND provider = $2 AND overrides ->> 'egress_dialect' = $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "models!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "first",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "7b98401780b14049b1103fc5ab363e2d522d886d29d8aa9f54ec37d7f5329fd5"
+}

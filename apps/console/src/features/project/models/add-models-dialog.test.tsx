@@ -585,6 +585,42 @@ describe("AddModelsDialog", () => {
     ]);
   });
 
+  it("never keeps the values KPMR filled in for one id when another id is typed", async () => {
+    setUp([preview({ fields: { ...preview().fields, display_name: "GPT-5", input_price: "1.25", output_price: "10" } })]);
+    const { user, dialog } = await open();
+
+    await user.click(await within(dialog).findByRole("button", { name: "Add a custom model" }));
+    const custom = await findStep(/Add a custom model/);
+    const modelId = within(custom).getByRole("textbox", { name: "Model id" });
+    await user.type(modelId, `${preview().model_id}{Enter}`);
+    expect(await within(custom).findByText(/its values are filled in\./)).toBeInTheDocument();
+    expect(within(custom).getByRole("spinbutton", { name: "Input price" })).toHaveValue("1.25");
+
+    await user.clear(modelId);
+    await user.type(modelId, "my-model{Enter}");
+    expect(await within(custom).findByText(/KPMR doesn't list it\./)).toBeInTheDocument();
+    expect(within(custom).getByRole("textbox", { name: "Display name" })).toHaveValue("");
+    expect(within(custom).getByRole("spinbutton", { name: "Input price" })).toHaveValue("");
+    expect(within(custom).getByRole("spinbutton", { name: "Output price" })).toHaveValue("");
+  });
+
+  it("unticks a model from its row, and lists one whose limits and price KPMR doesn't know", async () => {
+    setUp();
+    modelsApi({
+      models: [catalogueModel()],
+      hits: [...hits(), searchHit({ model_id: "gpt-next", name: "GPT Next", context_limit: null, input_price: null, output_price: null })],
+    });
+    const { user, dialog } = await open();
+
+    expect(await within(dialog).findByText("gpt-next")).toBeInTheDocument();
+    expect(rowOf(dialog, "gpt-next")).not.toHaveTextContent("$");
+    await user.click(within(dialog).getByText("GPT-5 mini"));
+    expect(within(dialog).getByRole("checkbox", { name: "Select gpt-5-mini" })).toBeChecked();
+    await user.click(within(dialog).getByText("GPT-5 mini"));
+    expect(within(dialog).getByRole("checkbox", { name: "Select gpt-5-mini" })).not.toBeChecked();
+    expect(within(dialog).getByRole("button", { name: "Add models" })).toHaveAttribute("aria-disabled", "true");
+  });
+
   it("adds every current model of the provider", async () => {
     setUp();
     on("POST", BATCH, { added: [catalogueModel()], skipped: [] });

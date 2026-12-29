@@ -74,6 +74,7 @@ describe("organization audit log", () => {
       event("project", system, "project", PROJECT),
       event("user", system, "user", OTHER_USER),
       event("invite", system, "invite", "inv_1"),
+      event("group", system, "group", "grp_support"),
       event("credential", system, "credential", "cred_openai"),
       event("platformkey", system, "platform_key", "opk_terraform"),
       event("org", system, "org", ORG),
@@ -88,6 +89,7 @@ describe("organization audit log", () => {
     expect(await link("test.user")).toHaveTextContent("Grace Hopper");
     expect(await link("test.invite")).toHaveAttribute("href", `${BASE}/members?tab=invites`);
     expect(await link("test.invite")).toHaveTextContent("inv_1");
+    expect(await link("test.group")).toHaveAttribute("href", `${BASE}/members?tab=groups&group=grp_support`);
     expect(await link("test.credential")).toHaveAttribute("href", `/orgs/${ORG}/providers`);
     expect(await link("test.credential")).toHaveTextContent("OpenAI production");
     expect(await link("test.platformkey")).toHaveAttribute("href", expect.stringMatching(new RegExp(`^${BASE}/platform-keys\\?key=`)));

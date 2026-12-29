@@ -2924,6 +2924,7 @@ fn custom_provider(id: &str, generation: DialectId) -> crate::providers::CustomP
         generation,
         embeddings: None,
         count_tokens: None,
+        more_formats: Vec::new(),
         server: None,
         media: Vec::new(),
         decisions: None,

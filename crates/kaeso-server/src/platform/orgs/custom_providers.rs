@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use axum::Json;
 use axum::extract::State;
@@ -7,7 +7,7 @@ use kaeso_core::id::OrgId;
 use kaeso_core::provider::{self, ProviderId};
 use kaeso_core::providers::{
     self as custom, CustomAuth, CustomProvider, DecisionsApi, DecisionsFormat, Draft,
-    ImagePlacement, MediaApi, Problem,
+    ImagePlacement, MediaApi, MoreFormat, Problem,
 };
 use kaeso_core::servers::ServerKind;
 use kaeso_kpp::DialectId;
@@ -86,6 +86,42 @@ impl From<GenerationDialect> for DialectId {
             GenerationDialect::AnthropicMessages => DialectId::AnthropicMessages,
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(
+    description = "A format a custom provider generates in besides its `generation` one, for the\n\
+    catalogue models that name it as their `egress_dialect`."
+)]
+pub struct AnotherFormat {
+    #[doc = "The format."]
+    pub format: GenerationDialect,
+    #[doc = "Whether it counts tokens in it; only `openai_responses` and\n\
+        `anthropic_messages` have an endpoint for that."]
+    pub count_tokens: bool,
+}
+
+impl From<AnotherFormat> for MoreFormat {
+    fn from(m: AnotherFormat) -> Self {
+        MoreFormat {
+            format: m.format.into(),
+            count_tokens: m.count_tokens,
+        }
+    }
+}
+
+impl From<&MoreFormat> for AnotherFormat {
+    fn from(m: &MoreFormat) -> Self {
+        AnotherFormat {
+            format: generation_view(m.format),
+            count_tokens: m.count_tokens,
+        }
+    }
+}
+
+fn more_formats(given: Vec<AnotherFormat>) -> Vec<MoreFormat> {
+    given.into_iter().map(Into::into).collect()
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -197,8 +233,12 @@ pub struct CustomProviderView {
     pub base_url: String,
     #[doc = "How Kaeso sends the provider key."]
     pub auth: CustomAuthView,
-    #[doc = "The format of its generation models."]
+    #[doc = "The format of its generation models that name none of their own."]
     pub generation: GenerationDialect,
+    #[doc = "The formats it generates in besides `generation`, which a catalogue model\n\
+        can name as its `egress_dialect`."]
+    #[schema(example = json!([{ "format": "anthropic_messages", "count_tokens": false }]))]
+    pub more_formats: Vec<AnotherFormat>,
     #[doc = "The format of its embeddings models; `null` when it has none."]
     pub embeddings: Option<EmbeddingsDialect>,
     #[doc = "The format in which it counts tokens, its `generation` format;\n\
@@ -253,6 +293,7 @@ fn view(row: &CustomProviderRow, in_use: InUse) -> ApiResult<CustomProviderView>
         base_url: p.base_url().as_str().to_owned(),
         auth: p.auth().into(),
         generation: generation_view(p.generation()),
+        more_formats: p.more_formats().iter().map(Into::into).collect(),
         embeddings: p.embeddings().map(|_| EmbeddingsDialect::OpenaiEmbeddings),
         count_tokens: p.count_tokens().map(generation_view),
         server: p.server(),
@@ -285,8 +326,12 @@ pub struct CustomProviderCreate {
     pub base_url: String,
     #[doc = "How Kaeso sends the provider key."]
     pub auth: CustomAuthView,
-    #[doc = "The format of its generation models."]
+    #[doc = "The format of its generation models that name none of their own."]
     pub generation: GenerationDialect,
+    #[doc = "The formats it generates in besides `generation`, all with the same base URL\n\
+        and key; absent for none. `generation` itself is left out."]
+    #[serde(default)]
+    pub more_formats: Vec<AnotherFormat>,
     #[doc = "The format of its embeddings models; absent or `null` for none."]
     #[serde(default)]
     pub embeddings: Option<EmbeddingsDialect>,
@@ -325,8 +370,13 @@ pub struct CustomProviderUpdate {
     pub base_url: Option<String>,
     #[doc = "A new way to send the key; `none` only once the provider has no keys."]
     pub auth: Option<CustomAuthView>,
-    #[doc = "A new generation format."]
+    #[doc = "A new generation format. Catalogue models that name the old one as their\n\
+        `egress_dialect` move to the new one, in every project, unless\n\
+        `more_formats` keeps the old one."]
     pub generation: Option<GenerationDialect>,
+    #[doc = "The formats it generates in besides `generation`; `[]` for none. One goes only\n\
+        while no catalogue model names it."]
+    pub more_formats: Option<Vec<AnotherFormat>>,
     #[doc = "A new embeddings format; `null` for none."]
     #[serde(default, deserialize_with = "present")]
     #[schema(value_type = Option<EmbeddingsDialect>, nullable)]
@@ -426,6 +476,14 @@ fn problem(p: Problem) -> ApiError {
             "count_tokens",
             "`count_tokens` must be `null` or the `generation` format, which must count tokens.",
         ),
+        Problem::MoreFormats => (
+            "more_formats",
+            "`more_formats` can hold `openai_chat`, `openai_responses` and `anthropic_messages`.",
+        ),
+        Problem::MoreFormatsCount => (
+            "more_formats",
+            "`openai_chat` counts no tokens; set its `count_tokens` to `false`.",
+        ),
         Problem::DecisionsPath => (
             "decisions.path",
             "`decisions.path` must be a path such as `/v1/systemone`, without a query or `..`.",
@@ -471,7 +529,8 @@ async fn in_use(state: &AppState, org: Uuid) -> ApiResult<BTreeMap<String, InUse
 }
 
 async fn forget(state: &AppState, org: Uuid, more: Vec<Uuid>) -> ApiResult<()> {
-    let mut projects = store::org_projects(&state.pg, org).await?;
+    // `more` names a project once for each of its models.
+    let mut projects = BTreeSet::from_iter(store::org_projects(&state.pg, org).await?);
     projects.extend(more);
     service::forget(state, projects).await;
     crate::services::limits::forget_org(state, org).await;
@@ -563,6 +622,7 @@ pub async fn create(
         generation: req.generation.into(),
         embeddings: req.embeddings.map(Into::into),
         count_tokens: req.count_tokens.map(Into::into),
+        more_formats: more_formats(req.more_formats),
         server: req.server,
         media: req.media.unwrap_or_else(|| {
             req.server
@@ -605,13 +665,45 @@ pub async fn create(
     Ok((StatusCode::CREATED, etag(row.revision), Json(shown)))
 }
 
+// A model that names its own format is sent in it whatever its provider's settings say, so a
+// further format goes only once no model names it. Models that name the old `generation` move to
+// the new one instead (`move_models`).
+async fn keep_formats_in_use(
+    tx: &mut sqlx::PgConnection,
+    org: Uuid,
+    before: &CustomProvider,
+    after: &CustomProvider,
+) -> ApiResult<()> {
+    let gone = before
+        .more_formats()
+        .iter()
+        .map(|m| m.format)
+        .filter(|d| !after.dialects().contains(d));
+    for format in gone {
+        let (models, first) = store::sent_in(&mut *tx, org, before.id().as_str(), format).await?;
+        if let Some(first) = first {
+            let used = if models == 1 {
+                format!("the model `{first}` is sent in it")
+            } else {
+                format!("{models} models are sent in it, such as `{first}`")
+            };
+            return Err(ApiError::invalid(
+                "more_formats",
+                format!("Keep `{format}`: {used}."),
+            ));
+        }
+    }
+    Ok(())
+}
+
 #[utoipa::path(
     patch,
     path = "/orgs/{org}/custom-providers/{provider}",
     summary = "Changes a custom provider's name, base URL, key style or formats.",
     description = "With `If-Match`, only while the provider is still at that revision; a\n\
     newer one answers 412. A new base URL, key style or format makes its\n\
-    models `unchecked` again.",
+    models `unchecked` again. The audit log says how many models moved to a new\n\
+    `generation` format.",
     tag = "orgs",
     params(("org" = OrgId, Path), ("provider" = ProviderId, Path), ("If-Match" = Option<String>, Header, description = "The `ETag` the change is meant for, such as `\"3\"`.")),
     request_body = CustomProviderUpdate,
@@ -647,6 +739,9 @@ pub async fn update(
     if let Some(g) = req.generation {
         draft.generation = g.into();
     }
+    if let Some(more) = req.more_formats {
+        draft.more_formats = more_formats(more);
+    }
     if let Some(e) = req.embeddings {
         draft.embeddings = e.map(Into::into);
     }
@@ -675,6 +770,7 @@ pub async fn update(
             "Delete the provider's keys before switching it to no key.",
         ));
     }
+    keep_formats_in_use(&mut tx, org, &before_provider, &after_provider).await?;
     if after_provider.base_url() != before_provider.base_url() {
         check_reach(&state, after_provider.base_url()).await?;
     }
@@ -686,13 +782,23 @@ pub async fn update(
         .await?
         .ok_or_else(|| ApiError::internal("changed custom provider vanished"))?;
     let after = view(&row, used)?;
+    let old = before_provider.generation();
+    let moved = if after_provider.dialects().contains(&old) {
+        Vec::new()
+    } else {
+        store::move_models(&mut *tx, org, &id, old, after_provider.generation()).await?
+    };
+    let mut audited = serde_json::to_value(&after).map_err(ApiError::internal)?;
+    if let Some(fields) = audited.as_object_mut().filter(|_| !moved.is_empty()) {
+        fields.insert("moved_models".into(), moved.len().into());
+    }
     ctx.audit(Some(ctx.org()?.id()), Action::CustomProviderUpdate)
         .target("custom_provider", &id)
         .before(&before)
-        .after(&after)
+        .after(&audited)
         .write(&mut tx)
         .await?;
-    let reset = if after_provider.base_url() != before_provider.base_url()
+    let mut projects = if after_provider.base_url() != before_provider.base_url()
         || after_provider.auth() != before_provider.auth()
         || after_provider.dialects() != before_provider.dialects()
     {
@@ -700,8 +806,9 @@ pub async fn update(
     } else {
         Vec::new()
     };
+    projects.extend(moved);
     tx.commit().await?;
-    forget(&state, org, reset).await?;
+    forget(&state, org, projects).await?;
     Ok((etag(row.revision), Json(after)))
 }
 
@@ -775,6 +882,10 @@ pub struct CustomProviderDetect {
     #[doc = "The generation format; absent to detect it."]
     #[serde(default)]
     pub generation: Option<GenerationDialect>,
+    #[doc = "The formats it generates in besides `generation`, `[]` for none; absent to\n\
+        detect them."]
+    #[serde(default)]
+    pub more_formats: Option<Vec<AnotherFormat>>,
     #[doc = "The embeddings format, `null` for none; absent to detect it."]
     #[serde(default, deserialize_with = "present")]
     #[schema(value_type = Option<EmbeddingsDialect>, nullable)]
@@ -825,6 +936,9 @@ pub struct CustomProviderDetection {
     pub auth: CustomAuthView,
     #[doc = "The format the server generates in."]
     pub generation: GenerationDialect,
+    #[doc = "The formats it answers besides `generation`, with the same key."]
+    #[schema(example = json!([{ "format": "openai_responses", "count_tokens": false }]))]
+    pub more_formats: Vec<AnotherFormat>,
     #[doc = "The embeddings format the server answers; `null` when it answers none."]
     pub embeddings: Option<EmbeddingsDialect>,
     #[doc = "The format the server counts tokens in; `null` when it counts none."]
@@ -858,6 +972,12 @@ fn fixed_of(req: &CustomProviderDetect) -> ApiResult<Fixed> {
         server: req.server,
         auth: req.auth.map(Into::into),
         generation,
+        more_formats: req
+            .more_formats
+            .clone()
+            .map(|given| custom::more_formats(generation, more_formats(given)))
+            .transpose()
+            .map_err(problem)?,
         embeddings: req.embeddings.map(|e| e.is_some()),
         count_tokens,
     })
@@ -896,6 +1016,14 @@ fn failure(f: Failure, fixed: &Fixed) -> ApiError {
         Failure::Missing(Missing::Generation(path)) => ApiError::invalid(
             "generation",
             format!("The server has no `{path}`; choose another API format."),
+        ),
+        Failure::Missing(Missing::MoreFormat(path)) => ApiError::invalid(
+            "more_formats",
+            format!("The server has no `{path}`; turn that API format off."),
+        ),
+        Failure::Missing(Missing::MoreFormatCount(path)) => ApiError::invalid(
+            "more_formats",
+            format!("The server has no `{path}`; turn token counting off."),
         ),
         Failure::Missing(Missing::Embeddings) => ApiError::invalid(
             "embeddings",
@@ -1012,13 +1140,13 @@ pub async fn detect(
     if url.scheme() == "http" {
         check_reach(&state, &url).await?;
     }
-    let (url, found) = match detect_at(&state, &url, key.as_ref(), fixed).await {
+    let (url, found) = match detect_at(&state, &url, key.as_ref(), fixed.clone()).await {
         Err(Failure::Unreachable) if !custom::has_scheme(typed) => {
             let mut plain = url.clone();
             if plain.set_scheme("http").is_err() {
                 return Err(failure(Failure::Unreachable, &fixed));
             }
-            match detect_at(&state, &plain, key.as_ref(), fixed).await {
+            match detect_at(&state, &plain, key.as_ref(), fixed.clone()).await {
                 Ok(found) => (plain, found),
                 Err(Failure::AddressRefused | Failure::Unreachable) => {
                     return Err(failure(Failure::Unreachable, &fixed));
@@ -1052,6 +1180,7 @@ pub async fn detect(
         name,
         auth: s.auth.into(),
         generation: generation_view(s.generation),
+        more_formats: s.more_formats.iter().map(Into::into).collect(),
         embeddings: s.embeddings.then_some(EmbeddingsDialect::OpenaiEmbeddings),
         count_tokens: s.count_tokens.then(|| generation_view(s.generation)),
         server: found.server,

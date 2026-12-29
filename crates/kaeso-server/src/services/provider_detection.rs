@@ -7,11 +7,12 @@ use kaeso_codecs::openai_chat::CHAT_COMPLETIONS_PATH;
 use kaeso_codecs::openai_embeddings::EMBEDDINGS_PATH;
 use kaeso_codecs::openai_responses::{INPUT_TOKENS_PATH, RESPONSES_PATH};
 use kaeso_codecs::{HeaderList, dispatch};
-use kaeso_core::providers::CustomAuth;
+use kaeso_core::providers::{CustomAuth, GENERATION_DIALECTS, MoreFormat};
 use kaeso_core::servers::{self, ServerKind};
 use kaeso_kpp::{DialectId, ModelInfo, ModelsQuery};
 use kaeso_upstream::{Call, Outgoing, ResponseBody, Timeouts, UpstreamError};
 use secrecy::SecretString;
+use tokio::time::Instant;
 use url::Url;
 
 use crate::state::AppState;
@@ -21,20 +22,24 @@ const MAX_LISTING_PAGES: usize = 50;
 
 const LONGEST_WAIT: Duration = Duration::from_secs(30);
 const DETECTION_BUDGET: Duration = Duration::from_secs(60);
+// What the question for further formats may take of it.
+const MORE_FORMATS_BUDGET: Duration = Duration::from_secs(10);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
     pub auth: CustomAuth,
     pub generation: DialectId,
+    pub more_formats: Vec<MoreFormat>,
     pub embeddings: bool,
     pub count_tokens: bool,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Fixed {
     pub server: Option<Option<ServerKind>>,
     pub auth: Option<CustomAuth>,
     pub generation: Option<DialectId>,
+    pub more_formats: Option<Vec<MoreFormat>>,
     pub embeddings: Option<bool>,
     pub count_tokens: Option<bool>,
 }
@@ -56,6 +61,8 @@ pub struct Detected {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Missing {
     Generation(&'static str),
+    MoreFormat(&'static str),
+    MoreFormatCount(&'static str),
     Embeddings,
     CountTokens(&'static str),
 }
@@ -172,6 +179,22 @@ fn writes_no_text(id: &str) -> bool {
     ["embed", "bge-", "rerank", "whisper", "transcribe", "tts"]
         .iter()
         .any(|part| id.contains(part))
+}
+
+/// The generation formats the server's listing says `m` takes; `None` when it doesn't say.
+pub fn formats_of(m: &ModelInfo) -> Option<Vec<DialectId>> {
+    let named: Vec<String> = serde_json::from_str(m.extras.fields.get(FORMATS)?.get()).ok()?;
+    Some(
+        named
+            .iter()
+            .filter_map(|f| match f.as_str() {
+                "openai" => Some(DialectId::OpenAiChat),
+                "openai-response" => Some(DialectId::OpenAiResponses),
+                "anthropic" => Some(DialectId::AnthropicMessages),
+                _ => None,
+            })
+            .collect(),
+    )
 }
 
 // Whether, by the server's own word, Messages can't be the one format for the models it `lists`
@@ -443,6 +466,70 @@ impl Prober<'_> {
         })
     }
 
+    // What `path` answers, unless it takes longer than `until`.
+    async fn answer_by(&self, until: Instant, auth: CustomAuth, path: &str) -> Route {
+        match tokio::time::timeout_at(until, self.route(auth, path)).await {
+            Ok(Ok(route)) => route,
+            Ok(Err(_)) | Err(_) => Route::Unclear,
+        }
+    }
+
+    // The formats that answer besides `generation`, and whether one of them refused the key. All
+    // are asked at once, and one without an answer in time isn't offered: a server that hangs on
+    // paths it doesn't know is found all the same.
+    async fn more_formats(
+        &self,
+        until: Instant,
+        auth: CustomAuth,
+        generation: DialectId,
+    ) -> (Vec<MoreFormat>, bool) {
+        let asked = GENERATION_DIALECTS
+            .into_iter()
+            .filter(|d| *d != generation)
+            .map(|format| async move {
+                let counts = async {
+                    match counting_path(format) {
+                        Some(path) => self.answer_by(until, auth, path).await == Route::Present,
+                        None => false,
+                    }
+                };
+                let route = self.answer_by(until, auth, generation_path(format));
+                let (route, count_tokens) = tokio::join!(route, counts);
+                (
+                    route,
+                    MoreFormat {
+                        format,
+                        count_tokens,
+                    },
+                )
+            });
+        let answers = futures::future::join_all(asked).await;
+        let refused = answers.iter().any(|(route, _)| *route == Route::Refused);
+        let found = answers
+            .into_iter()
+            .filter_map(|(route, m)| (route == Route::Present).then_some(m))
+            .collect();
+        (found, refused)
+    }
+
+    async fn check_formats(&self, auth: CustomAuth, given: &[MoreFormat]) -> Result<(), Failure> {
+        for m in given {
+            let path = generation_path(m.format);
+            match self.route(auth, path).await? {
+                Route::Missing => return Err(Failure::Missing(Missing::MoreFormat(path))),
+                Route::Refused => return Err(Failure::KeyRefused),
+                Route::Present | Route::Unclear => {}
+            }
+            if m.count_tokens
+                && let Some(path) = counting_path(m.format)
+                && self.route(auth, path).await? == Route::Missing
+            {
+                return Err(Failure::Missing(Missing::MoreFormatCount(path)));
+            }
+        }
+        Ok(())
+    }
+
     async fn generation(&self, auth: CustomAuth, listing: &Listing) -> Result<DialectId, Failure> {
         if matches!(listing, Listing::Anthropic(_)) {
             if self.route(auth, MESSAGES_PATH).await? == Route::Missing
@@ -595,6 +682,39 @@ async fn settings(
         Route::Present | Route::Unclear | Route::Missing => {}
     }
 
+    let more_formats = match fixed.more_formats {
+        Some(mut given) => {
+            given.retain(|m| m.format != generation);
+            prober.check_formats(auth, &given).await?;
+            given
+        }
+        None => {
+            let until = Instant::now() + MORE_FORMATS_BUDGET;
+            let (found, refused) = prober.more_formats(until, auth, generation).await;
+            // Some gateways take `x-api-key` on Messages alone and Bearer everywhere; all formats
+            // share one style, so the one more of them take wins.
+            let by_bearer = if refused && fixed.auth.is_none() && auth == CustomAuth::XApiKey {
+                let (first, (more, _)) = tokio::join!(
+                    prober.answer_by(until, CustomAuth::Bearer, path),
+                    prober.more_formats(until, CustomAuth::Bearer, generation)
+                );
+                if first == Route::Present {
+                    more
+                } else {
+                    Vec::new()
+                }
+            } else {
+                Vec::new()
+            };
+            if by_bearer.len() > found.len() {
+                auth = CustomAuth::Bearer;
+                by_bearer
+            } else {
+                found
+            }
+        }
+    };
+
     let embeddings = match fixed.embeddings {
         Some(false) => false,
         Some(true) => {
@@ -621,6 +741,7 @@ async fn settings(
         settings: Settings {
             auth,
             generation,
+            more_formats,
             embeddings,
             count_tokens,
         },

@@ -181,6 +181,7 @@ async fn admins_add_change_and_delete_custom_providers_with_their_own_rights_and
             "base_url": "http://127.0.0.1:9/serving",
             "auth": "bearer",
             "generation": "openai_chat",
+            "more_formats": [],
             "embeddings": "openai_embeddings",
             "count_tokens": null,
             "server": null,
@@ -742,6 +743,305 @@ async fn a_request_reaches_a_custom_provider_in_each_generation_format_and_for_e
         ids.contains(&"lab-chat/house-embed".to_owned()) || ids.contains(&"house-embed".to_owned()),
         "{ids:?}"
     );
+}
+
+#[tokio::test]
+async fn each_model_of_one_custom_provider_is_sent_and_counted_in_its_own_format_with_one_key() {
+    let env = env().await;
+    let (app, owner) = (&env.app, &env.owner);
+    let added = add_provider(
+        app,
+        owner,
+        json!({
+            "id": "lab", "name": "Lab", "base_url": env.mock.base_url, "auth": "bearer", "generation": "openai_chat",
+            "more_formats": [
+                { "format": "anthropic_messages", "count_tokens": true },
+                { "format": "openai_responses", "count_tokens": false },
+            ],
+        }),
+    )
+    .await
+    .expect_status(StatusCode::CREATED);
+    assert_eq!(
+        added.body["more_formats"],
+        json!([
+            { "format": "openai_responses", "count_tokens": false },
+            { "format": "anthropic_messages", "count_tokens": true },
+        ])
+    );
+    key(app, owner, "lab", LAB_SECRET).await;
+    let secret = format!("Bearer {LAB_SECRET}");
+    for (model, format, path) in [
+        ("house-chat", "openai_chat", "/v1/chat/completions"),
+        ("house-responses", "openai_responses", "/v1/responses"),
+        ("house-claude", "anthropic_messages", "/v1/messages"),
+    ] {
+        add_model(app, owner, &env.project, custom_model("lab", model, format))
+            .await
+            .expect_status(StatusCode::CREATED);
+        for (from, anthropic) in [("/v1/chat/completions", false), ("/v1/messages", true)] {
+            env.mock.clear();
+            let name = format!("lab/{model}");
+            let body = if anthropic {
+                messages(&name, "hi")
+            } else {
+                chat(&name, "hi")
+            };
+            let r = call(&env, from, Some(&env.key), anthropic, Some(body)).await;
+            assert_eq!(r.status, StatusCode::OK, "{model} via {from}: {}", r.text());
+            let sent = env.mock.last().unwrap();
+            assert_eq!(sent.path, path, "{model} via {from}");
+            assert_eq!(
+                sent.header("authorization"),
+                Some(secret.as_str()),
+                "{model}"
+            );
+        }
+    }
+
+    let count = async |model: &str| {
+        env.mock.clear();
+        call(
+            &env,
+            "/v1/messages/count_tokens",
+            Some(&env.key),
+            true,
+            Some(json!({ "model": model, "messages": [{ "role": "user", "content": "hi" }] })),
+        )
+        .await
+    };
+    let r = count("lab/house-claude").await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(env.mock.last().unwrap().path, "/v1/messages/count_tokens");
+    for model in ["lab/house-chat", "lab/house-responses"] {
+        assert!(count(model).await.estimated_count() > 0, "{model}");
+        assert!(env.mock.last().is_none(), "{model}");
+    }
+}
+
+#[tokio::test]
+async fn a_format_of_a_custom_provider_goes_only_once_no_model_is_sent_in_it() {
+    let env = env().await;
+    let (app, owner) = (&env.app, &env.owner);
+    let path = format!("/orgs/{}/custom-providers/lab", owner.org_id);
+    let change = async |body: Value| {
+        app.call(Method::PATCH, &path, Some(body), Some(&owner.cookie))
+            .await
+    };
+    let messages = json!([{ "format": "anthropic_messages", "count_tokens": false }]);
+    add_provider(
+        app,
+        owner,
+        json!({ "id": "lab", "name": "Lab", "base_url": env.mock.base_url, "auth": "bearer",
+            "generation": "openai_chat", "more_formats": messages }),
+    )
+    .await
+    .expect_status(StatusCode::CREATED);
+    let mut models = Vec::new();
+    for model in ["house-haiku", "house-sonnet"] {
+        let added = add_model(
+            app,
+            owner,
+            &env.project,
+            custom_model("lab", model, "anthropic_messages"),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+        models.push(added.body["id"].as_str().unwrap().to_owned());
+    }
+    add_model(
+        app,
+        owner,
+        &env.project,
+        custom_model("lab", "house-luna", "openai_responses"),
+    )
+    .await
+    .expect_status(StatusCode::BAD_REQUEST);
+
+    let kept = change(json!({ "more_formats": [] }))
+        .await
+        .expect_status(StatusCode::BAD_REQUEST);
+    assert_eq!(kept.body["error"]["param"], "more_formats");
+    assert_eq!(
+        kept.body["error"]["message"],
+        "Keep `anthropic_messages`: 2 models are sent in it, such as `house-haiku`."
+    );
+    change(json!({ "generation": "openai_responses", "more_formats": [] }))
+        .await
+        .expect_status(StatusCode::BAD_REQUEST);
+
+    // The other way round, nothing goes: Messages becomes the first format and Chat stays.
+    let turned = change(json!({ "generation": "anthropic_messages",
+        "more_formats": [{ "format": "openai_chat", "count_tokens": false }] }))
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(turned.body["generation"], "anthropic_messages");
+    assert_eq!(turned.body["more_formats"][0]["format"], "openai_chat");
+    let same = change(json!({ "name": "Lab 2" }))
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(same.body["more_formats"], turned.body["more_formats"]);
+
+    for id in &models {
+        app.call(
+            Method::PATCH,
+            &format!(
+                "/orgs/{}/projects/{}/models/{id}",
+                owner.org_id, env.project
+            ),
+            Some(json!({ "overrides": { "egress_dialect": "openai_chat" } })),
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    }
+    let one = change(json!({ "generation": "openai_chat", "more_formats": [] }))
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(one.body["more_formats"], json!([]));
+
+    let refused = change(json!({ "generation": "anthropic_messages",
+        "more_formats": [{ "format": "openai_chat", "count_tokens": true }] }))
+    .await
+    .expect_status(StatusCode::BAD_REQUEST);
+    assert_eq!(
+        refused.body["error"]["message"],
+        "`openai_chat` counts no tokens; set its `count_tokens` to `false`."
+    );
+}
+
+#[tokio::test]
+async fn a_new_first_format_takes_the_models_of_the_old_one_along_in_every_project() {
+    let env = env().await;
+    let (app, owner) = (&env.app, &env.owner);
+    let path = format!("/orgs/{}/custom-providers/lab", owner.org_id);
+    add_provider(
+        app,
+        owner,
+        json!({ "id": "lab", "name": "Lab", "base_url": env.mock.base_url, "auth": "bearer", "generation": "openai_chat",
+            "embeddings": "openai_embeddings", "more_formats": [{ "format": "openai_responses", "count_tokens": false }] }),
+    )
+    .await
+    .expect_status(StatusCode::CREATED);
+    key(app, owner, "lab", LAB_SECRET).await;
+    let second = app
+        .post(
+            &format!("/orgs/{}/projects", owner.org_id),
+            json!({ "name": "Second" }),
+            Some(&owner.cookie),
+        )
+        .await
+        .body["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let mut embed = custom_model("lab", "house-embed", "openai_embeddings");
+    let overrides = embed["overrides"].as_object_mut().unwrap();
+    overrides.remove("output_limit");
+    overrides.insert("output_modalities".into(), json!(["embedding"]));
+    overrides.insert("output_price".into(), json!("0"));
+    for (project, body) in [
+        (&env.project, custom_model("lab", "house", "openai_chat")),
+        (&second, custom_model("lab", "house", "openai_chat")),
+        (
+            &env.project,
+            custom_model("lab", "house-kept", "openai_responses"),
+        ),
+        (&env.project, embed),
+    ] {
+        add_model(app, owner, project, body)
+            .await
+            .expect_status(StatusCode::CREATED);
+    }
+    let sent = async |project: &str| -> Vec<(String, String, i64)> {
+        let r = app
+            .get(
+                &format!("/orgs/{}/projects/{project}/models", owner.org_id),
+                &owner.cookie,
+            )
+            .await
+            .expect_status(StatusCode::OK);
+        let mut models: Vec<_> = r.body["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|m| m["provider"] == "lab")
+            .map(|m| {
+                let text = |name: &str| m[name].as_str().unwrap().to_owned();
+                (
+                    text("model_id"),
+                    text("egress_dialect"),
+                    m["revision"].as_i64().unwrap(),
+                )
+            })
+            .collect();
+        models.sort();
+        models
+    };
+    // The gateway has the project's models in its cache before the change.
+    let ask = async || {
+        env.mock.clear();
+        let r = call(
+            &env,
+            "/v1/chat/completions",
+            Some(&env.key),
+            false,
+            Some(chat("lab/house", "hi")),
+        )
+        .await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        env.mock.last().unwrap().path
+    };
+    assert_eq!(ask().await, "/v1/chat/completions");
+
+    app.call(
+        Method::PATCH,
+        &path,
+        Some(json!({ "generation": "anthropic_messages" })),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let model = |id: &str, format: &str, revision| (id.to_owned(), format.to_owned(), revision);
+    assert_eq!(
+        sent(&env.project).await,
+        [
+            model("house", "anthropic_messages", 2),
+            model("house-embed", "openai_embeddings", 1),
+            model("house-kept", "openai_responses", 1),
+        ]
+    );
+    assert_eq!(
+        sent(&second).await,
+        [model("house", "anthropic_messages", 2)]
+    );
+    assert_eq!(ask().await, "/v1/messages");
+    let moved = |entries: Vec<Value>| {
+        entries
+            .into_iter()
+            .find(|e| e["action"] == "custom_provider.update")
+            .unwrap()["after"]["moved_models"]
+            .clone()
+    };
+    assert_eq!(moved(audit_actions(app, owner).await), 2);
+
+    // Kept among the others, the old format keeps its models.
+    app.call(
+        Method::PATCH,
+        &path,
+        Some(json!({ "generation": "openai_chat", "more_formats": [
+            { "format": "openai_responses", "count_tokens": false },
+            { "format": "anthropic_messages", "count_tokens": false },
+        ] })),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(
+        sent(&second).await,
+        [model("house", "anthropic_messages", 2)]
+    );
+    assert_eq!(moved(audit_actions(app, owner).await), Value::Null);
 }
 
 #[tokio::test]
@@ -1542,6 +1842,8 @@ enum Takes {
     Bearer,
     XApiKey,
     Either,
+    // Bearer everywhere, `x-api-key` on the listing and Messages alone.
+    XApiKeyOnMessages,
     Nothing,
 }
 
@@ -1593,8 +1895,14 @@ async fn lab_answer(
         Takes::Bearer => bearer,
         Takes::XApiKey => x_api_key,
         Takes::Either => bearer || x_api_key,
+        Takes::XApiKeyOnMessages => {
+            bearer || (x_api_key && (path == "/v1/models" || path.starts_with("/v1/messages")))
+        }
         Takes::Nothing => true,
     };
+    if lab.routes.contains(&format!("hangs:{path}").as_str()) {
+        std::future::pending::<()>().await;
+    }
     let json = [("content-type", "application/json")];
     if lab.shape == Shape::Page {
         return (
@@ -1710,6 +2018,7 @@ async fn kaeso_detects_an_openai_compatible_server_from_its_base_url_and_key() {
             "id": "vllm",
             "auth": "bearer",
             "generation": "openai_chat",
+            "more_formats": [],
             "embeddings": "openai_embeddings",
             "count_tokens": null,
             "server": "vllm",
@@ -1904,6 +2213,139 @@ async fn a_gateway_that_lists_in_both_forms_gets_messages_unless_it_says_a_model
             ]),
             "{case}: each limit from the form that names it, Anthropic's first"
         );
+    }
+}
+
+#[tokio::test]
+async fn kaeso_detects_every_format_a_server_answers_and_checks_the_ones_it_is_given() {
+    let s = TestServices::start().await;
+    let app = App::start_with(&s, &[LOOPBACK]).await;
+    let owner = app.setup().await;
+    let (host, _) = lab(
+        Shape::OpenAi,
+        Takes::Bearer,
+        &[
+            "/v1/chat/completions",
+            "/v1/messages",
+            "/v1/messages/count_tokens",
+        ],
+    )
+    .await;
+    let ask = |more: Option<Value>| {
+        let mut body = json!({ "base_url": format!("http://{host}"), "key": LAB_SECRET });
+        if let Some(more) = more {
+            body["more_formats"] = more;
+        }
+        body
+    };
+    let found = detect(&app, &owner, ask(None))
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(found.body["generation"], "openai_chat");
+    assert_eq!(found.body["count_tokens"], Value::Null);
+    let all = json!([{ "format": "anthropic_messages", "count_tokens": true }]);
+    assert_eq!(found.body["more_formats"], all);
+
+    let given = json!([{ "format": "anthropic_messages", "count_tokens": false }]);
+    let found = detect(&app, &owner, ask(Some(given.clone())))
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(found.body["more_formats"], given);
+    let missing = detect(
+        &app,
+        &owner,
+        ask(Some(
+            json!([{ "format": "openai_responses", "count_tokens": true }]),
+        )),
+    )
+    .await
+    .expect_status(StatusCode::BAD_REQUEST);
+    assert_eq!(missing.body["error"]["param"], "more_formats");
+    assert_eq!(
+        missing.body["error"]["message"],
+        "The server has no `/v1/responses`; turn that API format off."
+    );
+}
+
+#[tokio::test]
+async fn a_server_that_hangs_on_a_path_it_does_not_know_is_found_in_time() {
+    let s = TestServices::start().await;
+    let app = App::start_with(&s, &[LOOPBACK]).await;
+    let owner = app.setup().await;
+    let (host, lab) = lab(
+        Shape::OpenAi,
+        Takes::Bearer,
+        &[
+            "/v1/chat/completions",
+            "/v1/responses",
+            "hangs:/v1/messages",
+            "hangs:/v1/messages/count_tokens",
+        ],
+    )
+    .await;
+    let started = std::time::Instant::now();
+    let found = detect(
+        &app,
+        &owner,
+        json!({ "base_url": format!("http://{host}"), "key": LAB_SECRET }),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(25),
+        "{:?}",
+        started.elapsed()
+    );
+    assert_eq!(found.body["generation"], "openai_chat");
+    let responses = json!([{ "format": "openai_responses", "count_tokens": false }]);
+    assert_eq!(found.body["more_formats"], responses);
+
+    // A list that names a format many times asks the server once.
+    lab.seen.lock().unwrap().clear();
+    detect(
+        &app,
+        &owner,
+        json!({ "base_url": format!("http://{host}"), "key": LAB_SECRET, "generation": "openai_chat",
+            "more_formats": vec![responses[0].clone(); 500] }),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let asked = lab.seen.lock().unwrap().clone();
+    assert_eq!(
+        asked
+            .iter()
+            .filter(|(_, p, _)| p == "/v1/responses")
+            .count(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn a_gateway_that_takes_x_api_key_on_messages_alone_is_called_with_bearer_for_all_its_formats()
+ {
+    const LISTED: &str = r#"{"object":"list","data":[{"id":"lab-sonnet","object":"model","created":1,"owned_by":"lab"}]}"#;
+    let s = TestServices::start().await;
+    let app = App::start_with(&s, &[LOOPBACK]).await;
+    let owner = app.setup().await;
+    for (routes, auth, more) in [
+        (
+            &["/v1/messages", "/v1/chat/completions"][..],
+            "bearer",
+            json!([{ "format": "openai_chat", "count_tokens": false }]),
+        ),
+        (&["/v1/messages"][..], "x_api_key", json!([])),
+    ] {
+        let (host, _) = lab(Shape::Both(LISTED), Takes::XApiKeyOnMessages, routes).await;
+        let found = detect(
+            &app,
+            &owner,
+            json!({ "base_url": format!("http://{host}"), "key": LAB_SECRET }),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+        assert_eq!(found.body["generation"], "anthropic_messages");
+        assert_eq!(found.body["auth"], auth);
+        assert_eq!(found.body["more_formats"], more);
     }
 }
 
@@ -2260,6 +2702,59 @@ async fn offered_models_bring_the_prices_their_providers_list_names_and_say_so()
             let added = add_model(&env.app, &env.owner, &env.project, body).await;
             assert_eq!(added.status, StatusCode::CREATED, "{:?}", added.body);
         }
+    }
+}
+
+#[tokio::test]
+async fn an_offered_model_starts_in_a_format_its_listing_names_when_its_provider_has_several() {
+    const LISTED: &str = r#"{"object":"list","data":[
+        {"id":"lab/claude-sonnet","object":"model","created":1,"owned_by":"lab","supported_endpoint_types":["openai","anthropic"]},
+        {"id":"lab/luna","object":"model","created":1,"owned_by":"lab","supported_endpoint_types":["anthropic","openai"]},
+        {"id":"lab/only-messages","object":"model","created":1,"owned_by":"lab","supported_endpoint_types":["anthropic"]},
+        {"id":"lab/only-responses","object":"model","created":1,"owned_by":"lab","supported_endpoint_types":["openai-response"]},
+        {"id":"lab/silent","object":"model","created":1,"owned_by":"lab"}]}"#;
+    let env = env().await;
+    let (host, _) = lab(Shape::Both(LISTED), Takes::Bearer, &[]).await;
+    let messages = json!([{ "format": "anthropic_messages", "count_tokens": false }]);
+    for (id, more, formats) in [
+        ("lab-one", json!([]), [None; 5]),
+        (
+            "lab-two",
+            messages,
+            [
+                Some("anthropic_messages"),
+                Some("openai_chat"),
+                Some("anthropic_messages"),
+                None,
+                None,
+            ],
+        ),
+    ] {
+        add_provider(
+            &env.app,
+            &env.owner,
+            json!({ "id": id, "name": id, "base_url": format!("http://{host}"), "auth": "bearer",
+                "generation": "openai_chat", "more_formats": more }),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+        key(&env.app, &env.owner, id, LAB_SECRET).await;
+        let path = format!(
+            "/orgs/{}/projects/{}/models/offered?provider={id}",
+            env.owner.org_id, env.project
+        );
+        let r = env
+            .app
+            .get(&path, &env.owner.cookie)
+            .await
+            .expect_status(StatusCode::OK);
+        let named: Vec<Option<&str>> = r.body["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m["detected"]["egress_dialect"].as_str())
+            .collect();
+        assert_eq!(named, formats, "{id}: {:?}", r.body);
     }
 }
 

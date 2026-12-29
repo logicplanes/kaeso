@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE custom_providers SET name = $3, base_url = $4, auth = $5, generation = $6, embeddings = $7, count_tokens = $8, more_formats = $9, server = $10, media = $11, decisions = $12, revision = revision + 1, updated_at = now() WHERE org_id = $1 AND provider = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Text",
+        "TextArray",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2ee07e8120f1f2c065ea1585f5f5fd2a18b97eaa860807451383610e6cdb6d8e"
+}

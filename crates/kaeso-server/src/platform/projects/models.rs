@@ -8,7 +8,7 @@ use kaeso_core::catalogue::{self as core, Availability, Fields};
 use kaeso_core::decimal_input::FieldsInput;
 use kaeso_core::id::{CatalogueModelId, OrgId, ProjectId};
 use kaeso_core::provider::ProviderId;
-use kaeso_core::providers::{OrgProviders, ProviderRef};
+use kaeso_core::providers::{CustomProvider, OrgProviders, ProviderRef};
 use kaeso_kpp::{ErrorKind, ModelInfo};
 use kaeso_store::pg::catalogue::{self, EntryRow, NewEntry};
 use kaeso_store::pg::prices::Schedules;
@@ -586,10 +586,11 @@ pub async fn preview(
 fn detected_fields(
     snapshot: &kaeso_core::kpmr::Catalogue,
     m: &ModelInfo,
-    self_hosted: bool,
+    custom: &CustomProvider,
     priced: bool,
 ) -> (Fields, Vec<&'static str>, Vec<String>) {
     let same = snapshot.same_model(&m.id);
+    let format = format_of(custom, m);
     let listed = if priced {
         listed_values::prices(m, same)
     } else {
@@ -613,13 +614,14 @@ fn detected_fields(
             listed.prices.cache_write_1h_price.is_some(),
         ),
         ("price_tiers", listed.prices.price_tiers.is_some()),
+        ("egress_dialect", format.is_some()),
     ]
     .into_iter()
     .filter_map(|(name, given)| given.then_some(name))
     .collect();
     // A listing whose prices can't be read isn't one of a server that charges nothing.
-    let free =
-        (self_hosted && !listed_values::mentions_prices(m)).then_some(rust_decimal::Decimal::ZERO);
+    let free = (custom.server().is_some() && !listed_values::mentions_prices(m))
+        .then_some(rust_decimal::Decimal::ZERO);
     let fields = Fields {
         display_name: known.display_name,
         input_modalities: known.input_modalities,
@@ -634,12 +636,32 @@ fn detected_fields(
         output_price: listed.prices.output_price.or(free),
         egress_dialect: known
             .egress_dialect
-            .filter(|d| *d == kaeso_kpp::DialectId::OpenAiEmbeddings),
+            .filter(|d| *d == kaeso_kpp::DialectId::OpenAiEmbeddings)
+            .or(format),
         efforts: known.efforts,
         decisions: known.decisions,
         ..listed.prices
     };
     (fields, from_listing, listed.left_out)
+}
+
+// The format to send `m` in, for a provider with several whose listing says which ones each
+// model takes: Messages for Claude, which loses nothing there, and for the others the first the
+// provider has.
+fn format_of(custom: &CustomProvider, m: &ModelInfo) -> Option<kaeso_kpp::DialectId> {
+    if custom.more_formats().is_empty() {
+        return None;
+    }
+    let takes = provider_detection::formats_of(m)?;
+    let messages = kaeso_kpp::DialectId::AnthropicMessages;
+    let both: Vec<_> = custom
+        .generation_formats()
+        .filter(|d| takes.contains(d))
+        .collect();
+    if both.contains(&messages) && m.id.to_ascii_lowercase().contains("claude") {
+        return Some(messages);
+    }
+    both.first().copied()
 }
 
 // How long the listing in the other form may take; the models wait for it.
@@ -808,13 +830,12 @@ pub async fn offered(
         );
     }
     let rows = catalogue::list(&state.pg, project.id).await?;
-    let self_hosted = custom.server().is_some();
     Ok(Json(OfferedModels {
         data: listed
             .into_iter()
             .map(|m| {
                 let (detected, from_listing, prices_left_out) =
-                    detected_fields(&loaded.snapshot, &m, self_hosted, priced);
+                    detected_fields(&loaded.snapshot, &m, custom, priced);
                 OfferedModel {
                     catalogue_model_id: rows
                         .iter()

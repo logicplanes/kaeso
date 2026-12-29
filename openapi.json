@@ -10761,7 +10761,7 @@
           "orgs"
         ],
         "summary": "Changes a custom provider's name, base URL, key style or formats.",
-        "description": "With `If-Match`, only while the provider is still at that revision; a\nnewer one answers 412. A new base URL, key style or format makes its\nmodels `unchecked` again.\n\n**Right:** `providers.custom.manage` on the organization in the path; with a session, a sign-in within the last 15 minutes.",
+        "description": "With `If-Match`, only while the provider is still at that revision; a\nnewer one answers 412. A new base URL, key style or format makes its\nmodels `unchecked` again. The audit log says how many models moved to a new\n`generation` format.\n\n**Right:** `providers.custom.manage` on the organization in the path; with a session, a sign-in within the last 15 minutes.",
         "operationId": "patchOrgsOrgCustomProvidersProvider",
         "parameters": [
           {
@@ -40556,6 +40556,25 @@
         },
         "additionalProperties": false
       },
+      "AnotherFormat": {
+        "type": "object",
+        "description": "A format a custom provider generates in besides its `generation` one, for the\ncatalogue models that name it as their `egress_dialect`.",
+        "required": [
+          "format",
+          "count_tokens"
+        ],
+        "properties": {
+          "count_tokens": {
+            "type": "boolean",
+            "description": "Whether it counts tokens in it; only `openai_responses` and\n`anthropic_messages` have an endpoint for that."
+          },
+          "format": {
+            "$ref": "#/components/schemas/GenerationDialect",
+            "description": "The format."
+          }
+        },
+        "additionalProperties": false
+      },
       "ApiKeyId": {
         "type": "string",
         "examples": [
@@ -42541,7 +42560,7 @@
           },
           "generation": {
             "$ref": "#/components/schemas/GenerationDialect",
-            "description": "The format of its generation models."
+            "description": "The format of its generation models that name none of their own."
           },
           "id": {
             "$ref": "#/components/schemas/ProviderId",
@@ -42556,6 +42575,13 @@
               "$ref": "#/components/schemas/MediaApi"
             },
             "description": "The media APIs it serves at its base URL; absent for the ones its\n`server` documents, none without one. `decisions` is never among those:\nadd it to turn decisions on."
+          },
+          "more_formats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnotherFormat"
+            },
+            "description": "The formats it generates in besides `generation`, all with the same base URL\nand key; absent for none. `generation` itself is left out."
           },
           "name": {
             "type": "string",
@@ -42639,6 +42665,16 @@
             ],
             "description": "The key the server takes; absent or `null` for a server that takes none.\nKaeso sends it only to this server and stores it nowhere."
           },
+          "more_formats": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AnotherFormat"
+            },
+            "description": "The formats it generates in besides `generation`, `[]` for none; absent to\ndetect them."
+          },
           "server": {
             "oneOf": [
               {
@@ -42662,6 +42698,7 @@
           "id",
           "auth",
           "generation",
+          "more_formats",
           "media"
         ],
         "properties": {
@@ -42723,6 +42760,19 @@
               "$ref": "#/components/schemas/DetectedModelView"
             },
             "description": "The models the server lists, sorted by id; `null` when it has no model\nlisting."
+          },
+          "more_formats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnotherFormat"
+            },
+            "description": "The formats it answers besides `generation`, with the same key.",
+            "example": [
+              {
+                "count_tokens": false,
+                "format": "openai_responses"
+              }
+            ]
           },
           "name": {
             "type": "string",
@@ -42801,7 +42851,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/GenerationDialect",
-                "description": "A new generation format."
+                "description": "A new generation format. Catalogue models that name the old one as their\n`egress_dialect` move to the new one, in every project, unless\n`more_formats` keeps the old one."
               },
               {
                 "type": "null"
@@ -42817,6 +42867,16 @@
               "$ref": "#/components/schemas/MediaApi"
             },
             "description": "The media APIs it serves at its base URL; `[]` for none. Leaving out\n`decisions` turns decisions off."
+          },
+          "more_formats": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AnotherFormat"
+            },
+            "description": "The formats it generates in besides `generation`; `[]` for none. One goes only\nwhile no catalogue model names it."
           },
           "name": {
             "type": [
@@ -42874,6 +42934,7 @@
           "base_url",
           "auth",
           "generation",
+          "more_formats",
           "media",
           "in_use",
           "created_by",
@@ -42935,7 +42996,7 @@
           },
           "generation": {
             "$ref": "#/components/schemas/GenerationDialect",
-            "description": "The format of its generation models."
+            "description": "The format of its generation models that name none of their own."
           },
           "hides_built_in": {
             "type": [
@@ -42961,6 +43022,19 @@
             "description": "The media APIs it serves at its base URL, which reach its catalogue models:\nOpenAI's `images`, `speech`, `transcriptions` (with translations) and `videos`,\nand `decisions` as its `decisions` says.",
             "example": [
               "transcriptions"
+            ]
+          },
+          "more_formats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnotherFormat"
+            },
+            "description": "The formats it generates in besides `generation`, which a catalogue model\ncan name as its `egress_dialect`.",
+            "example": [
+              {
+                "count_tokens": false,
+                "format": "anthropic_messages"
+              }
             ]
           },
           "name": {
@@ -49839,6 +49913,7 @@
                 "base_url",
                 "auth",
                 "generation",
+                "more_formats",
                 "media",
                 "in_use",
                 "created_by",
@@ -49900,7 +49975,7 @@
                 },
                 "generation": {
                   "$ref": "#/components/schemas/GenerationDialect",
-                  "description": "The format of its generation models."
+                  "description": "The format of its generation models that name none of their own."
                 },
                 "hides_built_in": {
                   "type": [
@@ -49926,6 +50001,19 @@
                   "description": "The media APIs it serves at its base URL, which reach its catalogue models:\nOpenAI's `images`, `speech`, `transcriptions` (with translations) and `videos`,\nand `decisions` as its `decisions` says.",
                   "example": [
                     "transcriptions"
+                  ]
+                },
+                "more_formats": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AnotherFormat"
+                  },
+                  "description": "The formats it generates in besides `generation`, which a catalogue model\ncan name as its `egress_dialect`.",
+                  "example": [
+                    {
+                      "count_tokens": false,
+                      "format": "anthropic_messages"
+                    }
                   ]
                 },
                 "name": {

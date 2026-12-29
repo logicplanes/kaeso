@@ -5,9 +5,12 @@ import {
   Badge,
   Banner,
   Button,
+  Checkbox,
+  CheckboxGroup,
   Dialog,
   DialogScope,
   Empty,
+  Field,
   Input,
   KeyValue,
   Link,
@@ -31,6 +34,7 @@ import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import type { ApiError } from "~/api/errors";
 import type {
+  AnotherFormat,
   CustomAuthView,
   CustomProviderDetect,
   CustomProviderDetection,
@@ -241,9 +245,10 @@ function CustomProviderFacts({
     ) : (
       name
     );
+  const more = p.more_formats ?? [];
   const also = [
     p.embeddings && t("orgHome.custom.media.embeddings", "Serves embeddings"),
-    p.count_tokens && t("orgHome.custom.countTokens", "Counts tokens"),
+    p.count_tokens || more.some((m) => m.count_tokens) ? t("orgHome.custom.countTokens", "Counts tokens") : null,
     ...p.media.map(mediaLabel),
   ].filter((x) => !!x);
   return (
@@ -265,6 +270,7 @@ function CustomProviderFacts({
             ...(software ? [{ label: t("orgHome.custom.server", "Server"), value: software }] : []),
             { label: t("orgHome.custom.baseUrl", "Base URL"), value: p.base_url, copy: p.base_url },
             { label: t("orgHome.custom.format", "API format"), value: dialectLabel(p.generation) },
+            ...(more.length ? [{ label: t("orgHome.custom.moreFormats", "Other API formats"), value: formatNames(more.map((m) => m.format)) }] : []),
             { label: t("orgHome.custom.sentAs", "Key sent as"), value: authLabel(p.auth) },
           ]}
         />
@@ -546,13 +552,18 @@ interface Draft {
   auth: CustomAuthView;
   generation: GenerationDialect;
   embeddings: boolean;
-  count_tokens: boolean;
+  more: GenerationDialect[];
+  /** The formats it counts tokens in. */
+  counts: GenerationDialect[];
   server: ServerKind | null;
   media: MediaApi[];
   decisions: { format: DecisionsFormat; path: string; media: ImagePlacement };
 }
 
+const formatNames = (formats: readonly GenerationDialect[]) => new Intl.ListFormat(locale(), { type: "unit" }).format(formats.map(dialectLabel));
+
 function draftOf(p: CustomProviderView | CustomProviderDetection, idTouched: boolean): Draft {
+  const more = p.more_formats ?? [];
   return {
     name: p.name,
     id: p.id,
@@ -561,7 +572,8 @@ function draftOf(p: CustomProviderView | CustomProviderDetection, idTouched: boo
     auth: p.auth,
     generation: p.generation,
     embeddings: !!p.embeddings,
-    count_tokens: !!p.count_tokens,
+    more: more.map((m) => m.format),
+    counts: [...(p.count_tokens ? [p.count_tokens] : []), ...more.filter((m) => m.count_tokens).map((m) => m.format)],
     server: p.server ?? null,
     media: [...p.media],
     decisions: decisionsOf("decisions" in p ? p.decisions : null),
@@ -583,12 +595,18 @@ function draftProblem(d: Draft): string | undefined {
 
 function settingsOf(d: Draft) {
   const embeddings: EmbeddingsDialect | null = d.embeddings ? "openai_embeddings" : null;
-  const count_tokens: GenerationDialect | null = d.count_tokens && COUNTING.has(d.generation) ? d.generation : null;
+  const counts = (g: GenerationDialect) => COUNTING.has(g) && d.counts.includes(g);
+  const count_tokens: GenerationDialect | null = counts(d.generation) ? d.generation : null;
+  const more_formats: AnotherFormat[] = GENERATIONS.filter((g) => g !== d.generation && d.more.includes(g)).map((format) => ({
+    format,
+    count_tokens: counts(format),
+  }));
   const { format, path, media } = d.decisions;
   const decisions: DecisionsApiSettings | null = d.media.includes("decisions")
     ? { format, path: path.trim(), ...(format === "system_one" ? { media } : {}) }
     : null;
-  return { base_url: d.base_url.trim(), auth: d.auth, generation: d.generation, embeddings, count_tokens, server: d.server, media: d.media, decisions };
+  const { auth, generation, server } = d;
+  return { base_url: d.base_url.trim(), auth, generation, more_formats, embeddings, count_tokens, server, media: d.media, decisions };
 }
 
 function toggled(media: readonly MediaApi[], m: MediaApi, on: boolean): MediaApi[] {
@@ -655,7 +673,8 @@ function SettingsFields({
   editing?: CustomProviderView | undefined;
   autoFocus?: boolean | undefined;
 }) {
-  const counts = COUNTING.has(draft.generation);
+  const formats = GENERATIONS.filter((g) => g === draft.generation || draft.more.includes(g));
+  const counting = formats.filter((g) => COUNTING.has(g));
   const keysLeft = editing && draft.auth === "none" && editing.auth !== "none" && editing.in_use.keys > 0;
   return (
     <div className="flex flex-col gap-16">
@@ -710,10 +729,24 @@ function SettingsFields({
         description={t("orgHome.custom.formatHint", "vLLM, Ollama, LM Studio, TGI and SGLang speak OpenAI Chat Completions.")}
         fullWidth
         value={draft.generation}
-        onValueChange={(v) => set({ generation: v as GenerationDialect })}
+        onValueChange={(v) => {
+          const generation = v as GenerationDialect;
+          set({ generation, more: draft.more.map((g) => (g === generation ? draft.generation : g)) });
+        }}
         options={GENERATIONS.map((g) => ({ value: g, label: dialectLabel(g) }))}
         error={fieldError(error, "generation")}
       />
+      <Field
+        label={t("orgHome.custom.moreFormats", "Other API formats")}
+        description={t("orgHome.custom.moreFormatsHint", "Answered with the same key; each model names its own.")}
+        error={fieldError(error, "more_formats")}
+      >
+        <CheckboxGroup value={draft.more} onValueChange={(v) => set({ more: v as GenerationDialect[] })}>
+          {GENERATIONS.filter((g) => g !== draft.generation).map((g) => (
+            <Checkbox key={g} value={g} label={dialectLabel(g)} />
+          ))}
+        </CheckboxGroup>
+      </Field>
       <div className="flex flex-col gap-12">
         <Switch
           label={t("orgHome.custom.embeddings", "Also serves embeddings")}
@@ -722,15 +755,20 @@ function SettingsFields({
           checked={draft.embeddings}
           onCheckedChange={(v) => set({ embeddings: v })}
         />
-        {counts && (
+        {counting.map((g) => (
           <Switch
-            label={t("orgHome.custom.countTokens", "Counts tokens")}
+            key={g}
+            label={
+              formats.length > 1
+                ? t("orgHome.custom.countTokensIn", "Counts tokens in {format}", { format: dialectLabel(g) })
+                : t("orgHome.custom.countTokens", "Counts tokens")
+            }
             description={t("orgHome.custom.countTokensHint", "Apps can ask it to count a request's input tokens.")}
-            error={fieldError(error, "count_tokens")}
-            checked={draft.count_tokens}
-            onCheckedChange={(v) => set({ count_tokens: v })}
+            error={g === draft.generation ? fieldError(error, "count_tokens") : undefined}
+            checked={draft.counts.includes(g)}
+            onCheckedChange={(v) => set({ counts: v ? [...draft.counts, g] : draft.counts.filter((c) => c !== g) })}
           />
-        )}
+        ))}
         {MEDIA.map((m) => (
           <Switch
             key={m}
@@ -792,6 +830,7 @@ const NOTHING_FOUND: CustomProviderDetection = {
   id: "",
   auth: "bearer",
   generation: "openai_chat",
+  more_formats: [],
   embeddings: null,
   count_tokens: null,
   server: null,
@@ -799,12 +838,15 @@ const NOTHING_FOUND: CustomProviderDetection = {
   models: null,
 };
 
+const formatKey = (formats: readonly AnotherFormat[] | undefined) => (formats ?? []).map((m) => `${m.format} ${String(m.count_tokens)}`).join();
+
 function changedFrom(found: CustomProviderDetection, d: Draft): boolean {
   const s = settingsOf(d);
   return (
     s.base_url !== found.base_url ||
     s.auth !== found.auth ||
     s.generation !== found.generation ||
+    formatKey(s.more_formats) !== formatKey(found.more_formats) ||
     s.embeddings !== found.embeddings ||
     s.count_tokens !== found.count_tokens
   );
@@ -985,11 +1027,10 @@ export function CustomProviderDialog({ org, editing, onClose }: { org: string; e
   };
   const save = useApiMutation({
     mutationFn: async () => {
-      const { base_url, auth, generation, embeddings, count_tokens, server, media, decisions } = settingsOf(draft);
       return data(
         await api.PATCH("/platform/v1/orgs/{org}/custom-providers/{provider}", {
           params: { path: { org, provider: editing.id }, header: { "If-Match": `"${editing.revision}"` } },
-          body: { name: draft.name.trim(), base_url, auth, generation, embeddings, count_tokens, server, media, decisions },
+          body: { name: draft.name.trim(), ...settingsOf(draft) },
         }),
       );
     },

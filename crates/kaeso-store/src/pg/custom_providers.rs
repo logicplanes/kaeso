@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
 use kaeso_core::provider::ProviderId;
-use kaeso_core::providers::{CustomAuth, CustomProvider, DecisionsApi, Draft, MediaApi};
+use kaeso_core::providers::{
+    CustomAuth, CustomProvider, DecisionsApi, Draft, MediaApi, MoreFormat,
+};
 use kaeso_core::servers::ServerKind;
 use kaeso_kpp::DialectId;
 use sqlx::{PgConnection, PgExecutor};
@@ -21,6 +23,7 @@ pub struct CustomProviderRow {
     pub generation: String,
     pub embeddings: Option<String>,
     pub count_tokens: Option<String>,
+    pub more_formats: serde_json::Value,
     pub server: Option<String>,
     pub media: Vec<String>,
     pub decisions: Option<serde_json::Value>,
@@ -58,6 +61,8 @@ impl CustomProviderRow {
                 .as_deref()
                 .map(|d| dialect(self, d))
                 .transpose()?,
+            more_formats: kaeso_core::stored::read::<Vec<MoreFormat>>(self.more_formats.clone())
+                .map_err(|_| corrupt(self, "the further formats"))?,
             server: self
                 .server
                 .as_deref()
@@ -87,6 +92,7 @@ pub struct Fields<'a> {
     pub generation: &'a str,
     pub embeddings: Option<&'a str>,
     pub count_tokens: Option<&'a str>,
+    pub more_formats: serde_json::Value,
     pub server: Option<&'a str>,
     pub media: Vec<String>,
     pub decisions: Option<serde_json::Value>,
@@ -101,6 +107,7 @@ impl<'a> Fields<'a> {
             generation: p.generation().as_str(),
             embeddings: p.embeddings().map(DialectId::as_str),
             count_tokens: p.count_tokens().map(DialectId::as_str),
+            more_formats: serde_json::json!(p.more_formats()),
             server: p.server().map(ServerKind::as_str),
             media: p.media().iter().map(|m| m.as_str().to_owned()).collect(),
             decisions: p.decisions().and_then(|d| serde_json::to_value(d).ok()),
@@ -115,7 +122,7 @@ pub async fn list(
     Ok(sqlx::query_as!(
         CustomProviderRow,
         "SELECT id, org_id, provider, name, base_url, auth, generation, embeddings, count_tokens, \
-         server, media, decisions, created_by_kind, created_by_id, created_at, updated_at, revision \
+         more_formats, server, media, decisions, created_by_kind, created_by_id, created_at, updated_at, revision \
          FROM custom_providers WHERE org_id = $1 ORDER BY provider",
         org_id
     )
@@ -130,7 +137,7 @@ pub async fn of_project(
     Ok(sqlx::query_as!(
         CustomProviderRow,
         "SELECT c.id, c.org_id, c.provider, c.name, c.base_url, c.auth, c.generation, c.embeddings, \
-         c.count_tokens, c.server, c.media, c.decisions, c.created_by_kind, c.created_by_id, c.created_at, c.updated_at, c.revision \
+         c.count_tokens, c.more_formats, c.server, c.media, c.decisions, c.created_by_kind, c.created_by_id, c.created_at, c.updated_at, c.revision \
          FROM custom_providers c JOIN projects p ON p.org_id = c.org_id \
          WHERE p.id = $1 ORDER BY c.provider",
         project_id
@@ -147,7 +154,7 @@ pub async fn get(
     Ok(sqlx::query_as!(
         CustomProviderRow,
         "SELECT id, org_id, provider, name, base_url, auth, generation, embeddings, count_tokens, \
-         server, media, decisions, created_by_kind, created_by_id, created_at, updated_at, revision \
+         more_formats, server, media, decisions, created_by_kind, created_by_id, created_at, updated_at, revision \
          FROM custom_providers WHERE org_id = $1 AND provider = $2",
         org_id,
         provider
@@ -164,7 +171,7 @@ pub async fn get_for_update(
     Ok(sqlx::query_as!(
         CustomProviderRow,
         "SELECT id, org_id, provider, name, base_url, auth, generation, embeddings, count_tokens, \
-         server, media, decisions, created_by_kind, created_by_id, created_at, updated_at, revision \
+         more_formats, server, media, decisions, created_by_kind, created_by_id, created_at, updated_at, revision \
          FROM custom_providers WHERE org_id = $1 AND provider = $2 FOR UPDATE",
         org_id,
         provider
@@ -189,8 +196,8 @@ pub async fn insert(
     let f = &p.fields;
     let r = sqlx::query!(
         "INSERT INTO custom_providers (id, org_id, provider, name, base_url, auth, generation, embeddings, \
-         count_tokens, server, media, decisions, created_by_kind, created_by_id) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) \
+         count_tokens, more_formats, server, media, decisions, created_by_kind, created_by_id) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) \
          ON CONFLICT (org_id, provider) DO NOTHING",
         p.id,
         p.org_id,
@@ -201,6 +208,7 @@ pub async fn insert(
         f.generation,
         f.embeddings,
         f.count_tokens,
+        f.more_formats,
         f.server,
         &f.media,
         f.decisions,
@@ -220,7 +228,8 @@ pub async fn update(
 ) -> Result<bool, StoreError> {
     Ok(sqlx::query!(
         "UPDATE custom_providers SET name = $3, base_url = $4, auth = $5, generation = $6, embeddings = $7, \
-         count_tokens = $8, server = $9, media = $10, decisions = $11, revision = revision + 1, updated_at = now() WHERE org_id = $1 AND provider = $2",
+         count_tokens = $8, more_formats = $9, server = $10, media = $11, decisions = $12, \
+         revision = revision + 1, updated_at = now() WHERE org_id = $1 AND provider = $2",
         org_id,
         provider,
         f.name,
@@ -229,6 +238,7 @@ pub async fn update(
         f.generation,
         f.embeddings,
         f.count_tokens,
+        f.more_formats,
         f.server,
         &f.media,
         f.decisions
@@ -307,6 +317,47 @@ pub async fn delete(
         projects,
         org_limits: forgotten.org,
     }))
+}
+
+/// Sends the provider's models that name `from` as their own format in `to` from now on, in every
+/// project. The projects, one for each model.
+pub async fn move_models(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    provider: &str,
+    from: DialectId,
+    to: DialectId,
+) -> Result<Vec<Uuid>, StoreError> {
+    Ok(sqlx::query_scalar!(
+        "UPDATE catalogue_models SET overrides = jsonb_set(overrides, '{egress_dialect}', to_jsonb($4::text)), \
+         availability = NULL, availability_checked_at = NULL, revision = revision + 1, updated_at = now() \
+         WHERE org_id = $1 AND provider = $2 AND overrides ->> 'egress_dialect' = $3 RETURNING project_id",
+        org_id,
+        provider,
+        from.as_str(),
+        to.as_str()
+    )
+    .fetch_all(db)
+    .await?)
+}
+
+/// How many models of the provider name `format` as their own, and the first of them by id.
+pub async fn sent_in(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    provider: &str,
+    format: DialectId,
+) -> Result<(i64, Option<String>), StoreError> {
+    let r = sqlx::query!(
+        "SELECT count(*) AS \"models!\", min(model_id) AS first FROM catalogue_models \
+         WHERE org_id = $1 AND provider = $2 AND overrides ->> 'egress_dialect' = $3",
+        org_id,
+        provider,
+        format.as_str()
+    )
+    .fetch_one(db)
+    .await?;
+    Ok((r.models, r.first))
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

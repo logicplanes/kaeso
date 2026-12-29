@@ -4,7 +4,7 @@ description: Fügen Sie einen eigenen Server, etwa ein selbst betriebenes vLLM o
 order: 18
 ---
 
-Ein eigener Anbieter ist ein Server, den Ihre Organisation selbst hinzufügt, etwa ein selbst betriebenes vLLM, Ollama, LM Studio, TGI oder SGLang oder ein interner Proxy. Kaeso ruft ihn in einem API-Format auf, das es schon übersetzt. Apps erreichen seine Modelle wie die jedes [unterstützten Anbieters](../concepts/supported-providers.md), aus jedem Format und nach denselben Regeln.
+Ein eigener Anbieter ist ein Server, den Ihre Organisation selbst hinzufügt, etwa ein selbst betriebenes vLLM, Ollama, LM Studio, TGI oder SGLang oder ein interner Proxy. Kaeso ruft ihn in den API-Formaten auf, die es schon übersetzt. Apps erreichen seine Modelle wie die jedes [unterstützten Anbieters](../concepts/supported-providers.md), aus jedem Format und nach denselben Regeln.
 
 ## Eigenen Anbieter hinzufügen
 
@@ -12,7 +12,7 @@ Ein eigener Anbieter ist ein Server, den Ihre Organisation selbst hinzufügt, et
 2. Wählen Sie, was auf dem Server läuft, etwa **vLLM**, **Ollama** oder **LM Studio** ([Server-Software](model-servers.md#server-software)), oder **Anderer Server oder Proxy**.
 3. Geben Sie die **Basis-URL** des Servers ein, etwa `https://vllm.example.com/v1`, und seinen **API-Schlüssel**. Lassen Sie den Schlüssel leer für einen Server, der keinen nimmt.
 4. Wählen Sie **Einstellungen erkennen**. Kaeso fragt den Server, wie es ihn aufruft ([was Kaeso erkennt](#was-kaeso-erkennt)).
-5. Prüfen Sie, was Kaeso gefunden hat: den **Name**, die **ID**, die **Basis-URL**, den **Server**, das **API-Format**, ob er **Liefert auch Embeddings** oder **Zählt Tokens** und wie er seinen **Schlüssel** nimmt. Ändern Sie, was nicht stimmt.
+5. Prüfen Sie, was Kaeso gefunden hat: den **Name**, die **ID**, die **Basis-URL**, den **Server**, das **API-Format** und **Weitere API-Formate**, ob er **Liefert auch Embeddings** oder **Zählt Tokens** und wie er seinen **Schlüssel** nimmt. Ändern Sie, was nicht stimmt.
 6. Wählen Sie **Eigenen Anbieter hinzufügen**. Kaeso prüft die geänderten Einstellungen mit dem Server, fügt dann den Anbieter hinzu und speichert den Schlüssel als seinen Anbieter-Schlüssel.
 
 Ohne das Recht **Anbieter-Schlüssel hinzufügen** nutzt Kaeso den Schlüssel nur, um die Einstellungen zu erkennen; jemand mit dem Recht fügt ihn unter **Anbieter-Schlüssel** hinzu ([Anbieter-Schlüssel](provider-keys.md)). Zuletzt fügen Sie die Modelle des Anbieters einem Projekt hinzu ([seine Modelle hinzufügen](#seine-modelle-hinzufügen)).
@@ -29,6 +29,7 @@ Kaeso findet die Einstellungen mit Anfragen, die nichts kosten. Es fragt die Mod
 | --- | --- |
 | Schlüssel | Die Art, die die Modellliste annimmt; eine Liste in der Form von Anthropic bevorzugt `x-api-key`. Ohne Schlüssel **Kein Schlüssel**. |
 | API-Format | Die Form der Liste und der Pfad, der antwortet: `/v1/chat/completions`, `/v1/responses` oder `/v1/messages`. Ein Server mit Chat Completions erhält es, auch wenn er auch Responses hat. Ein Server, der seine Modelle in der Form von Anthropic auflistet, erhält Messages. Er erhält Chat Completions, wenn dieser Pfad antwortet und seine Liste in der Form von OpenAI in `supported_endpoint_types` sagt, dass einige der Modelle nur Chat Completions annehmen und keines nur Messages. |
+| Weitere API-Formate | Welche der anderen Pfade mit demselben Schlüssel antworten. Lehnen einige `x-api-key` ab und nehmen mehr von ihnen `Authorization: Bearer`, verwendet Kaeso das für alle. |
 | Liefert auch Embeddings | Ob `/v1/embeddings` antwortet. |
 | Zählt Tokens | Ob `/v1/responses/input_tokens` oder `/v1/messages/count_tokens` antwortet, für Responses und Messages. |
 | Server | Nur bei **Anderer Server oder Proxy**: der Besitzer, den die Modellliste nennt, etwa `vllm` oder `sglang`, der `server`-Header, etwa der von llama.cpp, oder ein kostenloses GET an einen Endpunkt der Software selbst: `/api/version` bei Ollama, `/info` bei Text Generation Inference und `/version` bei LocalAI. Ohne Treffer **Anderer Server oder Proxy**. |
@@ -46,12 +47,22 @@ Kaeso wählt das Format, das es erkennt. Wenn Sie es ändern, wählen Sie das Fo
 | Ein Server oder Proxy mit OpenAIs `POST /v1/responses` | OpenAI Responses |
 | Ein Server oder Proxy mit Anthropics `POST /v1/messages` | Anthropic Messages |
 
-Ein eigener Anbieter hat ein API-Format für die Generierung, und Kaeso ruft alle seine Modelle darin auf. Ein Gateway, das mehrere Formate bedient, fügen Sie für jedes Format, das Sie brauchen, einmal hinzu, mit derselben Basis-URL und demselben Schlüssel. Fügen Sie es etwa einmal mit Anthropic Messages für seine Claude-Modelle und einmal mit OpenAI Chat Completions für die übrigen hinzu.
+Ein Server kann in mehr als einem Format antworten ([ein Gateway mit mehreren Formaten](#ein-gateway-mit-mehreren-formaten)). Neben den Formaten geben Sie an, was er noch bedient:
 
 - **Liefert auch Embeddings.** An, wenn der Server `POST /v1/embeddings` im Format von OpenAI beantwortet. Seine Embedding-Modelle bedienen dann `/v1/embeddings`.
-- **Zählt Tokens.** Nur Responses und Messages haben einen Endpunkt für Token-Zählungen, `/v1/responses/input_tokens` und `/v1/messages/count_tokens`. Lassen Sie es nur an, wenn Ihr Server ihn beantwortet. Sonst beantwortet Kaeso Zählanfragen für seine Modelle mit einer eigenen Schätzung ([Token-Zählung](../concepts/providers.md)).
+- **Zählt Tokens.** Nur Responses und Messages haben einen Endpunkt für Token-Zählungen, `/v1/responses/input_tokens` und `/v1/messages/count_tokens`. Lassen Sie es nur an, wenn Ihr Server ihn beantwortet. Bei mehreren Formaten hat jedes seinen eigenen Schalter. Ist er aus, beantwortet Kaeso Zählanfragen für seine Modelle mit einer eigenen Schätzung ([Token-Zählung](../concepts/providers.md)).
 
 Bei **Anderer Server oder Proxy** spricht Kaeso das reine Format. Es weiß, wie jeder eingebaute Anbieter von seinem Format abweicht, etwa welche Felder Mistral ablehnt, aber das kann es von Ihrem Server nicht wissen. Ein Feld, das Ihr Server nicht annimmt, kommt als Fehler Ihres Servers zurück. Bei Software, die Kaeso kennt, passt es Anfragen an wie bei einem eingebauten Anbieter ([Server-Software](model-servers.md#server-software)). Ein Feld, das das Format nicht tragen kann, lehnt Kaeso ab wie bei jedem Anbieter ([was Kaeso ablehnt](../concepts/format-translation.md#was-kaeso-ablehnt)).
+
+### Ein Gateway mit mehreren Formaten
+
+Ein Gateway antwortet oft in mehr als einem Format, etwa in Anthropic Messages für seine Claude-Modelle und in OpenAI Chat Completions für die übrigen. Haken Sie die anderen unter **Weitere API-Formate** an. Alle Formate teilen sich die Basis-URL und die Art, wie der Schlüssel gesendet wird. Ein Server, der seinen Schlüssel für eines davon anders nimmt, braucht dafür deshalb einen zweiten eigenen Anbieter.
+
+Jedes Modell gibt unter **Sendet als** an, in welchem Format Kaeso es sendet, gleich welches Format die App verwendet. Ein Modell, das Sie hinzufügen, beginnt mit dem **API-Format** des Anbieters. Sagt die Liste des Anbieters in `supported_endpoint_types`, welche Formate ein Modell annimmt, beginnt es mit einem davon: Claude-Modelle mit Anthropic Messages, die übrigen mit dem ersten, das der Anbieter hat.
+
+Wählen Sie ein anderes **API-Format**, wechseln die Modelle, die im alten gesendet wurden, in jedem Projekt zum neuen, und das Audit-Log sagt, wie viele es waren. War das neue unter **Weitere API-Formate** angehakt, nimmt das alte dort seinen Platz ein, und kein Modell wechselt.
+
+Um eines der **Weiteren API-Formate** auszuschalten, ändern Sie zuerst die Modelle, die darin gesendet werden. Bis dahin lehnt Kaeso die Änderung ab und nennt eines davon.
 
 ## Medien-APIs
 
@@ -198,7 +209,7 @@ Einen Anbieter mit einer solchen Adresse hinzuzufügen schlägt fehl mit „`bas
 
 ## Eigenen Anbieter ändern oder löschen
 
-Wählen Sie einen Anbieter, um sein Sheet zu öffnen: sein Server, seine Basis-URL, sein API-Format, wie sein Schlüssel gesendet wird, was er noch bedient und wie viele Schlüssel und Modelle er hat. Das Menü eines Anbieters hat **Bearbeiten** und **Löschen**. Bearbeiten ändert alles außer der ID. Eine neue Basis-URL, Schlüsselart oder ein neues Format setzt die [Verfügbarkeit](models-and-aliases.md#verfügbarkeit) seiner Modelle auf **Nicht geprüft** zurück. Bevor ein Anbieter **Kein Schlüssel** nehmen kann, löschen Sie seine Schlüssel.
+Wählen Sie einen Anbieter, um sein Sheet zu öffnen: sein Server, seine Basis-URL, seine API-Formate, wie sein Schlüssel gesendet wird, was er noch bedient und wie viele Schlüssel und Modelle er hat. Das Menü eines Anbieters hat **Bearbeiten** und **Löschen**. Bearbeiten ändert alles außer der ID. Eine neue Basis-URL, Schlüsselart oder ein neues Format setzt die [Verfügbarkeit](models-and-aliases.md#verfügbarkeit) seiner Modelle auf **Nicht geprüft** zurück. Bevor ein Anbieter **Kein Schlüssel** nehmen kann, löschen Sie seine Schlüssel.
 
 Einen Anbieter zu löschen löscht auch seine Anbieter-Schlüssel und seine Modelle im Katalog jedes Projekts, mit ihren Aliassen. Anfragen nach diesen Modellen schlagen ab dann fehl. Der Dialog sagt, wie viele Schlüssel und Modelle in wie vielen Projekten wegfallen, und das Audit-Log behält, was entfernt wurde.
 
