@@ -30,11 +30,12 @@ pub enum Factor<'a> {
 
 pub async fn check_code(
     state: &AppState,
+    db: &mut sqlx::PgConnection,
     user: UserId,
     code: &str,
     confirm: bool,
 ) -> Result<(), SecondFactorError> {
-    let row = totp::get(&state.pg, user.uuid())
+    let row = totp::get(&mut *db, user.uuid())
         .await?
         .ok_or(SecondFactorError::Invalid)?;
     if row.enabled_at.is_none() && !confirm {
@@ -51,7 +52,7 @@ pub async fn check_code(
     let step = kaeso_crypto::totp::check(&secret, code, now).ok_or(SecondFactorError::Invalid)?;
     let step = i64::try_from(step).map_err(|_| SecondFactorError::Invalid)?;
     let confirm_at = confirm.then(|| state.clock.now());
-    if totp::use_step(&state.pg, user.uuid(), step, confirm_at).await? {
+    if totp::use_step(&mut *db, user.uuid(), step, confirm_at).await? {
         Ok(())
     } else {
         Err(SecondFactorError::Invalid)
@@ -64,7 +65,10 @@ pub async fn check(
     factor: Factor<'_>,
 ) -> Result<(), SecondFactorError> {
     match factor {
-        Factor::Code(code) => check_code(state, user, code, false).await,
+        Factor::Code(code) => {
+            let mut db = state.pg.acquire().await.map_err(StoreError::from)?;
+            check_code(state, &mut db, user, code, false).await
+        }
         Factor::Recovery(code) => {
             let normalized = normalize_recovery(code);
             let used = totp::use_recovery_code(

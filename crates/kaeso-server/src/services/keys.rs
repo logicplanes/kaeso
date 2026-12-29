@@ -20,13 +20,15 @@ pub async fn forget(state: &AppState, ids: &[Uuid]) {
 
 pub async fn forget_org(state: &AppState, org: Uuid) {
     match keys::hashes_of_org(&state.pg, org).await {
-        Ok(hashes) => {
-            for h in hashes {
-                state.caches.api_keys.invalidate(&hex(&h)).await;
-                state.caches.org_keys.invalidate(&hex(&h)).await;
-            }
-        }
+        Ok(hashes) => forget_hashes(state, &hashes).await,
         Err(e) => tracing::error!(error = %e, "cannot drop the org's keys from the cache"),
+    }
+}
+
+pub async fn forget_hashes(state: &AppState, hashes: &[Vec<u8>]) {
+    for h in hashes {
+        state.caches.api_keys.invalidate(&hex(h)).await;
+        state.caches.org_keys.invalidate(&hex(h)).await;
     }
 }
 

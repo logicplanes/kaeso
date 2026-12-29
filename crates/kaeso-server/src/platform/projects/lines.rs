@@ -475,20 +475,23 @@ pub async fn move_now(
     Path((_o, _p, id)): Path<(String, String, String)>,
 ) -> ApiResult<Json<ModelLineView>> {
     ensure_active(&ctx, MODELS_ARCHIVED)?;
-    let mut tx = state.pg.begin().await?;
-    let row = locked(&mut tx, &ctx, &id).await?;
+    let nothing = || {
+        ApiError::Conflict("The line points where KPMR does; there is nothing to move to.".into())
+    };
+    let row = locked(&mut *state.pg.acquire().await?, &ctx, &id).await?;
     let loaded = state.kpmr.current();
     let to = service::kpmr_target(&loaded.snapshot, &row.provider, &row.line)
         .map(|l| l.model.clone())
         .filter(|m| *m != row.target)
-        .ok_or_else(|| {
-            ApiError::Conflict(
-                "The line points where KPMR does; there is nothing to move to.".to_owned(),
-            )
-        })?;
+        .ok_or_else(nothing)?;
     let models = crate::services::catalogue::project_models(&state, row.project_id).await?;
     if let Some(reason) = service::held(&state, &row, &to, &models).await {
         return Err(ApiError::Conflict(reason));
+    }
+    let mut tx = state.pg.begin().await?;
+    let row = locked(&mut tx, &ctx, &id).await?;
+    if row.target == to {
+        return Err(nothing());
     }
     moved(&state, &ctx, tx, row, &to, "approved").await
 }

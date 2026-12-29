@@ -937,7 +937,7 @@ async fn a_renewal_that_hangs_keeps_a_step_no_longer_than_its_timeout() {
         (false, 61, "claude-haiku-4-5"),
         (false, 56, "gpt-6.2-sol"),
     ] {
-        let p = plan().await;
+        let p = plan_with(&[common::RACING]).await;
         p.alias_with_fallback("quick", 1).await;
         if refused {
             p.oauth.end_access_tokens();

@@ -366,7 +366,7 @@ pub async fn update(
         return Err(ApiError::Conflict(SCIM_MANAGED.into()));
     }
     // A new identity provider id hands what the group gives to whoever carries that claim value.
-    check_group(&state, scope, &before).await?;
+    check_group(&mut tx, scope, &before).await?;
     let mut g = before.clone();
     if let Some(name) = &req.name {
         g.display_name = validate_label("name", name, MAX_NAME)?;
@@ -415,7 +415,7 @@ pub async fn delete(
     if g.source == store::SCIM {
         return Err(ApiError::Conflict(SCIM_MANAGED.into()));
     }
-    check_group(&state, scope, &g).await?;
+    check_group(&mut tx, scope, &g).await?;
     let people = store::member_ids(&mut *tx, scope.org.id, g.id).await?;
     let limits = crate::services::groups::limits_of(&mut tx, scope.org.id, g.id).await?;
     store::delete(&mut *tx, scope.org.id, g.id).await?;
@@ -468,7 +468,7 @@ pub async fn add_member(
     let mut tx = state.pg.begin().await?;
     store::lock_org(&mut *tx, scope.org.id).await?;
     let g = manual_group(&mut tx, scope.org.id, &group).await?;
-    check_group(&state, scope, &g).await?;
+    check_group(&mut tx, scope, &g).await?;
     if members::get_org(&mut *tx, scope.org.id, user.uuid())
         .await?
         .is_none()
@@ -507,7 +507,7 @@ pub async fn remove_member(
     let mut tx = state.pg.begin().await?;
     store::lock_org(&mut *tx, scope.org.id).await?;
     let g = manual_group(&mut tx, scope.org.id, &group).await?;
-    check_group(&state, scope, &g).await?;
+    check_group(&mut tx, scope, &g).await?;
     let removed = store::remove_members(&mut *tx, scope.org.id, g.id, &[user.uuid()]).await?;
     if removed.is_empty() {
         return Err(ApiError::not_found("member"));
@@ -608,12 +608,12 @@ fn check_gives(scope: &OrgScope, book: &RoleBook, roles: &[store::Role]) -> ApiR
     Ok(())
 }
 
-async fn check_group(state: &AppState, scope: &OrgScope, g: &Group) -> ApiResult<()> {
-    let roles = store::roles(&state.pg, g.org_id, g.id).await?;
+async fn check_group(tx: &mut sqlx::PgConnection, scope: &OrgScope, g: &Group) -> ApiResult<()> {
+    let roles = store::roles(&mut *tx, g.org_id, g.id).await?;
     if roles.is_empty() {
         return Ok(());
     }
-    let book = RoleBook::load(&state.pg, g.org_id).await?;
+    let book = RoleBook::load(&mut *tx, g.org_id).await?;
     check_gives(scope, &book, &roles)
 }
 

@@ -271,7 +271,7 @@ pub async fn remove(
     // Under the group lock, so what groups give here can't change between reading and removing.
     kaeso_store::pg::groups::lock_org(&mut *tx, ctx.org()?.org.id).await?;
     let target = member(&mut *tx, &ctx, &user).await?;
-    check_peer(&state.pg, &ctx, &target).await?;
+    check_peer(&mut *tx, &ctx, &target).await?;
     if !has_own_role(&target.grant()) {
         return Err(ApiError::Conflict(
             "Only their groups make them a member here; change the groups instead.".into(),

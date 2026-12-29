@@ -434,6 +434,7 @@ async fn require_existing_key_limit_access(
 
 pub(crate) async fn limit_from(
     state: &AppState,
+    db: &mut sqlx::PgConnection,
     (org, project): (Uuid, Uuid),
     subject: Subject,
     req: &LimitCreate,
@@ -453,7 +454,7 @@ pub(crate) async fn limit_from(
         .ok_or_else(|| ApiError::invalid("amount", "An amount is required."))?;
     let models = one_or_many(req.model, req.models.as_deref())?.unwrap_or_default();
     let scope = scope_of(
-        state,
+        db,
         (org, project),
         &models,
         req.providers.as_deref().unwrap_or_default(),
@@ -503,7 +504,7 @@ fn one_or_many(
 }
 
 async fn scope_of(
-    state: &AppState,
+    db: &mut sqlx::PgConnection,
     (org, project): (Uuid, Uuid),
     models: &[CatalogueModelId],
     providers: &[String],
@@ -520,7 +521,7 @@ async fn scope_of(
     }
     let mut scoped = Vec::with_capacity(models.len());
     for m in models {
-        let row = catalogue::get(&state.pg, project, m.uuid())
+        let row = catalogue::get(&mut *db, project, m.uuid())
             .await?
             .ok_or_else(|| {
                 ApiError::invalid("models", "No such model in this project's catalogue.")
@@ -533,19 +534,19 @@ async fn scope_of(
     }
     Ok(Scope::new(
         scoped,
-        known_providers(state, org, providers).await?,
+        known_providers(db, org, providers).await?,
     ))
 }
 
 /// `providers`, each a built-in provider or one of the organization's custom providers.
 pub(crate) async fn known_providers(
-    state: &AppState,
+    db: impl sqlx::PgExecutor<'_>,
     org: Uuid,
     providers: &[String],
 ) -> ApiResult<Vec<String>> {
     let mut known = Vec::with_capacity(providers.len());
     if !providers.is_empty() {
-        let custom: Vec<String> = custom_providers::list(&state.pg, org)
+        let custom: Vec<String> = custom_providers::list(db, org)
             .await?
             .into_iter()
             .map(|c| c.provider)
@@ -570,8 +571,12 @@ pub(crate) fn short(id: &str) -> String {
     id.chars().take(40).collect()
 }
 
-async fn key_member(state: &AppState, project: Uuid, key: Uuid) -> ApiResult<Option<Subject>> {
-    Ok(keys::get(&state.pg, project, key).await?.and_then(|k| {
+async fn key_member(
+    db: impl sqlx::PgExecutor<'_>,
+    project: Uuid,
+    key: Uuid,
+) -> ApiResult<Option<Subject>> {
+    Ok(keys::get(db, project, key).await?.and_then(|k| {
         k.user_id
             .map(Subject::User)
             .or(k.service_account_id.map(Subject::ServiceAccount))
@@ -603,7 +608,7 @@ fn holds(l: &Limit, key: &keys::KeyAuth) -> bool {
 // A key acts with its member's rights, so with `limits.manage` it could otherwise lift a limit that
 // holds it, or leave another member or key with less than the limits of its own.
 async fn may_loosen(
-    state: &AppState,
+    tx: &mut sqlx::PgConnection,
     ctx: &Ctx,
     project: Uuid,
     l: &Limit,
@@ -621,7 +626,7 @@ async fn may_loosen(
     let refused = holds(l, key)
         || match l.subject {
             Subject::Key(k) => {
-                let same_member = key_member(state, project, k).await? == caller_member;
+                let same_member = key_member(&mut *tx, project, k).await? == caller_member;
                 own.any(|o| {
                     matches!(o.subject, Subject::Key(_))
                         || (!same_member && !matches!(o.subject, Subject::Project(_)))
@@ -639,6 +644,7 @@ async fn may_loosen(
 /// every limit in it stays within.
 pub(crate) async fn check_hierarchy(
     state: &AppState,
+    tx: &mut sqlx::PgConnection,
     project: Uuid,
     l: &Limit,
     (all, above): (&[Limit], &[Limit]),
@@ -648,7 +654,7 @@ pub(crate) async fn check_hierarchy(
     let book = rates::book(state);
     let member = match (l.subject, member_hint) {
         (Subject::Key(_), Some(m)) => Some(m),
-        (Subject::Key(k), None) => key_member(state, project, k).await?,
+        (Subject::Key(k), None) => key_member(&mut *tx, project, k).await?,
         _ => None,
     };
     for parent in others.iter().copied().chain(above) {
@@ -677,7 +683,7 @@ pub(crate) async fn check_hierarchy(
             (Subject::Project(_), Subject::Project(_)) => false,
             (Subject::Project(_), _) => true,
             (Subject::User(_) | Subject::ServiceAccount(_), Subject::Key(k)) => {
-                key_member(state, project, k).await? == Some(l.subject)
+                key_member(&mut *tx, project, k).await? == Some(l.subject)
             }
             _ => false,
         };
@@ -771,7 +777,7 @@ pub(crate) async fn create_limit(
     let project = ctx.project()?.project.clone();
     let mut tx = state.pg.begin().await?;
     let (all, above) = locked(&mut tx, project.org_id, project.id).await?;
-    check_hierarchy(state, project.id, l, (&all, &above), None).await?;
+    check_hierarchy(state, &mut tx, project.id, l, (&all, &above), None).await?;
     if twin(l, &all) || !store::insert(&mut tx, project.org_id, Some(project.id), l).await? {
         return Err(taken());
     }
@@ -811,7 +817,15 @@ pub async fn create(
     let project = ctx.project()?.project.id;
     let subject = subject_of(&state, &ctx, project, &req).await?;
     let org = &ctx.org()?.org;
-    let l = limit_from(&state, (org.id, project), subject, &req, &org.currency).await?;
+    let l = limit_from(
+        &state,
+        &mut *state.pg.acquire().await?,
+        (org.id, project),
+        subject,
+        &req,
+        &org.currency,
+    )
+    .await?;
     let row = create_limit(&state, &ctx, &l).await?;
     Ok((
         StatusCode::CREATED,
@@ -900,7 +914,15 @@ pub async fn preview(
     let project = ctx.project()?.project.id;
     let subject = subject_of(&state, &ctx, project, &req).await?;
     let org = &ctx.org()?.org;
-    let mut l = limit_from(&state, (org.id, project), subject, &req, &org.currency).await?;
+    let mut l = limit_from(
+        &state,
+        &mut *state.pg.acquire().await?,
+        (org.id, project),
+        subject,
+        &req,
+        &org.currency,
+    )
+    .await?;
     l.zone = org
         .limits_time_zone
         .clone()
@@ -1071,24 +1093,24 @@ pub async fn update(
             .providers
             .clone()
             .unwrap_or_else(|| before.scope.providers.clone());
-        l.scope = scope_of(&state, (ctx.org()?.org.id, project), &models, &providers).await?;
+        l.scope = scope_of(&mut tx, (ctx.org()?.org.id, project), &models, &providers).await?;
     }
     limits::validate(&l, &rates::book(&state))
         .map_err(|e| ApiError::invalid(e.field, e.message))?;
     let rescoped = !l.scope.same(&before.scope);
     if l.amount > before.amount {
-        may_loosen(&state, &ctx, project, &before, &all, "amount").await?;
+        may_loosen(&mut tx, &ctx, project, &before, &all, "amount").await?;
     } else if before.hard && !l.hard {
-        may_loosen(&state, &ctx, project, &before, &all, "hard").await?;
+        may_loosen(&mut tx, &ctx, project, &before, &all, "hard").await?;
     } else if !l.scope.covers(&before.scope) {
         let field = if l.scope.models == before.scope.models {
             "providers"
         } else {
             "models"
         };
-        may_loosen(&state, &ctx, project, &before, &all, field).await?;
+        may_loosen(&mut tx, &ctx, project, &before, &all, field).await?;
     }
-    check_hierarchy(&state, project, &l, (&all, &above), None).await?;
+    check_hierarchy(&state, &mut tx, project, &l, (&all, &above), None).await?;
     if rescoped && twin(&l, &all) {
         return Err(taken());
     }
@@ -1140,7 +1162,7 @@ pub async fn delete(
     require_existing_key_limit_access(&mut tx, &ctx, project, r.api_key_id).await?;
     let l = r.limit()?;
     let all = all_limits(&mut *tx, project).await?;
-    may_loosen(&state, &ctx, project, &l, &all, "limits").await?;
+    may_loosen(&mut tx, &ctx, project, &l, &all, "limits").await?;
     if !store::delete(&mut *tx, project, r.id).await? {
         return Err(ApiError::not_found("limit"));
     }
@@ -1236,7 +1258,15 @@ pub(crate) async fn key_limits(
             hard: spec.hard,
             alert_thresholds: spec.alert_thresholds.clone(),
         };
-        let l = limit_from(state, (org, project), Subject::Key(key), &req, currency).await?;
+        let l = limit_from(
+            state,
+            &mut *tx,
+            (org, project),
+            Subject::Key(key),
+            &req,
+            currency,
+        )
+        .await?;
         // A rotated key keeps every limit of the key it replaces, also two whose scopes became
         // the same as models left them: each is still enforced, and dropping one could loosen it.
         if !copied
@@ -1253,7 +1283,7 @@ pub(crate) async fn key_limits(
                 "Each kind, scope and period may appear once.",
             ));
         }
-        check_hierarchy(state, project, &l, (&existing, &above), member).await?;
+        check_hierarchy(state, &mut *tx, project, &l, (&existing, &above), member).await?;
         out.push(l);
     }
     Ok(out)

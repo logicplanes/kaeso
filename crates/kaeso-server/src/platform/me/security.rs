@@ -4,7 +4,7 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use kaeso_core::id::{SessionId, UserId};
 use kaeso_store::pg::tokens::{self, TokenKind};
-use kaeso_store::pg::{agents, members, totp, users};
+use kaeso_store::pg::{Tx, agents, members, totp, users};
 use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -102,27 +102,23 @@ fn method_of(name: &str) -> Method {
     }
 }
 
+// The caller's session gets a new id within the transaction of the change, which this commits.
 async fn rotate(
     state: &AppState,
     ctx: &Ctx,
+    tx: Tx<'_>,
     user: &users::User,
     second_factor: bool,
-    end_all: bool,
 ) -> ApiResult<Response> {
-    let session = ctx.session()?.clone();
-    let user_id = UserId::from_uuid(user.id);
-    let current = SessionId::from_uuid(session.id);
-    if end_all {
-        sessions::revoke_all(state, user_id, Some(current)).await?;
-    }
-    sessions::replace(state, user_id, current).await?;
+    let session = ctx.session()?;
     start_session_until(
         state,
         ctx,
+        tx,
         user,
         session.expires_at,
         SignIn {
-            user_id,
+            user_id: UserId::from_uuid(user.id),
             method: method_of(&session.method),
             second_factor,
             oidc_org: session.oidc_org_id,
@@ -196,6 +192,11 @@ pub async fn change_password(
     }
     let hash = hash_password("new_password", req.new_password).await?;
     let mut tx = state.pg.begin().await?;
+    // The password checked above may have been replaced while it was.
+    let user = users::hold(&mut tx, user.id)
+        .await?
+        .filter(|now| now.password_hash == user.password_hash)
+        .ok_or_else(|| ApiError::invalid("current_password", "The current password is wrong."))?;
     users::set_password(&mut *tx, user.id, &hash).await?;
     for kind in [
         TokenKind::PasswordReset,
@@ -218,7 +219,11 @@ pub async fn change_password(
         }));
     }
     audit.write(&mut tx).await?;
-    tx.commit().await?;
+    let session = ctx.session()?;
+    let keep = SessionId::from_uuid(session.id);
+    let ended = sessions::revoke_all_in(&mut tx, user_id, Some(keep), ctx.now).await?;
+    let signed_in = rotate(&state, &ctx, tx, &user, session.second_factor).await?;
+    ended.forget(&state).await;
     for grant in portal_grants {
         crate::portal::auth::forget_grant(&state, grant).await;
     }
@@ -230,8 +235,7 @@ pub async fn change_password(
             .mailer
             .send(kaeso_mail::templates::password_changed(lang, email));
     }
-    let second_factor = ctx.session()?.second_factor;
-    rotate(&state, &ctx, &user, second_factor, true).await
+    Ok(signed_in)
 }
 
 #[derive(Serialize, ToSchema)]
@@ -334,7 +338,11 @@ pub async fn totp_confirm(
     }
     let attempts = Attempts::for_user(&ctx, user_id);
     attempts.begin(&state).await?;
-    match check_code(&state, user_id, &req.code, true).await {
+    let mut tx = state.pg.begin().await?;
+    let user = users::hold(&mut tx, user_id.uuid())
+        .await?
+        .ok_or_else(|| ApiError::not_found("user"))?;
+    match check_code(&state, &mut tx, user_id, &req.code, true).await {
         Ok(()) => attempts.succeeded(&state).await,
         Err(SecondFactorError::Invalid) => {
             if state.server_clock.off().is_some() {
@@ -348,16 +356,12 @@ pub async fn totp_confirm(
         Err(e) => return Err(ApiError::internal(e)),
     }
     let (codes, hashes) = new_recovery_codes();
-    let mut tx = state.pg.begin().await?;
     totp::replace_recovery_codes(&mut tx, user_id.uuid(), &hashes).await?;
     ctx.audit(None, Action::UserTotpEnable)
         .target("user", user_id)
         .write(&mut tx)
         .await?;
-    tx.commit().await?;
-    let user = users::get(&state.pg, user_id.uuid())
-        .await?
-        .ok_or_else(|| ApiError::not_found("user"))?;
+    let signed_in = rotate(&state, &ctx, tx, &user, true).await?;
     if let Some(email) = &user.email {
         let lang =
             crate::services::mail_lang::of_user(&state.pg, user.id, ctx.accept_language.as_deref())
@@ -366,7 +370,6 @@ pub async fn totp_confirm(
             .mailer
             .send(kaeso_mail::templates::two_factor_enabled(lang, email));
     }
-    let signed_in = rotate(&state, &ctx, &user, true, false).await?;
     let (parts, _) = signed_in.into_parts();
     Ok((
         parts.headers,
@@ -405,6 +408,9 @@ pub async fn totp_disable(
     }
     require_second_factor(&state, &ctx, user_id, &req).await?;
     let mut tx = state.pg.begin().await?;
+    let user = users::hold(&mut tx, user_id.uuid())
+        .await?
+        .ok_or_else(|| ApiError::not_found("user"))?;
     if !totp::remove(&mut tx, user_id.uuid()).await? {
         return Err(ApiError::not_found("TOTP setup"));
     }
@@ -412,10 +418,7 @@ pub async fn totp_disable(
         .target("user", user_id)
         .write(&mut tx)
         .await?;
-    tx.commit().await?;
-    let user = users::get(&state.pg, user_id.uuid())
-        .await?
-        .ok_or_else(|| ApiError::not_found("user"))?;
+    let signed_in = rotate(&state, &ctx, tx, &user, false).await?;
     if let Some(email) = &user.email {
         let lang =
             crate::services::mail_lang::of_user(&state.pg, user.id, ctx.accept_language.as_deref())
@@ -424,7 +427,6 @@ pub async fn totp_disable(
             .mailer
             .send(kaeso_mail::templates::two_factor_disabled(lang, email));
     }
-    let signed_in = rotate(&state, &ctx, &user, false, false).await?;
     let (parts, _) = signed_in.into_parts();
     Ok((StatusCode::NO_CONTENT, parts.headers).into_response())
 }

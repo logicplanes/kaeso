@@ -158,5 +158,6 @@ pub async fn setup(
     let row = users::get(&state.pg, user.uuid())
         .await?
         .ok_or_else(|| ApiError::internal("the new user vanished"))?;
-    sign_in(&state, &ctx, &row, Method::Setup, false, None).await
+    let tx = state.pg.begin().await?;
+    sign_in(&state, &ctx, tx, &row, Method::Setup, false).await
 }

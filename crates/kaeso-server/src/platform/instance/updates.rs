@@ -520,6 +520,13 @@ pub async fn settings(
     ctx: Ctx,
     Body(req): Body<UpdateSettingsChange>,
 ) -> ApiResult<Json<UpdatesView>> {
+    // Asked for here, since the transaction below holds the connection it would need.
+    let may_apply_updates = ctx
+        .require_instance_right(
+            &state,
+            kaeso_core::rights::InstanceRight::InstanceUpdatesApply,
+        )
+        .await;
     let mut tx = state.pg.begin().await?;
     let before = updates::settings_for_update(&mut tx).await?;
     let after = Choices {
@@ -542,11 +549,7 @@ pub async fn settings(
             || after.channel != before.channel
             || window_after != window_before);
     if changes_automatic {
-        ctx.require_instance_right(
-            &state,
-            kaeso_core::rights::InstanceRight::InstanceUpdatesApply,
-        )
-        .await?;
+        may_apply_updates?;
         ctx.require_recent_sign_in()?;
     }
     updates::choose(&mut *tx, &after, &window_after, ctx.now).await?;

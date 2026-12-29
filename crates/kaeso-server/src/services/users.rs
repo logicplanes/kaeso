@@ -10,34 +10,59 @@ use crate::platform::audit::Action;
 use crate::services::mail_lang;
 use crate::state::AppState;
 
-pub async fn reset_2fa<'a>(
-    state: &AppState,
-    tx: &mut sqlx::PgConnection,
-    user: UserId,
-    by: impl Into<Actor<'a>>,
-) -> Result<bool, StoreError> {
-    reset_2fa_requested(state, tx, user, by, None).await
+/// What a change to an account leaves to do once its transaction committed. The changes below take
+/// the transaction and nothing else, so none of them can reach for a second connection or tell
+/// anyone about a change that isn't stored yet.
+#[derive(Debug, Default)]
+#[must_use = "run it after the commit: caches still hold what ended, and an email may be waiting"]
+pub struct AfterCommit {
+    pub keys: Vec<uuid::Uuid>,
+    limited: Vec<uuid::Uuid>,
+    ended: sessions::Ended,
+    email: Option<kaeso_mail::Email>,
 }
 
-pub async fn reset_2fa_requested<'a>(
-    state: &AppState,
+impl AfterCommit {
+    pub async fn run(self, state: &AppState) {
+        self.ended.forget(state).await;
+        crate::services::keys::forget(state, &self.keys).await;
+        for project in &self.limited {
+            crate::services::limits::forget(state, *project).await;
+        }
+        if let Some(email) = self.email {
+            state.mailer.send(email);
+        }
+    }
+}
+
+/// Removes the second factor and ends every session; answers whether there was one to remove.
+pub async fn reset_2fa<'a>(
     tx: &mut sqlx::PgConnection,
     user: UserId,
     by: impl Into<Actor<'a>>,
+    at: time::OffsetDateTime,
     accept_language: Option<&str>,
-) -> Result<bool, StoreError> {
+) -> Result<(bool, AfterCommit), StoreError> {
+    let ended = sessions::revoke_all_in(&mut *tx, user, None, at).await?;
     let had = totp::remove(&mut *tx, user.uuid()).await?;
-    sessions::revoke_all(state, user, None).await?;
-    if let Some(email) = users::get(&mut *tx, user.uuid())
+    let email = match users::get(&mut *tx, user.uuid())
         .await?
         .and_then(|u| u.email)
     {
-        let lang = mail_lang::of_user(&mut *tx, user.uuid(), accept_language).await;
-        state
-            .mailer
-            .send(kaeso_mail::templates::two_factor_reset(lang, &email, by));
-    }
-    Ok(had)
+        Some(email) => {
+            let lang = mail_lang::of_user(&mut *tx, user.uuid(), accept_language).await;
+            Some(kaeso_mail::templates::two_factor_reset(lang, &email, by))
+        }
+        None => None,
+    };
+    Ok((
+        had,
+        AfterCommit {
+            ended,
+            email,
+            ..AfterCommit::default()
+        },
+    ))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,17 +81,19 @@ pub async fn operator_reset_2fa(
     };
     let id = UserId::from_uuid(user.id);
     let mut tx = state.pg.begin().await?;
-    let had = reset_2fa(state, &mut tx, id, Actor::Operator).await?;
+    let now = state.clock.now();
+    let (had, after) = reset_2fa(&mut tx, id, Actor::Operator, now, None).await?;
     crate::platform::audit::system(
         &mut tx,
         None,
         Action::User2faReset,
         Some(("user", id.to_string())),
         None,
-        state.clock.now(),
+        now,
     )
     .await?;
     tx.commit().await?;
+    after.run(state).await;
     Ok(if had {
         OperatorReset::Removed
     } else {
@@ -302,27 +329,32 @@ async fn ensure_not_last_owner(
 }
 
 pub async fn deactivate(
-    state: &AppState,
     tx: &mut sqlx::PgConnection,
     user: UserId,
     at: time::OffsetDateTime,
     accept_language: Option<&str>,
-) -> Result<Vec<uuid::Uuid>, LifecycleError> {
+) -> Result<AfterCommit, LifecycleError> {
     ensure_not_last_instance_admin(&mut *tx, user).await?;
     users::set_state(&mut *tx, user.uuid(), "deactivated").await?;
     let keys =
         kaeso_store::pg::key_lifecycle::disable_for_deactivation(&mut *tx, user.uuid(), at).await?;
-    sessions::revoke_all(state, user, None).await?;
-    if let Some(email) = users::get(&mut *tx, user.uuid())
+    let ended = sessions::revoke_all_in(&mut *tx, user, None, at).await?;
+    let email = match users::get(&mut *tx, user.uuid())
         .await?
         .and_then(|u| u.email)
     {
-        let lang = mail_lang::of_user(&mut *tx, user.uuid(), accept_language).await;
-        state
-            .mailer
-            .send(kaeso_mail::templates::account_deactivated(lang, &email));
-    }
-    Ok(keys)
+        Some(email) => {
+            let lang = mail_lang::of_user(&mut *tx, user.uuid(), accept_language).await;
+            Some(kaeso_mail::templates::account_deactivated(lang, &email))
+        }
+        None => None,
+    };
+    Ok(AfterCommit {
+        keys,
+        ended,
+        email,
+        ..AfterCommit::default()
+    })
 }
 
 pub async fn reactivate(
@@ -333,29 +365,11 @@ pub async fn reactivate(
     Ok(kaeso_store::pg::key_lifecycle::enable_after_reactivation(&mut *tx, user.uuid()).await?)
 }
 
-/// What deleting an account ended that caches hold, to drop once the transaction committed.
-#[derive(Debug)]
-pub struct Deleted {
-    keys: Vec<uuid::Uuid>,
-    limited: Vec<uuid::Uuid>,
-    ended: sessions::Ended,
-}
-
-impl Deleted {
-    pub async fn forget(self, state: &AppState) {
-        self.ended.forget(state).await;
-        crate::services::keys::forget(state, &self.keys).await;
-        for project in &self.limited {
-            crate::services::limits::forget(state, *project).await;
-        }
-    }
-}
-
 pub async fn delete(
     tx: &mut sqlx::PgConnection,
     user: UserId,
     at: time::OffsetDateTime,
-) -> Result<Deleted, LifecycleError> {
+) -> Result<AfterCommit, LifecycleError> {
     ensure_not_last_owner(&mut *tx, user, "delete the account").await?;
     ensure_not_last_instance_admin(&mut *tx, user).await?;
     // In this transaction, which deletes rows that ending the sessions changes: another connection
@@ -373,10 +387,11 @@ pub async fn delete(
     if let Some(avatar) = users::delete_personal_data(&mut *tx, user.uuid(), at).await? {
         kaeso_store::pg::avatars::delete_if_unused(&mut *tx, &avatar).await?;
     }
-    Ok(Deleted {
+    Ok(AfterCommit {
         keys,
         limited,
         ended,
+        email: None,
     })
 }
 

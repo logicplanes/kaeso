@@ -33,19 +33,20 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
     let portal_tokens =
         kaeso_store::pg::portal_grants::sweep(&mut conn, now - ENDED_PORTAL_TOKENS_KEPT).await?;
     let deliveries =
-        kaeso_store::pg::webhooks::prune(&state.pg, now - crate::services::webhooks::KEEP).await?;
+        kaeso_store::pg::webhooks::prune(&mut *conn, now - crate::services::webhooks::KEEP).await?;
     let quarters = kaeso_store::pg::limits::prune_quarters(
         &mut conn,
         now - kaeso_store::pg::limits::QUARTERS_KEPT,
     )
     .await?;
-    let results = kaeso_store::pg::batches::prune_recorded(&state.pg).await?;
-    let responses = kaeso_store::pg::stored_responses::prune(&state.pg, now).await?;
+    let results = kaeso_store::pg::batches::prune_recorded(&mut *conn).await?;
     let writes = kaeso_store::pg::limits::prune_usage_writes(
-        &state.pg,
+        &mut *conn,
         now - kaeso_store::pg::limits::WRITES_KEPT,
     )
     .await?;
+    drop(conn);
+    let responses = kaeso_store::pg::stored_responses::prune(&state.pg, now).await?;
     let any = sessions
         + tokens
         + invites

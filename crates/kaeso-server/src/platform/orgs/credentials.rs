@@ -439,10 +439,11 @@ pub(super) fn validate_provider(
 
 pub(super) async fn provider_in_org(
     state: &AppState,
+    db: impl sqlx::PgExecutor<'_>,
     org: Uuid,
     provider: &str,
 ) -> ApiResult<ProviderRef> {
-    let providers = crate::services::custom_providers::of_org(state, &state.pg, org).await?;
+    let providers = crate::services::custom_providers::of_org(state, db, org).await?;
     providers.get(provider).ok_or_else(|| {
         ApiError::invalid(
             "provider",
@@ -499,7 +500,7 @@ pub async fn create(
     Body(req): Body<CredentialCreate>,
 ) -> ApiResult<(StatusCode, Json<CredentialView>)> {
     let org = ctx.org()?.org.id;
-    let provider = provider_in_org(&state, org, &req.provider).await?;
+    let provider = provider_in_org(&state, &state.pg, org, &req.provider).await?;
     if provider.auth().is_none() {
         return Err(ApiError::invalid(
             "provider",
@@ -1198,7 +1199,7 @@ pub async fn replace(
                 format!("An AWS key {NO_ENDPOINT}"),
             ));
         }
-        let provider = provider_in_org(&state, org, &before.provider).await?;
+        let provider = provider_in_org(&state, &mut *tx, org, &before.provider).await?;
         let region = region(
             &provider,
             req.location.as_deref(),
@@ -1222,7 +1223,7 @@ pub async fn replace(
                 format!("A service account key {NO_ENDPOINT}"),
             ));
         }
-        let provider = provider_in_org(&state, org, &before.provider).await?;
+        let provider = provider_in_org(&state, &mut *tx, org, &before.provider).await?;
         let sign_in = service_account_sign_in(&provider)?;
         let key = service_account_key(&req.secret)?;
         let location = location(
@@ -1234,7 +1235,7 @@ pub async fn replace(
         let after = rewrite(&state, &ctx, tx, &before, &name, req.secret.trim(), auth).await?;
         return Ok(Json(after));
     }
-    let provider = provider_in_org(&state, org, &before.provider).await?;
+    let provider = provider_in_org(&state, &mut *tx, org, &before.provider).await?;
     if before.method() == AuthMethod::AzureServicePrincipal {
         region(&provider, req.location.as_deref(), None)?;
         scope(
@@ -1342,7 +1343,7 @@ pub async fn check(
         let mut db = state.pg.acquire().await?;
         view(&mut db, org, id).await?
     };
-    let provider = provider_in_org(&state, org, &before.provider).await?;
+    let provider = provider_in_org(&state, &state.pg, org, &before.provider).await?;
     let resolved = match service::by_id(
         &state,
         OrgId::from_uuid(org),
@@ -1478,12 +1479,12 @@ pub async fn rename(
     }
     let moved = match req.location.as_deref() {
         Some(wanted) if before.method() == AuthMethod::GoogleServiceAccount => {
-            let provider = provider_in_org(&state, org, &before.provider).await?;
+            let provider = provider_in_org(&state, &mut *tx, org, &before.provider).await?;
             let location = location(service_account_sign_in(&provider)?, Some(wanted))?;
             Some(location).filter(|l| before.location.as_deref() != Some(*l))
         }
         Some(wanted) if before.method() == AuthMethod::ApiKey || before.method().is_aws() => {
-            let provider = provider_in_org(&state, org, &before.provider).await?;
+            let provider = provider_in_org(&state, &mut *tx, org, &before.provider).await?;
             region(&provider, Some(wanted), None)?
                 .filter(|r| before.location.as_deref() != Some(*r))
         }
@@ -1494,7 +1495,7 @@ pub async fn rename(
         credentials::set_location(&mut *tx, org, id, location).await?;
     }
     let rescoped = if req.account_id.is_some() || req.gateway_id.is_some() {
-        let provider = provider_in_org(&state, org, &before.provider).await?;
+        let provider = provider_in_org(&state, &mut *tx, org, &before.provider).await?;
         let wanted = scope(
             &provider,
             req.account_id.as_deref(),
@@ -1510,7 +1511,7 @@ pub async fn rename(
     }
     let readdressed = match req.endpoint.as_deref() {
         Some(wanted) => {
-            let provider = provider_in_org(&state, org, &before.provider).await?;
+            let provider = provider_in_org(&state, &mut *tx, org, &before.provider).await?;
             endpoint(&provider, Some(wanted), before.endpoint.as_deref())?
                 .filter(|e| before.endpoint.as_deref() != Some(e.as_str()))
         }

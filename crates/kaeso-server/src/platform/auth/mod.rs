@@ -15,7 +15,7 @@ pub mod signup;
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
 use kaeso_core::id::{OrgId, UserId};
-use kaeso_store::pg::users;
+use kaeso_store::pg::{Tx, sessions as store, users};
 use serde::Serialize;
 use utoipa::ToSchema;
 use utoipa_axum::router::OpenApiRouter;
@@ -74,23 +74,26 @@ pub struct SignedIn {
     pub session: SessionView,
 }
 
+/// Signs in within the transaction that checked what proves it, and commits it.
 pub(crate) async fn sign_in(
     state: &AppState,
     ctx: &Ctx,
+    tx: Tx<'_>,
     user: &users::User,
     method: Method,
     second_factor: bool,
-    oidc_org: Option<uuid::Uuid>,
 ) -> ApiResult<Response> {
-    start_session(
+    start_session_until(
         state,
         ctx,
+        tx,
         user,
+        ctx.now + ABSOLUTE_LIFETIME,
         SignIn {
             user_id: UserId::from_uuid(user.id),
             method,
             second_factor,
-            oidc_org,
+            oidc_org: None,
             signed_in_at: ctx.now,
             ip: ctx.ip,
             user_agent: ctx.user_agent.clone(),
@@ -99,42 +102,37 @@ pub(crate) async fn sign_in(
     .await
 }
 
-pub(crate) async fn start_session(
-    state: &AppState,
-    ctx: &Ctx,
-    user: &users::User,
-    sign_in: SignIn,
-) -> ApiResult<Response> {
-    start_session_until(state, ctx, user, ctx.now + ABSOLUTE_LIFETIME, sign_in).await
-}
-
 pub(crate) async fn start_session_until(
     state: &AppState,
     ctx: &Ctx,
+    mut tx: Tx<'_>,
     user: &users::User,
     expires_at: time::OffsetDateTime,
     sign_in: SignIn,
 ) -> ApiResult<Response> {
-    let mut conn = state.pg.acquire().await?;
-    let created = sessions::create_until(&mut conn, ctx.now, &sign_in, expires_at).await?;
-    end_previous(state, ctx, sign_in.user_id).await?;
+    let created = sessions::create_until(&mut tx, ctx.now, &sign_in, expires_at).await?;
+    let previous = end_previous(&mut tx, ctx, sign_in.user_id).await?;
+    tx.commit().await?;
+    sessions::forget(state, previous.as_slice()).await;
     signed_in_response(state, ctx, user, &sign_in, &created)
 }
 
 // A browser keeps one session: a sign-in ends the one it had, replacing it for the same
-// person, so signing in again to confirm an action leaves no session nobody can reach.
-pub(crate) async fn end_previous(state: &AppState, ctx: &Ctx, user: UserId) -> ApiResult<()> {
+// person, so signing in again to confirm an action leaves no session nobody can reach. Answers
+// with the ended session's hash, to forget once the transaction committed.
+pub(crate) async fn end_previous(
+    tx: &mut sqlx::PgConnection,
+    ctx: &Ctx,
+    user: UserId,
+) -> ApiResult<Option<Vec<u8>>> {
     let Ok(previous) = ctx.session() else {
-        return Ok(());
+        return Ok(None);
     };
-    let owner = UserId::from_uuid(previous.user_id);
-    let id = kaeso_core::id::SessionId::from_uuid(previous.id);
-    if owner == user {
-        sessions::replace(state, owner, id).await?;
+    Ok(if previous.user_id == user.uuid() {
+        store::replace(&mut *tx, previous.user_id, previous.id, ctx.now).await?
     } else {
-        sessions::revoke(state, owner, id).await?;
-    }
-    Ok(())
+        store::revoke(&mut *tx, previous.user_id, previous.id, ctx.now).await?
+    })
 }
 
 fn signed_in_response(

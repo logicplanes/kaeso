@@ -210,19 +210,17 @@ pub async fn verify(
     let password_hash = hash_password("password", req.password).await?;
     let hash = secret::hash(req.token.expose_secret());
     let mut tx = state.pg.begin().await?;
-    let token = tokens::consume(&mut *tx, TokenKind::PasswordReset, &hash, ctx.now)
+    let (_, user) = tokens::consume_of_user(&mut tx, TokenKind::PasswordReset, &hash, ctx.now)
         .await?
         .ok_or_else(invalid_link)?;
-    let user_id = token
-        .user_id
-        .map(UserId::from_uuid)
-        .ok_or_else(|| ApiError::internal("token without user"))?;
-    let user = users::get(&mut *tx, user_id.uuid())
-        .await?
-        .filter(|u| u.state == "active")
-        .ok_or_else(|| ApiError::PermissionDenied("This account is deactivated.".into()))?;
+    if user.state != "active" {
+        return Err(ApiError::PermissionDenied(
+            "This account is deactivated.".into(),
+        ));
+    }
+    let user_id = UserId::from_uuid(user.id);
     if let Some(email) = &user.email {
-        crate::services::managed::refuse_other_sign_in(&state.pg, email).await?;
+        crate::services::managed::refuse_other_sign_in(&mut *tx, email).await?;
     }
     users::set_password(&mut *tx, user.id, &password_hash).await?;
     users::mark_verified(&mut *tx, user.id, ctx.now).await?;
@@ -234,13 +232,14 @@ pub async fn verify(
     ] {
         tokens::retire_all(&mut *tx, kind, Some(user.id), ctx.now).await?;
     }
+    let ended = sessions::revoke_all_in(&mut tx, user_id, None, ctx.now).await?;
     ctx.audit(None, Action::UserPasswordReset)
         .by(user_id)
         .target("user", user_id)
         .write(&mut tx)
         .await?;
     tx.commit().await?;
-    sessions::revoke_all(&state, user_id, None).await?;
+    ended.forget(&state).await;
     if let Some(email) = &user.email {
         let lang =
             crate::services::mail_lang::of_user(&state.pg, user.id, ctx.accept_language.as_deref())

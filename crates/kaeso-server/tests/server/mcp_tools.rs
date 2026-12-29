@@ -265,7 +265,7 @@ async fn a_server_that_auto_approves_offers_a_changed_tool_at_once_and_records_i
 async fn overlapping_checks_apply_and_record_a_change_once() {
     let s = TestServices::start().await;
     let mock = MockMcp::start(Options::default()).await;
-    let app = App::start_with(&s, &[LOOPBACK]).await;
+    let app = App::start_with(&s, &[LOOPBACK, common::RACING]).await;
     let owner = app.setup().await;
     let row = server(&app, &owner, &mock.url(), "none", true).await;
     mcp_tools::sync(&app.state, &row).await.unwrap();
@@ -284,7 +284,7 @@ async fn overlapping_checks_apply_and_record_a_change_once() {
 async fn a_change_held_before_auto_approve_was_on_is_approved_at_the_next_check() {
     let s = TestServices::start().await;
     let mock = MockMcp::start(Options::default()).await;
-    let app = App::start_with(&s, &[LOOPBACK]).await;
+    let app = App::start_with(&s, &[LOOPBACK, common::RACING]).await;
     let owner = app.setup().await;
     let row = server(&app, &owner, &mock.url(), "none", false).await;
     mcp_tools::sync(&app.state, &row).await.unwrap();
@@ -341,11 +341,11 @@ async fn rejecting_a_change_switches_the_tool_off_where_it_was_on() {
     mcp_tools::sync(&app.state, &row).await.unwrap();
     let projects = kaeso_store::pg::projects::ids_of_org(&app.state.pg, row.org_id).await;
     let project = projects.unwrap()[0];
+    let post = tool(&app, &row, "create_post").await;
     let mut conn = app.state.pg.acquire().await.unwrap();
     servers::set_project_servers(&mut conn, row.org_id, project, &[row.id])
         .await
         .unwrap();
-    let post = tool(&app, &row, "create_post").await;
     tools::set_enabled(&mut *conn, project, &[post.id], true)
         .await
         .unwrap();

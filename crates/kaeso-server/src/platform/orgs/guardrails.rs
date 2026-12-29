@@ -174,16 +174,16 @@ fn view(row: &GuardrailRow, projects: &[Uuid]) -> GuardrailView {
     }
 }
 
-async fn links(state: &AppState, org: Uuid) -> ApiResult<BTreeMap<Uuid, Vec<Uuid>>> {
+async fn links(db: impl sqlx::PgExecutor<'_>, org: Uuid) -> ApiResult<BTreeMap<Uuid, Vec<Uuid>>> {
     let mut out: BTreeMap<Uuid, Vec<Uuid>> = BTreeMap::new();
-    for (guardrail, project) in store::project_links(&state.pg, org).await? {
+    for (guardrail, project) in store::project_links(db, org).await? {
         out.entry(guardrail).or_default().push(project);
     }
     Ok(out)
 }
 
-async fn one(state: &AppState, row: &GuardrailRow) -> ApiResult<GuardrailView> {
-    let links = links(state, row.org_id).await?;
+async fn one(db: impl sqlx::PgExecutor<'_>, row: &GuardrailRow) -> ApiResult<GuardrailView> {
+    let links = links(db, row.org_id).await?;
     Ok(view(
         row,
         links.get(&row.id).map(Vec::as_slice).unwrap_or_default(),
@@ -273,7 +273,7 @@ pub async fn list(
     Path(_org): Path<String>,
 ) -> ApiResult<Json<List<GuardrailView>>> {
     let org = ctx.org()?.org.id;
-    let links = links(&state, org).await?;
+    let links = links(&state.pg, org).await?;
     let rows = store::list(&state.pg, org).await?;
     let manages = ctx.org()?.rights.contains(OrgRight::GuardrailsManage);
     Ok(Json(List::complete(
@@ -314,7 +314,7 @@ pub async fn get(
     let manages = ctx.org()?.rights.contains(OrgRight::GuardrailsManage);
     Ok((
         etag(row.revision),
-        Json(shown(one(&state, &row).await?, manages)),
+        Json(shown(one(&state.pg, &row).await?, manages)),
     ))
 }
 
@@ -582,7 +582,7 @@ pub async fn update(
     };
     let timeout_ms = req.timeout_ms.map(checked_timeout).transpose()?;
     let phases = req.phases.as_deref().map(checked_phases).transpose()?;
-    let before = one(&state, &before_row).await?;
+    let before = one(&state.pg, &before_row).await?;
     let mut tx = state.pg.begin().await?;
     let row = store::update(
         &mut *tx,
@@ -633,7 +633,7 @@ pub async fn delete(
     let org = ctx.org()?.org.id;
     let row = guardrail_row(&state, org, &guardrail).await?;
     if_match.check(row.revision, "guardrail")?;
-    let before = one(&state, &row).await?;
+    let before = one(&state.pg, &row).await?;
     let mut tx = state.pg.begin().await?;
     if !store::delete(&mut *tx, org, row.id).await? {
         return Err(ApiError::not_found("guardrail"));
@@ -686,7 +686,7 @@ pub async fn rotate_secret(
     )
     .await?
     .ok_or_else(|| ApiError::not_found("guardrail"))?;
-    let shown = one(&state, &row).await?;
+    let shown = one(&mut *tx, &row).await?;
     ctx.audit(Some(ctx.org()?.id()), Audit::GuardrailSecretRotate)
         .target("guardrail", GuardrailId::from_uuid(row.id))
         .write(&mut tx)

@@ -2272,7 +2272,7 @@ async fn a_budget_charge_without_an_answer_is_dropped_at_once_and_rebuilt() {
 async fn on_flaky_postgres() -> (common::flaky_postgres::FlakyPostgres, Env) {
     let services = kaeso_testkit::services::TestServices::start().await;
     let pg = common::flaky_postgres::FlakyPostgres::start(services.pg_url.expose_secret()).await;
-    let extra = [("KAESO_POSTGRES_URL", pg.url.as_str())];
+    let extra = [("KAESO_POSTGRES_URL", pg.url.as_str()), common::RACING];
     let env = common::v1::env_on(services, None, None, None, Some(&extra), false).await;
     (pg, env)
 }
@@ -2881,7 +2881,11 @@ async fn a_gateway_that_does_not_answer_is_waited_for_once_and_its_usage_raised_
     let env = common::v1::env(None, None).await;
     let pg =
         common::flaky_postgres::FlakyPostgres::start(env.services.pg_url.expose_secret()).await;
-    let second = beside(&env, &[("KAESO_POSTGRES_URL", pg.url.as_str())]).await;
+    let second = beside(
+        &env,
+        &[("KAESO_POSTGRES_URL", pg.url.as_str()), common::RACING],
+    )
+    .await;
     let (secret, id) = key_of(&env, "k", json!({})).await;
     let lim = limit(&env, total_of(&id, 1000)).await;
     assert_eq!(ask_at(&second, &secret).await, StatusCode::OK);

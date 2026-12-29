@@ -3,6 +3,7 @@ use sqlx::{PgConnection, PgExecutor};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use super::users::{self, User};
 use crate::StoreError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -149,6 +150,26 @@ pub async fn attempt(
             r.attempts,
         )
     }))
+}
+
+/// Uses a token that belongs to an account and holds the account until the transaction ends. The
+/// account comes first, in the order everything that retires tokens takes them.
+pub async fn consume_of_user(
+    db: &mut PgConnection,
+    kind: TokenKind,
+    hash: &[u8],
+    now: OffsetDateTime,
+) -> Result<Option<(Token, User)>, StoreError> {
+    let Some(id) = peek(&mut *db, kind, hash, now)
+        .await?
+        .and_then(|t| t.user_id)
+    else {
+        return Ok(None);
+    };
+    let Some(user) = users::hold(&mut *db, id).await? else {
+        return Ok(None);
+    };
+    Ok(consume(db, kind, hash, now).await?.map(|t| (t, user)))
 }
 
 pub async fn peek(

@@ -1627,7 +1627,7 @@ async fn settling_that_stopped_halfway_records_only_the_rest() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn settles_at_once_record_each_line_once() {
-    let env = env().await;
+    let env = common::v1::env(Some(Arc::new(Capture::default())), Some(&[common::RACING])).await;
     let (id, uuid) = created_batch(&env, &["twice-1", "twice-2", "twice-3"]).await;
     let (a, b, _) = tokio::join!(ask(&env, &id), ask(&env, &id), run_job(&env, "batches"));
     assert_eq!(

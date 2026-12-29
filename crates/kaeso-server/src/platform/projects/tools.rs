@@ -656,7 +656,7 @@ pub async fn set_access(
     let mut tx = state.pg.begin().await?;
     let before = tool_access::access(&mut tx, project, p.subject()).await?;
     super::bounds::check_list(
-        &state,
+        &mut tx,
         &ctx,
         super::bounds::Lists::Tools,
         before.as_ref(),

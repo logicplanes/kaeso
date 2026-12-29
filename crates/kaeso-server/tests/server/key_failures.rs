@@ -110,7 +110,7 @@ async fn scanning_keys_is_refused_without_postgres_and_valid_keys_keep_working()
     let retry = r.retry_after.expect("Retry-After");
     assert!((1..=60).contains(&retry), "{retry}");
 
-    let mut blocker = env.app.state.pg.begin().await.unwrap();
+    let mut blocker = env.services.pg.begin().await.unwrap();
     sqlx::query("LOCK TABLE api_keys, org_platform_keys IN ACCESS EXCLUSIVE MODE")
         .execute(&mut *blocker)
         .await
@@ -400,7 +400,7 @@ async fn unknown_agent_tokens_count_on_the_mcp_server_and_the_platform_api() {
     assert!(common::copy::sent_problem(message).is_none(), "{message}");
     assert!(r.retry_after.is_some_and(|s| (1..=60).contains(&s)));
 
-    let mut blocker = env.app.state.pg.begin().await.unwrap();
+    let mut blocker = env.services.pg.begin().await.unwrap();
     sqlx::query("LOCK TABLE agent_tokens IN ACCESS EXCLUSIVE MODE")
         .execute(&mut *blocker)
         .await

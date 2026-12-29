@@ -120,7 +120,7 @@ async fn write(
     let mut tx = state.pg.begin().await?;
     let before = catalogue::access(&mut tx, project, subject).await?;
     super::bounds::check_list(
-        state,
+        &mut tx,
         ctx,
         super::bounds::Lists::Models,
         before.as_ref(),

@@ -717,7 +717,7 @@ async fn warm_calls_do_not_touch_postgres() {
         assert_eq!(r.body["result"]["isError"], false, "{:?}", r.body);
     }
     p.app.state.in_flight.settled().await;
-    let mut blocker = p.app.state.pg.begin().await.unwrap();
+    let mut blocker = s.pg.begin().await.unwrap();
     sqlx::query(
         "LOCK TABLE api_keys, projects, organizations, users, org_memberships, project_memberships, \
          mcp_servers, mcp_connections, mcp_tools, project_mcp_servers, project_tools, tool_access, \

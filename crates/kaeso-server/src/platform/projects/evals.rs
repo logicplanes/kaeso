@@ -393,8 +393,8 @@ fn priced(
 async fn check(
     state: &AppState,
     db: &mut PgConnection,
-    project: Uuid,
-    run: Uuid,
+    models: &kaeso_store::pg::catalogue::ProjectModels,
+    (project, run): (Uuid, Uuid),
     candidates: &[CandidateCreate],
     scorers: &[Value],
 ) -> ApiResult<Checked> {
@@ -410,7 +410,6 @@ async fn check(
             "An eval has at most 16 scorers.",
         ));
     }
-    let models = crate::services::catalogue::project_models(state, project).await?;
     let unknown = |name: &str, param: String| match models.catalogue.resolve(name) {
         Err(e @ ResolveError::Unreadable { .. }) => ApiError::invalid(&param, e.to_string()),
         _ => ApiError::invalid(
@@ -433,7 +432,7 @@ async fn check(
             ));
         }
         out.priced.push(
-            priced(state, &models, model)
+            priced(state, models, model)
                 .ok_or_else(|| unknown(model, format!("candidates[{i}].model")))?,
         );
         let (prompt_id, prompt_name, prompt_version) = match &c.prompt {
@@ -499,7 +498,7 @@ async fn check(
         })?;
         if let Scorer::Judge { model, .. } = &s {
             out.judges.push(
-                priced(state, &models, model.trim())
+                priced(state, models, model.trim())
                     .ok_or_else(|| unknown(model.trim(), format!("scorers[{i}].model")))?,
             );
         }
@@ -567,13 +566,14 @@ pub async fn estimate(
     Body(req): Body<EvalEstimateRequest>,
 ) -> ApiResult<Json<EvalEstimate>> {
     let project = ctx.project()?.project.id;
+    let models = crate::services::catalogue::project_models(&state, project).await?;
     let mut db = state.pg.acquire().await?;
     let dataset = dataset_for_eval(&mut db, project, req.dataset_id).await?;
     let checked = check(
         &state,
         &mut db,
-        project,
-        Uuid::nil(),
+        &models,
+        (project, Uuid::nil()),
         &req.candidates,
         &req.scorers,
     )
@@ -630,6 +630,7 @@ pub async fn create(
         ));
     }
     let id = EvalRunId::new();
+    let models = crate::services::catalogue::project_models(&state, project).await?;
     let mut tx = state.pg.begin().await?;
     // Item changes lock the dataset too, so its items stay as counted here.
     dataset_store::lock(&mut *tx, project, req.dataset_id.uuid()).await?;
@@ -637,8 +638,8 @@ pub async fn create(
     let checked = check(
         &state,
         &mut tx,
-        project,
-        id.uuid(),
+        &models,
+        (project, id.uuid()),
         &req.candidates,
         &req.scorers,
     )

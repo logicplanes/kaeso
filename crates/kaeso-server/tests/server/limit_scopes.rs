@@ -778,7 +778,7 @@ async fn two_removals_of_a_limits_last_models_at_once_take_the_limit_with_them()
     let gpt4o = model_id(&env, "gpt-4o").await;
     let lim = limit(&env, json!({ "level": "project", "kind": "request_rate", "period": "minute", "amount": 100, "models": [haiku, gpt4o] })).await;
     let id = lim["id"].as_str().unwrap();
-    let pg = env.app.state.pg.clone();
+    let pg = env.services.pg.clone();
     let mut first = pg.begin().await.unwrap();
     remove(&mut first, &haiku).await.unwrap();
 

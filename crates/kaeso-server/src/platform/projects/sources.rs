@@ -329,7 +329,6 @@ pub struct SourceCreate {
 
 /// The member or service account a source's requests count for, checked against the project.
 async fn attribution(
-    state: &AppState,
     db: &mut PgConnection,
     ctx: &Ctx,
     user: Option<UserId>,
@@ -357,7 +356,7 @@ async fn attribution(
         }
         (Some(u), None) => {
             let sees = crate::services::observed::sees_project(
-                state,
+                &mut *db,
                 ctx.org()?.org.id,
                 ctx.project()?.project.id,
                 u.uuid(),
@@ -404,7 +403,7 @@ pub async fn create(
     let id = SourceId::new();
     let mut tx = state.pg.begin().await?;
     let (user_id, service_account_id) =
-        attribution(&state, &mut tx, &ctx, req.user_id, req.service_account_id).await?;
+        attribution(&mut tx, &ctx, req.user_id, req.service_account_id).await?;
     store::insert(
         &mut *tx,
         &NewSource {
@@ -531,8 +530,7 @@ pub async fn update(
         after.name = validate_name("name", &name)?;
     }
     if req.user_id.is_some() || req.service_account_id.is_some() {
-        let (user, sa) =
-            attribution(&state, &mut tx, &ctx, req.user_id, req.service_account_id).await?;
+        let (user, sa) = attribution(&mut tx, &ctx, req.user_id, req.service_account_id).await?;
         after.user_id = user;
         after.service_account_id = sa;
     }

@@ -582,11 +582,15 @@ async fn a_change_writes_only_the_fields_it_names() {
         .await
         .unwrap();
     let step = kaeso_core::catalogue::route::Step::model(gpt);
-    let mut db = env.app.state.pg.acquire().await.unwrap();
-    let written =
-        kaeso_store::pg::catalogue::update_alias(&mut db, project, alias_id, None, Some(&step))
-            .await
-            .unwrap();
+    let written = kaeso_store::pg::catalogue::update_alias(
+        &mut env.app.state.pg.acquire().await.unwrap(),
+        project,
+        alias_id,
+        None,
+        Some(&step),
+    )
+    .await
+    .unwrap();
     assert_eq!(written, Some(true));
     let after = read().await;
     assert_eq!(
@@ -595,9 +599,15 @@ async fn a_change_writes_only_the_fields_it_names() {
     );
     assert_eq!(after.route, step);
     assert_ne!(after.route, before.route);
-    kaeso_store::pg::catalogue::update_alias(&mut db, project, alias_id, Some("fast-chat"), None)
-        .await
-        .unwrap();
+    kaeso_store::pg::catalogue::update_alias(
+        &mut env.app.state.pg.acquire().await.unwrap(),
+        project,
+        alias_id,
+        Some("fast-chat"),
+        None,
+    )
+    .await
+    .unwrap();
     let renamed = read().await;
     assert_eq!(renamed.name, "fast-chat");
     assert_eq!(renamed.route, step, "a rename keeps the route as it is now");

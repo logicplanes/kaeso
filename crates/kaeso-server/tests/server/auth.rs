@@ -1341,12 +1341,14 @@ async fn resetting_two_factor_removes_it_and_ends_sessions() {
         .unwrap();
     let user: kaeso_core::id::UserId = owner.user_id.parse().unwrap();
     let mut tx = app.state.pg.begin().await.unwrap();
-    assert!(
-        kaeso_server::services::users::reset_2fa(&app.state, &mut tx, user, "The operator")
+    let now = app.state.clock.now();
+    let (had, after) =
+        kaeso_server::services::users::reset_2fa(&mut tx, user, "The operator", now, None)
             .await
-            .unwrap()
-    );
+            .unwrap();
+    assert!(had);
     tx.commit().await.unwrap();
+    after.run(&app.state).await;
     assert_eq!(
         app.get("/auth/session", &cookie).await.status,
         StatusCode::UNAUTHORIZED

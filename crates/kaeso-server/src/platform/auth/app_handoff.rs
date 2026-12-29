@@ -208,8 +208,14 @@ pub async fn exchange(
         .and_then(|v| v.as_str())
         .and_then(|s| s.parse::<uuid::Uuid>().ok())
         .ok_or_else(ended)?;
+    let mut tx = state.pg.begin().await?;
+    // Held first, so a session that is ended meanwhile hands nothing on.
+    let user = users::hold(&mut tx, user_id)
+        .await?
+        .filter(|u| u.state == "active")
+        .ok_or_else(ended)?;
     let source = sessions_store::list_for_user(
-        &state.pg,
+        &mut *tx,
         user_id,
         Some(from),
         ctx.now,
@@ -219,23 +225,20 @@ pub async fn exchange(
     .into_iter()
     .next()
     .ok_or_else(ended)?;
-    let user = users::get(&state.pg, user_id)
-        .await?
-        .filter(|u| u.state == "active")
-        .ok_or_else(ended)?;
     let method = Method::parse(&source.method).ok_or_else(ended)?;
     // The code was confirmed in a browser signed in as someone else; replacing the caller's
     // session would switch accounts under a page that asked to confirm its own.
     if let Ok(current) = ctx.session()
         && current.user_id != user.id
     {
-        let holder = users::get(&state.pg, current.user_id).await?;
+        let holder = users::get(&mut *tx, current.user_id).await?;
         let name = holder.and_then(|u| u.name.or(u.email)).unwrap_or_default();
         return Err(signed_in_as_other(&name));
     }
     start_session_until(
         &state,
         &ctx,
+        tx,
         &user,
         source.expires_at,
         SignIn {

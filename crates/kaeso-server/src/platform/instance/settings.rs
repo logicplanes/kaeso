@@ -306,6 +306,13 @@ pub async fn update(
     {
         ctx.require_recent_sign_in()?;
     }
+    // Asked for here, since the transaction below holds the connection it would need.
+    let may_apply_updates = ctx
+        .require_instance_right(
+            &state,
+            kaeso_core::rights::InstanceRight::InstanceUpdatesApply,
+        )
+        .await;
     let mut tx = state.pg.begin().await?;
     let before = instance::get_for_update(&mut tx).await?;
     let rates_before = rates_setting(&state, &mut *tx).await?;
@@ -379,11 +386,7 @@ pub async fn update(
     if after.timezone != before.timezone {
         let updates = kaeso_store::pg::updates::settings_for_update(&mut tx).await?;
         if updates.mode == kaeso_update::schedule::Mode::Automatic.as_str() {
-            ctx.require_instance_right(
-                &state,
-                kaeso_core::rights::InstanceRight::InstanceUpdatesApply,
-            )
-            .await?;
+            may_apply_updates?;
             ctx.require_recent_sign_in()?;
             kaeso_store::pg::updates::reset_window(&mut *tx, ctx.now).await?;
         }

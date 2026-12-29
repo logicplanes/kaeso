@@ -561,21 +561,6 @@ async fn a_disabled_key_is_enabled_before_it_rotates() {
     s.cleanup().await;
 }
 
-async fn until_a_lock_is_awaited(pool: &sqlx::PgPool) {
-    loop {
-        let waiting: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
-        )
-        .fetch_one(pool)
-        .await
-        .unwrap();
-        if waiting > 0 {
-            return;
-        }
-        tokio::task::yield_now().await;
-    }
-}
-
 #[tokio::test]
 async fn a_disable_during_a_rotation_stops_it() {
     let s = TestServices::start().await;
@@ -593,7 +578,7 @@ async fn a_disable_during_a_rotation_stops_it() {
         .as_str()
         .unwrap()
         .to_owned();
-    let mut disabling = app.state.pg.begin().await.unwrap();
+    let mut disabling = s.pg.begin().await.unwrap();
     kaeso_store::pg::keys::set_disabled(
         &mut *disabling,
         common::uuid(&project),
@@ -612,7 +597,7 @@ async fn a_disable_during_a_rotation_stops_it() {
     tokio::pin!(request);
     tokio::select! {
         r = &mut request => panic!("the rotation didn't wait for the disable: {:?}", r.body),
-        () = until_a_lock_is_awaited(&app.state.pg) => {}
+        () = common::until_a_lock_is_awaited(&s.pg) => {}
     }
     disabling.commit().await.unwrap();
     let r = request.await;

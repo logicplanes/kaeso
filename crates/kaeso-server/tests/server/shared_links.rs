@@ -1398,7 +1398,7 @@ async fn of_two_changes_at_once_the_second_is_checked_anew() {
         json!({ "kind": "analytics", "expires_in_days": 7, "show_costs": true }),
     )
     .await;
-    let mut first = env.app.state.pg.begin().await.unwrap();
+    let mut first = env.services.pg.begin().await.unwrap();
     sqlx::query("UPDATE shared_links SET show_costs = false")
         .execute(&mut *first)
         .await
@@ -1409,7 +1409,7 @@ async fn of_two_changes_at_once_the_second_is_checked_anew() {
             let waiting: i64 = sqlx::query_scalar(
                 "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
             )
-            .fetch_one(&env.app.state.pg)
+            .fetch_one(&env.services.pg)
             .await
             .unwrap();
             if waiting > 0 {

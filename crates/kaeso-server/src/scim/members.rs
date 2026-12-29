@@ -95,6 +95,7 @@ pub(super) async fn deprovision(
     let mut tx = state.pg.begin().await?;
     kaeso_store::pg::groups::lock_org(&mut *tx, org).await?;
     members::lock_owners(&mut tx, org).await?;
+    users::hold(&mut tx, user).await?;
     let Some(target) = members::lock_org(&mut *tx, org, user).await? else {
         store::put_user(&mut *tx, org, user, external_id, false, now).await?;
         tx.commit().await?;
@@ -110,7 +111,11 @@ pub(super) async fn deprovision(
     let limited = kaeso_store::pg::limits::delete_of_user(&mut *tx, org, None, user).await?;
     let archived = key_lifecycle::archive_user_keys_in_org(&mut *tx, org, user, now).await?;
     let ended = sessions::revoke_sso_in(&mut tx, org, Some(user), now).await?;
-    let remaining = members::org_count_of_user(&mut *tx, user).await?;
+    let others = if members::org_count_of_user(&mut *tx, user).await? == 0 {
+        sessions::revoke_all_in(&mut tx, UserId::from_uuid(user), None, now).await?
+    } else {
+        sessions::Ended::default()
+    };
     let mut after = serde_json::Map::new();
     after.insert("via".into(), "scim".into());
     after.insert("external_id".into(), external_id.into());
@@ -133,8 +138,6 @@ pub(super) async fn deprovision(
         crate::services::limits::forget(state, project).await;
     }
     ended.forget(state).await;
-    if remaining == 0 {
-        sessions::revoke_all(state, UserId::from_uuid(user), None).await?;
-    }
+    others.forget(state).await;
     Ok(())
 }

@@ -456,39 +456,6 @@ async fn patch(app: &App, owner: &Owner, path: &str, body: Value) -> common::Res
         .await
 }
 
-async fn until_a_lock_is_awaited(pool: &sqlx::PgPool) {
-    loop {
-        let waiting: i64 = sqlx::query_scalar(
-            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
-        )
-        .fetch_one(pool)
-        .await
-        .unwrap();
-        if waiting > 0 {
-            return;
-        }
-        tokio::task::yield_now().await;
-    }
-}
-
-pub(crate) async fn after_the_lock(
-    app: &App,
-    held: sqlx::Transaction<'static, sqlx::Postgres>,
-    request: impl std::future::Future<Output = common::Resp>,
-) -> common::Resp {
-    tokio::pin!(request);
-    let early = tokio::select! {
-        r = &mut request => Some(r.body),
-        () = until_a_lock_is_awaited(&app.state.pg) => None,
-    };
-    assert!(
-        early.is_none(),
-        "the change did not wait for the role's lock: {early:?}"
-    );
-    held.commit().await.unwrap();
-    request.await
-}
-
 async fn member_viewer_role(app: &App, owner: &Owner) -> (String, String) {
     let org = &owner.org_id;
     let created = app
@@ -510,14 +477,14 @@ async fn a_rights_change_waits_for_a_role_change_and_is_checked_against_it() {
     let owner = app.setup().await;
     let org = owner.org_id.clone();
     let (role, dev_id) = member_viewer_role(&app, &owner).await;
-    let mut held = app.state.pg.begin().await.unwrap();
+    let mut held = s.pg.begin().await.unwrap();
     sqlx::query("UPDATE org_roles SET rights = '{org.view}' WHERE id = $1")
         .bind(common::uuid(&role))
         .execute(&mut *held)
         .await
         .unwrap();
-    let r = after_the_lock(
-        &app,
+    let r = common::once_it_waits(
+        &s,
         held,
         patch(
             &app,
@@ -541,7 +508,7 @@ async fn a_role_change_waits_for_a_rights_change_and_is_checked_against_it() {
     let owner = app.setup().await;
     let org = owner.org_id.clone();
     let (role, dev_id) = member_viewer_role(&app, &owner).await;
-    let mut held = app.state.pg.begin().await.unwrap();
+    let mut held = s.pg.begin().await.unwrap();
     sqlx::query("SELECT 1 FROM org_roles WHERE id = $1 FOR SHARE")
         .bind(common::uuid(&role))
         .execute(&mut *held)
@@ -552,8 +519,8 @@ async fn a_role_change_waits_for_a_rights_change_and_is_checked_against_it() {
         .execute(&mut *held)
         .await
         .unwrap();
-    let r = after_the_lock(
-        &app,
+    let r = common::once_it_waits(
+        &s,
         held,
         patch(
             &app,

@@ -813,7 +813,7 @@ async fn lock_waits(env: &Env) -> i64 {
     sqlx::query_scalar(
         "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
     )
-    .fetch_one(&env.app.state.pg)
+    .fetch_one(&env.services.pg)
     .await
     .unwrap()
 }
@@ -907,7 +907,7 @@ async fn a_replay_racing_the_old_gateways_write_under_way_counts_its_usage_once(
     )
     .await
     .unwrap();
-    let mut holder = env.app.state.pg.begin().await.unwrap();
+    let mut holder = env.services.pg.begin().await.unwrap();
     sqlx::query("SELECT 1 FROM usage_daily WHERE project_id = $1 FOR UPDATE")
         .bind(project)
         .execute(&mut *holder)
@@ -1261,7 +1261,10 @@ async fn a_usage_write_whose_commit_is_never_answered_gives_up_and_counts_once()
         common::flaky_postgres::FlakyPostgres::start(env.services.pg_url.expose_secret()).await;
     let gateway = env
         .app
-        .second_instance_with(&env.services, &[("KAESO_POSTGRES_URL", pg.url.as_str())])
+        .second_instance_with(
+            &env.services,
+            &[("KAESO_POSTGRES_URL", pg.url.as_str()), common::RACING],
+        )
         .await;
     gateway.state.usage.add(usage_row(today, org, project, 7));
     pg.freeze_the_answer_to(b"COMMIT");

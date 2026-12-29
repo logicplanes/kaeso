@@ -17,7 +17,11 @@ struct Env {
 }
 
 async fn env(s: &TestServices) -> Env {
-    let app = App::start(s).await;
+    env_with(s, &[]).await
+}
+
+async fn env_with(s: &TestServices, extra: &[(&str, &str)]) -> Env {
+    let app = App::start_with(s, extra).await;
     let owner = app.setup().await;
     let project = common::first_project(&app, &owner).await;
     let (dev, dev_id) = common::join_first_project(
@@ -675,7 +679,7 @@ async fn a_revoked_or_lapsed_provision_or_one_whose_issuer_lost_the_right_gives_
 #[tokio::test]
 async fn two_claims_at_once_make_one_key() {
     let s = TestServices::start().await;
-    let e = env(&s).await;
+    let e = env_with(&s, &[common::RACING]).await;
     let id = e
         .provision(&e.dev_id, json!({ "name": "ci" }), &e.owner.cookie)
         .await
@@ -695,7 +699,7 @@ async fn two_claims_at_once_make_one_key() {
 #[tokio::test]
 async fn a_claim_and_a_revoke_at_once_end_in_one_key_or_none() {
     let s = TestServices::start().await;
-    let e = env(&s).await;
+    let e = env_with(&s, &[common::RACING]).await;
     let mut keys = 0;
     for round in 0..8 {
         let id = e

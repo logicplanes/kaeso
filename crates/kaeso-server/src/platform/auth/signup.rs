@@ -24,8 +24,10 @@ use crate::state::AppState;
 
 const LIFETIME: Duration = Duration::hours(24);
 
-async fn account_policy(state: &AppState) -> ApiResult<kaeso_core::accounts::AccountPolicy> {
-    Ok(accounts::policy(&instance::get(&state.pg).await?))
+async fn account_policy(
+    db: impl sqlx::PgExecutor<'_>,
+) -> ApiResult<kaeso_core::accounts::AccountPolicy> {
+    Ok(accounts::policy(&instance::get(db).await?))
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -54,7 +56,7 @@ pub async fn request(
 ) -> ApiResult<Json<EmailSent>> {
     throttle_ip(&state, &ctx, EMAILS_PER_IP).await?;
     let email = validate_email("email", &req.email)?;
-    if let Some(refused) = accounts::refuse_sign_up(&account_policy(&state).await?, &email) {
+    if let Some(refused) = accounts::refuse_sign_up(&account_policy(&state.pg).await?, &email) {
         return Err(refused);
     }
     require_mail(
@@ -182,10 +184,10 @@ pub async fn verify(
     let email = token
         .email
         .ok_or_else(|| ApiError::internal("signup token without address"))?;
-    if let Some(refused) = accounts::refuse_sign_up(&account_policy(&state).await?, &email) {
+    if let Some(refused) = accounts::refuse_sign_up(&account_policy(&mut *tx).await?, &email) {
         return Err(refused);
     }
-    crate::services::managed::refuse_other_sign_in(&state.pg, &email).await?;
+    crate::services::managed::refuse_other_sign_in(&mut *tx, &email).await?;
     let id = UserId::new();
     let created = users::insert(
         &mut *tx,
@@ -214,5 +216,6 @@ pub async fn verify(
     let user = users::get(&state.pg, id.uuid())
         .await?
         .ok_or_else(|| ApiError::internal("new user vanished"))?;
-    sign_in(&state, &ctx, &user, Method::Signup, false, None).await
+    let tx = state.pg.begin().await?;
+    sign_in(&state, &ctx, tx, &user, Method::Signup, false).await
 }

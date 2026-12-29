@@ -106,11 +106,12 @@ fn custom_view(r: &Role, extra_holders: i64) -> ApiResult<RoleView> {
     })
 }
 
-async fn invite_holders(state: &AppState, org: uuid::Uuid, role: uuid::Uuid) -> ApiResult<i64> {
-    Ok(
-        roles::pending_project_invites(&state.pg, org, &RoleId::from_uuid(role).to_string())
-            .await?,
-    )
+async fn invite_holders(
+    db: impl sqlx::PgExecutor<'_>,
+    org: uuid::Uuid,
+    role: uuid::Uuid,
+) -> ApiResult<i64> {
+    Ok(roles::pending_project_invites(db, org, &RoleId::from_uuid(role).to_string()).await?)
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -229,7 +230,7 @@ pub async fn get(
         return Ok(Json(project_builtin(p, count(p.as_str()))));
     }
     let r = custom(&state, scope, &role).await?;
-    let extra = invite_holders(&state, scope.org.id, r.id).await?;
+    let extra = invite_holders(&state.pg, scope.org.id, r.id).await?;
     Ok(Json(custom_view(&r, extra)?))
 }
 
@@ -574,7 +575,7 @@ pub async fn update(
     )
     .await
     .map_err(name_taken)?;
-    let extra = invite_holders(&state, scope.org.id, before.id).await?;
+    let extra = invite_holders(&mut *tx, scope.org.id, before.id).await?;
     ctx.audit(Some(scope.id()), Action::RoleUpdate)
         .target("role", RoleId::from_uuid(before.id))
         .before(serde_json::json!({

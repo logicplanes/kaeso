@@ -987,7 +987,7 @@ async fn a_group_gives_a_role_only_as_it_stands_once_a_change_to_it_is_saved() {
         user_id,
     };
 
-    let mut held = app.state.pg.begin().await.unwrap();
+    let mut held = t.s.pg.begin().await.unwrap();
     kaeso_store::pg::groups::lock_org(&mut *held, common::uuid(org))
         .await
         .unwrap();
@@ -996,8 +996,8 @@ async fn a_group_gives_a_role_only_as_it_stands_once_a_change_to_it_is_saved() {
         .execute(&mut *held)
         .await
         .unwrap();
-    let r = crate::roles::after_the_lock(
-        app,
+    let r = common::once_it_waits(
+        &t.s,
         held,
         grants(app, &grace, &group, json!({ "role": reader })),
     )

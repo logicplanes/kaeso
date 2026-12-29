@@ -122,8 +122,12 @@ impl From<Option<Availability>> for AvailabilityState {
 type Tagged = [(axum::http::HeaderName, axum::http::HeaderValue); 1];
 
 /// The project's price versions in force and to come, read afresh for views of its models.
-pub(super) async fn schedules(state: &AppState, project: uuid::Uuid) -> ApiResult<Schedules> {
-    let rows = kaeso_store::pg::prices::of_project(&state.pg, project, state.clock.now()).await?;
+pub(super) async fn schedules(
+    state: &AppState,
+    db: impl sqlx::PgExecutor<'_>,
+    project: uuid::Uuid,
+) -> ApiResult<Schedules> {
+    let rows = kaeso_store::pg::prices::of_project(db, project, state.clock.now()).await?;
     Ok(Schedules::new(&rows)?)
 }
 
@@ -847,7 +851,7 @@ pub async fn create(
     tx.commit().await?;
     let project = ctx.project()?.project.id;
     service::forget(&state, project).await;
-    let prices = schedules(&state, project).await?;
+    let prices = schedules(&state, &state.pg, project).await?;
     Ok((
         StatusCode::CREATED,
         etag(row.revision),
@@ -996,7 +1000,7 @@ pub async fn batch(
     tx.commit().await?;
     let project = ctx.project()?.project.id;
     service::forget(&state, project).await;
-    let prices = schedules(&state, project).await?;
+    let prices = schedules(&state, &state.pg, project).await?;
     let added = added_rows
         .iter()
         .map(|r| {
@@ -1028,7 +1032,7 @@ pub async fn list(
     let project = ctx.project()?.project.id;
     let providers = org_providers(&state, &ctx).await?;
     let rows = catalogue::list(&state.pg, project).await?;
-    let prices = schedules(&state, project).await?;
+    let prices = schedules(&state, &state.pg, project).await?;
     let mut aliases = catalogue::list_aliases(&state.pg, project)
         .await?
         .by_model();
@@ -1072,7 +1076,7 @@ pub async fn get(
     let row = entry_row(&state, &ctx, &id).await?;
     let providers = org_providers(&state, &ctx).await?;
     let aliases = catalogue::list_aliases(&state.pg, row.project_id).await?;
-    let prices = schedules(&state, row.project_id).await?;
+    let prices = schedules(&state, &state.pg, row.project_id).await?;
     Ok((
         etag(row.revision),
         Json(view(&state, &providers, &row, &aliases, &prices)?),
@@ -1180,7 +1184,7 @@ pub async fn update(
     tx.commit().await?;
     service::forget(&state, row.project_id).await;
     let aliases = catalogue::list_aliases(&state.pg, row.project_id).await?;
-    let prices = schedules(&state, row.project_id).await?;
+    let prices = schedules(&state, &state.pg, row.project_id).await?;
     Ok((
         etag(row.revision),
         Json(view(&state, &providers, &row, &aliases, &prices)?),
@@ -1222,7 +1226,7 @@ pub async fn delete(
         .filter(|a| a.route.models() == std::collections::BTreeSet::from([model]))
         .map(|a| a.id)
         .collect();
-    let prices = schedules(&state, row.project_id).await?;
+    let prices = schedules(&state, &mut *tx, row.project_id).await?;
     let before = view(&state, &providers, &row, &aliases, &prices)?;
     catalogue::delete_aliases(&mut *tx, row.project_id, &only_this).await?;
     super::prices::end_for_model(

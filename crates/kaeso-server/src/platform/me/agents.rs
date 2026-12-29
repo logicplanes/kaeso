@@ -341,15 +341,28 @@ pub async fn update(
     Ok(Json(view(&state, &a, &sh, session).await?))
 }
 
-pub(crate) async fn validated(
-    state: &AppState,
+/// What the caller may give an agent: their own holdings and what the instance allows agents.
+pub(crate) struct Giving {
+    sh: service::SessionHoldings,
+    instance: InstancePolicy,
+}
+
+impl Giving {
+    pub(crate) async fn of(state: &AppState, ctx: &Ctx) -> ApiResult<Giving> {
+        Ok(Giving {
+            sh: service::session_holdings(state, ctx.session()?).await?,
+            instance: InstancePolicy::from_store(&agents::instance_policy(&state.pg).await?),
+        })
+    }
+}
+
+pub(crate) fn validated(
     ctx: &Ctx,
+    Giving { sh, instance }: Giving,
     existing: Option<(&Agent, &AgentGrant)>,
     body: &GrantBody,
 ) -> ApiResult<(AgentGrant, service::SessionHoldings)> {
     let session = ctx.session()?;
-    let sh = service::session_holdings(state, session).await?;
-    let instance = InstancePolicy::from_store(&agents::instance_policy(&state.pg).await?);
     if !instance.allowed {
         return Err(ApiError::PermissionDenied(
             crate::auth::agents::Refusal::NotAllowed.message().into(),
@@ -437,12 +450,13 @@ pub async fn set_rights(
 ) -> ApiResult<Json<AgentView>> {
     let session = ctx.session()?;
     let id: AgentId = id.parse().map_err(|_| ApiError::not_found("agent"))?;
+    let giving = Giving::of(&state, &ctx).await?;
     let mut tx = state.pg.begin().await?;
     let a = agents::lock(&mut tx, session.user_id, id.uuid())
         .await?
         .ok_or_else(|| ApiError::not_found("agent"))?;
     let before = AgentGrant::from_store(&agents::grant_of(&mut tx, &a).await?);
-    let (after, sh) = validated(&state, &ctx, Some((&a, &before)), &req).await?;
+    let (after, sh) = validated(&ctx, giving, Some((&a, &before)), &req)?;
     agents::replace_grant(&mut tx, a.id, &after.to_store()).await?;
     ctx.audit(None, Action::AgentRightsUpdate)
         .target("agent", id)
@@ -1257,7 +1271,7 @@ pub async fn approve(
             "This sign-in is for a project's MCP portal; reload the page.".into(),
         ));
     }
-    let (grant, _) = validated(&state, &ctx, None, &req.grant).await?;
+    let (grant, _) = validated(&ctx, Giving::of(&state, &ctx).await?, None, &req.grant)?;
     let id = AgentId::new();
     let mut tx = state.pg.begin().await?;
     if !agents::use_request(&mut *tx, r.id, ctx.now).await? {

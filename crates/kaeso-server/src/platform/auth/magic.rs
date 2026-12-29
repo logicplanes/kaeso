@@ -1,7 +1,6 @@
 use axum::Json;
 use axum::extract::State;
 use axum::response::Response;
-use kaeso_core::id::UserId;
 use kaeso_core::secret;
 use kaeso_crypto::random_token;
 use kaeso_store::pg::tokens::{self, NewToken, TokenKind};
@@ -139,33 +138,34 @@ pub async fn verify(
 ) -> ApiResult<Response> {
     throttle_ip(&state, &ctx, TOKENS_PER_IP).await?;
     let hash = secret::hash(req.token.expose_secret());
-    let token = tokens::consume(&state.pg, TokenKind::MagicLink, &hash, ctx.now)
+    let invalid = || {
+        metrics::counter!(crate::metrics::AUTH_FAILURES, "method" => "magic_link", "reason" => "invalid").increment(1);
+        ApiError::Authentication(
+            "This sign-in link is invalid, used or expired; request a new one.".into(),
+        )
+    };
+    let mut tx = state.pg.begin().await?;
+    let (token, user) = tokens::consume_of_user(&mut tx, TokenKind::MagicLink, &hash, ctx.now)
         .await?
-        .ok_or_else(|| {
-            metrics::counter!(crate::metrics::AUTH_FAILURES, "method" => "magic_link", "reason" => "invalid").increment(1);
-            ApiError::Authentication("This sign-in link is invalid, used or expired; request a new one.".into())
-        })?;
+        .ok_or_else(invalid)?;
     let by_operator = token.data.get("issued_by").and_then(|v| v.as_str())
         == Some(crate::services::users::OPERATOR_LINK);
     if !by_operator {
         links_on(&state)?;
     }
-    let user_id = token
-        .user_id
-        .map(UserId::from_uuid)
-        .ok_or_else(|| ApiError::internal("token without user"))?;
-    let user = users::get(&state.pg, user_id.uuid())
-        .await?
-        .filter(|u| u.state == "active")
-        .ok_or_else(|| ApiError::PermissionDenied("This account is deactivated.".into()))?;
+    if user.state != "active" {
+        return Err(ApiError::PermissionDenied(
+            "This account is deactivated.".into(),
+        ));
+    }
     if !by_operator && let Some(email) = &user.email {
-        crate::services::managed::refuse_other_sign_in(&state.pg, email).await?;
+        crate::services::managed::refuse_other_sign_in(&mut *tx, email).await?;
     }
-    users::mark_verified(&state.pg, user.id, ctx.now).await?;
-    if totp::is_enabled(&state.pg, user.id).await? {
-        return challenge(&state, &ctx, &user, Method::MagicLink, by_operator).await;
+    users::mark_verified(&mut *tx, user.id, ctx.now).await?;
+    if totp::is_enabled(&mut *tx, user.id).await? {
+        return challenge(&ctx, tx, &user, Method::MagicLink, by_operator).await;
     }
-    sign_in(&state, &ctx, &user, Method::MagicLink, false, None).await
+    sign_in(&state, &ctx, tx, &user, Method::MagicLink, false).await
 }
 
 #[derive(Debug, Serialize, ToSchema)]

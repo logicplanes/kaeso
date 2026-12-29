@@ -25,11 +25,11 @@ const EMAIL_CHANGE_LIFETIME: Duration = Duration::hours(24);
 const MANAGED_ADDRESS: &str =
     "Your organization manages this address; change it at its identity provider.";
 
-async fn refuse_managed(state: &AppState, email: Option<&str>) -> ApiResult<()> {
+async fn refuse_managed(db: impl sqlx::PgExecutor<'_>, email: Option<&str>) -> ApiResult<()> {
     let Some(email) = email else {
         return Ok(());
     };
-    match crate::services::managed::of_address(&state.pg, email).await? {
+    match crate::services::managed::of_address(db, email).await? {
         Some(_) => Err(ApiError::PermissionDenied(MANAGED_ADDRESS.into())),
         None => Ok(()),
     }
@@ -196,7 +196,7 @@ pub async fn change_email(
     let current = users::get(&state.pg, user.uuid())
         .await?
         .and_then(|u| u.email);
-    refuse_managed(&state, current.as_deref()).await?;
+    refuse_managed(&state.pg, current.as_deref()).await?;
     require_mail(
         &state,
         "This install can't email a new address to confirm it; its operator can set up SMTP.",
@@ -310,22 +310,17 @@ pub async fn confirm_email(
     Body(req): Body<EmailConfirm>,
 ) -> ApiResult<Json<UserView>> {
     throttle_ip(&state, &ctx, TOKENS_PER_IP).await?;
+    let invalid =
+        || ApiError::Authentication("This confirmation link is invalid, used or expired.".into());
+    let hash = secret::hash(req.token.expose_secret());
     let mut tx = state.pg.begin().await?;
-    let token = tokens::consume(
-        &mut *tx,
-        TokenKind::EmailChange,
-        &secret::hash(req.token.expose_secret()),
-        ctx.now,
-    )
-    .await?
-    .ok_or_else(|| {
-        ApiError::Authentication("This confirmation link is invalid, used or expired.".into())
-    })?;
-    let (Some(user_id), Some(new_email)) = (token.user_id, token.email) else {
-        return Err(ApiError::internal(
-            "email change token without user or address",
-        ));
-    };
+    let (token, user) = tokens::consume_of_user(&mut tx, TokenKind::EmailChange, &hash, ctx.now)
+        .await?
+        .ok_or_else(invalid)?;
+    let user_id = user.id;
+    let new_email = token
+        .email
+        .ok_or_else(|| ApiError::internal("email change token without address"))?;
     let asked_by = token
         .data
         .get("session")
@@ -336,15 +331,14 @@ pub async fn confirm_email(
         None => false,
     };
     if !live {
-        return Err(ApiError::Authentication(
-            "This confirmation link is invalid, used or expired.".into(),
+        return Err(invalid());
+    }
+    if user.state != "active" {
+        return Err(ApiError::PermissionDenied(
+            "This account is deactivated.".into(),
         ));
     }
-    let user = users::get(&mut *tx, user_id)
-        .await?
-        .filter(|u| u.state == "active")
-        .ok_or_else(|| ApiError::PermissionDenied("This account is deactivated.".into()))?;
-    refuse_managed(&state, user.email.as_deref()).await?;
+    refuse_managed(&mut *tx, user.email.as_deref()).await?;
     if !users::set_email(&mut *tx, user_id, &new_email, ctx.now).await? {
         return Err(ApiError::Conflict(
             "Another account uses this address now.".into(),
