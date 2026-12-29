@@ -214,17 +214,28 @@ test("what a page asked for before a sign-in is asked for again after it", async
   await context.close();
 });
 
-test("the shell's notices come also while a page waits for an answer that never comes, and nobody touches it", async ({ browser, answers }) => {
-  const context = await browser.newContext();
-  const tab = await context.newPage();
-  await served(tab, answers);
-  await context.route(/\/orgs\/org_northwind\/credentials/, () => {});
-  const notices = tab.waitForResponse((response) => response.url().endsWith(late.listeners), { timeout: 15_000 });
-  await tab.goto(`${ORIGIN}/orgs/org_northwind/providers`);
-  await notices;
-  await expect(tab.getByRole("button", { name: "Add provider key" })).toHaveCount(0);
-  await context.close();
-});
+// Who is signed in is known only after the console's own frame has shown that it waits, too.
+for (const [session, wait] of Object.entries({ "at once": 0, "late, as on a slow line": 900 }))
+  test(`the sidebar and the shell's notices come also while a page waits for an answer that never comes, and nobody touches it: the session known ${session}`, async ({
+    browser,
+    answers,
+  }) => {
+    const context = await browser.newContext();
+    const tab = await context.newPage();
+    await served(tab, answers);
+    await context.route(/\/orgs\/org_northwind\/credentials/, () => {});
+    await context.route(/\/auth\/session$/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      await route.fallback();
+    });
+    const notices = tab.waitForResponse((response) => response.url().endsWith(late.listeners), { timeout: 15_000 });
+    await tab.goto(`${ORIGIN}/orgs/org_northwind/providers`);
+    await expect(tab.getByRole("navigation", { name: "Console" })).toBeVisible();
+    await expect(tab.getByRole("heading", { level: 1, name: "Providers" })).toBeVisible();
+    await notices;
+    await expect(tab.getByRole("button", { name: "Add provider key" })).toHaveCount(0);
+    await context.close();
+  });
 
 // Between two answers, and while a page's own code comes, nothing is asked of the gateway: that isn't the end of it.
 for (const { name, path, shows } of PAGES.filter(({ path }) => path.startsWith("/orgs/")))

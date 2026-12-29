@@ -2,11 +2,14 @@ import { Suspense, use } from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { expect, it, onTestFinished, vi } from "vitest";
+import { sessionQuery } from "~/auth/session-queries";
+import { queryClient } from "~/query";
+import { whoAmI } from "~/test/fixtures";
 import { asPhone } from "~/test/phone";
 import { endsWithItsTest } from "~/test/render";
 import { lazyPending } from "./lazy-pending";
 import { RoutePending } from "./route-pending";
-import { RoutePending as Loading } from "./route-pending-load";
+import { PagePending, RoutePending as Loading } from "./route-pending-load";
 
 type View = typeof RoutePending;
 
@@ -61,6 +64,32 @@ it.each<[string, () => Promise<View>]>([
 ])("shows the page after a frame that %s", async (_, frame) => {
   await open(frame);
   expect(screen.getByRole("heading", { name: "Limits" })).toBeInTheDocument();
+});
+
+it("fetches the page's shape once the console is about to stand without the page: when it is known who is signed in, and not for a page that comes in time", async () => {
+  vi.useFakeTimers();
+  const fetched = vi.spyOn(PagePending, "preload").mockResolvedValue();
+  onTestFinished(() => {
+    vi.useRealTimers();
+    fetched.mockRestore();
+    queryClient.clear();
+  });
+  const waiting = () =>
+    render(<RouterProvider router={createRouter({ routeTree: createRootRoute({ component: RoutePending }), history: createMemoryHistory() })} />);
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  const inTime = waiting();
+  await pass(5_000);
+  expect(fetched, "nobody is known yet").not.toHaveBeenCalled();
+  act(() => void queryClient.setQueryData(sessionQuery.queryKey, whoAmI()));
+  await pass(500);
+  inTime.unmount();
+  await pass(5_000);
+  expect(fetched, "the page came in time").not.toHaveBeenCalled();
+
+  waiting();
+  await pass(700);
+  expect(fetched).toHaveBeenCalledOnce();
 });
 
 it("is in with the sidebar's menus, so the first slow page a press opens never leaves its place empty", async () => {
