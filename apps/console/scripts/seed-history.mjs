@@ -45,6 +45,7 @@ const ERRORS = {
     "rate_limited",
     `Rate limit reached: the project's request rate of ${limit} requests per minute; retry in ${seconds} seconds.`,
   ],
+  refusedKey: [502, "authentication", "Incorrect API key provided."],
   disconnected: [499, "client_disconnected", "The app closed the connection before the reply was complete."],
 };
 
@@ -196,6 +197,7 @@ function logRow(next, ctx, req) {
     response_cache: req.responseCache ?? "",
     alias: req.alias ?? "",
     fallbacks: req.fallbacks ?? "",
+    credential_id: (!hit && !req.refused && ctx.credentialOf?.(req.key, model.provider)) || NIL,
   };
   row.cost = hit ? "0.000000000000" : cost(ctx.prices(req.model), row);
   return row;
@@ -387,11 +389,13 @@ function sessions(next, dayStart, until, count, length, gapMs) {
 // The Research agent project: Ada's notebook, Lin in Claude Code and Mateo in Codex, on weekdays.
 function research(next, ctx, dayStart, until, d, weekday) {
   const requests = [];
-  if (d > 45) return requests;
   const weekend = weekday === 0 || weekday === 6;
+  // The agents are used a little more every week.
+  const adopted = 1 - d / 140;
+  const started = (count) => sessions(next, dayStart, until, count, 32, 45_000).filter(() => next() < adopted);
   const home = (at) => new Date(at).getUTCHours() >= 17 || weekend;
   if (!weekend || next() < 0.15) {
-    for (const at of sessions(next, dayStart, until, weekend ? 1 : next() < 0.5 ? 2 : 3, 32, 45_000)) {
+    for (const at of started(weekend ? 1 : next() < 0.5 ? 2 : 3)) {
       const small = next() < 0.28;
       const model = small ? "claude-haiku-5-5" : "claude-opus-5-6";
       const context = small ? Math.round(lognormal(next, 6000, 0.5)) : Math.round(clamp(lognormal(next, 52_000, 0.55), 9000, 196_000));
@@ -416,8 +420,8 @@ function research(next, ctx, dayStart, until, d, weekday) {
     }
   }
   if (!weekend) {
-    const sol = d <= 30 ? 0.82 : 0;
-    for (const at of sessions(next, dayStart, until, next() < 0.6 ? 2 : 1, 26, 60_000)) {
+    const sol = 0.86 - d / 250;
+    for (const at of sessions(next, dayStart, until, next() < 0.6 ? 2 : 1, 26, 60_000).filter(() => next() < adopted)) {
       const model = next() < sol ? "gpt-6.2-sol" : "gpt-6.1-terra";
       const context = Math.round(clamp(lognormal(next, 38_000, 0.5), 6000, 260_000));
       const cached = Math.floor((context * 0.86) / 128) * 128;
@@ -465,7 +469,7 @@ function research(next, ctx, dayStart, until, d, weekday) {
 function triage(next, ctx, dayStart, until, d, weekday) {
   const requests = [];
   const monday = weekday === 1 ? 1.35 : 1;
-  const count = Math.round((weekday === 0 || weekday === 6 ? 55 : 165) * monday * ctx.growth(d) * (0.9 + next() * 0.2));
+  const count = Math.round((weekday === 0 || weekday === 6 ? 110 : 330) * monday * ctx.growth(d) * (0.9 + next() * 0.2));
   const migrated = clamp((40 - d) / 7, 0, 1);
   for (let i = 0; i < count; i++) {
     const at = moment(next, dayStart, "inbox", until);
@@ -505,6 +509,7 @@ function triage(next, ctx, dayStart, until, d, weekday) {
           output: 0,
           ua: "OpenAI/Python 3.45.0",
           ip: "203.0.113.30",
+          ...(asked >= ctx.refusedFrom ? { error: ERRORS.refusedKey } : {}),
         });
     }
   }
@@ -595,7 +600,7 @@ function weekdayNear(startOfToday, weekday, from, to) {
 }
 
 // Writes `days` days of history up to ten minutes ago: request log rows, their content where the
-// project keeps content, and the usage rollup the gateway keeps in PostgreSQL.
+// project keeps content, and the usage the gateway keeps in PostgreSQL by day and by quarter hour.
 export async function writeHistory({
   clickhouseUrl,
   days,
@@ -606,6 +611,8 @@ export async function writeHistory({
   fallbacks,
   supportBranch,
   requestRate,
+  credentialOf,
+  refuses,
   exemplars,
   contentDays,
   recordUsage,
@@ -616,12 +623,16 @@ export async function writeHistory({
   const outageDay = weekdayNear(startOfToday, 2, 8, 12);
   const saleDay = weekdayNear(startOfToday, 4, 11, 17);
   const reindexIncident = weekdayNear(startOfToday, 0, 20, 27);
+  // Since early this afternoon OpenAI refuses the support team's key.
+  const refusedFrom = refuses ? Math.max(startOfToday, until - 140 * MINUTE) : Infinity;
   let ticketIndex = 0;
   const ctx = {
     keys,
     prices,
     supportBranch,
     requestRate,
+    credentialOf,
+    refusedFrom,
     growth: (d) => 0.72 + 0.28 * (1 - d / days),
     fallback: (name) => fallbacks[name](Math.round(lognormal(next, 640, 0.4))),
     inOutage: (at) => dayOf(at) === outageDay && at % DAY >= (12 * 60 + 5) * MINUTE && at % DAY < (14 * 60 + 20) * MINUTE,
@@ -702,35 +713,49 @@ export async function writeHistory({
     if (rows.length) {
       await clickhouse(clickhouseUrl, "INSERT INTO request_log FORMAT JSONEachRow", rows.map((r) => JSON.stringify(r)).join("\n"));
       if (content.length) await clickhouse(clickhouseUrl, "INSERT INTO request_content FORMAT JSONEachRow", content.map((r) => JSON.stringify(r)).join("\n"));
-      recordUsage(usageSql(usageRows(rows)));
+      recordUsage(usageSql(usageRows(rows)) + quarterSql(quarterRows(rows)));
     }
     written += rows.length;
     contents += content.length;
   }
-  return { written, contents, outageDay, saleDay, reindexIncident };
+  return { written, contents, outageDay, saleDay, reindexIncident, refusedFrom: refusedFrom < until ? refusedFrom : undefined };
 }
 
-export function usageRows(rows) {
+// Who sent a request, and to which model.
+function callerOf(r) {
+  const member =
+    r.principal_id === NIL
+      ? { user_id: null, service_account_id: null }
+      : r.principal_kind === "user"
+        ? { user_id: r.principal_id, service_account_id: null }
+        : { user_id: null, service_account_id: r.principal_id };
+  return {
+    org_id: r.org_id,
+    project_id: r.project_id,
+    ...member,
+    api_key_id: r.key_id === NIL ? null : r.key_id,
+    model_id: r.resolved_model,
+    provider: r.provider,
+  };
+}
+
+export const usageRows = (rows) =>
+  summed(rows, (r) => ({
+    day: r.started_at.slice(0, 10),
+    ...callerOf(r),
+    ingress_dialect: r.ingress_dialect,
+    egress_dialect: r.egress_dialect,
+    credential_id: !r.credential_id || r.credential_id === NIL ? null : r.credential_id,
+  }));
+
+/** The same usage by quarter hour, which the overviews draw their day from. */
+export const quarterRows = (rows) =>
+  summed(rows, (r) => ({ quarter: new Date(Math.floor(Date.parse(`${r.started_at}Z`) / (15 * MINUTE)) * 15 * MINUTE).toISOString(), ...callerOf(r) }));
+
+function summed(rows, of) {
   const groups = new Map();
   for (const r of rows) {
-    const day = r.started_at.slice(0, 10);
-    const member =
-      r.principal_id === NIL
-        ? { user_id: null, service_account_id: null }
-        : r.principal_kind === "user"
-          ? { user_id: r.principal_id, service_account_id: null }
-          : { user_id: null, service_account_id: r.principal_id };
-    const row = {
-      day,
-      org_id: r.org_id,
-      project_id: r.project_id,
-      ...member,
-      api_key_id: r.key_id === NIL ? null : r.key_id,
-      model_id: r.resolved_model,
-      provider: r.provider,
-      ingress_dialect: r.ingress_dialect,
-      egress_dialect: r.egress_dialect,
-    };
+    const row = of(r);
     const key = JSON.stringify(row);
     const sum = groups.get(key) ?? {
       ...row,
@@ -756,19 +781,35 @@ export function usageRows(rows) {
   return [...groups.values()];
 }
 
+const jsonOf = (rows) => JSON.stringify(rows.map((r) => ({ ...r, cost: r.cost.toFixed(9) }))).replaceAll("'", "''");
+
 export function usageSql(rows) {
-  const json = JSON.stringify(rows.map((r) => ({ ...r, cost: r.cost.toFixed(9) }))).replaceAll("'", "''");
-  return `INSERT INTO usage_daily AS u (day, org_id, project_id, user_id, service_account_id, api_key_id, model_id, provider, ingress_dialect, egress_dialect,
+  return `INSERT INTO usage_daily AS u (day, org_id, project_id, user_id, service_account_id, api_key_id, model_id, provider, ingress_dialect, egress_dialect, credential_id,
   requests, errors, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens, cost)
-SELECT day, org_id, project_id, user_id, service_account_id, api_key_id, model_id, provider, ingress_dialect, egress_dialect,
+SELECT day, org_id, project_id, user_id, service_account_id, api_key_id, model_id, provider, ingress_dialect, egress_dialect, credential_id,
   requests, errors, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens, cost
-FROM jsonb_to_recordset('${json}'::jsonb) AS r(day date, org_id uuid, project_id uuid, user_id uuid, service_account_id uuid, api_key_id uuid,
-  model_id text, provider text, ingress_dialect text, egress_dialect text, requests bigint, errors bigint, input_tokens bigint, output_tokens bigint,
+FROM jsonb_to_recordset('${jsonOf(rows)}'::jsonb) AS r(day date, org_id uuid, project_id uuid, user_id uuid, service_account_id uuid, api_key_id uuid,
+  model_id text, provider text, ingress_dialect text, egress_dialect text, credential_id uuid, requests bigint, errors bigint, input_tokens bigint, output_tokens bigint,
   cache_read_tokens bigint, cache_write_tokens bigint, reasoning_tokens bigint, cost numeric)
 ON CONFLICT (project_id, day, api_key_id, user_id, service_account_id, provider, model_id, ingress_dialect, egress_dialect, credential_id, source_id) DO UPDATE SET
   requests = u.requests + excluded.requests, errors = u.errors + excluded.errors, input_tokens = u.input_tokens + excluded.input_tokens,
   output_tokens = u.output_tokens + excluded.output_tokens, cache_read_tokens = u.cache_read_tokens + excluded.cache_read_tokens,
   cache_write_tokens = u.cache_write_tokens + excluded.cache_write_tokens, reasoning_tokens = u.reasoning_tokens + excluded.reasoning_tokens,
   cost = u.cost + excluded.cost;
+`;
+}
+
+export function quarterSql(rows) {
+  return `INSERT INTO usage_quarter_hours AS u (quarter, org_id, project_id, user_id, service_account_id, api_key_id, model_id, provider,
+  requests, errors, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost)
+SELECT quarter, org_id, project_id, user_id, service_account_id, api_key_id, model_id, provider,
+  requests, errors, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost
+FROM jsonb_to_recordset('${jsonOf(rows)}'::jsonb) AS r(quarter timestamptz, org_id uuid, project_id uuid, user_id uuid, service_account_id uuid,
+  api_key_id uuid, model_id text, provider text, requests bigint, errors bigint, input_tokens bigint, output_tokens bigint,
+  cache_read_tokens bigint, cache_write_tokens bigint, cost numeric)
+ON CONFLICT (project_id, quarter, api_key_id, user_id, service_account_id, provider, model_id, source_id) DO UPDATE SET
+  requests = u.requests + excluded.requests, errors = u.errors + excluded.errors, input_tokens = u.input_tokens + excluded.input_tokens,
+  output_tokens = u.output_tokens + excluded.output_tokens, cache_read_tokens = u.cache_read_tokens + excluded.cache_read_tokens,
+  cache_write_tokens = u.cache_write_tokens + excluded.cache_write_tokens, cost = u.cost + excluded.cost;
 `;
 }

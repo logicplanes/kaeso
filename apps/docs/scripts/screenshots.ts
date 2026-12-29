@@ -78,8 +78,15 @@ async function seeded(request: APIRequestContext): Promise<Seeded> {
 
 // A picture never shows a part that is still loading: a placeholder that stays fails the run.
 async function settled(page: Page): Promise<void> {
+  const drawn = () => page.waitForFunction(() => !document.querySelector("#boot, .animate-skeleton, [aria-busy='true']"), undefined, { timeout: 15_000 });
+  await drawn();
+  // An answer the console asked for early and didn't need counts as under way until somebody reads it; a copy, as the page may yet take it.
+  await page.evaluate(() => {
+    const early = (window as { kaesoEarly?: Map<string, { answer: Promise<Response> }> }).kaesoEarly;
+    for (const { answer } of early?.values() ?? []) answer.then((r) => r.clone().arrayBuffer()).catch(() => undefined);
+  });
   await page.waitForLoadState("networkidle");
-  await page.waitForFunction(() => !document.querySelector(".animate-skeleton, [aria-busy='true']"), undefined, { timeout: 15_000 });
+  await drawn();
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
@@ -101,9 +108,17 @@ const SHOTS: Shot[] = [
   {
     file: "console/images/overview",
     async take(page, s) {
-      // The whole board, whose tiles stand one under the other at this width.
-      await page.setViewportSize({ ...VIEWPORT, height: 1344 });
       await open(page, `/orgs/${s.org}`);
+      // The whole board: as much higher than the other pictures as there is to scroll to.
+      const more = await page.evaluate(() =>
+        Math.max(
+          0,
+          ...[...document.querySelectorAll("main, main *")].map((e) =>
+            /auto|scroll/.test(getComputedStyle(e).overflowY) ? e.scrollHeight - e.clientHeight : 0,
+          ),
+        ),
+      );
+      if (more) await page.setViewportSize({ ...VIEWPORT, height: VIEWPORT.height + more });
     },
   },
   shot(
@@ -117,6 +132,8 @@ const SHOTS: Shot[] = [
         ["service-account", "checkout-worker", "service-accounts"],
       ].map(([kind, label, page]) => ({ kind, id: label, label, href: project(s, `/${page}`) }));
       await page.evaluate((recent) => localStorage.setItem("kaeso:recent", recent), JSON.stringify(opened));
+      // Keys count from when the console's frame stands.
+      await page.getByRole("navigation").first().waitFor();
       await page.keyboard.press("Meta+k");
       await page.getByRole("dialog").waitFor();
     },

@@ -40,6 +40,7 @@ const TICKETS = 5000;
 const QUESTIONS = 600;
 const REQUEST_RATE = 60;
 const CONTENT_DAYS = 30;
+const SUPPORT_BRANCH = "claude-haiku-5-5";
 
 class Session {
   constructor(name) {
@@ -167,8 +168,8 @@ async function buildOrg() {
           type: "split",
           by: "caller",
           branches: [
-            { weight: 80, step: step(haiku, step(terra)) },
-            { weight: 20, step: step(terra) },
+            { weight: 95, step: step(haiku, step(terra)) },
+            { weight: 5, step: step(terra) },
           ],
         },
       },
@@ -261,7 +262,9 @@ async function buildOrg() {
   await owner.patch(`orgs/${org}/response-cache`, { allowed: true });
   await owner.patch(`orgs/${org}/projects/${projects[1].id}/response-cache`, { enabled: true, ttl_seconds: 3600 });
 
-  const addLimits = async ({ budget, tokens }) => {
+  const addLimits = async ({ org: ofOrg, research, budget, tokens }) => {
+    await owner.post(`orgs/${org}/limits`, { kind: "spend_budget", amount: String(ofOrg), period: "month" });
+    await owner.post(`orgs/${org}/projects/${projects[3].id}/limits`, { level: "project", kind: "spend_budget", amount: String(research), period: "month" });
     await owner.post(`${checkout}/limits`, { level: "project", kind: "spend_budget", amount: String(budget), period: "month" });
     await owner.post(`${checkout}/limits`, { level: "project", kind: "request_rate", amount: String(REQUEST_RATE), period: "minute" });
     await owner.post(`${checkout}/limits`, {
@@ -409,17 +412,27 @@ function conversations(keys) {
   return jobs;
 }
 
-// How the checkout assistant's aliases route this key, and what the gateway records when a step
-// fails over: one request per route, the failing ones with the mock's failure marker.
+// What the gateway records when a step of the checkout assistant's aliases fails over: one request per
+// route, with the mock's failure marker. Which branch of `support` a key takes hangs on its id, so the
+// first that takes the large one is asked.
 async function routes(keys) {
-  const { openai } = clients(keys.find((k) => k.name === "checkout-web"));
-  const ask = async (model, text, headers = {}) =>
-    (await openai.chat.completions.create({ model, messages: [{ role: "user", content: `${text} [mock:tps=4000]` }] }, { headers })).model;
-  const supportBranch = await ask("support", "Where is my parcel?");
+  let sent = 0;
+  const asker =
+    ({ openai }) =>
+    async (model, text, headers = {}) => {
+      sent++;
+      return (await openai.chat.completions.create({ model, messages: [{ role: "user", content: `${text} [mock:tps=4000]` }] }, { headers })).model;
+    };
+  const ask = asker(clients(keys.find((k) => k.name === "checkout-web")));
   await ask("sturdy", "Where is my parcel? [mock:fail=claude-sonnet-5-6 overloaded]");
   await ask("support", "Where is my parcel? [mock:fail=claude-sonnet-5-6 overloaded]", { "x-plan": "enterprise" });
-  if (supportBranch === "claude-haiku-5-5") await ask("support", "Where is my parcel? [mock:fail=claude-haiku-5-5 overloaded]");
-  return { supportBranch, sent: 3 + (supportBranch === "claude-haiku-5-5" ? 1 : 0) };
+  for (const name of ["checkout-web", "ci-smoke-tests", "checkout-worker"]) {
+    const as = asker(clients(keys.find((k) => k.name === name)));
+    if ((await as("support", "Where is my parcel?")) !== SUPPORT_BRANCH) continue;
+    await as("support", `Where is my parcel? [mock:fail=${SUPPORT_BRANCH} overloaded]`);
+    return sent;
+  }
+  throw new Error("seed: no key of the checkout assistant takes the large branch of `support`; start again on a fresh stack");
 }
 
 // The gateway writes request logs and the usage rollup in batches of its own; both must be in before
@@ -445,6 +458,13 @@ function table(sql) {
     .split("\n")
     .filter((line) => line.includes("|"))
     .map((line) => line.split("|"));
+}
+
+// The provider key a key's requests go out with: the support team has one of its own for OpenAI.
+function providerKeys() {
+  const all = table("SELECT name, provider, id FROM provider_credentials;");
+  return (key, provider) =>
+    all.find(([name, of]) => of === provider && name === (key === "triage-bot" && provider === "openai" ? "Support team" : "Production"))?.[2];
 }
 
 async function failovers() {
@@ -514,7 +534,7 @@ function priceOf(projects) {
 const AGE = {
   org: 160,
   people: { "noor@example.com": 145, "lin@example.com": 140, "mateo@example.com": 90, "priya@example.com": 60, "jonas@example.com": 35 },
-  projects: { "Checkout assistant": 150, "Support triage": 120, "Search ranking": 100, "Research agent": 47, "Internal tools": 80 },
+  projects: { "Checkout assistant": 150, "Support triage": 120, "Search ranking": 100, "Research agent": 85, "Internal tools": 80 },
   credentials: { Production: 150, "Support team": 118 },
   accounts: { "checkout-worker": 148, "ci-runner": 130 },
   keys: {
@@ -523,11 +543,11 @@ const AGE = {
     "ci-smoke-tests": 129,
     "triage-bot": 119,
     "ranking-service": 99,
-    "research-notebook": 46,
+    "research-notebook": 84,
     "slack-helper": 79,
     staging: 31,
-    "lin-claude-code": 44,
-    "mateo-codex": 40,
+    "lin-claude-code": 82,
+    "mateo-codex": 76,
   },
   aliases: { fast: 88, sturdy: 86, support: 74, "per-user": 72, triage: 12 },
   role: 125,
@@ -554,7 +574,7 @@ function backdate(people, projects) {
     ["key.create", Object.values(AGE.keys)],
     ["key.disable", [21]],
     ["alias.create", Object.values(AGE.aliases)],
-    ["limit.create", [AGE.limits, AGE.limits, AGE.limits - 2]],
+    ["limit.create", [AGE.limits, AGE.limits, AGE.limits, AGE.limits, AGE.limits - 2]],
     ["invite.create", joins.map(([, days]) => days + 1)],
     ["invite.accept", joins.map(([, days]) => days)],
     ["user.create_by_invite", joins.map(([, days]) => days)],
@@ -674,15 +694,22 @@ UPDATE api_keys SET last_used_at = now() - interval '24 days' WHERE name = 'stag
 `;
 }
 
-// Limits a real team would set: the monthly budget a little above what Checkout spends, the
-// worker's daily token budget just above a normal day so busy nights cross it.
+// Limits a real team would set: the monthly budgets a little above what the organization and Checkout
+// spend, Research's just above what it has spent already, so it runs out, and the worker's daily token
+// budget just above a normal day so busy nights cross it.
 async function limitsFor(keys) {
   const checkout = keys["checkout-web"].project_id;
   const [spend] = await rows(`SELECT sum(cost) AS cost FROM request_log WHERE project_id = toUUID('${checkout}') AND started_at >= now() - INTERVAL 30 DAY`);
   const [tokens] = await rows(
     `SELECT quantile(0.5)(t) AS t FROM (SELECT toDate(started_at) AS d, sum(input_tokens + output_tokens + cache_read_tokens) AS t FROM request_log WHERE key_id = toUUID('${keys["checkout-worker"].key_id}') GROUP BY d)`,
   );
+  const [all] = await rows("SELECT sum(cost) AS cost FROM request_log WHERE started_at >= now() - INTERVAL 30 DAY");
+  const [month] = await rows(
+    `SELECT sum(cost) AS cost FROM request_log WHERE project_id = toUUID('${keys["research-notebook"].project_id}') AND started_at >= toStartOfMonth(now())`,
+  );
   return {
+    org: Math.max(50, Math.ceil((Number(all.cost) * 1.08) / 25) * 25),
+    research: Math.max(5, Math.ceil(Number(month.cost) * 1.04)),
     budget: Math.max(50, Math.ceil((Number(spend.cost) * 1.3) / 10) * 10),
     tokens: Math.max(100_000, Math.ceil((Number(tokens.t) * 1.15) / 100_000) * 100_000),
   };
@@ -691,8 +718,8 @@ async function limitsFor(keys) {
 const { org, projects, keys, people, addLimits } = await buildOrg();
 const jobs = conversations(keys);
 const { sent } = await sendTraffic(jobs, [], 8);
-const route = await routes(keys);
-await flushed(sent + route.sent);
+const routed = await routes(keys);
+await flushed(sent + routed);
 const [fallbacks, examples] = [await failovers(), await exemplars()];
 const keyRows = Object.fromEntries(
   table(
@@ -703,7 +730,7 @@ const keyRows = Object.fromEntries(
 // The conversations above were only sent to get their content; the history replaces them.
 await clickhouse(CLICKHOUSE_URL, "TRUNCATE TABLE request_log");
 await clickhouse(CLICKHOUSE_URL, "TRUNCATE TABLE request_content");
-psql(stack, "DELETE FROM usage_daily;");
+psql(stack, "DELETE FROM usage_daily; DELETE FROM usage_quarter_hours;");
 
 const now = Date.now();
 const history = await writeHistory({
@@ -714,17 +741,24 @@ const history = await writeHistory({
   keys: keyRows,
   prices: priceOf(projects),
   fallbacks,
-  supportBranch: route.supportBranch,
+  supportBranch: SUPPORT_BRANCH,
   requestRate: REQUEST_RATE,
+  credentialOf: providerKeys(),
+  refuses: true,
   exemplars: examples,
   contentDays: CONTENT_DAYS,
   recordUsage: (sql) => psql(stack, sql),
 });
+// The history has its quarter hours from its first day on, not only since the gateway started.
+psql(stack, "UPDATE usage_quarter_hours_since SET since = (SELECT min(quarter) FROM usage_quarter_hours);");
 await addLimits(await limitsFor(keyRows));
 const mediaSent = await media(keys);
 const labelled = await labels(keys);
 const toolCalls = await callTools(keys.find((key) => key.name === "checkout-web"));
 psql(stack, backdate(people, projects) + (await lastUsed()));
+// Last, as a request the key still answers would take it back.
+if (history.refusedFrom)
+  psql(stack, `UPDATE provider_credentials SET refused_at = '${new Date(history.refusedFrom).toISOString()}' WHERE name = 'Support team';`);
 console.log(`seed: ${OWNER.org} (${org}) with ${projects.length} projects, ${people.length + 1} members, ${keys.length + 1} keys`);
 console.log(`seed: ${history.written} requests over 70 days, ${history.contents} of them with content (${sent} conversations sent through the gateway for it)`);
 console.log(
@@ -732,5 +766,6 @@ console.log(
 );
 console.log(`seed: ${mediaSent} media requests: images and transcripts`);
 console.log(`seed: ${toolCalls} calls to the tools of three sample MCP servers`);
+if (history.refusedFrom) console.log(`seed: OpenAI refuses the key "Support team" since ${new Date(history.refusedFrom).toISOString()}`);
 console.log(`seed: ${labelled} support requests labelled by the triage alias's decision model`);
 console.log(`seed: sign in at ${stack.publicUrl}/sign-in as ${OWNER.email} with the password "${PASSWORD}"`);
