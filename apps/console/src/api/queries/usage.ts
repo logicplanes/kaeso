@@ -31,8 +31,6 @@ export const orgUsageQuery = (org: string, from: string, to: string, groupBy: Gr
       ).data,
   });
 
-export const monthByProjectQuery = (org: string, today: string) => orgUsageQuery(org, `${today.slice(0, 8)}01`, today, "project");
-
 export const usageSpanQuery = (org: string, project?: string) =>
   queryOptions({
     queryKey: project ? ["orgs", org, "projects", project, "usage", "span"] : ["orgs", org, "usage", "span"],
@@ -50,14 +48,12 @@ export interface TimelineFilter {
   failed?: boolean;
 }
 
-export const timelineQuery = (org: string, project: string | undefined, from: string, to: string, step: TimelineStep, filter: TimelineFilter = {}) => {
+export const timelineQuery = (org: string, project: string, from: string, to: string, step: TimelineStep, filter: TimelineFilter) => {
   const query = { from, to, step, ...filter };
   return queryOptions({
     ...CHARTED,
-    queryKey: project ? ["orgs", org, "projects", project, "usage", "timeline", query] : ["orgs", org, "usage", "timeline", query],
+    queryKey: ["orgs", org, "projects", project, "usage", "timeline", query],
     queryFn: async ({ signal }): Promise<TimelineBucket[]> =>
-      project
-        ? data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/usage/timeline", { params: { path: { org, project }, query }, signal })).data
-        : data(await api.GET("/platform/v1/orgs/{org}/usage/timeline", { params: { path: { org }, query }, signal })).data,
+      data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/usage/timeline", { params: { path: { org, project }, query }, signal })).data,
   });
 };

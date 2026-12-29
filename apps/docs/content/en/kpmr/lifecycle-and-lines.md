@@ -31,7 +31,7 @@ Three places show the dates:
 
 Once the catalogue carries the dates, the gateway acts on them in every project that has the model in its catalogue ([model lifecycle](../concepts/model-lifecycle.md)):
 
-- **In the console**, the **Retiring** tab lists the project's retiring models with their callers, and banners on the **Models** page and the organization's overview warn of shutdowns ahead.
+- **In the console**, the **Retiring** tab lists the project's retiring models with their callers, a banner on the **Models** page warns of shutdowns ahead, and the overviews name them under what needs you.
 - **In replies**, the `Deprecation`, `Sunset` and `Link` headers carry the dates and the replacement to SDKs, proxies and your logs.
 - **As notices**, members get **Model deprecated** and **Model shuts down soon**, which come as webhook events too.
 - **After the shutdown**, a request to the model fails with `410`, naming the day and the replacement. **Move to replacement** points the project's aliases at the replacement before that, and two project settings can move them, or answer with the replacement, on the day.

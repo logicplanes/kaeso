@@ -4,6 +4,7 @@ import { ORG, PROJECT, project, signedIn } from "~/test/fixtures";
 import { notifications } from "~/test/fixtures/org";
 import { apiError, on, page } from "~/test/network";
 import { insidePageGutter } from "~/test/layout";
+import { overview } from "~/test/fixtures/overview";
 import { renderApp } from "~/test/render";
 
 const LIMITS = `/orgs/${ORG}/projects/${PROJECT}/limits`;
@@ -50,6 +51,7 @@ describe("a page that fails to load", () => {
     on("GET", "orgs/:org/projects", ({ query }: { query: URLSearchParams }) =>
       query.get("include_archived") === "true" ? { data: [null] } : page([project()]),
     );
+    on("GET", "orgs/:org/overview", overview());
     await renderApp(`/orgs/${ORG}`);
     expect(await screen.findByRole("heading", { name: "Couldn't load this page", level: 1 })).toBeInTheDocument();
     await waitFor(() => expect(notifications().getAllByText("This page hit an unexpected error; reload to try again.").length).toBeGreaterThan(0));

@@ -1,9 +1,10 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { queryClient } from "~/query";
 import { ORG, OTHER_PROJECT, PROJECT, myMembership, signedIn, whoAmI, membership } from "~/test/fixtures";
 import { apiKey, listed, me, projectData, projectPath } from "~/test/fixtures/project";
 import { methods } from "~/test/fixtures/public";
+import { overview } from "~/test/fixtures/overview";
 import { logRow } from "~/test/fixtures/project-logs";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp, type RenderedApp } from "~/test/render";
@@ -157,8 +158,8 @@ describe("moving around the console", () => {
     project();
     const app = await renderApp(`/orgs/${ORG}/projects`);
     await screen.findByRole("heading", { name: "Projects", level: 1 });
-    // The page's own question: the sidebar asks for all limits once a page has rested, for its marks.
-    const asked = () => requests("GET", "orgs/:org/projects/:project/limits").filter((r) => r.query.has("level"));
+    on("GET", "orgs/:org/projects/:project/overview", overview());
+    const asked = () => requests("GET", "orgs/:org/projects/:project/overview");
     expect(asked()).toHaveLength(0);
 
     await app.user.hover(within(sidebar()).getByRole("link", { name: /Checkout assistant/ }));
@@ -171,20 +172,18 @@ describe("moving around the console", () => {
   });
 
   it("starts a page's data when a link to it in the page gets the keyboard's focus", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(900);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(480);
     project();
-    await renderApp(projectPath());
-    const latest = await screen.findByRole("list", { name: "Latest requests" });
-    await waitFor(() => expect(within(latest).getAllByRole("listitem")).toHaveLength(1));
-    const fullList = () => requests("GET", "orgs/:org/projects/:project/logs").filter((r) => r.query.get("limit") === "100");
-    expect(fullList()).toHaveLength(0);
+    on("GET", "orgs/:org/overview", overview());
+    on("GET", "orgs/:org/projects/:project/overview", overview());
+    await renderApp(`/orgs/${ORG}`);
+    const row = await screen.findByRole("link", { name: /^Checkout assistant.*300$/ });
+    expect(requests("GET", "orgs/:org/projects/:project/overview")).toHaveLength(0);
 
-    act(() =>
-      screen
-        .getByRole("main")
-        .querySelector<HTMLElement>(`a[href="${projectPath("logs")}"]`)
-        ?.focus(),
-    );
-    await waitFor(() => expect(fullList()).toHaveLength(1));
+    act(() => row.focus());
+    await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/overview")).toHaveLength(1));
+    vi.restoreAllMocks();
   });
 
   it("returns a page to where it was scrolled on Back and on Forward, and opens a new page at its top", async () => {
@@ -222,26 +221,20 @@ describe("moving around the console", () => {
 
   it("opens a page seen before with its data at once, no skeleton, and doesn't ask again while that is fresh", async () => {
     project();
+    on("GET", "orgs/:org/projects/:project/overview", overview());
     const app = await renderApp(projectPath());
-    const latest = await screen.findByRole("list", { name: "Latest requests" });
-    await waitFor(() => expect(within(latest).getAllByRole("listitem")).toHaveLength(1));
+    await screen.findByRole("heading", { name: "Nothing needs you" });
     await waitFor(() => expect(skeletons()).toHaveLength(0));
-    const asked = requests("GET").length;
-    const newest = requests("GET", "orgs/:org/projects/:project/logs").length;
+    const asked = requests("GET", "orgs/:org/projects/:project/overview").length;
 
     await go(app, projectPath("keys"));
     await screen.findByRole("heading", { name: "API keys", level: 1 });
     await back(app);
 
     expect(screen.getByRole("heading", { name: "Overview", level: 1 })).toBeInTheDocument();
-    expect(within(screen.getByRole("list", { name: "Latest requests" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByRole("heading", { name: "Nothing needs you" })).toBeInTheDocument();
     expect(skeletons()).toHaveLength(0);
-    expect(requests("GET", "orgs/:org/projects/:project/logs")).toHaveLength(newest);
-    expect(
-      requests("GET")
-        .slice(asked)
-        .map((r) => r.path),
-    ).not.toContain(`/platform/v1/orgs/${ORG}/projects/${PROJECT}/members`);
+    expect(requests("GET", "orgs/:org/projects/:project/overview")).toHaveLength(asked);
   });
 
   it("asks again, quietly, for moving data older than a minute, but not for settled data four minutes old", async () => {

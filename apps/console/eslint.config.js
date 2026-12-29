@@ -32,8 +32,8 @@ export default tseslint.config(
     },
   },
   {
-    // The board of tiles is the console's own chart: what it draws is laid out to the pixel, so it has its own look and styles.
-    files: ["src/kaeso/tiles/*.{ts,tsx}"],
+    // The boards of Analytics and the Overview are the console's own charts: laid out to the pixel, with a look and styles of their own.
+    files: ["src/kaeso/{tiles,today}/*.{ts,tsx}"],
     // Its layout counts through lists it has just made.
     rules: { "kaeso/layout-only": "off", "@typescript-eslint/no-non-null-assertion": "off" },
   },

@@ -31,7 +31,7 @@ Drei Stellen zeigen die Daten:
 
 Sobald der Katalog die Daten trägt, handelt das Gateway in jedem Projekt, das das Modell im Katalog hat ([Modell-Lebenszyklus](../concepts/model-lifecycle.md)):
 
-- **In der Konsole** listet der Tab **Läuft aus** die auslaufenden Modelle des Projekts mit ihren Aufrufern, und Hinweise auf der Seite **Modelle** und in der Übersicht der Organisation warnen vor kommenden Abschaltungen.
+- **In der Konsole** listet der Tab **Läuft aus** die auslaufenden Modelle des Projekts mit ihren Aufrufern, ein Hinweis auf der Seite **Modelle** warnt vor kommenden Abschaltungen, und die Übersichten nennen sie unter dem, was zu tun ist.
 - **In Antworten** tragen die Header `Deprecation`, `Sunset` und `Link` die Daten und den Nachfolger zu SDKs, Proxys und Ihren Protokollen.
 - **Als Benachrichtigungen** erhalten Mitglieder **Modell abgekündigt** und **Modell wird bald abgeschaltet**, die auch als Webhook-Ereignisse kommen.
 - **Nach der Abschaltung** scheitert eine Anfrage an das Modell mit `410` und nennt den Tag und den Nachfolger. **Auf Nachfolger umstellen** stellt die Aliasse des Projekts vorher auf den Nachfolger um, und zwei Projekteinstellungen können sie am Tag selbst umstellen oder mit dem Nachfolger antworten.

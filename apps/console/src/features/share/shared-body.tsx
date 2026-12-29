@@ -20,7 +20,7 @@ import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { SharedBreakdown, SharedLimit, SharedRow, SharedView } from "~/api/generated/types";
 import { clientKind } from "~/format/clients";
 import { moneyIn, type Money } from "~/format/currency";
-import { limitKindLabel, windowLabel } from "~/format/labels";
+import { joinClauses, limitKindLabel, windowLabel } from "~/format/labels";
 import { limitAmount, limitUse } from "~/format/limit-use";
 import { daysBetween, fullDayLabel, shiftDay, utcDay } from "~/format/period";
 import { locale, t } from "~/i18n";
@@ -328,7 +328,7 @@ function Breakdown({ b, metric, money, providers }: { b: SharedBreakdown; metric
         )}
       </div>
       <RankList
-        aria-label={`${title}, ${rankedBy("model", metric)}`}
+        aria-label={joinClauses(title, rankedBy("model", metric))}
         empty={t("kaeso.share.nothing", "Nothing in this period")}
         rows={1}
         items={shown.map(({ r, value, place }, i) => ({
@@ -389,7 +389,7 @@ function Budgets({ v }: { v: SharedView }) {
         const ahead = forecast(l, now);
         const use = limitUse(l, (values) => t("kaeso.share.usedOf", "{used} of {amount}", values), CENTS);
         return (
-          <section key={i} aria-label={`${limitName(l)}, ${limitKindLabel(l.kind, l.measure)}`} className="flex flex-col gap-8">
+          <section key={i} aria-label={joinClauses(limitName(l), limitKindLabel(l.kind, l.measure))} className="flex flex-col gap-8">
             <Text as="h2" variant="title-sm">{`${limitName(l)}\u00a0· ${limitKindLabel(l.kind, l.measure)}`}</Text>
             <Meter
               value={Number(l.used) / amount}

@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon, icons } from "@logicplanes/kaeso-ui";
+import { joinClauses, joinList } from "~/format/labels";
 import { t } from "~/i18n";
 import { HEAD, PAD, TALL, layBoard, planBoard, type BoardTile, type BoardWords, type PlacedTile } from "./board";
 import { AREA, colorsOf, FULL, LINE, names, ON_FULL, useRoom } from "./drawing";
@@ -185,7 +186,7 @@ function Field({
       type="button"
       className={names(shape, "group/row cursor-pointer focus-ring-inset")}
       style={style}
-      aria-label={`${field.label}, ${value}`}
+      aria-label={joinClauses(field.label, value)}
       onClick={onOpen}
     >
       {body}
@@ -293,7 +294,7 @@ function Tile({
       {state === "among" && onOpen && (
         <button
           type="button"
-          aria-label={[tile.label, value, change].filter(Boolean).join(", ")}
+          aria-label={joinClauses(tile.label, value, change)}
           className="absolute inset-0 cursor-pointer rounded-panel transition-control hover:bg-fill-over-1 focus-ring-inset"
           onClick={onOpen}
         />
@@ -309,9 +310,9 @@ function Rest({ tiles, width, format, onOpen }: { tiles: readonly TileGroup[]; w
   // One that is gone and has no mark of its own comes last.
   const listed = [...tiles].sort((a, b) => Number(!a.mark) - Number(!b.mark));
   const marks = listed.filter((x) => x.mark).slice(0, 5);
-  const room = width - 28 - marks.length * 24 - (tiles.length > 1 ? wide(count) + 20 : 10) - wide(value) - 50;
+  const room = width - 28 - marks.length * 30 - (tiles.length > 1 ? wide(count) + 20 : 10) - wide(value) - 50;
   // All of them or none: a few would read as if they were all.
-  const every = listed.map((x) => x.label).join(", ");
+  const every = joinList(listed.map((x) => x.label));
   const said = tiles.length === 1 || wide(every) <= room ? every : "";
   const only = tiles.length === 1;
   return (
@@ -324,7 +325,8 @@ function Rest({ tiles, width, format, onOpen }: { tiles: readonly TileGroup[]; w
         onOpen && "cursor-pointer hover:bg-fill-2",
       )}
     >
-      <span className="flex shrink-0 gap-4">
+      {/* As far apart as the space the marks' owners ask for. */}
+      <span className="flex shrink-0 gap-10">
         {marks.map((m) => (
           <span key={m.id} className="contents">
             {m.mark}
@@ -393,8 +395,13 @@ export function Tiles({
           : () => onOpen(TILES_REST);
   return (
     <div className={names("relative min-w-0", colorsOf(worse), !narrow && "min-h-400", className)} role="group" aria-label={ariaLabel}>
-      {/* A narrow board is as tall as its tiles need, and the page scrolls it; any other fills the room it is given. */}
-      <div ref={measure} className={names(narrow ? "relative" : "absolute inset-0")} style={narrow && board ? { height: board.height } : undefined}>
+      {/* A narrow board is as tall as its tiles need, and the page scrolls it; any other fills the room it is given. A tile that
+          stands aside may have its place of a larger board, which must not make the page scroll. */}
+      <div
+        ref={measure}
+        className={names("overflow-clip", narrow ? "relative" : "absolute inset-0")}
+        style={narrow && board ? { height: board.height } : undefined}
+      >
         {board &&
           tiles
             .filter((x) => x.value > 0)

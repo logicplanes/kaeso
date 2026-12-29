@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useState, useTransition } from "react";
-import { Button, DashboardCell, Empty, icons } from "@logicplanes/kaeso-ui";
+import { Button, Empty, icons } from "@logicplanes/kaeso-ui";
 import { reloadPage } from "~/kaeso/entered";
 import { t } from "~/i18n";
 import { wasUpdated } from "./newer";
@@ -17,9 +17,9 @@ export const missingHint = (updated: boolean) =>
 
 /**
  * Stands where a part that is a page's content couldn't load; a notice alone would leave its place blank. `again` asks for
- * it anew, which also happens by itself once the device is online again. `cell` is for an overview's row.
+ * it anew, which also happens by itself once the device is online again.
  */
-export function MissingPart({ again, cell, size = cell ? "sm" : "lg" }: { again: () => void; cell?: boolean; size?: "sm" | "lg" }) {
+export function MissingPart({ again, size = "lg" }: { again: () => void; size?: "sm" | "lg" }) {
   const [updated, setUpdated] = useState(false);
   // What is on the page stays until the part is in, or another failure: a page that shows its parts together would else give
   // way to its loading shape, also under whoever is typing.
@@ -41,7 +41,7 @@ export function MissingPart({ again, cell, size = cell ? "sm" : "lg" }: { again:
       {t("shell.late.reload", "Reload")}
     </Button>
   );
-  const says = (
+  return (
     <Empty
       size={size}
       tone="error"
@@ -62,5 +62,4 @@ export function MissingPart({ again, cell, size = cell ? "sm" : "lg" }: { again:
       }
     />
   );
-  return cell ? <DashboardCell className="col-span-full">{says}</DashboardCell> : says;
 }

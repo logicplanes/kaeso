@@ -8,6 +8,7 @@ import { errorGroup, logRow, logsData, playgroundModel } from "./fixtures/projec
 import { apiKey, catalogueModel, limit, modelsApi, projectData, usageRow } from "./fixtures/project";
 import { methods } from "./fixtures/public";
 import { createdKey } from "./fixtures/shell";
+import { overview, usedIn } from "./fixtures/overview";
 import { usageSplit } from "./fixtures/split";
 
 export { OLDER_MAC_APP, olderMacApp } from "./fixtures/older-mac-app";
@@ -43,10 +44,25 @@ export function serve(origin: string, signed: boolean): void {
   on("POST", `${SERVERS}/probe`, probeView());
   on("GET", "orgs/:org/members", page([]));
   on("GET", "orgs/:org/usage", { data: [usageRow()] });
+  on("GET", "orgs/:org/overview", overview());
   on("GET", "orgs/:org/usage/split", usageSplit([{ key: PROJECT, groups: [{ key: "openai/gpt-6.2-sol", name: "GPT-6.2 Sol" }] }]));
   on("GET", "orgs/:org/projects/:project/audit-log", page([]));
   on("GET", "orgs/:org/projects/:project/prices", page([]));
   on("GET", "orgs/:org/projects/:project/usage", { data: [usageRow()] });
+  on(
+    "GET",
+    "orgs/:org/projects/:project/overview",
+    overview({
+      today: {
+        projects: [],
+        projects_total: 0,
+        models: [
+          { key: "openai/gpt-5.4-mini", name: "gpt-5.4-mini", so_far: usedIn(400, 4), hours: { requests: [400], errors: [4], tokens: [400_000], cost: ["4"] } },
+        ],
+        models_total: 1,
+      },
+    }),
+  );
   on("GET", "orgs/:org/projects/:project/usage/split", usageSplit([{ key: "openai/gpt-6.2-sol", name: "GPT-6.2 Sol" }]));
   on("GET", "orgs/:org/projects/:project/usage/timeline", { data: [] });
   modelsApi();

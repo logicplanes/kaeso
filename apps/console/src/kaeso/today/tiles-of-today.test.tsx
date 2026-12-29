@@ -1,0 +1,268 @@
+import { useState } from "react";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { OverviewMonth } from "~/api/generated/types";
+import { moneyIn } from "~/format/currency";
+import { overview, usedIn } from "~/test/fixtures/overview";
+import { renderUi } from "~/test/render";
+import { dialOf, type Figure } from "./dial";
+import { beside, BigDial, writeIn } from "./dial-art";
+import { HoursTile, type HourRow, type HoursTileProps } from "./hours-tile";
+import { MonthTile, type MonthTileProps } from "./month-tile";
+import { wholeMoney } from "./whole-money";
+
+const USD = moneyIn("USD");
+let size = { width: 900, height: 480 };
+beforeEach(() => {
+  size = { width: 900, height: 480 };
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => size.width);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(() => size.height);
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+const TODAY = overview().today!;
+const heard = vi.fn();
+function Dial({ figure = "requests", now = 48, today = TODAY, hour = null }: { figure?: Figure; now?: number; today?: typeof TODAY; hour?: number | null }) {
+  const [at, setAt] = useState<number | null>(hour);
+  return (
+    <BigDial
+      x={dialOf(today, figure)}
+      figure={figure}
+      write={writeIn(figure, USD)}
+      now={now}
+      usualDay="A usual Thursday"
+      hour={at}
+      onHour={(h) => {
+        heard(h);
+        setAt(h);
+      }}
+    />
+  );
+}
+const slider = () => screen.getByRole("slider");
+const said = () => slider().getAttribute("aria-valuetext");
+
+describe("so much against a usual day", () => {
+  it("is more, less or as usual, and says what a day without any usually has", () => {
+    expect([beside(120, 100), beside(80, 100), beside(102, 100), beside(3, 0), beside(0, 0)]).toEqual([
+      "20% more than usual",
+      "20% less than usual",
+      "as usual",
+      "usually none",
+      "as usual",
+    ]);
+  });
+});
+
+describe("the large dial", () => {
+  it("tells the quarter hour under the pointer: what was, what failed and what usually comes", async () => {
+    await renderUi(<Dial />);
+    vi.spyOn(slider(), "getBoundingClientRect").mockReturnValue({ x: 0, y: 0, width: 400, height: 400 } as DOMRect);
+    // To the right of the middle is six in the morning, to the left six in the evening, and in the middle nothing.
+    fireEvent.pointerMove(slider(), { clientX: 380, clientY: 202 });
+    expect(said()).toBe("06:00–06:15: 8");
+    expect(screen.getByText("usually 7")).toBeInTheDocument();
+    fireEvent.pointerMove(slider(), { clientX: 20, clientY: 198 });
+    expect(said()).toMatch(/^18:/);
+    expect(screen.getByText("usually")).toBeInTheDocument();
+    fireEvent.pointerMove(slider(), { clientX: 200, clientY: 200 });
+    expect(heard).toHaveBeenLastCalledWith(null);
+    fireEvent.pointerLeave(slider());
+    expect(said()).toMatch(/^400, /);
+  });
+
+  it("goes from the first to the last quarter hour by its keys, and leaves others alone", async () => {
+    await renderUi(<Dial />);
+    fireEvent.keyDown(slider(), { key: "Home" });
+    expect(said()).toMatch(/^00:00/);
+    fireEvent.keyDown(slider(), { key: "End" });
+    expect(said()).toMatch(/^23:45/);
+    expect(fireEvent.keyDown(slider(), { key: "a" })).toBe(true);
+    // Ten in the morning is where some failed.
+    for (let i = 0; i < 55; i++) fireEvent.keyDown(slider(), { key: "ArrowDown" });
+    expect(said()).toMatch(/^10:00/);
+    expect(screen.getByText("4 failed")).toBeInTheDocument();
+    fireEvent.blur(slider());
+    expect(heard).toHaveBeenLastCalledWith(null);
+  });
+
+  it("lights the hour pointed at elsewhere, and writes the time to the left after noon", async () => {
+    await renderUi(<Dial hour={3} now={70} />);
+    expect(document.querySelectorAll("g[opacity='0.28']")).toHaveLength(92);
+    expect(screen.getByText("17:30")).toHaveAttribute("text-anchor", "end");
+  });
+
+  it("draws no usual day while too few are known, says so, and moves at once for who wants no motion", async () => {
+    vi.stubGlobal("matchMedia", (media: string) => ({ matches: media.includes("reduce"), media, addEventListener: () => {}, removeEventListener: () => {} }));
+    size = { width: 340, height: 420 };
+    const { rerender } = await renderUi(<Dial today={{ ...TODAY, usual: null }} />);
+    expect(screen.queryByText("A usual Thursday")).not.toBeInTheDocument();
+    expect(screen.getByText("the first days")).toBeInTheDocument();
+    fireEvent.keyDown(slider(), { key: "Home" });
+    expect(screen.queryByText(/^usually/)).not.toBeInTheDocument();
+    expect(rerender).toBeDefined();
+  });
+
+  it("stands beside the name of its line where the tile is narrow", async () => {
+    size = { width: 340, height: 420 };
+    await renderUi(<Dial figure="tokens" />);
+    expect(screen.getByText("A usual Thursday")).toHaveClass("top-16");
+  });
+});
+
+const row = (id: string, requests: number, over: Partial<HourRow> = {}): HourRow => ({
+  id,
+  label: id,
+  mark: null,
+  href: `/${id}`,
+  so_far: usedIn(requests, 2),
+  hours: { requests: [requests / 2, requests / 2, 0], errors: [1, 2, 0], tokens: [10, 10, 0], cost: ["1", "1", "0"] },
+  ...over,
+});
+const Hours = (props: Partial<HoursTileProps>) => {
+  const [hour, setHour] = useState<number | null>(props.hour ?? null);
+  const rows = props.rows ?? [row("a", 40), row("b", 60), row("c", 20)];
+  return (
+    <HoursTile
+      title="Projects by the hour"
+      total={rows.length}
+      all="/all"
+      figure="requests"
+      write={String}
+      last={2}
+      {...props}
+      rows={rows}
+      hour={hour}
+      onHour={setHour}
+    />
+  );
+};
+const rows = () => screen.getAllByRole("link").map((x) => x.textContent);
+
+describe("the day hour by hour", () => {
+  it("stands largest first, tells one hour of all where it is pointed at, and the whole day again after", async () => {
+    await renderUi(<Hours />);
+    expect(rows()).toEqual(["b60", "a40", "c20"]);
+    const field = document.querySelectorAll(".today-hours > span")[1] as HTMLElement;
+    fireEvent.pointerEnter(field);
+    expect(rows()).toEqual(["b30", "a20", "c10"]);
+    expect(screen.getByText("01–02")).toBeInTheDocument();
+    fireEvent.pointerLeave(field.closest("div")!);
+    expect(screen.getByText("today")).toBeInTheDocument();
+  });
+
+  it("puts what has no room in one line with its sum, or without one where the gateway left some out", async () => {
+    size = { width: 900, height: 80 };
+    const { unmount } = await renderUi(<Hours />);
+    expect(rows()).toEqual(["b60", expect.stringMatching(/^2 morea, c60$/)]);
+    unmount();
+    await renderUi(<Hours total={40} />);
+    expect(rows().at(-1)).toMatch(/^39 morea, c$/);
+  });
+
+  it("stands name over hours on a phone, where the rest has no names", async () => {
+    size = { width: 360, height: 700 };
+    await renderUi(<Hours total={9} rows={Array.from({ length: 9 }, (_, i) => row(`p${i}`, 90 - i))} />);
+    expect(rows()).toHaveLength(6);
+    expect(rows().at(-1)).toMatch(/^4 more\d+$/);
+    expect(screen.queryByText("06")).not.toBeInTheDocument();
+  });
+
+  it("is red where failures are what is counted, and has no share of none", async () => {
+    const strange = row("a", 0, { so_far: usedIn(0, 3), hours: { requests: [0], errors: [3], tokens: [5], cost: null } });
+    const { unmount } = await renderUi(<Hours figure="errors" rows={[strange]} />);
+    expect(document.querySelectorAll(".today-hours [style*='k-danger']")).toHaveLength(1);
+    unmount();
+    await renderUi(<Hours figure="tokens" rows={[strange]} />);
+    expect(document.querySelectorAll(".today-hours [style*='k-danger']")).toHaveLength(0);
+  });
+
+  it("knows no cost where the reader may see none", async () => {
+    await renderUi(<Hours figure="cost" rows={[row("a", 5, { hours: { requests: [5], errors: [0], tokens: [5], cost: null } })]} />);
+    expect(document.querySelectorAll(".today-hours > span")).toHaveLength(24);
+  });
+});
+
+const MONTH = overview().month!;
+const Month = (props: Partial<MonthTileProps> & { month?: OverviewMonth }) => (
+  <MonthTile month={MONTH} currency="USD" money={USD} showCost dayOver={0.5} href="/analytics" setBudget={undefined} {...props} />
+);
+const pointAt = (x: number) => {
+  const link = screen.getAllByRole("link")[0] as HTMLElement;
+  vi.spyOn(link, "getBoundingClientRect").mockReturnValue({ x: 0, width: 310 } as DOMRect);
+  fireEvent.pointerMove(link, { clientX: x });
+  return link;
+};
+
+describe("the month", () => {
+  it("tells the sum until a day that was, and what is expected on one to come", async () => {
+    await renderUi(<Month />);
+    const link = pointAt(35);
+    expect(screen.getByText("until 4 October")).toBeInTheDocument();
+    expect(screen.getByText("$16.00")).toBeInTheDocument();
+    pointAt(305);
+    expect(screen.getByText("expected on 31 October")).toBeInTheDocument();
+    fireEvent.pointerLeave(link);
+    expect(screen.getByText("in October")).toBeInTheDocument();
+  });
+
+  it("goes on without the day pointed at when the month turns, or its forecast is gone", async () => {
+    const answers: OverviewMonth[] = [
+      MONTH,
+      { ...MONTH, projected_cost: null },
+      { ...MONTH, cost: "0.5", projected_cost: null, days: [{ day: "2026-11-01", requests: 5, cost: "0.5" }] },
+    ];
+    function Turning() {
+      const [answer, setAnswer] = useState(0);
+      return (
+        <>
+          <button onClick={() => setAnswer(answer + 1)}>Next answer</button>
+          <Month month={answers[answer]!} />
+        </>
+      );
+    }
+    await renderUi(<Turning />);
+    const next = () => fireEvent.click(screen.getByRole("button", { name: "Next answer" }));
+    pointAt(305);
+    expect(screen.getByText("expected on 31 October")).toBeInTheDocument();
+    next();
+    expect(screen.getByText("in October")).toBeInTheDocument();
+    next();
+    expect(screen.getByText("in November")).toBeInTheDocument();
+    expect(screen.getByText("$0.50")).toBeInTheDocument();
+  });
+
+  it("counts requests for who may not see costs, and stays plain before anything was used", async () => {
+    const { unmount } = await renderUi(<Month showCost={false} />);
+    pointAt(35);
+    expect(screen.getByText("1,600")).toBeInTheDocument();
+    unmount();
+    const nothing = { ...MONTH, cost: "0", projected_cost: null, days: [{ day: "2026-10-01", requests: 0, cost: "0" }] };
+    await renderUi(<Month month={nothing} />);
+    pointAt(35);
+    expect(screen.getByText("in October")).toBeInTheDocument();
+  });
+
+  it("warns of a budget that is used up", async () => {
+    const month = { ...MONTH, budget: { limit_id: "lim_1", currency: "EUR", amount: "40.50", used: "54", hard: true, resets_at: null } };
+    await renderUi(<Month month={month} />);
+    expect(screen.getByText("Used up")).toBeInTheDocument();
+    expect(screen.getByText("Budget €40.50")).toBeInTheDocument();
+    expect(within(document.body).queryByText(/^Lasts/)).not.toBeInTheDocument();
+  });
+
+  it("says today where a budget runs out today", async () => {
+    const month = { ...MONTH, budget: { limit_id: "lim_1", currency: "USD", amount: "60.50", used: "60", hard: true, resets_at: null } };
+    await renderUi(<Month month={month} />);
+    expect(screen.getByText("Lasts until today")).toBeInTheDocument();
+  });
+
+  it("draws a budget that lasts as a quiet line", async () => {
+    await renderUi(<Month month={{ ...MONTH, budget: { limit_id: "lim_1", currency: "USD", amount: "400", used: "60", hard: true, resets_at: null } }} />);
+    expect(document.querySelector("path[stroke-dasharray]")).toHaveAttribute("stroke", "var(--today-line)");
+    expect(wholeMoney(USD, "400")).toBe("$400");
+  });
+});

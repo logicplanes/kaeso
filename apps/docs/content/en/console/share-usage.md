@@ -8,7 +8,16 @@ Read what the organization and its projects use, and share it with people who ha
 
 ## Read usage
 
-The organization's **Overview** is its home. It leads with the release Kaeso runs, then shows requests, tokens, error rate and, with the right to see costs, cost over the last 7, 14 or 30 days. Each figure has its change against the days before, counted over whole days without today, once usage reaches back that far and those days had at least 100 requests. Kaeso keeps your period and figure in the address and remembers them on this device. The figure you choose is drawn by day and ranks the projects below it. Beside them stand the cache hits and, with the same right, the month's spend by project. A project has one colour in its tile, the sidebar and every chart; a project with a picture takes the colour nearest to it. Below are the recent changes, provider keys, MCP servers, members and the newest models in the catalogue. The chart's title opens **Analytics** at that metric and period.
+The organization's **Overview** is its home and says how it is doing right now. The newest release stands above it until you close it.
+
+- **Today.** The large dial is today in UTC, midnight at the top: each stroke is a quarter of an hour, as long as its requests, its outer end red where requests failed. The thin line and the faint strokes are a usual day, the median of the last four of the same weekday. While Kaeso knows fewer than two of them, only the figure is compared, with the last seven days. Point at a stroke, or use the arrow keys, to read it; the projects show the same hour. The two small dials are today's cost and failed requests; press one to swap it with the large one.
+- **What needs you.** The most urgent things first, each a press from where it is solved: a provider refuses a key, requests failed for an hour or more, a budget runs out, a model shuts down, a model line has a new model, an MCP server changed its tools or is signed out, an API key expires, a webhook was turned off. When nothing waits, it says what is in order.
+- **The month.** The stair is what the month has cost so far, and after three days where it leads at the pace of the last seven. The dotted line is the month's budget; if it won't last, the tile says until when it does.
+- **Projects by the hour.** Each project's day, a field an hour: the fuller, the busier, and red as much of it as failed. An organization with one project shows its models here.
+
+![An organization's Overview with today as a dial, what needs somebody, the month's cost and every project hour by hour](images/overview.webp "Overview: today against a usual day, what needs you, the month and the projects.")
+
+A project's **Overview** shows the same for one project, with its models by the hour; a model leads to its requests of today. Before the first request, the overview names the next step: a provider key and a project, then models, an API key and the command that sends the first request. Without the right to see costs it counts tokens and requests, and without the right to see usage it shows only what needs you.
 
 **Analytics** shows cost, requests, tokens or failed requests for a period you choose, from today to all time, as tiles. Each tile is a project, as large as its part of the sum, and is cut into the models it used; a project's own **Analytics** begins with its models. Beside the sum stand its change against the time before, who made most of the difference and what a request cost, or for tokens how much came from the cache, and for failed requests their share and the main kind. A field that grew clearly faster than the whole is filled in, blue or, for failed requests, red; one that fell far behind is only outlined. What is too small for a tile stands in one line below the others.
 
@@ -26,10 +35,6 @@ Apps, repositories, branches, kinds of failure and response times are read from 
 
 Seeing usage needs the right **View org usage**, and seeing cost **View org costs**. **Share** makes a read-only link to the page for people without an account ([what you can share](#what-you-can-share)). Cost is in the organization's currency, at each day's ECB rate ([currencies](../concepts/currencies.md)).
 
-A project's **Overview** shows the same figures for one project, its latest requests as they arrive, its models by the chosen figure, its keys by last use, its limits with what is used, its members and its recent changes. A new project names its next step there: its models, a key, then the first request. Except on a phone, each of the latest requests names the key, the Playground or the [source](../sources/index.md) it came from.
-
-![A project's Overview with four figures of the last 14 days above a chart of its requests by day](images/overview.webp "A project's Overview: the figure you choose is drawn by day.")
-
 ## What you can share
 
 A shared link shows the numbers of one page to people without a Kaeso account, such as finance or a manager. It stays current, or keeps the numbers of the day it was made, and stops working when it expires or you revoke it.
@@ -41,7 +46,7 @@ The **Share** button is where each view is shown:
 | Analytics | **Analytics** of the organization or a project | The totals of the period, the chart of the metric you choose against the days before, and the usage by project, model, key, member, provider and client |
 | Member stats | A member's sheet under **Settings** › your organization › **Members** | One member's requests, tokens, cost, cache hits and trend, by model and project |
 | Budget status | A project's **Limits** | The project's limits and budgets with what they used and where they are heading |
-| Project summary | A project's **Overview** | The period the overview shows: requests, cost, error rate and top models |
+| Project summary | A project's **Overview** | The last 30 days: requests, cost, error rate and top models |
 
 Request logs are never shared: they can hold prompts and replies. Nor are keys, members' addresses or ids.
 

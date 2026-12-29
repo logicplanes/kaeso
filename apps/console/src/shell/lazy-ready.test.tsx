@@ -47,6 +47,39 @@ describe("a part split from its page", () => {
     expect(loads).toBe(2);
   });
 
+  it("keeps still when its code was cancelled because someone leaves the page: no error, no notice, and nothing of the page goes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const said = vi.fn();
+    onPartMissing(said, () => undefined);
+    onTestFinished(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+    vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Load failed")));
+    let loads = 0;
+    const Ready = lazyReady(() => (++loads <= 2 ? Promise.reject(new TypeError("Importing a module script failed.")) : Promise.resolve(Banner)));
+    dispatchEvent(new Event("beforeunload"));
+    render(
+      <>
+        <h1>Overview</h1>
+        <Late fallback={<p>Loading</p>}>
+          <Ready title="Kaeso 40.4.2" />
+        </Late>
+      </>,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(4_000));
+    expect(loads).toBe(2);
+    expect(screen.getByRole("heading", { name: "Overview" })).toBeInTheDocument();
+    expect(screen.getByText("Loading")).toBeInTheDocument();
+    // Whoever is still here gets it after all.
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(screen.getByText("Kaeso 40.4.2")).toBeInTheDocument();
+    expect(said).not.toHaveBeenCalled();
+    expect(logged).not.toHaveBeenCalled();
+  });
+
   it("tries again later after its code failed to load twice", async () => {
     let loads = 0;
     const Ready = lazyReady(() => (++loads <= 2 ? Promise.reject(new Error("offline")) : Promise.resolve(Banner)));

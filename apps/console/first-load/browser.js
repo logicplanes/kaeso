@@ -84,3 +84,31 @@ export const firstTheme = () => ({
   theme: window.firstTheme,
   ground: (getComputedStyle(document.documentElement).backgroundColor.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number),
 });
+
+/** Notes the moment a text of the page's content is there. */
+export function noteContent(text) {
+  performance.setResourceTimingBufferSize(2000);
+  new MutationObserver((_, watch) => {
+    if (!document.querySelector("main")?.textContent.includes(text)) return;
+    watch.disconnect();
+    window.contentAt = performance.now();
+  }).observe(document, { childList: true, subtree: true, characterData: true });
+}
+
+/** The console's scripts and styles that were asked for before that moment, by address; all of them while it hasn't come. */
+export const askedBeforeContent = () =>
+  performance
+    .getEntriesByType("resource")
+    .filter(({ name, startTime }) => /\.(js|css)$/.test(name) && startTime < (window.contentAt ?? Infinity))
+    .map(({ name }) => new URL(name).pathname);
+
+/** Hands every error in the log and every failure nobody caught to the test, at once. */
+export function tellErrors() {
+  const log = console.error;
+  console.error = (...said) => {
+    window.logged?.(said.map((each) => each?.message ?? String(each)).join(" "));
+    log(...said);
+  };
+  for (const kind of ["error", "unhandledrejection"])
+    window.addEventListener(kind, (e) => window.logged?.(String((e.reason ?? e.error)?.message ?? e.message)));
+}

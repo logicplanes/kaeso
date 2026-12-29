@@ -1,8 +1,8 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ORG, signedIn } from "~/test/fixtures";
-import { usageRow } from "~/test/fixtures/org";
 import { on } from "~/test/network";
+import { overview as answer } from "~/test/fixtures/overview";
 import { renderApp } from "~/test/render";
 
 // The banner's own code never arrives here, so the place it keeps while that code loads stays on the page.
@@ -13,10 +13,7 @@ vi.mock("./release-banner", async () => {
 
 function overview() {
   signedIn();
-  on("GET", "orgs/:org/usage", { data: [usageRow("2026-10-15", { requests: 12 })] });
-  on("GET", "orgs/:org/usage/timeline", { data: [] });
-  on("GET", "orgs/:org/projects/:project/usage", { data: [] });
-  on("GET", "orgs/:org/projects/:project/models/search", { data: [], has_more: false, not_in_catalogue: 0, total: 0 });
+  on("GET", "orgs/:org/overview", answer());
 }
 
 const preRelease = {
@@ -58,7 +55,7 @@ describe("the release banner's place while its code loads", () => {
     window.localStorage.setItem("kaeso:release-dismissed", "40.4.2");
     overview();
     await renderApp(`/orgs/${ORG}`);
-    expect(await screen.findByRole("tab", { name: /^Requests/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nothing needs you" })).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "News" })).not.toBeInTheDocument();
   });
 });

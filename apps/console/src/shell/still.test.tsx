@@ -13,9 +13,13 @@ async function fresh() {
 
 const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
+const page = (inside = "") => (document.body.innerHTML = `<main><h1>Request logs</h1>${inside}</main>`);
+
 beforeEach(() => {
   vi.useFakeTimers();
+  page();
   return () => {
+    document.body.innerHTML = "";
     vi.useRealTimers();
     vi.restoreAllMocks();
   };
@@ -40,6 +44,22 @@ describe("a page that stands", () => {
     expect(isStill).toBe(false);
     await pass(100);
     expect(isStill).toBe(true);
+  });
+
+  it("doesn't stand while bars hold the place of something, though no answer is on its way, nor before it has a heading", async () => {
+    const { lookForStill, whenDrawn } = await fresh();
+    let drawn = false;
+    void whenDrawn().then(() => (drawn = true));
+    page('<div class="animate-skeleton"></div>');
+    lookForStill();
+    await pass(2000);
+    expect([drawn, isStill], "its own code still comes, or a slow device still draws").toEqual([false, false]);
+    document.body.innerHTML = "<main></main>";
+    await pass(2000);
+    expect([drawn, isStill], "between two pages").toEqual([false, false]);
+    page("<p>The rows</p>");
+    await pass(50);
+    expect(drawn).toBe(true);
   });
 
   it.each(["pointermove", "pointerdown", "touchstart", "keydown", "popstate"])("is taken for still as soon as somebody touches it (%s)", async (sign) => {

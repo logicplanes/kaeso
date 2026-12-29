@@ -5,6 +5,7 @@ import { ALL_ORG_RIGHTS, ORG, USER, signedIn, whoAmI, withRights, without } from
 import type { SharedLinkView, SharedView } from "~/api/generated/types";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { SHARE_URL, sharedLink, sharedRow, sharedView } from "~/test/fixtures/share";
+import { overview } from "~/test/fixtures/overview";
 import { projectData, projectPath } from "~/test/fixtures/project";
 import { apiError, on, page, requests } from "~/test/network";
 import { asPhone, onScreen } from "~/test/phone";
@@ -508,20 +509,19 @@ describe("sharing from other pages", () => {
     expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Checkout assistant budgets");
   });
 
-  it("shares a project's summary of the period its overview shows, without names of members or keys to hide", async () => {
+  it("shares a project's summary of the last 30 days, without names of members or keys to hide", async () => {
     signedIn();
     projectData();
-    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
-    on("GET", "orgs/:org/projects/:project/usage/timeline", { data: [] });
+    on("GET", "orgs/:org/projects/:project/overview", overview());
     policy("members", 90);
-    const { user, dialog } = await shareFrom(`${projectPath("")}?period=7d&metric=cost`);
+    const { user, dialog } = await shareFrom(projectPath(""));
     expect(within(dialog).getByRole("textbox", { name: "Title" })).toHaveValue("Checkout assistant summary");
     expect(within(dialog).queryByRole("checkbox", { name: "Member names" })).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("checkbox", { name: "Key names" })).not.toBeInTheDocument();
     expect(within(dialog).getByRole("checkbox", { name: "The project's name" })).toBeInTheDocument();
     await user.click(copyLink(dialog));
     await waitFor(() => expect(requests("POST", LINKS)).toHaveLength(1));
-    expect(requests("POST", LINKS)[0]?.body).toMatchObject({ kind: "project_card", days: 7 });
+    expect(requests("POST", LINKS)[0]?.body).toMatchObject({ kind: "project_card", days: 30 });
   });
 
   it("shares one's own stats, named until member names are hidden", async () => {

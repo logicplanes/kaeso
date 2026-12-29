@@ -12,6 +12,7 @@ import { CreateOrgHost } from "./create-org-host";
 import { Late, sayPartIsMissing } from "~/shell/late";
 import { lazyReady } from "~/shell/lazy-ready";
 import "./early-keys";
+import { fetched } from "./route-file";
 import { lookForStill, stillAtTheLatest, whenStill } from "./still";
 import { ViewAsHost } from "./view-as-host";
 import { later } from "./use-phone";
@@ -28,7 +29,7 @@ const ShellListeners = lazyReady(() =>
     .then(() => import("./listeners"))
     .then((m) => m.default),
 );
-const settingsSidebar = lazyModule(() => import("./settings-sidebar"), { base: () => import.meta.url });
+const settingsSidebar = lazyModule(() => fetched(() => import("./settings-sidebar")), { base: () => import.meta.url });
 
 if (location.pathname.startsWith("/settings")) preload(settingsSidebar);
 

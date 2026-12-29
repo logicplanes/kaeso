@@ -1,4 +1,4 @@
-import { Suspense, createContext, useContext, useState, type ReactNode } from "react";
+import { Suspense, createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { CatchBoundary } from "@tanstack/react-router";
 
 // The notice and its texts come with the shell's listeners, so a first load doesn't carry what hardly anyone sees. Until
@@ -48,16 +48,19 @@ interface ContainedProps {
   /** Says nothing: for a part nobody misses, or the notices themselves. */
   quiet?: boolean;
   onFail?: () => void;
+  /** For a part that is the whole page: only code that couldn't be loaded stays here, and a fault of its own is the page's. */
+  onlyMissing?: boolean | undefined;
   /** Whether the part is asked for, or how often: each time it is, one that is missing is tried again, and says so again. */
   asked?: boolean | number;
 }
 
-const InPlace = createContext<ContainedProps["failed"]>(undefined);
+const InPlace = createContext<Pick<ContainedProps, "failed" | "onlyMissing">>({});
 
 // One component for every part: written where it is used, it would be a new one with each redraw of the page, and what stands
 // here would lose the focus and start over.
-function Failed({ reset }: { reset: () => void }) {
-  const failed = useContext(InPlace);
+function Failed({ error, reset }: { error: unknown; reset: () => void }) {
+  const { failed, onlyMissing } = useContext(InPlace);
+  if (onlyMissing && !lost.has(error as object)) throw error;
   return typeof failed === "function" ? failed(reset) : failed;
 }
 
@@ -65,12 +68,13 @@ function Failed({ reset }: { reset: () => void }) {
  * Keeps a part's failure in its own place. Without it, code that can't be loaded, as in a tab that was open during an update,
  * takes the page or the whole console with it.
  */
-export function Contained({ children, failed, quiet, onFail, asked }: ContainedProps) {
+export function Contained({ children, failed, onlyMissing, quiet, onFail, asked }: ContainedProps) {
+  const inPlace = useMemo(() => ({ failed, onlyMissing }), [failed, onlyMissing]);
   const [ask, setAsk] = useState({ asked, times: 0 });
   // Closing it, as a failure does too, asks for nothing.
   if (ask.asked !== asked) setAsk({ asked, times: ask.times + (asked ? 1 : 0) });
   return (
-    <InPlace value={failed}>
+    <InPlace value={inPlace}>
       <CatchBoundary
         getResetKey={() => ask.times}
         errorComponent={Failed}

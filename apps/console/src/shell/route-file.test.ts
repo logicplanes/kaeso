@@ -76,6 +76,31 @@ describe("a route's file", () => {
     expect((await failure(cancelled())).after).toBe(0);
   });
 
+  it("that was cancelled because someone leaves says nothing, though the browser refuses to say whether it is still there", async () => {
+    server.mockRejectedValue(new TypeError("Load failed"));
+    dispatchEvent(new Event("beforeunload"));
+    const heard = vi.fn();
+    const load = loader(new TypeError(CANCELLED), new TypeError(CANCELLED), page);
+    void routeFile(load)().then(heard, heard);
+    await vi.advanceTimersByTimeAsync(4_900);
+    expect(heard).not.toHaveBeenCalled();
+    // It was a download, or they came back.
+    await vi.advanceTimersByTimeAsync(200);
+    expect(heard).toHaveBeenCalledExactlyOnceWith(page);
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it("that is gone still fails after someone nearly left, and at once when that is long ago", async () => {
+    answers(404);
+    const gone = () => loader(...Array.from({ length: 3 }, () => new TypeError(CANCELLED)));
+    dispatchEvent(new Event("beforeunload"));
+    expect((await failure(gone())).after).toBe(5_000);
+    expect((await failure(gone())).after).toBe(0);
+    // Each time someone leaves, it waits anew.
+    dispatchEvent(new Event("beforeunload"));
+    expect((await failure(gone())).after).toBe(5_000);
+  });
+
   // The router remembers in the tab which messages it has reloaded for.
   it("names the running build in its failure, whichever file it was, so the next update brings a reload of its own", async () => {
     answers(404);

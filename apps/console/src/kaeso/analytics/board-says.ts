@@ -1,7 +1,7 @@
 import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { SplitBy } from "~/api/queries/usage-split";
 import type { Money } from "~/format/currency";
-import { errorKindLabel } from "~/format/labels";
+import { errorKindLabel, joinClauses } from "~/format/labels";
 import { t } from "~/i18n";
 import { formatRate } from "~/kaeso/overview/metrics";
 import type { Named } from "./names";
@@ -43,7 +43,7 @@ function difference(
   const said = movers(parts, whole, measure, split.before_counted).map(
     ({ group, by: more }) => `${name(group)} ${more > 0 ? "+" : "−"}${write(Math.abs(more))}`,
   );
-  return said.map((_, i) => said.slice(0, said.length - i).join(", "));
+  return said.map((_, i) => joinClauses(...said.slice(0, said.length - i)));
 }
 
 /** The kind of failure inside a sentence; the usual ones as one says them, any other as the log names it. */
@@ -86,7 +86,7 @@ export function details(
     const rate = FACTS.rate(sum);
     if (rate === null) return [];
     const share = t("kaeso.analytics.says.ofRequests", "{percent} of {count} requests", { percent: formatRate(rate), count: formatNumber(sum.requests) });
-    return kind ? [`${share}, ${mostly(kind)}`, share] : [share];
+    return kind ? [joinClauses(share, mostly(kind)), share] : [share];
   }
   const who = difference(scope, measure, nameOf, write, running);
   const unit = measure === "cost" ? FACTS.unit(sum, scope.whole.unpriced ?? 0) : null;

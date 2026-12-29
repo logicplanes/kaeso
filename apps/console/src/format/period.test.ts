@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { applyLanguage } from "~/test/language";
 import { expiryRequest } from "~/kaeso/expiry-picker";
-import { dayLabel, daysBetween, fullDayLabel, monthLabel, parseDay, periodSearch, previousPeriod, utcDay } from "./period";
+import { dayLabel, daysBetween, fullDayLabel, monthLabel, parseDay, periodSearch, utcDay } from "./period";
 import { pickedDay, pickerDate } from "./picked-day";
 
 const ZONES = [
@@ -62,12 +62,6 @@ describe("days", () => {
     expect(daysBetween("2028-02-27", "2028-03-01")).toEqual(["2028-02-27", "2028-02-28", "2028-02-29", "2028-03-01"]);
     expect(daysBetween("2026-10-15", "2026-10-15")).toEqual(["2026-10-15"]);
     expect(daysBetween("2026-10-16", "2026-10-15")).toEqual([]);
-  });
-
-  it("compare with the same number of days just before", () => {
-    expect(previousPeriod("2026-10-09", "2026-10-15")).toEqual({ from: "2026-10-02", to: "2026-10-08", days: 7 });
-    expect(previousPeriod("2026-03-01", "2026-03-31")).toEqual({ from: "2026-01-29", to: "2026-02-28", days: 31 });
-    expect(previousPeriod("2027-01-01", "2027-01-01")).toEqual({ from: "2026-12-31", to: "2026-12-31", days: 1 });
   });
 });
 

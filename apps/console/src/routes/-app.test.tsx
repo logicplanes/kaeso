@@ -4,6 +4,7 @@ import { ALL_PROJECT_RIGHTS, ORG, PROJECT, project, signedIn, signedOut, whoAmI,
 import { methods } from "~/test/fixtures/public";
 import { listed } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
+import { overview } from "~/test/fixtures/overview";
 import { renderApp } from "~/test/render";
 
 const notifications = () => within(screen.getByRole("region", { name: "Notifications" }));
@@ -41,10 +42,11 @@ describe("opening the app", () => {
   it("opens the organization from the start page, even when the person last worked in a project", async () => {
     withRights(["org.view"]);
     window.localStorage.setItem("kaeso:last", JSON.stringify({ org: ORG, project: PROJECT }));
+    on("GET", "orgs/:org/overview", overview({ today: null, month: null }));
     const { router } = await renderApp("/");
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}`));
     expect(await screen.findByRole("heading", { name: "Overview", level: 1 })).toBeInTheDocument();
-    expect(await screen.findByRole("list", { name: "Projects" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Nothing needs you" })).toBeInTheDocument();
     expect(requests("GET", "orgs/:org/projects/:project")).toHaveLength(0);
   });
 
