@@ -338,10 +338,12 @@ pub async fn reactivate(
 pub struct Deleted {
     keys: Vec<uuid::Uuid>,
     limited: Vec<uuid::Uuid>,
+    ended: sessions::Ended,
 }
 
 impl Deleted {
-    pub async fn forget(&self, state: &AppState) {
+    pub async fn forget(self, state: &AppState) {
+        self.ended.forget(state).await;
         crate::services::keys::forget(state, &self.keys).await;
         for project in &self.limited {
             crate::services::limits::forget(state, *project).await;
@@ -350,13 +352,15 @@ impl Deleted {
 }
 
 pub async fn delete(
-    state: &AppState,
     tx: &mut sqlx::PgConnection,
     user: UserId,
     at: time::OffsetDateTime,
 ) -> Result<Deleted, LifecycleError> {
     ensure_not_last_owner(&mut *tx, user, "delete the account").await?;
     ensure_not_last_instance_admin(&mut *tx, user).await?;
+    // In this transaction, which deletes rows that ending the sessions changes: another connection
+    // would wait for them, and this one for it.
+    let ended = sessions::revoke_all_in(&mut *tx, user, None, at).await?;
     // Deleting the memberships waits for a key being created meanwhile, so archiving after it
     // catches that key too.
     kaeso_store::pg::members::delete_all_of_user(&mut *tx, user.uuid()).await?;
@@ -367,8 +371,11 @@ pub async fn delete(
     if let Some(avatar) = users::delete_personal_data(&mut *tx, user.uuid(), at).await? {
         kaeso_store::pg::avatars::delete_if_unused(&mut *tx, &avatar).await?;
     }
-    sessions::revoke_all(state, user, None).await?;
-    Ok(Deleted { keys, limited })
+    Ok(Deleted {
+        keys,
+        limited,
+        ended,
+    })
 }
 
 pub async fn ensure_can_leave(

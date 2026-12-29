@@ -544,3 +544,65 @@ async fn switched_off_sign_in_methods_stay_off_for_every_link() {
     );
     s.cleanup().await;
 }
+
+// Enough for a deletion to wait on a second connection, which one alone would only refuse.
+const TWO_CONNECTIONS: (&str, &str) = ("KAESO_POSTGRES_POOL_SIZE", "2");
+
+/// Deletes an account, and fails within seconds when the deletion waits for itself.
+async fn delete(app: &App, path: &str, cookie: &str) {
+    let deleted = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        app.call(Method::DELETE, path, None, Some(cookie)),
+    )
+    .await;
+    assert!(deleted.is_ok(), "the deletion waits for itself");
+    deleted.unwrap().expect_status(StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn a_pending_email_change_or_a_portal_sign_in_never_stops_an_account_from_being_deleted() {
+    let s = TestServices::start().await;
+    let app = App::start_with(&s, &[TWO_CONNECTIONS]).await;
+    let owner = app.setup().await;
+    let project = common::first_project(&app, &owner).await;
+    for (email, by_themselves) in [("ada@example.com", true), ("bob@example.com", false)] {
+        let (cookie, id) = common::join(
+            &app,
+            &owner,
+            json!({ "email": email, "role": "member" }),
+            "Ada",
+        )
+        .await;
+        app.post(
+            "/me/email",
+            json!({ "email": format!("new-{email}") }),
+            Some(&cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+        sqlx::query(
+            "WITH c AS (INSERT INTO agent_clients (id, name, redirect_uris, created_at) \
+                        VALUES (gen_random_uuid(), 'Client', '{http://127.0.0.1/}', now()) RETURNING id) \
+             INSERT INTO portal_grants (id, user_id, org_id, project_id, client_id, redirect_uri, created_at) \
+             SELECT gen_random_uuid(), $1, $2, $3, c.id, 'http://127.0.0.1/', now() FROM c",
+        )
+        .bind(common::uuid(&id))
+        .bind(common::uuid(&owner.org_id))
+        .bind(common::uuid(&project))
+        .execute(&app.state.pg)
+        .await
+        .unwrap();
+        let instance = format!("/instance/users/{id}");
+        let (path, by) = if by_themselves {
+            ("/me", &cookie)
+        } else {
+            (instance.as_str(), &owner.cookie)
+        };
+        delete(&app, path, by).await;
+        assert_eq!(
+            app.get("/auth/session", &cookie).await.status,
+            StatusCode::UNAUTHORIZED
+        );
+    }
+    s.cleanup().await;
+}

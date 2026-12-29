@@ -280,7 +280,7 @@ async fn the_last_instance_admin_is_never_deactivated_or_deleted() {
     );
     drop(tx);
     let mut tx = pg.begin().await.unwrap();
-    let deleted = kaeso_server::services::users::delete(&app.state, &mut tx, solo, now).await;
+    let deleted = kaeso_server::services::users::delete(&mut tx, solo, now).await;
     assert!(
         deleted
             .unwrap_err()

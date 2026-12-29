@@ -347,7 +347,7 @@ async fn deleting_an_account_removes_its_picture_and_language() {
         .unwrap();
 
     let mut tx = pg.begin().await.unwrap();
-    kaeso_server::services::users::delete(&app.state, &mut tx, user, app.state.clock.now())
+    kaeso_server::services::users::delete(&mut tx, user, app.state.clock.now())
         .await
         .unwrap();
     tx.commit().await.unwrap();

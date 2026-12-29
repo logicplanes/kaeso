@@ -233,7 +233,7 @@ pub async fn delete_account(State(state): State<AppState>, ctx: Ctx) -> ApiResul
     ctx.require_recent_sign_in()?;
     let me: UserId = ctx.user_id()?;
     let mut tx = state.pg.begin().await?;
-    let deleted = lifecycle::delete(&state, &mut tx, me, ctx.now).await?;
+    let deleted = lifecycle::delete(&mut tx, me, ctx.now).await?;
     ctx.audit(None, Action::UserDelete)
         .target("user", me)
         .write(&mut tx)
