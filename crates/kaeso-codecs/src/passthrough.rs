@@ -1437,7 +1437,7 @@ impl ResponsesState {
                     || w.output
                         .iter()
                         .flatten()
-                        .any(|i| type_tag(i).ok().flatten().as_deref() == Some("function_call"));
+                        .any(|i| type_tag(*i).ok().flatten().as_deref() == Some("function_call"));
                 self.stop = crate::openai_responses::response::stop_for(
                     w.status.as_deref(),
                     w.incomplete_details
@@ -1992,7 +1992,7 @@ mod tests {
     use super::*;
     use crate::dispatch;
 
-    // The line split as it was before it searched eight bytes at a time.
+    // The line split as it was before it searched many bytes at a time.
     fn split_one_by_one(mut text: &str) -> Vec<(&str, &str)> {
         let mut out = Vec::new();
         while !text.is_empty() {

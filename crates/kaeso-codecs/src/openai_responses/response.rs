@@ -348,7 +348,7 @@ pub(super) fn decode_object(body: &[u8], origin: &Origin) -> Result<Response, De
         return Err(Decoded::Failed(failed_error(&w, value, origin)));
     }
     let items = w.output.as_deref().unwrap_or_default();
-    let types: Vec<Option<String>> = items.iter().map(|i| type_tag(i).ok().flatten()).collect();
+    let types: Vec<Option<String>> = items.iter().map(|i| type_tag(*i).ok().flatten()).collect();
     let has_calls = types.iter().any(|t| t.as_deref() == Some("function_call"));
     let stop = stop_for(
         w.status.as_deref(),
@@ -370,10 +370,10 @@ pub(super) fn decode_object(body: &[u8], origin: &Origin) -> Result<Response, De
             }),
             Some("function_call") => {
                 let id = generated_id("fc", &w.id, index);
-                decode_function_call(item, origin, Some((&id, "completed")))
+                decode_function_call(*item, origin, Some((&id, "completed")))
                     .map(|c| vec![Block::ToolCall(c)])
             }
-            Some("reasoning") => decode_reasoning(item, origin).map(|r| vec![Block::Reasoning(r)]),
+            Some("reasoning") => decode_reasoning(*item, origin).map(|r| vec![Block::Reasoning(r)]),
             _ => None,
         };
         let mut decoded = decoded.unwrap_or_else(|| {
@@ -442,7 +442,7 @@ fn decode_message(
     let parts: Vec<&RawValue> = serde_json::from_str(content).ok()?;
     let blocks: Vec<Block> = parts
         .iter()
-        .map(|p| decode_part(p, TextKind::Output, origin))
+        .map(|p| decode_part(*p, TextKind::Output, origin))
         .collect();
     let canon = message_item(
         &generated_id("msg", response_id, index),

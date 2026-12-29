@@ -97,7 +97,7 @@ The OpenAI Responses codec reads typed values with plain serde structs and write
 
 ## Request limits
 
-Decoding a request costs far more memory than its body: every message, content block and tool becomes typed KPP values with their extras. A body of tiny items therefore used to take over 100 times its size. Every codec's `decode_request` first runs `limits::request_shape`, which counts the body with serde's `IgnoredAny` and allocates nothing for it. A request over a limit is refused with `InvalidRequest`, status 400, and the field in `param`, before any of it is decoded:
+Decoding a request costs far more memory than its body: every message, content block and tool becomes typed KPP values with their extras. A body of tiny items therefore used to take over 100 times its size. Every codec's `decode_request` first runs `limits::request_shape`, which counts the body and allocates nothing for it: a conversation without whitespace between its tokens, as SDKs and coding agents write it, usually in one scan, and any other body with serde's `IgnoredAny`. A request over a limit is refused with `InvalidRequest`, status 400, and the field in `param`, before any of it is decoded:
 
 | Limit | Value | Counts | Source |
 | --- | --- | --- | --- |
@@ -112,7 +112,7 @@ Decoding a request costs far more memory than its body: every message, content b
 
 serde skips ignored and raw values without its recursion limit, so the codecs could otherwise walk a raw value of any depth one stack frame per level. `request_shape` counts the depth in one pass over the bytes, outside strings, and refuses a deeper body without `param`. The Responses codec's diff against its canonical encoding also stops at `MAX_DEPTH` and keeps the rest of a provider's reply raw, so a deep reply can't overflow the stack either.
 
-A body that isn't JSON, or isn't shaped like the dialect's request, is counted as far as it can be read, and decoding it reports what is wrong. An escaped key such as `"messages"` counts like the key it spells. `request_shape` also returns the counts, the token ids of embedding inputs and the body's bytes, as `RequestShape`, so the gateway can estimate a request's memory before it decodes it. The gateway checks a body once with `limits::Checked::new`, which keeps the body with its shape, and decodes it with `dispatch::decode_checked_request`, which doesn't count it again: counting is about a third of the time a large agent request takes to decode.
+A body that isn't JSON, or isn't shaped like the dialect's request, is counted as far as it can be read, and decoding it reports what is wrong. An escaped key such as `"messages"` counts like the key it spells. `request_shape` also returns the counts, the token ids of embedding inputs and the body's bytes, as `RequestShape`, so the gateway can estimate a request's memory before it decodes it. The gateway checks a body once with `limits::Checked::new`, which keeps the body with its shape, and decodes it with `dispatch::decode_checked_request`, which doesn't count it again.
 
 The bytes leave out the whitespace that decoding drops, so padding there adds nothing. That is the whitespace between the tokens of the request object, its messages, items and inputs, their content blocks and the list of tools. Whitespace inside any other value counts, because a value kept raw, such as a tool's `parameters`, keeps it byte for byte.
 

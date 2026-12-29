@@ -1,5 +1,4 @@
 use kaeso_kpp::{Block, Extras, Message, OpaqueKind, Origin, RawItem, RawJson, Role, TextBlock};
-use serde_json::value::RawValue;
 use serde_json::{Value, json};
 
 use super::DIALECT;
@@ -14,6 +13,7 @@ use super::request::Names;
 use super::wire;
 use crate::cross::reasoning_replayable;
 use crate::inline_media::Media;
+use crate::read::Piece;
 use crate::wire::{StringOr, type_tag};
 
 pub(super) const RAW_ITEM: &str = "raw_item";
@@ -67,7 +67,7 @@ fn raw_role(ty: Option<&str>) -> Role {
     }
 }
 
-fn decode_item(raw: &RawValue, origin: &Origin) -> Item {
+fn decode_item(raw: Piece<'_>, origin: &Origin) -> Item {
     let ty = type_tag(raw).ok().flatten();
     let raw_item = || {
         Item::Raw(
@@ -96,8 +96,8 @@ fn decode_item(raw: &RawValue, origin: &Origin) -> Item {
     }
 }
 
-fn decode_message(raw: &RawValue, origin: &Origin) -> Option<Item> {
-    let m: wire::MessageItem<'_> = serde_json::from_str(raw.get()).ok()?;
+fn decode_message(raw: Piece<'_>, origin: &Origin) -> Option<Item> {
+    let m: wire::MessageItem<'_> = raw.read()?;
     let role = match m.role.as_str() {
         "user" => Role::User,
         "assistant" => Role::Assistant,
@@ -174,8 +174,8 @@ pub(super) struct DecodedInput {
     pub(super) messages: Vec<Message>,
 }
 
-pub(super) fn decode_items(items: &[&RawValue], origin: &Origin) -> DecodedInput {
-    let mut decoded: Vec<Item> = items.iter().map(|r| decode_item(r, origin)).collect();
+pub(super) fn decode_items(items: &[Piece<'_>], origin: &Origin) -> DecodedInput {
+    let mut decoded: Vec<Item> = items.iter().map(|r| decode_item(*r, origin)).collect();
     let mut out = DecodedInput {
         system: Vec::new(),
         system_items: Vec::new(),

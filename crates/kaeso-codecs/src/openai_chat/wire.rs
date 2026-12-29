@@ -1,7 +1,7 @@
 use kaeso_kpp::RawJson;
 use serde::{Deserialize, Deserializer, Serialize};
-use serde_json::value::RawValue;
 
+use crate::read::Piece;
 use crate::wire::{Ext, StringOr};
 
 #[cfg(test)]
@@ -47,7 +47,8 @@ where
     Ok(serde_json::from_value(serde_json::Value::deserialize(deserializer)?).ok())
 }
 
-pub(crate) fn role_tag(raw: &RawValue) -> Result<Option<String>, serde_json::Error> {
+pub(crate) fn role_tag<'a>(raw: impl Into<Piece<'a>>) -> Result<Option<String>, serde_json::Error> {
+    let raw: Piece<'a> = raw.into();
     #[derive(Deserialize)]
     struct Tag {
         #[serde(default)]
@@ -56,7 +57,7 @@ pub(crate) fn role_tag(raw: &RawValue) -> Result<Option<String>, serde_json::Err
     if !raw.get().trim_start().starts_with('{') {
         return Ok(None);
     }
-    Ok(serde_json::from_str::<Tag>(raw.get())?.role)
+    Ok(raw.parse::<Tag>()?.role)
 }
 
 // The decoder reads `messages` as `&RawValue` borrowed from the body, the encoder writes

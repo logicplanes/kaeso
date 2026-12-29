@@ -1080,7 +1080,8 @@ fn a_body_read_once_reads_as_a_whole_read_does() {
     let mut accepted = 0;
     for body in &bodies {
         let whole = super::request::read_whole(body);
-        match (super::request::read_once(body), &whole) {
+        let read = crate::read::Body::new(body, false);
+        match (super::request::read_once(read), &whole) {
             (Some((text, read)), Ok((whole_text, whole_read))) => {
                 accepted += 1;
                 assert_eq!(text, *whole_text);

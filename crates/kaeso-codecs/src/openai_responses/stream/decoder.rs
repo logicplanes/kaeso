@@ -942,7 +942,7 @@ impl Decoder {
                     || w.output
                         .iter()
                         .flatten()
-                        .any(|i| type_tag(i).ok().flatten().as_deref() == Some("function_call"));
+                        .any(|i| type_tag(*i).ok().flatten().as_deref() == Some("function_call"));
                 let stop = stop_for(
                     w.status.as_deref(),
                     w.incomplete_details

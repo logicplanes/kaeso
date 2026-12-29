@@ -362,7 +362,7 @@ struct StandaloneOutput<'a> {
     #[serde(default)]
     name: Option<String>,
     #[serde(borrow)]
-    output: StringOr<&'a RawValue>,
+    output: StringOr<crate::read::Piece<'a>>,
 }
 
 fn standalone_output(m: &Message) -> Option<&RawItem> {

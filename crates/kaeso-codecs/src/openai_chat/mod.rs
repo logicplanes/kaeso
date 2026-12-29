@@ -55,6 +55,7 @@ use crate::codec::{
     Codec, EgressCtx, EncodeCtx, EncodedError, EncodedRequest, HeaderList, StreamDecoder,
     StreamEncoder, is_forwarded_header,
 };
+use crate::read::Body;
 use crate::wire::to_body;
 
 pub use profile::{
@@ -117,7 +118,7 @@ impl crate::codec::sealed::Sealed for stream_encode::ChatStreamEncoder {}
 impl OpenAiChat {
     pub(crate) fn decode_checked(
         kind: RequestKind,
-        body: &[u8],
+        body: Body<'_>,
         headers: &HeaderList,
     ) -> Result<Request, KppError> {
         request::decode_request(kind, body, headers)
@@ -133,7 +134,7 @@ impl Codec for OpenAiChat {
         headers: &HeaderList,
     ) -> Result<Request, KppError> {
         crate::decisions::refuse_kind(kind, Self::DIALECT)?;
-        crate::limits::request_shape(Self::DIALECT, body)?;
+        let (_, body) = crate::limits::checked(Self::DIALECT, body)?;
         Self::decode_checked(kind, body, headers)
     }
 

@@ -1,6 +1,6 @@
-//! Scans over JSON text that serde_json has already read whole, such as a body after
-//! [`crate::limits::request_shape`] or a `RawValue`: they find where strings and values end,
-//! eight bytes at a time through strings, and leave every check of the JSON to serde_json.
+//! Scans over JSON text that find where strings and values end, sixteen bytes at a time through
+//! strings. All but [`first_of`] and [`plain_length`] take text that is known to be valid JSON,
+//! such as a `RawValue`, and leave every check of it to serde_json.
 
 use std::borrow::Cow;
 use std::collections::HashSet;
@@ -28,25 +28,44 @@ fn quote_or_backslash(bytes: &[u8]) -> usize {
     first_of(bytes, b'"', b'\\')
 }
 
-// The index of the first `a` or `b` in `bytes`, or its length, eight bytes at a time.
+// The index of the first `a` or `b` in `bytes`, or its length.
 pub(crate) fn first_of(bytes: &[u8], a: u8, b: u8) -> usize {
-    const ONES: u64 = 0x0101_0101_0101_0101;
-    const HIGH: u64 = 0x8080_8080_8080_8080;
-    let (wa, wb) = (ONES * u64::from(a), ONES * u64::from(b));
-    let (words, rest) = bytes.as_chunks::<8>();
-    for (i, eight) in words.iter().enumerate() {
-        let word = u64::from_le_bytes(*eight);
-        let (x, y) = (word ^ wa, word ^ wb);
-        let found = ((x.wrapping_sub(ONES) & !x) | (y.wrapping_sub(ONES) & !y)) & HIGH;
+    first(bytes, |c| (c == a) | (c == b))
+}
+
+// Where the first quote or backslash is in a block.
+#[inline(always)]
+pub(crate) fn special_in(block: &[u8; 16]) -> Option<usize> {
+    let found = marks(block, |c| (c == b'"') | (c == b'\\'));
+    (found != 0).then(|| found.trailing_zeros() as usize)
+}
+
+// How many bytes of a string stand for themselves: those before a quote, a backslash or a control
+// character, which JSON doesn't allow in a string.
+pub(crate) fn plain_length(bytes: &[u8]) -> usize {
+    first(bytes, |c| (c == b'"') | (c == b'\\') | (c < b' '))
+}
+
+fn first(bytes: &[u8], is: impl Fn(u8) -> bool + Copy) -> usize {
+    let (blocks, rest) = bytes.as_chunks::<16>();
+    for (i, block) in blocks.iter().enumerate() {
+        let found = marks(block, is);
         if found != 0 {
-            return i * 8 + (found.trailing_zeros() / 8) as usize;
+            return i * 16 + found.trailing_zeros() as usize;
         }
     }
-    words.len() * 8
-        + rest
-            .iter()
-            .position(|&c| c == a || c == b)
-            .unwrap_or(rest.len())
+    blocks.len() * 16 + rest.iter().position(|&c| is(c)).unwrap_or(rest.len())
+}
+
+// A bit for each byte of the block that `is` holds for. The compiler makes a vector comparison of
+// this loop on x86-64 and arm64, unless `is` branches: `|` and not `||`.
+#[inline(always)]
+fn marks(block: &[u8; 16], is: impl Fn(u8) -> bool) -> u32 {
+    let mut found = 0;
+    for (i, &byte) in block.iter().enumerate() {
+        found |= u32::from(is(byte)) << i;
+    }
+    found
 }
 
 pub(crate) fn skip_whitespace(text: &[u8], mut at: usize) -> usize {
@@ -57,7 +76,7 @@ pub(crate) fn skip_whitespace(text: &[u8], mut at: usize) -> usize {
 }
 
 // Just past the value that starts at `at`, in valid JSON.
-fn value_end(text: &[u8], at: usize) -> usize {
+pub(crate) fn value_end(text: &[u8], at: usize) -> usize {
     match text.get(at) {
         Some(b'"') => string_end(text, at + 1),
         Some(b'{' | b'[') => {
@@ -333,18 +352,21 @@ mod tests {
         #[test]
         fn first_of_finds_what_a_byte_by_byte_search_finds(
             bytes in proptest::collection::vec(prop_oneof![
-                Just(b'\n'), Just(b'\r'), Just(b'"'), Just(0u8), Just(0x80u8), Just(0xFFu8), any::<u8>()
-            ], 0..40),
+                Just(b'\n'), Just(b'\r'), Just(b'"'), Just(b'\\'), Just(b'\x1f'), Just(b' '), Just(0u8), Just(0x80u8), Just(0xFFu8), any::<u8>()
+            ], 0..70),
             pair in prop_oneof![Just((b'\n', b'\r')), Just((b'"', b'\\')), Just((0u8, 0xFFu8))],
         ) {
             let (a, b) = pair;
             let naive = bytes.iter().position(|&c| c == a || c == b).unwrap_or(bytes.len());
-            for start in 0..=bytes.len().min(9) {
+            for start in 0..=bytes.len().min(17) {
                 let tail = &bytes[start..];
                 let expected = tail.iter().position(|&c| c == a || c == b).unwrap_or(tail.len());
                 prop_assert_eq!(first_of(tail, a, b), expected);
             }
             prop_assert_eq!(first_of(&bytes, a, b), naive);
+            let special = |c: &u8| *c < b' ' || *c == b'"' || *c == b'\\';
+            let plain = bytes.iter().position(special).unwrap_or(bytes.len());
+            prop_assert_eq!(plain_length(&bytes), plain);
         }
 
         #[test]

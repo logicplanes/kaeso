@@ -142,7 +142,7 @@ pub fn has_kept_reference(req: &GenerateRequest) -> bool {
 // OpenAI and Kaeso name them) and that has no other field; any other reference stays an
 // unknown item.
 pub(super) fn decode_reference(
-    raw: &serde_json::value::RawValue,
+    raw: crate::read::Piece<'_>,
     origin: &kaeso_kpp::Origin,
 ) -> Option<kaeso_kpp::Block> {
     #[derive(serde::Deserialize)]
@@ -152,7 +152,7 @@ pub(super) fn decode_reference(
         _ty: String,
         id: String,
     }
-    let r: Reference = serde_json::from_str(raw.get()).ok()?;
+    let r: Reference = raw.read()?;
     let mut extras = kaeso_kpp::Extras::new(origin.clone());
     let reasoning = r.id.starts_with("rs_");
     let message = r.id.starts_with("msg_");

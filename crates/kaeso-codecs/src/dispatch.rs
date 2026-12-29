@@ -120,9 +120,13 @@ pub fn decode_checked_request<B: RequestBody>(
     let upload = upload_of(checked.body());
     let body = checked.body().as_ref();
     match checked.dialect() {
-        DialectId::AnthropicMessages => AnthropicMessages::decode_checked(kind, body, headers),
-        DialectId::OpenAiChat => OpenAiChat::decode_checked(kind, body, headers),
-        DialectId::OpenAiResponses => OpenAiResponses::decode_checked(kind, body, headers),
+        DialectId::AnthropicMessages => {
+            AnthropicMessages::decode_checked(kind, checked.read(), headers)
+        }
+        DialectId::OpenAiChat => OpenAiChat::decode_checked(kind, checked.read(), headers),
+        DialectId::OpenAiResponses => {
+            OpenAiResponses::decode_checked(kind, checked.read(), headers)
+        }
         DialectId::OpenAiEmbeddings => OpenAiEmbeddings::decode_checked(kind, body, headers),
         DialectId::OpenAiImages => OpenAiImages::decode_upload(
             OpenAiImages::guess_operation(body, headers),

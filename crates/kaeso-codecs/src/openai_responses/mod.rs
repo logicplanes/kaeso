@@ -28,6 +28,7 @@ use crate::codec::{
     Codec, EgressCtx, EncodeCtx, EncodedError, EncodedRequest, HeaderList, StreamDecoder,
     StreamEncoder,
 };
+use crate::read::Body;
 
 const DIALECT: DialectId = DialectId::OpenAiResponses;
 
@@ -54,7 +55,7 @@ impl crate::codec::sealed::Sealed for stream::Encoder {}
 impl OpenAiResponses {
     pub(crate) fn decode_checked(
         kind: RequestKind,
-        body: &[u8],
+        body: Body<'_>,
         headers: &HeaderList,
     ) -> Result<Request, KppError> {
         request::decode(kind, body, headers)
@@ -70,7 +71,7 @@ impl Codec for OpenAiResponses {
         headers: &HeaderList,
     ) -> Result<Request, KppError> {
         crate::decisions::refuse_kind(kind, Self::DIALECT)?;
-        crate::limits::request_shape(Self::DIALECT, body)?;
+        let (_, body) = crate::limits::checked(Self::DIALECT, body)?;
         Self::decode_checked(kind, body, headers)
     }
 
