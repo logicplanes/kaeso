@@ -112,3 +112,28 @@ export function tellErrors() {
   for (const kind of ["error", "unhandledrejection"])
     window.addEventListener(kind, (e) => window.logged?.(String((e.reason ?? e.error)?.message ?? e.message)));
 }
+
+/** Goes to another page of the console as a pressed link does, without a load. */
+export function goTo(path) {
+  window.went = { path, at: performance.now() };
+  history.pushState({}, "", path);
+}
+
+/** Notes from now on, in every frame, which page's name stands in the page's place; an empty one when none does. */
+export function noteNames() {
+  window.names = [];
+  const look = () => {
+    const names = [...document.querySelectorAll("main h1")].filter((each) => each.checkVisibility()).map((each) => each.textContent);
+    const name = names.join(" and ");
+    const last = window.names.at(-1);
+    if (last?.name !== name) window.names.push({ name, after: window.went?.path, ms: Math.round(performance.now() - (window.went?.at ?? 0)) });
+    requestAnimationFrame(look);
+  };
+  look();
+}
+
+/**
+ * Each name once for as long as it stood, with the page gone to last and the milliseconds since then.
+ * @returns {{ name: string, after?: string, ms: number }[]}
+ */
+export const seenNames = () => window.names;

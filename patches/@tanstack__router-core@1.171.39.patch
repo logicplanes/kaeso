@@ -1,0 +1,58 @@
+diff --git a/dist/cjs/load-client.cjs b/dist/cjs/load-client.cjs
+index 3b7293e1882e59cabcc32e3ff45b33c020700d97..eb3e535843d5e4298f9e4e83862d9f9b73bd687e 100644
+--- a/dist/cjs/load-client.cjs
++++ b/dist/cjs/load-client.cjs
+@@ -691,12 +691,13 @@ function offerPending(router, tx) {
+ 	if (router._tx !== tx) return;
+ 	const matches = tx[3];
+ 	const presented = router.stores.matches.get();
++	const painted = presented.findIndex((match) => match.status === "pending");
+ 	let session = router._pending;
+ 	for (let index = 0; index < matches.length; index++) {
+ 		const match = matches[index];
+ 		const success = match.status === "success" && !match._notFound;
+-		const presentedPending = presented[index]?.id === match.id && presented[index]?.status === "pending";
+-		if (success && !presentedPending) continue;
++		const presentedPending = index === painted && presented[index].id === match.id;
++		if (success && (!presentedPending || matches.some((below, at) => at > index && below.status === "pending"))) continue;
+ 		const route = getRoute(router, match);
+ 		const delay = success || match.invalid ? 0 : route.options.pendingMs ?? router.options.defaultPendingMs;
+ 		const component = route.options.pendingComponent ?? router.options.defaultPendingComponent;
+@@ -720,7 +721,7 @@ function offerPending(router, tx) {
+ 		if (!session) router._pending = session = [
+ 			tx,
+ 			match.id,
+-			presentedPending ? Date.now() + min : tx[4] + delay,
++			presentedPending ? Date.now() + min : painted >= 0 && painted < index ? Date.now() + Math.max(delay, 1e3) : tx[4] + delay,
+ 			void 0,
+ 			presentedPending || void 0,
+ 			component
+diff --git a/dist/esm/load-client.js b/dist/esm/load-client.js
+index ba5ba0ddea627cdb937fa704ef742e984b667b34..8795adc098e8942836df6a9aa6c43b54ff50b7e3 100644
+--- a/dist/esm/load-client.js
++++ b/dist/esm/load-client.js
+@@ -691,12 +691,13 @@ function offerPending(router, tx) {
+ 	if (router._tx !== tx) return;
+ 	const matches = tx[3];
+ 	const presented = router.stores.matches.get();
++	const painted = presented.findIndex((match) => match.status === "pending");
+ 	let session = router._pending;
+ 	for (let index = 0; index < matches.length; index++) {
+ 		const match = matches[index];
+ 		const success = match.status === "success" && !match._notFound;
+-		const presentedPending = presented[index]?.id === match.id && presented[index]?.status === "pending";
+-		if (success && !presentedPending) continue;
++		const presentedPending = index === painted && presented[index].id === match.id;
++		if (success && (!presentedPending || matches.some((below, at) => at > index && below.status === "pending"))) continue;
+ 		const route = getRoute(router, match);
+ 		const delay = success || match.invalid ? 0 : route.options.pendingMs ?? router.options.defaultPendingMs;
+ 		const component = route.options.pendingComponent ?? router.options.defaultPendingComponent;
+@@ -720,7 +721,7 @@ function offerPending(router, tx) {
+ 		if (!session) router._pending = session = [
+ 			tx,
+ 			match.id,
+-			presentedPending ? Date.now() + min : tx[4] + delay,
++			presentedPending ? Date.now() + min : painted >= 0 && painted < index ? Date.now() + Math.max(delay, 1e3) : tx[4] + delay,
+ 			void 0,
+ 			presentedPending || void 0,
+ 			component

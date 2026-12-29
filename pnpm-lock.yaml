@@ -12,6 +12,7 @@ overrides:
 
 patchedDependencies:
   '@tanstack/react-router@1.170.46': 0e6c925c4ddad96453957359bd5f12146649ef96bad03f47b8f0f4bbd373c4e1
+  '@tanstack/router-core@1.171.39': eb59b7f5b5d84bb58eee529db84776ab49df68443dd7517b140f3623bf6fe881
   picomatch@2.3.2: f93cb724d56dcd73602238bf5c909967efcafea19248453ce751261726863533
   picomatch@4.0.7: 669d30c8f3c2e2a9949db42cd0f7208990358b334226e4d848e1d3abd30d9806
 
@@ -6770,7 +6771,7 @@ snapshots:
     dependencies:
       '@tanstack/history': 1.162.5
       '@tanstack/react-store': 0.11.4(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@tanstack/router-core': 1.171.39
+      '@tanstack/router-core': 1.171.39(patch_hash=eb59b7f5b5d84bb58eee529db84776ab49df68443dd7517b140f3623bf6fe881)
       isbot: 5.2.6
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -6798,7 +6799,7 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@tanstack/router-core@1.171.39':
+  '@tanstack/router-core@1.171.39(patch_hash=eb59b7f5b5d84bb58eee529db84776ab49df68443dd7517b140f3623bf6fe881)':
     dependencies:
       '@tanstack/history': 1.162.5
       cookie-es: 3.1.1
