@@ -43,6 +43,8 @@ Look up how ElevenLabs' generation, transcription, video and listing endpoints m
 | `timestamps_granularity` `word` (the default) or `none` | `format` `verbose_json` or `json`; `word` also `timestamps`; `character` the marker `timestamps_granularity` | typed, form |
 | `tag_audio_events`, `additional_formats`, `keyterms`, `entity_detection`, `webhook`, … | the field | extras |
 
+An upload's field that ElevenLabs takes several times, such as `keyterms` or `entity_detection`, becomes a list in the extras and goes out as one field per item again; `keyterms` and `secondary_language_codes` are lists for one item too. A field with one value, such as `model_id` or `additional_formats`, is `InvalidRequest` with the field in `param` when it comes twice. A `seed` in JSON is a whole number in any spelling (`7`, `7.0`, `1e3`); any other value is `InvalidRequest` with `param: seed`.
+
 From another format, `mp3`, `opus`, `wav`, `pcm16`, μ-law and A-law become an `output_format` ElevenLabs lists, with rates every plan offers when the request names none: 44.1 kHz at 128 kbps for MP3, 48 kHz at 64 kbps for Opus, 24 kHz for WAV and PCM. `aac`, `flac` and rates ElevenLabs doesn't list are `Unsupported`. `speed` goes to `voice_settings.speed`; `instructions` is `Unsupported`.
 
 ## Replies

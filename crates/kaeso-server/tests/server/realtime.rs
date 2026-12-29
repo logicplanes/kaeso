@@ -224,7 +224,7 @@ async fn realtime_speech_to_text_is_billed_by_the_audio_it_hears() {
     let (mut ws, id) = open(
         &base,
         &format!(
-            "{path}?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=manual"
+            "{path}?model_id=scribe_v2_realtime&audio_format=pcm_16000&commit_strategy=manual&keyterms=Kaeso&keyterms=gateway+key"
         ),
         Some(&env.key),
     )
@@ -244,6 +244,18 @@ async fn realtime_speech_to_text_is_billed_by_the_audio_it_hears() {
         }
     }
     assert_eq!(committed.unwrap()["text"], REALTIME_TRANSCRIPT);
+    let handshake = env
+        .mock
+        .received()
+        .into_iter()
+        .find(|r| r.method == "GET" && r.path == path)
+        .unwrap();
+    assert!(
+        handshake
+            .query
+            .unwrap()
+            .ends_with("&keyterms=Kaeso&keyterms=gateway+key")
+    );
     ws.close(None).await.unwrap();
     let o = outcome(&env, &id).await;
     assert_eq!(

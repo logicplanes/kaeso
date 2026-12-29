@@ -103,6 +103,16 @@ fn take_str(m: &mut RawMap, key: &str) -> Result<Option<String>, KppError> {
         .map_err(|_| invalid(format!("`{key}` must be a string")).with_param(key))
 }
 
+// A whole number in any spelling JSON has for it: some languages write every number as `7.0`.
+fn whole(n: &serde_json::Number) -> Option<i64> {
+    const EXACT: f64 = 9_007_199_254_740_992.0;
+    n.as_i64().or_else(|| {
+        n.as_f64()
+            .filter(|f| f.fract() == 0.0 && f.abs() < EXACT)
+            .map(|f| f as i64)
+    })
+}
+
 fn into_extras(extras: &mut Extras, rest: RawMap) {
     for (k, v) in rest {
         extras.fields.insert(k, v);
@@ -264,9 +274,11 @@ pub(super) fn decode(
     if let Some(raw) = m.shift_remove("seed")
         && raw.get().trim() != "null"
     {
-        let n: serde_json::Number = serde_json::from_str(raw.get())
-            .map_err(|_| invalid("`seed` must be a whole number").with_param("seed"))?;
-        req.seed = n.as_i64();
+        let seed = serde_json::from_str::<serde_json::Number>(raw.get())
+            .ok()
+            .and_then(|n| whole(&n))
+            .ok_or_else(|| invalid("`seed` must be a whole number").with_param("seed"))?;
+        req.seed = Some(seed);
     }
     if let Some(raw) = m.shift_remove("duration_seconds") {
         if raw.get().trim() == "null" {
@@ -332,10 +344,68 @@ fn uploaded(part: &FormPart<'_>, body: Upload<'_>) -> AudioInput {
     input
 }
 
+// The JSON strings ElevenLabs documents among a form's text fields, each a single field.
+const JSON_FIELDS: &[&str] = &["voice_settings", "additional_formats", "webhook_metadata"];
+
+// The fields that hold a list, one field per item, as the official SDKs send them, for one item
+// too (`speechToText/client/Client.ts` of elevenlabs-js, `raw_client.py` of elevenlabs-python).
+const LIST_FIELDS: &[&str] = &["keyterms", "secondary_language_codes"];
+
+// Fields Kaeso reads as one value.
+const SINGLE_FIELDS: &[&str] = &[
+    "model_id",
+    "source_url",
+    "cloud_storage_url",
+    "language_code",
+    "diarize",
+    "num_speakers",
+    "temperature",
+    "timestamps_granularity",
+];
+
+// The text fields of a form in their order. A field ElevenLabs takes several times, such as
+// `keyterms` or `entity_detection`, keeps every value, as a list.
+#[derive(Default)]
+struct FormTexts(IndexMap<String, Vec<RawJson>>);
+
+impl FormTexts {
+    fn add(&mut self, name: &str, text: &str) -> Result<(), KppError> {
+        let value = form_value(name, text)?;
+        let values = self.0.entry(name.to_owned()).or_default();
+        let once = JSON_FIELDS.contains(&name) || SINGLE_FIELDS.contains(&name);
+        if once && !values.is_empty() {
+            return Err(sent_twice(name));
+        }
+        values.push(value);
+        Ok(())
+    }
+
+    fn into_map(self) -> Result<RawMap, KppError> {
+        self.0
+            .into_iter()
+            .map(|(name, values)| {
+                let value = match <[RawJson; 1]>::try_from(values) {
+                    Ok([one]) if !LIST_FIELDS.contains(&name.as_str()) => one,
+                    Ok(one) => listed(&one)?,
+                    Err(several) => listed(&several)?,
+                };
+                Ok((name, value))
+            })
+            .collect()
+    }
+}
+
+fn listed(values: &[RawJson]) -> Result<RawJson, KppError> {
+    RawJson::from_serialize(&values).map_err(|_| invalid("a field cannot be read"))
+}
+
+fn sent_twice(name: &str) -> KppError {
+    invalid(format!("`{name}` is sent more than once")).with_param(name)
+}
+
 // Text fields of a form as JSON values: numbers and booleans as ElevenLabs reads them, and the
-// JSON strings it documents (`voice_settings`, `additional_formats`, `webhook_metadata`).
+// JSON strings it documents.
 fn form_value(name: &str, text: &str) -> Result<RawJson, KppError> {
-    const JSON_FIELDS: &[&str] = &["voice_settings", "additional_formats", "webhook_metadata"];
     if JSON_FIELDS.contains(&name) {
         if matches!(text.trim_start().as_bytes().first(), Some(b'{' | b'[')) {
             crate::limits::check_depth(text.as_bytes())?;
@@ -352,10 +422,12 @@ fn decode_voice_change_form(
     headers: &HeaderList,
     req: &mut SpeechRequest,
 ) -> Result<RawMap, KppError> {
-    let mut m = RawMap::new();
+    let mut texts = FormTexts::default();
     for part in form(body.bytes(), headers)? {
         if part.name == "audio" && part.filename.is_some() {
-            req.audio = Some(uploaded(&part, body));
+            if req.audio.replace(uploaded(&part, body)).is_some() {
+                return Err(sent_twice("audio"));
+            }
             continue;
         }
         let text = part
@@ -363,20 +435,21 @@ fn decode_voice_change_form(
             .ok_or_else(|| invalid(format!("`{}` is not UTF-8 text", part.name)))?;
         match part.name.as_str() {
             "seed" => {
-                req.seed =
-                    Some(text.trim().parse().map_err(|_| {
-                        invalid("`seed` must be a whole number").with_param("seed")
-                    })?);
+                let seed = text
+                    .trim()
+                    .parse()
+                    .map_err(|_| invalid("`seed` must be a whole number").with_param("seed"))?;
+                if req.seed.replace(seed).is_some() {
+                    return Err(sent_twice("seed"));
+                }
             }
-            name => {
-                m.insert(name.to_owned(), form_value(name, text)?);
-            }
+            name => texts.add(name, text)?,
         }
     }
     if req.audio.is_none() {
         return Err(invalid("`audio` is missing").with_param("audio"));
     }
-    Ok(m)
+    texts.into_map()
 }
 
 fn decode_transcription(
@@ -384,19 +457,21 @@ fn decode_transcription(
     headers: &HeaderList,
     mut extras: Extras,
 ) -> Result<Request, KppError> {
-    let mut text_fields = RawMap::new();
+    let mut texts = FormTexts::default();
     let mut audio = None;
     for part in form(body.bytes(), headers)? {
         if part.name == "file" && part.filename.is_some() {
-            audio = Some(uploaded(&part, body));
+            if audio.replace(uploaded(&part, body)).is_some() {
+                return Err(sent_twice("file"));
+            }
             continue;
         }
         let value = part
             .text()
             .ok_or_else(|| invalid(format!("`{}` is not UTF-8 text", part.name)))?;
-        text_fields.insert(part.name.clone(), form_value(&part.name, value)?);
+        texts.add(&part.name, value)?;
     }
-    let mut m = text_fields;
+    let mut m = texts.into_map()?;
     let mut text = |k: &str| {
         m.shift_remove(k)
             .and_then(|r| serde_json::from_str::<String>(r.get()).ok())
@@ -800,10 +875,16 @@ fn encode_speech(r: &SpeechRequest, ctx: &mut EgressCtx) -> Result<EncodedReques
     ))
 }
 
-fn text_of(v: &Value) -> String {
-    match v {
+fn push_field(texts: &mut Vec<(String, String)>, name: &str, value: &Value) {
+    let text = |v: &Value| match v {
         Value::String(s) => s.clone(),
         other => other.to_string(),
+    };
+    match value {
+        Value::Array(items) if !JSON_FIELDS.contains(&name) => {
+            texts.extend(items.iter().map(|v| (name.to_owned(), text(v))));
+        }
+        one => texts.push((name.to_owned(), text(one))),
     }
 }
 
@@ -821,7 +902,10 @@ fn voice_change_form(
         .as_ref()
         .and_then(|a| a.filename.clone())
         .unwrap_or_else(|| crate::openai_transcriptions::default_name(&b.media_type));
-    let texts: Vec<(String, String)> = out.iter().map(|(k, v)| (k.clone(), text_of(v))).collect();
+    let mut texts: Vec<(String, String)> = Vec::new();
+    for (k, v) in &out {
+        push_field(&mut texts, k, v);
+    }
     let mut fields: Vec<FormField<'_>> = texts.iter().map(|(k, v)| FormField::Text(k, v)).collect();
     fields.push(FormField::File("audio", &name, &b.media_type, bytes));
     let w = crate::multipart::FormWriter::write(&fields);
@@ -877,7 +961,7 @@ fn encode_transcription(
                 continue;
             }
             if let Ok(v) = v.to_value() {
-                texts.push((k.clone(), text_of(&v)));
+                push_field(&mut texts, k, &v);
             }
         }
     }

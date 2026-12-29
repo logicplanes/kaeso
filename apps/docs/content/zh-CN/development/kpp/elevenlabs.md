@@ -43,6 +43,8 @@ order: 9
 | `timestamps_granularity` 为 `word`（默认）或 `none` | `format` 为 `verbose_json` 或 `json`；`word` 还设置 `timestamps`；`character` 为 `timestamps_granularity` 标记 | typed、form |
 | `tag_audio_events`、`additional_formats`、`keyterms`、`entity_detection`、`webhook`…… | 该字段 | extras |
 
+上传中 ElevenLabs 可重复接收的字段，例如 `keyterms` 或 `entity_detection`，在 extras 中成为列表，发出时仍是每项一个字段；`keyterms` 和 `secondary_language_codes` 即使只有一项也是列表。只有一个值的字段，例如 `model_id` 或 `additional_formats`，出现两次时得到 `InvalidRequest`，`param` 中给出该字段。JSON 中的 `seed` 是任意写法的整数（`7`、`7.0`、`1e3`）；其他值得到带 `param: seed` 的 `InvalidRequest`。
+
 来自其他格式时，`mp3`、`opus`、`wav`、`pcm16`、μ-law 和 A-law 变为 ElevenLabs 列出的某个 `output_format`；请求未指定速率时使用所有套餐都提供的速率：MP3 为 44.1 kHz、128 kbps，Opus 为 48 kHz、64 kbps，WAV 和 PCM 为 24 kHz。`aac`、`flac` 以及 ElevenLabs 未列出的速率为 `Unsupported`。`speed` 传给 `voice_settings.speed`；`instructions` 为 `Unsupported`。
 
 ## 回复
