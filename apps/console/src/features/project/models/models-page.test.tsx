@@ -396,6 +396,17 @@ describe("ModelsPage", () => {
     vi.unstubAllGlobals();
   });
 
+  it("on a phone, says that a free model is free instead of two zeros", async () => {
+    asPhone();
+    signedIn();
+    projectData();
+    const effective = { ...catalogueModel().effective, input_price: "0", output_price: "0", cache_read_price: null, cache_write_price: null };
+    modelsApi({ models: [catalogueModel({ model_id: "glm-flash-free", effective })] });
+    await renderApp(projectPath("models"));
+    expect(await screen.findByRole("gridcell", { name: /glm-flash-free/ })).toHaveTextContent(/Free$/);
+    vi.unstubAllGlobals();
+  });
+
   it("shows a model without a name of its own in the ids' typeface, on a phone and in its sheet too", async () => {
     asPhone();
     signedIn();

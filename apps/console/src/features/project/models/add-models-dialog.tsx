@@ -241,9 +241,8 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
 
   const tick = (own: string[]) => setTicks(own.length ? { ...ticks, [provider]: own } : without(ticks, provider, ids));
   const toggle = (id: string) => tick(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
-  const addTicked = () => {
-    if (ticked) batch.mutate({ left: Object.entries(ticks).map(([p, model_ids]) => ({ provider: p, what: { model_ids } })), ticks, added: 0, skipped: 0 });
-  };
+  const addTicked = () =>
+    batch.mutate({ left: Object.entries(ticks).map(([p, model_ids]) => ({ provider: p, what: { model_ids } })), ticks, added: 0, skipped: 0 });
   const addTickedLabel = t("models.addCount", "{count, plural, =0 {Add models} one {Add # model} other {Add # models}}", { count: ticked });
   const tickedElsewhere = elsewhere.length > 0 && (
     <Text variant="small" tone="secondary">
@@ -267,11 +266,9 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
   const customProblem = custom.checked ? draftProblem(custom.draft, isCustom) : null;
   const enterId = t("models.enterIdFirst", "Enter the model id first.");
   const addCustom = () => {
-    const modelId = custom.modelId.trim();
     if (!custom.checked) return void checkCustom();
-    if (!modelId || customProblem) return;
     addOne.mutate({
-      model_id: modelId,
+      model_id: custom.modelId.trim(),
       custom: isCustom,
       overrides: custom.preview
         ? changedFields(custom.draft, previewFields(custom.preview), dialects, custom.start)
@@ -280,20 +277,13 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
   };
   const addAll = () => batch.mutate({ left: [{ provider, what: { all_current: true } }], ticks, added: 0, skipped: 0 });
 
+  const goTo = (p: string) => {
+    remember(LAST_PROVIDER, p);
+    setProvider(p);
+    setCustom(emptyCustom());
+  };
   const picker = (
-    <ProviderPicker
-      appearance="select"
-      size="sm"
-      aria-label={common.provider()}
-      providers={providers}
-      value={provider}
-      onValueChange={(p) => {
-        if (!p) return;
-        remember(LAST_PROVIDER, p);
-        setProvider(p);
-        setCustom(emptyCustom());
-      }}
-    />
+    <ProviderPicker appearance="select" size="sm" aria-label={common.provider()} providers={providers} value={provider} onValueChange={(p) => p && goTo(p)} />
   );
   const searchInput = (
     <div className="min-w-0 flex-1 basis-120">

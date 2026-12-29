@@ -561,6 +561,42 @@ describe("AnalyticsPage", () => {
     expect(rows[5]).toHaveTextContent("6%");
   });
 
+  it("says how many requests of the clients under the ranking failed together, and what share of theirs that is", async () => {
+    signedIn();
+    projectData();
+    usage({ day: [usageRow()] });
+    const bucket = (key: string, requests: number, errors: number) => ({
+      start: "2026-10-03T10:00:00Z",
+      key,
+      requests,
+      errors,
+      input_tokens: 0,
+      output_tokens: 0,
+      cache_read_tokens: 0,
+      cache_write_tokens: 0,
+      reasoning_tokens: 0,
+      cost: "0",
+      duration_p50_ms: 100,
+      duration_p95_ms: 200,
+      duration_max_ms: 300,
+    });
+    const clients = [
+      bucket("codex", 100, 40),
+      bucket("claude-code", 100, 30),
+      bucket("grok-build", 100, 20),
+      bucket("curl", 100, 10),
+      bucket("httpx", 100, 8),
+      bucket("n8n", 20, 4),
+      bucket("zed", 20, 2),
+    ];
+    on("GET", `${USAGE}/timeline`, ({ query }: { query: URLSearchParams }) => ({ data: query.get("group_by") === "client" ? clients : [] }));
+    await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=client&metric=errors`));
+    const more = await screen.findByText("2 more clients");
+    const row = more.closest("li");
+    expect(row).toHaveTextContent("6");
+    expect(row).toHaveTextContent("15%");
+  });
+
   it("breaks usage down by the repository and branch coding tools worked in, each a click from its requests", async () => {
     signedIn();
     projectData();

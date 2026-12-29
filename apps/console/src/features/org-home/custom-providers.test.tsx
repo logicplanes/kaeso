@@ -354,6 +354,35 @@ describe("custom providers", () => {
     await waitFor(() => expect(requests("PATCH", ONE)[1]?.body).toMatchObject({ media: [], decisions: null }));
   });
 
+  it("keeps a decisions path of its own when the format changes, and starts System One with images as assets", async () => {
+    signedIn();
+    withCustom([customProvider({ media: ["decisions"], decisions: { format: "openai_decisions", path: "/house/decisions", media: null } })]);
+    const { user } = await renderApp(PATH);
+
+    await user.click(await screen.findByRole("button", { name: "Actions for Research vLLM" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Research vLLM" });
+    await user.click(within(dialog).getByRole("combobox", { name: "Decisions format" }));
+    await user.click(await screen.findByRole("option", { name: "System One" }));
+    expect(within(dialog).getByRole("textbox", { name: "Decisions path" })).toHaveValue("/house/decisions");
+    expect(within(dialog).getByRole("combobox", { name: "Images" })).toHaveTextContent("In an assets map");
+  });
+
+  it("offers server software of a newer gateway that the console has no mark for", async () => {
+    signedIn();
+    withCustom([]);
+    on("GET", "orgs/:org/custom-provider-servers", page([...SERVERS, { ...SERVERS[0], server: "tomorrow_server", name: "Tomorrow Server" }]));
+    on("POST", DETECT, detected());
+    const { user } = await renderApp(PATH);
+
+    await user.click(await screen.findByRole("button", { name: "Add custom provider" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add custom provider" });
+    await pickSoftware(user, dialog, "Tomorrow Server");
+    await fill(user, within(dialog).getByRole("textbox", { name: "Base URL" }), "https://gpus.example.com");
+    await user.click(within(dialog).getByRole("button", { name: "Detect settings" }));
+    await waitFor(() => expect(requests("POST", DETECT)[0]?.body).toMatchObject({ server: "tomorrow_server" }));
+  });
+
   it("shows the gateway's refusal of a decisions setting beside its field", async () => {
     signedIn();
     withCustom([customProvider({ media: ["decisions"], decisions: { format: "system_one", path: "/v1/systemone", media: "assets" } })]);
@@ -589,6 +618,58 @@ describe("custom providers", () => {
     const sent = { generation: "anthropic_messages", count_tokens: "anthropic_messages", more_formats: [{ format: "openai_chat", count_tokens: false }] };
     expect(requests("POST", DETECT).at(-1)?.body).toMatchObject(sent);
     expect(requests("POST", LIST)[0]?.body).toMatchObject(sent);
+  });
+
+  it("checks changed formats and token counts with the server before adding, and swaps only the first format", async () => {
+    signedIn();
+    withCustom([]);
+    const more_formats = [
+      { format: "openai_responses" as const, count_tokens: false },
+      { format: "anthropic_messages" as const, count_tokens: true },
+    ];
+    on("POST", DETECT, detected({ auth: "none", generation: "openai_chat", more_formats, count_tokens: null }));
+    on("POST", LIST, apiError(409, "conflict", "This organization already has a custom provider `gpus-example-com`."));
+    const { user } = await renderApp(PATH);
+
+    await user.click(await screen.findByRole("button", { name: "Add custom provider" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add custom provider" });
+    await pickSoftware(user, dialog);
+    await fill(user, within(dialog).getByRole("textbox", { name: "Base URL" }), "https://gpus.example.com");
+    await user.click(within(dialog).getByRole("button", { name: "Detect settings" }));
+    await user.click(await within(dialog).findByRole("switch", { name: "Counts tokens in OpenAI Responses" }));
+    await user.click(within(dialog).getByRole("button", { name: "Add custom provider" }));
+    await waitFor(() => expect(requests("POST", LIST)).toHaveLength(1));
+    const counting = more_formats.map((m) => ({ ...m, count_tokens: true }));
+    expect(requests("POST", DETECT).at(-1)?.body).toMatchObject({ generation: "openai_chat", more_formats: counting });
+    expect(requests("POST", DETECT)).toHaveLength(2);
+
+    await user.click(within(dialog).getByRole("combobox", { name: "API format" }));
+    await user.click(await screen.findByRole("option", { name: "OpenAI Responses" }));
+    await user.click(within(dialog).getByRole("button", { name: "Add custom provider" }));
+    await waitFor(() => expect(requests("POST", LIST)).toHaveLength(2));
+    expect(requests("POST", LIST)[1]?.body).toMatchObject({
+      generation: "openai_responses",
+      count_tokens: "openai_responses",
+      more_formats: [
+        { format: "openai_chat", count_tokens: false },
+        { format: "anthropic_messages", count_tokens: true },
+      ],
+    });
+  });
+
+  it("shows and edits a provider of a gateway that doesn't know other formats yet", async () => {
+    signedIn();
+    const { more_formats: _, ...older } = customProvider();
+    withCustom([]);
+    on("GET", LIST, page([older]));
+    const { user } = await renderApp(PATH);
+
+    await user.click(await within(await table()).findByText("Research vLLM"));
+    const sheet = await screen.findByRole("dialog", { name: "Research vLLM" });
+    expect(sheet).not.toHaveTextContent("Other API formats");
+    await user.click(within(sheet).getByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Research vLLM" });
+    for (const box of within(within(dialog).getByRole("group", { name: "Other API formats" })).getAllByRole("checkbox")) expect(box).not.toBeChecked();
   });
 
   it("names a provider's other formats in its sheet and says beside them which model still needs one", async () => {
@@ -1185,8 +1266,13 @@ describe("a custom provider's models", () => {
     expect(input).toHaveAccessibleDescription(/From Research vLLM's list/);
     expect(within(custom).getByRole("spinbutton", { name: "Context" })).toHaveAccessibleDescription(/From Research vLLM's list/);
     expect(within(custom).getByRole("spinbutton", { name: "Output limit" })).not.toHaveAccessibleDescription(/From Research vLLM's list/);
-    expect(within(custom).getByRole("checkbox", { name: "Long prompts cost more" })).toBeChecked();
+    const longPrompts = within(custom).getByRole("checkbox", { name: "Long prompts cost more" });
+    expect(longPrompts).toBeChecked();
     expect(within(custom).getByText("Above 272K: $0.20 / $0.75")).toBeInTheDocument();
+    await user.click(longPrompts);
+    expect(longPrompts).not.toBeChecked();
+    await user.click(longPrompts);
+    expect(longPrompts).toBeChecked();
 
     const modelId = within(custom).getByRole("combobox", { name: "Model id" });
     await user.clear(modelId);

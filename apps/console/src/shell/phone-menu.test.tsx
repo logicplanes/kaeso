@@ -201,6 +201,14 @@ describe("the console's menu on a phone", () => {
     await waitFor(() => expect(document.querySelector("[data-nav-sheet][data-open]")).toBeNull());
   });
 
+  it("shows no organizations to switch to for a person in one who can't create another", async () => {
+    signedIn({ session: whoAmI({ user: person({ is_instance_admin: false }), can_administer_instance: false, can_create_orgs: false }) });
+    const { user } = await open();
+    await user.click(await menu().findByRole("button", { name: "Checkout assistant" }));
+    expect(within(list().getByRole("group", { name: "Projects" })).getByRole("link", { name: "Support triage" })).toBeInTheDocument();
+    expect(list().queryByRole("group", { name: "Organizations" })).not.toBeInTheDocument();
+  });
+
   it("switches project on the same page from the name, where what was opened last and the organizations stand too", async () => {
     signedIn({ memberships: [myMembership(), myMembership({ org_id: "org_globex", org_name: "Globex" })] });
     window.localStorage.setItem(
