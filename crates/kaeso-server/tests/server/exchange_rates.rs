@@ -610,6 +610,7 @@ async fn spend_is_read_in_the_org_currency_at_each_days_rate() {
             "each day at its own rate"
         );
         assert_eq!(group["steps"]["cost"], json!(["22.968328"]));
+        assert_eq!(group["cost_usd"], "30");
     }
 
     // The request log and the timeline read $10 an hour ago at the latest rate.

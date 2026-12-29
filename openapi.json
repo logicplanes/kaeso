@@ -71790,12 +71790,31 @@
               }
             ]
           },
+          "cost_usd": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`sum`'s cost in US dollars; `null` without the right to see costs.",
+            "example": "101.9"
+          },
           "key": {
             "type": [
               "string",
               "null"
             ],
             "description": "The group, as `usage` grouped the same way names it; `null` for `total` and `other`."
+          },
+          "media": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UsageMedia",
+                "description": "What the media requests of `sum` made or heard; `null` by hour and for what only the\nrequest log knows."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "name": {
             "type": [
@@ -71823,6 +71842,15 @@
           "sum": {
             "$ref": "#/components/schemas/UsageSplitSum",
             "description": "The whole period."
+          },
+          "unpriced": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Requests of `sum` whose cost is unknown, as in `usage`: `cost` leaves them out. `null` by\nhour.",
+            "minimum": 0
           }
         }
       },

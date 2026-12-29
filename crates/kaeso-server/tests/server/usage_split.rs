@@ -558,6 +558,7 @@ async fn costs_stay_hidden_without_their_right() {
     for part in ["sum", "steps"] {
         assert_eq!(s["total"][part]["cost"], Value::Null);
     }
+    assert_eq!(s["total"]["cost_usd"], Value::Null);
     assert!(!s.to_string().contains("3.75"), "{s}");
     let r = env.app.get(&format!("{path}&top_by=cost"), &cookie).await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
@@ -739,6 +740,7 @@ async fn log(env: &Env, logged: &[Logged<'_>]) {
             row.duration_ms = l.ms;
             // Half a dollar.
             row.cost = 500_000_000_000;
+            row.cost_known = l.failed != "overloaded";
             row
         })
         .collect();
@@ -812,6 +814,16 @@ async fn apps_and_kinds_of_failure_are_split_from_the_request_log() {
     assert_eq!(first["groups"][1]["answer_time"]["median_ms"], 200);
     assert_eq!(by_app["total"]["answer_time"]["requests"], 4);
     assert_eq!(by_app["total"]["sum"]["requests"], 7);
+    assert_eq!(
+        (&by_app["total"]["unpriced"], &first["unpriced"]),
+        (&json!(1), &json!(0))
+    );
+    assert_eq!(by_app["total"]["cost_usd"], "3.5");
+    assert_eq!(
+        by_app["total"]["media"],
+        Value::Null,
+        "the totals alone have it"
+    );
 
     let kinds = split(&env, &format!("by=error_kind&top_by=errors&top=2&{period}")).await;
     let failed: Vec<Value> = kinds["groups"]
@@ -884,4 +896,85 @@ async fn answer_times_stand_beside_the_daily_totals() {
         Value::Null,
         "only when asked for"
     );
+}
+
+#[tokio::test]
+async fn unpriced_requests_media_and_dollars_stand_beside_each_group() {
+    let env = env().await;
+    let ids = projects(&env, 3).await;
+    let media = |project: &str, day: &str, model: &str, unpriced, images| {
+        let sums = kaeso_store::pg::limits::MediaSums {
+            unpriced,
+            images,
+            video_ms: images * 1000,
+            ..Default::default()
+        };
+        kaeso_store::pg::limits::UsageRow {
+            model_id: model.into(),
+            media: sums,
+            ..row(&env, &used(project, on(day), 10, "1.5"))
+        }
+    };
+    let rows = [
+        media(&ids[0], "2026-12-16", "a", 100, 100),
+        media(&ids[0], "2026-12-23", "a", 1, 2),
+        media(&ids[0], "2026-12-24", "b", 0, 4),
+        media(&ids[0], "2026-12-24", "c", 3, 0),
+        media(&ids[1], "2026-12-24", "a", 0, 0),
+        media(&ids[1], "2026-12-25", "a", 0, 0),
+        media(&ids[2], "2026-12-25", "a", 5, 7),
+    ];
+    kaeso_store::pg::limits::add_usage(&env.app.state.pg, &rows)
+        .await
+        .unwrap();
+    let query = "by=project&then=model&top=2&then_top=1&from=2026-12-23&to=2026-12-25";
+    let s = split(&env, query).await;
+    let figures = |g: &Value| {
+        json!([
+            g["unpriced"],
+            g["media"]["images"],
+            g["media"]["video_ms"],
+            g["cost_usd"]
+        ])
+    };
+    assert_eq!(figures(&s["total"]), json!([9, 13, 13_000, "9"]));
+    let first = &s["groups"][0];
+    assert_eq!(first["key"], ids[0].as_str());
+    assert_eq!(
+        figures(first),
+        json!([4, 6, 6000, "4.5"]),
+        "the period alone"
+    );
+    assert_eq!(figures(&first["groups"][0]), json!([1, 2, 2000, "1.5"]));
+    assert_eq!(figures(&first["other"]), json!([3, 4, 4000, "3"]));
+    assert_eq!(figures(&s["groups"][1]), json!([0, 0, 0, "3"]));
+    assert_eq!(figures(&s["other"]), json!([5, 7, 7000, "1.5"]));
+    // The same as `usage` says.
+    let path = format!(
+        "/orgs/{}/usage?group_by=project&from=2026-12-23&to=2026-12-25",
+        env.owner.org_id
+    );
+    for row in get(&env, &path, &env.owner.cookie).await["data"]
+        .as_array()
+        .unwrap()
+    {
+        let group = s["groups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|g| g["key"] == row["key"])
+            .unwrap_or(&s["other"]);
+        for figure in ["unpriced", "media"] {
+            assert_eq!(group[figure], row[figure], "{figure} of {}", row["key"]);
+        }
+        assert_eq!(group["cost_usd"], row["cost"]);
+    }
+
+    let hourly = split(&env, "by=project&step=hour&from=2026-12-25&to=2026-12-25").await;
+    let total = &hourly["total"];
+    assert_eq!(
+        (&total["unpriced"], &total["media"]),
+        (&Value::Null, &Value::Null)
+    );
+    assert_eq!(total["cost_usd"], "3");
 }

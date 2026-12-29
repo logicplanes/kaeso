@@ -5,10 +5,10 @@ use axum::extract::State;
 use kaeso_core::id::{OrgId, ProjectId};
 use kaeso_store::StoreError;
 use kaeso_store::clickhouse::logs::{self as log, LogSplit, TimelineGroup, TimesOf};
-use kaeso_store::pg::limits::QUARTERS_KEPT;
+use kaeso_store::pg::limits::{MediaSums, QUARTERS_KEPT};
 use kaeso_store::pg::overview::{first_day, quarters_since};
 use kaeso_store::pg::usage::{
-    self as store, GroupBy, Split, SplitBefore, SplitDays, SplitPart, Step, TopBy,
+    self as store, GroupBy, Split, SplitBefore, SplitDays, SplitMedia, SplitPart, Step, TopBy,
 };
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
@@ -21,8 +21,8 @@ use super::access::Ctx;
 use super::error::{ApiError, ApiResult};
 use super::logs::{log_store, unavailable as logs_unavailable};
 use super::usage::{
-    ProjectFilter, Scope, USAGE_UNAVAILABLE, UsageFilter, UsageOf, grouping, ids_of, org_scope,
-    parse_day, project_scope, public_key,
+    ProjectFilter, Scope, USAGE_UNAVAILABLE, UsageFilter, UsageMedia, UsageOf, count, grouping,
+    ids_of, org_scope, parse_day, project_scope, public_key,
 };
 use crate::platform::params::{Path, Query};
 use crate::services::exchange_rates::Money;
@@ -158,6 +158,18 @@ pub struct UsageSplitPart {
     #[doc = "`compared` minus `before`, or `null` with it. The changes of all groups and `other`\n\
         add up to the change of `total`."]
     pub change: Option<UsageSplitSum>,
+    #[doc = "`sum`'s cost in US dollars; `null` without the right to see costs."]
+    #[serde(default)]
+    #[schema(value_type = Option<String>, example = "101.9")]
+    pub cost_usd: Option<String>,
+    #[doc = "Requests of `sum` whose cost is unknown, as in `usage`: `cost` leaves them out. `null` by\n\
+        hour."]
+    #[serde(default)]
+    pub unpriced: Option<u64>,
+    #[doc = "What the media requests of `sum` made or heard; `null` by hour and for what only the\n\
+        request log knows."]
+    #[serde(default)]
+    pub media: Option<UsageMedia>,
     #[doc = "With `times`, how long its answers took in the period; `null` without an answered\n\
         request, and when the period is over 90 days or reaches back further than the request log."]
     #[serde(default)]
@@ -535,6 +547,9 @@ impl Period {
 
 struct Group {
     sum: Used,
+    // Of the period, beside `sum`.
+    cost_usd: Decimal,
+    media: MediaSums,
     compared: Used,
     before: Used,
     steps: Vec<Used>,
@@ -547,6 +562,9 @@ struct Sums<'a> {
     before: bool,
     costs: bool,
     tool_calls: bool,
+    // Whether requests without a price, and media, are known.
+    priced: bool,
+    media: bool,
     money: &'a Money,
 }
 
@@ -554,6 +572,8 @@ impl Sums<'_> {
     fn empty(&self) -> Group {
         Group {
             sum: Used::default(),
+            cost_usd: Decimal::ZERO,
+            media: MediaSums::default(),
             compared: Used::default(),
             before: Used::default(),
             steps: vec![Used::default(); self.period.steps.len()],
@@ -641,6 +661,9 @@ impl Sums<'_> {
             compared: compared.then(|| self.sum(&g.compared)),
             before: before.then(|| self.sum(&g.before)),
             change: before.then(|| self.sum(&g.compared.minus(&g.before))),
+            cost_usd: self.costs.then(|| g.cost_usd.normalize().to_string()),
+            unpriced: self.priced.then(|| count(g.media.unpriced)),
+            media: self.media.then(|| UsageMedia::of(&g.media)),
             answer_time: None,
             steps: self.series(&g.steps),
             steps_before: self.before.then(|| self.series(&g.steps_before)),
@@ -835,6 +858,12 @@ async fn logged_since(
     Ok(kept.map(|kept| midnight(now.date().saturating_sub(days(kept - 1)))))
 }
 
+type OfTotals = (
+    Vec<SplitPart>,
+    Vec<(Date, store::ToolUsageGroup)>,
+    Vec<SplitMedia>,
+);
+
 async fn of_totals(
     state: &AppState,
     of: &UsageOf,
@@ -843,7 +872,7 @@ async fn of_totals(
     tool_calls: bool,
     filter: &store::Filter,
     money: &Money,
-) -> Result<(Vec<SplitPart>, Vec<(Date, store::ToolUsageGroup)>), StoreError> {
+) -> Result<OfTotals, StoreError> {
     let first = read.before.map_or(read.from, |b| b.from);
     let rates: Option<Vec<(Date, Decimal)>> = (!money.is_usd()).then(|| {
         std::iter::successors(Some(first), |d| d.next_day())
@@ -860,6 +889,13 @@ async fn of_totals(
             } else {
                 Ok(Vec::new())
             }
+        },
+        async {
+            if read.step == Step::Hour {
+                return Ok(Vec::new());
+            }
+            let days = (read.from, read.to);
+            store::split_media(pg, org, project, days, (split.by, split.then), filter).await
         }
     )
 }
@@ -1003,13 +1039,13 @@ pub(crate) async fn split(
     let tool_calls =
         split.by == SplitBy::Total(GroupBy::Project) && !filter.narrows_requests() && !hourly;
     let tool_calls = tool_calls && totals.is_some();
-    let (read, calls) = match totals {
+    let (read, calls, media) = match totals {
         Some(totals) => of_totals(state, &of, read, totals, tool_calls, filter, money)
             .await
             .map_err(unavailable)?,
         None => {
             let parts = of_log(state, &of, read, &split, filter, money).await?;
-            (parts, Vec::new())
+            (parts, Vec::new(), Vec::new())
         }
     };
 
@@ -1018,6 +1054,8 @@ pub(crate) async fn split(
         before,
         costs: of.costs,
         tool_calls,
+        priced: !hourly || totals.is_none(),
+        media: !hourly && totals.is_some(),
         money,
     };
     let mut total = sums.empty();
@@ -1029,14 +1067,23 @@ pub(crate) async fn split(
         groups_total = u64::try_from(d.groups).unwrap_or_default();
         let used = used_of(&d);
         let when = (d.now, d.open);
+        let beside = |group: &mut Group| {
+            if d.now {
+                group.cost_usd += d.cost_usd;
+                group.media.unpriced = group.media.unpriced.saturating_add(d.unpriced);
+            }
+        };
+        beside(&mut total);
         sums.count(&mut total, d.at, when, &used);
         let Some(key) = d.split else {
             others = true;
             sums.count(&mut other, d.at, when, &used);
+            beside(&mut other);
             continue;
         };
         let node = groups.entry(key).or_insert_with(|| Node::new(&sums));
         sums.count(&mut node.whole, d.at, when, &used);
+        beside(&mut node.whole);
         node.total = d
             .parts
             .and_then(|n| u64::try_from(n).ok())
@@ -1046,6 +1093,18 @@ pub(crate) async fn split(
             None => node.other.get_or_insert_with(|| sums.empty()),
         };
         sums.count(part, d.at, when, &used);
+        beside(part);
+    }
+    for m in media {
+        total.media.add(&m.media);
+        let Some(node) = groups.get_mut(&m.split) else {
+            other.media.add(&m.media);
+            continue;
+        };
+        node.whole.media.add(&m.media);
+        if let Some(part) = node.parts.get_mut(&m.part).or(node.other.as_mut()) {
+            part.media.add(&m.media);
+        }
     }
     // A project that only called tools has no usage to be ranked by, but a row where there is room.
     let every_one_is_listed = !others;
