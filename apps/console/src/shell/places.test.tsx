@@ -158,7 +158,11 @@ it("keeps the place of a list that is left again before it has grown that long",
   room = 40;
   router.history.back();
   await screen.findByRole("gridcell", { name: /checkout-web/ });
+  // Its next rows are on their way, as a list that grows says. One that has nothing on its way and stands still is as long as it
+  // will be, and its place is given up after a second, which a busy machine takes here.
+  body()?.insertAdjacentHTML("beforeend", '<div aria-busy="true"></div>');
   await waitFor(() => expect(body()?.scrollTop).toBe(40));
+  await new Promise((resolve) => setTimeout(resolve, 1_200));
   router.history.forward();
   await screen.findByRole("heading", { name: "Limits", level: 1 });
   room = 1_000;
