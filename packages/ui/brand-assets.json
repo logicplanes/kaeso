@@ -2923,18 +2923,20 @@
       },
       "fit": "mark",
       "ground": "light",
-      "basis": "Identifies the owner's own service beside its name. Taken out when the owner asks.",
+      "basis": "With the owner's permission, beside its name.",
+      "permitted": "2026-12-29",
       "guidelines": "https://www.ovhcloud.com/sites/default/files/external_files/trademark-usage-policy-en-30december-24.pdf",
       "conditions": [
-        "1.2. Compatibility: You may use any OVHcloud Text Trademark (but not the OVHcloud Logo) in a referential phrase on promotional/advertising materials to describe that your product is compatible with the referenced OVHcloud product or technology",
-        "The use of OVHcloud Logos always require the written permission of OVHcloud.",
-        "1.2. OVHcloud Logo: You may not use the OVHcloud Logo on or in connection with websites, products, packaging, manuals, advertising materials, or for any other purpose except pursuant to an express written trademark licence from OVHcloud.",
-        "1.3. Variations, Takeoffs or Abbreviations: You may not use any variation of an OVHcloud Trademark for any purpose, including modifying any logo or design, adding or deleting any words, changing any colour or proportions, using a phonetic equivalent, foreign language equivalent, takeoff, or abbreviation."
+        "The name and the logo belong to OVH SAS, are not covered by Kaeso's licence and may only be passed on unchanged as part of unmodified copies of Kaeso.",
+        "Only as a small icon beside the name \"OVHcloud AI Endpoints\", in Kaeso and its documentation; resized, not changed in any other way.",
+        "Nothing may imply a partnership or an endorsement, and the logo never appears in advertising or marketing material.",
+        "Any other use needs OVHcloud's approval first."
       ],
       "terms": {
         "url": "https://www.ovhcloud.com/sites/default/files/external_files/trademark-usage-policy-en-30december-24.pdf",
         "clause": "OVHcloud's Trademark Usage Policy, section 2 no. 1.2, allows its logo on websites and products only under an express written licence."
-      }
+      },
+      "attribution": "The OVHcloud name and logo belong to OVH SAS. They are not covered by Kaeso's licence and may only be passed on unchanged as part of unmodified copies of Kaeso."
     },
     {
       "id": "paper-instruments",

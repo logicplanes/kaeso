@@ -77,4 +77,6 @@ All trademarks and logos belong to their owners. Kaeso is an independent project
 
 The console names every provider in words, and shows the logo of many of them as a small tile beside the name, only to say whose service a key, a model or a request belongs to. Each logo is its owner's own file, unchanged. Where Kaeso shows none, the tile has an icon of Kaeso's own. Docker asks for more room around its symbol than a list has, so lists show the provider icon for Docker Model Runner. In a row about one model, the tile stands for the company that made the model: a GPT model on Amazon Bedrock is an OpenAI model on Amazon Bedrock.
 
+The OVHcloud name and logo belong to OVH SAS. They are not covered by Kaeso's license and may only be passed on unchanged as part of unmodified copies of Kaeso.
+
 [NOTICE.md](https://github.com/logicplanes/kaeso/blob/dev/NOTICE.md#the-marks-kaeso-shows) lists every logo with its owner and its source. If one is yours and you don't want it shown here, [write to mail@logicplanes.com](https://github.com/logicplanes/kaeso/blob/dev/NOTICE.md#if-a-mark-is-yours): it is taken out.
