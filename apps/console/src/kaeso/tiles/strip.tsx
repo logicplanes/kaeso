@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { colorsOf, LABEL, LINE, names, useRoom } from "./drawing";
 import { wide } from "./word-width";
 
@@ -54,6 +54,15 @@ export function labelsFor(steps: readonly TilesStripStep[], each: number): numbe
 export function TilesStrip({ steps, formatValue, held = null, onPoint, onHold, worse = false, className, "aria-label": ariaLabel }: TilesStripProps) {
   const [box, { width }] = useRoom<HTMLDivElement>();
   const [pointed, setPointed] = useState<number | null>(null);
+  // What the last press asked for: a quick second one may come before the page is drawn with it.
+  const asked = useRef(held);
+  useEffect(() => {
+    asked.current = held;
+  }, [held]);
+  const hold = (step: number | null) => {
+    asked.current = step === asked.current ? null : step;
+    onHold(asked.current);
+  };
   const count = steps.length;
   const each = count ? width / count : 0;
   const bar = Math.max(1, Math.min(WIDEST, Math.round(each * 0.4)));
@@ -75,10 +84,10 @@ export function TilesStrip({ steps, formatValue, held = null, onPoint, onHold, w
   const onKeyDown = (e: KeyboardEvent) => {
     const to = { ArrowRight: said + 1, ArrowUp: said + 1, ArrowLeft: said - 1, ArrowDown: said - 1, Home: 0, End: count - 1 }[e.key];
     if (to !== undefined) point(Math.max(0, Math.min(count - 1, to)));
-    else if (e.key === "Enter" || e.key === " ") onHold(held === said ? null : said);
+    else if (e.key === "Enter" || e.key === " ") hold(said);
     else if (e.key === "Escape" && now !== null) {
       point(null);
-      onHold(null);
+      hold(null);
     } else return;
     e.preventDefault();
     e.stopPropagation();
@@ -102,10 +111,7 @@ export function TilesStrip({ steps, formatValue, held = null, onPoint, onHold, w
         onPointerMove={(e) => point(under(e))}
         onPointerLeave={() => point(null)}
         // By where it is, not by what was pointed at: a finger has pointed at nothing before it taps.
-        onClick={(e) => {
-          const tapped = under(e);
-          onHold(held === tapped ? null : tapped);
-        }}
+        onClick={(e) => hold(under(e))}
         onKeyDown={onKeyDown}
         onBlur={() => point(null)}
       >

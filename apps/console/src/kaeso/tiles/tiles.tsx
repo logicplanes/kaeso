@@ -355,7 +355,8 @@ export function Tiles({
   "aria-label": ariaLabel,
 }: TilesProps) {
   const [measure, { width, height }] = useRoom<HTMLDivElement>();
-  const narrow = width < NARROW;
+  // Before its width is known it takes all its room, or it would be measured without a height and grow into it afterwards.
+  const narrow = width > 0 && width < NARROW;
   const wordWidth = useWordWidth();
   const words = useMemo<BoardWords>(
     () => ({ width: wordWidth, write: formatValue, more: (count) => t("kaeso.tiles.more", "{count, plural, other {# more}}", { count }) }),

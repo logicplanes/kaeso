@@ -150,4 +150,12 @@ describe("TilesStrip", () => {
     expect(slider()).toHaveAttribute("aria-valuetext", "1 December: $4");
     expect(bars().map((b) => b.getAttribute("opacity"))).toEqual(["1"]);
   });
+
+  it("lets go at a second press that comes before the first is drawn, and holds again at a third", () => {
+    render(<TilesStrip aria-label="Point in time" steps={STEPS} formatValue={String} onHold={onPoint} onPoint={() => {}} />);
+    vi.spyOn(slider(), "getBoundingClientRect").mockReturnValue({ left: 0 } as DOMRect);
+    onPoint.mockClear();
+    for (let i = 0; i < 3; i++) fireEvent.click(slider(), { clientX: 390 });
+    expect(onPoint.mock.calls).toEqual([[STEPS.length - 1], [null], [STEPS.length - 1]]);
+  });
 });

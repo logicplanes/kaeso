@@ -141,6 +141,14 @@ describe("Tiles", () => {
     for (const c of courses) expect(c.querySelectorAll("rect")).toHaveLength(1);
   });
 
+  it("is measured in all its room, so it stands at its height from the first frame", () => {
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.classList.contains("absolute") ? size.height : 0;
+    });
+    render(<Board />);
+    expect(parseFloat(tile("Research agent").style.height)).toBeGreaterThan(400);
+  });
+
   it("stands in one column on a phone", () => {
     size = { width: 358, height: 0 };
     render(<Board />);
