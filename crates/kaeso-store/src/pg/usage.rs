@@ -280,6 +280,9 @@ pub struct SplitPart {
     pub cache_read_tokens: i64,
     pub cache_write_tokens: i64,
     pub cost: Decimal,
+    pub cost_usd: Decimal,
+    /// Requests without a known price; only the request log counts them here.
+    pub unpriced: i64,
 }
 
 // Quarter hours as hours, with the columns only daily rows have left empty.
@@ -306,13 +309,14 @@ pub async fn usage_split(
     columns.extend(split.then.map_or(&[][..], GroupBy::columns));
     columns.sort_unstable();
     columns.dedup();
-    let (cost, rate) = if rates.is_some() {
+    let (cost, usd, rate) = if rates.is_some() {
         (
             "sum(cost * coalesce(per_usd, 0))",
+            "sum(cost)",
             "LEFT JOIN unnest($22::date[], $23::numeric[]) AS rate (rate_day, per_usd) ON rate_day = u.day::date",
         )
     } else {
-        ("sum(cost)", "")
+        ("sum(cost)", "NULL::numeric", "")
     };
     let size = split.top_by.sum();
     let largest = format!(
@@ -326,7 +330,7 @@ pub async fn usage_split(
          sum(requests)::bigint AS requests, sum(errors)::bigint AS errors, \
          sum(input_tokens)::bigint AS input_tokens, sum(output_tokens)::bigint AS output_tokens, \
          sum(cache_read_tokens)::bigint AS cache_read_tokens, sum(cache_write_tokens)::bigint AS cache_write_tokens, \
-         {cost} AS cost FROM {from} u {rate} \
+         {cost} AS cost, {usd} AS cost_usd FROM {from} u {rate} \
          WHERE org_id = $1 AND ($2::uuid IS NULL OR project_id = $2) AND {inside} \
          AND (day >= $17 OR day < $18) \
          AND ($5::text IS NULL OR provider = $5) AND ($6::text IS NULL OR model_id = $6) \
@@ -339,7 +343,7 @@ pub async fn usage_split(
          AND ($15::uuid IS NULL OR coalesce(source_id, '00000000-0000-0000-0000-000000000000') = $15) \
                   GROUP BY 1, 2, 3, {columns}), \
          used AS (SELECT at, now, open, {by} AS split, {then} AS part, requests, errors, input_tokens, \
-         output_tokens, cache_read_tokens, cache_write_tokens, cost FROM read), \
+         output_tokens, cache_read_tokens, cache_write_tokens, cost, cost_usd FROM read), \
          largest AS (SELECT split FROM used GROUP BY split ORDER BY {largest}, split COLLATE \"C\" LIMIT $16), \
          ranked AS (SELECT split, part, count(*) OVER (PARTITION BY split) AS parts, \
          row_number() OVER (PARTITION BY split ORDER BY {largest}, part COLLATE \"C\") AS place \
@@ -349,7 +353,8 @@ pub async fn usage_split(
          sum(requests)::bigint AS requests, sum(errors)::bigint AS errors, \
          sum(input_tokens)::bigint AS input_tokens, sum(output_tokens)::bigint AS output_tokens, \
          sum(cache_read_tokens)::bigint AS cache_read_tokens, sum(cache_write_tokens)::bigint AS cache_write_tokens, \
-         sum(cost) AS cost FROM used u LEFT JOIN ranked r ON r.split = u.split AND r.part = u.part \
+         sum(cost) AS cost, sum(coalesce(cost_usd, cost)) AS cost_usd, 0::bigint AS unpriced \
+         FROM used u LEFT JOIN ranked r ON r.split = u.split AND r.part = u.part \
          GROUP BY 1, 2, 3, 4, 5",
         start = days.step.start(),
         columns = columns.join(", "),
@@ -408,6 +413,65 @@ pub async fn usage_split(
         .await?;
     tx.commit().await?;
     Ok(read)
+}
+
+/// What only some requests have: no known price, or media.
+#[derive(Clone, Debug, PartialEq, Eq, sqlx::FromRow)]
+pub struct SplitMedia {
+    pub split: String,
+    pub part: String,
+    #[sqlx(flatten)]
+    pub media: crate::pg::limits::MediaSums,
+}
+
+/// The requests without a known price and the media of the days `from` to `to`, by group and part.
+/// Beside `usage_split`, which every request is added up in: this reads only the rows that have any.
+pub async fn split_media(
+    db: impl PgExecutor<'_>,
+    org: Uuid,
+    project: Option<Uuid>,
+    (from, to): (Date, Date),
+    (by, then): (GroupBy, Option<GroupBy>),
+    filter: &Filter,
+) -> Result<Vec<SplitMedia>, StoreError> {
+    let sql = format!(
+        "SELECT {by} AS split, {then} AS part, sum(unpriced)::bigint AS unpriced, \
+         sum(images)::bigint AS images, sum(characters)::bigint AS characters, \
+         sum(audio_ms)::bigint AS audio_ms, sum(videos)::bigint AS videos, sum(video_ms)::bigint AS video_ms \
+         FROM usage_daily WHERE org_id = $1 AND ($2::uuid IS NULL OR project_id = $2) \
+         AND day >= $3 AND day <= $4 \
+         AND ($5::text IS NULL OR provider = $5) AND ($6::text IS NULL OR model_id = $6) \
+         AND ($7::uuid IS NULL OR (coalesce(api_key_id, '00000000-0000-0000-0000-000000000000') = $7 AND source_id IS NULL)) \
+         AND ($8::uuid IS NULL OR user_id = $8) \
+         AND ($9::uuid IS NULL OR (user_id IS NULL AND service_account_id = $9)) \
+         AND ($10::text IS NULL OR (ingress_dialect = $10 AND egress_dialect = $11 AND provider = $12)) \
+         AND ($13::text IS NULL OR provider = $13) \
+         AND ($14::uuid IS NULL OR coalesce(credential_id, '00000000-0000-0000-0000-000000000000') = $14) \
+         AND ($15::uuid IS NULL OR coalesce(source_id, '00000000-0000-0000-0000-000000000000') = $15) \
+         AND unpriced + images + characters + audio_ms + videos + video_ms > 0 GROUP BY 1, 2",
+        by = by.key(),
+        then = then.map_or("''", GroupBy::key),
+    );
+    let route = filter.route.as_ref();
+    let model = filter.model.as_ref();
+    Ok(sqlx::query_as::<_, SplitMedia>(sqlx::AssertSqlSafe(sql))
+        .bind(org)
+        .bind(project)
+        .bind(from)
+        .bind(to)
+        .bind(filter.provider.as_deref())
+        .bind(model.map(|m| m.id.as_str()))
+        .bind(filter.key)
+        .bind(filter.user())
+        .bind(filter.service_account())
+        .bind(route.map(|r| r.ingress_dialect.as_str()))
+        .bind(route.map(|r| r.egress_dialect.as_str()))
+        .bind(route.map(|r| r.provider.as_str()))
+        .bind(model.and_then(|m| m.provider.as_deref()))
+        .bind(filter.billed_to)
+        .bind(filter.source)
+        .fetch_all(db)
+        .await?)
 }
 
 /// A model, and the day from which its calls are counted by day.

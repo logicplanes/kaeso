@@ -738,6 +738,7 @@ struct LogPart {
     cache_read_tokens: u64,
     cache_write_tokens: u64,
     cost: i128,
+    unpriced: u64,
 }
 
 // One text for a part of a group: neither key holds a zero byte.
@@ -811,12 +812,12 @@ pub async fn split(
     let mut sql = format!(
         "SELECT start_unix, toUInt32(indexOf(?, k.split)) AS split, toUInt32(indexOf(?, k.path)) AS part, \
          sum(n) AS requests, sum(e) AS errors, sum(i) AS input_tokens, sum(o) AS output_tokens, \
-         sum(cr) AS cache_read_tokens, sum(cw) AS cache_write_tokens, sum(c) AS cost \
-         FROM (SELECT start_unix, {keys}, {PATH} AS path, n, e, i, o, cr, cw, c FROM (SELECT \
+         sum(cr) AS cache_read_tokens, sum(cw) AS cache_write_tokens, sum(c) AS cost, sum(u) AS unpriced \
+         FROM (SELECT start_unix, {keys}, {PATH} AS path, n, e, i, o, cr, cw, c, u FROM (SELECT \
          toInt64(toUnixTimestamp(toStartOfInterval(started_at, toIntervalSecond(?), 'UTC'))) AS start_unix, \
          {columns}, countIf({STARTED}) AS n, countIf(status >= 400 AND {STARTED}) AS e, \
          sum(input_tokens) AS i, sum(output_tokens) AS o, sum(cache_read_tokens) AS cr, \
-         sum(cache_write_tokens) AS cw, sum(cost) AS c",
+         sum(cache_write_tokens) AS cw, sum(cost) AS c, countIf(NOT cost_known) AS u",
         keys = split.keys(),
         columns = split.columns(),
     );
@@ -872,6 +873,8 @@ pub async fn split(
                 cache_read_tokens: whole(r.cache_read_tokens),
                 cache_write_tokens: whole(r.cache_write_tokens),
                 cost: kaeso_core::cost::cost_from_raw(r.cost),
+                cost_usd: kaeso_core::cost::cost_from_raw(r.cost),
+                unpriced: whole(r.unpriced),
             })
         })
         .collect())

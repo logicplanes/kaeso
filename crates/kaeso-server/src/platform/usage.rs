@@ -236,7 +236,7 @@ pub struct UsageRow {
     pub media: UsageMedia,
 }
 
-#[derive(Clone, Debug, Default, Serialize, ToSchema)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[schema(description = "What a usage group's media requests made or heard.")]
 pub struct UsageMedia {
     #[doc = "Images made."]
@@ -249,6 +249,18 @@ pub struct UsageMedia {
     pub videos: u64,
     #[doc = "Milliseconds of video made."]
     pub video_ms: u64,
+}
+
+impl UsageMedia {
+    pub(super) fn of(sums: &kaeso_store::pg::limits::MediaSums) -> UsageMedia {
+        UsageMedia {
+            images: count(sums.images),
+            characters: count(sums.characters),
+            audio_ms: count(sums.audio_ms),
+            videos: count(sums.videos),
+            video_ms: count(sums.video_ms),
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -334,7 +346,7 @@ fn cache_hit_rate(group: GroupBy, r: &UsageGroup) -> Option<f64> {
     (input > 0).then(|| count(r.cache_read_tokens) as f64 / input as f64)
 }
 
-fn count(n: i64) -> u64 {
+pub(super) fn count(n: i64) -> u64 {
     u64::try_from(n).unwrap_or(0)
 }
 
@@ -491,13 +503,7 @@ pub(crate) async fn rows(
                 tool_calls: 0,
                 tool_call_errors: 0,
                 unpriced: count(r.media.unpriced),
-                media: UsageMedia {
-                    images: count(r.media.images),
-                    characters: count(r.media.characters),
-                    audio_ms: count(r.media.audio_ms),
-                    videos: count(r.media.videos),
-                    video_ms: count(r.media.video_ms),
-                },
+                media: UsageMedia::of(&r.media),
             };
             (r.key, row)
         })
