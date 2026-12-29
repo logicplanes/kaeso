@@ -154,7 +154,7 @@ describe("the request logs address", () => {
     signedIn();
     on("GET", "orgs/:org/projects/:project/logs", listed([]));
     on("GET", "orgs/:org/projects/:project/models", { data: [] });
-    await renderApp(`${BASE}/logs?range=2h&status=abc&source=evil&from=2026-10-09&to=2026-10-01&live=nope`);
+    await renderApp(`${BASE}/logs?range=2h&status=abc&source=evil&from=2026-10-41&to=2026-10-01&live=nope`);
     await screen.findByRole("heading", { name: "Request logs", level: 1 });
     await waitFor(() => expect(sent("orgs/:org/projects/:project/logs").length).toBeGreaterThan(0));
     expect(Object.keys(sent("orgs/:org/projects/:project/logs")[0] ?? {}).sort()).toEqual(["from", "limit"]);

@@ -774,7 +774,15 @@ export function ProviderKeyDialog({
       ]
     : [];
   const choose = (p: string) => {
+    if (p === provider) return;
     setProvider(p);
+    // What was pasted for one provider never goes to another.
+    setSecret("");
+    setAws(emptyAwsKey);
+    setPrincipal(emptyPrincipal);
+    setEndpoint("");
+    setAccountId("");
+    setGatewayId("");
     setMethod(providers.get(p)?.service_account ? "service_account" : "api_key");
     setLocation(null);
     forgetAttempt();

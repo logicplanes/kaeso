@@ -185,7 +185,7 @@ export function ModelBody({
         spacing="none"
         description={t("models.priceOrder", "Prices are the project's own, else KPMR's.")}
         actions={
-          <span className="flex gap-4 max-sm:-ml-10">
+          <span className="-ml-10 flex gap-4">
             <Button size="sm" variant="ghost" leadingIcon={icons.budget} onClick={() => onPrices(`${m.provider}/${m.model_id}`, canPrice)}>
               {canPrice ? t("models.changePrice", "Change price") : t("models.prices.title", "Prices")}
             </Button>
@@ -207,7 +207,7 @@ export function ModelBody({
         }
       >
         <KeyValue
-          items={fieldRows().map((row) => {
+          items={rowsOf(m, shown).map((row) => {
             const priced = PRICE_KINDS.has(row.kind);
             const overridden = !priced && m.overrides[row.key] !== null && m.overrides[row.key] !== undefined;
             const own = priced && projectSets(m, projectPrices.data, row.key);
@@ -383,6 +383,17 @@ function Flags({ m, provider }: { m: CatalogueModelView; provider: string }) {
       ))}
     </div>
   );
+}
+
+/** What has no price is left out; a model without any keeps its two main prices, whose dash says so. */
+function rowsOf(m: CatalogueModelView, shown: Fields) {
+  // One entered in a currency that has no rate has no value, and says that.
+  const has = (key: keyof Fields) => !isEmpty(shown[key]) || !isEmpty(m.overrides[key]);
+  const prices = fieldRows()
+    .filter((r) => PRICE_KINDS.has(r.kind))
+    .map((r) => r.key);
+  const kept = prices.some(has) ? prices.filter(has) : prices.slice(0, 2);
+  return fieldRows().filter((r) => !PRICE_KINDS.has(r.kind) || kept.includes(r.key));
 }
 
 const isEmpty = (value: unknown) => value === null || value === undefined || (Array.isArray(value) && value.length === 0);

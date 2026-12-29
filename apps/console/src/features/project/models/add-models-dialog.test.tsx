@@ -231,6 +231,79 @@ describe("AddModelsDialog", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: /Add models/ })).not.toBeInTheDocument());
   });
 
+  describe("with models of several providers ticked", () => {
+    const added = (model_id: string) => ({ added: [catalogueModel({ id: `cm_${model_id}`, model_id })], skipped: [] });
+    const sent = () => requests("POST", BATCH).map((r) => r.body);
+
+    async function twoProviders() {
+      setUp();
+      const view = await open();
+      const { user, dialog } = view;
+      await within(dialog).findByText("gpt-5-mini");
+      await user.click(within(dialog).getByRole("checkbox", { name: "Select gpt-5" }));
+      expect(within(dialog).getByRole("button", { name: "Review values" })).toBeInTheDocument();
+      await pickProvider(user, dialog, "Anthropic");
+      await user.click(await within(dialog).findByRole("checkbox", { name: "Select claude-opus-4-1" }));
+      return view;
+    }
+
+    it("keeps each provider's ticks, says those that are out of sight and adds them all with one press", async () => {
+      const { user, dialog } = await twoProviders();
+      expect(within(dialog).getByText("Also ticked: 1 from OpenAI")).toBeInTheDocument();
+      expect(within(dialog).queryByRole("button", { name: "Review values" })).not.toBeInTheDocument();
+      await pickProvider(user, dialog, "OpenAI");
+      expect(await within(dialog).findByRole("checkbox", { name: "Select gpt-5" })).toBeChecked();
+      expect(within(dialog).getByText("Also ticked: 1 from Anthropic")).toBeInTheDocument();
+      on("POST", BATCH, ({ body }: { body: { model_ids: string[] } }) => added(body.model_ids[0] ?? ""));
+      await user.click(within(dialog).getByRole("button", { name: "Add 2 models" }));
+      expect(await notifications().findByText("Added 2 models")).toBeInTheDocument();
+      expect(sent()).toEqual([
+        { provider: "openai", model_ids: ["gpt-5"] },
+        { provider: "anthropic", model_ids: ["claude-opus-4-1"] },
+      ]);
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: /Add models/ })).not.toBeInTheDocument());
+    });
+
+    it("says what was added when a later provider is refused, and tries only the rest again", async () => {
+      const { user, dialog } = await twoProviders();
+      let refuse = true;
+      on("POST", BATCH, ({ body }: { body: { provider: string; model_ids: string[] } }) =>
+        body.provider === "anthropic" && refuse ? apiError(403, "permission", "You can't add models here.") : added(body.model_ids[0] ?? ""),
+      );
+      const before = searches().length;
+      await user.click(within(dialog).getByRole("button", { name: "Add 2 models" }));
+      expect((await notifications().findAllByText("You can't add models here.")).length).toBeGreaterThan(0);
+      expect(notifications().getByText("Added 1 model")).toBeInTheDocument();
+      expect(within(dialog).getByRole("checkbox", { name: "Select claude-opus-4-1" })).toBeChecked();
+      expect(within(dialog).queryByText(/^Also ticked/)).not.toBeInTheDocument();
+      await waitFor(() => expect(searches().length).toBeGreaterThan(before));
+      refuse = false;
+      await user.click(within(dialog).getByRole("button", { name: "Add 1 model" }));
+      await waitFor(() => expect(sent().slice(2)).toEqual([{ provider: "anthropic", model_ids: ["claude-opus-4-1"] }]));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: /Add models/ })).not.toBeInTheDocument());
+    });
+
+    it("clears them all at once, and asks before they are lost by closing", async () => {
+      const { user, dialog } = await twoProviders();
+      await user.click(within(dialog).getByRole("checkbox", { name: "Select claude-opus-4-1" }));
+      await user.keyboard("{Escape}");
+      await user.click(within(await screen.findByRole("alertdialog", { name: "Close without saving?" })).getByRole("button", { name: "Go back" }));
+      await user.click(within(dialog).getByRole("button", { name: "Clear selection" }));
+      expect(within(dialog).queryByText(/^Also ticked/)).not.toBeInTheDocument();
+      expect(within(dialog).getByRole("button", { name: "Add models" })).toHaveAttribute("aria-disabled", "true");
+    });
+
+    it("keeps the other provider's ticks when every current model of one is added", async () => {
+      const { user, dialog } = await twoProviders();
+      on("POST", BATCH, added("claude-opus-4-1"));
+      await user.click(within(dialog).getByRole("button", { name: "Add every current Anthropic model" }));
+      await user.click(within(await findStep(/Add every current/)).getByRole("button", { name: "Add every current Anthropic model" }));
+      expect(await screen.findByText("Also ticked: 1 from OpenAI")).toBeInTheDocument();
+      expect(sent()).toEqual([{ provider: "anthropic", all_current: true }]);
+      expect(screen.getByRole("button", { name: "Add 1 model" })).toBeInTheDocument();
+    });
+  });
+
   it("searches by name, includes deprecated models and switches provider", async () => {
     setUp();
     const { user, dialog } = await open();

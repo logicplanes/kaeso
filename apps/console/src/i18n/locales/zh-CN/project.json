@@ -789,5 +789,7 @@
   "project.responseCache.hint": "用已存储的回复应答重复的非流式请求。",
   "project.tools.everyServer": "所有服务器",
   "project.tools.anyState": "任意状态",
-  "project.tools.anyHint": "任何影响"
+  "project.tools.anyHint": "任何影响",
+  "project.guardrails.listNeeded": "防护规则尚未加载",
+  "project.evals.badgeDone": "{n}：完成"
 }

@@ -20,16 +20,27 @@ describe("the font text is drawn in until Inter arrives", () => {
   const arial = of("Inter Fallback");
   const roboto = of("Inter Fallback Roboto");
   const stand = [...arial, ...roboto];
+  const capitals = (face: string) => points(face).has(0x41) && !points(face).has(0x61);
 
   it("comes right after Inter, so whoever has Inter never sees it, and before the device's own", () => {
     expect(font.sans.split(", ").slice(0, 5)).toEqual(['"Inter Variable"', "Inter", '"Inter Fallback"', '"Inter Fallback Roboto"', "ui-sans-serif"]);
   });
 
   it("is a font the device has, with nothing to download, for every weight", () => {
-    for (const faces of [arial, roboto]) expect(faces.map((face) => /font-weight: ([\d ]+);/.exec(face)?.[1])).toEqual(["100 400", "500", "600 900"]);
+    const weights = (faces: string[]) => faces.map((face) => /font-weight: ([\d ]+);/.exec(face)?.[1]);
+    for (const faces of [arial.filter((f) => !capitals(f)), arial.filter(capitals), roboto]) expect(weights(faces)).toEqual(["100 400", "500", "600 900"]);
     for (const face of arial) expect(face).toMatch(/src: local\("Arial[^"]*"\), local\("Liberation Sans[^"]*"\);/);
     for (const face of roboto) expect(face).toMatch(/src: (local\("Roboto (Medium|Bold)"\), )?local\("Roboto"\), local\("Roboto Regular"\);/);
     for (const face of stand) expect(face).not.toContain("url(");
+  });
+
+  it("draws Arial's capitals and its underscore smaller than its small letters, in a face that comes after theirs and so wins", () => {
+    expect(arial.map(capitals)).toEqual([false, true, false, true, false, true]);
+    for (const face of arial.filter(capitals)) {
+      const letters = arial[arial.indexOf(face) - 1] ?? "";
+      expect(number(face, "size-adjust")).toBeLessThan(number(letters, "size-adjust"));
+      for (const c of "AZ_ÄÖÜ") expect(points(face).has(c.codePointAt(0) ?? 0), c).toBe(true);
+    }
   });
 
   it("is as high as Inter at every weight, whatever its scale", () => {

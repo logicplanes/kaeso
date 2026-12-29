@@ -364,7 +364,7 @@ describe("a user's sheet", () => {
     signedIn();
     on("GET", `instance/users/${GRACE.id}/orgs`, {
       data: [
-        { id: "org_acme", name: "Acme", state: "active", role: { id: "admin", kind: "builtin", name: "Admin" } },
+        { id: "org_acme", name: "Acme", avatar_url: "/platform/v1/me/avatars/9f86d0", state: "active", role: { id: "admin", kind: "builtin", name: "Admin" } },
         { id: "org_old", name: "Old pilot", state: "scheduled_for_deletion", role: { id: "member", kind: "builtin", name: "Member" } },
       ],
       has_more: false,
@@ -374,6 +374,7 @@ describe("a user's sheet", () => {
     const orgs = await within(sheet).findByRole("grid", { name: "Organizations" });
     const acme = await within(orgs).findByRole("gridcell", { name: /Acme/ });
     expect(acme).toHaveTextContent("Admin");
+    expect(acme.querySelector("img")).toHaveAttribute("src", "/platform/v1/me/avatars/9f86d0");
     expect(within(orgs).getByRole("gridcell", { name: /Old pilot/ })).toHaveTextContent("Scheduled for deletion");
     await user.click(acme);
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/instance/orgs/org_acme"));

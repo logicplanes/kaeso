@@ -416,7 +416,7 @@ describe("EvalsPage", () => {
     expect(list).toHaveTextContent("1: 1 of 2");
     expect(list).toHaveTextContent("2: failed");
     expect(list).toHaveTextContent("An item removed from the dataset");
-    expect(list).toHaveTextContent("1: 0 of 0");
+    expect(list).toHaveTextContent("1: done");
     expect(list).toHaveTextContent("2: waiting");
 
     await user.click(within(list).getByText("Where is my parcel?"));

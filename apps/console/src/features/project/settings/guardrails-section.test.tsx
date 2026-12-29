@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ADMIN_ORG_RIGHTS, PROJECT, asAdmin, project, signedIn } from "~/test/fixtures";
-import { notifications, paged } from "~/test/fixtures/org";
+import { hoverReason, notifications, paged } from "~/test/fixtures/org";
 import { logSettings, projectData, projectPath } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -116,6 +116,37 @@ describe("project guardrails", () => {
     expect(await notifications().findByText("Guardrails saved")).toBeInTheDocument();
     expect(requests("PUT", SET).map((r) => r.body)).toEqual([{ project: PROJECT, guardrails: ["grd_jb", "grd_pii"] }]);
     expect(screen.queryByRole("dialog", { name: "Choose guardrails" })).not.toBeInTheDocument();
+  });
+
+  it("never saves before the organization's guardrails are there, which would take every one off the project", async () => {
+    setUp([used()]);
+    let failing = true;
+    on("GET", ALL, () => (failing ? apiError(500, "internal", "The gateway failed.") : paged([org()])));
+    on("PUT", SET, paged([]));
+    const { user } = await renderApp(projectPath("settings"));
+    await screen.findByRole("grid", { name: "Guardrails" });
+    await user.click(screen.getByRole("button", { name: "Choose guardrails" }));
+    const dialog = await screen.findByRole("dialog", { name: "Choose guardrails" });
+    expect(await within(dialog).findByText("The guardrails couldn't load")).toBeInTheDocument();
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Save" }), "The guardrails haven't loaded yet");
+    await user.keyboard("{Meta>}{Enter}{/Meta}");
+    expect(requests("PUT", SET)).toEqual([]);
+    failing = false;
+    await user.click(within(dialog).getByRole("button", { name: "Try again" }));
+    expect(await within(dialog).findByRole("checkbox", { name: /PII check/ })).toBeChecked();
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(requests("PUT", SET).map((r) => r.body)).toEqual([{ project: PROJECT, guardrails: ["grd_pii"] }]));
+  });
+
+  it("has its list there with the page, so the dialog opens on it", async () => {
+    setUp([used()]);
+    on("GET", ALL, paged([org()]));
+    const { user } = await renderApp(projectPath("settings"));
+    await screen.findByRole("grid", { name: "Guardrails" });
+    await waitFor(() => expect(requests("GET", ALL)).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: "Choose guardrails" }));
+    const dialog = screen.getByRole("dialog", { name: "Choose guardrails" });
+    expect(within(dialog).getByRole("checkbox", { name: /PII check/ })).toBeChecked();
   });
 
   it("hands the keyboard from the empty row's button to the heading's once the first are chosen", async () => {

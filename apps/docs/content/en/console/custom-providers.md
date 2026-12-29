@@ -9,7 +9,7 @@ A custom provider is a server your organization adds itself, such as a self-host
 ## Add a custom provider
 
 1. On **Providers**, open **Custom providers** and choose **Add custom provider**.
-2. Choose what runs the server, such as **vLLM**, **Ollama** or **LM Studio** ([server software](model-servers.md#server-software)), or **Other server or proxy**, and choose **Continue**.
+2. Choose what runs the server, such as **vLLM**, **Ollama** or **LM Studio** ([server software](model-servers.md#server-software)), or **Other server or proxy**.
 3. Enter the server's **Base URL**, such as `https://vllm.example.com/v1`, and its **API key**. Leave the key empty for a server that takes none.
 4. Choose **Detect settings**. Kaeso asks the server how to call it ([what Kaeso detects](#what-kaeso-detects)).
 5. Check what Kaeso found: the **Name**, the **Id**, the **Base URL**, the **Server**, the **API format**, whether it **Also serves embeddings** or **Counts tokens**, and how it takes its **Key**. Change anything that's wrong.

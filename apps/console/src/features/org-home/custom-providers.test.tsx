@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { CustomProviderDetection, CustomProviderView, ProviderView, ServerView } from "~/api/generated/types";
 import { ADMIN_ORG_RIGHTS, ORG, providers, signedIn, withRights } from "~/test/fixtures";
 import { fill, hoverReason, notifications } from "~/test/fixtures/org";
-import { catalogueModel, modelsApi, projectData, projectPath } from "~/test/fixtures/project";
+import { catalogueModel, modelsApi, projectData, projectPath, searchHit } from "~/test/fixtures/project";
 import { drawnFor, picturesOf } from "~/test/marks";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { asPhone } from "~/test/phone";
@@ -87,9 +87,10 @@ function withCustom(list: CustomProviderView[]) {
   on("GET", "orgs/:org/custom-provider-servers", page(SERVERS));
 }
 
+/** One press on it also goes on to where the server is. */
 async function pickSoftware(user: Awaited<ReturnType<typeof renderApp>>["user"], dialog: HTMLElement, name = "Other server or proxy") {
   await user.click(await within(dialog).findByRole("radio", { name: (accessible) => accessible.startsWith(name) }));
-  await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+  await within(dialog).findByRole("textbox", { name: "Base URL" });
 }
 
 const table = () => screen.findByRole("grid", { name: "Custom providers" });
@@ -1121,6 +1122,27 @@ describe("a custom provider's models", () => {
     await user.type(id, "qwen3-32b");
     expect(within(custom).getByText(/Kaeso can't know these values for Research vLLM/)).toBeInTheDocument();
     expect(within(custom).getByText("OpenAI Chat Completions")).toBeInTheDocument();
+  });
+
+  it("adds the models ticked at another provider from the organization's own one too", async () => {
+    signedIn();
+    projectData();
+    modelsApi({ models: [], hits: [searchHit()] });
+    on("GET", "orgs/:org/providers", page([...providers, listed(customProvider())]));
+    on("GET", "orgs/:org/projects/:project/models/offered", { data: [] });
+    on("POST", "orgs/:org/projects/:project/models/batch", { added: [catalogueModel({ model_id: "gpt-5" })], skipped: [] });
+    const { user } = await renderApp(projectPath("models?add=true"));
+    const dialog = await screen.findByRole("dialog", { name: /Add models/ });
+    await user.click(await within(dialog).findByRole("checkbox", { name: "Select gpt-5" }));
+    await user.click(within(dialog).getByRole("button", { description: "Provider" }));
+    expect((await screen.findAllByRole("option"))[0]).toHaveAttribute("aria-posinset", "1");
+    await user.keyboard("Research vLLM");
+    await user.click(await screen.findByRole("option", { name: /^Research vLLM/ }));
+    expect(await within(dialog).findByText("Also ticked: 1 from OpenAI")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Add 1 model" }));
+    await waitFor(() =>
+      expect(requests("POST", "orgs/:org/projects/:project/models/batch").map((r) => r.body)).toEqual([{ provider: "openai", model_ids: ["gpt-5"] }]),
+    );
   });
 
   it("says when every model the provider lists is in the catalogue", async () => {

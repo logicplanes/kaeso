@@ -20,6 +20,7 @@ export function RoleDialog({ org, draft, onClose, onCreated }: { org: string; dr
   const session = useSession();
   const [role, setRole] = useState(draft);
   const [start, setStart] = useState("none");
+  const [at, setAt] = useState("name");
   const unsaved = useEdited(role);
   const name = role.name.trim();
   const taken = (roles ?? []).some((r) => r.scope === role.scope && r.name.toLowerCase() === name.toLowerCase());
@@ -162,6 +163,9 @@ export function RoleDialog({ org, draft, onClose, onCreated }: { org: string; dr
       submitting={create.isPending}
       onSubmit={() => !nameReason && create.mutate()}
       steps={steps}
+      // How many there are goes by where the role applies, which the first one asks.
+      counted={at !== "name"}
+      onStepChange={setAt}
     />
   );
 }

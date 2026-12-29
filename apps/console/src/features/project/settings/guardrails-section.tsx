@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Checkbox, CheckboxGroup, Dialog, Empty, List, Section, Text, icons } from "@logicplanes/kaeso-ui";
+import { Button, Checkbox, CheckboxGroup, Dialog, Empty, List, Section, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
 import { LoadFailed } from "~/features/org/load-failed";
 import { api, data } from "~/api/client";
 import type { GuardrailView, ProjectGuardrailView } from "~/api/generated/types";
@@ -17,6 +17,8 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
   const rights = useOrgRights(org);
   const canManage = rights.has("guardrails.manage");
   const used = useQuery(projectGuardrailsQuery(org, project));
+  // Loaded with the page for who may choose, so the dialog stands at once.
+  useQuery({ ...guardrailsQuery(org), enabled: canManage });
   const [choosing, setChoosing] = useState(false);
   const list = used.data ?? [];
   const some = list.length > 0;
@@ -122,8 +124,14 @@ function ChooseDialog({ org, project, current, onClose }: { org: string; project
       description={t("project.guardrails.chooseHint", "Requests pass the chosen guardrails from top to bottom.")}
       onSubmit={() => save.mutate()}
       submitLabel={common.save()}
+      // Saved without the list, the project would lose every guardrail it has.
+      blockedReason={all.data ? undefined : t("project.guardrails.listNeeded", "The guardrails haven't loaded yet")}
     >
-      {all.isSuccess && ordered.length === 0 ? (
+      {all.isPending ? (
+        <Skeleton announce lines={3} />
+      ) : !all.data ? (
+        <LoadFailed size="compact" query={all} title={t("project.guardrails.loadFailed", "The guardrails couldn't load")} />
+      ) : ordered.length === 0 ? (
         <Empty
           size="compact"
           title={t("org.guardrails.none", "No guardrails yet")}

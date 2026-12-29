@@ -24,6 +24,7 @@ import {
   Switch,
   Text,
   icons,
+  useStepDialog,
   type ListItemData,
 } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
@@ -809,6 +810,37 @@ function changedFrom(found: CustomProviderDetection, d: Draft): boolean {
   );
 }
 
+/** What runs the server, chosen with one press as a provider is, which also goes on. */
+function SoftwareChoice({ servers, value, onChoose }: { servers: readonly ServerView[]; value: string | null; onChoose: (software: string) => void }) {
+  const step = useStepDialog();
+  const choose = (id: string) => onChoose(servers.find((s) => serverMark(s.server) === id)?.server ?? id);
+  return (
+    <ProviderPicker
+      appearance="grid"
+      ordered
+      aria-label={t("orgHome.custom.softwareTitle", "What runs the server?")}
+      placeholder={t("orgHome.custom.softwareSearch", "Search server software")}
+      providers={[
+        ...servers.map((s) => ({ id: serverMark(s.server) ?? s.server, name: s.name })),
+        {
+          id: OTHER,
+          name: t("orgHome.custom.otherServer", "Other server or proxy"),
+          hint: t("orgHome.custom.otherServerHint", "Kaeso detects the software"),
+          icon: icons.instance,
+          fallback: true,
+        },
+      ]}
+      value={value === OTHER ? OTHER : (serverMark(value) ?? null)}
+      onValueChange={(id) => id && choose(id)}
+      onChoose={(id) => {
+        choose(id);
+        step?.advance();
+      }}
+      autoFocus
+    />
+  );
+}
+
 export function AddCustomProviderDialog({ org, onClose }: { org: string; onClose: () => void }) {
   const rights = useOrgRights(org);
   const savesKey = rights.has("provider_credentials.create");
@@ -887,27 +919,7 @@ export function AddCustomProviderDialog({ org, onClose }: { org: string; onClose
           title: t("orgHome.custom.softwareTitle", "What runs the server?"),
           description: t("orgHome.custom.softwareHint", "Kaeso talks to each server software the way it expects; pick Other for a proxy."),
           blockedReason: software ? undefined : t("orgHome.custom.softwareNeeded", "Choose what runs the server"),
-          content: (
-            <ProviderPicker
-              appearance="grid"
-              ordered
-              aria-label={t("orgHome.custom.softwareTitle", "What runs the server?")}
-              placeholder={t("orgHome.custom.softwareSearch", "Search server software")}
-              providers={[
-                ...servers.map((s) => ({ id: serverMark(s.server) ?? s.server, name: s.name })),
-                {
-                  id: OTHER,
-                  name: t("orgHome.custom.otherServer", "Other server or proxy"),
-                  hint: t("orgHome.custom.otherServerHint", "Kaeso detects the software"),
-                  icon: icons.instance,
-                  fallback: true,
-                },
-              ]}
-              value={software === OTHER ? OTHER : (serverMark(software) ?? null)}
-              onValueChange={(id) => setSoftware(servers.find((s) => serverMark(s.server) === id)?.server ?? id)}
-              autoFocus
-            />
-          ),
+          content: <SoftwareChoice servers={servers} value={software} onChoose={setSoftware} />,
         },
         {
           id: "server",

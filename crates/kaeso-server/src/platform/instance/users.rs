@@ -21,7 +21,7 @@ use crate::platform::orgs::invites::{INVITE_LIFETIME, InviteFilter, InviteView};
 use crate::platform::pagination::{List, PageParams};
 use crate::platform::params::{Path, Query};
 use crate::platform::validate::validate_email;
-use crate::platform::views::{ManagedBy, UserView};
+use crate::platform::views::{ManagedBy, UserView, avatar_url};
 use crate::services::managed::Domains;
 use crate::services::users as lifecycle;
 use crate::state::AppState;
@@ -145,6 +145,8 @@ pub struct InstanceUserOrg {
     #[doc = "Its name."]
     #[schema(example = "Acme")]
     pub name: String,
+    #[doc = "Its picture; `null` without one."]
+    pub avatar_url: Option<String>,
     #[doc = "`active` or `scheduled_for_deletion`."]
     #[schema(example = "active")]
     pub state: String,
@@ -172,6 +174,7 @@ pub async fn orgs(
             role: RoleRef::of_org(&o.grant()),
             id: OrgId::from_uuid(o.org_id),
             name: o.org_name,
+            avatar_url: avatar_url(o.org_avatar.as_deref()),
             state: o.org_state,
         })
         .collect();

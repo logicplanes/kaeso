@@ -131,7 +131,6 @@
   "instance.lastSync": "Letzter Sync",
   "instance.logBuffer": "Puffer für Anfrageprotokolle",
   "instance.logEntries": "Einträge im Anfrageprotokoll",
-  "instance.logs": "Protokolle",
   "instance.logsOff": "Anfrageprotokolle sind in dieser Installation ausgeschaltet",
   "instance.logsOffHint": "Setzen Sie KAESO_CLICKHOUSE_URL und starten Sie das Gateway neu, um Anfrageprotokolle zu behalten.",
   "instance.logsOffValue": "Aus",
@@ -553,5 +552,6 @@
   "instance.updates.onServer": "Auf dem Server",
   "instance.updates.runsNow": "{version} läuft jetzt",
   "instance.updates.forYou": "{time} bei Ihnen",
-  "instance.updates.stillOpen": "{version}: {ended}"
+  "instance.updates.stillOpen": "{version}: {ended}",
+  "instance.allLogs": "Alle Protokolle"
 }

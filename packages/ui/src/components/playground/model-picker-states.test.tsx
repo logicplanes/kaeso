@@ -153,6 +153,11 @@ describe("several models in a form", () => {
     expect(chips().at(-1)).toBe("+11");
   });
 
+  it("leave the field the height it has in a phone's sheet, so the next one keeps its distance", () => {
+    render(<Several initial={["m1"]} />);
+    expect(screen.getByRole("list", { name: "Chosen models" }).parentElement).toHaveClass("foot:in-data-phone-layer:min-h-44", "items-center");
+  });
+
   it("stand in one line without fullWidth, as in a bar", () => {
     render(<ModelPicker multiple aria-label="Models" options={MODELS} value={["m1", "m6"]} />);
     expect(screen.getByRole("button", { description: "Models" })).toHaveTextContent("Claude Haiku 5.5 +1");

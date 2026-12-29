@@ -50,6 +50,7 @@ describe("an organization seen from the instance", () => {
     expect(within(usage).getByText("$0.0042 per request")).toBeInTheDocument();
     expect(within(usage).getByText("5.0 MB")).toBeInTheDocument();
     expect(within(usage).getByText("3,000 entries")).toBeInTheDocument();
+    expect(within(usage).getByText("All logs"), "everything kept, not only these 30 days").toBeInTheDocument();
     expect(screen.getByText(ORG)).toBeInTheDocument();
     expect(screen.getByText("None")).toBeInTheDocument();
     expect(screen.getByText("With content")).toBeInTheDocument();

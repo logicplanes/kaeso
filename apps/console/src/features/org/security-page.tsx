@@ -449,6 +449,7 @@ function SsoDialog({
 }) {
   const stored: Protocol | null = current ? (isSaml(current) ? "saml" : "oidc") : null;
   const [protocol, setProtocol] = useState<Protocol>(stored ?? "oidc");
+  const [at, setAt] = useState("issuer");
   const [saml, setSaml] = useState(() => samlDraft(isSaml(current) ? current.saml : null));
   const oidcCurrent = stored === "oidc" ? current : null;
   const oidcStored = oidcCurrent !== null;
@@ -623,6 +624,9 @@ function SsoDialog({
       submitLabel={current ? common.save() : t("org.sso.connectShort", "Connect")}
       submitting={save.isPending}
       onSubmit={() => !blocked && !domainsReason && save.mutate()}
+      // How many there are goes by the protocol, which the first one asks.
+      counted={at !== "issuer"}
+      onStepChange={setAt}
       steps={[
         ...(protocol === "saml" ? samlSteps : oidcSteps),
         {

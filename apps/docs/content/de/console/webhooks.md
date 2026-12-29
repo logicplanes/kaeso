@@ -26,7 +26,7 @@ Das Menü eines Webhooks hat **Test senden**, **Ausschalten** oder **Einschalten
 | --- | --- |
 | Budget-Warnungen | `budget.alert` |
 | Limit erreicht | `limit.reached` |
-| Ihr Schlüssel läuft ab | `key.expiring` |
+| Ein Schlüssel läuft ab | `key.expiring` |
 | Modell abgekündigt | `model.deprecated` |
 | Modell wird bald abgeschaltet | `model.shutdown_soon`, `model.moved` |
 | Wechsel von Modelllinien | `line.moved`, `line.move_available` |

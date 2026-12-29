@@ -220,6 +220,7 @@ describe("connecting an identity provider", () => {
     await user.click(await screen.findByRole("button", { name: "Connect an identity provider" }));
     const dialog = await screen.findByRole("dialog", { name: "Connect an identity provider" });
     const next = () => within(dialog).getByRole("button", { name: "Continue" });
+    expect(within(dialog).queryByText(/^Step \d of/), "how many there are goes by the protocol").not.toBeInTheDocument();
     expect(within(dialog).getByText("Create an OpenID Connect app at your provider with this redirect URL, then enter its issuer URL.")).toBeInTheDocument();
     expect(within(dialog).getByText("https://console.northwind.test/platform/v1/auth/oidc/org_northwind/callback")).toBeInTheDocument();
     await hoverReason(user, next(), "Enter the issuer URL");
@@ -230,6 +231,7 @@ describe("connecting an identity provider", () => {
     await fill(user, issuer, " https://login.example.com ");
     await user.click(next());
     expect(await within(dialog).findByText("The app's client id and secret.")).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Step 2 of \d$/)).toBeInTheDocument();
     await hoverReason(user, next(), "Enter the client id");
     await fill(user, within(dialog).getByRole("textbox", { name: "Client id" }), " app-1 ");
     await hoverReason(user, next(), "Enter the client secret");

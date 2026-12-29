@@ -68,9 +68,11 @@ describe("ModelSheet", () => {
     expect(s).toHaveTextContent("Display nameSonnetoverrideReset to KPMR");
     expect(s).toHaveTextContent("Input price$2.50 / M tokensproject price");
     expect(s).toHaveTextContent("Values in usePrices are the project's own, else KPMR's.");
-    expect(s).toHaveTextContent(
-      "Cache write price—1-hour cache write price—Long-context prices—Image input price—Image output price—Image cache read price—Audio input price—Audio output price—Audio cache read price—Reasoning price—Prices per unit—Sends as",
-    );
+    expect(
+      within(s).queryByText(/^(Cache write|1-hour cache write|Image input|Audio output|Reasoning) price$/),
+      "it has none of these",
+    ).not.toBeInTheDocument();
+    expect(within(s).queryByText(/^(Long-context prices|Prices per unit)$/)).not.toBeInTheDocument();
     expect(s).toHaveTextContent("Sends asAnthropic MessagesKaeso");
     expect(s).toHaveTextContent("Structured outputNoKPMR");
     expect(s).toHaveTextContent("Effortslow, highKPMR");
@@ -79,7 +81,8 @@ describe("ModelSheet", () => {
   });
 
   it("shows every value in use whole, however long its price is", async () => {
-    setUp();
+    const tiered = sonnet();
+    setUp([{ ...tiered, effective: { ...tiered.effective, price_tiers: [{ context_above: 200_000, input_price: "6", output_price: "22.5" }] } }]);
     await renderApp(projectPath("models?model=cm_sonnet"));
 
     const s = await sheet("Sonnet");
@@ -163,13 +166,24 @@ describe("ModelSheet", () => {
 
     const s = await sheet("Claude Sonnet 4.5");
     await within(s).findByText("Values in use");
-    expect(s).toHaveTextContent("Long-context pricesAbove 200K: $6.00 / $22.50Above 500K: $12.00 / $15.00KPMRImage input price");
+    expect(s).toHaveTextContent("Long-context pricesAbove 200K: $6.00 / $22.50Above 500K: $12.00 / $15.00KPMRSends as");
     await router.navigate({ to: projectPath("models"), search: { model: "cm_flat" } });
     const flat = await sheet("Claude Sonnet 4.5");
-    await waitFor(() => expect(flat).toHaveTextContent("Long-context prices—Image input price"));
+    await waitFor(() => expect(within(flat).queryByText("Long-context prices")).not.toBeInTheDocument());
     await router.navigate({ to: projectPath("models"), search: { model: "cm_own" } });
     const own = await sheet("Claude Sonnet 4.5");
     await waitFor(() => expect(own).toHaveTextContent("Long-context pricesAbove 128K: $4.00 / $20.00project price"));
+  });
+
+  it("keeps the two main prices as a dash for a model without any price", async () => {
+    signedIn();
+    projectData();
+    const none = Object.fromEntries(Object.entries(catalogueModel().effective).map(([k, v]) => [k, k.includes("price") ? null : v]));
+    modelsApi({ models: [catalogueModel({ effective: none as never })] });
+    await renderApp(projectPath("models?model=cm_sonnet"));
+    const s = await sheet("Claude Sonnet 4.5");
+    await within(s).findByText("Values in use");
+    expect(s).toHaveTextContent("Input price—Output price—Sends as");
   });
 
   it("shows what a decision model answers and its limits", async () => {

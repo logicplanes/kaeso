@@ -9,7 +9,7 @@ Ein eigener Anbieter ist ein Server, den Ihre Organisation selbst hinzufügt, et
 ## Eigenen Anbieter hinzufügen
 
 1. Öffnen Sie unter **Anbieter** den Reiter **Eigene Anbieter** und wählen Sie **Eigenen Anbieter hinzufügen**.
-2. Wählen Sie, was auf dem Server läuft, etwa **vLLM**, **Ollama** oder **LM Studio** ([Server-Software](model-servers.md#server-software)), oder **Anderer Server oder Proxy**, und wählen Sie **Weiter**.
+2. Wählen Sie, was auf dem Server läuft, etwa **vLLM**, **Ollama** oder **LM Studio** ([Server-Software](model-servers.md#server-software)), oder **Anderer Server oder Proxy**.
 3. Geben Sie die **Basis-URL** des Servers ein, etwa `https://vllm.example.com/v1`, und seinen **API-Schlüssel**. Lassen Sie den Schlüssel leer für einen Server, der keinen nimmt.
 4. Wählen Sie **Einstellungen erkennen**. Kaeso fragt den Server, wie es ihn aufruft ([was Kaeso erkennt](#was-kaeso-erkennt)).
 5. Prüfen Sie, was Kaeso gefunden hat: den **Name**, die **ID**, die **Basis-URL**, den **Server**, das **API-Format**, ob er **Liefert auch Embeddings** oder **Zählt Tokens** und wie er seinen **Schlüssel** nimmt. Ändern Sie, was nicht stimmt.

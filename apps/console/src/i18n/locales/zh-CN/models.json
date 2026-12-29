@@ -803,5 +803,7 @@
   "models.prices.importUnchanged": "{count, plural, other {# 行与项目现有价格相同，保持不变。}}",
   "models.prices.followsTokens": "您留空的推理、图像、音频、长提示词和单位价格将跟随您的 token 价格，而不是 KPMR 的价格。",
   "models.retiring.showShort": "查看",
-  "models.free": "免费"
+  "models.free": "免费",
+  "models.tickedElsewhere": "另外已选：{list}",
+  "models.tickedOf": "{provider} 的 {count} 个"
 }

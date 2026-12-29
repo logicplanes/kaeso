@@ -565,7 +565,7 @@ function UserOrgs({ userId }: { userId: string }) {
           id: o.id,
           textValue: o.name,
           title: o.name,
-          leading: <Avatar name={o.name} kind="org" size={20} decorative />,
+          leading: <Avatar name={o.name} {...(o.avatar_url ? { src: o.avatar_url } : {})} kind="org" size={20} decorative />,
           meta: (
             <>
               {o.state === "scheduled_for_deletion" && <Badge tone="warning">{t("instance.scheduledForDeletion", "Scheduled for deletion")}</Badge>}
