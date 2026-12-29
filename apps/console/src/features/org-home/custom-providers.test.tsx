@@ -1240,9 +1240,10 @@ describe("a custom provider's models", () => {
             input_price: "0.1",
             output_price: "0.5",
             price_tiers: [{ context_above: 272_000, input_price: "0.2", output_price: "0.75" }],
+            unit_prices: [{ per: "search", of: "input", usd: "0.01" }],
           },
-          from_listing: ["context_limit", "input_price", "output_price", "price_tiers"],
-          prices_left_out: ["image_output", "web_search"],
+          from_listing: ["context_limit", "input_price", "output_price", "price_tiers", "unit_prices"],
+          prices_left_out: ["audio", "image_output"],
         },
         { model_id: "lab/plain", catalogue_model_id: null, detected: {}, from_listing: [], prices_left_out: [] },
       ],
@@ -1257,13 +1258,15 @@ describe("a custom provider's models", () => {
     await user.click(await within(dialog).findByRole("gridcell", { name: /lab\/chat/ }));
 
     const custom = await findStep(/Add a model from Research vLLM/);
-    expect(within(custom).getByText(/The prices are from Research vLLM's list, read as US dollars per token; check them/)).toBeInTheDocument();
-    const more = within(custom).getByText(/has more prices for this model: image_output and web_search\. Kaeso doesn't count them/);
+    expect(within(custom).getByText(/The prices are from Research vLLM's list, read as US dollars per token or web search; check them/)).toBeInTheDocument();
+    const more = within(custom).getByText(/has more prices for this model: audio and image_output\. Kaeso doesn't count them/);
     const name = within(custom).getByRole("textbox", { name: "Display name" });
     expect(more.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING, "said before the form, not after it").toBeTruthy();
     const input = within(custom).getByRole("spinbutton", { name: "Input price" });
     expect(input).toHaveValue("0.1");
     expect(input).toHaveAccessibleDescription(/From Research vLLM's list/);
+    expect(within(custom).getByRole("spinbutton", { name: "Price per web search" })).toHaveValue("0.01");
+    expect(within(custom).getByRole("spinbutton", { name: "Price per web search" })).toHaveAccessibleDescription(/From Research vLLM's list/);
     expect(within(custom).getByRole("spinbutton", { name: "Context" })).toHaveAccessibleDescription(/From Research vLLM's list/);
     expect(within(custom).getByRole("spinbutton", { name: "Output limit" })).not.toHaveAccessibleDescription(/From Research vLLM's list/);
     const longPrompts = within(custom).getByRole("checkbox", { name: "Long prompts cost more" });
@@ -1279,6 +1282,10 @@ describe("a custom provider's models", () => {
     await user.type(modelId, "lab/plain");
     expect(within(custom).getByRole("spinbutton", { name: "Input price" })).toHaveValue("");
     expect(within(custom).queryByRole("checkbox", { name: "Long prompts cost more" })).not.toBeInTheDocument();
+    const search = () => within(custom).queryByRole("spinbutton", { name: "Price per web search" });
+    expect(search(), "nothing says that it can't search").toHaveValue("");
+    await user.click(within(within(custom).getByRole("group", { name: "Outputs" })).getByRole("checkbox", { name: "Images" }));
+    expect(search()).not.toBeInTheDocument();
     await user.clear(modelId);
     await user.type(modelId, "lab/chat");
 
@@ -1294,6 +1301,7 @@ describe("a custom provider's models", () => {
         input_price: "0.3",
         output_price: "0.5",
         price_tiers: [{ context_above: 272_000, input_price: "0.2", output_price: "0.75" }],
+        unit_prices: [{ per: "search", of: "input", usd: "0.01" }],
       },
     });
   });

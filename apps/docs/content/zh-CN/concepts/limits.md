@@ -44,11 +44,11 @@ Kaeso 按 token 为请求计价；模型有每次搜索的价格时，还会按�
 
 由应用自己运行的工具可以使用：函数和自定义工具，Anthropic 的 `bash`、`text_editor`、`computer`、`memory` 和 `wait`，以及 OpenAI 的 `local_shell`、`apply_patch`、`computer_use_preview` 和对函数进行归组的 `namespace` 工具。token 预算和速率限制不会拒绝这些功能；没有支出预算时，所有功能都可以使用。
 
-要使用此类功能，请使用不受任何支出预算约束的密钥调用：密钥本身、其所有者和项目都没有支出预算。错误消息会指出该功能和预算所在的层级，例如“This key has a spend budget that can't price `code_execution_20250825`; ask an admin.” 如果网页搜索只缺少次数上限，且项目未设置上限，错误消息会改为指出应用需要发送的字段，例如“This key has a spend budget, so a web search needs `max_uses`.”
+要使用此类功能，请使用不受任何支出预算约束的密钥调用：密钥本身、其所有者和项目都没有支出预算。错误消息会指出该功能和预算所在的层级，例如“This key has a spend budget that can't price `code_execution_20250825`; ask an admin.” 如果网页搜索只缺少次数上限，且项目未设置上限，错误消息会改为指出应用需要发送的字段，例如“This key has a spend budget, so a web search needs `max_uses`.” 如果缺少的是价格，消息会指出在哪里设置：“This key has a spend budget, so a web search needs a price in Models › Prices.”
 
 ### 网页搜索和长上下文
 
-当模型有每次搜索的价格，并且请求限制了搜索次数时，网页搜索可以在支出预算下使用。该价格来自目录，或来自在模型上手动设置的按单位价格（[模型和别名](../console/models-and-aliases.md#更改模型的参数)）。
+当模型有每次搜索的价格，并且请求限制了搜索次数时，网页搜索可以在支出预算下使用。该价格是 KPMR 的价格，或您在自定义模型的表单中或在**模型** › **价格**下设置的**每次网页搜索价格**（[价格](../console/models-and-aliases.md#价格)）。
 
 | 请求 | 上限 |
 | --- | --- |

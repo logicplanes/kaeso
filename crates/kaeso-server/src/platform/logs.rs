@@ -1363,8 +1363,8 @@ pub struct LogView {
     #[schema(value_type = String)]
     pub cost: String,
     #[doc = "Whether the cost is known. `false` when the model has no price for what the\n\
-        request made or heard, such as a video model without a price per clip; `cost`\n\
-        is then 0 and means unknown."]
+        request made or heard, such as a video model without a price per clip or a model\n\
+        without a price per web search; `cost` then holds only what has a price."]
     pub cost_known: bool,
     #[doc = "`cost` in `currency`, at the ECB rate of the request's day (the latest for\n\
         days before the install's first rates); the same as `cost` in USD, and `null`\n\

@@ -3365,13 +3365,20 @@ async fn attempt(
         .collect();
     let mut provider_run =
         kaeso_core::cost::provider_run(&req, plan.dialect, eff.provider.responses(), &eff.fields);
+    // A ChatGPT account's searches take no cap, so a price alone wouldn't let one through.
+    if chatgpt.is_some()
+        && let Err(u) = &mut provider_run
+        && u.lacks == Some(kaeso_core::cost::Lacks::Price)
+    {
+        u.lacks = None;
+    }
     // A spend budget can't hold a web search the app left uncapped, such as Codex's, so Kaeso
     // caps it at the project's setting and holds that, where refusing would break the app. A
     // ChatGPT account takes no cap, so such a search through one stays refused, as does a request
     // that something else keeps unpriced.
     rec.outcome().search_cap = 0;
     if let Err(u) = &provider_run
-        && u.cap.is_some()
+        && matches!(u.lacks, Some(kaeso_core::cost::Lacks::Cap(_)))
         && chatgpt.is_none()
         && let Some(cap) = responses.search_cap()
         && sh.limits.is_some_and(|all| {

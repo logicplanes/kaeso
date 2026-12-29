@@ -10,7 +10,7 @@ use super::words::{
 use crate::i18n::tr;
 use crate::resources::engine::PROJECT;
 use crate::resources::render;
-use crate::resources::spec::{Cmd, Col, Group, Lookup, Param, View, col};
+use crate::resources::spec::{Cmd, Col, Group, Kind, Lookup, Param, View, col};
 
 const PROVIDER: Noun = Noun {
     a: ["a provider", "einen Anbieter", "服务商"],
@@ -1611,9 +1611,9 @@ pub fn price() -> Group {
         Method::POST,
         ALL,
         t(
-            "Set the price a project pays for a model, or a percentage for every model of a provider; --body can add long-prompt and unit prices as JSON",
-            "Den Preis festlegen, den ein Projekt für ein Modell zahlt, oder einen Prozentsatz für jedes Modell eines Anbieters; --body kann Preise für lange Prompts und pro Einheit als JSON ergänzen",
-            "设置项目为某个模型支付的价格，或为某服务商的所有模型设置百分比；--body 可用 JSON 补充长提示词价格和按单位价格",
+            "Set the price a project pays for a model, or a percentage for every model of a provider; it replaces the whole price in force, so name every price that is to stay; --body can add long-prompt and other unit prices as JSON",
+            "Den Preis festlegen, den ein Projekt für ein Modell zahlt, oder einen Prozentsatz für jedes Modell eines Anbieters; er ersetzt den geltenden ganz, nennen Sie also jeden Preis, der bleiben soll; --body kann Preise für lange Prompts und andere Einheiten als JSON ergänzen",
+            "设置项目为某个模型支付的价格，或为某服务商的所有模型设置百分比；它会整体取代当前生效的价格，因此请列出所有要保留的价格；--body 可用 JSON 补充长提示词价格和其他按单位价格",
         ),
         super::words::item(version_columns()),
     )
@@ -1652,6 +1652,19 @@ pub fn price() -> Group {
         ));
     }
     let set = set
+        .param(
+            text(
+                "search",
+                "prices/unit_prices",
+                t("PRICE", "PREIS", "价格"),
+                t(
+                    "Price per web search",
+                    "Preis pro Websuche",
+                    "每次网页搜索的价格",
+                ),
+            )
+            .kind(Kind::PerSearch),
+        )
         .param(starts())
         .param(text(
             "note",

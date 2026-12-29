@@ -107,7 +107,7 @@ Kaeso 会选择它检测到的格式。如需修改，请选择您的服务器�
 
 KPMR 不了解您的服务器，而模型列表只给出模型的少数几项值。添加模型时，Kaeso 会填入它能找到的内容，其余由您提供：
 
-- **价格。** 输入和输出价格；如果服务器会报告缓存的 Token，还需填写缓存价格。对于指定了[服务器软件](model-servers.md#服务器软件)的服务商，价格从 `0` 开始，因为这些软件不按 Token 收费；如需按硬件成本计入预算，请设置您自己的价格。如果网关在其模型列表中给出价格，Kaeso 会填入这些价格（[列表中的价格](#列表中的价格)）。它从不填入 KPMR 中的价格，因为那属于其他服务商。Kaeso 按这些价格对每个请求计费，并据此执行预算（[限额和预算](limits-and-budgets.md)）。对于不按 Token 付费的服务器，请填写 `0`。
+- **价格。** 输入和输出价格；如果服务器会报告缓存的 Token，还需填写缓存价格；如果模型会搜索网页，还需填写每次网页搜索价格。对于指定了[服务器软件](model-servers.md#服务器软件)的服务商，价格从 `0` 开始，因为这些软件不按 Token 收费；如需按硬件成本计入预算，请设置您自己的价格。如果网关在其模型列表中给出价格，Kaeso 会填入这些价格（[列表中的价格](#列表中的价格)）。它从不填入 KPMR 中的价格，因为那属于其他服务商。Kaeso 按这些价格对每个请求计费，并据此执行预算（[限额和预算](limits-and-budgets.md)）。对于不按 Token 付费的服务器，请填写 `0`。
 - **限制。** 上下文窗口和输出上限，取自模型列表，否则取自 KPMR 中的同名模型。模型列表中的输出上限采用 OpenRouter 的写法（`max_completion_tokens`，也可位于 `top_provider` 下）。上下文窗口可以是 OpenRouter 和 LM Studio 的写法（`context_length`）、vLLM、SGLang 和 TabbyAPI 的写法（`max_model_len`）、llama.cpp 的写法（`meta.n_ctx`，即服务器运行时的上下文）或 Docker Model Runner 的写法（`dmr.context_window`）。Kaeso 将其用于预算，并用于补全 Messages 所要求的输出上限。
 - **能力。** 输入、输出、工具调用、推理、结构化输出、温度和推理强度等级，取自 KPMR 中的同名模型。请求需要模型不具备的能力时，Kaeso 会在调用您的服务器之前拒绝它。
 
@@ -115,7 +115,7 @@ KPMR 不了解您的服务器，而模型列表只给出模型的少数几项值
 
 ### 列表中的价格
 
-Kaeso 只读取一种形式的价格，即 [OpenRouter 模型列表](https://openrouter.ai/docs/api-reference/models/get-models)的形式，OrcaRouter 等网关也使用它：`pricing.prompt` 和 `pricing.completion` 为十进制文本，单位是每 Token 美元。同时读取缓存价格，以及 `overrides` 或 `tiers` 中长提示词的更高价格。对话框会在每个采用的值下方注明它来自服务商的列表。添加模型前，您可以更改其中任何一个。
+Kaeso 只读取一种形式的价格，即 [OpenRouter 模型列表](https://openrouter.ai/docs/api-reference/models/get-models)的形式，OrcaRouter 等网关也使用它：`pricing.prompt` 和 `pricing.completion` 为十进制文本，单位是每 Token 美元。同时读取缓存价格、`web_search` 中以美元计的每次网页搜索价格，以及 `overrides` 或 `tiers` 中长提示词的更高价格。对话框会在每个采用的值下方注明它来自服务商的列表。添加模型前，您可以更改其中任何一个。
 
 单位错误的价格会导致错误的账单，因此只要单位存疑，Kaeso 就不采用任何价格：
 
@@ -124,7 +124,9 @@ Kaeso 只读取一种形式的价格，即 [OpenRouter 模型列表](https://ope
 - 价格比 KPMR 中同一模型的价格高出或低于 50 倍以上，或者在 KPMR 中收费的模型价格为 `0`。如果 KPMR 已知的大多数模型都是如此，则列表中的价格一概不采用。
 - 该模型有不为 0 的按请求价格。
 
-有些列表还包含其他价格，例如网页搜索或按一天中的时段计价。Kaeso 会列出它无法计入的价格。
+如果每次网页搜索价格不是文本、为 `0` 或 `-1`，或高于 1 美元（即每千次搜索的价格），则只略去这一项。
+
+有些列表还包含其他价格，例如模型生成的图片或按一天中的时段计价。Kaeso 会列出它无法计入的价格。
 
 ## 添加其模型
 

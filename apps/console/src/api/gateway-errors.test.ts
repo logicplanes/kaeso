@@ -203,6 +203,20 @@ describe("a refusal of a feature a spend budget can't price", () => {
   });
 });
 
+describe("a refusal of a web search whose model has no price per search", () => {
+  it.each(["The organization", "The project", "The member", "This key", "Your group"])("says where to set it, in German and Chinese too: %s", async (who) => {
+    const message = `${who} has a spend budget, so a web search needs a price in Models › Prices.`;
+    await speak("en");
+    expect((await errorFromResponse(refusal(message))).message).toBe(message);
+    await speak("de");
+    expect((await errorFromResponse(refusal(message))).message).toMatch(
+      /hat ein Ausgabenbudget, daher braucht eine Websuche einen Preis unter Modelle › Preise\.$/,
+    );
+    await speak("zh-CN");
+    expect((await errorFromResponse(refusal(message))).message).toMatch(/有支出预算，因此网页搜索需要在“模型 › 价格”中设置价格。$/);
+  });
+});
+
 describe("a refusal of a spend budget that is too large", () => {
   it("is translated in German and Chinese", async () => {
     const message = "The amount must be positive and worth at most 1,000,000,000 USD.";

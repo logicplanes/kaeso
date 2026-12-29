@@ -8,6 +8,7 @@ import { currencyName, currencySymbol } from "~/format/prices";
 import { dialectLabel } from "~/format/labels";
 import { t } from "~/i18n";
 import { exchangeRatesQuery } from "~/api/queries/exchange-rates";
+import { perSearch, searchPriceLabel, searchPriceOf, maySearch, withSearchPrice } from "./search-price";
 
 export interface ListedValues {
   provider: string;
@@ -28,6 +29,7 @@ export interface FieldDraft {
   cache_read_price: string;
   cache_write_price: string;
   cache_write_1h_price: string;
+  search_price: string;
   /** Prices for long prompts, which only a custom provider's own list fills in; the editor keeps or drops them whole. */
   price_tiers: NonNullable<Fields["price_tiers"]>;
   currency: string;
@@ -65,6 +67,7 @@ export function draftFrom(f: Fields): FieldDraft {
     cache_read_price: f.cache_read_price ?? "",
     cache_write_price: f.cache_write_price ?? "",
     cache_write_1h_price: f.cache_write_1h_price ?? "",
+    search_price: searchPriceOf(f.unit_prices),
     price_tiers: f.price_tiers ?? [],
     currency: f.currency ?? USD,
     egress_dialect: f.egress_dialect ?? "",
@@ -112,6 +115,7 @@ function fieldsOf(d: FieldDraft, dialects: readonly string[]): Fields {
     cache_read_price: text(d.cache_read_price),
     cache_write_price: text(d.cache_write_price),
     cache_write_1h_price: text(d.cache_write_1h_price),
+    unit_prices: d.search_price.trim() ? withSearchPrice([], d.search_price) : null,
     currency: d.currency === USD ? null : d.currency,
     egress_dialect: text(d.egress_dialect),
     tool_call: d.tool_call,
@@ -130,8 +134,9 @@ function fieldsOf(d: FieldDraft, dialects: readonly string[]): Fields {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const samePrice = (a: string | null | undefined, b: string | null | undefined) => (a && b ? Number(a) === Number(b) : same(a || null, b || null));
-const EDITED_PRICES = ["input_price", "output_price", "cache_read_price", "cache_write_price", "cache_write_1h_price"] as const;
-const PRICES = new Set<string>(EDITED_PRICES);
+const TOKEN_PRICES = ["input_price", "output_price", "cache_read_price", "cache_write_price", "cache_write_1h_price"] as const;
+const EDITED_PRICES = [...TOKEN_PRICES, "search_price"] as const;
+const PRICES = new Set<string>(TOKEN_PRICES);
 const asBool = (v: unknown) => !!v;
 const BOOLS = new Set(["tool_call", "reasoning", "structured_output", "temperature", "adaptive_thinking", "thinking_binding"]);
 const accepts = (v: unknown) => v !== false;
@@ -142,6 +147,7 @@ const LISTS = new Set(["input_modalities", "output_modalities", "efforts"]);
 function sameValue(key: string, v: unknown, b: unknown): boolean {
   if (key === "decisions") return same(decisionsOf(v as DecisionFields | null), decisionsOf(b as DecisionFields | null));
   if (PRICES.has(key)) return samePrice(v as string | null, b as string | null);
+  if (key === "unit_prices") return samePrice(searchPriceOf(v as Fields["unit_prices"]), searchPriceOf(b as Fields["unit_prices"]));
   if (BOOLS.has(key)) return asBool(v) === asBool(b);
   if (ACCEPTED_UNLESS_FALSE.has(key)) return accepts(v) === accepts(b);
   if (LISTS.has(key)) return same(asList(v), asList(b));
@@ -172,9 +178,12 @@ export function changedFields(draft: FieldDraft, base: Fields, dialects: readonl
   const next = fieldsOf(d, dialects);
   // Prices in another currency than the saved ones are all sent again, in the new currency.
   const recurrency = d.currency !== (base.currency ?? USD);
+  // Searches are billed beside the tokens: token prices nobody touched, only shown converted, stay KPMR's when the price per search changes.
+  const tokensShown = !!start && d.currency === start.currency && TOKEN_PRICES.every((k) => d[k] === start[k]);
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(next)) {
-    if ((recurrency && (k === "currency" || PRICES.has(k))) || !sameValue(k, v, base[k as keyof Fields])) out[k] = v;
+    if (recurrency && tokensShown && PRICES.has(k)) continue;
+    if ((recurrency && (k === "currency" || k === "unit_prices" || PRICES.has(k))) || !sameValue(k, v, base[k as keyof Fields])) out[k] = v;
   }
   return out as Partial<Fields>;
 }
@@ -191,14 +200,13 @@ export function allFields(draft: FieldDraft, dialects: readonly string[], base: 
 export function editBase(inUse: Fields, overrides: Fields): Fields {
   const code = overrides.currency;
   if (!code) return inUse;
-  return { ...inUse, ...Object.fromEntries(EDITED_PRICES.map((k) => [k, overrides[k] ?? null])), currency: code };
+  return { ...inUse, ...Object.fromEntries([...TOKEN_PRICES, "unit_prices" as const].map((k) => [k, overrides[k] ?? null])), currency: code };
 }
 
 export function draftProblem(d: FieldDraft, custom: boolean): string | null {
   const price = (v: string) => v.trim() === "" || (/^\d+(\.\d+)?$/.test(v.trim()) && Number.isFinite(Number(v)));
   const whole = (v: string) => v.trim() === "" || /^\d+$/.test(v.trim());
-  if (![d.input_price, d.output_price, d.cache_read_price, d.cache_write_price, d.cache_write_1h_price].every(price))
-    return t("models.problem.price", "Prices are decimal amounts, like 3.00.");
+  if (!EDITED_PRICES.every((k) => price(d[k]))) return t("models.problem.price", "Prices are decimal amounts, like 3.00.");
   if (![d.context_limit, d.output_limit, d.timeout_seconds].every(whole)) return t("models.problem.whole", "Limits and the timeout are whole numbers.");
   if (/\s/.test(d.upstream_model.trim())) return t("models.problem.upstreamModel", "The provider model ID can't contain spaces.");
   if (custom && decidesOnly(d)) {
@@ -240,10 +248,12 @@ export function ModelForm({
   const set = (patch: Partial<FieldDraft>) => onChange({ ...value, ...patch });
   const rates = useQuery(exchangeRatesQuery).data;
   const fromList = (key: "context_limit" | "output_limit" | (typeof EDITED_PRICES)[number]) =>
-    listed?.names.includes(key) && value[key] !== "" && value[key] === inCurrency(listed.start, value.currency, rates)[key]
+    listed?.names.includes(key === "search_price" ? "unit_prices" : key) &&
+    value[key] !== "" &&
+    value[key] === inCurrency(listed.start, value.currency, rates)[key]
       ? t("models.fromList", "From {provider}'s list", { provider: listed.provider })
       : undefined;
-  const price = (key: "input_price" | "output_price" | "cache_read_price" | "cache_write_price" | "cache_write_1h_price", label: string) => (
+  const price = (key: (typeof EDITED_PRICES)[number], label: string, unit = t("models.unit.perMillionTokens", "per M tokens")) => (
     <NumberInput
       loneMark="decimal"
       label={label}
@@ -253,7 +263,7 @@ export function ModelForm({
       min="0"
       step="0.01"
       prefix={currencySymbol(value.currency)}
-      unit={t("models.unit.perMillionTokens", "per M tokens")}
+      unit={unit}
       description={[fromList(key), inOrgCurrency(value[key], value.currency, orgCurrency, rates)].filter(Boolean).join(" · ") || undefined}
     />
   );
@@ -314,6 +324,7 @@ export function ModelForm({
             {price("cache_read_price", t("models.field.cacheReadPrice", "Cache read price"))}
             {price("cache_write_price", t("models.field.cacheWritePrice", "Cache write price"))}
             {price("cache_write_1h_price", t("models.field.cacheWrite1hPrice", "1-hour cache write price"))}
+            {(maySearch(value) || value.search_price) && price("search_price", searchPriceLabel(), perSearch())}
           </div>
           {listed && listed.start.price_tiers.length > 0 && (
             <Checkbox
@@ -409,15 +420,22 @@ export function ModelForm({
   );
 }
 
+// The shortest price that turns back into the same one, so a currency and back again gives 0.01 and not 0.010000001.
+function converted(price: number, factor: number, digits: number): string {
+  const written = (n: number) => (price * factor).toFixed(n);
+  for (let n = 0; n < digits; n++) if (Number((Number(written(n)) / factor).toFixed(digits)) === price) return written(n);
+  return written(digits).replace(/\.?0+$/, "");
+}
+
 /** The draft with its prices turned into `to` at the latest rates, so a switch doesn't save dollars as euros. */
 export function inCurrency(d: FieldDraft, to: string, rates: ExchangeRates | undefined): FieldDraft {
   const per = (code: string) => (code === USD ? 1 : Number(rates?.rates.find((r) => r.currency === code)?.per_usd ?? NaN));
   const factor = per(to) / per(d.currency);
   const next: FieldDraft = { ...d, currency: to };
   if (factor === 1) return next;
-  const convert = (v: string) =>
-    Number.isFinite(factor) && /^\d+(\.\d+)?$/.test(v.trim()) ? (Number(v) * factor).toFixed(6).replace(/0+$/, "").replace(/\.$/, "") : v;
-  for (const key of EDITED_PRICES) next[key] = convert(d[key]);
+  const convert = (v: string, digits = 6) => (Number.isFinite(factor) && /^\d+(\.\d+)?$/.test(v.trim()) ? converted(Number(v), factor, digits) : v);
+  for (const key of TOKEN_PRICES) next[key] = convert(d[key]);
+  next.search_price = convert(d.search_price, 9);
   next.price_tiers = d.price_tiers.map((tier) => ({
     ...tier,
     ...Object.fromEntries(Object.entries(tier).flatMap(([k, v]) => (typeof v === "string" ? [[k, convert(v)]] : []))),

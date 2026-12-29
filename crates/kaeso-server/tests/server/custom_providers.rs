@@ -2623,7 +2623,7 @@ async fn offered_models_come_with_the_limits_and_capabilities_kaeso_found_and_pr
 const PRICED_MODELS: &str = r#"{"object":"list","data":[
     {"id":"lab-chat","object":"model","created":1,"owned_by":"lab","context_length":400000,"max_completion_tokens":128000,
         "pricing":{"prompt":"0.0000001000","completion":"0.0000005000","prompt_per_million":"0.100000","completion_per_million":"0.500000",
-            "input_cache_read":"0.0000000100","web_search":"0.01",
+            "input_cache_read":"0.0000000100","web_search":"0.01","audio":"0.0000004",
             "tiers":[{"max_input_tokens":272000,"prompt":"0.0000001000","completion":"0.0000005000"},
                 {"max_input_tokens":0,"prompt":"0.0000002000","completion":"0.0000007500"}]}},
     {"id":"lab-image","object":"model","created":1,"owned_by":"lab","pricing":{"request":"0.084000"}},
@@ -2674,6 +2674,7 @@ async fn offered_models_bring_the_prices_their_providers_list_names_and_say_so()
                     "context_limit": 400_000, "output_limit": 128_000,
                     "input_price": "0.1", "output_price": "0.5", "cache_read_price": "0.01",
                     "price_tiers": [{ "context_above": 272_000, "input_price": "0.2", "output_price": "0.75" }],
+                    "unit_prices": [{ "per": "search", "of": "input", "usd": "0.01" }],
                 }),
                 "{generation}"
             );
@@ -2685,10 +2686,11 @@ async fn offered_models_bring_the_prices_their_providers_list_names_and_say_so()
                     "input_price",
                     "output_price",
                     "cache_read_price",
-                    "price_tiers"
+                    "price_tiers",
+                    "unit_prices"
                 ])
             );
-            assert_eq!(chat["prices_left_out"], json!(["web_search"]));
+            assert_eq!(chat["prices_left_out"], json!(["audio"]));
             let image = offered("lab-image");
             assert!(image["detected"].get("input_price").is_none(), "{image}");
             let free = offered("lab-sonnet");

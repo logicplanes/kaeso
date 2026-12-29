@@ -590,6 +590,26 @@ pub const FIELD_NAMES: &[&str] = &[
     "decisions",
 ];
 
+// A project's own unit prices with those of KPMR they leave in force: a web search is billed on
+// top of the tokens and of every other unit, so a price for one doesn't replace the other's.
+fn beside(
+    own: Option<&[UnitPrice]>,
+    kpmr: Option<Vec<UnitPrice>>,
+    own_tokens: bool,
+) -> Option<Vec<UnitPrice>> {
+    if own.is_some_and(<[UnitPrice]>::is_empty) {
+        return Some(Vec::new());
+    }
+    let own = own.unwrap_or_default();
+    let has = |search: bool| own.iter().any(|u| (u.per == "search") == search);
+    let mut units = own.to_vec();
+    units.extend(kpmr.into_iter().flatten().filter(|u| match u.per.as_str() {
+        "search" => !has(true),
+        _ => !has(false) && !own_tokens,
+    }));
+    (!units.is_empty()).then_some(units)
+}
+
 impl Fields {
     #[must_use]
     pub fn over(self, lower: &Fields) -> Fields {
@@ -641,17 +661,16 @@ impl Fields {
             if self.reasoning_price.is_none() {
                 kpmr.reasoning_price = None;
             }
-            // A web search is billed on top of the tokens, so a price for these leaves it be.
-            if self.unit_prices.is_none() {
-                kpmr.unit_prices = kpmr
-                    .unit_prices
-                    .map(|units| units.into_iter().filter(|u| u.per == "search").collect())
-                    .filter(|units: &Vec<UnitPrice>| !units.is_empty());
-            }
         }
+        let units = beside(
+            self.unit_prices.as_deref(),
+            kpmr.unit_prices.take(),
+            sets_a_price,
+        );
         // A one-hour price set by hand holds for long prompts too, where KPMR's tiers name none.
         let one_hour_by_hand = self.cache_write_1h_price;
         let mut merged = self.over(&kpmr);
+        merged.unit_prices = units;
         if let (Some(price), Some(tiers)) = (one_hour_by_hand, merged.price_tiers.as_mut()) {
             for tier in tiers {
                 tier.cache_write_1h_price.get_or_insert(price);

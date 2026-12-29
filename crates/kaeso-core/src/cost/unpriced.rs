@@ -9,9 +9,16 @@ use crate::catalogue::Fields;
 pub struct Unpriced {
     pub param: &'static str,
     pub feature: String,
-    // The field that caps the searches of a web search Kaeso could price, when only it is
-    // missing: the app can send it, where an admin is needed for anything else.
-    pub cap: Option<&'static str>,
+    pub lacks: Option<Lacks>,
+}
+
+/// The one thing a web search lacks for Kaeso to hold what it can cost.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lacks {
+    /// The field that caps its searches, which the app can send.
+    Cap(&'static str),
+    /// The model's price per search, which whoever manages the project's prices can set.
+    Price,
 }
 
 impl Unpriced {
@@ -19,7 +26,7 @@ impl Unpriced {
         Unpriced {
             param,
             feature,
-            cap: None,
+            lacks: None,
         }
     }
 }
@@ -148,7 +155,8 @@ pub fn cap_searches(
         .filter_map(
             |(i, tool)| match provider_tool(tool, g, egress, responses, prices) {
                 Tool::Unpriced(Unpriced {
-                    cap: Some(field), ..
+                    lacks: Some(Lacks::Cap(field)),
+                    ..
                 }) => Some((i, field)),
                 _ => None,
             },
@@ -314,18 +322,23 @@ fn provider_tool(
         hosted_search && ty.starts_with(PREVIEW_SEARCH) && prices.reasoning != Some(true);
     // The searches' results are input of every model call the provider makes for the request,
     // which only the context window bounds.
-    let priced = crate::cost::search_price(prices).is_some()
-        && prices.context_limit.is_some()
-        && !other_price;
-    if !(hosted_search || claudes_search) || !priced {
+    if !(hosted_search || claudes_search) || prices.context_limit.is_none() || other_price {
         return by_type();
     }
-    match search_cap(raw.as_ref(), claudes_search, g, egress, responses) {
+    let cap = search_cap(raw.as_ref(), claudes_search, g, egress, responses);
+    if cap.is_some() && crate::cost::search_price(prices).is_none() {
+        return Tool::Unpriced(Unpriced {
+            param: "tools",
+            feature: shown(ty),
+            lacks: Some(Lacks::Price),
+        });
+    }
+    match cap {
         Some((_, _, Some(n))) => Tool::Searches(n),
         Some((param, field, None)) => Tool::Unpriced(Unpriced {
             param,
             feature: shown(ty),
-            cap: Some(field),
+            lacks: Some(Lacks::Cap(field)),
         }),
         None => by_type(),
     }
@@ -436,7 +449,7 @@ mod tests {
         Some(Unpriced {
             param,
             feature: feature.to_owned(),
-            cap: Some(cap),
+            lacks: Some(Lacks::Cap(cap)),
         })
     }
 
@@ -857,6 +870,18 @@ mod tests {
                 run_of(dialect, dialect, body, &Fields::default()).err(),
                 found("tools", ty),
                 "no price per search"
+            );
+            let without_price = Fields {
+                unit_prices: None,
+                ..search_priced()
+            };
+            assert_eq!(
+                run_of(dialect, dialect, body, &without_price).err(),
+                Some(Unpriced {
+                    lacks: Some(Lacks::Price),
+                    ..found("tools", ty).unwrap()
+                }),
+                "the price per search alone"
             );
             let windowless = Fields {
                 context_limit: None,

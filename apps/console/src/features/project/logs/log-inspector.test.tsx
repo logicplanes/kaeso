@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { logEntryQuery } from "~/api/queries/logs";
 import { Route as LogsRoute } from "~/routes/_app/orgs/$org/projects/$project/logs";
-import { ALL_ORG_RIGHTS, ORG, PROJECT, USER, signedIn, whoAmI, withRights, without } from "~/test/fixtures";
+import { ALL_ORG_RIGHTS, ALL_PROJECT_RIGHTS, ORG, PROJECT, USER, signedIn, whoAmI, withRights, without } from "~/test/fixtures";
 import { alias, apiKey, catalogueModel, externalSource, me, projectData, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { logContent, logEntry, logRow, logsData, playgroundModel } from "~/test/fixtures/project-logs";
 import { notifications } from "~/test/fixtures/org";
@@ -314,6 +314,78 @@ describe("LogInspector", () => {
     const sheetEl = await sheet();
     expect(await within(sheetEl).findByText("No price for what it made")).toBeInTheDocument();
     expect(within(sheetEl).getAllByText("Unknown").length).toBeGreaterThan(0);
+  });
+
+  describe("a web search without a price", () => {
+    const searched = (overrides = {}) =>
+      logEntry({
+        endpoint: "/v1/responses",
+        provider: "lab",
+        model: "gpt-6.2-sol",
+        cost: "0.0198807",
+        cost_known: false,
+        converted_cost: null,
+        prices: { input_price: "2", output_price: "10" } as never,
+        ...overrides,
+      });
+    const model = (unit_prices: { per: string; of: string; usd: string }[] = []) =>
+      catalogueModel({ id: "cm_sol", provider: "lab", model_id: "gpt-6.2-sol", custom: true, effective: { ...catalogueModel().effective, unit_prices } });
+
+    it("says so with what the tokens cost, and leads to the dialog that sets it", async () => {
+      signedIn();
+      projectData({ models: [model()] });
+      logsData({ rows: [logRow({ cost_known: false })], entries: [searched()] });
+      await renderApp(projectPath("logs?log=req_0001"));
+      const summary = within(await sheet()).getByRole("group", { name: "Summary" });
+      expect(summary).toHaveTextContent("At least $0.0199The model had no price per web search · Set price");
+      const link = await within(summary).findByRole("link", { name: "Set price" });
+      expect(link).toHaveAttribute("href", projectPath("models?tab=prices&set=lab%2Fgpt-6.2-sol"));
+    });
+
+    it("says it in words alone to who can't set prices", async () => {
+      signedIn({ projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "prices.manage") });
+      projectData({ models: [model()] });
+      logsData({ rows: [logRow({ cost_known: false })], entries: [searched()] });
+      await renderApp(projectPath("logs?log=req_0001"));
+      expect(await within(await sheet()).findByText("The model had no price per web search")).toBeInTheDocument();
+      expect(within(await sheet()).queryByRole("link", { name: "Set price" })).not.toBeInTheDocument();
+    });
+
+    it("leads nowhere once the model has a price, and names no amount where the tokens cost nothing", async () => {
+      signedIn();
+      projectData({ models: [model([{ per: "search", of: "input", usd: "0.01" }])] });
+      logsData({ rows: [logRow({ cost_known: false })], entries: [searched({ cost: "0" })] });
+      await renderApp(projectPath("logs?log=req_0001"));
+      expect(await within(await sheet()).findByText("The model had no price per web search")).toBeInTheDocument();
+      expect(within(await sheet()).queryByRole("link", { name: "Set price" })).not.toBeInTheDocument();
+      expect(within(await sheet()).getByRole("group", { name: "Summary" })).toHaveTextContent("CostUnknown");
+    });
+
+    it("names a web search as an example where the provider may have billed another rate", async () => {
+      signedIn();
+      projectData({ models: [catalogueModel({ id: "cm_sol", provider: "openai", model_id: "gpt-6.2-sol" })] });
+      logsData({ rows: [logRow({ cost_known: false })], entries: [searched({ provider: "openai" })] });
+      await renderApp(projectPath("logs?log=req_0001"));
+      const summary = within(await sheet()).getByRole("group", { name: "Summary" });
+      expect(await within(summary).findByRole("link", { name: "Set price" })).toHaveAttribute(
+        "href",
+        projectPath("models?tab=prices&set=openai%2Fgpt-6.2-sol"),
+      );
+      expect(summary).toHaveTextContent("CostUnknownNo price for all it used, such as a web search · Set price");
+    });
+
+    it.each([
+      ["the output had no price either", { prices: { input_price: "2" } }],
+      ["Kaeso capped its searches, which it does only with a price for them", { search_cap: 5 }],
+      ["the provider may have billed another rate and the model isn't in the catalogue", { provider: "openai" }],
+      ["it made something else as well", { media: { unit: "image", input: 0, output: 1, detail: "" } }],
+    ])("names only a missing price when %s", async (_why, overrides) => {
+      signedIn();
+      projectData({ models: [model()] });
+      logsData({ rows: [logRow({ cost_known: false })], entries: [searched(overrides)] });
+      await renderApp(projectPath("logs?log=req_0001"));
+      expect(await within(await sheet()).findByText("No price for what it made")).toBeInTheDocument();
+    });
   });
 
   it("says the cost of a job Kaeso ended without hearing from its provider is unknown, and why", async () => {

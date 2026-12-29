@@ -1368,6 +1368,19 @@ const messages = (): Rule[] => [
   rule("errors.unpricedFeature.group", (v) =>
     t("errors.unpricedFeature.group", "Your group has a spend budget that can't price `{feature}`; ask an admin.", v),
   ),
+  rule("errors.unpricedSearch.org", () =>
+    t("errors.unpricedSearch.org", "The organization has a spend budget, so a web search needs a price in Models › Prices."),
+  ),
+  rule("errors.unpricedSearch.project", () =>
+    t("errors.unpricedSearch.project", "The project has a spend budget, so a web search needs a price in Models › Prices."),
+  ),
+  rule("errors.unpricedSearch.member", () =>
+    t("errors.unpricedSearch.member", "The member has a spend budget, so a web search needs a price in Models › Prices."),
+  ),
+  rule("errors.unpricedSearch.key", () => t("errors.unpricedSearch.key", "This key has a spend budget, so a web search needs a price in Models › Prices.")),
+  rule("errors.unpricedSearch.group", () =>
+    t("errors.unpricedSearch.group", "Your group has a spend budget, so a web search needs a price in Models › Prices."),
+  ),
   rule("errors.uncappedSearch.org", (v) => t("errors.uncappedSearch.org", "The organization has a spend budget, so a web search needs `{cap}`.", v)),
   rule("errors.uncappedSearch.project", (v) => t("errors.uncappedSearch.project", "The project has a spend budget, so a web search needs `{cap}`.", v)),
   rule("errors.uncappedSearch.member", (v) => t("errors.uncappedSearch.member", "The member has a spend budget, so a web search needs `{cap}`.", v)),

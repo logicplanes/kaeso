@@ -458,3 +458,35 @@ fn a_projects_own_token_price_leaves_the_price_of_a_web_search() {
     kpmr.unit_prices = None;
     assert_eq!(input.over_kpmr(kpmr).unit_prices, None);
 }
+
+#[test]
+fn a_projects_own_price_per_web_search_leaves_the_other_unit_prices() {
+    let image = |usd: &str| -> crate::catalogue::UnitPrice {
+        serde_json::from_value(serde_json::json!({ "per": "image", "of": "output", "usd": usd }))
+            .unwrap()
+    };
+    let mut kpmr = listed();
+    kpmr.unit_prices = Some(vec![image("0.04"), search(dec!(0.01))]);
+    let own = |units: Vec<_>, input_price| {
+        let prices = Fields {
+            input_price,
+            unit_prices: Some(units),
+            ..Fields::default()
+        };
+        prices.over_kpmr(kpmr.clone()).unit_prices
+    };
+    assert_eq!(
+        own(vec![search(dec!(0.002))], None),
+        Some(vec![search(dec!(0.002)), image("0.04")])
+    );
+    assert_eq!(
+        own(vec![image("0.03")], None),
+        Some(vec![image("0.03"), search(dec!(0.01))])
+    );
+    assert_eq!(
+        own(vec![search(dec!(0.002))], Some(dec!(1))),
+        Some(vec![search(dec!(0.002))]),
+        "a token price of the project's own is the price of what KPMR lists per unit"
+    );
+    assert_eq!(own(vec![], None), Some(vec![]), "none at all");
+}

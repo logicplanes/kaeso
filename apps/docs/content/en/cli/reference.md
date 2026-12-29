@@ -281,7 +281,7 @@ With `--project`, `list` shows the agent sessions that are stopped or slowed dow
 
 Verbs: `list`, `history`, `set`, `unset`, `cancel`
 
-The prices a project pays for its models ([project prices](../concepts/currencies.md#project-prices)). `set` takes the provider, `--model`, prices such as `--input` and `--output` per million tokens in `--currency`, `--percent` of KPMR's price for the prices left out, or without `--model` for every model of the provider, and `--starts` for a later start; `--body` adds long-context and unit prices as JSON, such as `{"prices":{"price_tiers":[…]}}`. `unset` ends a price, and `cancel` takes back a scheduled one before it starts.
+The prices a project pays for its models ([project prices](../concepts/currencies.md#project-prices)). `set` takes the provider, `--model`, prices such as `--input` and `--output` per million tokens and `--search` per web search in `--currency`, `--percent` of KPMR's price for the prices left out, or without `--model` for every model of the provider, and `--starts` for a later start; `--body` adds long-context and other unit prices as JSON, such as `{"prices":{"price_tiers":[…]}}`. A new price replaces the whole one in force, so name every price that is to stay. `unset` ends a price, and `cancel` takes back a scheduled one before it starts.
 
 ### Usage and logs
 

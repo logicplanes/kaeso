@@ -107,7 +107,7 @@ A custom provider that names its **Server**, such as Ollama, vLLM or llama.cpp, 
 
 KPMR knows nothing about your server, and a model listing names few of a model's values. When you add a model, Kaeso fills in what it can find, and you give the rest:
 
-- **Prices.** Input and output prices, and cache prices if the server reports cached tokens. For a provider that names its [server software](model-servers.md#server-software), they start at `0`, because the software charges nothing per token; set your own to charge budgets for the hardware. For a gateway that names prices in its model listing, Kaeso fills those in ([prices from the listing](#prices-from-the-listing)). It never fills in a price from KPMR, because that is another provider's. It charges every request at these prices and holds budgets to them ([limits and budgets](limits-and-budgets.md)). Set `0` for a server you don't pay per token.
+- **Prices.** Input and output prices, cache prices if the server reports cached tokens, and a price per web search if the model searches the web. For a provider that names its [server software](model-servers.md#server-software), they start at `0`, because the software charges nothing per token; set your own to charge budgets for the hardware. For a gateway that names prices in its model listing, Kaeso fills those in ([prices from the listing](#prices-from-the-listing)). It never fills in a price from KPMR, because that is another provider's. It charges every request at these prices and holds budgets to them ([limits and budgets](limits-and-budgets.md)). Set `0` for a server you don't pay per token.
 - **Limits.** The context window and the output limit, from the model listing or else from the model of the same name in KPMR. The listing gives the output limit as OpenRouter writes it (`max_completion_tokens`, also under `top_provider`). It gives the context window as OpenRouter and LM Studio write it (`context_length`), as vLLM, SGLang and TabbyAPI write it (`max_model_len`), as llama.cpp does (`meta.n_ctx`, the context the server runs with) and as Docker Model Runner does (`dmr.context_window`). Kaeso uses them for budgets and to fill in the output limit that Messages requires.
 - **Capabilities.** Inputs, outputs, tool calling, reasoning, structured output, temperature and effort levels, from the model of the same name in KPMR. Kaeso refuses a request that needs a capability the model doesn't have before it calls your server.
 
@@ -115,7 +115,7 @@ These values stay as you set them. Nothing updates them later.
 
 ### Prices from the listing
 
-Kaeso reads prices in one form, the one of [OpenRouter's model list](https://openrouter.ai/docs/api-reference/models/get-models), which gateways such as OrcaRouter use too: `pricing.prompt` and `pricing.completion` as decimal text, in US dollars per token. With them come the cache prices, and higher prices for long prompts from `overrides` or `tiers`. Under each value it took over, the dialog says that it is from the provider's list. You can change every one before you add the model.
+Kaeso reads prices in one form, the one of [OpenRouter's model list](https://openrouter.ai/docs/api-reference/models/get-models), which gateways such as OrcaRouter use too: `pricing.prompt` and `pricing.completion` as decimal text, in US dollars per token. With them come the cache prices, the price per web search from `web_search`, in US dollars per search, and higher prices for long prompts from `overrides` or `tiers`. Under each value it took over, the dialog says that it is from the provider's list. You can change every one before you add the model.
 
 A price in the wrong unit would be a wrong bill, so Kaeso takes no price when the unit is in doubt:
 
@@ -124,7 +124,9 @@ A price in the wrong unit would be a wrong bill, so Kaeso takes no price when th
 - The price is more than 50 times above or below the price of the same model in KPMR, or `0` for a model that costs something there. When that holds for most models KPMR knows, none of the list's prices is taken.
 - The model has a price per request that isn't 0.
 
-Some lists have more prices, such as for a web search or by the hour of the day. Kaeso names those it can't count.
+A price per web search alone is left out when it isn't text, is `0` or `-1`, or is above $1, which stands for a thousand searches.
+
+Some lists have more prices, such as for the images a model makes or by the hour of the day. Kaeso names those it can't count.
 
 ## Add its models
 

@@ -874,6 +874,6 @@
   "kaeso.usage.media.videos": "{count, plural, one {# video} other {# videos}}",
   "kaeso.usage.media.videosLong": "{count, plural, one {# video} other {# videos}}, {duration}",
   "kaeso.usage.unpriced": "{count, plural, one {# request} other {# requests}} unknown",
-  "kaeso.usage.unpricedHint": "{requests}; the amount leaves them out.",
+  "kaeso.usage.unpricedHint": "{requests}; the amount holds only what has a price.",
   "kaeso.usage.unpricedShort": "+{count} unknown"
 }

@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 
-use kaeso_core::catalogue::{Fields, PriceTier};
+use kaeso_core::catalogue::{Fields, PriceTier, UnitPrice};
 use kaeso_core::kpmr;
 use kaeso_kpp::ModelInfo;
 use rust_decimal::Decimal;
@@ -22,6 +22,10 @@ const MILLION: Decimal = Decimal::from_parts(1_000_000, 0, 0, false, 0);
 // any model that costs more than a dollar.
 const HIGHEST: Decimal = Decimal::from_parts(1_000, 0, 0, false, 0);
 
+// US dollars per web search. The dearest in OpenRouter's listing is 0.018 (2026-12-29); one above a
+// dollar is a price per thousand searches.
+const HIGHEST_SEARCH: Decimal = Decimal::ONE;
+
 // How far a listed price may be from the same model's in KPMR. Resellers differ by a few times;
 // another unit differs by a thousand.
 const FACTOR: Decimal = Decimal::from_parts(50, 0, 0, false, 0);
@@ -33,6 +37,7 @@ const CACHE_READ: &str = "input_cache_read";
 const CACHE_WRITE: &str = "input_cache_write";
 const CACHE_WRITE_1H: &str = "input_cache_write_1h";
 const REQUEST: &str = "request";
+const WEB_SEARCH: &str = "web_search";
 const TAKEN: [&str; 5] = [PROMPT, COMPLETION, CACHE_READ, CACHE_WRITE, CACHE_WRITE_1H];
 // Prices that are another's while they equal it: Kaeso counts these tokens at that price.
 const SAME_AS: [(&str, &str); 5] = [
@@ -54,7 +59,7 @@ const NO_PRICE: [&str; 5] = [
 /// The prices one model's listing gives.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Listed {
-    /// Only prices, in US dollars per million tokens; empty when the listing gives none that can
+    /// Only prices, in US dollars per million tokens or per web search; empty when the listing gives none that can
     /// be trusted.
     pub prices: Fields,
     /// Prices the listing has besides, by its own names, which the editor can't take over.
@@ -129,15 +134,28 @@ fn pricing(m: &ModelInfo) -> Option<Map<String, Value>> {
 // `0.000003999999984999999` for $4 a million (OrcaRouter, 2026-12-28), so a price is rounded to a
 // millionth of a dollar, which no real one goes below.
 fn per_million(v: &Value) -> Option<Decimal> {
+    Some(rounded(as_text(v)?.checked_mul(MILLION)?))
+}
+
+fn as_text(v: &Value) -> Option<Decimal> {
     let text = v.as_str()?;
     let (int, frac) = text.split_once('.').unwrap_or((text, "0"));
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     if !digits(int) || !digits(frac) {
         return None;
     }
-    Some(rounded(
-        Decimal::from_str_exact(text).ok()?.checked_mul(MILLION)?,
-    ))
+    Decimal::from_str_exact(text).ok()
+}
+
+// A 0 stands for a price the gateway doesn't know as often as for a free search.
+fn per_search(v: &Value) -> Option<UnitPrice> {
+    let usd = rounded(as_text(v)?);
+    (!usd.is_zero() && usd <= HIGHEST_SEARCH).then(|| UnitPrice {
+        per: "search".to_owned(),
+        of: "input".to_owned(),
+        usd,
+        ..UnitPrice::default()
+    })
 }
 
 fn rounded(price: Decimal) -> Decimal {
@@ -193,6 +211,7 @@ fn token_prices(p: &Map<String, Value>) -> Option<Fields> {
         cache_read_price: price(CACHE_READ),
         cache_write_price: price(CACHE_WRITE),
         cache_write_1h_price: price(CACHE_WRITE_1H),
+        unit_prices: named(WEB_SEARCH).and_then(per_search).map(|u| vec![u]),
         ..Fields::default()
     };
     fields.price_tiers = Some(long_prompt_prices(p, &fields)?).filter(|t| !t.is_empty());
@@ -293,6 +312,7 @@ fn left_out(p: &Map<String, Value>, taken: &Fields) -> Vec<String> {
             CACHE_READ => taken.cache_read_price.is_some(),
             CACHE_WRITE => taken.cache_write_price.is_some(),
             CACHE_WRITE_1H => taken.cache_write_1h_price.is_some(),
+            WEB_SEARCH => taken.unit_prices.is_some(),
             "tiers" => true,
             "overrides" => value
                 .as_array()
@@ -369,7 +389,44 @@ mod tests {
         }));
         assert_eq!(open.prices.cache_write_price, usd("2.5"));
         assert_eq!(open.prices.cache_write_1h_price, usd("4"));
-        assert_eq!(open.left_out, ["web_search"]);
+        assert_eq!(per_search(&open), usd("0.01"));
+        assert!(open.left_out.is_empty(), "{:?}", open.left_out);
+    }
+
+    fn per_search(listed: &Listed) -> Option<Decimal> {
+        kaeso_core::cost::search_price(&listed.prices)
+    }
+
+    #[test]
+    fn a_price_per_web_search_is_taken_only_as_dollars_per_search() {
+        let search = |price: Value| {
+            priced(serde_json::json!({
+                "prompt": "0.000002", "completion": "0.00001", "web_search": price,
+            }))
+        };
+        for (price, expected) in [
+            ("0.0025", "0.0025"),
+            ("0.010000000000000002", "0.01"),
+            ("1", "1"),
+        ] {
+            let listed = search(price.into());
+            assert_eq!(per_search(&listed), usd(expected), "{price}");
+            assert!(listed.left_out.is_empty(), "{price}");
+        }
+        for (why, price) in [
+            ("a number", serde_json::json!(0.01)),
+            ("a price that varies", serde_json::json!("-1")),
+            ("a currency sign", serde_json::json!("$0.01")),
+            ("per thousand searches", serde_json::json!("10")),
+        ] {
+            let listed = search(price);
+            assert_eq!(listed.prices.unit_prices, None, "{why}");
+            assert_eq!(listed.prices.input_price, usd("2"), "{why}");
+            assert_eq!(listed.left_out, ["web_search"], "{why}");
+        }
+        let zero = search("0".into());
+        assert_eq!(zero.prices.unit_prices, None);
+        assert!(zero.left_out.is_empty());
     }
 
     #[test]

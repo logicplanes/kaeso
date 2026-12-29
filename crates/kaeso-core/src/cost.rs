@@ -13,7 +13,7 @@ mod unpriced;
 pub use named::{Attempt, Further, answers_as, fallback_attempts, further_models};
 pub use settings::{VideoSettings, image_style, video_settings};
 pub use unpriced::{
-    LONG_CONTEXT_TOKENS, ProviderRun, Unpriced, cap_searches, provider_run, unpriced,
+    LONG_CONTEXT_TOKENS, Lacks, ProviderRun, Unpriced, cap_searches, provider_run, unpriced,
 };
 
 const MILLION: Decimal = Decimal::from_parts(1_000_000, 0, 0, false, 0);

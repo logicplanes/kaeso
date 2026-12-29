@@ -516,7 +516,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
               {custom.found.names.includes("input_price")
                 ? t(
                     "models.ownFoundPrices",
-                    "Kaeso filled in what {provider} and KPMR say about {model}. The prices are from {provider}'s list, read as US dollars per token; check them before you add it.",
+                    "Kaeso filled in what {provider} and KPMR say about {model}. The prices are from {provider}'s list, read as US dollars per token or web search; check them before you add it.",
                     { provider: name, model: custom.modelId },
                   )
                 : t("models.ownFound", "Kaeso filled in what {provider} and KPMR say about {model}; check it and set its prices.", {

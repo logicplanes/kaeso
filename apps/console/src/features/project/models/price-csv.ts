@@ -43,12 +43,15 @@ function versionRow(provider: string, model: string | null | undefined, v: Price
   return CSV_COLUMNS.map((c) => cell(values[c])).join(",");
 }
 
+// A version of long-prompt or unit prices alone would be a line that sets nothing, which the gateway refuses.
+const inTheFile = (v: PriceVersionView) => !!v.percent || CSV_PRICES.some((k) => v.prices?.[k]);
+
 /** The project's prices in force and scheduled, one version a line, as the import reads them back. */
 export function pricesCsv(rows: readonly ProjectPriceView[]): string {
   const lines = [CSV_COLUMNS.join(",")];
   for (const row of rows) {
     for (const v of [...(row.current ? [row.current] : []), ...row.scheduled]) {
-      if (!v.removed) lines.push(versionRow(row.provider, row.model_id, v));
+      if (!v.removed && inTheFile(v)) lines.push(versionRow(row.provider, row.model_id, v));
     }
   }
   return `${lines.join("\n")}\n`;
@@ -123,11 +126,14 @@ function holds(v: PriceVersionView, set: PriceSet, startsAt: Date | null): boole
   );
 }
 
-// Long-prompt and unit prices aren't in the file; a new version of a price keeps those of the one in force.
-function keptPrices(v: PriceVersionView | null | undefined, currency: string): Record<string, unknown> {
+// Long-prompt and unit prices aren't in the file; a new version of a price keeps those of the one in force, unless the line's own
+// prices are in another currency.
+function keptPrices(v: PriceVersionView | null | undefined, currency: string | undefined): Record<string, unknown> {
   const p = (v?.prices ?? {}) as Record<string, unknown>;
-  if (((p.currency as string | null | undefined) ?? "USD") !== currency) return {};
-  return Object.fromEntries(["price_tiers", "unit_prices"].filter((k) => Array.isArray(p[k]) && (p[k] as unknown[]).length).map((k) => [k, p[k]]));
+  const own = (p.currency as string | null | undefined) ?? "USD";
+  if (currency && currency !== own) return {};
+  const kept = ["price_tiers", "unit_prices"].filter((k) => Array.isArray(p[k]) && (p[k] as unknown[]).length).map((k) => [k, p[k]]);
+  return kept.length ? { ...Object.fromEntries(kept), currency: own } : {};
 }
 
 /** The prices of a file the export wrote, or one in its columns: a line a model or provider, its prices from its start. */
@@ -187,7 +193,7 @@ export function parsePricesCsv(text: string, now: Date, known: readonly ProjectP
       continue;
     }
     if (set.model_id) {
-      const kept = keptPrices(entry?.current, (prices.currency as string | undefined) ?? "USD");
+      const kept = keptPrices(entry?.current, Object.keys(prices).length ? (prices.currency ?? "USD") : currency);
       if (Object.keys(kept).length) set.prices = { ...prices, ...kept } as NonNullable<PriceSet["prices"]>;
     }
     sets.push(set);

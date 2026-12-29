@@ -44,11 +44,11 @@ Kaeso bepreist eine Anfrage nach ihren Tokens und nach den Websuchen, die ihr An
 
 Werkzeuge, die die App selbst ausführt, sind erlaubt: Funktionen und eigene Werkzeuge, `bash`, `text_editor`, `computer`, `memory` und `wait` von Anthropic sowie `local_shell`, `apply_patch`, `computer_use_preview` und die `namespace`-Tools von OpenAI, die Funktionen gruppieren. Token-Budgets und Raten lehnen diese Funktionen nicht ab, und ohne Ausgabenbudget sind alle Funktionen erlaubt.
 
-Um eine solche Funktion zu nutzen, rufen Sie sie mit einem Schlüssel auf, für den kein Ausgabenbudget gilt: weder das des Schlüssels noch das seines Inhabers noch das des Projekts. Die Fehlermeldung nennt die Funktion und die Ebene des Budgets, etwa „This key has a spend budget that can't price `code_execution_20250825`; ask an admin.“ Fehlt einer Websuche nur ihre Obergrenze, in einem Projekt, das keine setzt, nennt die Meldung stattdessen das Feld, das die App senden muss, etwa „This key has a spend budget, so a web search needs `max_uses`.“
+Um eine solche Funktion zu nutzen, rufen Sie sie mit einem Schlüssel auf, für den kein Ausgabenbudget gilt: weder das des Schlüssels noch das seines Inhabers noch das des Projekts. Die Fehlermeldung nennt die Funktion und die Ebene des Budgets, etwa „This key has a spend budget that can't price `code_execution_20250825`; ask an admin.“ Fehlt einer Websuche nur ihre Obergrenze, in einem Projekt, das keine setzt, nennt die Meldung stattdessen das Feld, das die App senden muss, etwa „This key has a spend budget, so a web search needs `max_uses`.“ Fehlt ihr der Preis, nennt die Meldung, wo er festgelegt wird: „This key has a spend budget, so a web search needs a price in Models › Prices.“
 
 ### Websuchen und langer Kontext
 
-Eine Websuche ist unter einem Ausgabenbudget erlaubt, wenn das Modell einen Preis pro Suche hat und die Anfrage ihre Suchen begrenzt. Der Preis stammt aus dem Katalog oder aus den von Hand gesetzten Preisen pro Einheit des Modells ([Modelle und Aliasse](../console/models-and-aliases.md#werte-eines-modells-ändern)).
+Eine Websuche ist unter einem Ausgabenbudget erlaubt, wenn das Modell einen Preis pro Suche hat und die Anfrage ihre Suchen begrenzt. Der Preis ist der von KPMR oder der, den Sie als **Preis pro Websuche** festlegen, im Formular eines eigenen Modells oder unter **Modelle** › **Preise** ([Preise](../console/models-and-aliases.md#preise)).
 
 | Anfrage | Obergrenze |
 | --- | --- |

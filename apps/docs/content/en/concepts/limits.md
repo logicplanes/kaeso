@@ -44,11 +44,11 @@ Kaeso prices a request by its tokens, and by the web searches its provider repor
 
 Tools the app runs itself pass: functions and custom tools, Anthropic's `bash`, `text_editor`, `computer`, `memory` and `wait`, and OpenAI's `local_shell`, `apply_patch`, `computer_use_preview` and the `namespace` tools that group functions. Token budgets and rates don't refuse these features, and without a spend budget every feature passes.
 
-To use such a feature, call it with a key that no spend budget covers: not the key's, its owner's or the project's. The error message names the feature and the budget's level, such as "This key has a spend budget that can't price `code_execution_20250825`; ask an admin." A web search that lacks only its cap, in a project that sets none, names the field to send instead, such as "This key has a spend budget, so a web search needs `max_uses`."
+To use such a feature, call it with a key that no spend budget covers: not the key's, its owner's or the project's. The error message names the feature and the budget's level, such as "This key has a spend budget that can't price `code_execution_20250825`; ask an admin." A web search that lacks only its cap, in a project that sets none, names the field to send instead, such as "This key has a spend budget, so a web search needs `max_uses`." One that lacks its price names where to set it: "This key has a spend budget, so a web search needs a price in Models › Prices."
 
 ### Web searches and long context
 
-A web search passes under a spend budget when the model has a price per search and the request caps its searches. The price comes from the catalogue or from the model's prices per unit, set by hand ([models and aliases](../console/models-and-aliases.md#change-a-models-values)).
+A web search passes under a spend budget when the model has a price per search and the request caps its searches. The price is KPMR's or the one you set as **Price per web search**, in the form of a custom model or under **Models** › **Prices** ([prices](../console/models-and-aliases.md#prices)).
 
 | Request | Cap |
 | --- | --- |

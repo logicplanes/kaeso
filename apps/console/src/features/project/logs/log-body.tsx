@@ -29,7 +29,7 @@ import {
 import { LoadFailed } from "~/features/org/load-failed";
 import { formatBytes, formatDate, formatNumber, formatPercent } from "@logicplanes/kaeso-ui/format";
 import { isApiError } from "~/api/errors";
-import type { LogClientSessionView, LogEntryView, RouteLabelView } from "~/api/generated/types";
+import type { Fields, LogClientSessionView, LogEntryView, RouteLabelView } from "~/api/generated/types";
 import { logEntryQuery } from "~/api/queries/logs";
 import { keyByIdQuery, projectMemberByIdQuery, serviceAccountByIdQuery } from "~/api/queries/by-id";
 import { useModelApiOrigin } from "~/auth/addresses";
@@ -64,7 +64,9 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { trippedText } from "./agent-tripped";
 import { foundLabel, guardrailActionLabel, guardrailFailureLabel, guardrailPhaseLabel } from "~/format/guardrails";
 import { bestNumber, byLabel, unclassifiedLabel } from "../models/route-editor/labels";
+import { searchPriceOf } from "../models/search-price";
 import { t } from "~/i18n";
+import { tRich } from "~/i18n/rich";
 import { Missing } from "~/shell/missing";
 import { fetched } from "~/shell/route-file";
 import { common } from "~/i18n/common";
@@ -318,6 +320,10 @@ function useTargets(org: string, project: string, e: LogEntryView) {
   const sender = !!(user ? member : account).data?.item;
   return {
     model: model && `${base}/models?model=${model.id}`,
+    searchPrice:
+      model && rights.has("prices.manage") && !searchPriceOf(model.effective.unit_prices)
+        ? `${base}/models?tab=prices&set=${encodeURIComponent(`${model.provider}/${model.model_id}`)}`
+        : undefined,
     alias: alias && `${base}/models/aliases/${alias.id}`,
     key: key.data?.item ? `${base}/keys?key=${e.key_id}` : undefined,
     sender: sender ? (user ? `${base}/members?member=${e.principal_id}` : `${base}/service-accounts?account=${e.principal_id}`) : undefined,
@@ -326,6 +332,29 @@ function useTargets(org: string, project: string, e: LogEntryView) {
     eval: e.eval_run_id && rights.has("evals.view") ? `${base}/evals?eval=${e.eval_run_id}` : undefined,
     log: (id: string) => `${base}/logs?log=${id}`,
   };
+}
+
+// The providers whose replies can name a rate Kaeso has no price for, `NAMES_RATES` in the gateway's costs.
+const NAMES_RATES = new Set(["anthropic", "google", "openai"]);
+
+// Whether the cost is unknown for want of a price per web search: every token had its price and nothing else was counted. `maybe` for a
+// provider that may have billed another rate instead. Kaeso caps only the searches it has a price for.
+function searchUnpriced(e: LogEntryView): "yes" | "maybe" | null {
+  const p = e.prices as Pick<Fields, "input_price" | "output_price" | "input_audio_price"> | null | undefined;
+  if (e.cost_known || e.media || e.search_cap || !p?.input_price || !p.output_price || p.input_audio_price) return null;
+  return NAMES_RATES.has(e.provider) ? "maybe" : "yes";
+}
+
+function missingPrice(unpriced: "yes" | "maybe" | null, setsIt: string | undefined): ReactNode {
+  if (unpriced && setsIt) {
+    const set = { set: <Link href={setsIt}>{t("models.prices.set", "Set price")}</Link> };
+    return unpriced === "yes"
+      ? tRich("logs.inspector.searchUnpricedSet", "The model had no price per web search · {set}", set)
+      : tRich("logs.inspector.maybeSearchSet", "No price for all it used, such as a web search · {set}", set);
+  }
+  return unpriced === "yes"
+    ? t("logs.inspector.searchUnpriced", "The model had no price per web search")
+    : t("logs.inspector.costUnknown", "No price for what it made");
 }
 
 const ELSE = "else";
@@ -377,6 +406,7 @@ function Overview({
   const embeddings = isEmbedding(e);
   const share = embeddings || isRerank(e) ? null : cachedShare(u);
   const unmarked = sentWithoutBreakpoint(e);
+  const unpriced = searchUnpriced(e);
   const caching = [
     ...(share !== null ? [{ label: t("logs.inspector.cachedShare", "Read from the cache"), value: formatPercent(share) }] : []),
     ...(known(e.cache_breakpoints) ? [{ label: t("logs.inspector.cacheBreakpoints", "Cache breakpoints"), value: formatNumber(e.cache_breakpoints) }] : []),
@@ -476,14 +506,18 @@ function Overview({
           },
           {
             label: common.cost(),
-            value: e.cost_known ? shownCost(e).money.cost(shownCost(e).amount) : t("kaeso.usage.costUnknown", "Unknown"),
+            value: e.cost_known
+              ? shownCost(e).money.cost(shownCost(e).amount)
+              : unpriced === "yes" && Number(e.cost) > 0
+                ? t("logs.inspector.costAtLeast", "At least {cost}", { cost: shownCost(e).money.cost(shownCost(e).amount) })
+                : t("kaeso.usage.costUnknown", "Unknown"),
             detail:
               e.cost_basis === "none"
                 ? t("logs.inspector.notBilled", "Not billed")
                 : !e.cost_known
                   ? e.endpoint.endsWith("/expired")
                     ? t("logs.inspector.costUnasked", "Kaeso couldn't ask the provider how the job ended")
-                    : t("logs.inspector.costUnknown", "No price for what it made")
+                    : missingPrice(unpriced, targets.searchPrice)
                   : e.cost_basis === "measured"
                     ? t("logs.inspector.costMeasured", "From the audio's length, which Kaeso read from the file")
                     : e.cost_basis === "source"
