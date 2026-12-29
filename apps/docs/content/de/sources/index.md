@@ -30,7 +30,7 @@ Kaeso zeigt den Schlüssel der Quelle einmal, mit den genauen Zeilen, die ihren 
 
 Öffnen Sie eine Quelle, um ihre Aktivität pro Tag zu sehen, mit den ausgelassenen Duplikaten und dem Abgelehnten. Ihre Detailansicht zeigt auch den Grund der letzten Ablehnung und ihre Einrichtungszeilen, mit einem Platzhalter für den Schlüssel. **Anfragen ansehen** öffnet das Anfrageprotokoll nur mit ihren Anfragen.
 
-Im Anfrageprotokoll trägt eine beobachtete Anfrage die Markierung **Beobachtet** und nennt ihre Quelle, wo sonst ein Schlüssel stünde. Der Filter **Gemeldet von** zeigt die Anfragen einer Quelle, der Filter **Quelle** alle beobachteten. **Analysen** schlüsselt die Nutzung **Nach Quelle** auf, die eigenen Anfragen des Gateways getrennt von denen jeder Quelle, und das Tool-Aufruf-Protokoll zeigt die MCP-Aufrufe, die eine Quelle gemeldet hat.
+Im Anfrageprotokoll trägt eine beobachtete Anfrage die Markierung **Beobachtet** und nennt ihre Quelle, wo sonst ein Schlüssel stünde. Der Filter **Gemeldet von** zeigt die Anfragen einer Quelle, der Filter **Quelle** alle beobachteten. Die **Analysen** eines Projekts teilen die Nutzung unter **Mehr** nach Quellen auf, die eigenen Anfragen des Gateways getrennt von denen jeder Quelle, und das Tool-Aufruf-Protokoll zeigt die MCP-Aufrufe, die eine Quelle gemeldet hat.
 
 ## Quelle ändern
 

@@ -26,7 +26,7 @@ import { daysBetween, fullDayLabel, shiftDay, utcDay } from "~/format/period";
 import { locale, t } from "~/i18n";
 import { LimitFigure } from "~/kaeso/limit-figure";
 import { METRICS, metricTotal, PREVIOUS, rankedBy, type MetricId } from "~/kaeso/overview/metrics";
-import { useMinute } from "~/kaeso/overview/timeline";
+import { useMinute } from "~/kaeso/use-minute";
 import { usePhone } from "~/shell/use-phone";
 import { useMediaQuery } from "@logicplanes/kaeso-ui/utils";
 import {

@@ -1,19 +1,18 @@
-import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { OrgAnalyticsPage } from "~/features/org-home/org-analytics-page";
-import { movedOrgView, ORG_VIEWS, orgAnalyticsSearch, type OrgView } from "~/kaeso/overview/views";
+import { askAhead, boardSearch, ORG_SPLITS, splitAt, splitOr } from "~/kaeso/analytics/address";
 
 export const Route = createFileRoute("/_app/orgs/$org/analytics_/$view")({
-  validateSearch: orgAnalyticsSearch,
-  beforeLoad: ({ params, location }) => {
-    const moved = movedOrgView(params.view, (location.search as { by?: unknown }).by);
-    if (moved)
-      throw redirect({ to: "/orgs/$org/analytics/$view", params: { ...params, view: moved }, search: orgAnalyticsSearch(location.search), replace: true });
-    if (!ORG_VIEWS.includes(params.view as OrgView)) throw notFound();
-  },
+  validateSearch: boardSearch,
+  // Hardly anyone comes by an address from before the board, so what knows those loads only then.
+  beforeLoad: ({ params, location }) =>
+    splitAt(params.view, ORG_SPLITS) ? undefined : import("~/kaeso/analytics/moved").then((m) => m.leadOn(params, location.search)),
+  loaderDeps: ({ search }) => boardSearch(search),
+  loader: ({ context, params, deps }) => void askAhead(context.queryClient, params, splitOr(params.view, ORG_SPLITS), deps),
   component: AnalyticsView,
 });
 
 function AnalyticsView() {
   const { org, view } = Route.useParams();
-  return <OrgAnalyticsPage org={org} view={view as OrgView} search={Route.useSearch({ select: orgAnalyticsSearch, structuralSharing: true })} />;
+  return <OrgAnalyticsPage org={org} by={splitOr(view, ORG_SPLITS)} search={Route.useSearch({ select: boardSearch, structuralSharing: true })} />;
 }

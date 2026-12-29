@@ -29,6 +29,7 @@ export const docs = {
       onSelectionChange: "Called with the selected rows.",
       onSortingChange: "Called with the new sort order.",
       ref: "A ref to the outer element.",
+      rowOpens: "Whether a row can be opened, where some can't, such as one that sums up the rest; every row can if left out.",
       rowMenu: "Items for a row's context menu (right-click).",
       selectable: "Adds a checkbox to every row, named after the row's first text column; Space, Shift with the arrows and ⌘A select from the keyboard.",
       canSelectRow: "Whether a row can be selected; a row that can't keeps a disabled checkbox, and select all skips it.",

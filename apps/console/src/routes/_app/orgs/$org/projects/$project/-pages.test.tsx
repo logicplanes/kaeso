@@ -4,6 +4,7 @@ import { ORG, PROJECT, signedIn } from "~/test/fixtures";
 import { apiKey, catalogueModel, limit, listed, modelsApi, projectData, projectMember, serviceAccount } from "~/test/fixtures/project";
 import { listPage, logEntry, logRow, logsData } from "~/test/fixtures/project-logs";
 import { auditEvent } from "~/test/fixtures/shell";
+import { usageSplit } from "~/test/fixtures/split";
 import { on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
@@ -11,27 +12,11 @@ const BASE = `/orgs/${ORG}/projects/${PROJECT}`;
 const sent = (path: string) => requests("GET", path).map((r) => Object.fromEntries(r.query));
 
 describe("the project analytics address", () => {
-  it("breaks usage down the way the address asks", async () => {
+  it("ignores a figure and a period it doesn't know", async () => {
     signedIn();
-    on("GET", "orgs/:org/projects/:project/usage/span", { first_day: "2026-09-01", last_day: "2026-10-15" });
-    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
-    on("GET", "orgs/:org/projects/:project/models", { data: [] });
-    on("GET", "orgs/:org/projects/:project/logs", listed([]));
-    await renderApp(`${BASE}/analytics?by=key&period=7d`);
-    expect(await screen.findByRole("heading", { name: "Analytics", level: 1 })).toBeInTheDocument();
-    await waitFor(() => expect(sent("orgs/:org/projects/:project/usage").map((q) => q.group_by)).toContain("key"));
-    expect((await screen.findAllByText("Last 7 days")).length).toBeGreaterThan(0);
-  });
-
-  it("ignores a breakdown and period it doesn't know", async () => {
-    signedIn();
-    on("GET", "orgs/:org/projects/:project/usage/span", { first_day: null, last_day: null });
-    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
-    on("GET", "orgs/:org/projects/:project/models", { data: [] });
-    on("GET", "orgs/:org/projects/:project/logs", listed([]));
-    await renderApp(`${BASE}/analytics?by=week&period=forever`);
-    await waitFor(() => expect(sent("orgs/:org/projects/:project/usage").map((q) => q.group_by)).toContain("model"));
-    expect(sent("orgs/:org/projects/:project/usage").map((q) => q.group_by)).not.toContain("week");
+    on("GET", "orgs/:org/projects/:project/usage/split", usageSplit([]));
+    await renderApp(`${BASE}/analytics?metric=planets&period=forever`);
+    await waitFor(() => expect(sent("orgs/:org/projects/:project/usage/split")[0]).toMatchObject({ by: "model", top_by: "cost" }));
     expect(screen.getAllByText("Last 30 days").length).toBeGreaterThan(0);
   });
 });

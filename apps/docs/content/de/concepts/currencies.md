@@ -34,7 +34,7 @@ Instanz-Admins schalten den Abruf unter **Wechselkurse holen** in der [Instanzve
 
 Analysen, die Übersichten, die Aufschlüsselungen, die Anfrageprotokolle, der Playground, geteilte Links und die wöchentlichen und monatlichen Kosten-E-Mails zeigen Ausgaben in der Währung der Organisation, etwa `12,40 €`.
 
-- **Der Kurs jedes Tages.** Ausgaben werden zum Kurs des Tages umgerechnet, an dem sie anfielen, ein Wochenende oder Feiertag zu dem des Arbeitstags davor; eine Summe addiert die Beträge der einzelnen Tage. Tage vor den ältesten Kursen nutzen den neuesten, und Analysen sagt, welche Kurse genutzt wurden.
+- **Der Kurs jedes Tages.** Ausgaben werden zum Kurs des Tages umgerechnet, an dem sie anfielen, ein Wochenende oder Feiertag zu dem des Arbeitstags davor; eine Summe addiert die Beträge der einzelnen Tage. Tage vor den ältesten Kursen nutzen den neuesten, und die Liste in den Analysen sagt, welche Kurse genutzt wurden.
 - **Das Format Ihrer Sprache.** Symbol, seine Stellung und die Trennzeichen folgen Ihrer Sprache, etwa `€12.40` auf Englisch und `12,40 €` auf Deutsch.
 - **Downloads.** Die CSV einer Aufschlüsselung und der CSV-Export des Anfrageprotokolls haben die Kosten in der Währung der Organisation, nach ihrem Code benannt, und daneben die Kosten in US-Dollar für die Buchhaltung.
 

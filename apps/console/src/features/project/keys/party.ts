@@ -43,7 +43,7 @@ function labelOf(p: PartyRef, session: WhoAmI, people: People): PartyLabel {
   return named(p.id ?? p.kind);
 }
 
-/** Names whoever a project's page shows: `label` as it draws, `load` for all of them at once, such as for a download. */
+/** Names whoever a project's page shows. */
 export function useParties(org: string, project: string) {
   const session = useSession();
   const rights = useProjectRights(org, project);
@@ -69,13 +69,7 @@ export function useParties(org: string, project: string) {
       }),
     [session, findMember, findAccount, outsider],
   );
-  const load = async (parties: readonly PartyRef[]): Promise<(p: PartyRef) => string> => {
-    const ids = (kind: string) => parties.flatMap((p) => (p.kind === kind && p.id && p.id !== session.user.id ? [p.id] : []));
-    const [member, account] = await Promise.all([members.load(ids("user")), accounts.load(ids("service_account"))]);
-    const stranger = await outsiders.load(ids("user").filter((id) => !member(id)));
-    return (p) => partyText(labelOf(p, session, { member, outsider: stranger, account }));
-  };
-  return { label, load };
+  return { label };
 }
 
 /** A name in running text: a short mark until it is in, rather than an id that turns into a name. */

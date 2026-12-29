@@ -16,7 +16,6 @@ const lost = vi.hoisted(() => async (original: () => Promise<object>) => {
 vi.mock("@logicplanes/kaeso-ui/charts/timeseries", lost);
 vi.mock("~/kaeso/overview/home-figures", lost);
 vi.mock("~/features/org-home/org-glance", lost);
-vi.mock("~/features/org-home/org-key-usage", lost);
 vi.mock("~/features/project/overview-glance", lost);
 
 const TITLE = "Part of the console couldn't load";
@@ -59,21 +58,5 @@ describe("a page with parts that couldn't load", () => {
       expect(screen.getByRole("heading", { level: 1, name: "Overview" })).toBeInTheDocument();
     }
     expect(screen.getByRole("link", { name: "October spend" })).toBeInTheDocument();
-  });
-
-  it("brings back the provider keys' usage under the page's own tabs", async () => {
-    on("GET", "orgs/:org/usage", ({ query }: { query: URLSearchParams }) => ({
-      data: query.get("group_by") === "billed_to" ? [orgUsageRow("none", { requests: 10 })] : [],
-    }));
-    on("GET", "orgs/:org/usage/timeline", { data: [] });
-    const { user } = await renderApp(`/orgs/${ORG}/analytics/provider-keys?from=2026-10-01&to=2026-10-07`);
-    await waitFor(() => expect(missing()).toHaveLength(1));
-    const tab = screen.getByRole("tab", { name: "Provider keys" });
-    expect(tab).toHaveAttribute("aria-selected", "true");
-    server.gone = false;
-    await user.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("list", { name: "Requests by key that paid" })).toBeInTheDocument();
-    expect(missing()).toHaveLength(0);
-    expect(tab).toBeInTheDocument();
   });
 });

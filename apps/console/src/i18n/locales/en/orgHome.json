@@ -364,7 +364,6 @@
   "orgHome.mcp.unseenProjects": "{count, plural, one {# project} other {# projects}} you can't see",
   "orgHome.mcp.waitingForSignIn": "Waiting for the sign-in in the new tab…",
   "orgHome.mcp.whoseAccount": "Whose account",
-  "orgHome.member": "Member",
   "orgHome.membersAndInvited": "Members, {pending} invited",
   "orgHome.nameYou": "{name} (you)",
   "orgHome.namesAndMore": "{names} and {count} more",

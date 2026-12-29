@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cellWidth, headerWidth, textWidth } from "./text-width";
+import { cellWidth, figureWidth, headerWidth, textWidth } from "./text-width";
 
 describe("textWidth", () => {
   it("gives Chinese, Korean and full-width characters a full em and Latin letters about half of one", () => {
@@ -59,5 +59,15 @@ describe("cellWidth", () => {
     expect(cellWidth(["Kaeso set up"], { min: 152, max: 320 })).toBe(152);
     expect(cellWidth(["x".repeat(80)], { min: 152, max: 264 })).toBe(264);
     expect(cellWidth([], { min: 152, max: 264 })).toBe(152);
+  });
+
+  it("gives a column of figures what its head or its widest figure needs, and no more", () => {
+    // The widths a browser draws: "Change" 44px, "95. Perzentil" 73px, "+3.8%" 45px, "$0.000055" 76px.
+    expect(figureWidth("Change", [], 0)).toBe(68);
+    expect(figureWidth("95. Perzentil", ["25,5 s"], 0)).toBe(102);
+    expect(figureWidth("Cost", ["+3.8%"], 0)).toBe(70);
+    expect(figureWidth("Cost", ["$0.000055"], 0)).toBe(101);
+    expect(figureWidth("费用", ["1.42亿"], 56)).toBe(70);
+    expect(figureWidth("Cost", [], 56)).toBe(56);
   });
 });

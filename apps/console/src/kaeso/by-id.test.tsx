@@ -12,9 +12,8 @@ import { useById } from "./by-id";
 
 const KEYS = "orgs/:org/projects/:project/keys";
 
-function Names({ ids, enabled = true, tell }: { ids: string[]; enabled?: boolean; tell?: (load: ReturnType<typeof useById>["load"]) => void }) {
-  const { find, load } = useById((id) => keyByIdQuery(ORG, PROJECT, id), enabled);
-  tell?.(load);
+function Names({ ids, enabled = true }: { ids: string[]; enabled?: boolean }) {
+  const { find } = useById((id) => keyByIdQuery(ORG, PROJECT, id), enabled);
   return ids.map((id) => {
     const key = find(id);
     return <p key={id}>{`${id}: ${key === undefined ? "waits" : (key?.name ?? "nobody")}`}</p>;
@@ -79,14 +78,6 @@ it("gives up on a name that can't be asked for, and asks nothing without the rig
   expect(screen.getByText("key_2: nobody")).toBeInTheDocument();
   await act(async () => {});
   expect(requests("GET", KEYS).filter((r) => r.query.get("ids") === "key_2")).toEqual([]);
-});
-
-it("loads names no row has drawn, as a download needs them", async () => {
-  on("GET", KEYS, answers);
-  let load: ReturnType<typeof useById<{ name: string }>>["load"] | undefined;
-  show(<Names ids={[]} tell={(l) => (load = l as typeof load)} />);
-  const find = await load?.(["key_1", "key_gone"]);
-  expect([find?.("key_1")?.name, find?.("key_gone")]).toEqual(["name of key_1", null]);
 });
 
 const text = () => document.body.textContent;
@@ -171,11 +162,4 @@ it("waits a moment for a whole list the page is loading, and asks by itself when
   await failing;
   expect(await screen.findByText("key_1: name of key_1")).toBeInTheDocument();
   expect(ids()).toEqual(["key_1"]);
-});
-
-it("loads no names for a download without the right", async () => {
-  let load: ReturnType<typeof useById>["load"] | undefined;
-  show(<Names ids={[]} enabled={false} tell={(l) => (load = l)} />);
-  expect((await load?.(["key_1"]))?.("key_1")).toBeNull();
-  expect(requests("GET", KEYS)).toEqual([]);
 });

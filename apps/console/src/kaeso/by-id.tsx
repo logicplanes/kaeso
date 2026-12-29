@@ -15,7 +15,6 @@ export interface ById<T> {
   find: Find<T>;
   /** Whether it couldn't be asked for, which isn't the same as not being there. */
   failed: (id: string) => boolean;
-  load: (ids: readonly string[]) => Promise<Find<T>>;
 }
 
 const answersOf = <T,>(results: { data?: Found<T> | undefined; isError: boolean }[]): Answer<T>[] =>
@@ -54,13 +53,7 @@ export function useById<T>(query: (id: string) => ByIdQuery<T>, enabled: boolean
     [enabled, ask, known, query, queryClient],
   );
   const failed = useCallback((id: string) => known.get(id)?.failed ?? false, [known]);
-  const load = async (ids: readonly string[]): Promise<Find<T>> => {
-    if (!enabled) return () => null;
-    const found = await Promise.allSettled([...new Set(ids)].map((id) => queryClient.ensureQueryData(query(id))));
-    const items = new Map(found.flatMap((f) => (f.status === "fulfilled" ? [[f.value.id, f.value.item] as const] : [])));
-    return (id) => items.get(id) ?? null;
-  };
-  return { find, failed, load };
+  return { find, failed };
 }
 
 export const NameOnItsWay = () => <Skeleton shape="line" announce className="w-full max-w-96" />;

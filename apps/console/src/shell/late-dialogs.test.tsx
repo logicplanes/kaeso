@@ -27,7 +27,7 @@ vi.mock("./whats-new-dialog", gone);
 vi.mock("~/auth/recent-sign-in-dialog", gone);
 vi.mock("~/kaeso/share-dialog", gone);
 vi.mock("~/kaeso/overview/period-menu", gone);
-vi.mock("~/features/project/analytics-breakdown", gone);
+vi.mock("~/features/project/overview-glance", gone);
 vi.mock("~/features/sign-in/sign-in-steps", gone);
 vi.mock("~/kaeso/allowed-networks", gone);
 
@@ -131,9 +131,9 @@ describe("what a person opens after an update took its file", () => {
     }
   });
 
-  it("reloads from the notice, and from a page whose whole content is missing", async () => {
+  it("reloads from the notice, and from where a part of a page is missing", async () => {
     const reload = vi.spyOn(window.location, "reload").mockImplementation(() => undefined);
-    const { user } = await renderApp(projectPath("analytics/breakdown"));
+    const { user } = await renderApp(projectPath());
     await user.click(await screen.findByRole("button", { name: "Reload" }));
     expect(reload).toHaveBeenCalledTimes(1);
     act(openFeedback);

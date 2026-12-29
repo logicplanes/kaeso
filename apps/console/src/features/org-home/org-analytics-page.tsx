@@ -1,96 +1,36 @@
-import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { AppFrame, Empty, Tabs, icons } from "@logicplanes/kaeso-ui";
+import { AppFrame, Empty, icons } from "@logicplanes/kaeso-ui";
+import type { SplitBy } from "~/api/queries/usage-split";
 import { useNeedsRight } from "~/auth/needs-right";
-import { usageSpanQuery } from "~/api/queries/usage";
-import type { PeriodSearch } from "~/format/period";
-import { presetDays } from "~/format/presets";
-import { ControlRoom } from "~/kaeso/overview/control-room";
-import { useOverview } from "~/kaeso/overview/data";
-import type { Dimension } from "~/kaeso/overview/metrics";
-import { ORG_VIEWS, ownGrouping, type OrgAnalyticsSearch, type OrgView } from "~/kaeso/overview/views";
-import { DimensionView } from "~/kaeso/overview/dimension";
-import { Efficiency, Reliability } from "~/kaeso/overview/sections";
-import { viewTitle } from "~/kaeso/overview/view-title";
-import { OrgHeader } from "~/shell/org-header";
-import { PeriodPicker } from "~/kaeso/period-picker";
-import { Share } from "~/kaeso/share";
+import { useOrgRights, useRequestLogs } from "~/auth/session";
 import { t } from "~/i18n";
-import { Late } from "~/shell/late";
-import { lazyReady } from "~/shell/lazy-ready";
-import { Missing } from "~/shell/missing";
-import { useBar } from "~/shell/use-phone";
+import type { BoardSearch } from "~/kaeso/analytics/address";
+import { UsageBoard } from "~/kaeso/analytics/usage-board";
+import { OrgHeader } from "~/shell/org-header";
 
-const OrgKeyUsage = lazyReady(() => import("./org-key-usage").then((m) => m.OrgKeyUsage));
-
-const DIM: Partial<Record<OrgView, Dimension>> = { projects: "project", models: "model", members: "member" };
-
-export function OrgAnalyticsPage({ org, search, view }: { org: string; search: OrgAnalyticsSearch; view?: OrgView | undefined }) {
-  const navigate = useNavigate();
-  const o = useOverview({ org }, search, ownGrouping(view && DIM[view], view, undefined));
+export function OrgAnalyticsPage({ org, by, search }: { org: string; by: SplitBy; search: BoardSearch }) {
+  const rights = useOrgRights(org);
   const needs = useNeedsRight(org);
-  const span = useQuery({ ...usageSpanQuery(org), enabled: o.canUsage });
-  const ready = o.canUsage && (o.period !== "all" || !span.isPending);
-  const setSearch = (next: OrgAnalyticsSearch) => void navigate({ to: ".", search: { ...search, ...next }, replace: true });
-  const period: PeriodSearch = {
-    ...(search.period ? { period: search.period } : {}),
-    ...(search.from ? { from: search.from } : {}),
-    ...(search.to ? { to: search.to } : {}),
-  };
-  const goTo = (next: string) =>
-    void navigate(
-      next === "overview"
-        ? { to: "/orgs/$org/analytics", params: { org }, search: period }
-        : { to: "/orgs/$org/analytics/$view", params: { org, view: next }, search: period },
+  const logs = useRequestLogs();
+  const page = t("orgHome.analytics", "Analytics");
+  if (!rights.has("usage.org.view"))
+    return (
+      <>
+        <OrgHeader org={org} page={page} />
+        <AppFrame.Body padding="page">
+          <Empty icon={icons.usage} title={t("orgHome.noUsage", "You can't see this organization's usage")} description={needs("usage.org.view")} />
+        </AppFrame.Body>
+      </>
     );
-  const tabs = o.canUsage ? (
-    <Tabs variant="pill" value={view ?? "overview"} onValueChange={goTo}>
-      <Tabs.List aria-label={t("project.analytics.views", "Analytics views")}>
-        <Tabs.Tab value="overview">{t("project.analytics.overview", "Overview")}</Tabs.Tab>
-        {ORG_VIEWS.map((v) => (
-          <Tabs.Tab key={v} value={v}>
-            {viewTitle(v, DIM[v], o)}
-          </Tabs.Tab>
-        ))}
-      </Tabs.List>
-    </Tabs>
-  ) : undefined;
-
-  const bar = useBar();
-  const share = <Share quiet org={org} target={{ kind: "analytics", from: o.chosen.from, to: o.chosen.to, costs: o.showCost }} />;
   return (
-    <>
-      <OrgHeader
-        org={org}
-        page={t("orgHome.analytics", "Analytics")}
-        {...(tabs ? { tabs } : {})}
-        actions={
-          <>
-            {!bar && share}
-            <PeriodPicker {...o.chosen} days={(id) => presetDays(id, new Date(), span.data?.first_day)} onChange={setSearch} />
-            {bar && share}
-          </>
-        }
-      />
-      <AppFrame.Body padding="page">
-        <div className="flex flex-col">
-          {!o.canUsage ? (
-            <Empty icon={icons.usage} title={t("orgHome.noUsage", "You can't see this organization's usage")} description={needs("usage.org.view")} />
-          ) : view === "reliability" ? (
-            <Reliability o={o} />
-          ) : view === "efficiency" ? (
-            <Efficiency o={o} />
-          ) : view === "provider-keys" ? (
-            <Late quiet failed={(again) => <Missing again={again} />}>
-              <OrgKeyUsage o={o} initial={search.metric} org={org} ready={ready} />
-            </Late>
-          ) : view && DIM[view] ? (
-            <DimensionView key={view} o={o} dim={DIM[view]} metric={search.metric} />
-          ) : (
-            <ControlRoom o={o} {...(search.metric ? { initial: search.metric } : {})} />
-          )}
-        </div>
-      </AppFrame.Body>
-    </>
+    <UsageBoard
+      org={org}
+      by={by}
+      search={search}
+      showCost={rights.has("costs.org.view")}
+      seesSources
+      seesLog={logs}
+      tools={rights.has("mcp_servers.view") ? `/orgs/${org}/mcp-servers` : undefined}
+      header={(parts) => <OrgHeader org={org} page={page} {...parts} />}
+    />
   );
 }

@@ -4,7 +4,7 @@ import { isApiError } from "~/api/errors";
 import type { SharedView } from "~/api/generated/types";
 import { sharedViewQuery } from "~/api/queries/shared-links";
 import { t } from "~/i18n";
-import { saveCsv } from "~/kaeso/usage-table";
+import { saveCsv } from "~/kaeso/csv";
 import { PublicPage } from "~/shell/public-page";
 import { usePageTitle } from "~/shell/title";
 import { usePhone } from "~/shell/use-phone";

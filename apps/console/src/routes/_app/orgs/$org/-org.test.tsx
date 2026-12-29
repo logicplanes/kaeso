@@ -2,42 +2,21 @@ import { screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ORG, providers, signedIn } from "~/test/fixtures";
 import { credential, paged } from "~/test/fixtures/org";
+import { usageSplit } from "~/test/fixtures/split";
 import { on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
-const groups = () => requests("GET", "orgs/:org/usage").map((r) => r.query.get("group_by"));
-
-function usageApi() {
-  on("GET", "orgs/:org/usage/span", { first_day: "2026-09-01", last_day: "2026-10-15" });
-  on("GET", "orgs/:org/usage", { data: [] });
-}
-
 describe("the organization analytics address", () => {
-  it("breaks usage down by member over the period it names", async () => {
-    signedIn();
-    usageApi();
-    await renderApp(`/orgs/${ORG}/analytics/breakdown?by=member&period=90d`);
-    expect(await screen.findByRole("heading", { name: "Analytics", level: 1 })).toBeInTheDocument();
-    await waitFor(() => expect(groups()).toContain("member"));
-    expect(screen.getAllByText("Last 90 days").length).toBeGreaterThan(0);
-  });
+  const asked = () => requests("GET", "orgs/:org/usage/split").map((r) => Object.fromEntries(r.query));
 
-  it("falls back to projects and the last 30 days for values it doesn't know", async () => {
+  it("falls back to projects and the last 30 days for values it doesn't know, and reads a custom range", async () => {
     signedIn();
-    usageApi();
-    await renderApp(`/orgs/${ORG}/analytics?by=planet&period=bogus`);
-    await waitFor(() => expect(groups()).toContain("project"));
-    expect(groups()).not.toContain("planet");
+    on("GET", "orgs/:org/usage/split", usageSplit([]));
+    const { router } = await renderApp(`/orgs/${ORG}/analytics?metric=planets&period=bogus`);
+    await waitFor(() => expect(asked()[0]).toMatchObject({ by: "project", top_by: "cost" }));
     expect(screen.getAllByText("Last 30 days").length).toBeGreaterThan(0);
-  });
-
-  it("reads a custom range of days", async () => {
-    signedIn();
-    usageApi();
-    await renderApp(`/orgs/${ORG}/analytics?from=2026-10-01&to=2026-10-07`);
-    await waitFor(() =>
-      expect(requests("GET", "orgs/:org/usage").map((r) => [r.query.get("from"), r.query.get("to")])).toContainEqual(["2026-10-01", "2026-10-07"]),
-    );
+    await router.navigate({ to: "/orgs/$org/analytics/$view", params: { org: ORG, view: "members" }, search: { from: "2026-10-01", to: "2026-10-07" } });
+    await waitFor(() => expect(asked().at(-1)).toMatchObject({ by: "member", from: "2026-10-01", to: "2026-10-07" }));
   });
 });
 

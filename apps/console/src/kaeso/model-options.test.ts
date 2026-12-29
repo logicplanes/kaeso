@@ -3,7 +3,7 @@ import type { CatalogueModelView } from "~/api/generated/types";
 import type { PlaygroundModel } from "~/api/queries/playground";
 import { moneyIn } from "~/format/currency";
 import { pricesIn } from "~/format/prices";
-import { catalogueModelOption, keepChosen, playgroundModelOption, recentModels, rememberModel } from "./model-options";
+import { catalogueModelOption, keepChosen, pickerPrice, playgroundModelOption, recentModels, rememberModel } from "./model-options";
 
 const entry = (effective: Partial<CatalogueModelView["effective"]>, more: Partial<CatalogueModelView> = {}) =>
   ({ id: "cm_01", provider: "openai", model_id: "gpt-5-mini", deprecated: false, effective, ...more }) as unknown as CatalogueModelView;
@@ -129,5 +129,10 @@ describe("model picker options", () => {
     for (const v of ["a", "b", "c", "d", "e", "f", "b"]) rememberModel("proj_recent", v);
     expect(recentModels("proj_recent")).toEqual(["b", "f", "e", "d", "c"]);
     expect(recentModels("proj_other")).toEqual([]);
+  });
+
+  it("call a free model free, also where it has no prices, and say nothing of one whose price isn't known", () => {
+    expect(pickerPrice(undefined, undefined, usd, true)).toBe("Free");
+    expect(pickerPrice("0.25", undefined, usd, false)).toBeUndefined();
   });
 });

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ORG } from "~/test/fixtures";
-import { asPhone } from "~/test/phone";
+import { asPhone, onScreen } from "~/test/phone";
 import { Share } from "./share";
 
 describe("the share button", () => {
@@ -15,5 +15,11 @@ describe("the share button", () => {
     asPhone();
     render(<Share org={ORG} quiet target={{ kind: "analytics", from: "2026-10-01", to: "2026-10-14", costs: true }} />);
     expect(screen.getByRole("button", { name: "Share" })).toBeDisabled();
+  });
+
+  it("is an icon beside the rail of a small window, so the page keeps its name", () => {
+    onScreen({ width: 600, height: 800, touch: false });
+    render(<Share org={ORG} target={{ kind: "analytics", from: "2026-10-01", to: "2026-10-14", costs: true }} />);
+    expect(screen.getByRole("button", { name: "Share" })).toHaveAttribute("aria-label", "Share");
   });
 });

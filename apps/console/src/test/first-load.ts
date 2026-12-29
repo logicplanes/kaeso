@@ -8,6 +8,7 @@ import { errorGroup, logRow, logsData, playgroundModel } from "./fixtures/projec
 import { apiKey, catalogueModel, limit, modelsApi, projectData, usageRow } from "./fixtures/project";
 import { methods } from "./fixtures/public";
 import { createdKey } from "./fixtures/shell";
+import { usageSplit } from "./fixtures/split";
 
 export { OLDER_MAC_APP, olderMacApp } from "./fixtures/older-mac-app";
 
@@ -42,9 +43,11 @@ export function serve(origin: string, signed: boolean): void {
   on("POST", `${SERVERS}/probe`, probeView());
   on("GET", "orgs/:org/members", page([]));
   on("GET", "orgs/:org/usage", { data: [usageRow()] });
+  on("GET", "orgs/:org/usage/split", usageSplit([{ key: PROJECT, groups: [{ key: "openai/gpt-6.2-sol", name: "GPT-6.2 Sol" }] }]));
   on("GET", "orgs/:org/projects/:project/audit-log", page([]));
   on("GET", "orgs/:org/projects/:project/prices", page([]));
   on("GET", "orgs/:org/projects/:project/usage", { data: [usageRow()] });
+  on("GET", "orgs/:org/projects/:project/usage/split", usageSplit([{ key: "openai/gpt-6.2-sol", name: "GPT-6.2 Sol" }]));
   on("GET", "orgs/:org/projects/:project/usage/timeline", { data: [] });
   modelsApi();
   projectData({

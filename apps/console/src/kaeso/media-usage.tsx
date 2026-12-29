@@ -30,9 +30,6 @@ export const costUnknown = (row: Pick<UsageRow, "cost" | "unpriced" | "requests"
 
 const marksUnpriced = (row: UsageRow) => row.cost != null && row.unpriced > 0 && !costUnknown(row);
 
-// A usage table's name column may shrink this far on a phone, so a 360px screen keeps the requests beside a cost with a second line.
-export const PHONE_NAME_MIN_WIDTH = 96;
-
 // Table cells don't wrap: 106px fits "unter 0,01 $" and "+1 unbekannt" beside a phone's requests column.
 // A usage table's columns are as wide as the widest value they usually hold, whatever rows are in view: sized from the rows,
 // a column widened when they arrived and moved every header beside it before anyone clicked one. Rows wider still widen it,

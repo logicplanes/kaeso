@@ -48,7 +48,7 @@ export function useOrgPartyName(org: string): (p: PartyRef) => string {
 /** The organization's service accounts by id. The gateway names those the person may see; a preview shows only what the previewed one may. */
 export function useOrgServiceAccounts(org: string, enabled: boolean): ById<ServiceAccountView> {
   const view = useViewAs();
-  const { find, failed, load } = useById(
+  const { find, failed } = useById(
     useCallback((id: string) => orgServiceAccountByIdQuery(org, id), [org]),
     enabled,
   );
@@ -61,5 +61,5 @@ export function useOrgServiceAccounts(org: string, enabled: boolean): ById<Servi
       },
     [org, view],
   );
-  return { find: useMemo(() => shown(find), [shown, find]), failed, load: async (ids) => shown(await load(ids)) };
+  return { find: useMemo(() => shown(find), [shown, find]), failed };
 }

@@ -50,13 +50,13 @@ const overflow = (page: Page) => page.evaluate(OVERFLOW) as Promise<string[]>;
 async function fits(page: Page, path: string): Promise<void> {
   await page.goto(path);
   await expect(page.getByRole("heading", { level: 1, name: "Analytics" })).toBeVisible({ timeout: 20_000 });
-  if (path.includes("/breakdown")) await expect(page.getByRole("combobox", { name: "Group by" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("combobox", { name: "Measure" })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator("[aria-busy=true]")).toHaveCount(0, { timeout: 20_000 });
   await page.evaluate(TO_THE_FOOT);
   expect(await overflow(page), path).toEqual([]);
 }
 
-test("analytics fits a phone on every view and grouping, and its chart answers a tap", async ({ browser, page }) => {
+test("analytics fits a phone in every split, as tiles and as a list, and answers a tap", async ({ browser, page }) => {
   await signInToProject(page);
   const origin = new URL(page.url()).origin;
   const org = orgOf(page);
@@ -103,23 +103,28 @@ test("analytics fits a phone on every view and grouping, and its chart answers a
   const phone = await onPhone(browser, page);
   const projectPath = `${origin}/orgs/${org}/projects/${project}/analytics`;
   const orgPath = `${origin}/orgs/${org}/analytics`;
+  const splits = ["members", "provider-keys", "providers", "routes", "apps", "repositories", "branches", "failures"];
   for (const path of [
-    projectPath,
-    ...["day", "route", "client", "repository", "branch", "source"].map((by) => `${projectPath}/breakdown?by=${by}&period=7d`),
-    ...["reliability", "efficiency", "models", "keys", "members", "breakdown"].map((view) => `${projectPath}/${view}`),
+    ...[projectPath, orgPath].flatMap((page) => [page, `${page}?view=list`, `${page}?metric=errors`, `${page}?metric=requests&view=list`]),
+    ...["keys", "sources", ...splits].flatMap((split) => [`${projectPath}/${split}?period=7d`, `${projectPath}/${split}?period=7d&view=list`]),
+    ...["models", ...splits].map((split) => `${orgPath}/${split}?period=7d`),
     `${projectPath}?period=today`,
     `${projectPath}?period=12m`,
-    orgPath,
-    ...["reliability", "efficiency", "projects", "models", "members", "provider-keys"].map((view) => `${orgPath}/${view}`),
+    `${projectPath}/apps?period=12m`,
+    // Addresses from before the board.
+    ...["reliability", "efficiency", "breakdown?by=client"].map((view) => `${projectPath}/${view}`),
   ])
     await fits(phone, path);
 
-  await phone.goto(`${projectPath}/breakdown`);
-  const groupBy = phone.getByRole("combobox", { name: "Group by" });
-  await expect(groupBy).toHaveText(/By day/);
-  await groupBy.tap();
-  await phone.getByRole("option", { name: "By route" }).tap();
-  await expect.poll(() => new URL(phone.url()).searchParams.get("by")).toBe("route");
+  await phone.goto(`${projectPath}?metric=requests`);
+  const measure = phone.getByRole("combobox", { name: "Measure" });
+  await expect(measure).toHaveText(/Requests/);
+  await measure.tap();
+  await phone.getByRole("option", { name: "Failed" }).tap();
+  await expect.poll(() => new URL(phone.url()).searchParams.get("metric")).toBe("errors");
+  await phone.getByRole("button", { name: "More", exact: true }).tap();
+  await phone.getByRole("menuitem", { name: "Kinds of failure" }).tap();
+  await expect.poll(() => new URL(phone.url()).pathname).toMatch(/\/analytics\/failures$/);
 
   await phone.goto(projectPath);
   await phone.getByRole("button", { description: "Period" }).tap();
@@ -136,15 +141,23 @@ test("analytics fits a phone on every view and grouping, and its chart answers a
   expect(await overflow(phone)).toEqual([]);
   await phone.keyboard.press("Escape");
 
-  const chart = phone.locator("#overview-chart");
-  await chart.scrollIntoViewIfNeeded();
-  const plot = await chart.locator("svg rect[fill=transparent]").last().boundingBox();
-  if (!plot) throw new Error("The chart has no plot to tap");
-  const tooltip = chart.locator("div[role=presentation]");
-  await phone.touchscreen.tap(plot.x + plot.width - 4, plot.y + plot.height / 2);
-  await expect(tooltip).toBeVisible();
-  await expect(tooltip).toContainText(/\d/);
-  await phone.getByRole("heading", { level: 1, name: "Analytics" }).tap();
-  await expect(tooltip).toHaveCount(0);
+  // A tap on the last step holds it: the head says that step in place of the whole period, until it is tapped again.
+  await phone.goto(`${projectPath}?period=7d&metric=requests`);
+  const strip = phone.getByRole("slider", { name: "Point in time" });
+  const plot = await strip.boundingBox();
+  if (!plot) throw new Error("The period has no steps to tap");
+  const last = [plot.x + plot.width - 4, plot.y + plot.height / 3] as const;
+  await phone.touchscreen.tap(...last);
+  await expect.poll(() => new URL(phone.url()).searchParams.get("at")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  await phone.touchscreen.tap(...last);
+  await expect.poll(() => new URL(phone.url()).searchParams.get("at")).toBeNull();
+
+  // The model's tile takes the board, and its key leads to its requests.
+  await phone.getByRole("button", { name: /^GPT-5\.4 mini, /i }).tap();
+  await expect.poll(() => new URL(phone.url()).searchParams.get("open")).toBe("openai/gpt-5.4-mini");
+  await phone.getByRole("tab", { name: "Keys" }).tap();
+  await phone.getByRole("button", { name: /^phone-analytics/ }).tap();
+  await expect.poll(() => new URL(phone.url()).pathname).toMatch(/\/logs$/);
+  expect(new URL(phone.url()).searchParams.get("model")).toBe("openai/gpt-5.4-mini");
   await phone.context().close();
 });
