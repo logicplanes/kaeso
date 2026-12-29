@@ -221,7 +221,7 @@ async fn a_scope_of_a_provider_and_another_providers_model_names_what_refused() 
 
 #[tokio::test]
 async fn parallel_requests_never_overrun_a_provider_budget_and_other_providers_keep_going() {
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(None, Some(&[common::RACING])).await;
     let (secret, id) = key_of(&env, "k", json!({})).await;
     let lim = limit(&env, json!({ "level": "key", "key": id, "kind": "token_budget", "period": "day", "amount": 200, "providers": ["anthropic"] })).await;
     let mut passed = 0i64;

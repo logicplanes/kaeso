@@ -28,7 +28,11 @@ struct Noted {
 
 impl Key {
     async fn new() -> Key {
-        let env = common::v1::env(None, None).await;
+        Key::with(&[]).await
+    }
+
+    async fn with(extra: &[(&str, &str)]) -> Key {
+        let env = common::v1::env(None, Some(extra)).await;
         let r = env
             .app
             .get(
@@ -196,7 +200,7 @@ async fn only_an_answer_that_calls_the_key_wrong_counts() {
 async fn a_thousand_refusals_write_once_and_no_request_asks_more_than_before() {
     use tracing_subscriber::layer::SubscriberExt;
 
-    let key = Key::new().await;
+    let key = Key::with(&[common::RACING]).await;
     let statements = Statements::about(&[KEY]);
     // With a single subscriber, a test on another thread could switch sqlx's events off for
     // every thread; a second one keeps them on.

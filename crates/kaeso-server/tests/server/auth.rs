@@ -372,7 +372,7 @@ async fn failed_sign_ins_are_throttled_per_account() {
 #[tokio::test]
 async fn concurrent_sign_in_guesses_share_the_account_allowance() {
     let s = TestServices::start().await;
-    let app = App::start(&s).await;
+    let app = App::start_with(&s, &[common::RACING]).await;
     app.setup().await;
     let answers = futures::future::join_all(
         (0..30).map(|_| sign_in(&app, "owner@example.com", "wrong password!!")),

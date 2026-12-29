@@ -832,6 +832,7 @@ async fn usage_postgres_refuses_at_shutdown_waits_in_the_spool_and_the_next_star
             &env.services,
             &[
                 ("KAESO_POSTGRES_URL", pg.url.as_str()),
+                common::RACING,
                 ("KAESO_USAGE_SPOOL_DIR", spool.path()),
             ],
         )
@@ -894,7 +895,7 @@ async fn a_replay_racing_the_old_gateways_write_under_way_counts_its_usage_once(
     let (org, project) = (uuid(&env.owner.org_id), uuid(&env.project));
     let today = env.app.clock.now().date();
     let spool = SpoolDir::new();
-    let spooling = [("KAESO_USAGE_SPOOL_DIR", spool.path())];
+    let spooling = [("KAESO_USAGE_SPOOL_DIR", spool.path()), common::RACING];
     let old = env.app.second_instance_with(&env.services, &spooling).await;
     // The test holds the day's usage row, so the old gateway's write stops right after it
     // recorded its id and before it commits.
@@ -963,6 +964,7 @@ async fn usage_the_last_flush_could_not_write_at_first_is_written_once_postgres_
             &env.services,
             &[
                 ("KAESO_POSTGRES_URL", pg.url.as_str()),
+                common::RACING,
                 ("KAESO_USAGE_SPOOL_DIR", spool.path()),
             ],
         )
@@ -1009,6 +1011,7 @@ async fn usage_with_nowhere_to_spool_is_counted_as_lost_at_shutdown() {
                 &env.services,
                 &[
                     ("KAESO_POSTGRES_URL", pg.url.as_str()),
+                    common::RACING,
                     ("KAESO_USAGE_SPOOL_DIR", dir),
                 ],
             )

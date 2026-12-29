@@ -836,7 +836,7 @@ async fn an_account_renewed_by_a_clock_that_was_ahead_is_renewed_again_when_its_
 
 #[tokio::test]
 async fn requests_whose_token_is_refused_at_once_share_one_renewal_and_all_get_their_answer() {
-    let p = plan().await;
+    let p = plan_with(&[common::RACING]).await;
     p.expect_an_answer().await;
     p.oauth.end_access_tokens();
     let ask = || p.call("/v1/messages", true, messages("openai/gpt-6.2-sol", "Hi"));
@@ -888,7 +888,7 @@ async fn a_refused_token_that_cannot_be_renewed_right_now_is_tried_again_by_the_
 #[tokio::test]
 async fn requests_that_waited_for_a_renewal_that_failed_take_its_result() {
     for refused in [true, false] {
-        let p = plan().await;
+        let p = plan_with(&[common::RACING]).await;
         if refused {
             p.oauth.end_access_tokens();
         } else {

@@ -34,8 +34,9 @@ use tower::ServiceExt;
 pub const ORIGIN: &str = "https://kaeso.test";
 pub const PASSWORD: &str = "correct horse battery";
 
-/// For tests that race requests against each other, which one connection would put in line, or that
-/// keep a connection busy on purpose.
+/// A pool as an install has it: for tests that race requests against each other, which one
+/// connection would put in line, that keep a connection busy on purpose, or that show what the
+/// pool does when PostgreSQL goes away.
 pub const RACING: (&str, &str) = ("KAESO_POSTGRES_POOL_SIZE", "10");
 
 pub fn config(s: &TestServices, extra: &[(&str, &str)]) -> Config {

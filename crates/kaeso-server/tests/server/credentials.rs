@@ -1369,11 +1369,18 @@ fn resolving(
 async fn an_account_renews_once_however_many_instances_need_it() {
     let s = TestServices::start().await;
     let oauth = MockOAuth::start().await;
-    let app = App::start_signing_in(&s, &oauth).await;
+    let app = App::start_full(
+        &s,
+        &[common::RACING],
+        None,
+        None,
+        Some(common::accounts_at(oauth.base_url())),
+    )
+    .await;
     let owner = app.setup().await;
     let created = common::sign_in_chatgpt(&app, &owner, &oauth, "Plan", "ada@example.com").await;
     let id = created["id"].as_str().unwrap().to_owned();
-    let other = app.second_instance(&s).await;
+    let other = app.second_instance_with(&s, &[common::RACING]).await;
     let project = common::first_project(&app, &owner).await;
     let (org, project_id) = ids(&owner, &project);
     let first = secret_of(&app, &owner, &project).await.unwrap();
@@ -2137,11 +2144,18 @@ fn resolving_xai(
 async fn a_grok_account_renews_in_its_last_two_minutes_once_across_instances() {
     let s = TestServices::start().await;
     let grok = MockGrok::start().await;
-    let app = App::start_with_grok(&s, &grok).await;
+    let app = App::start_full(
+        &s,
+        &[common::RACING],
+        None,
+        None,
+        Some(common::accounts_at(grok.base_url())),
+    )
+    .await;
     let owner = app.setup().await;
     let created = common::sign_in_grok(&app, &owner, &grok, "Grok", "ada@example.com").await;
     let id = created["id"].as_str().unwrap().to_owned();
-    let other = app.second_instance(&s).await;
+    let other = app.second_instance_with(&s, &[common::RACING]).await;
     let project = common::first_project(&app, &owner).await;
     let (org, project_id) = ids(&owner, &project);
     let first = secret_for(&app, &owner, &project, "xai").await.unwrap();
