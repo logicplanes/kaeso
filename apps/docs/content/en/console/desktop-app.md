@@ -144,9 +144,15 @@ The code works once, within 60 seconds, and only with a secret that never leaves
 
 On installs with browser sign-in, single sign-on never runs inside the app. When a page heads for an identity provider, the app starts the browser sign-in instead.
 
+### Sign in with a saved password
+
+To sign in inside the app, choose **Sign in with a password instead**. The key button in the **Email** and **Password** fields opens the passwords saved on your Mac, such as those in Apple Passwords. Confirm with Touch ID or your Mac's password, then choose your user name for the first field and your password for the second. The app can't read your saved passwords; macOS puts only what you choose into the field.
+
+**Edit** › **AutoFill** › **Passwords…** opens the same window while the cursor is in a field. So does **AutoFill** › **Passwords…** when you Control-click the field. Older installs show no key button, and neither does a Mac without this command.
+
 ### Confirm it's you
 
-Before a sensitive action, such as rotating a key, the console asks you to confirm it's you. In the app, choose **Continue in browser**. If your browser's sign-in is older than the install allows, sign in again there, then choose **Confirm**. The app carries on with what you were doing, on the page you were on. If your account has a password, **Use your password instead** confirms it in the app.
+Before a sensitive action, such as rotating a key, the console asks you to confirm it's you. In the app, choose **Continue in browser**. If your browser's sign-in is older than the install allows, sign in again there, then choose **Confirm**. The app carries on with what you were doing, on the page you were on. If your account has a password, **Use your password instead** confirms it in the app, where the field has the same key button for a saved password.
 
 ### Installs without browser sign-in
 

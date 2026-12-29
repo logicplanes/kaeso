@@ -74,4 +74,18 @@ final class WindowContextMenuTests: XCTestCase {
         XCTAssertEqual(menu.items.first?.title, "Copy")
         XCTAssertEqual(menu.items.last?.title, "Inspect Element")
     }
+
+    // macOS adds AutoFill to a field's menu; its Passwords… command is one way into the sign-in page's fields.
+    func testAutoFillStaysInAFieldsMenu() {
+        let menu = NSMenu()
+        menu.addItem(item("WKMenuItemIdentifierPaste", "Paste"))
+        menu.addItem(.separator())
+        let autoFill = item(nil, "AutoFill")
+        autoFill.submenu = NSMenu()
+        autoFill.submenu?.addItem(item(nil, "Passwords…"))
+        menu.addItem(autoFill)
+        ContextMenu.adapt(menu) { _ in XCTFail("nothing here opens a window") }
+        XCTAssertEqual(menu.items.map(\.title), ["Paste", "", "AutoFill"])
+        XCTAssertEqual(menu.items.last?.submenu?.items.map(\.title), ["Passwords…"])
+    }
 }

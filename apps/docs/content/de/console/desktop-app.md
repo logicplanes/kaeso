@@ -144,9 +144,15 @@ Der Code gilt einmal, 60 Sekunden lang, und nur zusammen mit einem Geheimnis, da
 
 Auf Installationen mit Anmeldung im Browser läuft Single Sign-on nie in der App. Wenn eine Seite zu einem Identitätsanbieter wechselt, startet die App stattdessen die Anmeldung im Browser.
 
+### Mit einem gespeicherten Passwort anmelden
+
+Um sich in der App anzumelden, wählen Sie **Stattdessen mit Passwort anmelden**. Das Schlüsselsymbol in den Feldern **E-Mail** und **Passwort** öffnet die auf Ihrem Mac gespeicherten Passwörter, etwa die aus Apple Passwörter. Bestätigen Sie mit Touch ID oder dem Passwort Ihres Macs und wählen Sie dann für das erste Feld Ihren Benutzernamen und für das zweite Ihr Passwort. Die App kann Ihre gespeicherten Passwörter nicht lesen; macOS setzt nur ein, was Sie auswählen.
+
+**Bearbeiten** › **Automatisch ausfüllen** › **Passwörter …** öffnet dasselbe Fenster, wenn Sie in ein Feld geklickt haben. Klicken Sie bei gedrückter Control-Taste auf das Feld, öffnet es auch **Automatisch ausfüllen** › **Passwörter …**. Ältere Installationen zeigen kein Schlüsselsymbol, ein Mac ohne diesen Befehl auch nicht.
+
 ### Bestätigen, dass Sie es sind
 
-Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsole Sie zu bestätigen, dass Sie es sind. Wählen Sie in der App **Im Browser fortfahren**. Ist Ihre Anmeldung im Browser älter, als die Installation erlaubt, melden Sie sich dort erneut an und wählen dann **Bestätigen**. Die App macht mit dem weiter, was Sie gerade getan haben, auf derselben Seite. Hat Ihr Konto ein Passwort, bestätigen Sie mit **Stattdessen Ihr Passwort verwenden** direkt in der App.
+Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsole Sie zu bestätigen, dass Sie es sind. Wählen Sie in der App **Im Browser fortfahren**. Ist Ihre Anmeldung im Browser älter, als die Installation erlaubt, melden Sie sich dort erneut an und wählen dann **Bestätigen**. Die App macht mit dem weiter, was Sie gerade getan haben, auf derselben Seite. Hat Ihr Konto ein Passwort, bestätigen Sie mit **Stattdessen Ihr Passwort verwenden** direkt in der App; das Feld hat dasselbe Schlüsselsymbol für ein gespeichertes Passwort.
 
 ### Installationen ohne Anmeldung im Browser
 

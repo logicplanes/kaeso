@@ -62,6 +62,11 @@ final class InstancePage: NSView {
     private var popups: [PopupWindowController] = []
     private let downloads = DownloadCoordinator()
     private let bridge = ScriptBridge()
+    private let passwordKey = ScriptBridge()
+    var choosePassword: @MainActor (NSView) -> Bool = SavedPasswords.choose
+    var refusePassword: @MainActor () -> Void = { NSSound.beep() }
+    var cursorWait: Duration = .milliseconds(500)
+    private(set) var choosingPassword = false
     private var overlay: NSHostingView<PageOverlay>!
     private var overlayShown: AnyCancellable?
     private var overlayFade: Task<Void, Never>?
@@ -84,7 +89,8 @@ final class InstancePage: NSView {
         updates: ShellUpdates? = nil,
         methods: AuthMethodsReader = AuthMethodsReader(),
         defaults: UserDefaults = .standard,
-        start: URL? = nil
+        start: URL? = nil,
+        savedPasswords: Bool = SavedPasswords.command(in: NSApp.mainMenu) != nil
     ) {
         self.instance = instance
         methodsReader = methods
@@ -99,6 +105,10 @@ final class InstancePage: NSView {
             WKUserScript(source: ShellScript.source(geometry: geometry, appearance: appearance, updates: updates, instance: instance.url), injectionTime: .atDocumentStart, forMainFrameOnly: true)
         )
         configuration.userContentController.add(bridge, name: ShellScript.handlerName)
+        if savedPasswords {
+            configuration.userContentController.addUserScript(SavedPasswords.script(instance: instance.url))
+            configuration.userContentController.add(passwordKey, contentWorld: SavedPasswords.world, name: SavedPasswords.handlerName)
+        }
         webView = ShellWebView(frame: .zero, configuration: configuration)
         super.init(frame: .zero)
 
@@ -134,6 +144,7 @@ final class InstancePage: NSView {
         ])
 
         bridge.receive = { [weak self] message in self?.handle(message) }
+        passwordKey.receive = { [weak self] press in self?.passwordKeyPressed(press) }
         overlayShown = status.$phase.map(\.problem).removeDuplicates().sink { [weak self] problem in self?.showOverlay(problem != nil) }
         observations = [
             webView.observe(\.canGoBack) { [weak self] _, _ in MainActor.assumeIsolated { self?.changed() } },
@@ -353,6 +364,21 @@ final class InstancePage: NSView {
             delegate?.pageRequestsSwitch(self)
         case .browserSignIn(let recent):
             delegate?.pageRequestsBrowserSignIn(self, recent: recent)
+        }
+    }
+
+    // The view is this page's or that of a window it opened, whose sign-in page has the same key.
+    private func passwordKeyPressed(_ press: ScriptBridge.Received) {
+        guard let view = press.webView, press.isMainFrame, press.fromInstance(instance), !choosingPassword else { return }
+        choosingPassword = true
+        Task {
+            defer { choosingPassword = false }
+            // The page puts the cursor into the key's field, which WebKit tells the app a moment after the press.
+            let end = ContinuousClock.now + cursorWait
+            while view.inputContext == nil, .now < end { try? await Task.sleep(for: .milliseconds(20)) }
+            // By then the view may be on its way to another site, whose fields get nothing from this press.
+            guard view.url.map(instance.owns) == true else { return }
+            if view.inputContext == nil || !choosePassword(view) { refusePassword() }
         }
     }
 }

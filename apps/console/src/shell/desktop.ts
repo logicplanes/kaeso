@@ -43,6 +43,12 @@ export function browserSignIn(options: { recent?: boolean } = {}) {
   desktopShell()?.post({ type: "browser-sign-in", ...(options.recent ? { recent: true } : {}) });
 }
 
+// Where the system can put a saved password into a field, the app marks `<html>` on the instance's own pages and waits for a
+// person's press on what has `data-shell-password-key`. No message asks for it, so no script can open the passwords by itself.
+export function savedPasswords(): boolean {
+  return document.documentElement.hasAttribute("data-shell-passwords");
+}
+
 export interface SignInCode {
   code: string;
   verifier: string;

@@ -131,6 +131,16 @@ When `auth/methods` says `app_handoff: true`, the console's sign-in page posts `
 
 Before a sensitive action the console asks for a recent sign-in. In the app its dialog posts `browser-sign-in` with `recent: true`. The app opens `/sign-in/app#…&recent=1`, where the browser confirms the person if its own sign-in is older than the install allows. The app doesn't navigate when the code comes back. It sends a `sign-in-code` event to the page, and only while the page is still on the instance's origin. The waiting dialog trades the code itself and carries on with the action, so the person keeps their page. A request of the other kind replaces a pending sign-in. A second request of the same kind brings the open browser tab forward.
 
+### Saved passwords
+
+macOS adds **AutoFill › Passwords…** to the Edit menu and to a field's own menu, in a web view for a page of any site and without an associated domain. It puts what the person chooses into the field they are in, one field at a time. A web view shows no key of its own as Safari does, so the console's sign-in fields have one (`apps/console/src/auth/password-key.tsx`), and a press on it runs that command (`Kaeso/Web/SavedPasswords.swift`):
+
+- Where the Edit menu has the command, a second script marks `<html>` on the instance's own pages with `data-shell-passwords`, and the console draws the key, a button with `data-shell-password-key`. The command has no public name, so the app finds it in the Edit menu by the title AppKit gives it in the Mac's language; where nothing is found, there is no mark and no key.
+- The key is no message of the bridge. That script runs in a content world of its own, which the page's code can't reach, and passes on only a click the browser engine calls trusted, so a page can't open the passwords without a press on the page. Any press will do, since the page's own code can put `data-shell-password-key` on whatever a person clicks; what macOS then opens still fills in nothing until they choose. The app checks the instance's origin and the main frame, waits until the page has put the cursor into the field, checks that the page is still the instance's, and sends the command. When there is nothing to open, it beeps.
+- Don't ask the command's `isEnabled` first: for a web view AppKit enables it only while a menu is open, so the key would never work. `SavedPasswords.choose` checks instead that the cursor is in a field of the page.
+
+The app never touches a password: it reads no keychain, asks for no associated domain, uses none of AppKit's private AutoFill classes, and nothing it is told says what was chosen. A test never sends the command, since macOS would ask whoever is at the Mac for Touch ID; `InstancePage.choosePassword` stands in for it.
+
 ### Selectors that depend on the library
 
 `shell.css` and the injected script find the console's parts by markup that `@logicplanes/kaeso-ui` renders, not by anything the console promises. When the library renames or restructures one of these, change `shell.css` and `ShellScript.swift` in the same pull request and look at the app in every material, in light and dark:

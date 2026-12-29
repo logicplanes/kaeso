@@ -50,6 +50,7 @@ beforeEach(() => {
 
 afterEach(() => {
   Reflect.deleteProperty(window, "kaesoShell");
+  document.documentElement.removeAttribute("data-shell-passwords");
   vi.restoreAllMocks();
 });
 
@@ -158,6 +159,18 @@ describe("signing in again in the Kaeso app", () => {
     await user.type(within(box).getByLabelText("Password"), "correct horse battery");
     await user.click(within(box).getByRole("button", { name: "Sign in" }));
     expect(await (await notifications()).findByText("Notifications saved")).toBeInTheDocument();
+    expect(posted).toEqual([]);
+  });
+
+  it("has the key for the Mac's saved passwords in the password field", async () => {
+    document.documentElement.setAttribute("data-shell-passwords", "");
+    needsRecentSignIn();
+    const { user } = await renderApp(PATH);
+    const box = await toggle(user);
+    await user.click(await within(box).findByRole("button", { name: "Use your password instead" }));
+    within(box).getByRole("button", { name: "Show password" }).focus();
+    await user.click(await within(box).findByRole("button", { name: "Saved passwords" }));
+    expect(within(box).getByLabelText("Password")).toHaveFocus();
     expect(posted).toEqual([]);
   });
 

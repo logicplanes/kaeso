@@ -14,7 +14,17 @@ const pages = (language) => join(root, "apps/docs/content", language);
 const ELSEWHERE = {
   "api/mcp.md": ["Customize › Connectors"],
   "coding-agents/grok-build.md": ["Grok Build Settings › Models", "Models › API Keys"],
-  "console/desktop-app.md": ["Kaeso › Check for Updates", "Kaeso › Nach Updates suchen", "Kaeso › 检查更新"],
+  "console/desktop-app.md": [
+    "Kaeso › Check for Updates",
+    "Kaeso › Nach Updates suchen",
+    "Kaeso › 检查更新",
+    "Edit › AutoFill › Passwords",
+    "AutoFill › Passwords",
+    "Bearbeiten › Automatisch ausfüllen › Passwörter",
+    "Automatisch ausfüllen › Passwörter",
+    "编辑 › 自动填充 › 密码",
+    "自动填充 › 密码",
+  ],
   "console/desktop-app-windows-linux.md": ["Help › Check for Updates", "Hilfe › Nach Updates suchen", "帮助 › 检查更新"],
   "development/releasing.md": ["Settings › Environments", "Users and Access › Integrations", "Benutzer und Zugriff › Integrationen", "用户和访问 › 集成"],
   "self-hosting/sign-in-saml.md": [

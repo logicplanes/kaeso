@@ -58,6 +58,7 @@
   "signIn.inBrowserLead": "在浏览器中登录，您的通行密钥、已保存的密码和单点登录都可在那里使用。",
   "signIn.continueInBrowser": "在浏览器中继续",
   "signIn.passwordInstead": "改用密码登录",
+  "signIn.savedPasswords": "已保存的密码",
   "signIn.browserInstead": "改为在浏览器中继续",
   "signIn.appTitle": "登录 Kaeso 应用",
   "signIn.appLinkUnusable": "无法使用此登录链接",

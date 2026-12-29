@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { SignInPage } from "~/features/sign-in/sign-in-page";
+import { loadInApp } from "~/auth/in-app-load";
 import { loadSignUpLine } from "~/auth/sign-up-line-load";
 import { takeFragment } from "~/auth/fragment";
 import { internalPath, safeNext } from "~/auth/next";
@@ -27,6 +28,8 @@ export const Route = createFileRoute("/sign-in")({
     // What the form offers decides its size, so it is asked for beside the session and in before the first frame: a form
     // drawn after the title moved the centred title up, and a sign-up line drawn after the form moved both.
     const methods = context.queryClient.fetchQuery(signInMethodsQuery).catch(() => null);
+    // Without the app's own part the form still signs in, as in a browser.
+    const inApp = window.kaesoShell && loadInApp().catch(() => undefined);
     const current = await context.queryClient.fetchQuery({ ...sessionQuery, staleTime: 0, retry: false }).then(
       (who) => who,
       () => null,
@@ -35,6 +38,7 @@ export const Route = createFileRoute("/sign-in")({
       // Nobody can sign in before the first user exists; /setup says how they come to be.
       if ((await methods)?.set_up === false) throw redirect({ to: "/setup", replace: true });
       if ((await methods)?.sign_up) await loadSignUpLine().catch(() => undefined);
+      await inApp;
       return;
     }
     const failed = new URLSearchParams(window.location.hash.slice(1)).get("sso_error");

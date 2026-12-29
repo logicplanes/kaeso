@@ -21,8 +21,12 @@ function inTheApp() {
   });
 }
 
+const KEY = { name: "Saved passwords" };
+const withSavedPasswords = () => document.documentElement.setAttribute("data-shell-passwords", "");
+
 afterEach(() => {
   Reflect.deleteProperty(window, "kaesoShell");
+  document.documentElement.removeAttribute("data-shell-passwords");
   vi.restoreAllMocks();
 });
 
@@ -90,6 +94,50 @@ describe("the sign-in page in the Kaeso app", () => {
     await user.click(await screen.findByRole("button", { name: "Sign in with a password instead" }));
     await user.click(await screen.findByRole("button", { name: "Continue in browser instead" }));
     expect(posted).toEqual([{ type: "browser-sign-in" }]);
+  });
+
+  it("has a key in both fields for the Mac's saved passwords, which puts the cursor where the choice goes", async () => {
+    withSavedPasswords();
+    on("GET", "auth/methods", methods({ app_handoff: true }));
+    on("POST", "auth/methods", methods({ app_handoff: true }));
+    const { user } = await renderApp("/sign-in");
+    await user.click(await screen.findByRole("button", { name: "Sign in with a password instead" }));
+    const email = await screen.findByRole<HTMLInputElement>("textbox", { name: "Email" });
+    await user.type(email, "ada@");
+    screen.getByRole("button", { name: "Continue in browser instead" }).focus();
+    // Drawn with its field, not after it.
+    const key = screen.getByRole("button", KEY);
+    expect(key).toHaveAttribute("data-shell-password-key");
+    await user.click(key);
+    expect(email).toHaveFocus();
+    // Pasting takes the same way as what macOS types: over the selection.
+    await user.paste("ada@example.com");
+    expect(email).toHaveValue("ada@example.com");
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    const password = await screen.findByLabelText("Password");
+    screen.getByRole("button", { name: "Show password" }).focus();
+    await user.click(screen.getByRole("button", KEY));
+    expect(password).toHaveFocus();
+    expect(posted).toEqual([]);
+  });
+
+  it("has no key where the Mac offers no saved passwords", async () => {
+    on("GET", "auth/methods", methods());
+    on("POST", "auth/methods", methods());
+    const { user } = await renderApp("/sign-in");
+    await user.type(await screen.findByRole("textbox", { name: "Email" }), "ada@example.com");
+    expect(screen.queryByRole("button", KEY)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByLabelText("Password")).toBeInTheDocument();
+    expect(screen.queryByRole("button", KEY)).not.toBeInTheDocument();
+  });
+
+  it("has no key on an install without passwords", async () => {
+    withSavedPasswords();
+    on("GET", "auth/methods", methods({ password: false }));
+    await renderApp("/sign-in");
+    expect(await screen.findByRole("textbox", { name: "Email" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", KEY)).not.toBeInTheDocument();
   });
 
   it("signs in inside the app on an install that can't hand a sign-in over", async () => {

@@ -436,6 +436,13 @@ export default defineConfig({
               test: /([\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](keyboard|move-focus|use-scroll-fade|use-controllable)-[\w-]+|icons[\\/](menu|chevron-down|chevron-left|agent|home|more|switcher|retry))\.js$)|[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled|useTimeout|useOnMount)|react[\\/](floating-ui-react[\\/]hooks[\\/]useHoverShared|internals[\\/](useBaseUiId|serializeValue|stateAttributesMapping|TransitionStatusDataAttributes|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/](constants|composite|item[\\/](CompositeItem|useCompositeItem)|list[\\/]\w+|root[\\/](useCompositeRoot|CompositeRoot))|field-(constants|root-context|register-control)[\\/]\w+|form-context[\\/]FormContext|labelable-provider[\\/]\w+)|field[\\/](control[\\/]FieldControlDataAttributes|item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$|[\\/]@tanstack[\\/]react-router[\\/]dist[\\/]esm[\\/](useLocation|useRouterState)\.js$/,
               includeDependenciesRecursively: false,
             },
+            // Three of Base UI's smallest helpers, which nearly the same parts load. Split, they cost the signed-in pages up to 0.4 kB each.
+            // useTransitionStatus stays out: the notices, which the sign-in page loads too, don't need it.
+            {
+              name: "helpers",
+              test: /[\\/]@base-ui[\\/]utils[\\/](addEventListener|inertValue|useValueAsRef)\.mjs$/,
+              includeDependenciesRecursively: false,
+            },
             // Small parts of the signed-in shell, which every page there loads and sign-in doesn't.
             {
               name: "shell",

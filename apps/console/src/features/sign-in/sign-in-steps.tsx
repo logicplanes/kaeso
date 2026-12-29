@@ -1,7 +1,9 @@
+import { useRef } from "react";
 import { Button, Input, Link, OTPInput, Text } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { SignInMethods, SsoProvider } from "~/auth/sign-in-api";
+import type { PasswordKey as Key } from "~/auth/password-key";
 import { PublicPage } from "~/shell/public-page";
 import { t } from "~/i18n";
 import { disabledUntil } from "~/shell/disabled-until";
@@ -34,6 +36,7 @@ export function MethodsStep({
   onOtherEmail,
   onForgotPassword,
   onBrowser,
+  PasswordKey,
 }: {
   address: string;
   methods: SignInMethods;
@@ -48,9 +51,11 @@ export function MethodsStep({
   onOtherEmail: () => void;
   onForgotPassword: () => void;
   onBrowser?: (() => void) | undefined;
+  PasswordKey: typeof Key | undefined;
 }) {
   const none = !m.password && !m.magic_link && !m.provider;
   const inApp = !!onBrowser;
+  const passwordField = useRef<HTMLInputElement>(null);
   return (
     <PublicPage
       title={t("signIn.title", "Sign in")}
@@ -68,6 +73,7 @@ export function MethodsStep({
         {m.password && (
           <>
             <Input
+              ref={passwordField}
               type="password"
               label={t("signIn.password", "Password")}
               size="xl"
@@ -76,6 +82,7 @@ export function MethodsStep({
               autoComplete="current-password"
               autoFocus
               error={passwordError}
+              suffix={PasswordKey && <PasswordKey field={passwordField} size="md" className="-me-8 max-w-none" />}
             />
             <Button
               type="submit"

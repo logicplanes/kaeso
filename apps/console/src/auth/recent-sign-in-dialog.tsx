@@ -5,10 +5,11 @@ import { api } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import { toastApiError } from "~/api/toast-error";
 import { t } from "~/i18n";
-import { browserSignIn, desktopShell, onSignInCode } from "~/shell/desktop";
+import { browserSignIn, desktopShell, onSignInCode, savedPasswords } from "~/shell/desktop";
 import { disabledUntil } from "~/shell/disabled-until";
 import { signsInThroughBrowser } from "./app-sign-in";
 import { CONFIRMED_PATH, onConfirmed } from "./confirm-channel";
+import { PasswordKey } from "./password-key";
 import { settleRecentSignIn, signInAgainKind } from "./recent-sign-in-store";
 import { sessionQuery, useSession } from "./session";
 import {
@@ -100,6 +101,7 @@ export default function RecentSignInDialog() {
       void refetchWays();
     });
   }, [waitingFor, finish, refetchWays]);
+  const passwordField = useRef<HTMLInputElement>(null);
   const running = useRef(false);
   const attempt = async (fn: () => Promise<void>) => {
     if (running.current) return;
@@ -303,12 +305,14 @@ export default function RecentSignInDialog() {
         )}
         {choosing && !loading && ways.primary === "password" && (
           <Input
+            ref={passwordField}
             type="password"
             label={t("auth.recent.password", "Password")}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete="current-password"
             autoFocus
+            suffix={savedPasswords() ? <PasswordKey field={passwordField} size="sm" className="-me-8 max-w-none" /> : undefined}
           />
         )}
         {choosing && !loading && ways.primary === "sso" && first && (

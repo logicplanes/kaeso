@@ -58,6 +58,7 @@
   "signIn.inBrowserLead": "Melden Sie sich im Browser an, wo Single Sign-on, Ihre Passkeys und gespeicherten Passwörter funktionieren.",
   "signIn.continueInBrowser": "Im Browser fortfahren",
   "signIn.passwordInstead": "Stattdessen mit Passwort anmelden",
+  "signIn.savedPasswords": "Gespeicherte Passwörter",
   "signIn.browserInstead": "Stattdessen im Browser fortfahren",
   "signIn.appTitle": "Bei der Kaeso-App anmelden",
   "signIn.appLinkUnusable": "Dieser Anmeldelink kann nicht verwendet werden",

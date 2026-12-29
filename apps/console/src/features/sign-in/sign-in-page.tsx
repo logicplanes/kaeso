@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Input, Text } from "@logicplanes/kaeso-ui";
+import { Button, Input } from "@logicplanes/kaeso-ui";
 import { PublicPage } from "~/shell/public-page";
 import { toast } from "~/shell/toast";
 import { toastApiError } from "~/api/toast-error";
@@ -20,7 +20,7 @@ import {
 import { usePageTitle } from "~/shell/title";
 import { handResetAddress } from "~/features/public/reset-address";
 import { safeNext } from "~/auth/next";
-import { continueInBrowser, signsInThroughBrowser } from "~/auth/app-sign-in";
+import { loadedInApp } from "~/auth/in-app-load";
 import { t } from "~/i18n";
 import { disabledUntil } from "~/shell/disabled-until";
 import type { Busy } from "./sign-in-steps";
@@ -67,9 +67,12 @@ export function SignInPage({
   const [codeError, setCodeError] = useState<string | null>(null);
   const [step, setStep] = useState<Step>({ kind: "email" });
   const [busy, setBusy] = useState<Busy | null>(null);
-  const inApp = signsInThroughBrowser(page) && !page?.demo;
+  const app = loadedInApp();
+  const inApp = app?.signsInThroughBrowser(page) && !page?.demo ? app : undefined;
+  const PasswordKey = app?.savedPasswords() ? app.PasswordKey : undefined;
   const [passwordInApp, setPasswordInApp] = useState(false);
-  const toBrowser = () => continueInBrowser(next);
+  const toBrowser = () => inApp?.continueInBrowser(next);
+  const emailField = useRef<HTMLInputElement>(null);
   const passwordFailed = useRef(false);
   useEffect(() => {
     if (busy || !passwordFailed.current) return;
@@ -210,6 +213,7 @@ export function SignInPage({
         onSignUp={() => void withSignUp()}
         onOtherEmail={otherEmail}
         onForgotPassword={() => (handResetAddress(address), void navigate({ to: "/auth/password-reset" }))}
+        PasswordKey={PasswordKey}
         {...(inApp ? { onBrowser: toBrowser } : {})}
       />
     );
@@ -228,30 +232,13 @@ export function SignInPage({
     );
   }
 
-  if (inApp && !passwordInApp) {
-    return (
-      <PublicPage
-        title={t("signIn.title", "Sign in")}
-        description={t("signIn.inBrowserLead", "Sign in with your browser, where your passkeys, saved passwords and single sign-on work.")}
-      >
-        <Button variant="primary" size="xl" fullWidth autoFocus onClick={toBrowser}>
-          {t("signIn.continueInBrowser", "Continue in browser")}
-        </Button>
-        {page?.password && (
-          <Text variant="small" tone="secondary" className="text-center">
-            <Button variant="link" onClick={() => setPasswordInApp(true)}>
-              {t("signIn.passwordInstead", "Sign in with a password instead")}
-            </Button>
-          </Text>
-        )}
-      </PublicPage>
-    );
-  }
+  if (inApp && !passwordInApp) return <inApp.BrowserStep onBrowser={toBrowser} onPassword={page?.password ? () => setPasswordInApp(true) : undefined} />;
 
   return (
     <PublicPage title={t("signIn.title", "Sign in")}>
       <form className="flex flex-col gap-16" onSubmit={(e) => (e.preventDefault(), address && void withEmail())}>
         <Input
+          ref={emailField}
           label={t("signIn.email", "Email")}
           size="xl"
           type="email"
@@ -259,6 +246,7 @@ export function SignInPage({
           onChange={(e) => setEmail(e.target.value)}
           autoComplete="username"
           autoFocus
+          trailing={page?.password && PasswordKey ? <PasswordKey field={emailField} size="md" /> : undefined}
         />
         <Button
           type="submit"
@@ -271,15 +259,7 @@ export function SignInPage({
           {t("common.continue", "Continue")}
         </Button>
       </form>
-      {inApp ? (
-        <Text variant="small" tone="secondary" className="text-center">
-          <Button variant="link" onClick={toBrowser}>
-            {t("signIn.browserInstead", "Continue in browser instead")}
-          </Button>
-        </Text>
-      ) : (
-        SignUp && <SignUp />
-      )}
+      {inApp ? <inApp.BrowserInstead onBrowser={toBrowser} /> : SignUp && <SignUp />}
     </PublicPage>
   );
 }
