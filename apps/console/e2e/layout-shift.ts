@@ -140,10 +140,28 @@ async function signInWithPages(browser: Browser): Promise<Owner> {
         headers: { authorization: `Bearer ${secret}` },
         data: { model: "gpt-5.4-mini", messages: [{ role: "user", content }] },
       });
+    // Before the first request an overview says what is to do first: of an organization and a project with nothing in them, and of a
+    // project where only the request is missing.
+    const made = async (path: string, data: object) => {
+      const answer = await page.request.post(path, { headers, data });
+      expect(answer.ok(), path).toBe(true);
+      return (await answer.json()) as { id: string };
+    };
+    const freshName = "Not used yet";
+    const known = memberships.data.find((m) => m.org_name === freshName)?.org_id;
+    const fresh = known ?? (await made("/platform/v1/me/orgs", { name: freshName })).id;
+    const empty = (await made(`/platform/v1/orgs/${fresh}/projects`, { name: "Empty" })).id;
+    const ready = (await made(`${api}/projects`, { name: "Ready" })).id;
+    await made(`${api}/projects/${ready}/models`, { provider: "openai", model_id: "gpt-5.4-mini" });
+    await made(`${api}/projects/${ready}/keys`, { name: "ready", access: "inference" });
     const p = `/orgs/${org}/projects/${project}`;
     const paths = {
       "organization overview": `/orgs/${org}`,
       "project overview": p,
+      "overview of an unused organization": `/orgs/${fresh}`,
+      "overview of an empty project": `/orgs/${fresh}/projects/${empty}`,
+      "overview of a project ready for its first request": `/orgs/${org}/projects/${ready}`,
+      "analytics of an empty project": `/orgs/${fresh}/projects/${empty}/analytics`,
       analytics: `${p}/analytics`,
       "analytics by member": `${p}/analytics/members`,
       "analytics as a list": `${p}/analytics?view=list`,

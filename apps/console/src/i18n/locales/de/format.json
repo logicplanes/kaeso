@@ -396,5 +396,6 @@
   "format.audit.action.searchCapProjectUpdate": "Suchlimit eines Projekts geändert",
   "format.audit.action.sharedLinkCopy": "Geteilter Link erneut kopiert",
   "format.audit.action.sharedLinkRenew": "Geteiltem Link eine neue Adresse gegeben",
-  "format.audit.action.sharedLinkUpdate": "Geteilter Link geändert"
+  "format.audit.action.sharedLinkUpdate": "Geteilter Link geändert",
+  "format.clauseSeparator": ", "
 }

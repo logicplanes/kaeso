@@ -4,6 +4,7 @@ import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import type { OverviewMonth } from "~/api/generated/types";
 import { moneyIn, type Money } from "~/format/currency";
 import { dayFormat } from "~/format/period";
+import { joinClauses } from "~/format/labels";
 import { t } from "~/i18n";
 import { RouterLink } from "~/shell/router-link";
 import { AREA, LINE, names, useRoom } from "~/kaeso/tiles/drawing";
@@ -72,13 +73,11 @@ export function MonthTile({ month, currency, money, showCost, dayOver, href, set
       <RouterLink
         href={href}
         className="absolute inset-0 cursor-pointer rounded-panel focus-ring-inset"
-        aria-label={[
+        aria-label={joinClauses(
           `${write(m.used)} ${showCost ? t("kaeso.today.month.in", "in {month}", { month: name }) : t("kaeso.today.month.requests", "requests in {month}", { month: name })}`,
           expected,
           budget,
-        ]
-          .filter(Boolean)
-          .join(", ")}
+        )}
         onPointerMove={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
           setPointed(Math.max(0, Math.min(m.sums.length - 1, Math.floor(((e.clientX - box.x) / box.width) * count))));
@@ -111,7 +110,9 @@ export function MonthTile({ month, currency, money, showCost, dayOver, href, set
         {m.gone && <span className="mr-auto text-warning-text">{t("kaeso.today.month.gone", "Used up")}</span>}
         {m.lastsUntil !== undefined && (
           <span className="mr-auto text-warning-text">
-            {t("kaeso.today.month.lasts", "Lasts until {day}", { day: dayOfMonth(`${today.slice(0, 8)}${String(m.lastsUntil).padStart(2, "0")}`) })}
+            {m.lastsUntil === Number(today.slice(8))
+              ? t("kaeso.today.month.lastsToday", "Lasts until today")
+              : t("kaeso.today.month.lasts", "Lasts until {day}", { day: dayOfMonth(`${today.slice(0, 8)}${String(m.lastsUntil).padStart(2, "0")}`) })}
           </span>
         )}
         {budget && <span>{budget}</span>}

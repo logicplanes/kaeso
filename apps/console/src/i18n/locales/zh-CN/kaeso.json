@@ -817,8 +817,8 @@
   "kaeso.today.failures.well": "{time} 起恢复",
   "kaeso.today.budget.tokens": "{amount} Token",
   "kaeso.today.budget.requests": "{amount} 个请求",
-  "kaeso.today.budget.gone": "{level, select, org {组织} group {一个群组} member {一名成员} key {一个 API 密钥} other {{here, select, yes {此项目} other {{name}}}}}的预算已用完",
-  "kaeso.today.budget.runsOut": "{level, select, org {组织} group {一个群组} member {一名成员} key {一个 API 密钥} other {{here, select, yes {此项目} other {{name}}}}}的预算即将用完",
+  "kaeso.today.budget.gone": "{level, select, org {组织} group {一个群组} member {一名成员} key {一个 API 密钥} other {{here, select, yes {此项目} other {{name} }}}}的预算已用完",
+  "kaeso.today.budget.runsOut": "{level, select, org {组织} group {一个群组} member {一名成员} key {一个 API 密钥} other {{here, select, yes {此项目} other {{name} }}}}的预算即将用完",
   "kaeso.today.budget.used": "已用 {amount} 的 {percent}",
   "kaeso.today.budget.refuses": "请求会被拒绝",
   "kaeso.today.budget.until": "可用到{day}",
@@ -852,5 +852,10 @@
   "kaeso.today.modelsByHour": "按小时的模型",
   "kaeso.today.projectsByHour": "按小时的项目",
   "kaeso.today.failedToLoad": "未能加载这些数据",
-  "kaeso.today.month.gone": "已用完"
+  "kaeso.today.month.gone": "已用完",
+  "kaeso.today.budget.untilToday": "可用到今天 {time}",
+  "kaeso.today.budget.untilTomorrow": "可用到明天",
+  "kaeso.today.expiring.today": "今天 {time}",
+  "kaeso.today.expiring.tomorrow": "明天",
+  "kaeso.today.month.lastsToday": "可用到今天"
 }

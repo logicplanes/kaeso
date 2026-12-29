@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { queryClient } from "~/query";
 import { atFixtureTime } from "~/test/clock";
 import { ALL_ORG_RIGHTS, ORG, PROJECT, project, signedIn, without, withRights } from "~/test/fixtures";
@@ -185,6 +185,28 @@ describe("the organization's overview", () => {
     expect(await screen.findByRole("heading", { name: "Ready for the first request" })).toBeInTheDocument();
   });
 
+  it("stands only once its first step is known, and stays when a new day begins", async () => {
+    let answer: (keys: unknown) => void = () => {};
+    on("GET", "orgs/:org/credentials", () => new Promise((resolve) => (answer = resolve)));
+    unused();
+    const { unmount } = await renderApp(`/orgs/${ORG}`);
+    await waitFor(() => expect(requests("GET", "orgs/:org/credentials")).not.toHaveLength(0));
+    expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+    answer(page([]));
+    expect(await screen.findByRole("link", { name: "Add provider key" })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: "requests today" })).toBeInTheDocument();
+    unmount();
+    queryClient.clear();
+    on("GET", OF_ORG, overview());
+    await renderApp(`/orgs/${ORG}`);
+    await dial();
+    queryClient.removeQueries({ queryKey: ["orgs", ORG, "credentials"] });
+    on("GET", "orgs/:org/credentials", () => new Promise(() => {}));
+    act(() => void queryClient.setQueryData(["orgs", ORG, "overview"], overview({ today: nothing, month: quiet })));
+    expect(await screen.findByRole("heading", { name: "Nothing needs you" })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: "requests today" })).toBeInTheDocument();
+  });
+
   it("offers no first project to who may not create one", async () => {
     signedIn({ projects: [] });
     withRights(ALL_ORG_RIGHTS.filter((r) => r !== "projects.create"));
@@ -245,7 +267,8 @@ describe("the organization's overview", () => {
     queryClient.clear();
     on("GET", OF_ORG, overview({ today: nothing }));
     await renderApp(`/orgs/${ORG}`);
-    await dial();
+    // What is to do first never comes, and the day doesn't wait for it for good.
+    expect(await screen.findByRole("slider", { name: /today$/ }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /^…/ })).not.toBeInTheDocument();
   });
 
@@ -333,6 +356,27 @@ describe("a project's overview", () => {
     await renderApp(projectPath());
     expect(await screen.findByRole("link", { name: "Open playground" })).toHaveAttribute("href", projectPath("playground"));
     expect(document.body).toHaveTextContent("gpt-image-2.6-flare");
+  });
+
+  it("stands with its example once that has its typeface, which breaks the lines elsewhere", async () => {
+    let arrive: () => void = () => {};
+    const fonts = {
+      status: "loaded",
+      check: () => false,
+      load: () => new Promise<void>((resolve) => (arrive = resolve)),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    Object.defineProperty(document, "fonts", { configurable: true, value: fonts });
+    onTestFinished(() => void Reflect.deleteProperty(document, "fonts"));
+    projectData({ models: [catalogueModel()], keys: [apiKey()] });
+    on("GET", OF_PROJECT, overview({ today: nothing }));
+    on("GET", "orgs/:org/projects/:project/usage/span", { first_day: null, last_day: null });
+    await renderApp(projectPath());
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+    act(() => arrive());
+    expect(await screen.findByRole("link", { name: "Open playground" })).toBeInTheDocument();
   });
 
   it("leads from a model to Analytics where the log is not to be seen, by what the dial shows", async () => {

@@ -16,9 +16,10 @@ import { useOrgMoney } from "~/kaeso/org-money";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { useProviders } from "~/kaeso/providers";
 import { orgPath, projectPath } from "~/shell/pages";
+import { useLate } from "~/shell/use-loading";
 import { BigDial, figureToday, SmallDial, writeIn } from "./dial-art";
 import { dialOf, polar, quarterOf, QUARTERS, type Figure } from "./dial";
-import { OrgFirst, ProjectFirst } from "./first-tile";
+import { useFirst, waiting } from "./first-tile";
 import { tail } from "~/format/id-tail";
 import { HoursTile, type HourRow } from "./hours-tile";
 import { MonthTile } from "./month-tile";
@@ -26,6 +27,8 @@ import { monthOf } from "./month";
 import { NeedsTile } from "./needs-tile";
 
 const weekday = dayFormat({ weekday: "long" });
+// How long the board waits for the words that decide its height, in milliseconds.
+const TOO_LONG = 3000;
 
 interface Scope {
   org: string;
@@ -140,7 +143,7 @@ function useRows({ org, project }: Scope, overview: Overview, figure: Figure): {
   };
 }
 
-function Board({ scope, overview, never }: { scope: Scope; overview: Overview; never: boolean }) {
+function Board({ scope, overview, never, step, hasKeys }: { scope: Scope; overview: Overview; never: boolean; step: ReactNode; hasKeys: boolean }) {
   const { org, project, showCost } = scope;
   const { today, month, at } = overview;
   const money = useOrgMoney(org);
@@ -148,7 +151,6 @@ function Board({ scope, overview, never }: { scope: Scope; overview: Overview; n
   const orgRights = useOrgRights(org);
   const projectRights = useProjectRights(org, project ?? "");
   const projects = useQuery({ ...orgProjectsQuery(org, true), enabled: !project });
-  const keys = useQuery({ ...orgCredentialsQuery(org), enabled: !project && orgRights.has("provider_credentials.view") });
   const [figure, setFigure] = useState<Figure>("requests");
   const { rows, total, models, all } = useRows(scope, overview, figure);
   // Who sees every project also sees what is logged of them; of a single one the page knows it.
@@ -161,7 +163,7 @@ function Board({ scope, overview, never }: { scope: Scope; overview: Overview; n
     <NeedsTile
       overview={overview}
       names={{ org, project, logs, day, projectName: (id) => projects.data?.find((p) => p.id === id)?.name, providerName: providers.name }}
-      hasKeys={!!keys.data?.length}
+      hasKeys={hasKeys}
       budgetLasts={drawn?.budget !== undefined && drawn.end !== undefined ? drawn.end <= drawn.budget : undefined}
     />
   );
@@ -192,17 +194,7 @@ function Board({ scope, overview, never }: { scope: Scope; overview: Overview; n
           onHour={setHour}
         />
       </section>
-      {today.so_far.requests > 0 || overview.needs.data.length > 0 ? (
-        needs
-      ) : project ? (
-        <ProjectFirst org={org} project={project} never={never}>
-          {needs}
-        </ProjectFirst>
-      ) : (
-        <OrgFirst org={org} never={never}>
-          {needs}
-        </OrgFirst>
-      )}
+      {step ?? needs}
       {small(a, "one")}
       {small(b, "two")}
       <div className="today-low">
@@ -235,15 +227,28 @@ function Board({ scope, overview, never }: { scope: Scope; overview: Overview; n
 export function TodayBoard({ before, ...scope }: Scope & { before?: ReactNode }) {
   const { org, project } = scope;
   const overview = useQuery(overviewQuery(org, project));
-  const mayUsage = useOrgRights(org).has("usage.org.view") || !!project;
+  const rights = useOrgRights(org);
+  const mayUsage = rights.has("usage.org.view") || !!project;
+  const keys = useQuery({ ...orgCredentialsQuery(org), enabled: !project && rights.has("provider_credentials.view") });
   const idle = overview.data?.today?.so_far.requests === 0;
   // Only a day without a request can be one before the first.
   const span = useQuery({ ...usageSpanQuery(org, project), enabled: mayUsage && idle });
+  const never = idle && !!span.data && !span.data.first_day;
+  // Where nothing waits for somebody, its place says what is in order, or what is to do first.
+  const calm = overview.data?.needs.data.length === 0;
+  const first = useFirst(org, project, idle && calm, never);
+  // Both are as tall as their words, so the board comes with them, unless an answer takes too long. One that stands already, as when
+  // a new day begins, stays.
+  const place = `${org} ${project ?? ""}`;
+  const [stands, setStands] = useState("");
+  const asks = first.waits || (idle && waiting(span)) || (calm && !project && waiting(keys));
+  const waits = !useLate(asks, TOO_LONG) && asks;
+  if (overview.data && !waits && stands !== place) setStands(place);
   return (
     <div className="today-page flex min-h-full flex-col gap-8 px-gutter pt-8 pb-24">
       {before}
-      {overview.data ? (
-        <Board scope={scope} overview={overview.data} never={idle && !!span.data && !span.data.first_day} />
+      {overview.data && (!waits || stands === place) ? (
+        <Board scope={scope} overview={overview.data} never={never} step={first.step} hasKeys={!!keys.data?.length} />
       ) : overview.isError ? (
         <section className="flex min-h-320 flex-1 flex-col justify-center rounded-panel bg-fill-1">
           <LoadFailed title={t("kaeso.today.failedToLoad", "These figures didn't load")} query={overview} />

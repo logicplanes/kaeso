@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { VisuallyHidden } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { Money } from "~/format/currency";
+import { joinClauses } from "~/format/labels";
 import { t } from "~/i18n";
 import { LINE, names, useRoom } from "~/kaeso/tiles/drawing";
 import { byHour, fitted, handAt, highest, polar, quarterUnder, QUARTERS, timeAt, timeOf, usualLine, type Dial, type Figure } from "./dial";
@@ -219,9 +220,7 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
             aria-valuemin={0}
             aria-valuemax={QUARTERS - 1}
             aria-valuenow={quarter ?? last}
-            aria-valuetext={
-              quarter === null ? [write(x.total), against].filter(Boolean).join(", ") : `${clockAt(quarter)}–${clockAt(quarter + 1)}: ${write(shown)}`
-            }
+            aria-valuetext={quarter === null ? joinClauses(write(x.total), against) : `${clockAt(quarter)}–${clockAt(quarter + 1)}: ${write(shown)}`}
             onPointerDown={under}
             onPointerMove={under}
             onPointerLeave={() => point(null)}

@@ -262,6 +262,7 @@
   "format.audit.partSeparator": "; ",
   "format.audit.roleRights": "{role}: {changes}",
   "format.bucket.weekOf": "Week of {date}",
+  "format.clauseSeparator": ", ",
   "format.client.none": "No user agent",
   "format.client.other": "Other client",
   "format.errorKind.authentication": "Authentication",

@@ -254,6 +254,12 @@ describe("the month", () => {
     expect(within(document.body).queryByText(/^Lasts/)).not.toBeInTheDocument();
   });
 
+  it("says today where a budget runs out today", async () => {
+    const month = { ...MONTH, budget: { limit_id: "lim_1", currency: "USD", amount: "60.50", used: "60", hard: true, resets_at: null } };
+    await renderUi(<Month month={month} />);
+    expect(screen.getByText("Lasts until today")).toBeInTheDocument();
+  });
+
   it("draws a budget that lasts as a quiet line", async () => {
     await renderUi(<Month month={{ ...MONTH, budget: { limit_id: "lim_1", currency: "USD", amount: "400", used: "60", hard: true, resets_at: null } }} />);
     expect(document.querySelector("path[stroke-dasharray]")).toHaveAttribute("stroke", "var(--today-line)");

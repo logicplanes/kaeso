@@ -852,5 +852,10 @@
   "kaeso.today.modelsByHour": "Modelle nach Stunde",
   "kaeso.today.projectsByHour": "Projekte nach Stunde",
   "kaeso.today.failedToLoad": "Diese Zahlen konnten nicht geladen werden",
-  "kaeso.today.month.gone": "Aufgebraucht"
+  "kaeso.today.month.gone": "Aufgebraucht",
+  "kaeso.today.budget.untilToday": "reicht heute bis {time} Uhr",
+  "kaeso.today.budget.untilTomorrow": "reicht bis morgen",
+  "kaeso.today.expiring.today": "heute um {time} Uhr",
+  "kaeso.today.expiring.tomorrow": "morgen",
+  "kaeso.today.month.lastsToday": "Reicht bis heute"
 }

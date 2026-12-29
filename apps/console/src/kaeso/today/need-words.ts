@@ -2,7 +2,7 @@ import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui
 import type { OverviewNeed } from "~/api/generated/types";
 import { moneyIn } from "~/format/currency";
 import { wholeMoney } from "./whole-money";
-import { errorKindLabel } from "~/format/labels";
+import { errorKindLabel, joinClauses } from "~/format/labels";
 import { dayFormat } from "~/format/period";
 import { t } from "~/i18n";
 import { orgPath, projectPath } from "~/shell/pages";
@@ -31,11 +31,14 @@ const dayAndMonth = dayFormat({ day: "numeric", month: "long" });
 const daysFrom = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
 export const clockOf = (at: string) => at.slice(11, 16);
 
-/** A day to come, by its name within the week. */
-const dayTo = (at: string, today: string) => (daysFrom(today, at.slice(0, 10)) < 7 ? weekday(at.slice(0, 10)) : dayAndMonth(at.slice(0, 10)));
+/** A moment to come: today's by its time, tomorrow's as such, and any other by its day, within the week by that day's name. */
+function whenTo(at: string, today: string, say: { today: (time: string) => string; tomorrow: () => string; later: (day: string) => string }): string {
+  const day = at.slice(0, 10);
+  const days = daysFrom(today, day);
+  return days < 1 ? say.today(clockOf(at)) : days === 1 ? say.tomorrow() : say.later(days < 7 ? weekday(day) : dayAndMonth(day));
+}
 /** A moment that was: its time where it was today. */
 const momentOf = (at: string, today: string) => (at.slice(0, 10) === today ? clockOf(at) : dayAndMonth(at.slice(0, 10)));
-const joined = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(", ");
 
 /** What one thing that waits for somebody is, how bad, and where it is seen to; each says only what the gateway knows. */
 export function needSaid(need: OverviewNeed, names: NeedNames): NeedSaid {
@@ -56,7 +59,7 @@ export function needSaid(need: OverviewNeed, names: NeedNames): NeedSaid {
               ? t("kaeso.today.key.noAccess", "{name} has no API access", { name: need.name })
               : t("kaeso.today.key.refused", "{provider} refuses the key {name}", { provider: providerName(need.provider), name: need.name }),
         detail: need.failed_today
-          ? joined(t("kaeso.today.failedToday", "{count, plural, one {# request} other {# requests}} failed today", { count: need.failed_today }), since)
+          ? joinClauses(t("kaeso.today.failedToday", "{count, plural, one {# request} other {# requests}} failed today", { count: need.failed_today }), since)
           : (since ?? providerName(need.provider)),
         href: `${orgPath(org)}/providers${need.can_act ? `?replace=${need.credential_id}` : ""}`,
       };
@@ -70,7 +73,7 @@ export function needSaid(need: OverviewNeed, names: NeedNames): NeedSaid {
           : name
             ? t("kaeso.today.failures.are", "{name} is failing", { name })
             : t("kaeso.today.failures.areHere", "Requests are failing"),
-        detail: joined(
+        detail: joinClauses(
           t("kaeso.today.failures.count", "{failed} of {count} requests", { failed: formatNumber(need.errors), count: formatNumber(need.requests) }),
           need.until ? t("kaeso.today.failures.well", "well again since {time}", { time: momentOf(need.until, day) }) : since,
           need.reason && !need.until ? errorKindLabel(need.reason.error_kind) : undefined,
@@ -99,14 +102,18 @@ export function needSaid(need: OverviewNeed, names: NeedNames): NeedSaid {
               "{level, select, org {The organization} group {A group} member {A member} key {An API key} other {{here, select, yes {This project} other {{name}}}}} runs out of budget",
               whose,
             ),
-        detail: joined(
+        detail: joinClauses(
           t("kaeso.today.budget.used", "{percent} of {amount} used", { percent: formatPercent(need.percent / 100, 0), amount: of }),
           used
             ? need.hard
               ? t("kaeso.today.budget.refuses", "requests are refused")
               : undefined
             : need.due
-              ? t("kaeso.today.budget.until", "enough until {day}", { day: dayTo(need.due, day) })
+              ? whenTo(need.due, day, {
+                  today: (time) => t("kaeso.today.budget.untilToday", "enough until {time} today", { time }),
+                  tomorrow: () => t("kaeso.today.budget.untilTomorrow", "enough until tomorrow"),
+                  later: (day) => t("kaeso.today.budget.until", "enough until {day}", { day }),
+                })
               : undefined,
         ),
         href: need.level === "project" && base ? `${base}/limits` : `/settings/orgs/${org}/limits`,
@@ -120,7 +127,7 @@ export function needSaid(need: OverviewNeed, names: NeedNames): NeedSaid {
           need.shutdown_on == null || gone
             ? t("kaeso.today.model.gone", "{model} has been shut down", { model })
             : t("kaeso.today.model.goes", "{model} shuts down on {day}", { model, day: dayAndMonth(need.shutdown_on) }),
-        detail: joined(
+        detail: joinClauses(
           others ?? (name ? t("kaeso.today.usedBy", "used by {name}", { name }) : undefined),
           need.replacement ? t("kaeso.today.model.instead", "{replacement} takes its place", { replacement: need.replacement }) : undefined,
         ),
@@ -130,7 +137,7 @@ export function needSaid(need: OverviewNeed, names: NeedNames): NeedSaid {
     case "model_line":
       return {
         title: t("kaeso.today.line.title", "{line} has a new model", { line: need.line }),
-        detail: joined(t("kaeso.today.line.move", "{to} in place of {from}", { to: need.to, from: need.from }), name),
+        detail: joinClauses(t("kaeso.today.line.move", "{to} in place of {from}", { to: need.to, from: need.from }), name),
         href: base ? `${base}/models?model=${need.catalogue_model_id}` : `${orgPath(org)}/projects`,
       };
     case "tool_change":
@@ -142,13 +149,22 @@ export function needSaid(need: OverviewNeed, names: NeedNames): NeedSaid {
     case "mcp_sign_in":
       return {
         title: t("kaeso.today.mcp.title", "{name} is signed out", { name: need.name }),
-        detail: joined(t("kaeso.today.mcp.detail", "Its tools need the sign-in again"), since),
+        detail: joinClauses(t("kaeso.today.mcp.detail", "Its tools need the sign-in again"), since),
         href: `${orgPath(org)}/mcp-servers?server=${need.server_id}`,
       };
     case "key_expiring":
       return {
         title: t("kaeso.today.expiring.title", "The API key {name} expires", { name: need.name }),
-        detail: joined(need.due ? t("kaeso.today.expiring.on", "on {day}", { day: dayTo(need.due, day) }) : undefined, name),
+        detail: joinClauses(
+          need.due
+            ? whenTo(need.due, day, {
+                today: (time) => t("kaeso.today.expiring.today", "today at {time}", { time }),
+                tomorrow: () => t("kaeso.today.expiring.tomorrow", "tomorrow"),
+                later: (day) => t("kaeso.today.expiring.on", "on {day}", { day }),
+              })
+            : undefined,
+          name,
+        ),
         href: base ? `${base}/keys?key=${need.api_key_id}` : `${orgPath(org)}/projects`,
       };
     case "webhook_off":

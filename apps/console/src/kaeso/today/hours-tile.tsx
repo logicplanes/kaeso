@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Icon, icons } from "@logicplanes/kaeso-ui";
 import type { OverviewHours, OverviewUsed } from "~/api/generated/types";
+import { joinList } from "~/format/labels";
 import { t } from "~/i18n";
 import { RouterLink } from "~/shell/router-link";
 import { names, useRoom } from "~/kaeso/tiles/drawing";
@@ -157,7 +158,7 @@ export function HoursTile({ title, rows, total, all, figure, write, last, hour, 
               {t("kaeso.today.moreRows", "{count, plural, other {# more}}", { count: more })}
               <Icon icon={icons.chevronRight} size="sm" />
             </span>
-            {!phone && <span className="truncate">{rest.map((r) => r.label).join(", ")}</span>}
+            {!phone && <span className="truncate">{joinList(rest.map((r) => r.label))}</span>}
             <span className="text-end text-fg tabular">{rest.length === more ? said(rest.reduce((a, r) => a + valueOf(r), 0)) : ""}</span>
           </RouterLink>
         )}

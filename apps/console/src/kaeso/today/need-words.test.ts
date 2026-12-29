@@ -144,4 +144,34 @@ describe("what waits for somebody, in words", () => {
     expect(needSaid(need({ ...expiring, ...nowhere }), ORG)).toMatchObject({ detail: "", href: "/orgs/org_1/projects" });
     expect(needsTitle(2)).toBe("Two things need you");
   });
+
+  it("says today's end by its time and tomorrow's as such, as a person would, in every language", async () => {
+    const until = (due: string) => needSaid(need({ ...budget, due }), ORG).detail;
+    const expires = (due: string) => needSaid(need({ kind: "key_expiring", api_key_id: "key_1", name: "web", due }), HERE).detail;
+    const all = () => ["2026-10-15T18:40:00Z", "2026-10-16T00:00:00Z", "2026-10-17T09:00:00Z"].flatMap((due) => [until(due), expires(due)]);
+    expect(all()).toEqual([
+      "92% of $68 used, enough until 18:40 today",
+      "today at 18:40",
+      "92% of $68 used, enough until tomorrow",
+      "tomorrow",
+      "92% of $68 used, enough until Saturday",
+      "on Saturday",
+    ]);
+    await applyLanguage("de");
+    expect(
+      all()
+        .slice(0, 4)
+        .map((x) => x.replace(/^.*verbraucht, /, "")),
+    ).toEqual(["reicht heute bis 18:40 Uhr", "heute um 18:40 Uhr", "reicht bis morgen", "morgen"]);
+    await applyLanguage("zh-CN");
+    expect(
+      all()
+        .slice(0, 4)
+        .map((x) => x.replace(/^.*%，/, "，")),
+    ).toEqual(["，可用到今天 18:40", "今天 18:40", "，可用到明天", "明天"]);
+    // A space between a Latin name and Chinese, none after a Chinese word.
+    expect(needSaid(need(budget), ORG).title).toBe("Checkout 的预算即将用完");
+    expect(needSaid(need({ ...budget, percent: 104, due: null }), HERE).title).toBe("此项目的预算已用完");
+    await applyLanguage("en");
+  });
 });
