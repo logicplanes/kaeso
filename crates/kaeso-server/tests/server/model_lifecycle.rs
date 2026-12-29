@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use axum::http::{Method, StatusCode};
-use common::statements::Statements;
+use common::statements::{Statements, twice_alike};
 use common::v1::{Answer, Capture, Env, call, chat};
 use kaeso_core::clock::Clock;
 use kaeso_core::kpmr;
@@ -986,19 +986,21 @@ async fn more_retiring_models_or_projects_take_no_more_queries() {
     let of_project = format!("{}/deprecations", base(&env));
     // The rows, the statements to PostgreSQL and the reads of the request log, once what the
     // first request looked up is remembered and nothing works on in the background.
-    let asked = async |path: &str| {
+    let once = async |path: &str| {
+        let pg = &env.app.state.pg;
         env.app.get(path, &env.owner.cookie).await;
         env.app.state.in_flight.settled().await;
-        statements.taken();
+        statements.taken(pg).await;
         reads.store(0, Ordering::SeqCst);
         let r = env.app.get(path, &env.owner.cookie).await;
         assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
         (
             r.body["data"].as_array().unwrap().len(),
-            statements.taken(),
+            statements.taken(pg).await,
             reads.load(Ordering::SeqCst),
         )
     };
+    let asked = async |path: &str| twice_alike(async || once(path).await).await;
 
     let soon = today(&env) + Duration::days(20);
     let more = [

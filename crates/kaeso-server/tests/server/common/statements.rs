@@ -1,5 +1,7 @@
 use std::sync::{Arc, Mutex};
 
+use sqlx::PgPool;
+
 /// The statements about some tables that sqlx sends from this thread, which is where a test's
 /// requests run. Whatever else it sends, such as a session's look-up or a cache's refresh in the
 /// background, comes and goes between two requests that ask the same.
@@ -17,9 +19,30 @@ impl Statements {
         }
     }
 
-    pub fn taken(&self) -> Vec<String> {
+    /// What was sent since the last time, also beside the requests. A statement is noted once its
+    /// answer is read, so another connection can see what it wrote before it is counted here:
+    /// whoever has every connection of the pool once knows that none is still on its way.
+    pub async fn taken(&self, pg: &PgPool) -> Vec<String> {
+        // What was only just spawned gets in line for a connection first.
+        tokio::task::yield_now().await;
+        let all = (0..pg.options().get_max_connections()).map(|_| pg.acquire());
+        drop(futures::future::try_join_all(all).await.unwrap());
         std::mem::take(&mut *self.sent.lock().unwrap())
     }
+}
+
+/// What asking the same again comes to, once it is the same twice in a row: a cached row that comes
+/// due is read again beside one request, and only the clock says beside which.
+pub async fn twice_alike<T: PartialEq + std::fmt::Debug>(ask: impl AsyncFn() -> T) -> T {
+    let mut last = ask().await;
+    for _ in 0..4 {
+        let next = ask().await;
+        if next == last {
+            return next;
+        }
+        last = next;
+    }
+    panic!("never the same twice, at last {last:#?}");
 }
 
 impl<S: tracing::Subscriber> tracing_subscriber::Layer<S> for Statements {
