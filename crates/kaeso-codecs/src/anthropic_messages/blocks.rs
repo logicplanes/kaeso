@@ -321,7 +321,7 @@ pub(crate) fn decode_content(
                     .form
                     .insert(scoped(scope, CONTENT_FORM), "array".into());
             }
-            list.iter().map(|b| decode_block(*b, dec)).collect()
+            crate::wire::read_each(&list, |b| decode_block(*b, dec))
         }
     }
 }

@@ -230,6 +230,7 @@ pub(crate) fn decode_request(
         }
     }
 
+    req.messages.reserve_exact(messages.len());
     for (i, m) in messages.into_iter().enumerate() {
         let role = match m.known.role.as_str() {
             "user" => Role::User,

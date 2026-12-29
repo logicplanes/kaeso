@@ -104,9 +104,9 @@ fn decode_message(raw: Piece<'_>, origin: &Origin) -> Option<Item> {
         "system" | "developer" => Role::System,
         _ => return None,
     };
-    let blocks = decode_parts(&m.content, text_kind(role), origin);
-    let mut extras = Extras::new(origin.clone());
     let is_list = matches!(m.content, StringOr::List(_));
+    let blocks = decode_parts(m.content, text_kind(role), origin);
+    let mut extras = Extras::new(origin.clone());
     if is_list {
         let refs: Vec<&Block> = blocks.iter().collect();
         if single_string(&refs).is_some() {
@@ -175,43 +175,32 @@ pub(super) struct DecodedInput {
 }
 
 pub(super) fn decode_items(items: &[Piece<'_>], origin: &Origin) -> DecodedInput {
-    let mut decoded: Vec<Item> = items.iter().map(|r| decode_item(*r, origin)).collect();
     let mut out = DecodedInput {
         system: Vec::new(),
         system_items: Vec::new(),
-        messages: Vec::new(),
+        messages: Vec::with_capacity(items.len()),
     };
-    let leading = decoded
-        .iter()
-        .take_while(|i| {
-            matches!(
-                i,
-                Item::Msg {
-                    hoistable: Some(_),
-                    ..
-                }
-            )
-        })
-        .count();
-    for item in decoded.drain(..leading) {
-        if let Item::Msg {
-            blocks,
-            hoistable: Some(desc),
-            ..
-        } = item
-        {
-            out.system.extend(blocks);
-            out.system_items.push(desc);
-        }
-    }
-
+    let mut leading = true;
     let mut current: Option<(Message, bool)> = None;
     let flush = |current: &mut Option<(Message, bool)>, out: &mut DecodedInput| {
         if let Some((m, _)) = current.take() {
             out.messages.push(m);
         }
     };
-    for item in decoded {
+    for item in items.iter().map(|r| decode_item(*r, origin)) {
+        let item = match item {
+            Item::Msg {
+                blocks,
+                hoistable: Some(desc),
+                ..
+            } if leading => {
+                out.system.extend(blocks);
+                out.system_items.push(desc);
+                continue;
+            }
+            item => item,
+        };
+        leading = false;
         match item {
             Item::Raw(block, role) => {
                 flush(&mut current, &mut out);
@@ -239,12 +228,20 @@ pub(super) fn decode_items(items: &[Piece<'_>], origin: &Origin) -> DecodedInput
                         .form
                         .insert(EMPTY_AT.to_owned(), m.blocks.len().into());
                 }
-                m.blocks.extend(blocks);
-                for (k, v) in extras.form {
-                    m.extras.form.insert(k, v);
+                if m.blocks.is_empty() {
+                    m.blocks = blocks;
+                } else {
+                    m.blocks.extend(blocks);
                 }
-                for (k, v) in extras.fields {
-                    m.extras.fields.insert(k, v);
+                if m.extras.form.is_empty() {
+                    m.extras.form = extras.form;
+                } else {
+                    m.extras.form.extend(extras.form);
+                }
+                if m.extras.fields.is_empty() {
+                    m.extras.fields = extras.fields;
+                } else {
+                    m.extras.fields.extend(extras.fields);
                 }
                 *has_msg = true;
             }
@@ -266,7 +263,7 @@ pub(super) fn decode_items(items: &[Piece<'_>], origin: &Origin) -> DecodedInput
                     m.extras = Extras::new(origin.clone());
                     (m, false)
                 });
-                m.blocks.push(block);
+                crate::wire::push_tightly(&mut m.blocks, block);
             }
         }
     }
