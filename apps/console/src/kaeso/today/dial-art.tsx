@@ -269,7 +269,7 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
               );
             })}
           </svg>
-          <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
+          <div className="pointer-events-none absolute inset-0 grid items-center justify-items-center text-center">
             <div>
               <div
                 className="font-medium text-fg tabular"

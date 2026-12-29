@@ -49,7 +49,7 @@ export function NeedsTile({ overview: { needs, today }, names, hasKeys, budgetLa
           : t("kaeso.today.fine.failures", "No project fails more than usual")),
     budgetLasts && t("kaeso.today.fine.budget", "The budget lasts the month"),
   ].filter((x): x is string => !!x);
-  const row = "flex min-h-64 flex-1 items-center border-line-subtle py-10 text-start";
+  const row = "flex min-h-64 flex-1 items-center py-10 text-start";
   return (
     <section className="flex min-h-0 min-w-0 flex-col rounded-panel bg-fill-1 px-20 pt-18 pb-8" style={{ gridArea: "need" }}>
       <h2 className="text-metric text-pretty text-fg">
@@ -57,7 +57,7 @@ export function NeedsTile({ overview: { needs, today }, names, hasKeys, budgetLa
       </h2>
       <ul className="mt-6 flex min-h-0 flex-1 flex-col">
         {said.map((x, i) => (
-          <li key={x.id} className={i ? "flex max-h-112 flex-1 flex-col border-t border-line-subtle" : "flex max-h-112 flex-1 flex-col"}>
+          <li key={x.id} className={i ? "flex max-h-112 flex-1 flex-col pt-1 hairline-t" : "flex max-h-112 flex-1 flex-col"}>
             <RouterLink href={x.href} className={`${row} w-full cursor-pointer gap-16 rounded-item focus-ring-inset`}>
               <span className="min-w-0 flex-1">
                 <span className="block text-body font-medium text-pretty text-fg">{x.title}</span>
@@ -70,7 +70,7 @@ export function NeedsTile({ overview: { needs, today }, names, hasKeys, budgetLa
         {said.length === 0 &&
           !unsure &&
           fine.map((x, i) => (
-            <li key={x} className={`${row} max-h-112 gap-10 text-body text-pretty text-fg ${i ? "border-t" : ""}`}>
+            <li key={x} className={`${row} max-h-112 gap-10 text-body text-pretty text-fg ${i ? "hairline-t" : ""}`}>
               <Icon icon={icons.check} size="sm" className="shrink-0 text-fg-secondary" />
               {x}
             </li>

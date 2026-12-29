@@ -38,7 +38,7 @@ function Waiting() {
   const plate = "min-w-0 rounded-panel bg-fill-1";
   return (
     <div className="today-board" aria-busy>
-      <section className={`${plate} grid place-items-center`} style={{ gridArea: "dial" }}>
+      <section className={`${plate} grid items-center justify-items-center`} style={{ gridArea: "dial" }}>
         <svg viewBox="0 0 200 200" className="h-4/5 w-4/5" aria-hidden>
           {Array.from({ length: QUARTERS }, (_, i) => {
             const [cx, cy] = polar(100, 92, i);
