@@ -200,12 +200,12 @@ pub struct Listed {
 pub async fn users(db: impl PgExecutor<'_>, org_id: Uuid) -> Result<Vec<Listed>, StoreError> {
     Ok(sqlx::query_as!(
         Listed,
-        r#"SELECT u.id AS "user_id!", u.email, u.name AS "name!", (m.user_id IS NOT NULL) AS "member!",
+        r#"SELECT u.id AS "user_id!", u.email, COALESCE(u.name, '') AS "name!", (m.user_id IS NOT NULL) AS "member!",
            s.external_id, u.created_at AS "created_at!"
            FROM users u
            LEFT JOIN org_memberships m ON m.org_id = $1 AND m.user_id = u.id
            LEFT JOIN scim_users s ON s.org_id = $1 AND s.user_id = u.id
-           WHERE m.user_id IS NOT NULL OR s.user_id IS NOT NULL
+           WHERE u.state <> 'deleted' AND (m.user_id IS NOT NULL OR s.user_id IS NOT NULL)
            ORDER BY u.created_at, u.id"#,
         org_id
     )

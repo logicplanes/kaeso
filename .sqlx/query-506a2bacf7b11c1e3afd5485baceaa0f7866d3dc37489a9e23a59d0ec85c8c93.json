@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT u.id AS \"user_id!\", u.email, u.name AS \"name!\", (m.user_id IS NOT NULL) AS \"member!\",\n           s.external_id, u.created_at AS \"created_at!\"\n           FROM users u\n           LEFT JOIN org_memberships m ON m.org_id = $1 AND m.user_id = u.id\n           LEFT JOIN scim_users s ON s.org_id = $1 AND s.user_id = u.id\n           WHERE m.user_id IS NOT NULL OR s.user_id IS NOT NULL\n           ORDER BY u.created_at, u.id",
+  "query": "SELECT u.id AS \"user_id!\", u.email, COALESCE(u.name, '') AS \"name!\", (m.user_id IS NOT NULL) AS \"member!\",\n           s.external_id, u.created_at AS \"created_at!\"\n           FROM users u\n           LEFT JOIN org_memberships m ON m.org_id = $1 AND m.user_id = u.id\n           LEFT JOIN scim_users s ON s.org_id = $1 AND s.user_id = u.id\n           WHERE u.state <> 'deleted' AND (m.user_id IS NOT NULL OR s.user_id IS NOT NULL)\n           ORDER BY u.created_at, u.id",
   "describe": {
     "columns": [
       {
@@ -29,12 +29,7 @@
         "ordinal": 2,
         "name": "name!",
         "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "users",
-            "name": "name"
-          }
-        }
+        "origin": "Expression"
       },
       {
         "ordinal": 3,
@@ -73,11 +68,11 @@
     "nullable": [
       false,
       true,
-      true,
+      null,
       null,
       true,
       false
     ]
   },
-  "hash": "03dfdcfcaa71598b51e28e69a6ac7f181772d1243253e9cff6ee722a910a847c"
+  "hash": "506a2bacf7b11c1e3afd5485baceaa0f7866d3dc37489a9e23a59d0ec85c8c93"
 }

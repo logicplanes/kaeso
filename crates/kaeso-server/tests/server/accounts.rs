@@ -544,3 +544,205 @@ async fn switched_off_sign_in_methods_stay_off_for_every_link() {
     );
     s.cleanup().await;
 }
+
+// Enough for a deletion to wait on a second connection, which one alone would only refuse.
+const TWO_CONNECTIONS: (&str, &str) = ("KAESO_POSTGRES_POOL_SIZE", "2");
+
+/// Deletes an account, and fails within seconds when the deletion waits for itself.
+async fn delete(app: &App, path: &str, cookie: &str) {
+    let deleted = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        app.call(Method::DELETE, path, None, Some(cookie)),
+    )
+    .await;
+    assert!(deleted.is_ok(), "the deletion waits for itself");
+    deleted.unwrap().expect_status(StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn a_pending_email_change_or_a_portal_sign_in_never_stops_an_account_from_being_deleted() {
+    let s = TestServices::start().await;
+    let app = App::start_with(&s, &[TWO_CONNECTIONS]).await;
+    let owner = app.setup().await;
+    let project = common::first_project(&app, &owner).await;
+    for (email, by_themselves) in [("ada@example.com", true), ("bob@example.com", false)] {
+        let (cookie, id) = common::join(
+            &app,
+            &owner,
+            json!({ "email": email, "role": "member" }),
+            "Ada",
+        )
+        .await;
+        app.post(
+            "/me/email",
+            json!({ "email": format!("new-{email}") }),
+            Some(&cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+        sqlx::query(
+            "WITH c AS (INSERT INTO agent_clients (id, name, redirect_uris, created_at) \
+                        VALUES (gen_random_uuid(), 'Client', '{http://127.0.0.1/}', now()) RETURNING id) \
+             INSERT INTO portal_grants (id, user_id, org_id, project_id, client_id, redirect_uri, created_at) \
+             SELECT gen_random_uuid(), $1, $2, $3, c.id, 'http://127.0.0.1/', now() FROM c",
+        )
+        .bind(common::uuid(&id))
+        .bind(common::uuid(&owner.org_id))
+        .bind(common::uuid(&project))
+        .execute(&app.state.pg)
+        .await
+        .unwrap();
+        let instance = format!("/instance/users/{id}");
+        let (path, by) = if by_themselves {
+            ("/me", &cookie)
+        } else {
+            (instance.as_str(), &owner.cookie)
+        };
+        delete(&app, path, by).await;
+        assert_eq!(
+            app.get("/auth/session", &cookie).await.status,
+            StatusCode::UNAUTHORIZED
+        );
+    }
+    s.cleanup().await;
+}
+
+/// What goes with an account. Its row stays without a name, so nothing cascades from it: each of
+/// these goes with the membership or is deleted.
+const GOES: [&str; 14] = [
+    "limits.user_id",
+    "notification_digest.user_id",
+    "notification_mutes.user_id",
+    "notification_settings.user_id",
+    "notifications_sent.user_id",
+    "org_group_members.user_id",
+    "org_memberships.user_id",
+    "portal_grants.user_id",
+    "project_memberships.user_id",
+    "scim_users.user_id",
+    "sign_in_tokens.user_id",
+    "sso_identities.user_id",
+    "user_recovery_codes.user_id",
+    "user_totp.user_id",
+];
+
+/// What stays on purpose: records that have ended, and who made something that is still there.
+const STAYS: [&str; 19] = [
+    "agents.user_id",
+    "api_keys.user_id",
+    "dataset_items.created_by",
+    "datasets.created_by",
+    "invites.accepted_by",
+    "invites.invited_by",
+    "key_provisions.issued_by",
+    "key_provisions.user_id",
+    "org_roles.created_by",
+    "prompt_labels.updated_by",
+    "prompts.created_by",
+    "service_accounts.created_by",
+    "sessions.user_id",
+    "shared_links.created_by",
+    "shared_links.member_id",
+    "shared_links.revoked_by",
+    "sources.created_by",
+    "sources.user_id",
+    "update_jobs.started_by",
+];
+
+async fn rows_of(app: &App, column: &str, user: uuid::Uuid) -> i64 {
+    let (table, name) = column.split_once('.').unwrap();
+    sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+        "SELECT count(*) FROM {table} WHERE {name} = $1"
+    )))
+    .bind(user)
+    .fetch_one(&app.state.pg)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn a_deleted_account_leaves_nothing_of_the_person_behind() {
+    let s = TestServices::start().await;
+    let app = App::start_with(&s, &[TWO_CONNECTIONS]).await;
+    let owner = app.setup().await;
+    let references: Vec<String> = sqlx::query_scalar(
+        "SELECT c.conrelid::regclass::text || '.' || a.attname FROM pg_constraint c \
+         JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey) \
+         WHERE c.contype = 'f' AND c.confrelid = 'users'::regclass ORDER BY 1",
+    )
+    .fetch_all(&app.state.pg)
+    .await
+    .unwrap();
+    let mut decided: Vec<&str> = GOES.into_iter().chain(STAYS).collect();
+    decided.sort_unstable();
+    assert_eq!(
+        references, decided,
+        "decide what deleting an account does with a new reference to it"
+    );
+
+    let project = common::first_project(&app, &owner).await;
+    let (cookie, ada) = common::join_first_project(
+        &app,
+        &owner,
+        json!({ "email": "ada@example.com", "role": "developer" }),
+        "Ada",
+    )
+    .await;
+    app.post(
+        &format!("/orgs/{}/projects/{project}/limits", owner.org_id),
+        json!({ "level": "member", "user": ada, "kind": "spend_budget", "period": "month", "amount": "5" }),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::CREATED);
+    let id = common::uuid(&ada);
+    let sql = "INSERT INTO user_totp (user_id, secret_ciphertext, secret_nonce, wrapped_key, key_id) VALUES (ADA, '', '', '', 'k1'); \
+         INSERT INTO user_recovery_codes (id, user_id, code_hash) VALUES (gen_random_uuid(), ADA, 'x'); \
+         INSERT INTO sign_in_tokens (id, kind, token_hash, user_id, data, expires_at) VALUES (gen_random_uuid(), 'magic_link', 'x', ADA, '{}', now() + interval '1 hour'); \
+         INSERT INTO sso_identities (org_id, user_id) VALUES (ORG, ADA); \
+         INSERT INTO scim_users (org_id, user_id, external_id, active, created_at, updated_at) VALUES (ORG, ADA, 'ext-ada', true, now(), now()); \
+         INSERT INTO org_groups (id, org_id, display_name, source, created_at, updated_at) VALUES (ORG, ORG, 'Pushed', 'scim', now(), now()); \
+         INSERT INTO org_group_members (org_id, group_id, user_id, added_at) VALUES (ORG, ORG, ADA, now()); \
+         INSERT INTO notification_settings (user_id, kind, delivery) VALUES (ADA, 'key_expiry', 'daily'); \
+         INSERT INTO notification_mutes (user_id, org_id) VALUES (ADA, ORG); \
+         INSERT INTO notification_digest (id, user_id, kind, org_id, payload) VALUES (gen_random_uuid(), ADA, 'key_expiry', ORG, '{}'); \
+         INSERT INTO notifications_sent (user_id, kind, subject, sent_on) VALUES (ADA, 'key_expiry', 'key', current_date); \
+         INSERT INTO agent_clients (id, name, redirect_uris, created_at) VALUES (ORG, 'Client', '{http://127.0.0.1/}', now()); \
+         INSERT INTO portal_grants (id, user_id, org_id, project_id, client_id, redirect_uri, created_at) VALUES (gen_random_uuid(), ADA, ORG, PROJECT, ORG, 'http://127.0.0.1/', now()); \
+         INSERT INTO key_provisions (id, org_id, project_id, user_id, issued_by, name, request, created_at, expires_at) \
+         VALUES (gen_random_uuid(), ORG, PROJECT, ADA, OWNER, 'for Ada', '{}', now(), now() + interval '7 days'), \
+                (gen_random_uuid(), ORG, PROJECT, OWNER, ADA, 'from Ada', '{}', now(), now() + interval '7 days');"
+        .replace("ADA", &format!("'{id}'::uuid"))
+        .replace("ORG", &format!("'{}'::uuid", common::uuid(&owner.org_id)))
+        .replace("PROJECT", &format!("'{}'::uuid", common::uuid(&project)))
+        .replace("OWNER", &format!("'{}'::uuid", common::uuid(&owner.user_id)));
+    sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+        .execute(&app.state.pg)
+        .await
+        .unwrap();
+    for column in GOES {
+        assert!(rows_of(&app, column, id).await > 0, "{column} has no row");
+    }
+
+    delete(&app, "/me", &cookie).await;
+    for column in GOES {
+        assert_eq!(rows_of(&app, column, id).await, 0, "{column}");
+    }
+    let waiting: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM key_provisions WHERE revoked_at IS NULL")
+            .fetch_one(&app.state.pg)
+            .await
+            .unwrap();
+    assert_eq!(waiting, 0, "nobody can claim these keys any more");
+    let live: i64 = sqlx::query_scalar(
+        "SELECT (SELECT count(*) FROM sessions WHERE user_id = $1 AND revoked_at IS NULL) \
+              + (SELECT count(*) FROM agents WHERE user_id = $1 AND revoked_at IS NULL) \
+              + (SELECT count(*) FROM api_keys WHERE user_id = $1 AND archived_at IS NULL)",
+    )
+    .bind(id)
+    .fetch_one(&app.state.pg)
+    .await
+    .unwrap();
+    assert_eq!(live, 0, "what stays has ended");
+    s.cleanup().await;
+}

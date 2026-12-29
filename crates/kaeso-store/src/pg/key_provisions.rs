@@ -183,3 +183,21 @@ pub async fn revoke(
     .await?;
     Ok(done.rows_affected() == 1)
 }
+
+/// Withdraws the keys that wait for a person whose account is deleted, and those that person
+/// provisioned: nobody could claim either any more.
+pub async fn withdraw_of_user(
+    db: impl PgExecutor<'_>,
+    user_id: Uuid,
+    now: OffsetDateTime,
+) -> Result<(), StoreError> {
+    sqlx::query!(
+        "UPDATE key_provisions SET revoked_at = $2 WHERE (user_id = $1 OR issued_by = $1) \
+         AND claimed_at IS NULL AND revoked_at IS NULL AND expires_at > $2",
+        user_id,
+        now
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}

@@ -499,13 +499,13 @@ pub async fn delete(
     }
     let uid = UserId::from_uuid(target.id);
     let mut tx = state.pg.begin().await?;
-    let keys = lifecycle::delete(&state, &mut tx, uid, ctx.now).await?;
+    let deleted = lifecycle::delete(&mut tx, uid, ctx.now).await?;
     ctx.audit(None, Action::UserDelete)
         .target("user", uid)
         .write(&mut tx)
         .await?;
     tx.commit().await?;
-    crate::services::keys::forget(&state, &keys).await;
+    deleted.forget(&state).await;
     Ok(StatusCode::NO_CONTENT)
 }
 

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH mutes AS (DELETE FROM notification_mutes WHERE user_id = $1), waiting AS (DELETE FROM notification_digest WHERE user_id = $1), sent AS (DELETE FROM notifications_sent WHERE user_id = $1) DELETE FROM notification_settings WHERE user_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5ced14b4cf9458dd9bcf6afce8527e8cc7b25eb2a6720074d35aff4326abd997"
+}
