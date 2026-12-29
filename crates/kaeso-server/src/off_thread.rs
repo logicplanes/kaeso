@@ -52,6 +52,7 @@ pub(crate) fn let_go<T: Send + 'static>(bytes: usize, value: T) {
 #[cfg(test)]
 mod tests {
     use std::collections::HashSet;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
 
     use super::*;
@@ -59,10 +60,15 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn many_at_once_share_a_few_threads_and_all_finish() {
         let limit = at_once();
-        let running: Vec<_> = (0..limit * 8)
+        let all = limit * 8;
+        let (now, most) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        let running: Vec<_> = (0..all)
             .map(|i| {
+                let (now, most) = (now.clone(), most.clone());
                 tokio::spawn(compute(move || {
+                    most.fetch_max(now.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
                     std::thread::sleep(Duration::from_millis(5));
+                    now.fetch_sub(1, Ordering::SeqCst);
                     (i, std::thread::current().id())
                 }))
             })
@@ -73,10 +79,13 @@ mod tests {
             assert_eq!(of, i);
             threads.insert(thread);
         }
-        // A thread may still be on its way back when the next work starts, so a few more are fine.
+        let most = most.load(Ordering::SeqCst);
+        assert!(most <= limit, "{most} at once for {limit} turns");
+        // A thread may still be on its way back when the next work starts, which takes longer on a
+        // busy machine, so how many there are isn't exact; one for each work would be too many.
         assert!(
-            threads.len() <= limit * 2,
-            "{} threads for {limit} turns",
+            threads.len() <= all / 2,
+            "{} threads for {all} works",
             threads.len()
         );
     }
