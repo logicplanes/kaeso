@@ -75,7 +75,6 @@ import {
   useRowStepping,
   type ValuesChip,
 } from "./toolbar";
-import { useGatewayErrors } from "./messages";
 import { useProjectRights } from "~/auth/rights";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
@@ -435,8 +434,6 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
 
   const spansDays = filters.from ? filters.from !== filters.to : filters.range !== "1h";
   const phone = usePhone();
-  // Its texts are many, so they come with the first request that failed.
-  const errors = useGatewayErrors(logged.some((r) => !!r.error_message));
   const layout = logsLayout(width, phone, spansDays, columns);
   const withProvider = providerInModel(layout, columns);
   // Built again only when what they show changes: opening a request or a live row arriving keeps the columns, so the
@@ -452,14 +449,13 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         partyName,
         providerName: catalog.name,
         sourceOf: sources.source,
-        errors,
         timeZone,
         output,
         shown: columns,
       });
       return drawnColumns(columns, layout).map((c) => all[c]);
     },
-    [spansDays, layout, withProvider, keyName, partyName, catalog.name, sources.source, errors, columns, timeZone],
+    [spansDays, layout, withProvider, keyName, partyName, catalog.name, sources.source, columns, timeZone],
   );
 
   const requested = useMemo(() => requestedNames(catalogue.data ?? [], aliases.data ?? []), [catalogue.data, aliases.data]);

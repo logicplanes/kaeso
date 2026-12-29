@@ -15,6 +15,13 @@ vi.mock("./columns", async (original) => {
   return { ...columns, logColumns: vi.fn(columns.logColumns) };
 });
 
+// The texts of the gateway's errors, which come after the rows; a test may hold them back.
+const texts = vi.hoisted(() => ({ asked: 0, here: Promise.resolve() }));
+vi.mock("~/api/gateway-rules", async (original) => {
+  const rules = await original<typeof import("~/api/gateway-rules")>();
+  return { ...rules, loadGatewayErrors: () => (texts.asked++, texts.here.then(rules.loadGatewayErrors)) };
+});
+
 const LOGS = "orgs/:org/projects/:project/logs";
 const listQueries = () => requests("GET", LOGS).map((r) => Object.fromEntries(r.query));
 const lastQuery = () => listQueries().at(-1) ?? {};
@@ -137,6 +144,30 @@ describe("LogsPage", () => {
     expect(within(unserved).getAllByText("llama-3.1-8b-instant", { selector: "code" })).toHaveLength(1);
     expect(screen.getByRole("row", { name: /OpenRouter: Provider returned error/ })).toBeInTheDocument();
     expect(screen.getByRole("row", { name: /Anbieter überlastet/ })).not.toHaveTextContent("Overloaded");
+  });
+
+  it("draws the table once: the texts of the errors come after it and change only the requests that failed", async () => {
+    signedIn();
+    projectData();
+    const overloaded = { status: 429, provider: "openrouter", error_kind: "provider_error", error_message: "Provider returned error" } as const;
+    logsData({ rows: [logRow(), logRow({ id: "req_0011", ...overloaded })] });
+    let arrive = () => {};
+    texts.here = new Promise((resolve) => (arrive = resolve));
+    await renderApp(projectPath("logs"), { locale: "zh-CN" });
+    await screen.findByRole("row", { name: /Provider returned error/ });
+    let built = -1;
+    // The names the columns use come in one by one; after them nothing builds the columns any more.
+    await waitFor(
+      () => {
+        const before = built;
+        built = vi.mocked(logColumns).mock.calls.length;
+        expect(built).toBe(before);
+      },
+      { interval: 250 },
+    );
+    arrive();
+    expect(await screen.findByRole("row", { name: /OpenRouter.*Provider returned error/ })).toBeInTheDocument();
+    expect(logColumns).toHaveBeenCalledTimes(built);
   });
 
   it("on a phone, folds a request into two lines and Add filter into an icon", async () => {
