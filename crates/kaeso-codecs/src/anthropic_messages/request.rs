@@ -11,7 +11,7 @@ use super::blocks::{
     is_cache_mark, own_ext,
 };
 use super::check::check_reasoning;
-use super::common::{D, internal, nested_ext, request_kind_name, to_raw};
+use super::common::{D, internal, nested_ext, request_kind_name, to_raw, to_written};
 use super::wire::{
     JsonFormatW, MessageW, MetadataW, OutputConfigW, Raw, RequestW, ThinkingConfigW, ThinkingW,
     ToolChoiceW, ToolW,
@@ -26,6 +26,7 @@ use crate::wire::{
     Ext, StringOr, add_nested_extra, extras_from, nested_extra_for, to_body_sized, type_tag,
     verbatim_from_form, verbatim_into_form,
 };
+use crate::write::Written;
 
 const OBJECTS_FORM: &str = "objects";
 const THINKING_BINDING_BETA: &str = "thinking-binding-controls-2026-08-01";
@@ -39,7 +40,10 @@ fn invalid_body(detail: impl std::fmt::Display) -> KppError {
     ))
 }
 
-type Body<'a> = (Ext<RequestW<Vec<Piece<'a>>>>, Vec<Ext<MessageW<Piece<'a>>>>);
+type Body<'a> = (
+    Ext<RequestW<Vec<Piece<'a>>, Raw>>,
+    Vec<Ext<MessageW<Piece<'a>>>>,
+);
 
 // Messages are read borrowed from the body, after the request around them, and a message that
 // doesn't parse is reported as the one parse of the body reported it, its position included.
@@ -51,7 +55,7 @@ fn parse_body(body: read::Body<'_>) -> Result<Body<'_>, KppError> {
             .and_then(|text| Ext::from_text(text).ok()),
     };
     let body = body.bytes();
-    let w: Ext<RequestW<Vec<Piece<'_>>>> = match parsed {
+    let w: Ext<RequestW<Vec<Piece<'_>>, Raw>> = match parsed {
         Some(w) => w,
         None => {
             let raw: &RawValue = serde_json::from_slice(body)
@@ -650,7 +654,7 @@ pub(crate) fn encode_request(
                         RawJson::from_serialize(&true).map_err(internal)?,
                     );
                 }
-                w.tools.push(to_raw(&tool)?);
+                w.tools.push(to_written(&tool)?);
             }
             ToolDef::Unknown(item) => w.tools.push(enc.passed_through(&item.raw)),
             _ => {
@@ -710,7 +714,7 @@ pub(crate) fn encode_request(
 // The body's size from the parts already written, with room for the fields around them: grown
 // from nothing, a long conversation's body is copied about twice over while it is written.
 pub(super) fn body_capacity(w: &RequestW) -> usize {
-    let content = |c: &StringOr<Raw>| match c {
+    let content = |c: &StringOr<Written>| match c {
         StringOr::String(s) => s.len() + s.len() / 4 + 2,
         StringOr::List(blocks) => blocks.iter().map(|b| b.get().len() + 1).sum::<usize>() + 2,
     };
@@ -1001,13 +1005,13 @@ fn continued_tool_turn(r: &GenerateRequest) -> Option<&Message> {
     (returns_results && turn.blocks.iter().any(|b| matches!(b, Block::ToolCall(_)))).then_some(turn)
 }
 
-fn with_thinking_before_tool_use(parts: &mut Vec<Raw>) -> Result<(), KppError> {
+fn with_thinking_before_tool_use(parts: &mut Vec<Written>) -> Result<(), KppError> {
     #[derive(serde::Deserialize)]
     struct Typed<'a> {
         #[serde(rename = "type", borrow)]
         ty: Option<std::borrow::Cow<'a, str>>,
     }
-    let kind = |raw: &Raw| {
+    let kind = |raw: &Written| {
         serde_json::from_str::<Typed<'_>>(raw.get())
             .ok()
             .and_then(|t| t.ty)
@@ -1024,7 +1028,7 @@ fn with_thinking_before_tool_use(parts: &mut Vec<Raw>) -> Result<(), KppError> {
             thinking: String::new(),
             signature: Some(String::new()),
         };
-        parts.insert(0, to_raw(&empty)?);
+        parts.insert(0, to_written(&empty)?);
     }
     Ok(())
 }

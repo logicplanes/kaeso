@@ -11,7 +11,7 @@ use super::DIALECT;
 use super::convert::{
     FORM_REFUSAL_PART, encode_audio_part, encode_file_part, encode_image_part, encode_refusal_part,
     encode_text_part, encode_tool_call, encode_video_part, ext_nested, ext_with, is_tool_call_item,
-    nested_keys, safe_tool_name, to_raw,
+    nested_keys, safe_tool_name, to_raw, to_written,
 };
 use super::profile::{
     ChatProfile, EndUserField, OptionDefault, OutputLimit, ReplyReasoning, SeedField,
@@ -25,8 +25,8 @@ use super::request::{
 };
 use super::response::{FORM_THINKING, encode_thinking_part};
 use super::wire::{
-    AssistantMessage, AudioParam, ChatRequest, FunctionObject, FunctionToolWire,
-    InstructionMessage, JsonSchemaWire, ReasoningParam, ResponseFormat, StreamOptions, ToolMessage,
+    AssistantMessage, AudioParam, FunctionObject, FunctionToolWire, InstructionMessage,
+    JsonSchemaWire, ReasoningParam, ResponseFormat, SentRequest, StreamOptions, ToolMessage,
     UserMessage,
 };
 use crate::codec::EgressCtx;
@@ -34,6 +34,7 @@ use crate::cross::{self, reasoning_replayable};
 use crate::inline_media::Media;
 use crate::verbosity;
 use crate::wire::{Ext, StringOr};
+use crate::write::Written;
 
 pub(crate) const DEFAULT_SCHEMA_NAME: &str = "response";
 
@@ -41,15 +42,15 @@ pub(crate) fn encode_generate(
     req: &GenerateRequest,
     ctx: &mut EgressCtx,
     media: &mut Media,
-) -> Result<Ext<ChatRequest>, KppError> {
+) -> Result<Ext<SentRequest>, KppError> {
     let own = req.extras.is_from(DIALECT);
     let form = |key: &str| req.extras.form_value(DIALECT, key);
     let profile = ctx.chat_profile;
     let rules = profile.request;
     let mut names = Names { ctx };
-    let mut w = ChatRequest {
+    let mut w = SentRequest {
         model: req.model.clone(),
-        ..ChatRequest::default()
+        ..SentRequest::default()
     };
 
     let s = &req.sampling;
@@ -199,7 +200,7 @@ pub(crate) fn encode_generate(
     Ok(out)
 }
 
-fn encode_reasoning(req: &GenerateRequest, profile: &ChatProfile, w: &mut ChatRequest) {
+fn encode_reasoning(req: &GenerateRequest, profile: &ChatProfile, w: &mut SentRequest) {
     let Some(cfg) = &req.reasoning else {
         return;
     };
@@ -250,7 +251,7 @@ fn encode_reasoning(req: &GenerateRequest, profile: &ChatProfile, w: &mut ChatRe
         crate::cross::reasoning_map::openai_effort(cfg).map(|e| e.as_wire().to_owned());
 }
 
-fn default_option(default: &OptionDefault, out: &mut Ext<ChatRequest>) -> Result<(), KppError> {
+fn default_option(default: &OptionDefault, out: &mut Ext<SentRequest>) -> Result<(), KppError> {
     if out.verbatim.contains_key(default.object) {
         return Ok(());
     }
@@ -282,7 +283,7 @@ fn bug(default: &OptionDefault, e: serde_json::Error) -> KppError {
 // or `minimal`, goes as the switch alone; thinking turned on without an effort goes as
 // `{"type": "enabled"}` beside the effort a budget maps to; an effort alone stays
 // `reasoning_effort` (https://docs.volcengine.com/docs/zh/ark/deep-thinking.md).
-fn switch_thinking_type(req: &GenerateRequest, out: &mut Ext<ChatRequest>) -> Result<(), KppError> {
+fn switch_thinking_type(req: &GenerateRequest, out: &mut Ext<SentRequest>) -> Result<(), KppError> {
     let Some(r) = &req.reasoning else {
         return Ok(());
     };
@@ -316,7 +317,7 @@ const SEPARATE_REASONING: &str = "separate_reasoning";
 
 // Qwen turns thinking on and off with `enable_thinking` and caps it with `thinking_budget`;
 // `reasoning_effort` alone neither turns it on nor sets a budget for most of its models.
-fn switch_thinking(req: &GenerateRequest, out: &mut Ext<ChatRequest>) -> Result<(), KppError> {
+fn switch_thinking(req: &GenerateRequest, out: &mut Ext<SentRequest>) -> Result<(), KppError> {
     let Some(r) = &req.reasoning else {
         return Ok(());
     };
@@ -355,7 +356,7 @@ fn apply_profile(
     profile: &ChatProfile,
     seed: Option<i64>,
     extras: &Extras,
-    out: &mut Ext<ChatRequest>,
+    out: &mut Ext<SentRequest>,
 ) -> Result<(), KppError> {
     if !profile.request.stream_options {
         if let Some(options) = out.known.stream_options.take()
@@ -438,7 +439,7 @@ fn ends_with_prefill(req: &GenerateRequest) -> bool {
     })
 }
 
-fn mark_partial(messages: &mut [RawJson]) -> Result<(), KppError> {
+fn mark_partial(messages: &mut [Written]) -> Result<(), KppError> {
     let Some(last) = messages.last_mut() else {
         return Ok(());
     };
@@ -455,7 +456,7 @@ fn mark_partial(messages: &mut [RawJson]) -> Result<(), KppError> {
     })?;
     let partial = partial.into_inner();
     message.insert("partial".to_owned(), &partial);
-    let marked = to_raw(&message)?;
+    let marked = to_written(&message)?;
     *last = marked;
     Ok(())
 }
@@ -487,7 +488,7 @@ impl Names<'_> {
 
 // Chat asks for audio as `["text", "audio"]`, its text being the audio's transcript, and needs
 // a voice and a format with it (`CreateChatCompletionRequest.audio`); streams take `pcm16` only.
-fn encode_output(req: &GenerateRequest, own: bool, w: &mut ChatRequest) -> Result<(), KppError> {
+fn encode_output(req: &GenerateRequest, own: bool, w: &mut SentRequest) -> Result<(), KppError> {
     if own {
         if !req.output_modalities.is_empty() || req.extras.form_flag(DIALECT, FORM_MODALITIES_EMPTY)
         {
@@ -523,7 +524,7 @@ fn encode_output(req: &GenerateRequest, own: bool, w: &mut ChatRequest) -> Resul
     Ok(())
 }
 
-fn encode_stream(req: &GenerateRequest, own: bool, w: &mut ChatRequest) -> Result<(), KppError> {
+fn encode_stream(req: &GenerateRequest, own: bool, w: &mut SentRequest) -> Result<(), KppError> {
     let form = |key: &str| req.extras.form_value(DIALECT, key);
     match req.stream {
         StreamMode::On { include_usage, .. } => {
@@ -625,7 +626,7 @@ fn instruction_role(written: Option<&str>, developer_role: bool) -> &str {
 fn encode_system(
     system: &[Block],
     developer_role: bool,
-    out: &mut Vec<RawJson>,
+    out: &mut Vec<Written>,
 ) -> Result<(), KppError> {
     let mut groups: Vec<Vec<&Block>> = Vec::new();
     for block in system {
@@ -659,7 +660,7 @@ fn encode_system(
             }
             None => Ext::new(message),
         };
-        out.push(to_raw(&wire)?);
+        out.push(to_written(&wire)?);
     }
     Ok(())
 }
@@ -717,7 +718,7 @@ fn encode_message(
     message: &Message,
     names: &mut Names<'_>,
     media: &mut Media,
-    out: &mut Vec<RawJson>,
+    out: &mut Vec<Written>,
 ) -> Result<(), KppError> {
     match message.role {
         Role::System => {
@@ -735,7 +736,7 @@ fn encode_message(
                 role: role.to_owned(),
                 content,
             };
-            out.push(to_raw(&ext_with(wire, &message.extras))?);
+            out.push(to_written(&ext_with(wire, &message.extras))?);
         }
         Role::User => encode_user(message, media, out)?,
         Role::Assistant => out.push(encode_assistant(message, names)?),
@@ -753,13 +754,13 @@ fn encode_message(
 fn encode_user(
     message: &Message,
     media: &mut Media,
-    out: &mut Vec<RawJson>,
+    out: &mut Vec<Written>,
 ) -> Result<(), KppError> {
     if message.extras.form_str(DIALECT, FORM_ROLE) == Some(FUNCTION_ROLE)
         && let [Block::Unknown(item)] = message.blocks.as_slice()
         && item.origin.is(DIALECT)
     {
-        out.push(item.raw.clone());
+        out.push((&item.raw).into());
         return Ok(());
     }
     let mut rest: Vec<&Block> = Vec::new();
@@ -799,11 +800,11 @@ fn encode_user(
         role: "user".to_owned(),
         content,
     };
-    out.push(to_raw(&ext_with(wire, &message.extras))?);
+    out.push(to_written(&ext_with(wire, &message.extras))?);
     Ok(())
 }
 
-fn encode_tool_message(result: &ToolResultBlock) -> Result<RawJson, KppError> {
+fn encode_tool_message(result: &ToolResultBlock) -> Result<Written, KppError> {
     let blocks: Vec<&Block> = result.content.iter().collect();
     let spelling = result.extras.form_str(DIALECT, FORM_CONTENT);
     let wire = ToolMessage {
@@ -811,10 +812,10 @@ fn encode_tool_message(result: &ToolResultBlock) -> Result<RawJson, KppError> {
         content: encode_text_content(&blocks, spelling)?,
         tool_call_id: result.call_id.clone(),
     };
-    to_raw(&ext_with(wire, &result.extras))
+    to_written(&ext_with(wire, &result.extras))
 }
 
-fn encode_assistant(message: &Message, names: &mut Names<'_>) -> Result<RawJson, KppError> {
+fn encode_assistant(message: &Message, names: &mut Names<'_>) -> Result<Written, KppError> {
     let mut content: Vec<&Block> = Vec::new();
     let mut refusal: Option<String> = None;
     let mut tool_calls = Vec::new();
@@ -976,7 +977,7 @@ fn encode_assistant(message: &Message, names: &mut Names<'_>) -> Result<RawJson,
             .or_insert(to_raw(&"")?);
     }
     wrapped.known = wire;
-    to_raw(&wrapped)
+    to_written(&wrapped)
 }
 
 // A Chat app replays the reasoning it got under its own provider's key, such as the Grok Build

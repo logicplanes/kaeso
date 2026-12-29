@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
 use crate::wire::{Ext, Maybe, StringOr};
+use crate::write::Written;
 
 pub(crate) type Raw = Box<RawValue>;
 
@@ -16,14 +17,14 @@ pub(crate) fn is_none_or_empty<T>(v: &Option<Vec<T>>) -> bool {
 // The decoder reads `messages`, their content and each block's `source` as `&RawValue`
 // borrowed from the body, so an image's base64 is read once, where it was sent.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub(crate) struct RequestW<M = Vec<Ext<MessageW>>> {
+pub(crate) struct RequestW<M = Vec<Ext<MessageW<Written>>>, R = Written> {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(crate) model: String,
     pub(crate) messages: M,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) max_tokens: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) system: Option<StringOr<Raw>>,
+    pub(crate) system: Option<StringOr<R>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) metadata: Option<Ext<MetadataW>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -39,7 +40,7 @@ pub(crate) struct RequestW<M = Vec<Ext<MessageW>>> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) tool_choice: Option<Ext<ToolChoiceW>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub(crate) tools: Vec<Raw>,
+    pub(crate) tools: Vec<R>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) top_k: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -254,10 +255,10 @@ pub(crate) struct RedactedThinkingW {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub(crate) struct MessageRespW {
+pub(crate) struct MessageRespW<R = Raw> {
     pub(crate) id: String,
     pub(crate) model: String,
-    pub(crate) content: Vec<Raw>,
+    pub(crate) content: Vec<R>,
     #[serde(default, skip_serializing_if = "Maybe::is_absent")]
     pub(crate) stop_reason: Maybe<String>,
     #[serde(default, skip_serializing_if = "Maybe::is_absent")]

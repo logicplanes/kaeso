@@ -28,7 +28,7 @@ fn bytes_walked(read: impl FnOnce()) -> usize {
     WALKED.with(Cell::get)
 }
 
-fn by_serde_json<T>(read: impl FnOnce() -> T) -> T {
+pub(crate) fn by_serde_json<T>(read: impl FnOnce() -> T) -> T {
     ONLY_SERDE_JSON.with(|only| only.set(true));
     let value = read();
     ONLY_SERDE_JSON.with(|only| only.set(false));
@@ -82,7 +82,7 @@ fn compact(body: &[u8]) -> String {
     out + rest
 }
 
-fn conversations() -> Vec<(DialectId, String, String)> {
+pub(crate) fn conversations() -> Vec<(DialectId, String, String)> {
     [
         (A, "anthropic_messages"),
         (C, "openai_chat"),
@@ -703,6 +703,8 @@ proptest! {
             let (_, start, end) = places[at.index(places.len())];
             body = format!("{} {}\n{}", &body[..start], &body[start..end], &body[end..]);
         }
-        let _ = decoded_alike(dialect, &body);
+        if let Ok(request) = decoded_alike(dialect, &body) {
+            crate::write::tests::sent_alike(&body, &request);
+        }
     }
 }

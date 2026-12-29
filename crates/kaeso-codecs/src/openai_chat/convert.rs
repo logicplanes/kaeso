@@ -20,6 +20,7 @@ use crate::wire::{
     Ext, Text, add_nested_extra, extra_for, extras_from, nested_extra_for, parse_data_url,
     type_tag, verbatim_from_form, verbatim_into_form, without_position,
 };
+use crate::write::Written;
 
 pub(crate) const FORM_BREAKPOINT_MODE: &str = "mode";
 pub(crate) const FORM_ARGUMENTS: &str = "arguments";
@@ -112,11 +113,17 @@ pub(crate) fn parse_ext<'a, T: Deserialize<'a> + Serialize>(
 }
 
 pub(crate) fn to_raw<T: Serialize + ?Sized>(value: &T) -> Result<RawJson, KppError> {
-    RawJson::from_serialize(value).map_err(|e| {
-        KppError::provider(format!(
-            "Kaeso could not serialize an OpenAI Chat Completions object ({e}). This is a bug in Kaeso; please report it."
-        ))
-    })
+    RawJson::from_serialize(value).map_err(unwritten)
+}
+
+pub(crate) fn to_written<T: Serialize + ?Sized>(value: &T) -> Result<Written, KppError> {
+    Written::of(value).map_err(unwritten)
+}
+
+fn unwritten(e: serde_json::Error) -> KppError {
+    KppError::provider(format!(
+        "Kaeso could not serialize an OpenAI Chat Completions object ({e}). This is a bug in Kaeso; please report it."
+    ))
 }
 
 pub(crate) fn form_str(value: &str) -> Value {

@@ -1203,13 +1203,11 @@ pub(crate) fn to_body<T: Serialize>(value: &T) -> Result<Vec<u8>, KppError> {
 }
 
 pub(crate) fn to_body_sized<T: Serialize>(value: &T, capacity: usize) -> Result<Vec<u8>, KppError> {
-    let mut body = Vec::with_capacity(capacity);
-    serde_json::to_writer(&mut body, value).map_err(|e| {
+    crate::write::write(value, Vec::with_capacity(capacity)).map_err(|e| {
         KppError::provider(format!(
             "Kaeso could not serialize a message ({e}). This is a bug in Kaeso; please report it."
         ))
-    })?;
-    Ok(body)
+    })
 }
 
 pub(crate) struct Short<'a>(pub &'a str, pub usize);

@@ -40,6 +40,7 @@ mod verbosity;
 mod video_jobs;
 mod web_search;
 mod wire;
+mod write;
 
 pub mod anthropic_messages;
 pub mod assemblyai;

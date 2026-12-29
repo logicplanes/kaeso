@@ -40,6 +40,14 @@ pub(crate) fn special_in(block: &[u8; 16]) -> Option<usize> {
     (found != 0).then(|| found.trailing_zeros() as usize)
 }
 
+// The first byte of a block that JSON escapes in a string, and where it is.
+#[inline(always)]
+pub(crate) fn to_escape_in(block: &[u8; 16]) -> Option<(usize, u8)> {
+    let found = marks(block, |c| (c == b'"') | (c == b'\\') | (c < b' '));
+    let at = found.trailing_zeros() as usize;
+    block.get(at).map(|&byte| (at, byte))
+}
+
 // How many bytes of a string stand for themselves: those before a quote, a backslash or a control
 // character, which JSON doesn't allow in a string.
 pub(crate) fn plain_length(bytes: &[u8]) -> usize {

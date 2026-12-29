@@ -547,7 +547,7 @@ fn foreign_documents_and_images_map_to_anthropic_sources() {
 
 #[test]
 fn a_long_conversations_body_is_written_in_the_room_made_for_it() {
-    use super::common::to_raw;
+    use super::common::to_written;
     use super::wire::{MessageW, RequestW};
     use crate::wire::{Ext, StringOr};
 
@@ -562,7 +562,10 @@ fn a_long_conversations_body_is_written_in_the_room_made_for_it() {
             json!({ "type": "text", "text": code, "cache_control": { "type": "ephemeral" } });
         w.messages.push(Ext::new(MessageW {
             role: if turn % 2 == 0 { "user" } else { "assistant" }.to_owned(),
-            content: StringOr::List(vec![to_raw(&block).unwrap(), to_raw(&block).unwrap()]),
+            content: StringOr::List(vec![
+                to_written(&block).unwrap(),
+                to_written(&block).unwrap(),
+            ]),
         }));
         w.messages.push(Ext::new(MessageW {
             role: "user".to_owned(),
@@ -571,7 +574,7 @@ fn a_long_conversations_body_is_written_in_the_room_made_for_it() {
     }
     for name in ["read", "write", "search"] {
         let tool = json!({ "name": name, "input_schema": { "type": "object", "properties": {} } });
-        w.tools.push(to_raw(&tool).unwrap());
+        w.tools.push(to_written(&tool).unwrap());
     }
     let room = super::request::body_capacity(&w);
     let body = crate::wire::to_body(&Ext::new(w)).unwrap();
