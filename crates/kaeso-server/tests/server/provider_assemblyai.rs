@@ -164,6 +164,7 @@ async fn subtitles_and_verbose_json_come_from_the_timed_words() {
     .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert_eq!(r.json()["words"][1]["word"], "world.");
+    assert_eq!(r.json()["segments"][0]["text"], "Hello world.");
     assert_eq!(r.json()["duration"], 1.5);
 }
 
