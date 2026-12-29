@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { usageRows, usageSql, writeHistory } from "./seed-history.mjs";
+import { quarterRows, quarterSql, usageRows, usageSql, writeHistory } from "./seed-history.mjs";
 
 const NIL = "00000000-0000-0000-0000-000000000000";
 const base = {
@@ -60,6 +60,20 @@ describe("the seed's usage history", () => {
   });
 });
 
+describe("the seed's usage by quarter hour", () => {
+  it("adds up what one caller sent in each quarter hour, whatever the app format", () => {
+    const rows = quarterRows([
+      { ...base, started_at: "2026-10-01 09:00:00.000" },
+      { ...base, started_at: "2026-10-01 09:14:59.999", status: 502, ingress_dialect: "anthropic_messages" },
+      { ...base, started_at: "2026-10-01 09:15:00.000" },
+    ]);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ quarter: "2026-10-01T09:00:00.000Z", requests: 2, errors: 1, input_tokens: 20 });
+    expect(rows[1]).toMatchObject({ quarter: "2026-10-01T09:15:00.000Z", requests: 1, errors: 0 });
+    expect(quarterSql(rows)).toContain("ON CONFLICT (project_id, quarter, api_key_id, user_id, service_account_id, provider, model_id, source_id)");
+  });
+});
+
 describe("the seed's request history", () => {
   const DAY = 86_400_000;
   const now = Date.UTC(2026, 10, 6, 12);
@@ -97,7 +111,7 @@ describe("the seed's request history", () => {
       { catalogue_model_id: base.key_id, path: "route", model, status: 529, error_kind: "overloaded", error_message: "Overloaded", duration_ms: ms },
     ]);
 
-  async function history(days) {
+  async function history(days, more = {}) {
     const inserts = { request_log: [], request_content: [] };
     const usage = [];
     const fetch = vi.fn(async (url, init) => {
@@ -126,6 +140,7 @@ describe("the seed's request history", () => {
       },
       contentDays: 30,
       recordUsage: (sql) => usage.push(sql),
+      ...more,
     });
     vi.unstubAllGlobals();
     return { ...result, ...inserts, usage };
@@ -176,9 +191,28 @@ describe("the seed's request history", () => {
     for (const row of refused) expect(row).toMatchObject({ upstream_request_id: "", input_tokens: 0, cost: "0.000000000000" });
   });
 
+  it("fails the support team's decisions from the moment its key is refused, and counts them for that key", async () => {
+    const refusedKey = "0190f1c2-0000-7000-8000-000000000009";
+    const { refusedFrom, request_log } = await history(1, {
+      until: now,
+      refuses: true,
+      credentialOf: (key) => (key === "triage-bot" ? refusedKey : base.key_id),
+    });
+    const refused = request_log.filter((r) => r.error_kind === "authentication");
+    expect(refused.length).toBeGreaterThan(5);
+    for (const row of refused) {
+      expect(row).toMatchObject({ credential_id: refusedKey, provider: "openai", status: 502, input_tokens: 0 });
+      expect(Date.parse(`${row.started_at}Z`)).toBeGreaterThanOrEqual(refusedFrom);
+    }
+    const counted = usageRows(request_log).filter((r) => r.credential_id === refusedKey && r.provider === "openai");
+    expect(counted.reduce((n, r) => n + r.errors, 0)).toBe(refused.length);
+    expect(h.refusedFrom, "only where it is asked for").toBeUndefined();
+  });
+
   it("adds up to the same usage the request log shows", () => {
     const rows = usageRows(h.request_log);
     expect(rows.reduce((n, r) => n + r.requests, 0)).toBe(h.request_log.length);
     expect(rows.reduce((n, r) => n + r.errors, 0)).toBe(h.request_log.filter((r) => r.status >= 400).length);
+    expect(quarterRows(h.request_log).reduce((n, r) => n + r.requests, 0)).toBe(h.request_log.length);
   });
 });

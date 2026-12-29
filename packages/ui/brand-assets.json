@@ -4838,11 +4838,11 @@
       "files": [
         {
           "file": ".github/assets/demo-light.gif",
-          "sha256": "129fb5a1a13144bb27f6baa9c23705e6e1b489d06494268248ac9b16581be226"
+          "sha256": "24d33773fe2629ffa665ffbe505e3f6b1f44046ca9a5ff6b0e3efacc9cbc4f4b"
         },
         {
           "file": ".github/assets/demo-dark.gif",
-          "sha256": "8c5aaf5af69de244779e1351d6bbbe17121fd8208ff86251af247b864974cc10"
+          "sha256": "86209f1f25ec3c4dc1dcb0d56c1a4e334075f68f84d362c02b10e0f3b37be096"
         }
       ],
       "basis": "Kaeso's own recording."
