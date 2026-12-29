@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Banner, Button, GrantSummary, Input, Spinner, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Banner, Button, GrantSummary, Input, Loader, Text } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import { fieldError } from "~/api/field-error";
@@ -79,9 +79,7 @@ function SignedInFirst({ token }: { token: string }) {
 function Opening() {
   return (
     <PublicPage title={t("public.openingAgentRequest", "Opening the agent's request…")}>
-      <div className="flex justify-center show-after-delay">
-        <Spinner label={t("public.lookingUpAgentRequest", "Looking up the agent's request")} />
-      </div>
+      <Loader size="lg" label={t("public.lookingUpAgentRequest", "Looking up the agent's request")} hideLabel className="self-center" />
     </PublicPage>
   );
 }
@@ -130,9 +128,7 @@ function Consent({ token, account }: { token: string; account: string }) {
 function Leaving({ host }: { host: string }) {
   return (
     <PublicPage title={t("public.backToAgent", "Back to the agent…")}>
-      <div className="flex justify-center show-after-delay">
-        <Spinner label={t("public.returningToAgent", "Returning to {host}", { host })} />
-      </div>
+      <Loader size="lg" label={t("public.returningToAgent", "Returning to {host}", { host })} hideLabel className="self-center" />
     </PublicPage>
   );
 }

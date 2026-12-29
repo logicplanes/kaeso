@@ -85,7 +85,6 @@ export const RolePicker = forwardRef<HTMLDivElement, RolePickerProps>(function R
       withDescription && roles.find((r) => r.value === chosen)?.description,
       description,
       // With a note of its own the field would leave the reason out.
-      label && state.disabled && state.disabledReason,
     ].filter(Boolean);
     return (
       <div ref={ref} className={cn("min-w-0", fullWidth && "w-full", className)}>

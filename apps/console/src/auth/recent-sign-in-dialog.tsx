@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Dialog, OTPInput, Input, Text } from "@logicplanes/kaeso-ui";
+import { Button, Dialog, OTPInput, Input, Loader, Text } from "@logicplanes/kaeso-ui";
 import { api } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import { toastApiError } from "~/api/toast-error";
@@ -17,6 +17,7 @@ import {
   confirmWithSso,
   emailPasswordLink,
   here,
+  refusedAnswer,
   sendMagicLink,
   signInMethodsQuery,
   signInWithPassword,
@@ -74,6 +75,7 @@ export default function RecentSignInDialog() {
   const [step, setStep] = useState<Step>({ kind: "choose" });
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
   const unsaved = useEdited([password, code]);
   const [busy, setBusy] = useState(false);
   const email = session.user.email ?? "";
@@ -118,6 +120,7 @@ export default function RecentSignInDialog() {
       if (result.kind === "totp") setStep({ ...result, recovery: result.codesLocked, failures: 0 });
       else await finish();
     });
+  const typeCode = (value: string) => (setCode(value), setCodeError(null));
   const submitCode = (totp: Extract<Step, { kind: "totp" }>, value = code) =>
     attempt(async () => {
       try {
@@ -130,7 +133,10 @@ export default function RecentSignInDialog() {
           setPassword("");
           setStep({ kind: "choose" });
         } else if (refusal === "locked") setStep({ ...totp, failures, recovery: true, codesLocked: true });
-        else setStep({ ...totp, failures });
+        else {
+          setStep({ ...totp, failures });
+          if (refusedAnswer(e)) return setCodeError(e.message);
+        }
         throw e;
       }
       await finish();
@@ -274,7 +280,7 @@ export default function RecentSignInDialog() {
       footer={footer}
     >
       <div className="flex flex-col gap-16">
-        {choosing && loading && <Text tone="secondary">{t("auth.recent.checking", "Checking how you can sign in…")}</Text>}
+        {choosing && loading && <Loader label={t("auth.recent.checking", "Checking how you can sign in…")} />}
         {step.kind === "choose" && viaBrowser && (
           <>
             <Text tone="secondary">
@@ -356,13 +362,13 @@ export default function RecentSignInDialog() {
         {step.kind === "totp" && !step.recovery && (
           <>
             <Text tone="secondary">{t("auth.recent.codeHint", "Enter the 6-digit code from your authenticator app.")}</Text>
-            <OTPInput value={code} onValueChange={setCode} onComplete={(v) => submitCode(step, v)} autoFocus />
+            <OTPInput value={code} onValueChange={typeCode} onComplete={(v) => submitCode(step, v)} loading={busy} error={codeError ?? undefined} autoFocus />
             <Button
               variant="link"
               className="self-start"
               disabled={busy}
               onClick={() => {
-                setCode("");
+                typeCode("");
                 setStep({ ...step, recovery: true });
               }}
             >
@@ -378,7 +384,8 @@ export default function RecentSignInDialog() {
             secret
             label={t("auth.recent.recoveryCode", "Recovery code")}
             value={code}
-            onChange={(e) => setCode(e.target.value)}
+            onChange={(e) => typeCode(e.target.value)}
+            error={codeError ?? undefined}
             autoComplete="one-time-code"
             autoFocus
           />

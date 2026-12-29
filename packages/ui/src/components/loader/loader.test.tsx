@@ -45,7 +45,9 @@ describe("Spinner motion", () => {
 describe("show-after-delay", () => {
   const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
   it("hides by visibility for the spinner's delay, also with reduced motion (which shortens durations, not delays)", () => {
-    expect(css).toMatch(/@utility show-after-delay \{\s*animation: k-hidden 1ms var\(--k-spinner-delay\) backwards;/);
+    expect(css).toMatch(
+      /@utility show-after-delay \{\s*animation: k-hidden var\(--k-duration-sheet\) var\(--k-ease-pulse\) var\(--k-spinner-delay\) backwards;/,
+    );
     expect(css).toMatch(/@keyframes k-hidden \{\s*from \{\s*visibility: hidden;/);
   });
 });
@@ -83,6 +85,22 @@ describe("Loader", () => {
     act(() => vi.advanceTimersByTime(1));
     expect(inner.className).not.toContain("invisible");
     expect(live).toHaveTextContent("Saving provider…");
+  });
+  it("comes gently after the delay, and is simply there with delay={false}", () => {
+    const { rerender } = render(<Loader label="Checking the address…" />);
+    const inner = () => screen.getByRole("status").firstElementChild!;
+    expect(inner()).not.toHaveClass("show-gently");
+    act(() => vi.advanceTimersByTime(300));
+    expect(inner()).toHaveClass("show-gently");
+    rerender(<Loader key="now" label="Checking the address…" delay={false} />);
+    expect(inner()).not.toHaveClass("show-gently");
+  });
+  it("stands on the first line of its words, and has no line where it stands alone", () => {
+    const { container, rerender } = render(<Loader label="Waiting for the sign-in in the new tab…" />);
+    const spinner = () => container.querySelector(".k-spinner")!;
+    expect(spinner().parentElement).toHaveClass("h-lh");
+    rerender(<Loader size="lg" label="Looking up the invitation" hideLabel />);
+    expect(spinner().parentElement).not.toHaveClass("h-lh");
   });
   it("shows at once with delay={false}", () => {
     render(<Loader label="Saving provider…" delay={false} />);

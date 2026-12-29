@@ -57,6 +57,8 @@ describe("a select that can't be changed right now", () => {
     const { rerender } = render(<Select label="Alerts" options={options} value="daily" disabled disabledReason={why} />);
     expect(screen.getByText(why)).toBeVisible();
     expect(field()).toHaveAccessibleDescription(why);
+    rerender(<Select label="Alerts" description="Sent by email." options={options} value="daily" disabled disabledReason={why} />);
+    expect(screen.getByRole("combobox", { name: "Alerts" })).toHaveAccessibleDescription(`Sent by email. ${why}`);
     rerender(<Select aria-label="Alerts" options={options} value="daily" disabled disabledReason={why} />);
     expect(field()).toHaveAttribute("aria-disabled", "true");
     await userEvent.tab();

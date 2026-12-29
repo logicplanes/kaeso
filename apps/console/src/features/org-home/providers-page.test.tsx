@@ -1029,7 +1029,7 @@ describe("organization providers", () => {
     const { user } = await renderApp(PATH);
     await user.click(within(await openMenu(user, "Staging")).getByRole("menuitem", { name: "Assign to projects" }));
     const dialog = await screen.findByRole("dialog", { name: "Assign to projects" });
-    expect(within(dialog).getByText("Loading projects…")).toBeInTheDocument();
+    await waitFor(() => expect(within(dialog).getByRole("status")).toHaveTextContent("Loading projects…"));
     for (const release of waiting) release();
     expect(await within(dialog).findByRole("checkbox", { name: /Checkout assistant/ })).not.toBeChecked();
     expect(within(dialog).getByRole("checkbox", { name: /Gone project/ })).toBeChecked();

@@ -160,8 +160,10 @@ export function DimensionView({ o, dim, metric = "requests" }: { o: Overview; di
         <span className="flex min-w-0 items-center gap-8">
           <ProjectPicture org={o.org} project={p ?? { id: row.key, name }} />
           {inTable && p ? (
-            <Link href={projectPath(o.org, p.id)} className={wrap ? TWO_LINES : "min-w-0 truncate"}>
-              {name}
+            <Link href={projectPath(o.org, p.id)} variant="standalone" className="min-w-0">
+              <Text weight="regular" {...(wrap ? { className: TWO_LINES } : { truncate: true })}>
+                {name}
+              </Text>
             </Link>
           ) : (
             <span className={wrap ? TWO_LINES : "min-w-0 truncate"}>{name}</span>

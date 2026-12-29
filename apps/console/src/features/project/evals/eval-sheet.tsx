@@ -166,9 +166,9 @@ function Summary({ run }: { run: EvalView }) {
             {scorers.map((s, i) => (
               <Table.HeaderCell key={i}>{scorerName(s.type)}</Table.HeaderCell>
             ))}
-            <Table.HeaderCell>{t("project.evals.failedCalls", "Failed")}</Table.HeaderCell>
-            <Table.HeaderCell>{common.cost()}</Table.HeaderCell>
-            <Table.HeaderCell>{t("project.evals.latency", "Mean time")}</Table.HeaderCell>
+            <Table.HeaderCell align="end">{t("project.evals.failedCalls", "Failed")}</Table.HeaderCell>
+            <Table.HeaderCell align="end">{common.cost()}</Table.HeaderCell>
+            <Table.HeaderCell align="end">{t("project.evals.latency", "Mean time")}</Table.HeaderCell>
           </Table.Row>
         </Table.Head>
         <Table.Body>
@@ -190,9 +190,13 @@ function Summary({ run }: { run: EvalView }) {
                     </Table.Cell>
                   );
                 })}
-                <Table.Cell>{formatNumber(c.failed)}</Table.Cell>
-                <Table.Cell>{shown.money.cost(shown.amount)}</Table.Cell>
-                <Table.Cell>{c.mean_latency_ms != null ? timeTaken(c.mean_latency_ms) : passRate(0, 0)}</Table.Cell>
+                <Table.Cell align="end">{formatNumber(c.failed)}</Table.Cell>
+                <Table.Cell align="end" className="whitespace-nowrap">
+                  {shown.money.cost(shown.amount)}
+                </Table.Cell>
+                <Table.Cell align="end" className="whitespace-nowrap">
+                  {c.mean_latency_ms != null ? timeTaken(c.mean_latency_ms) : passRate(0, 0)}
+                </Table.Cell>
               </Table.Row>
             );
           })}

@@ -47,6 +47,21 @@ describe("the navigation wordmark", () => {
     expect(paths(letters!)).toEqual(paths(word!));
   });
 
+  it("keeps the letters' own proportions at every height, and a height given from outside wins", () => {
+    render(
+      <>
+        <Logo.Wordmark title="Default" />
+        <Logo.Wordmark title="Large" size="lg" />
+        <Logo.Wordmark title="Its own" size="lg" className="h-64" />
+      </>,
+    );
+    expect(screen.getByRole("img", { name: "Default" })).toHaveClass("h-24", "w-auto");
+    expect(screen.getByRole("img", { name: "Default" })).not.toHaveClass("w-60");
+    expect(screen.getByRole("img", { name: "Large" })).toHaveClass("h-40", "w-auto");
+    expect(screen.getByRole("img", { name: "Its own" })).toHaveClass("h-64", "w-auto");
+    expect(screen.getByRole("img", { name: "Its own" })).not.toHaveClass("h-40");
+  });
+
   it("is the same drawing on the sign-in layout and in the sidebar as Logo.Wordmark at nav size", () => {
     const { container: logo } = render(<Logo.Wordmark size="nav" />);
     const { container: auth } = render(<AuthLayout title="Sign in">fields</AuthLayout>);
@@ -59,6 +74,23 @@ describe("the navigation wordmark", () => {
     );
     const drawing = logo.querySelector("svg")!.outerHTML;
     expect(auth.querySelector("svg")!.outerHTML).toBe(drawing);
-    expect(sidebar.querySelector("svg")!.outerHTML.replace(' class="block h-12 w-60 shrink-0 text-fg"', ' class="block h-12 w-60 shrink-0"')).toBe(drawing);
+    expect(sidebar.querySelector("svg")!.outerHTML.replace(' class="block shrink-0 h-12 w-60 text-fg"', ' class="block shrink-0 h-12 w-60"')).toBe(drawing);
+  });
+});
+
+describe("the mark", () => {
+  it("is one drawing, whole or cut to a square", () => {
+    render(
+      <>
+        <Logo.Mark title="Mark" />
+        <Logo.Icon title="Icon" />
+      </>,
+    );
+    const mark = screen.getByRole("img", { name: "Mark" });
+    const icon = screen.getByRole("img", { name: "Icon" });
+    expect(icon.innerHTML).toBe(mark.innerHTML);
+    expect(mark.querySelectorAll("path")).toHaveLength(3);
+    const [, , width, height] = icon.getAttribute("viewBox")!.split(" ");
+    expect(width).toBe(height);
   });
 });

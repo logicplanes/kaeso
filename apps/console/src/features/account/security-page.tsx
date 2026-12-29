@@ -322,7 +322,7 @@ function RegenerateDialog({
       submitLabel={t("account.regenerate", "Regenerate")}
       blockedReason={secondFactorMissing(factor)}
     >
-      <SecondFactorField value={factor} onChange={setFactor} error={fieldError(regenerate.error, "code")} />
+      <SecondFactorField value={factor} onChange={setFactor} error={fieldError(regenerate.error, "code")} checking={regenerate.isPending} />
     </Dialog>
   );
 }
@@ -355,7 +355,7 @@ function TurnOffDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
       blockedReason={secondFactorMissing(factor)}
       tone="danger"
     >
-      <SecondFactorField value={factor} onChange={setFactor} error={fieldError(off.error, "code")} />
+      <SecondFactorField value={factor} onChange={setFactor} error={fieldError(off.error, "code")} checking={off.isPending} />
     </Dialog>
   );
 }
@@ -481,16 +481,23 @@ function TwoFactorDialog({
             </Field>
             <Text variant="small" tone="secondary">
               {s ? (
-                <Link href={s.otpauth_uri}>{t("account.openInApp", "Open in an authenticator app on this device")}</Link>
+                <Link variant="action" href={s.otpauth_uri}>
+                  {t("account.openInApp", "Open in an authenticator app on this device")}
+                </Link>
               ) : (
                 <Skeleton shape="word" className="w-240" />
               )}
             </Text>
           </div>
         </div>
-        <Field label={t("account.appCode", "Code from the app")}>
-          <OTPInput aria-label={t("account.appCode", "Code from the app")} value={code} onValueChange={setCode} onComplete={turnOn} />
-        </Field>
+        <OTPInput
+          label={t("account.appCode", "Code from the app")}
+          value={code}
+          onValueChange={setCode}
+          onComplete={turnOn}
+          loading={confirm.isPending}
+          error={fieldError(confirm.error, "code")}
+        />
       </div>
     </Dialog>
   );

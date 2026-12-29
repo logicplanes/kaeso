@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Spinner, Text } from "@logicplanes/kaeso-ui";
+import { Button, Loader } from "@logicplanes/kaeso-ui";
 import { PublicPage } from "~/shell/public-page";
 import { api, data } from "~/api/client";
 import { toastApiError } from "~/api/toast-error";
@@ -10,7 +10,7 @@ import { usePageTitle } from "~/shell/title";
 import { safeNext } from "~/auth/next";
 import { forgetFragment, takeFragment } from "~/auth/fragment";
 import { sessionQuery } from "~/auth/session-queries";
-import { codeRefusal, signInWithTotp, totpChallenge, type PasswordResult, type TotpChallenge } from "~/auth/sign-in-api";
+import { codeRefusal, refusedAnswer, signInWithTotp, totpChallenge, type PasswordResult, type TotpChallenge } from "~/auth/sign-in-api";
 import { t } from "~/i18n";
 
 type Steps = typeof import("~/features/sign-in/sign-in-steps");
@@ -25,10 +25,7 @@ type Totp = TotpChallenge & { recovery: boolean; failures: number };
 function Waiting() {
   return (
     <PublicPage title={t("public.signingYouInNow", "Signing you in…")}>
-      <div className="flex items-center justify-center gap-8 show-after-delay">
-        <Spinner label={t("public.signingYouIn", "Signing you in")} />
-        <Text tone="secondary">{t("public.oneMoment", "One moment.")}</Text>
-      </div>
+      <Loader size="lg" label={t("public.signingYouIn", "Signing you in")} hideLabel className="self-center" />
     </PublicPage>
   );
 }
@@ -59,6 +56,8 @@ export function MagicLinkPage({ next }: { next?: string | undefined }) {
   const [totp, setTotp] = useState<Totp | null>(null);
   const [steps, setSteps] = useState<Steps | null>(null);
   const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
+  const typeCode = (value: string) => (setCode(value), setCodeError(null));
   const done = async () => {
     forgetFragment(token);
     await queryClient.resetQueries();
@@ -92,17 +91,23 @@ export function MagicLinkPage({ next }: { next?: string | undefined }) {
   const verify = (step: Totp, value = code) =>
     run(
       async () => {
-        await signInWithTotp(step.challenge, step.recovery ? { recoveryCode: value.trim() } : { code: value });
+        try {
+          await signInWithTotp(step.challenge, step.recovery ? { recoveryCode: value.trim() } : { code: value });
+        } catch (e) {
+          setCode("");
+          const failures = step.failures + 1;
+          const refusal = codeRefusal(e, step, failures);
+          if (refusal === "ended") setFailed(true);
+          else if (refusal === "locked") setTotp({ ...step, failures, recovery: true, codesLocked: true });
+          else {
+            setTotp({ ...step, failures });
+            if (refusedAnswer(e)) return setCodeError(e.message);
+          }
+          throw e;
+        }
         await done();
       },
-      (e) => {
-        setCode("");
-        const failures = step.failures + 1;
-        const refusal = codeRefusal(e, step, failures);
-        if (refusal === "ended") setFailed(true);
-        else if (refusal === "locked") setTotp({ ...step, failures, recovery: true, codesLocked: true });
-        else setTotp({ ...step, failures });
-      },
+      () => setCode(""),
     );
 
   if (!token) {
@@ -137,10 +142,11 @@ export function MagicLinkPage({ next }: { next?: string | undefined }) {
         codesLocked={totp.codesLocked}
         expiresAt={totp.expiresAt}
         code={code}
-        onCodeChange={setCode}
+        error={codeError ?? undefined}
+        onCodeChange={typeCode}
         verifying={busy}
         onVerify={(value) => void verify(totp, value)}
-        onToggleRecovery={() => (setCode(""), setTotp({ ...totp, recovery: !totp.recovery }))}
+        onToggleRecovery={() => (typeCode(""), setTotp({ ...totp, recovery: !totp.recovery }))}
       />
     );
   }

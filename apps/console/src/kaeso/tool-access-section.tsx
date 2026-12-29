@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Checkbox, CheckboxGroup, Section, Switch, Text } from "@logicplanes/kaeso-ui";
+import { Button, Checkbox, CheckboxGroup, Loader, Section, Switch, Text } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { ToolAccess } from "~/api/generated/types";
 import { projectToolViews } from "~/api/queries/invalidation";
@@ -75,7 +75,7 @@ export function ToolAccessSection({ org, project, subject, canEdit }: { org: str
           </div>
         </div>
       ) : !a ? (
-        <Text tone="secondary">{t("kaeso.toolAccess.loading", "Loading tools…")}</Text>
+        <Loader label={t("kaeso.toolAccess.loading", "Loading tools…")} />
       ) : a.all ? (
         <Text tone="secondary">
           {a.effective.length === 0

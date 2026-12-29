@@ -1,20 +1,6 @@
 import { Fragment, Suspense, lazy, useId, useRef, type ComponentType, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import {
-  Banner,
-  Checkbox,
-  Code,
-  CodeBlock,
-  Figure,
-  Link,
-  MODEL_SERVER_SITES,
-  ScrollArea,
-  Separator,
-  Table,
-  Text,
-  ThemeImage,
-  VisuallyHidden,
-} from "@logicplanes/kaeso-ui";
+import { Banner, Checkbox, Code, CodeBlock, Figure, Link, MODEL_SERVER_SITES, Separator, Table, Text, ThemeImage, VisuallyHidden } from "@logicplanes/kaeso-ui";
 import type { Locale } from "~/i18n/locales";
 import { useSiteLocale, useText, type Translate } from "~/i18n/text";
 import type { MessageKey } from "~/i18n/messages";
@@ -44,7 +30,6 @@ const CALLOUT: Record<CalloutKind, { key: MessageKey; tone: "neutral" | "info" |
 
 const LIST_SEPARATOR: Record<Locale, string> = { en: ", ", de: ", ", "zh-CN": "、" };
 const SHORT_COLUMN = 20;
-const MANY_COLUMNS = 5;
 const NARROW_CELLS = 4;
 const LONG_HEADER = 24;
 const WHOLE_NAME = 30;
@@ -535,8 +520,8 @@ function block(b: Block, i: number, ctx: Ctx): ReactNode {
       const stacked = b.head.length >= STACK_COLUMNS;
       return (
         <Fragment key={i}>
-          <ScrollArea orientation="horizontal" aria-label={label} {...(stacked ? { className: "max-sm:hidden" } : {})}>
-            <Table density={b.head.length >= MANY_COLUMNS ? "compact" : "default"}>
+          <div className={stacked ? "max-sm:hidden" : undefined}>
+            <Table aria-label={label}>
               <Table.Head>
                 <Table.Row>
                   {b.head.map((c, j) => (
@@ -553,7 +538,7 @@ function block(b: Block, i: number, ctx: Ctx): ReactNode {
                       <Table.Cell
                         key={j}
                         align={b.align[j] ?? "start"}
-                        className={`align-top ${short[j] ? "whitespace-nowrap" : b.head.length >= NARROW_CELLS ? "min-w-120" : "min-w-140"}`}
+                        className={short[j] ? "whitespace-nowrap" : b.head.length >= NARROW_CELLS ? "min-w-120" : "min-w-140"}
                       >
                         {j === 0 ? withTile(c, inline(c, ctxOf(c))) : inline(c, ctxOf(c))}
                       </Table.Cell>
@@ -562,7 +547,7 @@ function block(b: Block, i: number, ctx: Ctx): ReactNode {
                 ))}
               </Table.Body>
             </Table>
-          </ScrollArea>
+          </div>
           {stacked && <RowEntries b={b} label={label} ctx={entryCtx} className="sm:hidden" />}
         </Fragment>
       );

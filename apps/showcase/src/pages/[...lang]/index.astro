@@ -1,5 +1,5 @@
 ---
-import { Icon, icons, type IconName } from "@logicplanes/kaeso-ui";
+import { Icon, Link, icons, type IconName } from "@logicplanes/kaeso-ui";
 import Shell from "~/layouts/Shell.astro";
 import ComponentGrid from "~/components/ComponentGrid";
 import HomeScene from "~/components/HomeScene";
@@ -18,7 +18,6 @@ const claim = "The React components Kaeso is made of: white or black, calm, for 
 const row =
   "key model usage limit project members agent route tools playground guardrail requestLog add edit copy delete search filter download settings".split(" ");
 const shownIcons = iconList.filter((icon) => row.includes(icon.name)).sort((a, b) => row.indexOf(a.name) - row.indexOf(b.name));
-const quiet = "relative rounded-code text-body font-medium text-fg-secondary transition-control tap-target hover:text-fg focus-ring";
 ---
 
 <Shell title="Kaeso UI" description={claim} path="/">
@@ -35,17 +34,17 @@ const quiet = "relative rounded-code text-body font-medium text-fg-secondary tra
         </a>
         <InstallLine client:idle />
       </div>
-      <p class="mt-20 flex flex-wrap gap-x-20 gap-y-12">
-        <a href={kaesoApp(lang, `/changelog/${ui.version}`)} class={quiet}>
+      <p class="mt-20 flex flex-wrap gap-x-20 gap-y-12 text-body font-medium">
+        <Link href={kaesoApp(lang, `/changelog/${ui.version}`)} external={false} variant="quiet">
           {t("Version {version}").replace("{version}", ui.version)}
-        </a>
-        <a href={GITHUB} target="_blank" rel="noopener noreferrer" class={`inline-flex items-center gap-4 ${quiet}`}>
+        </Link>
+        <Link href={GITHUB} external={false} target="_blank" rel="noopener noreferrer" variant="quiet" className="inline-flex items-center gap-4">
           GitHub
           <Icon icon={icons.externalLink} size="xs" />
-        </a>
-        <a href={localizedPath(lang, "/for-agents")} class={quiet}>
+        </Link>
+        <Link href={localizedPath(lang, "/for-agents")} variant="quiet">
           {t("For agents")}
-        </a>
+        </Link>
       </p>
     </header>
     <section aria-label={t("An example: a view built with it")} class="mt-40">
@@ -56,9 +55,9 @@ const quiet = "relative rounded-code text-body font-medium text-fg-secondary tra
         <h2 id="icons" class="text-title-sm font-semibold text-fg">
           {t("Icons")}
         </h2>
-        <a href={localizedPath(lang, "/icons")} class={quiet}>
+        <Link href={localizedPath(lang, "/icons")} variant="quiet" className="text-body font-medium">
           {t("All {count}").replace("{count}", String(iconList.length))}
-        </a>
+        </Link>
       </div>
       <ul class="k-icon-row mt-12">
         {shownIcons.map((icon) => (

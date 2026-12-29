@@ -205,10 +205,7 @@ export function Selector() {
 export function LinkVariant() {
   return (
     <p className="text-body text-fg-secondary">
-      No keys yet.{" "}
-      <Button variant="link" size="sm">
-        Create the first key
-      </Button>
+      No keys yet. <Button variant="link">Create the first key</Button>
     </p>
   );
 }
@@ -554,15 +551,11 @@ export function States() {
       <StateSection title="Inside a sentence">
         <div className="flex max-w-320 flex-col gap-12">
           <p className="text-body text-fg-secondary">
-            No keys yet.{" "}
-            <Button variant="link" size="sm">
-              Create the first key
-            </Button>{" "}
-            to send a request.
+            No keys yet. <Button variant="link">Create the first key</Button> to send a request.
           </p>
           <p className="text-body text-fg-secondary">
             No keys yet.{" "}
-            <Button variant="link" size="sm" data-force="focus">
+            <Button variant="link" data-force="focus">
               Create the first key
             </Button>{" "}
             to send a request.

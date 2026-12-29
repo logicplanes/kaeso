@@ -1,4 +1,4 @@
-import { Field, Input, Link, OTPInput, Text } from "@logicplanes/kaeso-ui";
+import { Button, Input, OTPInput, Text } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
 
 export interface SecondFactorValue {
@@ -25,16 +25,18 @@ export function SecondFactorField({
   value,
   onChange,
   error,
+  checking,
 }: {
   value: SecondFactorValue;
   onChange: (value: SecondFactorValue) => void;
   error?: string | undefined;
+  checking?: boolean | undefined;
 }) {
   const toggle = (
     <Text variant="small" tone="secondary">
-      <Link href="#" onClick={(e) => (e.preventDefault(), onChange({ recovery: !value.recovery, code: "" }))}>
+      <Button variant="link" onClick={() => onChange({ recovery: !value.recovery, code: "" })}>
         {value.recovery ? t("account.useAppCode", "Use the authenticator app") : t("account.useRecoveryCode", "Use a recovery code")}
-      </Link>
+      </Button>
     </Text>
   );
   if (value.recovery) {
@@ -54,9 +56,13 @@ export function SecondFactorField({
   }
   return (
     <div className="flex flex-col gap-8">
-      <Field label={t("account.appCode", "Code from the app")} error={error}>
-        <OTPInput aria-label={t("account.appCode", "Code from the app")} value={value.code} onValueChange={(code) => onChange({ recovery: false, code })} />
-      </Field>
+      <OTPInput
+        label={t("account.appCode", "Code from the app")}
+        value={value.code}
+        onValueChange={(code) => onChange({ recovery: false, code })}
+        loading={checking}
+        error={error}
+      />
       {toggle}
     </div>
   );

@@ -72,6 +72,7 @@ describe("Markdown", () => {
       expect(a).toHaveAttribute("target", "_blank");
       expect(a).toHaveAttribute("rel", "noopener noreferrer nofollow");
     }
+    expect(c.querySelector("a svg")).toBeNull();
     expect(c.textContent).toContain("bad");
     expect(c.innerHTML.toLowerCase()).not.toContain("javascript:");
     expect(c.innerHTML).not.toContain("vbscript:");

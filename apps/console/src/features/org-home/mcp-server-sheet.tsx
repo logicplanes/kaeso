@@ -243,7 +243,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
             </Text>
           )}
           {signIn.link && (
-            <Link href={signIn.link} external>
+            <Link variant="action" href={signIn.link} external>
               {t("orgHome.mcp.openSignIn", "Open the sign-in page")}
             </Link>
           )}
@@ -359,6 +359,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
       <AlertDialog
         open={confirmingAuto}
         onOpenChange={setConfirmingAuto}
+        tone="warning"
         title={t("orgHome.mcp.autoApproveQuestion", "Auto-approve tool changes?")}
         description={t(
           "orgHome.mcp.autoApproveWaiting",

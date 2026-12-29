@@ -180,7 +180,7 @@ describe("BarChart edge cases", () => {
     expect(screen.getByRole("button", { name: "View as chart" })).toBeInTheDocument();
     const region = screen.getByRole("region", { name: "Tokens, table" });
     expect(region.closest("figure > div")).toHaveStyle({ height: "240px" });
-    expect(within(region).getAllByRole("columnheader")[1]).toHaveClass("text-right", "sticky");
+    expect(within(region).getAllByRole("columnheader")[1]).toHaveClass("text-end", "sticky");
   });
 });
 

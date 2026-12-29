@@ -1,5 +1,5 @@
 ---
-import { Icon, icons } from "@logicplanes/kaeso-ui";
+import { Icon, Link, icons } from "@logicplanes/kaeso-ui";
 import Shell from "./Shell.astro";
 import Steps from "./Steps.astro";
 import CodeView from "~/components/CodeView.astro";
@@ -106,12 +106,9 @@ const contents = [
             {instead.map((x) => (
               <li class="flex flex-col gap-4 py-12 hairline-b sm:flex-row sm:items-baseline sm:justify-between sm:gap-24">
                 <span class="text-body text-fg-secondary text-pretty">{t(x.when)}</span>
-                <a
-                  href={localizedPath(lang, `/components/${x.use}`)}
-                  class="shrink-0 self-start text-body font-medium text-fg underline decoration-fg-tertiary underline-offset-3 focus-ring"
-                >
+                <Link href={localizedPath(lang, `/components/${x.use}`)} variant="action" className="shrink-0 text-body font-medium">
                   {demos[x.use]?.title}
-                </a>
+                </Link>
               </li>
             ))}
           </ul>

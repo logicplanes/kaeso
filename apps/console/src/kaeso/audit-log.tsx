@@ -478,7 +478,9 @@ function TargetCell({
   const to = href?.(kind, id);
   const named = name?.(kind, id);
   const label = named ? (
-    <Text truncate>{named}</Text>
+    <Text truncate weight="regular">
+      {named}
+    </Text>
   ) : (
     <Text mono variant="small" tone="secondary" truncate>
       {id}
@@ -491,15 +493,13 @@ function TargetCell({
           {targetKindLabel(kind)}
         </Text>
       )}
-      <span className="flex min-w-0 overflow-hidden">
-        {to ? (
-          <Link href={to} className="min-w-0 truncate">
-            {label}
-          </Link>
-        ) : (
-          label
-        )}
-      </span>
+      {to ? (
+        <Link href={to} variant={bare ? "standalone" : "inline"} className="min-w-0">
+          {label}
+        </Link>
+      ) : (
+        label
+      )}
     </span>
   );
 }

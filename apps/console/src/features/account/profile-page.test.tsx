@@ -265,7 +265,7 @@ describe("profile page", () => {
     const dialog = await screen.findByRole("alertdialog", { name: "Delete your account?" });
     expect(dialog).toHaveTextContent("history shows “Deleted user”");
     const confirm = within(dialog).getByRole("button", { name: "Delete account" });
-    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAttribute("aria-disabled", "true");
     await user.type(within(dialog).getByRole("textbox"), "owner@example.com");
     await user.click(confirm);
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/sign-in"));

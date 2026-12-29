@@ -67,7 +67,7 @@ test("a protected page sends you to sign in and back", async ({ page }) => {
   await expect(page).toHaveURL(/\/sign-in\?next=/);
   await expect(page.getByRole("heading", { name: "Sign in", exact: true })).toBeVisible();
   await expect(page.getByLabel("Password", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Create an account" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Create an account" })).toHaveCount(0);
 });
 
 test("a sign-in link from the email signs you in", async ({ page }) => {

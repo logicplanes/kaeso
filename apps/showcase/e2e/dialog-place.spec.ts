@@ -27,18 +27,22 @@ async function place(page: Page) {
   }));
 }
 
-/** From now on, how far the dialog's middle is from the window's in every painted frame, and how high it is. */
+/**
+ * From now on, how far the dialog's middle is from the window's in every painted frame, and how high it is. A frame measures
+ * what grew as its last step, first for the dialog, then for this element, which is another size in each. A task after the
+ * frame may come only once something new has arrived, and would read what is never painted: the dialog before it sets out.
+ */
 const watch = (page: Page) =>
   page.evaluate(() => {
     const w = window as unknown as { seen: { off: number; height: number }[] };
     w.seen = [];
-    const painted = new MessageChannel();
-    painted.port1.onmessage = () => {
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.cssText = "position: fixed; visibility: hidden; width: 1px; height: 1px";
+    new ResizeObserver(() => {
       const r = document.querySelector("[role=dialog][data-open]")?.getBoundingClientRect();
       if (r) w.seen.push({ off: Math.abs(r.top + r.height / 2 - innerHeight / 2), height: r.height });
-      requestAnimationFrame(() => painted.port2.postMessage(null));
-    };
-    painted.port2.postMessage(null);
+      requestAnimationFrame(() => (probe.style.height = probe.offsetHeight === 1 ? "2px" : "1px"));
+    }).observe(probe);
   });
 const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: { off: number; height: number }[] }).seen);
 
@@ -208,7 +212,7 @@ for (const screen of [
       let opened = 0;
       for (const component of PAGES) {
         await open(page, `/components/${component}/examples`);
-        const examples = await page.locator("[id^=ex-]:has(.pv-stage button):not(:has(.pv-stage [data-dialog-frame]))").evaluateAll((all) => all.map((el) => ({ id: el.id, buttons: el.querySelectorAll(".pv-stage button").length })));
+        const examples = await page.locator("[id^=ex-]:has(.pv-stage button):not(:has(.pv-stage :is([data-dialog-frame], [data-answers])))").evaluateAll((all) => all.map((el) => ({ id: el.id, buttons: el.querySelectorAll(".pv-stage button").length })));
         // Counted before the first window opens: an example's window stands in its stage, with buttons of its own until it has closed.
         for (const { id, buttons } of examples)
           for (let i = 0; i < buttons; i++) {

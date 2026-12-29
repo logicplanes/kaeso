@@ -54,17 +54,23 @@ export const docs = {
   },
   OTPInput: {
     description:
-      "Six rounded-14 cells for TOTP codes, over one accessible input: the cells share the row's width up to the 400px sign-in column, so they line up with the fields and buttons around them; paste fills every cell, Backspace moves back, the browser can offer the code.",
+      "One field for a short code of digits, with a place for each: a code is pasted as it was copied, a digit is put right by going to it, and the browser can offer the code. Pass `loading` while the code is checked and `error` when it was refused: the next digit then begins the code anew.",
     props: {
       defaultValue: "The code on first render.",
+      description: "One sentence of help under the control.",
+      error: "The error message, shown under the control in the danger color; it marks the control invalid and is read out with its description.",
       invalid: "Shows it as invalid; pair it with a message that says what to fix.",
-      length: "How many characters the code has.",
-      onComplete: "Called once every cell is filled.",
+      label: "The visible label.",
+      layout: "The label above the control (`vertical`) or beside it (`horizontal`).",
+      length: "How many digits the code has.",
+      loading: "While the code is checked: the field keeps its look, its code and the focus, takes nothing new, and its digits breathe once it takes a moment.",
+      onComplete: "Called once the last digit is in, and again when the same code is pasted again.",
       onValueChange: "Called with the code as it is typed.",
+      optional: "Adds “Optional” to the label, for forms where most fields are required.",
       value: "The code typed so far, when you control it.",
     },
     deprecated: {
-      size: "Leave it out: the cells are as tall as an `xl` input. The next minor release removes it.",
+      size: "Leave it out: the field is as tall as an `xl` input. The next minor release removes it.",
     },
   },
   TagInput: {

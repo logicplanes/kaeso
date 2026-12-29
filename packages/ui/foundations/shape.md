@@ -26,7 +26,7 @@ Kaeso Vanguard: pills for everything on one line, cut plates for everything that
 | `rounded-avatar`                          | Small square marks, and square avatars up to 24px                       |
 | `rounded-field`                           | Fields that grow: textareas, tag fields, the prompt box                 |
 | `rounded-textarea`                        | A provider's tile at 40px                                               |
-| `rounded-cell-lg`                         | One-time code cells                                                     |
+| `rounded-cell-lg`                         | A figure or a ranked row one presses in a dashboard                     |
 | `rounded-tooltip-lg`                      | Not used any more; use `rounded-tooltip`                                |
 | `rounded-frame`                           | An app frame embedded in a page                                         |
 | `rounded-toast`                           | A toast that wraps                                                      |

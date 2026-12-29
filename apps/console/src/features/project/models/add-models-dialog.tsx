@@ -371,7 +371,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
           <Text variant="small" tone="secondary">
             {tRich("models.wantAll", "Want them all? {all}", {
               all: (
-                <Button variant="link" size="sm" onClick={() => setView("all")}>
+                <Button variant="link" onClick={() => setView("all")}>
                   {t("models.addAllCurrent", "Add every current {provider} model", { provider: name })}
                 </Button>
               ),
@@ -382,7 +382,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
           <Text variant="small" tone="secondary">
             {tRich("models.lines.want", "Always the newest? {lines}", {
               lines: (
-                <Button variant="link" size="sm" onClick={() => setView("lines")}>
+                <Button variant="link" onClick={() => setView("lines")}>
                   {t("models.lines.open", "Add a model line from {provider}", { provider: name })}
                 </Button>
               ),

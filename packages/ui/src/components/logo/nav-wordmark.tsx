@@ -14,7 +14,7 @@ export const NavWordmark = forwardRef<SVGSVGElement, NavWordmarkProps>(function 
       viewBox={wordmark.viewBox}
       fill="currentColor"
       xmlns="http://www.w3.org/2000/svg"
-      className={cn("block h-12 w-60 shrink-0", className)}
+      className={cn("block shrink-0 h-12 w-60", className)}
       style={style}
       {...(decorative ? { "aria-hidden": true, focusable: false } : { role: "img", "aria-label": title })}
       {...props}

@@ -206,6 +206,13 @@
   }
 }
 
+/* A plate that leads somewhere has its name in medium weight, and what is said about it under that in regular. */
+@utility second-line-regular {
+  & .text-fg-secondary {
+    font-weight: var(--k-weight-regular);
+  }
+}
+
 @utility transition-arrive {
   transition-property: opacity;
   transition-duration: var(--k-duration-dialog);
@@ -551,6 +558,7 @@
 }
 
 @utility material-selector {
+  outline: none;
   background-color: var(--k-fill-control, var(--k-bg-raised));
   color: var(--k-text);
   box-shadow: var(--k-shadow-selector);
@@ -1023,11 +1031,6 @@
     opacity: 0;
   }
 }
-@keyframes k-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @keyframes k-indeterminate {
   from {
     transform: translateX(-100%);
@@ -1070,7 +1073,7 @@
   animation: k-caret 1s steps(1, end) infinite;
 }
 @utility animate-spin {
-  animation: k-spin calc(var(--k-spinner-turn) / 3) linear infinite;
+  animation: k-spinner calc(var(--k-spinner-turn) / 3) linear infinite;
 }
 @utility animate-indeterminate {
   animation: k-indeterminate var(--k-skeleton-duration) var(--k-ease-pulse) infinite;
@@ -1100,8 +1103,11 @@
     opacity: 0;
   }
 }
+@utility show-gently {
+  animation: k-hidden var(--k-duration-sheet) var(--k-ease-pulse);
+}
 @utility show-after-delay {
-  animation: k-hidden 1ms var(--k-spinner-delay) backwards;
+  animation: k-hidden var(--k-duration-sheet) var(--k-ease-pulse) var(--k-spinner-delay) backwards;
 }
 
 @keyframes k-spinner {
@@ -1365,6 +1371,23 @@
   }
   /* A mark's baseline is its picture's, another one for each: words beside one stand in the row's middle instead. */
   & > :has(svg, img) {
+    vertical-align: top;
+  }
+}
+
+/* What stands between two columns of a table, and on which line a row's cells stand. */
+@utility table-room {
+  padding-inline: 8px;
+  @media (width >= 40rem) {
+    :where(table:not(:has(th:nth-child(5)))) & {
+      padding-inline: 12px;
+    }
+  }
+  &:where(td) {
+    vertical-align: baseline;
+  }
+  /* A mark's baseline is its picture's, lower than the words of its row. */
+  &:where(:has(svg, img)) {
     vertical-align: top;
   }
 }

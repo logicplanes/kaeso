@@ -211,7 +211,7 @@ describe("Markdown", () => {
     expect(rule).toHaveClass("bg-fg-tertiary", "w-12");
   });
 
-  it("names tables with the same columns after their sections, so no two regions share a name", () => {
+  it("names tables with the same columns after their sections, so no two share a name", () => {
     const table = (v: string): Block => ({
       t: "table",
       align: ["start", "start"],
@@ -230,9 +230,9 @@ describe("Markdown", () => {
         rows: [[[{ t: "text", v: "Key" }], [{ t: "text", v: "60" }]]],
       },
     ]);
-    expect(screen.getByRole("region", { name: "Table: Setting, Default, under Gateway" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Table: Setting, Default, under Console" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Table: Level, Requests" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Table: Setting, Default, under Gateway" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Table: Setting, Default, under Console" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Table: Level, Requests" })).toBeInTheDocument();
   });
 
   it("names twin tables by their section path, and numbers twins in one section", () => {
@@ -254,7 +254,7 @@ describe("Markdown", () => {
       heading(3, "Keys"),
       table("b"),
     ]);
-    const names = screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"));
+    const names = screen.getAllByRole("table").map((r) => r.getAttribute("aria-label"));
     expect(names).toEqual([
       "Table: Right, Name, under Roles",
       "Table: Right, Name, under Roles (2)",
@@ -263,7 +263,7 @@ describe("Markdown", () => {
     ]);
   });
 
-  it("draws tables in a region that scrolls sideways", () => {
+  it("draws a named table, which is no stop for the keyboard while it fits", () => {
     draw([
       {
         t: "table",
@@ -272,12 +272,13 @@ describe("Markdown", () => {
         rows: [[[{ t: "text", v: "Key" }], [{ t: "text", v: "60" }]]],
       },
     ]);
-    expect(screen.getByRole("region", { name: "Table: Level, Requests" })).toHaveAttribute("tabindex");
+    const table = screen.getByRole("table", { name: "Table: Level, Requests" });
+    expect(table.closest("[tabindex]")).toBeNull();
     expect(screen.getByRole("columnheader", { name: "Requests" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "60" })).toBeInTheDocument();
   });
 
-  it("draws a table as a named region with its headers and cells, and lets only long identifiers break at their underscores", () => {
+  it("draws a table under its name with its headers and cells, and lets only long identifiers break at their underscores", () => {
     const summary = "Start every service with Compose";
     draw([
       {
@@ -298,7 +299,7 @@ describe("Markdown", () => {
         ],
       },
     ]);
-    const table = within(screen.getByRole("region", { name: "Table: Page, Setting, What to do" }));
+    const table = within(screen.getByRole("table", { name: "Table: Page, Setting, What to do" }));
     expect(table.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Page", "Setting", "What to do"]);
     expect(table.getByRole("link", { name: "Quick start" })).toHaveAttribute("href", "/get-started/quick-start");
     expect(table.getByRole("cell", { name: summary })).toBeInTheDocument();
@@ -333,7 +334,7 @@ describe("Markdown", () => {
     ]);
     const list = screen.getByRole("list", { name: "Table: Page, Setting, What to do" });
     expect(list).toHaveClass("sm:hidden");
-    expect(screen.getByRole("region", { name: "Table: Page, Setting, What to do" }).closest(".max-sm\\:hidden")).not.toBeNull();
+    expect(screen.getByRole("table", { name: "Table: Page, Setting, What to do" }).closest(".max-sm\\:hidden")).not.toBeNull();
     const rows = within(list).getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent(/^Quick startSetting metrics_listenWhat to do Start every service$/);
     expect(rows[1]).toHaveTextContent(/^Coding toolsWhat to do Point tools at it$/);
@@ -363,7 +364,7 @@ describe("Markdown", () => {
         rows: [[code("max_tokens"), code("sampling.max_output_tokens"), text("none"), text(note)]],
       },
     ]);
-    expect(screen.queryByRole("region", { name: "Table: Setting, Required, Sets" })).toBeNull();
+    expect(screen.queryByRole("table", { name: "Table: Setting, Required, Sets" })).toBeNull();
     const rows = within(screen.getByRole("list", { name: "Table: Setting, Required, Sets" })).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent(`KAESO_LISTENRequired no${sets}`);
@@ -442,11 +443,11 @@ describe("Markdown", () => {
         ],
       },
     ]);
-    const route = within(screen.getByRole("region", { name: "Table: Route, Right, Fields, Default, Notes" })).getByText(
+    const route = within(screen.getByRole("table", { name: "Table: Route, Right, Fields, Default, Notes" })).getByText(
       (_, el) => el?.tagName === "CODE" && el.textContent === "GET orgs/{org}/projects/{project}",
     );
     expect(route.querySelectorAll("wbr")).toHaveLength(3);
-    const sender = within(screen.getByRole("region", { name: /^Table: Route/ })).getByText(
+    const sender = within(screen.getByRole("table", { name: /^Table: Route/ })).getByText(
       (_, el) => el?.tagName === "CODE" && el.textContent === "Kaeso <kaeso@localhost>",
     );
     expect(sender.querySelectorAll("wbr")).toHaveLength(1);
@@ -455,7 +456,7 @@ describe("Markdown", () => {
     expect(container.querySelector("table td:nth-child(5)")).toHaveClass("min-w-120");
   });
 
-  it("breaks a long type name between its words, and narrows a table's gutters at five columns and its text columns from four", () => {
+  it("breaks a long type name between its words, and narrows a table's text columns from four", () => {
     const code = (v: string): Inline => ({ t: "code", v });
     const text = (v: string): Inline => ({ t: "text", v });
     const note = text("Dropped for other dialects");
@@ -468,10 +469,9 @@ describe("Markdown", () => {
     const container = draw([table(5), table(4), table(3)]);
     const [five, four, three] = [...container.querySelectorAll("table")];
     expect(five?.querySelector("code")?.querySelectorAll("wbr")).toHaveLength(4);
-    expect(five?.querySelector("td:nth-child(2)")).toHaveClass("px-8", "min-w-120");
-    expect(five?.querySelector("th")).toHaveClass("px-8");
-    expect(four?.querySelector("td:nth-child(2)")).toHaveClass("px-12", "min-w-120");
-    expect(three?.querySelector("td:nth-child(2)")).toHaveClass("px-12", "min-w-140");
+    expect(five?.querySelector("td:nth-child(2)")).toHaveClass("min-w-120");
+    expect(four?.querySelector("td:nth-child(2)")).toHaveClass("min-w-120");
+    expect(three?.querySelector("td:nth-child(2)")).toHaveClass("min-w-140");
   });
 
   it("keeps names whole in a cell broken over lines, unless one is too long to fit beside the rest", () => {
@@ -501,7 +501,7 @@ describe("Markdown", () => {
     expect(codes(2)[0]?.querySelector("wbr")).not.toBeNull();
   });
 
-  it("draws a Chinese table in a region named in Chinese, with its words in their cells", () => {
+  it("draws a Chinese table named in Chinese, with its words in their cells", () => {
     render(
       <TextProvider locale="zh-CN">
         <Markdown
@@ -519,7 +519,7 @@ describe("Markdown", () => {
         />
       </TextProvider>,
     );
-    expect(screen.getByRole("region", { name: "表格：页面、内容" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "表格：页面、内容" })).toBeInTheDocument();
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["页面", "内容"]);
     expect(screen.getByRole("cell", { name: "快速开始" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "启动网关控制台和数据库" })).toBeInTheDocument();

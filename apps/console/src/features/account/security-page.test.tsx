@@ -256,6 +256,28 @@ describe("turning on two-factor authentication", () => {
     expect(screen.queryByRole("dialog", { name: "Store your recovery codes" })).not.toBeInTheDocument();
   });
 
+  it("says at the field itself that a code was refused, and lets none be typed while one is checked", async () => {
+    signedIn();
+    on("GET", "me", me());
+    on("POST", "me/totp", SETUP);
+    let respond: () => void = () => undefined;
+    const refused = apiError(422, "invalid_request", "That code didn't work.", { param: "code" });
+    on("POST", "me/totp/confirm", () => new Promise((resolve) => (respond = () => resolve(refused))));
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "Set up" }));
+    const dialog = await screen.findByRole("dialog", { name: "Set up two-factor authentication" });
+    await within(dialog).findByText("JBSW Y3DP EHPK 3PXP");
+    const field = within(dialog).getByLabelText("Code from the app");
+    await user.type(field, "123456");
+    await waitFor(() => expect(field).toHaveAttribute("aria-busy", "true"));
+    await user.type(field, "{Backspace}7");
+    expect(field).toHaveValue("123456");
+    respond();
+    await waitFor(() => expect(field).toHaveAccessibleDescription("That code didn't work."));
+    expect(field).toBeInvalid();
+    expect(field).toHaveValue("");
+  });
+
   async function atSetupAfterSkippedSignIn() {
     signedIn();
     on("GET", "me", me());
@@ -418,7 +440,7 @@ describe("with two-factor authentication on", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Turn off" }));
     const confirm = await screen.findByRole("dialog", { name: "Turn off two-factor authentication?" });
-    await user.click(within(confirm).getByRole("link", { name: "Use a recovery code" }));
+    await user.click(within(confirm).getByRole("button", { name: "Use a recovery code" }));
     await user.type(within(confirm).getByRole("textbox", { name: "Recovery code" }), " abcd-efgh ");
     await user.click(within(confirm).getByRole("button", { name: "Turn off" }));
     await waitFor(() => expect(requests("DELETE", "me/totp").map((r) => r.body)).toEqual([{ recovery_code: "abcd-efgh" }]));
@@ -490,7 +512,7 @@ describe("with two-factor authentication on", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Regenerate" }));
     const confirm = await screen.findByRole("dialog", { name: "Regenerate recovery codes?" });
-    await user.click(within(confirm).getByRole("link", { name: "Use a recovery code" }));
+    await user.click(within(confirm).getByRole("button", { name: "Use a recovery code" }));
     await user.type(within(confirm).getByRole("textbox", { name: "Recovery code" }), " abcd-efgh ");
     await user.click(within(confirm).getByRole("button", { name: "Regenerate" }));
     expect(await screen.findByRole("dialog", { name: "Store your recovery codes" })).toBeInTheDocument();

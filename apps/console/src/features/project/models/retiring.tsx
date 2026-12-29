@@ -187,16 +187,19 @@ function Callers({ title, list, name, href }: { title: string; list: CallerCount
             <ul className="flex flex-col gap-4">
               {list.slice(0, 8).map((c) => {
                 const to = href(c.id);
+                const caller = (
+                  <Text truncate mono={name(c.id) === c.id}>
+                    {name(c.id)}
+                  </Text>
+                );
                 return (
                   <li key={c.id} className="flex items-center justify-between gap-12">
                     {to ? (
-                      <Link href={to} className={name(c.id) === c.id ? "mono truncate" : "truncate"}>
-                        {name(c.id)}
+                      <Link href={to} className="min-w-0">
+                        {caller}
                       </Link>
                     ) : (
-                      <Text truncate mono={name(c.id) === c.id}>
-                        {name(c.id)}
-                      </Text>
+                      caller
                     )}
                     <Text tabular tone="secondary">
                       {formatNumber(c.requests)}

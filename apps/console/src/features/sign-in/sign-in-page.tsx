@@ -1,14 +1,14 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Input, Link, Text } from "@logicplanes/kaeso-ui";
+import { Button, Input, Text } from "@logicplanes/kaeso-ui";
 import { PublicPage } from "~/shell/public-page";
 import { toast } from "~/shell/toast";
 import { toastApiError } from "~/api/toast-error";
-import { isApiError, type ApiError } from "~/api/errors";
 import {
   codeRefusal,
   sendMagicLink,
+  refusedAnswer,
   signInMethodsFor,
   signInWithPassword,
   signInToDemo,
@@ -35,8 +35,6 @@ type Step =
   | { kind: "methods"; methods: SignInMethods }
   | ({ kind: "totp"; recovery: boolean; failures: number } & TotpChallenge)
   | { kind: "link-sent"; message: string };
-
-const refusedPassword = (e: unknown): e is ApiError => isApiError(e) && !e.unreachable && e.type !== "internal";
 
 const onlySso = (m: SignInMethods) => !!m.provider && !m.password && !m.magic_link && !m.sign_up;
 
@@ -66,6 +64,7 @@ export function SignInPage({
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState<string | null>(null);
   const [step, setStep] = useState<Step>({ kind: "email" });
   const [busy, setBusy] = useState<Busy | null>(null);
   const inApp = signsInThroughBrowser(page) && !page?.demo;
@@ -99,7 +98,7 @@ export function SignInPage({
     } catch (e) {
       if (what === "code") setCode("");
       if (what === "password") passwordFailed.current = true;
-      if (what === "password" && refusedPassword(e)) setPasswordError(e.message);
+      if (what === "password" && refusedAnswer(e)) setPasswordError(e.message);
       else toastApiError(e);
     } finally {
       setBusy(null);
@@ -141,7 +140,10 @@ export function SignInPage({
         const refusal = codeRefusal(e, totp, failures);
         if (refusal === "ended") otherEmail();
         else if (refusal === "locked") setStep({ ...totp, failures, recovery: true, codesLocked: true });
-        else setStep({ ...totp, failures });
+        else {
+          setStep({ ...totp, failures });
+          if (refusedAnswer(e)) return (setCode(""), setCodeError(e.message));
+        }
         throw e;
       }
       await done();
@@ -157,6 +159,7 @@ export function SignInPage({
       setStep({ kind: "link-sent", message: await requestSignUp(address) });
     });
   const withSso = () => run("sso", () => toProvider(address));
+  const typeCode = (value: string) => (setCode(value), setCodeError(null));
   const otherEmail = () => {
     setEmail(address);
     setPassword("");
@@ -182,10 +185,11 @@ export function SignInPage({
         codesLocked={step.codesLocked}
         expiresAt={step.expiresAt}
         code={code}
-        onCodeChange={setCode}
+        error={codeError ?? undefined}
+        onCodeChange={typeCode}
         verifying={busy === "code"}
         onVerify={(value) => void withCode(step, value)}
-        onToggleRecovery={() => (setCode(""), setStep({ ...step, recovery: !step.recovery }))}
+        onToggleRecovery={() => (typeCode(""), setStep({ ...step, recovery: !step.recovery }))}
       />
     );
   }
@@ -235,9 +239,9 @@ export function SignInPage({
         </Button>
         {page?.password && (
           <Text variant="small" tone="secondary" className="text-center">
-            <Link href="#" variant="action" onClick={(e) => (e.preventDefault(), setPasswordInApp(true))}>
+            <Button variant="link" onClick={() => setPasswordInApp(true)}>
               {t("signIn.passwordInstead", "Sign in with a password instead")}
-            </Link>
+            </Button>
           </Text>
         )}
       </PublicPage>
@@ -269,9 +273,9 @@ export function SignInPage({
       </form>
       {inApp ? (
         <Text variant="small" tone="secondary" className="text-center">
-          <Link href="#" variant="action" onClick={(e) => (e.preventDefault(), toBrowser())}>
+          <Button variant="link" onClick={toBrowser}>
             {t("signIn.browserInstead", "Continue in browser instead")}
-          </Link>
+          </Button>
         </Text>
       ) : (
         SignUp && <SignUp />

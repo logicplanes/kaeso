@@ -49,7 +49,7 @@ export default function UsageReportNotice({ onClose }: { onClose: () => void }) 
         description={t("shell.usageReport.description", "Nothing is sent unless you agree.")}
         footer={
           <>
-            <Link className="mr-auto" href={docsPage(USAGE_REPORT_DOCS)} external>
+            <Link variant="action" className="mr-auto" href={docsPage(USAGE_REPORT_DOCS)} external>
               {t("instance.usageReport.docs", "What's sent")}
             </Link>
             {/* Two answers of the same weight, neither picked for you: consent has to be a free choice. */}

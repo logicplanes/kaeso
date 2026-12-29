@@ -288,4 +288,35 @@ describe("SwapText", () => {
     expect(screen.getByRole("button", { name: "Add to Grok Build" })).toHaveClass("w-full", "h-36", "foot:in-data-phone-layer:min-h-48");
     expect(screen.getByRole("button", { name: "Close" })).not.toHaveClass("foot:in-data-phone-layer:min-h-48");
   });
+
+  it("matches the sentence it stands in as a link, and has letters of its own only with a size", () => {
+    render(
+      <p>
+        <Button variant="link">Use another email</Button>
+        <Button variant="link" size="sm">
+          Create the first key
+        </Button>
+      </p>,
+    );
+    const inSentence = screen.getByRole("button", { name: "Use another email" });
+    expect(inSentence).toHaveClass("text-inherit", "underline", "tap-target");
+    expect(inSentence).not.toHaveClass("text-body");
+    expect(inSentence).not.toHaveClass("font-medium");
+    expect(screen.getByRole("button", { name: "Create the first key" })).toHaveClass("text-body", "font-medium", "text-fg");
+  });
+
+  it("gives the count of a filled button the color of its words, so that it is as grey as they are when the button is off", () => {
+    render(
+      <>
+        <Button variant="primary" count={3} disabled>
+          Add models
+        </Button>
+        <Button count={3}>Filters</Button>
+      </>,
+    );
+    const [filled, plain] = screen.getAllByText("3");
+    expect(filled).toHaveClass("bg-current/15");
+    expect(filled).not.toHaveClass("text-on-ink");
+    expect(plain).toHaveClass("text-fg-secondary");
+  });
 });

@@ -83,7 +83,7 @@ function AskUnsaved({ changed, params, then, onAnswered }: Asked) {
         onAnswered();
         leaving.stay();
       }}
-      tone="warning"
+      tone="leave"
       {...question()}
       onConfirm={() => leaveUnsaved(() => (then ? then() : leaving.leave()))}
     />
@@ -149,7 +149,7 @@ export function useShownOnce(shown: boolean, onDone: () => void, question: { tit
           setAsking(false);
           leaving.stay();
         }}
-        tone="warning"
+        tone="leave"
         title={question.title}
         description={question.description}
         confirmLabel={t("kaeso.shownOnce.close", "Close without copying")}

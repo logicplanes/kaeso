@@ -91,7 +91,7 @@ test("the home page counts the components the sidebar lists, each with its own p
 });
 
 test("table rows keep their padding when text and links wrap, and one-line rows stay 40px, like DataTable's", async ({ page }) => {
-  await open(page, "/components/table/examples");
+  await open(page, "/components/table/states");
   const rows = await page.locator("main table tbody tr").evaluateAll((trs) =>
     trs.map((tr) => {
       const cells = [...tr.querySelectorAll("td")];
@@ -122,6 +122,28 @@ test("table rows keep their padding when text and links wrap, and one-line rows 
     .evaluateAll((as) => as.map((a) => ({ display: getComputedStyle(a).display, fragments: a.getClientRects().length })));
   expect(links.every((l) => l.display === "inline")).toBe(true);
   expect(links.some((l) => l.fragments > 1)).toBe(true);
+});
+
+test("a name beside a provider's mark stands on the line of its row's figures, and every row of a table ends on a line", async ({ page }) => {
+  await open(page, "/components/table/states");
+  const table = page.getByRole("table", { name: "Prices per million tokens" }).first();
+  const rows = await table.locator("tbody tr").evaluateAll((trs) =>
+    trs.map((tr) => {
+      const middles = [...tr.querySelectorAll("td")].map((td) => {
+        const words = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);
+        const range = document.createRange();
+        range.selectNodeContents(words.nextNode()!);
+        const box = range.getBoundingClientRect();
+        return (box.top + box.bottom) / 2;
+      });
+      return { off: Math.max(...middles) - Math.min(...middles), lines: [...tr.querySelectorAll("td")].every((td) => getComputedStyle(td).boxShadow !== "none") };
+    }),
+  );
+  expect(rows.length).toBeGreaterThan(3);
+  for (const row of rows) {
+    expect(row.off).toBeLessThanOrEqual(1);
+    expect(row.lines).toBe(true);
+  }
 });
 
 test("an id that copies itself shows in full beside a settings row when the row has room", async ({ page }) => {

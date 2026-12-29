@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Spinner } from "@logicplanes/kaeso-ui";
+import { Button, Loader } from "@logicplanes/kaeso-ui";
 import { api } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import { takeAppReturn } from "~/auth/app-sign-in";
@@ -51,9 +51,7 @@ export function AppCallbackPage() {
   }
   return (
     <PublicPage title={t("signIn.appSigningIn", "Signing in…")}>
-      <div className="flex justify-center show-after-delay">
-        <Spinner label={t("signIn.appSigningInLabel", "Signing you in to Kaeso")} />
-      </div>
+      <Loader size="lg" label={t("signIn.appSigningInLabel", "Signing you in to Kaeso")} hideLabel className="self-center" />
     </PublicPage>
   );
 }

@@ -528,7 +528,7 @@ test.describe("on a phone", () => {
     await page.goto("/guides/keys-and-limits");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
     const name = "Table: Level, Requests per minute, Tokens per day, Spend per month, Applies to";
-    await expect(page.getByRole("region", { name })).toBeHidden();
+    await expect(page.getByRole("table", { name })).toBeHidden();
     const rows = page.getByRole("list", { name }).getByRole("listitem");
     await expect(rows).toHaveCount(3);
     await expect(rows.first()).toContainText("Project");
@@ -577,8 +577,8 @@ test.describe("on a phone", () => {
         }));
         expect(height).toBeLessThanOrEqual(line);
       }
-      const region = page.getByRole("region", { name: /Table|Tabelle|表格/ });
-      expect(await region.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+      const scroller = page.getByRole("table", { name: /Table|Tabelle|表格/ }).locator("xpath=..");
+      expect(await scroller.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
     });
   }
 
@@ -666,25 +666,24 @@ test.describe("tables and inline code", () => {
       test(`a table that fits does not scroll or show a scrollbar at ${path}, ${width} px wide`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(path);
-        const region = page.getByRole("region", { name: /Table|Tabelle|表格/ });
-        await expect(region).toBeVisible();
-        const state = await region.evaluate((el) => {
+        const table = page.getByRole("table", { name: /Table|Tabelle|表格/ });
+        await expect(table).toBeVisible();
+        const scroller = table.locator("xpath=..");
+        const state = await scroller.evaluate((el) => {
           el.scrollTop = 40;
           el.scrollLeft = 40;
-          const style = getComputedStyle(el);
           return {
             width: [el.scrollWidth, el.clientWidth],
             height: [el.scrollHeight, el.clientHeight],
             top: el.scrollTop,
             left: el.scrollLeft,
-            overflowY: style.overflowY,
-            bars: el.parentElement?.querySelectorAll("[data-orientation]").length ?? 0,
+            overflowY: getComputedStyle(el).overflowY,
           };
         });
         expect(state.width[0]).toBe(state.width[1]);
         expect(state.height[0]).toBe(state.height[1]);
-        expect([state.top, state.left, state.overflowY, state.bars]).toEqual([0, 0, "hidden", 0]);
-        await expect(region).toHaveAttribute("tabindex", "-1");
+        expect([state.top, state.left, state.overflowY]).toEqual([0, 0, "hidden"]);
+        await expect(scroller).not.toHaveAttribute("tabindex");
       });
     }
   }
@@ -693,10 +692,10 @@ test.describe("tables and inline code", () => {
     await page.setViewportSize({ width: 640, height: 900 });
     await page.goto("/guides/keys-and-limits");
     await expect(page.getByRole("list", { name: /^Table: Level/ })).toBeHidden();
-    const region = page.getByRole("region", { name: /^Table: Level/ });
-    await region.scrollIntoViewIfNeeded();
-    await expect(region.getByRole("columnheader")).toHaveText(["Level", "Requests per minute", "Tokens per day", "Spend per month", "Applies to"]);
-    const state = await region.evaluate((el) => {
+    const table = page.getByRole("table", { name: /^Table: Level/ });
+    await table.scrollIntoViewIfNeeded();
+    await expect(table.getByRole("columnheader")).toHaveText(["Level", "Requests per minute", "Tokens per day", "Spend per month", "Applies to"]);
+    const state = await table.locator("xpath=..").evaluate((el) => {
       el.scrollTop = 40;
       return { top: el.scrollTop, overflowY: getComputedStyle(el).overflowY, tall: el.scrollHeight - el.clientHeight };
     });

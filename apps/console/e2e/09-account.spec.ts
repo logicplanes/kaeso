@@ -127,7 +127,7 @@ test("two-factor authentication: set up with the QR code's key, sign in with a c
   const third = await browser.newContext();
   const again = await third.newPage();
   await signInWithPassword(again, OWNER.email, NEW_PASSWORD);
-  await again.getByRole("link", { name: "Use a recovery code" }).click();
+  await again.getByRole("button", { name: "Use a recovery code" }).click();
   await again.getByLabel("Recovery code").fill(recovery);
   await again.getByRole("button", { name: "Verify" }).click();
   await expectSignedIn(again);
@@ -137,7 +137,7 @@ test("two-factor authentication: set up with the QR code's key, sign in with a c
 
   await page.getByRole("button", { name: "Turn off" }).click();
   const off = page.getByRole("dialog", { name: "Turn off two-factor authentication?" });
-  await off.getByRole("link", { name: "Use a recovery code" }).click();
+  await off.getByRole("button", { name: "Use a recovery code" }).click();
   await off.getByLabel("Recovery code").fill(spare);
   await off.getByRole("button", { name: "Turn off" }).click();
   await expect(page.getByText("Two-factor authentication turned off")).toBeVisible();

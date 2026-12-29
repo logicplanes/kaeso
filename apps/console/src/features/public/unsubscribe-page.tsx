@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Spinner, Text } from "@logicplanes/kaeso-ui";
+import { Button, Loader } from "@logicplanes/kaeso-ui";
 import { PublicPage } from "~/shell/public-page";
 import { api, data } from "~/api/client";
 import type { Unsubscribe } from "~/api/generated/types";
@@ -47,10 +47,7 @@ function Unsubscribing({ token }: { token: string }) {
   if (lookup.isPending) {
     return (
       <PublicPage title={t("public.openingUnsubscribe", "Opening the link…")}>
-        <div className="flex items-center justify-center gap-8 show-after-delay">
-          <Spinner label={t("public.lookingUpLink", "Looking up the link")} />
-          <Text tone="secondary">{t("public.oneMoment", "One moment.")}</Text>
-        </div>
+        <Loader size="lg" label={t("public.lookingUpLink", "Looking up the link")} hideLabel className="self-center" />
       </PublicPage>
     );
   }

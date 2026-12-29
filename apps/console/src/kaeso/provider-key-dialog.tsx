@@ -663,7 +663,7 @@ export function ProviderKeyDialog({
         {attempt?.authorize_url && (
           <>
             {blocked && (
-              <Link href={attempt.authorize_url} external>
+              <Link href={attempt.authorize_url} variant="action" external>
                 {t("kaeso.providerKey.openSignIn", "Open the {product} sign-in page", { product })}
               </Link>
             )}

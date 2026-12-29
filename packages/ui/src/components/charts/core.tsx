@@ -276,8 +276,8 @@ ChartFrame.displayName = "ChartFrame";
 
 const NUMERIC = /^[^\p{L}]*\d[^\p{L}]*\p{L}{0,3}$/u;
 
-// The screen-reader copy is a bare <table>: inside sr-only's 1px box a Table always overflows,
-// and its scroller would become a tab stop nobody can see.
+// Neither stands in a Table's own scroller: the shown one's head keeps to the top of the region that scrolls both ways, and
+// in sr-only's 1px box a scroller always overflows, a tab stop nobody can see.
 const DataTablePlain = memo(function DataTablePlain({
   table,
   caption,
@@ -293,9 +293,8 @@ const DataTablePlain = memo(function DataTablePlain({
     (_, j) => j > 0 && table.rows.every((r) => typeof r[j] === "number" || NUMERIC.test(String(r[j] ?? "").trim()) || r[j] === "–"),
   );
   const raised = useRaised();
-  const Shell = hidden ? "table" : Table;
   return (
-    <Shell>
+    <table className={hidden ? undefined : "w-full border-collapse text-body"}>
       {caption && <caption className="sr-only">{caption}</caption>}
       <Table.Head>
         <Table.Row>
@@ -321,7 +320,7 @@ const DataTablePlain = memo(function DataTablePlain({
           </Table.Row>
         ))}
       </Table.Body>
-    </Shell>
+    </table>
   );
 });
 

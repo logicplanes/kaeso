@@ -67,7 +67,7 @@ describe("organization analytics", () => {
         .getAllByRole("columnheader")
         .map((h) => h.textContent),
     ).toEqual(["Projects", "Requests", "Cost"]);
-    expect(link).toHaveClass("line-clamp-2");
+    expect(link.firstElementChild).toHaveClass("line-clamp-2");
     expect(within(table).getAllByRole("row")[1]).toHaveTextContent("$2.00");
   });
 

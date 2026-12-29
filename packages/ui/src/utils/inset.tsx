@@ -1,24 +1,19 @@
 import { createContext, useContext, type ReactNode } from "react";
 
-const InsetContext = createContext(false);
-
-const StartContext = createContext(false);
+// 1: set in from the edges. 2: right under a page's title.
+const InsetContext = createContext(0);
 
 /** `starts`: the content comes right under a page's title, which has the room a first section would add. */
 export function InsetContent({ children, inset = true, starts = false }: { children: ReactNode; inset?: boolean | undefined; starts?: boolean | undefined }) {
-  return (
-    <InsetContext.Provider value={inset}>
-      <StartContext.Provider value={starts}>{children}</StartContext.Provider>
-    </InsetContext.Provider>
-  );
+  return <InsetContext.Provider value={(inset ? 1 : 0) | (starts ? 2 : 0)}>{children}</InsetContext.Provider>;
 }
 
 export function useStarts(): boolean {
-  return useContext(StartContext);
+  return useContext(InsetContext) > 1;
 }
 
 export function useInset(): boolean {
-  return useContext(InsetContext);
+  return useContext(InsetContext) % 2 > 0;
 }
 
 // 1: on a raised surface. 2: in a dialog.
@@ -58,7 +53,7 @@ export function PlateContent({ children, on = true, group }: { children: ReactNo
 }
 
 export function useOnPlate(): boolean {
-  return useContext(PlateContext) % 2 === 1;
+  return useContext(PlateContext) % 2 > 0;
 }
 
 const GutterContext = createContext(false);

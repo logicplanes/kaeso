@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AlertDialog, Dialog } from "./dialog.js";
+import { typedMatches } from "../../utils/typed-matches.js";
 import { Button } from "../button/button.js";
 
 beforeEach(() => vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] }));
@@ -50,11 +51,19 @@ describe("AlertDialog", () => {
     );
     await frames();
     const confirm = screen.getByRole("button", { name: "Delete key" });
-    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAttribute("aria-disabled", "true");
+    expect(confirm).toHaveAccessibleDescription("Type production to confirm");
     const field = screen.getByRole("textbox", { name: "Type production to confirm" });
-    await userEvent.type(field, "prod{Enter}");
+    expect(field).toHaveFocus();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.type(field, "Prod{Enter}");
     expect(onConfirm).not.toHaveBeenCalled();
-    await userEvent.type(field, "uction{Enter}");
+    expect(screen.getByRole("alert")).toHaveTextContent("Enter it exactly as shown, capitals too");
+    expect(field).toHaveFocus();
+    await userEvent.clear(field);
+    await userEvent.type(field, "production");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.type(field, "{Enter}");
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Delete key" })).toHaveAttribute("aria-busy", "true");
     await act(async () => finish());
@@ -176,6 +185,28 @@ describe("AlertDialog confirmation by keyboard", () => {
   });
 });
 
+describe("AlertDialog and the key that opened it", () => {
+  it("takes no answer from an Enter that is still held down", async () => {
+    for (const [tone, on] of [
+      ["danger", "Cancel"],
+      ["info", "Send invitation"],
+    ] as const) {
+      const onConfirm = vi.fn();
+      const onOpenChange = vi.fn();
+      const props = { title: "Send it again?", description: "The old link stops working.", confirmLabel: "Send invitation" };
+      const { unmount } = render(<AlertDialog defaultOpen tone={tone} {...props} onConfirm={onConfirm} onOpenChange={onOpenChange} />);
+      await frames();
+      const button = screen.getByRole("button", { name: on });
+      expect(button).toHaveFocus();
+      expect(fireEvent.keyDown(button, { key: "Enter", repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(button, { key: "Enter" })).toBe(true);
+      expect(onConfirm).not.toHaveBeenCalled();
+      expect(onOpenChange).not.toHaveBeenCalled();
+      unmount();
+    }
+  });
+});
+
 describe("AlertDialog tones", () => {
   it("starts on Cancel for danger and warning, and on the confirm for info", async () => {
     const props = {
@@ -204,6 +235,27 @@ describe("AlertDialog tones", () => {
     unmount();
     render(<AlertDialog {...props} tone="danger" />);
     expect(screen.getByRole("button", { name: "Disable key" }).className).toMatch(/material-danger/);
+  });
+});
+
+describe("typedMatches", () => {
+  it("counts as typed what only the keyboard made different, and nothing else", () => {
+    for (const [typed, text] of [
+      ["production ", "production"],
+      ["Checkout assistant", "Checkout  assistant"],
+      ["Lin\u2019s \u201cdraft\u201d", 'Lin\'s "draft"'],
+      ["old \u2014 new", "old -- new"],
+      ["\uff34\uff25\uff33\uff34", "TEST"],
+      ["Pru\u0308fung", "Pr\u00fcfung"],
+    ] as const)
+      expect(typedMatches(typed, text), typed).toBe(true);
+    for (const [typed, text] of [
+      ["", "production"],
+      ["Production", "production"],
+      ["productio", "production"],
+      ["check out", "checkout"],
+    ] as const)
+      expect(typedMatches(typed, text), typed).toBe(false);
   });
 });
 
