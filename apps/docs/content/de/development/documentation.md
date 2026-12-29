@@ -557,11 +557,16 @@ Die eigenen Texte der Website, etwa **Auf GitHub bearbeiten** oder die Suche, st
 
 ## Die Aufnahme im README
 
-Oben im README steht eine kurze Aufnahme der Konsole in einer hellen und einer dunklen Fassung, `.github/assets/demo-light.gif` und `.github/assets/demo-dark.gif`; GitHub zeigt die, die zum Theme der Leser passt. `apps/console/scripts/demo.mjs` nimmt beide mit Playwright gegen den Entwicklungs-Stack und seine mit Beispieldaten gefüllte Organisation auf, sodass nur der Mock-Anbieter, seine Platzhalter-Schlüssel und die erfundenen Personen des Seeds zu sehen sind. Logos anderer Unternehmen lässt es weg: Im README steht jeder Anbieter neben Kaesos eigenen Symbolen. Vor der Aufnahme erstellt es über die Platform API einen API-Schlüssel. Dann erledigt es in der Konsole drei Schritte:
+Oben im README steht eine kurze Aufnahme der Konsole in einer hellen und einer dunklen Fassung, `.github/assets/demo-light.gif` und `.github/assets/demo-dark.gif`; GitHub zeigt die, die zum Theme der Leser passt. `apps/console/scripts/demo.mjs` nimmt beide mit Playwright gegen den Entwicklungs-Stack und seine mit Beispieldaten gefüllte Organisation auf, sodass nur der Mock-Anbieter, seine Platzhalter-Schlüssel und die erfundenen Personen des Seeds zu sehen sind. Der Ausschnitt bleibt von Anfang bis Ende derselbe, ein Fenster mit der ganzen Konsole:
 
-- Es verbindet auf **Anbieter** einen Anthropic-Schlüssel.
-- Es sendet mit dem API-Schlüssel eine Anfrage aus einem Terminal-Fenster, das es über die Seite legt.
-- Es wartet auf **Anfrageprotokolle** mit eingeschaltetem **Live**, bis die Anfrage erscheint.
+- Die Aufnahme beginnt auf **Übersicht**.
+- Das Skript verbindet auf **Anbieter** einen Anthropic-Schlüssel.
+- Es öffnet **Anfrageprotokolle**, schaltet **Live** ein und sendet eine Anfrage aus einem Terminal, das unter den ersten Zeilen des Protokolls steht.
+- Die Anfrage erscheint im Protokoll und bekommt ihre Tokens und ihre Kosten, während die Antwort ins Terminal kommt.
+
+Die Aufnahme zeigt die Konsole, wie sie ist, mit den Logos anderer Unternehmen dort, wo die Konsole sie zeigt. Die Logos von OVHcloud, HeyGen, Retell AI, Pika und Moark dürfen nicht darin vorkommen; das Skript bricht ab, wenn die Anbieterauswahl eines davon zeigt.
+
+Vor der Aufnahme erstellt das Skript über die Platform API einen API-Schlüssel und ändert die Beispieldaten: Die Anfragen des Seeds an Anthropic gingen stattdessen an Modelle von Google, Mistral, DeepSeek und OpenAI, damit Anthropic für die Organisation neu ist. Machen Sie die Screenshots der Dokumentation vor der Aufnahme oder füllen Sie den Stack danach neu.
 
 Für eine neue Aufnahme beginnen Sie mit einem frischen Stack voller Beispieldaten und laufender Konsole und installieren vorher `ffmpeg`, zum Beispiel mit `brew install ffmpeg`:
 
@@ -578,9 +583,9 @@ Dann in einem zweiten Terminal:
 pnpm demo
 ```
 
-Das Skript nimmt mit 1280 × 800 und dem Geräte-Skalierungsfaktor 2 auf. Es macht aus den Bildern GIFs mit 20 Bildern pro Sekunde und je einer Palette. Es schreibt beide nach `.github/assets` und nennt ihre Größe und Länge. Halten Sie jedes unter 4 MB. Das Skript schlägt fehl, wenn eine Aufnahme 15 Sekunden oder länger läuft, damit Leser sie ganz sehen.
+Das Skript nimmt ein Fenster von 1.120 × 824 mit dem Geräte-Skalierungsfaktor 1,5 auf, die GIFs haben also 1.680 × 1.236 Pixel. Es nimmt die Seite zehnmal langsamer auf, als die GIFs sie zeigen. So ist jedes ihrer 33 Bilder pro Sekunde eine eigene Aufnahme, und Dialoge und Zeiger bewegen sich wie auf einem Bildschirm. Vorher öffnet es jede Seite einmal, damit keine laden muss. Weg lässt es den Hinweis, dass der Schlüssel hinzugefügt wurde, und den Moment, in dem eine Seitenleiste in die andere übergeht. In den Anzeigeoptionen des Protokolls blendet es Status und Dauer aus, damit die Kosten neben der Seitenleiste Platz haben. Es schreibt beide GIFs nach `.github/assets` und nennt ihre Größe und Länge. Sie laufen etwa zehn Sekunden. Das Skript schlägt fehl, wenn eines größer als 2,5 MB ist oder 11 Sekunden oder länger läuft: Dann stand die Aufnahme irgendwo still, weil der Rechner beschäftigt war, und Sie nehmen noch einmal auf. Tragen Sie danach die neuen SHA-256-Hashes unter `readme-demo-recording` in `packages/ui/brand-assets.json` ein.
 
-Es läuft auch auf einem Stack, auf dem es schon aufgenommen hat. Dann entfernt es vorher den Anthropic-Schlüssel und archiviert seinen eigenen Schlüssel, die früheren Anfragen bleiben aber in den Protokollen. Das README verlinkt die GIFs auf `dev`, eine neue Aufnahme erscheint dort also, sobald ihr Pull Request gemergt ist.
+Es läuft auch auf einem Stack, auf dem es schon aufgenommen hat. Dann entfernt es vorher den Anthropic-Schlüssel, archiviert seinen eigenen Schlüssel und nimmt seine frühere Anfrage aus dem Protokoll. Das README verlinkt die GIFs auf `dev`, eine neue Aufnahme erscheint dort also, sobald ihr Pull Request gemergt ist. Die READMEs früherer Releases verlinken dieselben zwei Dateien, behalten Sie deshalb ihre Namen bei.
 
 ## Vor dem Merge
 

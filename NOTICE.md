@@ -201,9 +201,11 @@ A provider, client or source without a mark or an icon here has Kaeso's general 
 
 Docker and the Docker logo are trademarks or registered trademarks of Docker, Inc. in the United States and/or other countries. GitHub and the Invertocat logo are trademarks of GitHub, Inc. Kubernetes, Helm and OpenTelemetry are registered trademarks of The Linux Foundation. Amazon Web Services, AWS and Amazon Bedrock are trademarks of Amazon.com, Inc. or its affiliates. Microsoft, Azure and Windows are trademarks of the Microsoft group of companies. Apple, Mac, macOS and Apple silicon are trademarks of Apple Inc., registered in the U.S. and other countries and regions. Linux® is the registered trademark of Linus Torvalds in the U.S. and other countries. Google and Google Cloud are trademarks of Google LLC. Every other name and mark in Kaeso belongs to its owner.
 
-## The README's deploy buttons
+## The README's deploy buttons and recording
 
-The deploy buttons in `.github/assets/badges` are Kaeso's own drawings: the platform's name in words and one of Kaeso's own icons (`instance`, `playground` or `stack`), in black on light and white on dark. They show no platform logo. Render, DigitalOcean, Amazon Web Services, Microsoft Azure, Google Cloud and Kubernetes are named only to say where a button deploys Kaeso. The README's recording of the console leaves other companies' marks out as well.
+The deploy buttons in `.github/assets/badges` are Kaeso's own drawings: the platform's name in words and one of Kaeso's own icons (`instance`, `playground` or `stack`), in black on light and white on dark. They show no platform logo. Render, DigitalOcean, Amazon Web Services, Microsoft Azure, Google Cloud and Kubernetes are named only to say where a button deploys Kaeso.
+
+The README's recording shows the console as it is. The marks in it are the console's own small tiles beside the names in its provider picker, provider list and request log, unchanged. They say whose key or model a row is, and stand for no partnership. Marks whose owners allow them only in the console and its documentation, or only in certain places, aren't in the recording.
 
 ## Third-party drawings and their licences
 

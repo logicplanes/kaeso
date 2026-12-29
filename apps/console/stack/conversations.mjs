@@ -857,6 +857,12 @@ export function slackQuestion(index) {
   };
 }
 
+// What the README's recording asks.
+export const DEMO = {
+  user: "Tell Mia it ships today",
+  reply: "Hi Mia, good news: your order ships today!\nWe'll send you the tracking link as soon as the parcel is on its way.",
+};
+
 let replies;
 
 // The mock provider's scripted answer to a request whose last user message is one of the prompts above.
@@ -874,6 +880,7 @@ export function scriptedReply(body, count = { tickets: 6000, questions: 600 }) {
       const q = slackQuestion(i);
       replies.set(q.user, q.reply);
     }
+    replies.set(DEMO.user, DEMO.reply);
   }
   return replies.get(text);
 }
