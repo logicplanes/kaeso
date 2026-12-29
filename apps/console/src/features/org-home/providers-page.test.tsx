@@ -389,6 +389,24 @@ describe("organization providers", () => {
     expect(await screen.findByRole("dialog", { name: /Sign in again to OpenAI · Old plan/ })).toBeInTheDocument();
   });
 
+  it.each([
+    [1024, false],
+    [1280, false],
+    [1440, true],
+  ])("keeps a refused key's name in its row, whose badges step back first, %dpx wide", async (width, badge) => {
+    onScreen({ width, height: 800, touch: false });
+    signedIn();
+    const refused = { is_default: false, projects: named("Support triage"), refused_at: "2026-10-14T06:00:00Z" };
+    keys([credential({ id: "cred_1", provider: "groq", name: "Triage, Frankfurt", ...refused })]);
+    await renderApp(PATH);
+    const line = await row("Groq");
+    expect(within(line).getByText("Triage, Frankfurt")).toBeVisible();
+    expect(within(line).getByText(/^Refused since/)).toBeInTheDocument();
+    const only = within(line).getByText("Support triage only");
+    if (badge) expect(only).not.toHaveClass("sr-only");
+    else expect(only, "said, and shown in its sheet").toHaveClass("sr-only");
+  });
+
   it("says of a refused key since when, offers to replace it to who may, and tells the others whom to ask", async () => {
     signedIn();
     const refused = credential({ id: "cred_refused", name: "Staging key", is_default: false, refused_at: "2026-10-14T11:00:00Z" });
