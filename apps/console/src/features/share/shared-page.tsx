@@ -5,8 +5,10 @@ import type { SharedView } from "~/api/generated/types";
 import { sharedViewQuery } from "~/api/queries/shared-links";
 import { t } from "~/i18n";
 import { saveCsv } from "~/kaeso/csv";
+import { useTypeIn } from "~/kaeso/tiles/word-width";
 import { PublicPage } from "~/shell/public-page";
 import { usePageTitle } from "~/shell/title";
+import { useLate } from "~/shell/use-loading";
 import { usePhone } from "~/shell/use-phone";
 import { SharedBody } from "./shared-body";
 import { csvName, csvOf } from "./shared-view";
@@ -15,10 +17,15 @@ import { csvName, csvOf } from "./shared-view";
 export const EXPIRED = "This shared link has expired; ask whoever sent it for a new one.";
 export const REVOKED = "This shared link was turned off; ask whoever sent it for a new one.";
 
+// How long the page waits for its typeface, in milliseconds: with it the lines break, and with them the board moves.
+const TOO_LONG = 3000;
+
 export function SharedPage({ token }: { token: string }) {
   const view = useQuery(sharedViewQuery(token));
   usePageTitle(view.data?.title ?? t("kaeso.share.pageTitle", "Shared usage"));
-  if (view.isPending) return <Loading />;
+  const typeless = !useTypeIn();
+  const waits = !useLate(typeless, TOO_LONG) && typeless;
+  if (view.isPending || (waits && !view.isError)) return <Loading />;
   if (view.isError) return <Closed token={token} error={view.error} />;
   return <Opened token={token} v={view.data} />;
 }

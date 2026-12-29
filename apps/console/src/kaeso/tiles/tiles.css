@@ -36,4 +36,7 @@
   transition-property: left, top, width, height, opacity, visibility, background-color;
   transition-duration: var(--k-duration-chart);
   transition-timing-function: var(--k-ease-move);
+  [data-still] & {
+    transition: none;
+  }
 }
