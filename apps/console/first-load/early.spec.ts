@@ -1,6 +1,6 @@
 import { expect, type Browser, type Page as Tab } from "@playwright/test";
 import { ORIGIN, served, test, type Answers } from "./answers";
-import { earlyLeft, firstTheme, noteFirstTheme } from "./browser.js";
+import { askedBeforeContent, earlyLeft, firstTheme, noteContent, noteFirstTheme } from "./browser.js";
 import { file, late, packed } from "./build";
 import { CODE, NAMED, PAGES, ROUNDS, type Page } from "./pages";
 
@@ -21,10 +21,10 @@ async function opened(browser: Browser, answers: Answers, page: Page): Promise<O
   const context = await browser.newContext();
   const tab = await context.newPage();
   const asked: string[] = [];
-  const code: string[] = [];
   let held: (() => void)[] = [];
   let files = 0;
   let moved = Date.now();
+  await context.addInitScript(noteContent, page.shows);
   await context.route("**/*", async (route) => {
     const request = route.request();
     const { pathname, search, origin } = new URL(request.url());
@@ -35,7 +35,6 @@ async function opened(browser: Browser, answers: Answers, page: Page): Promise<O
       await new Promise<void>((resolve) => held.push(resolve));
       return route.fulfill(await answers.answer(request.url(), request.method(), request.postData())).catch(() => {});
     }
-    if (/\.(js|css)$/.test(pathname)) code.push(pathname);
     files++;
     await route.fulfill(file(pathname)).catch(() => {});
     files--;
@@ -54,9 +53,12 @@ async function opened(browser: Browser, answers: Answers, page: Page): Promise<O
     }
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
-  const before = [...new Set(code)];
   const left = (await tab.evaluate(earlyLeft)) ?? [];
   for (const go of held) go();
+  held = [];
+  // Counted by the page's own clock: how long this took to see the content says nothing about the console.
+  while (files) await new Promise((resolve) => setTimeout(resolve, 20));
+  const before = [...new Set(await tab.evaluate(askedBeforeContent))];
   await context.close();
   return { rounds, asked, left, code: before, kB: before.reduce((sum, path) => sum + packed(path), 0) / 1024 };
 }
@@ -140,6 +142,25 @@ test("the shell's notices come also while a page waits for an answer that never 
   await expect(tab.getByRole("button", { name: "Add provider key" })).toHaveCount(0);
   await context.close();
 });
+
+// Between two answers, and while a page's own code comes, nothing is asked of the gateway: that isn't the end of it.
+for (const { name, path, shows } of PAGES.filter(({ path }) => path.startsWith("/orgs/")))
+  test(`${name}: what a press may need is asked for after the content, however slowly the page's own files come`, async ({ browser, answers }) => {
+    const context = await browser.newContext();
+    const tab = await context.newPage();
+    await served(tab, answers);
+    await context.addInitScript(noteContent, shows);
+    await context.route(/\/assets\/.*\.js$/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await route.fallback();
+    });
+    const menus = tab.waitForResponse((response) => response.url().includes("/assets/sidebar-menus-"));
+    await tab.goto(ORIGIN + path, { waitUntil: "commit" });
+    await expect(tab.locator("main").getByText(shows).first()).toBeVisible();
+    await menus;
+    expect((await tab.evaluate(askedBeforeContent)).filter((file) => /\/(sidebar-menus|listeners)-/.test(file))).toEqual([]);
+    await context.close();
+  });
 
 // A finger gives no sign before its press, and the menu is a phone's way to every other page.
 test("a phone's menu is asked for as soon as the page has its answers, before what waits until the page is still", async ({ browser, answers }) => {

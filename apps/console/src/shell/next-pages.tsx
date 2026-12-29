@@ -1,12 +1,11 @@
 import { useEffect } from "react";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useRouter, type AnyRouter } from "@tanstack/react-router";
 import { useOrgRights } from "~/auth/session";
 import { placeOf } from "./areas";
 import { useProjectPages } from "./project-pages";
 import { ORG_AREA_PAGES } from "./pages";
 import { useShown } from "./shown-place";
-import { savesData } from "./still";
+import { pageStands, savesData } from "./still";
 import { later } from "./use-phone";
 
 // Where people go next most often, the first one first. The others come when somebody points at them.
@@ -17,16 +16,16 @@ const LOOK_MS = 200;
 /** The pages each console has fetched, so that none is asked for twice. */
 const fetched = new WeakMap<AnyRouter, Set<string>>();
 
-const nothingLoads = async (queryClient: QueryClient) => {
-  while (document.hidden || queryClient.isFetching()) await new Promise((resolve) => setTimeout(resolve, LOOK_MS));
+const nothingLoads = async () => {
+  while (document.hidden || !pageStands()) await new Promise((resolve) => setTimeout(resolve, LOOK_MS));
 };
 
 /** Fetches the pages' code, one page after the other and each only while nothing else loads. */
-async function fetchPages(router: AnyRouter, queryClient: QueryClient, paths: string[], left: () => boolean) {
+async function fetchPages(router: AnyRouter, paths: string[], left: () => boolean) {
   const known = fetched.get(router) ?? new Set<string>();
   fetched.set(router, known);
   for (const path of paths) {
-    await nothingLoads(queryClient);
+    await nothingLoads();
     if (left() || savesData() || !navigator.onLine) return;
     if (known.has(path)) continue;
     known.add(path);
@@ -39,16 +38,15 @@ async function fetchPages(router: AnyRouter, queryClient: QueryClient, paths: st
 
 function useFetched(paths: string[]) {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const all = paths.join(" ");
   useEffect(() => {
     let left = false;
-    const timer = setTimeout(() => void fetchPages(router, queryClient, all.split(" ").filter(Boolean), () => left), later());
+    const timer = setTimeout(() => void fetchPages(router, all.split(" ").filter(Boolean), () => left), later());
     return () => {
       left = true;
       clearTimeout(timer);
     };
-  }, [router, queryClient, all]);
+  }, [router, all]);
 }
 
 const inOrder = (order: string[], pages: { path: string }[], base: string) =>

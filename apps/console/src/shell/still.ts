@@ -23,7 +23,7 @@ for (const sign of SIGNS) window.addEventListener(sign, () => settle(), { once: 
 export const whenStill = (): Promise<void> => still;
 
 /**
- * As soon as the first page is drawn and has the answers it asked for, a moment before it counts as still: for what somebody may
+ * As soon as the first page stands whole, a moment before it counts as still: for what somebody may
  * press at once, such as a phone's menu. The wire is free by then.
  */
 export const whenDrawn = (): Promise<void> => drawn;
@@ -38,11 +38,17 @@ export function stillAtTheLatest(): void {
   latest ??= setTimeout(settle, AT_THE_LATEST);
 }
 
+/**
+ * Whether the page in view is whole: with nothing on its way and no bars where something is still to come. The answers alone don't
+ * say it, for between two of them, or while the page's own code comes or a slow device draws, none is on its way either.
+ */
+export const pageStands = (): boolean => !queryClient.isFetching() && !!document.querySelector("main h1") && !document.querySelector("main .animate-skeleton");
+
 /** Starts to look, once a page is drawn; gives back what ends it. */
 export function lookForStill(): () => void {
   let quiet = 0;
   const timer = setInterval(() => {
-    quiet = queryClient.isFetching() ? 0 : quiet + 1;
+    quiet = pageStands() ? quiet + 1 : 0;
     if (quiet) stands();
     if (quiet < QUIET_LOOKS) return;
     clearInterval(timer);
