@@ -3,7 +3,8 @@ import { cn } from "../../utils/cn.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { icons } from "../../icons/vocabulary.js";
 import { useLocale, useUiText } from "../../i18n/context.js";
-import { CommandList, type CommandListGroup } from "../command-list/command-list.js";
+import { LateList } from "../command-list/late-list.js";
+import type { CommandListGroup } from "../command-list/command-list.js";
 import { PickerPopover, PickerTrigger } from "../command-list/picker-popover.js";
 import { useFieldControl, type FieldWrapProps } from "../field/use-field-control.js";
 import { Icon } from "../icon/icon.js";
@@ -156,7 +157,7 @@ const Picker = forwardRef<HTMLElement, ProviderPickerProps>(function Picker(prop
       />,
     );
   const list = (height?: "inline") => (
-    <CommandList
+    <LateList
       groups={groups}
       aria-label={listLabel}
       value={value ?? (allLabel ? ALL : null)}

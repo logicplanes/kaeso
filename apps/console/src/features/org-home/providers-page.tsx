@@ -17,19 +17,38 @@ import { docsPage } from "~/format/docs";
 import { resolvePeriod } from "~/format/presets";
 import { t } from "~/i18n";
 import { useOrgMoney } from "~/kaeso/org-money";
-import { ProviderKeyDialog } from "~/kaeso/provider-key-dialog";
 import { keyTitle, useProviders, type Providers } from "~/kaeso/providers";
 import { patchSearch, type SearchPatch } from "~/search";
 import { usePageCreateAction } from "~/shell/create-action";
-import { Reach } from "~/shell/on-press";
+import { Reach, onPress } from "~/shell/on-press";
+import { onTab } from "~/shell/on-tab";
 import { OrgHeader } from "~/shell/org-header";
 import { toast } from "~/shell/toast";
-import { CustomProvidersTab } from "./custom-providers";
-import { AssignKeyDialog, DeleteKeyDialog, RenameKeyDialog } from "./provider-key-dialogs";
 import { stopped } from "./key-state";
 import { arranged, signsIn } from "./provider-key-facts";
 import { ProviderKeyList, repairIcon, repairWord } from "./provider-key-list";
 import { ProviderKeyBody, ProviderKeySheet } from "./provider-key-sheet";
+
+const ProviderKeyDialog = onPress(
+  () => import("~/kaeso/provider-key-dialog"),
+  (m) => m.ProviderKeyDialog,
+);
+const RenameKeyDialog = onPress(
+  () => import("./provider-key-dialogs"),
+  (m) => m.RenameKeyDialog,
+);
+const AssignKeyDialog = onPress(
+  () => import("./provider-key-dialogs"),
+  (m) => m.AssignKeyDialog,
+);
+const DeleteKeyDialog = onPress(
+  () => import("./provider-key-dialogs"),
+  (m) => m.DeleteKeyDialog,
+);
+const CustomProvidersTab = onTab(
+  () => import("./custom-providers"),
+  (m) => m.CustomProvidersTab,
+);
 
 export interface ProvidersSearch {
   tab?: "custom";
@@ -104,20 +123,22 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         : null,
   );
   const tabs = canSeeCustom ? (
-    <Tabs
-      variant="pill"
-      value={tab}
-      onValueChange={(v) => void navigate({ to: "/orgs/$org/providers", params: { org }, search: v === "custom" ? { tab: "custom" } : {}, replace: true })}
-    >
-      <Tabs.List aria-label={t("orgHome.providers", "Providers")}>
-        <Tabs.Tab value="keys" {...(credentials.data ? { count: credentials.data.length } : {})}>
-          {t("orgHome.providerKeys", "Provider keys")}
-        </Tabs.Tab>
-        <Tabs.Tab value="custom" {...(custom.data ? { count: custom.data.length } : {})}>
-          {t("orgHome.customProviders", "Custom providers")}
-        </Tabs.Tab>
-      </Tabs.List>
-    </Tabs>
+    <Reach opens={[CustomProvidersTab]}>
+      <Tabs
+        variant="pill"
+        value={tab}
+        onValueChange={(v) => void navigate({ to: "/orgs/$org/providers", params: { org }, search: v === "custom" ? { tab: "custom" } : {}, replace: true })}
+      >
+        <Tabs.List aria-label={t("orgHome.providers", "Providers")}>
+          <Tabs.Tab value="keys" {...(credentials.data ? { count: credentials.data.length } : {})}>
+            {t("orgHome.providerKeys", "Provider keys")}
+          </Tabs.Tab>
+          <Tabs.Tab value="custom" {...(custom.data ? { count: custom.data.length } : {})}>
+            {t("orgHome.customProviders", "Custom providers")}
+          </Tabs.Tab>
+        </Tabs.List>
+      </Tabs>
+    </Reach>
   ) : undefined;
 
   const makeDefault = useApiMutation({
@@ -345,7 +366,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
             ) : failed ? (
               <LoadFailed query={credentials} title={t("orgHome.providerKeysFailed", "The provider keys couldn't load")} />
             ) : (
-              <Reach opens={[ProviderKeyBody]}>
+              <Reach opens={[ProviderKeyBody, ProviderKeyDialog, DeleteKeyDialog]}>
                 <ProviderKeyList
                   all={everything}
                   groups={groups}
@@ -409,7 +430,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
             credential={deleting}
             keys={keys}
             open={deleteOpen}
-            onOpenChange={setDeleteOpen}
+            onClose={() => setDeleteOpen(false)}
             onDeleted={() => search.key === deleting.id && setSearch({ key: undefined })}
           />
         </DialogScope>

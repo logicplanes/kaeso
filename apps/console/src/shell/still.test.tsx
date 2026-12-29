@@ -1,0 +1,62 @@
+import { act } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+let isStill: boolean;
+
+async function fresh() {
+  vi.resetModules();
+  const still = await import("./still");
+  isStill = false;
+  void still.whenStill().then(() => (isStill = true));
+  return still;
+}
+
+const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  return () => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  };
+});
+
+describe("a page that stands", () => {
+  it("is still once nothing was on its way at three looks in a row", async () => {
+    const { lookForStill } = await fresh();
+    await pass(5000);
+    expect(isStill, "before a page is drawn").toBe(false);
+    lookForStill();
+    await pass(400);
+    expect(isStill).toBe(false);
+    await pass(200);
+    expect(isStill).toBe(true);
+  });
+
+  it.each(["pointermove", "pointerdown", "touchstart", "keydown", "popstate"])("is taken for still as soon as somebody touches it (%s)", async (sign) => {
+    await fresh();
+    window.dispatchEvent(new Event(sign));
+    await pass(0);
+    expect(isStill).toBe(true);
+  });
+
+  it("isn't looked at any more once it is left", async () => {
+    const { lookForStill } = await fresh();
+    lookForStill()();
+    await pass(5000);
+    expect(isStill).toBe(false);
+  });
+
+  it("is taken for still five seconds after the shell, whatever is on its way and also where no page was drawn", async () => {
+    const { stillAtTheLatest } = await fresh();
+    const { queryClient } = await import("~/query");
+    vi.spyOn(queryClient, "isFetching").mockReturnValue(1);
+    stillAtTheLatest();
+    await pass(3000);
+    stillAtTheLatest();
+    await pass(1900);
+    expect(isStill).toBe(false);
+    await pass(200);
+    expect(isStill).toBe(true);
+  });
+});

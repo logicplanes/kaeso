@@ -8,7 +8,7 @@ import { Input } from "../input/input.js";
 import { Empty } from "../empty/empty.js";
 import { Button } from "../button/button.js";
 import { Badge } from "../badge/badge.js";
-import { Highlight } from "../combobox/combobox.js";
+import { Highlight } from "../combobox/highlight.js";
 import { groupCascade, rightsCascade, type RightChange } from "./rights-logic.js";
 import { useUiText, type UiText } from "../../i18n/context.js";
 import { useInset, useRaised } from "../../utils/inset.js";

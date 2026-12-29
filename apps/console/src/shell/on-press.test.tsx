@@ -5,7 +5,8 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { Button, Dialog } from "@logicplanes/kaeso-ui";
 import { renderUi } from "~/test/render";
 import { onPartMissing } from "./late";
-import { onPress, onTab, Reach, useReach } from "./on-press";
+import { onPress, Reach, useReach } from "./on-press";
+import { onTab } from "./on-tab";
 
 function Details({ open, onClose, name }: { open: boolean; onClose: () => void; name: string }) {
   return (

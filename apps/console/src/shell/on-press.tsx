@@ -1,10 +1,8 @@
 import { useEffect, useEffectEvent, useReducer, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { List } from "@logicplanes/kaeso-ui";
 import { lazyModule, type LazyModule } from "@logicplanes/kaeso-ui/utils";
-import { t } from "~/i18n";
 import { sayPartIsMissing, sayPartIsThere } from "./late";
-import { Missing } from "./missing";
+import { savesData } from "./still";
 
 interface Closable {
   /** Left out by a part that is there only while it is open. */
@@ -12,7 +10,7 @@ interface Closable {
   onClose: () => void;
 }
 
-interface Preloaded {
+export interface Preloaded {
   /** Fetches the part's code and is done when that is; code that can't be fetched now is asked for again by the press. */
   preload: () => Promise<void>;
 }
@@ -24,9 +22,9 @@ export type PressPart<P> = ((props: P) => ReactNode) &
   };
 
 /** Safari and Firefox don't say which file failed; its loader names it beside this one, as the build puts them all in one folder. */
-const late = <M,>(load: () => Promise<M>) => lazyModule(load, { base: () => import.meta.url });
+export const late = <M,>(load: () => Promise<M>) => lazyModule(load, { base: () => import.meta.url });
 
-const quietly = <M,>(module: LazyModule<M>) =>
+export const quietly = <M,>(module: LazyModule<M>) =>
   module.load().then(
     () => undefined,
     () => undefined,
@@ -101,47 +99,18 @@ export function onPress<M, P extends Closable>(load: () => Promise<M>, part: (m:
   });
 }
 
-function LoadedPart<P extends object>({ part: Part, props }: { part: ComponentType<P>; props: P }) {
+export function LoadedPart<P extends object>({ part: Part, props }: { part: ComponentType<P>; props: P }) {
   return <Part {...props} />;
-}
-
-/**
- * A page's tab or other half that isn't shown at first, whose code comes when it is chosen. A list's bars stand there
- * meanwhile; when the code can't be fetched, its place says so and offers another try.
- */
-export function onTab<M, P extends object>(load: () => Promise<M>, part: (m: M) => ComponentType<P>): ((props: P) => ReactNode) & Preloaded {
-  const module = late(load);
-  function Tab(props: P) {
-    const [failed, setFailed] = useState(false);
-    const [, arrived] = useReducer((n: number) => n + 1, 0);
-    const loaded = module.current();
-    const missing = !loaded;
-    useEffect(() => {
-      if (!missing || failed) return;
-      let here = true;
-      void module.load().then(
-        () => here && arrived(),
-        () => here && setFailed(true),
-      );
-      return () => {
-        here = false;
-      };
-    }, [missing, failed]);
-    if (loaded) return <LoadedPart part={part(loaded)} props={props} />;
-    return failed ? <Missing again={() => setFailed(false)} /> : <List aria-label={t("shell.loading", "Loading")} items={[]} loading />;
-  }
-  return Object.assign(Tab, { preload: () => quietly(module) });
 }
 
 // The parts are fetched quietly once no answer was on its way at three looks in a row: the page stands, and what follows it is
 // in too. Looking costs less than React Query's own hook for it, which every page would load.
 const LOOK_MS = 200;
 const QUIET_LOOKS = 3;
-const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 /**
  * Fetches the code of what a press opens before that press: once the page stands and has nothing left to load, or at the latest
- * when a pointer, a finger or the focus is on what gets these props. Someone whose device saves data gets it only then.
+ * when a pointer, a finger or the focus is on what gets these props. Someone whose device saves data, or whose line is slow, gets it only then.
  */
 export function useReach(opens: readonly Preloaded[]) {
   const reach = () => {

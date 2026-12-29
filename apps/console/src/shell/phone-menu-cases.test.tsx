@@ -14,7 +14,8 @@ const area = (name: string | RegExp) => menu().getByRole("button", { name });
 async function open(path = "/settings/account/profile") {
   const app = await renderApp(path);
   await app.user.click(await within(await screen.findByRole("main")).findByRole("button", { name: "Open navigation" }));
-  await waitFor(() => expect(menu().getAllByRole("listitem")).not.toHaveLength(0));
+  // Its bars are list items too, and no links.
+  await waitFor(() => expect(menu().getAllByRole("link")).not.toHaveLength(0));
   return app;
 }
 

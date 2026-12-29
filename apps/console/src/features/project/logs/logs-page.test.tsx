@@ -1124,6 +1124,50 @@ describe("LogsPage", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
+  it("keeps the rows while a quick answer to another range is on its way, and shows bars for a slow one", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow()] });
+    const { user } = await renderApp(projectPath("logs"));
+    await screen.findByRole("row", { name: /key_web/ });
+    let answer = () => {};
+    on("GET", LOGS, () => new Promise((resolve) => (answer = () => resolve(listPage([logRow({ key_id: "key_late" })])))));
+
+    await user.click(screen.getByRole("combobox", { name: "Time range" }));
+    await user.click(await screen.findByRole("option", { name: "Last hour" }));
+    await waitFor(() => expect(listQueries()).toHaveLength(2));
+    expect(screen.getByRole("row", { name: /key_web/ })).toBeInTheDocument();
+    expect(requestsTable()).not.toHaveAttribute("aria-busy");
+    await waitFor(() => expect(requestsTable()).toHaveAttribute("aria-busy", "true"));
+    expect(screen.queryByRole("row", { name: /key_web/ })).not.toBeInTheDocument();
+    act(() => answer());
+    expect(await screen.findByRole("row", { name: /key_late/ })).toBeInTheDocument();
+    expect(requestsTable()).not.toHaveAttribute("aria-busy");
+  });
+
+  it("never shows a project's requests under another project's name, not even while its own are on their way", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow()] });
+    const { router } = await renderApp(projectPath("logs"));
+    await screen.findByRole("row", { name: /key_web/ });
+    const drawn = vi.fn();
+    on("GET", LOGS, ({ params }: { params: Record<string, string> }) =>
+      params["project"] === "proj_other" ? new Promise(() => undefined) : listPage([logRow()]),
+    );
+    const other = projectPath("logs").replace(/projects\/[^/]+/, "projects/proj_other");
+    const watch = new MutationObserver(() => {
+      if (router.state.location.pathname === other && router.state.status === "idle") drawn(screen.queryAllByRole("row", { name: /key_web/ }).length);
+    });
+    watch.observe(document.body, { childList: true, subtree: true, attributes: true });
+    onTestFinished(() => watch.disconnect());
+    await act(() => router.navigate({ href: other }));
+    await waitFor(() => expect(listQueries().length).toBeGreaterThan(1));
+    expect(screen.queryByRole("row", { name: /key_web/ })).not.toBeInTheDocument();
+    expect(requestsTable()).toHaveAttribute("aria-busy", "true");
+    expect(drawn.mock.calls.flat().filter(Boolean)).toEqual([]);
+  });
+
   it("starts a custom span on today in the install's time zone", async () => {
     vi.setSystemTime(new Date("2026-10-14T20:00:00Z"));
     onTestFinished(() => void vi.useRealTimers());

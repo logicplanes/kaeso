@@ -1,5 +1,4 @@
 import {
-  createContext,
   forwardRef,
   useCallback,
   useContext,
@@ -21,10 +20,11 @@ import { FADE, markEdges } from "../../hooks/scroll-edges.js";
 import { useCoarsePointer } from "../../hooks/use-coarse-pointer.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Icon } from "../icon/icon.js";
-import { Highlight } from "../combobox/combobox.js";
+import { Highlight } from "../combobox/highlight.js";
 import { MENU_HINT, MENU_ITEM, MENU_LABEL } from "../menu/styles.js";
 import { OptionCheckbox } from "../select/option-checkbox.js";
 import { useUiText } from "../../i18n/context.js";
+import { CommandListHeightContext } from "./height.js";
 import { itemMatch } from "./match.js";
 
 export const KAESO_COMMAND_LIST_VARIANTS = {
@@ -141,8 +141,6 @@ const FALLBACK_VIEWPORT = 480;
 // A popover shows about 14 rows and the virtualizer draws 4 more on each side; past that, drawing every row
 // costs more than virtualizing, and a model row with its logo, highlights and capability marks is costly.
 const VIRTUALIZE_ABOVE = 40;
-
-export const CommandListHeightContext = createContext<CommandListHeight | null>(null);
 
 type Row =
   | { kind: "header"; group: CommandListGroup; gi: number }

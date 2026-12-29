@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { errorGroup } from "~/test/fixtures/project-logs";
-import { filtersOf, messagePrefix } from "./common-errors";
+import { filtersOf, messagePrefix } from "./error-filters";
 
 describe("the most common errors", () => {
   it("keeps a message up to its first number or id", () => {

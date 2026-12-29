@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Badge, Button, DialogScope, Sheet, Skeleton, StatusCode, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Badge, Button, DialogScope, Sheet, StatusCode, icons } from "@logicplanes/kaeso-ui";
 import type { LogEntryView } from "~/api/generated/types";
 import { logEntryQuery, type LogFilters } from "~/api/queries/logs";
 import { catalogueQuery } from "~/api/queries/models";
@@ -19,13 +19,9 @@ import { readDraft, writeDraft } from "../playground/draft";
 import { playgroundStart } from "./playground-start";
 import type { LiveRow, Output } from "./running";
 import { RunningStatus, RunningSummary } from "./running-cells";
+import { LogBody } from "./parts";
 import { SessionStop } from "./session-stop";
 
-export const LogBody = onPress(
-  () => import("./log-body"),
-  (m) => m.LogBody,
-  () => <Skeleton announce shape="fields" lines={6} />,
-);
 const FromLogsDialog = onPress(
   () => import("../datasets/from-logs-dialog"),
   (m) => m.FromLogsDialog,
@@ -59,6 +55,7 @@ export type InspectorFilter = SearchPatch<
 export function LogInspector({
   org,
   project,
+  open,
   logId,
   summary,
   output,
@@ -68,6 +65,7 @@ export function LogInspector({
 }: {
   org: string;
   project: string;
+  open: boolean;
   logId: string | undefined;
   /** The list's row of the request, when it was opened from the list: it has everything the header shows. */
   summary?: LiveRow | undefined;
@@ -113,7 +111,7 @@ export function LogInspector({
   return (
     <>
       <Sheet
-        open={!!logId}
+        open={open}
         onOpenChange={(o) => !o && onClose()}
         modal={false}
         size="lg"

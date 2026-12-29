@@ -1,4 +1,4 @@
-import { forwardRef, useId, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
+import { forwardRef, useEffect, useId, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactElement, type ReactNode } from "react";
 import { Popover as BasePopover } from "@base-ui/react/popover";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { cn } from "../../utils/cn.js";
@@ -14,7 +14,8 @@ import { Tooltip } from "../tooltip/tooltip.js";
 import { KAESO_SELECT_VARIANTS } from "../select/select.js";
 import { useUiText } from "../../i18n/context.js";
 import { joinIds, showsText, useHiddenDescription } from "../../utils/hidden-description.js";
-import { CommandListHeightContext } from "./command-list.js";
+import { CommandListHeightContext } from "./height.js";
+import { preloadCommandList } from "./load-list.js";
 
 export const KAESO_PICKER_POPOVER_VARIANTS = {
   width: {
@@ -24,6 +25,14 @@ export const KAESO_PICKER_POPOVER_VARIANTS = {
     field: { classes: "w-400 min-w-anchor", description: "As wide as the field it opens from, and at least 400px: a form" },
   },
 } as const;
+
+// The page a button stands on comes first; then its list, so that a press finds it there.
+const LIST_AFTER = 2000;
+// As the console's own rule (src/shell/still.ts): nothing ahead of time where data is saved or the line is as slow as 2G.
+const savesData = () => {
+  const line = (navigator as Navigator & { connection?: { saveData?: boolean | undefined; effectiveType?: string | undefined } | undefined }).connection;
+  return line?.saveData === true || /2g/.test(line?.effectiveType ?? "");
+};
 
 export interface PickerPopoverProps {
   trigger: ReactElement;
@@ -48,6 +57,11 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
   const [own, setOwn] = useState(false);
   const [held, setHeld] = useState<number>();
   const popup = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (savesData()) return;
+    const timer = setTimeout(preloadCommandList, LIST_AFTER);
+    return () => clearTimeout(timer);
+  }, []);
   const popupRefs = useMemo(() => mergeRefs(popup, ref), [ref]);
   const state = {
     open: open ?? own,
@@ -59,7 +73,7 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
   if (phone)
     return (
       <BaseDialog.Root {...state}>
-        <BaseDialog.Trigger render={trigger} />
+        <BaseDialog.Trigger render={trigger} onPointerEnter={preloadCommandList} onFocus={preloadCommandList} />
         <BaseDialog.Portal container={container}>
           <BaseDialog.Backdrop data-backdrop="" className="fixed inset-0 z-50 bg-overlay backdrop-motion away" />
           <BaseDialog.Popup
@@ -88,7 +102,7 @@ export const PickerPopover = forwardRef<HTMLDivElement, PickerPopoverProps>(func
       // A list over its field would come down with every letter of a search that leaves fewer rows, and take the search along.
       onOpenChangeComplete={(o) => setHeld(o && popup.current?.dataset.side === "top" ? popup.current.offsetHeight : undefined)}
     >
-      <BasePopover.Trigger render={trigger} />
+      <BasePopover.Trigger render={trigger} onPointerEnter={preloadCommandList} onFocus={preloadCommandList} />
       <BasePopover.Portal container={container}>
         <BasePopover.Positioner
           positionMethod="fixed"

@@ -20,7 +20,7 @@ export const BUDGETS = [
   // 0.05 kB are the audit log's names for keys created for other members.
   // 0.1 kB in German and Chinese is the formatters' cache, which keeps one Intl formatter per language and options.
   // 0.05 kB in German and Chinese are the Models page's address keys for its Prices tab, which the route tree loads with the entry.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.35, languages: { de: 175.1, "zh-CN": 175.25 } },
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 147.75, languages: { de: 171.9, "zh-CN": 172.1 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
@@ -77,6 +77,10 @@ export const BUDGETS = [
   // 0.05 kB (also in German and Chinese) are the Models page's address keys for its Prices tab, as on sign-in, and 0.15 kB
   // (0.1 kB in Chinese) headroom, as on the project overview.
   { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 227.05, languages: { de: 256.6, "zh-CN": 256.75 } },
+  // What these three import outright. What their parts ask for by themselves counts in first-load/pages.ts (CODE).
+  { name: "request logs", route: "src/routes/_app/orgs/$org/projects/$project/logs.tsx", target: 400, ceiling: 438.8 },
+  { name: "playground", route: "src/routes/_app/orgs/$org/projects/$project/playground.tsx", target: 320, ceiling: 352.1 },
+  { name: "providers", route: "src/routes/_app/orgs/$org/providers.tsx", target: 300, ceiling: 337 },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

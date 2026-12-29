@@ -1,10 +1,10 @@
 import { useEffect, useReducer, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
-import { lazyModule, preload } from "@logicplanes/kaeso-ui/utils";
+import { lazyModule } from "@logicplanes/kaeso-ui/utils";
+import { whenStill } from "./still";
 
 type Menus = typeof import("./sidebar-menus");
 
-const module = lazyModule<Menus>(() => import("./sidebar-menus"), { base: () => import.meta.url });
-preload(module);
+const module = lazyModule<Menus>(() => whenStill().then(() => import("./sidebar-menus")), { base: () => import.meta.url });
 
 /** The menus' code, and whether it couldn't be loaded; it is asked for again whenever `again` changes, such as with each opening. */
 export function useSidebarMenusAgain(again: boolean): { menus: Menus | undefined; failed: boolean } {
@@ -14,10 +14,14 @@ export function useSidebarMenusAgain(again: boolean): { menus: Menus | undefined
   useEffect(() => {
     if (menus) return;
     let live = true;
-    module.load().then(
-      () => live && loaded(),
-      () => live && setFailedFor(again),
-    );
+    // Lost once is often there with the next try, and nobody asks for a menu twice.
+    module
+      .load()
+      .catch(() => module.load())
+      .then(
+        () => live && loaded(),
+        () => live && setFailedFor(again),
+      );
     return () => {
       live = false;
     };

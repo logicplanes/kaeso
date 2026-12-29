@@ -8,7 +8,8 @@ import { Icon, type IconData } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Menu } from "../menu/menu.js";
 import { MENU_ICON } from "../menu/styles.js";
-import { CommandList, type CommandListGroup, type CommandListItem } from "../command-list/command-list.js";
+import { LateList } from "../command-list/late-list.js";
+import type { CommandListGroup, CommandListItem } from "../command-list/command-list.js";
 import { itemMatch } from "../command-list/match.js";
 import { PickerPopover, type PickerPopoverProps } from "../command-list/picker-popover.js";
 import { TruncatedText } from "../text/truncated.js";
@@ -290,7 +291,7 @@ export const FilterChip = forwardRef<HTMLDivElement, FilterChipProps>(function F
           trigger={trigger}
           width={width ?? (givenGroups || freeText || choices > WIDE_ABOVE ? "md" : "sm")}
         >
-          <CommandList
+          <LateList
             groups={groups}
             aria-label={title}
             value={selected}

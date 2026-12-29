@@ -1,12 +1,10 @@
-import { useState, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { AppSidebar, AppSidebarSectionAction, Avatar, Menu, icons, type IconData } from "@logicplanes/kaeso-ui";
+import { AppSidebar, AppSidebarSectionAction, Avatar, Menu, icons, type AppSidebarPicker, type IconData } from "@logicplanes/kaeso-ui";
 import { api } from "~/api/client";
 import { isApiError } from "~/api/errors";
-import { orgProjectsQuery } from "~/api/queries/projects";
 import { toastApiError } from "~/api/toast-error";
-import type { LegalLinksView } from "~/api/generated/types";
+import type { LegalLinksView, ProjectView } from "~/api/generated/types";
 import { loadedProjectRights, useProjectRights } from "~/auth/rights";
 import { useViewAs } from "~/auth/view-as";
 import { everyProjectRights, useMemberships, useOrgRights, useRequestLogs, useSession } from "~/auth/session";
@@ -26,7 +24,7 @@ import { useLeftPages } from "./left-pages";
 import { useLastSettings } from "./settings-groups";
 import { sayPartIsMissing } from "./late";
 import { PagePending, RoutePending } from "./route-pending-load";
-import { byUse, useRecentProjects } from "./project-list";
+import { byUse } from "./project-list";
 import { Marks } from "./marks";
 
 export { PhoneMenu } from "./phone-menu";
@@ -329,34 +327,31 @@ export function useSwitchProject(org: string, project: string): (next: string) =
   return (next: string) => void navigate({ href: sameElsewhere(org, project, next) });
 }
 
-/** The project's name over its pages; it opens the list of the organization's projects, which loads only then. */
-export function ProjectTitle({ org, project, name, action }: { org: string; project: string; name: string; action: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const projects = useQuery({ ...orgProjectsQuery(org), enabled: open }).data;
-  const navigate = useNavigate();
-  const recentProjects = useRecentProjects();
-  // Last used first, then by name, as it was when the list opened: a chosen project is the last used one at once, and would
-  // jump to the top while the list still fades.
-  const [asOpened, setAsOpened] = useState(recentProjects);
-  const list = projects && byUse(projects, [], asOpened);
-  const go = useSwitchProject(org, project);
-  return (
-    <AppSidebar.Title
-      action={action}
-      picker={{
-        label: t("shell.switchProject", "Switch project"),
-        placeholder: t("shell.searchProjects", "Search projects"),
-        options: list?.map((p) => ({ value: p.id, label: p.name, href: sameElsewhere(org, project, p.id), leading: <ProjectPicture org={org} project={p} /> })),
-        value: project,
-        onValueChange: go,
-        onOpenChange: (next) => {
-          if (next) setAsOpened(recentProjects);
-          setOpen(next);
-        },
-        all: { label: t("shell.allProjects", "All projects"), onSelect: () => void navigate({ href: `${orgPath(org)}/projects` }) },
-      }}
-    >
-      {name}
-    </AppSidebar.Title>
-  );
+interface PickerState {
+  org: string;
+  project: string;
+  projects: ProjectView[] | undefined;
+  recentProjects: readonly string[];
+  onOpenChange: (open: boolean) => void;
+  go: (href: string) => void;
+}
+
+/** The list of the organization's projects that the name over a project's pages opens. */
+export function projectPicker({ org, project, projects, recentProjects, onOpenChange, go }: PickerState): AppSidebarPicker {
+  return {
+    label: t("shell.switchProject", "Switch project"),
+    placeholder: t("shell.searchProjects", "Search projects"),
+    options:
+      projects &&
+      byUse(projects, [], recentProjects).map((p) => ({
+        value: p.id,
+        label: p.name,
+        href: sameElsewhere(org, project, p.id),
+        leading: <ProjectPicture org={org} project={p} />,
+      })),
+    value: project,
+    onValueChange: (next) => go(sameElsewhere(org, project, next)),
+    onOpenChange,
+    all: { label: t("shell.allProjects", "All projects"), onSelect: () => go(`${orgPath(org)}/projects`) },
+  };
 }

@@ -21,14 +21,14 @@ export function DeleteKeyDialog({
   credential,
   keys,
   open,
-  onOpenChange,
+  onClose,
   onDeleted,
 }: {
   org: string;
   credential: CredentialView;
   keys: CredentialView[];
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
   onDeleted: () => void;
 }) {
   const providers = useProviders(org);
@@ -42,16 +42,16 @@ export function DeleteKeyDialog({
     },
     invalidates: [["orgs", org, "credentials"]],
     onSuccess: () => {
-      onOpenChange(false);
+      onClose();
       onDeleted();
       toast(t("orgHome.keyDeleted", "{title} deleted", { title: keyTitle(credential, providers) }));
     },
-    onError: () => onOpenChange(false),
+    onError: onClose,
   });
   return (
     <AlertDialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(o) => !o && onClose()}
       tone="danger"
       title={t("orgHome.deleteKeyQuestion", "Delete provider key?")}
       description={

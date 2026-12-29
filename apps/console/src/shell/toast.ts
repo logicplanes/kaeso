@@ -19,11 +19,19 @@ export const toasterIsMounted = () => isMounted;
 
 let wanted: (() => void) | undefined;
 
-/** Calls `ask` with the next notice, while nothing that shows it is there. */
-export const onToastWanted = (ask: () => void) => (wanted = ask);
+let ask = () => {};
+const asked = new Promise<void>((resolve) => {
+  ask = resolve;
+});
+/** When the first notice is there to be shown. */
+export const firstToast = (): Promise<void> => asked;
+
+/** Calls `load` with the next notice, while nothing that shows it is there. */
+export const onToastWanted = (load: () => void) => (wanted = load);
 
 // Once the notices stand their code is in, so a notice waits for them alone.
 const toastModule = async () => {
+  ask();
   wanted?.();
   wanted = undefined;
   await mounted;

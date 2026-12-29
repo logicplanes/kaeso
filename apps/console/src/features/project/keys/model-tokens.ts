@@ -1,4 +1,4 @@
-import { onTab } from "~/shell/on-press";
+import { onTab } from "~/shell/on-tab";
 
 // The keys page's other half, reached from its menu. Kept out of the route's file, which every page loads.
 export const ModelTokensPage = onTab(

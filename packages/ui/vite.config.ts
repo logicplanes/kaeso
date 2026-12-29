@@ -28,20 +28,48 @@ for (const file of readdirSync(resolve(src, "icons/drawings"))) entries[`icons/$
 for (const name of dirs(resolve(src, "components"))) {
   if (existsSync(resolve(src, "components", name, "index.ts"))) entries[`components/${name}`] = resolve(src, "components", name, "index.ts");
 }
-for (const file of ["identity", "moments", "usage", "rights"]) {
+for (const file of [
+  "identity",
+  "moments",
+  "usage",
+  "rights",
+  "source-badge",
+  "grant-summary",
+  "effective-access",
+  "provider-picker",
+  "role-picker",
+  "client-logo",
+]) {
   entries[`components/kaeso/${file}`] = resolve(src, "components/kaeso", `${file}.tsx`);
 }
 entries["components/kaeso/brands"] = resolve(src, "components/kaeso/brands.ts");
 for (const file of ["timeseries", "bar", "sparkline", "donut", "share-bar", "heatmap", "sankey", "swatches"]) {
   entries[`components/charts/${file}`] = resolve(src, "components/charts", `${file}.tsx`);
 }
+// A page with a dialog that loads when it opens needs the scope around it, and not the dialog.
+entries["components/dialog-scope"] = resolve(src, "components/dialog/scope.tsx");
 // The dashboard's parts are entries of their own, so a page loads only the parts it shows.
 for (const file of ["metric-tabs", "rank-list", "legend", "model-card", "about-header"]) {
   entries[`components/dashboard/${file}`] = resolve(src, "components/dashboard", `${file}.tsx`);
 }
 
-// Pages with a model to choose need only the picker, not the Playground around it.
-entries["components/playground/model-picker"] = resolve(src, "components/playground/model-picker.tsx");
+// Pages with a model to choose need only the picker, not the Playground around it, and an empty Playground no replies, whose
+// Markdown weighs more than all the rest of it.
+for (const file of [
+  "model-picker",
+  "model-groups",
+  "composer",
+  "compare-grid",
+  "parameter-panel",
+  "question-editor",
+  "decision-questions",
+  "response-view",
+  "response-metrics",
+  "media-response",
+  "decision-response",
+]) {
+  entries[`components/playground/${file}`] = resolve(src, "components/playground", `${file}.tsx`);
+}
 
 const pkg = JSON.parse(readFileSync(resolve(import.meta.dirname, "package.json"), "utf8")) as {
   dependencies?: Record<string, string>;

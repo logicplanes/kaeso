@@ -2,7 +2,8 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ModelPicker, useModelGroups, type ModelPickerOption } from "./model-picker.js";
+import { useModelGroups, type ModelPickerOption } from "./model-groups.js";
+import { ModelPicker } from "./model-picker.js";
 
 const options: ModelPickerOption[] = [
   { value: "gpt-5", provider: "openai", name: "GPT-5", capabilities: ["tools", "reasoning"], context: 400_000, price: "$1.25 / $10" },

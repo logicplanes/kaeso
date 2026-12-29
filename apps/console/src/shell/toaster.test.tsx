@@ -20,9 +20,23 @@ it("shows the next notice, though the code of the notices was lost when the page
       </TooltipProvider>
     </ThemeProvider>,
   );
+  window.dispatchEvent(new Event("pointermove"));
   await waitFor(() => expect(console.error).toHaveBeenCalled());
   expect(screen.getByText("The page")).toBeInTheDocument();
   server.gone = false;
   toast.success("Key created");
   expect(await screen.findByText("Key created")).toBeInTheDocument();
+});
+
+it("doesn't keep a notice waiting for the page to be still", async () => {
+  server.gone = false;
+  render(
+    <ThemeProvider>
+      <TooltipProvider>
+        <AppToaster />
+      </TooltipProvider>
+    </ThemeProvider>,
+  );
+  toast.success("Saved while the page still loads");
+  expect(await screen.findByText("Saved while the page still loads")).toBeInTheDocument();
 });

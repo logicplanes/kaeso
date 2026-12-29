@@ -1,11 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { LogBody } from "~/features/project/logs/log-inspector";
 import type { LogRange } from "~/api/queries/logs";
 import { sessionQuery, useRequestLogs } from "~/auth/session";
 import { LogsOff } from "~/features/project/logs/logs-off";
 import { LogsPage, type LogsSearch } from "~/features/project/logs/logs-page";
-import { ToolCallsPage } from "~/features/project/logs/tool-calls";
+import { CommonErrors, LogBody, LogInspector, SessionSummary, ToolCallsPage } from "~/features/project/logs/parts";
 import { parseDay } from "~/format/period-search";
+import { Late } from "~/shell/late";
+import { Missing } from "~/shell/missing";
 
 const RANGES = new Set(["1h", "7d", "30d"]);
 const text = <K extends string>(name: K, v: unknown): Partial<Record<K, string>> => (typeof v === "string" && v ? ({ [name]: v } as Record<K, string>) : {});
@@ -107,9 +108,14 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/logs")({
     // its header from the row, and `log` isn't a loader dependency, so a click doesn't wait for this; nor does a
     // filter changed beside an open request.
     const log = validateLogsSearch(location.search).log;
-    if (log && deps.kind !== "tools") LogBody.preload();
+    if (log && deps.kind !== "tools") void LogBody.preload();
     if (log && deps.kind !== "tools" && cause !== "stay")
-      await Promise.allSettled([prefetch.then((m) => m.prefetchLogEntry(context.queryClient, params.org, params.project, log))]);
+      await Promise.allSettled([prefetch.then((m) => m.prefetchLogEntry(context.queryClient, params.org, params.project, log)), LogInspector.preload()]);
+    await Promise.allSettled([
+      deps.kind === "tools" && ToolCallsPage.preload(),
+      deps.kind !== "tools" && deps.failed === true && CommonErrors.preload(),
+      deps.kind !== "tools" && deps.client_session && SessionSummary.preload(),
+    ]);
   },
   component: Logs,
 });
@@ -118,6 +124,11 @@ function Logs() {
   const { org, project } = Route.useParams();
   const search = Route.useSearch({ select: validateLogsSearch, structuralSharing: true });
   if (!useRequestLogs()) return <LogsOff org={org} project={project} />;
-  if (search.kind === "tools") return <ToolCallsPage org={org} project={project} search={search} />;
+  if (search.kind === "tools")
+    return (
+      <Late fallback={null} failed={(again) => <Missing again={again} />}>
+        <ToolCallsPage org={org} project={project} search={search} />
+      </Late>
+    );
   return <LogsPage org={org} project={project} search={search} />;
 }

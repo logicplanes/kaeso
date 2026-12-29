@@ -1,9 +1,10 @@
 import { forwardRef, useState, type ReactNode } from "react";
 import { cn } from "../../utils/cn.js";
-import { icons } from "../../icons/vocabulary.js";
 import { useUiText } from "../../i18n/context.js";
-import { Button } from "../button/button.js";
-import { Dialog } from "../dialog/dialog.js";
+import { lazyModule, useLazyModuleRetried } from "../../utils/lazy-module.js";
+
+// A picture is there before anybody opens it, and most places for one are empty.
+const pictureWindow = lazyModule(() => import("./picture-window.js"), { base: () => import.meta.url });
 
 /** From this many times as high as wide, a picture is read from top to bottom instead of seen whole. */
 const TALL = 3;
@@ -27,6 +28,7 @@ export const PictureButton = forwardRef<HTMLButtonElement, PictureButtonProps>(f
   const t = useUiText();
   const [open, setOpen] = useState(false);
   const [tall, setTall] = useState(false);
+  const [loaded, retry] = useLazyModuleRetried(pictureWindow, true);
   return (
     <>
       <button
@@ -37,33 +39,26 @@ export const PictureButton = forwardRef<HTMLButtonElement, PictureButtonProps>(f
         onClick={(e) => {
           const img = e.currentTarget.querySelector("img");
           setTall(!!img && img.naturalHeight > TALL * img.naturalWidth);
+          retry();
           setOpen(true);
         }}
         className={cn("cursor-pointer transition-control focus-ring", className)}
       >
         {children}
       </button>
-      <Dialog
-        open={open}
-        onOpenChange={setOpen}
-        size="fit"
-        title={label}
-        description={detail}
-        footer={
-          <Button leadingIcon={icons.download} href={download ?? src} download={filename ?? ""}>
-            {t("mediaView.download", "Download")}
-          </Button>
-        }
-      >
-        {/* The focus goes to the picture: it is read out, the arrow keys scroll a tall one, and a second Enter saves nothing. */}
-        <img
+      {loaded && (
+        <loaded.PictureWindow
+          open={open}
+          onOpenChange={setOpen}
           src={src}
+          label={label}
           alt={alt ?? label}
-          tabIndex={-1}
-          data-autofocus=""
-          className={cn("mx-auto max-w-full rounded-well bg-scan image-outline", !tall && "picture-limits")}
+          detail={detail}
+          tall={tall}
+          href={download ?? src}
+          filename={filename ?? ""}
         />
-      </Dialog>
+      )}
     </>
   );
 });

@@ -20,8 +20,8 @@ import { useModelGroups } from "@logicplanes/kaeso-ui/playground";
 import { isApiError } from "~/api/errors";
 import { ENDPOINTS, logErrorsQuery, logsInfiniteQuery, type LogFilters } from "~/api/queries/logs";
 import type { CatalogueModelView, ErrorGroupView, LogView } from "~/api/generated/types";
-import { CommonErrors, filtersOf, messagePrefix } from "./common-errors";
-import { SessionSummary, requestClassChoices, sessionAgentChoices, sessionChoices, sessionPromptChoices } from "./client-sessions";
+import { filtersOf, messagePrefix } from "./error-filters";
+import { requestClassChoices, sessionAgentChoices, sessionChoices, sessionPromptChoices } from "./client-sessions";
 import { clientLabel } from "~/format/clients";
 import { guardrailActionLabel } from "~/format/guardrails";
 import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
@@ -34,6 +34,7 @@ import { catalogueModelOption } from "~/kaeso/model-options";
 import { useModelPickerProviders, useProviderFilterOptions, useProviders } from "~/kaeso/providers";
 import { showExportProgress } from "~/shell/export-job";
 import { ProjectHeader } from "~/shell/project-header";
+import { keepInProject, useLoading } from "~/shell/use-loading";
 import { usePhone } from "~/shell/use-phone";
 import { usePartyName } from "../keys/party";
 import { useSourceNames } from "../sources/names";
@@ -55,11 +56,11 @@ import { scrollParentOf, useLiveLogs } from "./live";
 import { mergeRunning, runningMatch, useRunningRows, type LiveRow, type Output } from "./running";
 import { RunningAnnouncer } from "./running-cells";
 import { Reach, onPress, useReach } from "~/shell/on-press";
-import { LogBody, LogInspector } from "./log-inspector";
+import { CommonErrors, LogBody, LogInspector, SessionSummary, ToolCallsPage } from "./parts";
 import { LogVolume } from "./volume";
 import { PhoneActions } from "~/kaeso/phone-actions";
 import { useGroupNames } from "./groups";
-import { KindSwitch } from "./tool-calls";
+import { KindSwitch } from "./kind-switch";
 import {
   ClientChoices,
   useDensity,
@@ -78,6 +79,7 @@ import { useGatewayErrors } from "./messages";
 import { useProjectRights } from "~/auth/rights";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
+import { Late } from "~/shell/late";
 import { patchSearch, type SearchPatch } from "~/search";
 
 const ExportDialog = onPress(
@@ -395,7 +397,8 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   const rights = useProjectRights(org, project);
   const { log, live, kind: _kind, call: _call, call_status: _status, call_tool: _tool, call_server: _server, call_error: _error, ...filters } = search;
   const money = useOrgMoney(org);
-  const logs = useInfiniteQuery(logsInfiniteQuery(org, project, filters));
+  const logs = useInfiniteQuery({ ...logsInfiniteQuery(org, project, filters), placeholderData: keepInProject(org, project) });
+  const loading = useLoading(logs);
   const { keyName, memberName, keyChoices, memberChoices } = usePartyFilters(org, project);
   const groupNames = useGroupNames(org);
   const catalogue = useQuery(catalogueQuery(org, project));
@@ -417,7 +420,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
     void navigate({ to: "/orgs/$org/projects/$project/logs", params: { org, project }, search: patchSearch(search, patch), replace: true });
   };
 
-  const base = useMemo(() => logs.data?.pages.flatMap((p) => p.data) ?? [], [logs.data]);
+  const base = useMemo(() => (loading ? [] : (logs.data?.pages.flatMap((p) => p.data) ?? [])), [logs.data, loading]);
   const {
     rows: logged,
     pending,
@@ -427,7 +430,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   } = useLiveLogs({ org, project, filters, live: !!live, base, scroller });
   // Shown above the failures, and the message filter's choices; the same query either way.
   const commonErrors = useQuery({ ...logErrorsQuery(org, project, filters), enabled: filters.failed === true });
-  const hasNextPage = logs.hasNextPage && !cut;
+  const hasNextPage = logs.hasNextPage && !logs.isPlaceholderData && !cut;
   useLoadMoreNearEnd(scroller, { ...logs, hasNextPage });
 
   const spansDays = filters.from ? filters.from !== filters.to : filters.range !== "1h";
@@ -625,7 +628,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
     );
 
   const canExport = rights.has("logs.export");
-  const nothingToExport = logs.isSuccess && logged.length === 0;
+  const nothingToExport = logs.isSuccess && !loading && logged.length === 0;
   const opensFromLogs = [...(canExport ? [ExportDialog] : []), ...(rights.has("datasets.logs.add") ? [FromLogsDialog] : [])];
   const reachFromBar = useReach(phone ? opensFromLogs : []);
   const unavailable = logs.error && isApiError(logs.error) && logs.error.type === "unavailable";
@@ -776,35 +779,48 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
               </>
             }
           >
-            <KindSwitch value="models" onChange={(kind) => setSearch({ kind, log: undefined })} />
+            <Reach opens={[ToolCallsPage]}>
+              <KindSwitch value="models" onChange={(kind) => setSearch({ kind, log: undefined })} />
+            </Reach>
             {phone && <Toolbar.Spacer />}
             <RangeControls value={filters} onChange={setSearch} />
           </FilterToolbar>
         }
         above={
           <>
-            <LogVolume org={org} project={project} filters={filters} live={!!live} onFailed={() => setSearch({ failed: true, log: undefined })} />
+            <LogVolume
+              org={org}
+              project={project}
+              filters={filters}
+              live={!!live}
+              listed={!loading}
+              onFailed={() => setSearch({ failed: true, log: undefined })}
+            />
             {filters.client_session && (
               <div className="mx-16 my-12">
-                <SessionSummary
-                  org={org}
-                  project={project}
-                  session={filters.client_session}
-                  filters={filters}
-                  onPick={(pick) => setSearch({ ...pick, log: undefined })}
-                />
+                <Late fallback={null}>
+                  <SessionSummary
+                    org={org}
+                    project={project}
+                    session={filters.client_session}
+                    filters={filters}
+                    onPick={(pick) => setSearch({ ...pick, log: undefined })}
+                  />
+                </Late>
               </div>
             )}
             {filters.failed === true && (
               <div className="mx-16 my-12 max-sm:my-0">
-                <CommonErrors
-                  org={org}
-                  project={project}
-                  filters={filters}
-                  providerName={catalog.name}
-                  listed={!logs.isPending}
-                  onPick={(g) => setSearch({ ...filtersOf(g), log: undefined })}
-                />
+                <Late fallback={null}>
+                  <CommonErrors
+                    org={org}
+                    project={project}
+                    filters={filters}
+                    providerName={catalog.name}
+                    listed={!loading}
+                    onPick={(g) => setSearch({ ...filtersOf(g), log: undefined })}
+                  />
+                </Late>
               </div>
             )}
           </>
@@ -812,7 +828,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         table={{
           // A phone's rows hold two lines.
           density: phone ? "comfortable" : density,
-          loading: logs.isPending,
+          loading,
           error: logs.isError && !unavailable ? t("logs.loadFailed", "Requests couldn't load") : undefined,
           onRetry: () => void logs.refetch(),
           empty: unavailable ? (
@@ -938,7 +954,7 @@ function LogsBody({
           )}
           <RunningAnnouncer count={running.total} on={running.ready} />
           {above}
-          <Reach opens={[LogBody]}>
+          <Reach opens={[LogInspector, LogBody]}>
             <DataTable
               {...rest}
               aria-label={common.requests()}
@@ -955,6 +971,7 @@ function LogsBody({
         </div>
       </AppFrame.Body>
       <LogInspector
+        open={!!log}
         org={org}
         project={project}
         logId={log}

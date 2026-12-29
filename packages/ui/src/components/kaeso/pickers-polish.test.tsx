@@ -113,9 +113,9 @@ describe("ProviderPicker", () => {
     await userEvent.click(screen.getByRole("radio", { name: /Mistral/ }));
     expect(onChoose).not.toHaveBeenCalled();
   });
-  it("turns every row off in the list when disabled", () => {
+  it("turns every row off in the list when disabled", async () => {
     render(<ProviderPicker aria-label="Provider" providers={providers} disabled />);
-    for (const option of screen.getAllByRole("option")) expect(option).toHaveAttribute("aria-disabled", "true");
+    for (const option of await screen.findAllByRole("option")) expect(option).toHaveAttribute("aria-disabled", "true");
   });
   it("keeps the chosen tile's ink ring under the pointer", () => {
     render(<ProviderPicker appearance="grid" aria-label="Provider" providers={providers} value="mistral" />);

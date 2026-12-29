@@ -1,16 +1,19 @@
 import { useEffect, useReducer } from "react";
-import { markToasterMounted, onToastWanted } from "./toast";
+import { whenStill } from "./still";
+import { firstToast, markToasterMounted, onToastWanted } from "./toast";
 import { Late } from "~/shell/late";
 import { lazyReady } from "~/shell/lazy-ready";
 
 const LazyToaster = lazyReady(() =>
-  import("@logicplanes/kaeso-ui/toast").then(
-    ({ Toaster }) =>
-      function MountedToaster() {
-        useEffect(markToasterMounted, []);
-        return <Toaster />;
-      },
-  ),
+  Promise.race([whenStill(), firstToast()])
+    .then(() => import("@logicplanes/kaeso-ui/toast"))
+    .then(
+      ({ Toaster }) =>
+        function MountedToaster() {
+          useEffect(markToasterMounted, []);
+          return <Toaster />;
+        },
+    ),
 );
 
 export function AppToaster() {
