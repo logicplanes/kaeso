@@ -4,6 +4,14 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- One custom provider can answer in several API formats, with one address and one key: tick the others under **Other API formats**, or let **Detect settings** find them, and each model names its own under **Sends as**. Choosing another main format takes its models along, in every project. Going back to 0.12.0 after this update needs the PostgreSQL backup from before it, and ClickHouse [set back](https://docs.kaeso.app/self-hosting/upgrades#downgrade) as well. ([#2400](https://github.com/logicplanes/kaeso/pull/2400))
+
+### Changed
+
+- A coding agent's long conversations reach the provider sooner: Kaeso's own time on one of 3 MB falls by a quarter to two fifths. The provider receives the same request to the byte, and small messages take as long as before. ([#2385](https://github.com/logicplanes/kaeso/pull/2385), [#2389](https://github.com/logicplanes/kaeso/pull/2389), [#2401](https://github.com/logicplanes/kaeso/pull/2401))
+
 ## [0.12.0] - 2026-12-28
 
 Kaeso 0.12.0 lets the apps for Mac, Windows and Linux set up and run Kaeso on your own computer, and `kaeso up`, `kaeso restart` and `kaeso update` start Docker when it isn't running. Shared links can be copied again and changed, account, organization and instance settings are one list behind one Settings button, and guardrails read more of a conversation. Two changes need action when you upgrade: scripts that reach an install by an instance's name with `--events` or `kaeso local remove --yes`, and code that uses UI library parts that were removed.
