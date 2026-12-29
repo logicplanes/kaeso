@@ -667,6 +667,59 @@ fn a_body_that_is_no_json_is_refused() {
     }
 }
 
+#[test]
+fn a_message_takes_the_room_of_its_blocks_and_no_more() {
+    let long = "word ".repeat(40);
+    let bodies = [
+        (
+            DialectId::AnthropicMessages,
+            serde_json::json!({"model": "m", "max_tokens": 9, "messages": [
+                {"role": "user", "content": [{"type": "text", "text": long}]},
+                {"role": "assistant", "content": [
+                    {"type": "text", "text": long},
+                    {"type": "tool_use", "id": "a", "name": "read", "input": {}},
+                    {"type": "tool_use", "id": "b", "name": "read", "input": {}}]},
+                {"role": "user", "content": [
+                    {"type": "tool_result", "tool_use_id": "a", "content": [{"type": "text", "text": long}]},
+                    {"type": "tool_result", "tool_use_id": "b", "content": long}]},
+            ]}),
+        ),
+        (
+            DialectId::OpenAiChat,
+            serde_json::json!({"model": "m", "messages": [
+                {"role": "user", "content": [{"type": "text", "text": long}]},
+                {"role": "assistant", "content": null, "tool_calls": [
+                    {"id": "a", "type": "function", "function": {"name": "read", "arguments": "{}"}}]},
+                {"role": "tool", "tool_call_id": "a", "content": [{"type": "text", "text": long}]},
+            ]}),
+        ),
+        (
+            DialectId::OpenAiResponses,
+            serde_json::json!({"model": "m", "input": [
+                {"role": "user", "content": [{"type": "input_text", "text": long}]},
+                {"type": "reasoning", "id": "rs_1", "summary": []},
+                {"type": "function_call", "call_id": "a", "name": "read", "arguments": "{}"},
+                {"type": "function_call_output", "call_id": "a", "output": long},
+            ]}),
+        ),
+    ];
+    for (dialect, body) in bodies {
+        let Request::Generate(request) = decode(dialect, &body.to_string()).unwrap() else {
+            panic!("{dialect:?}");
+        };
+        assert!(request.messages.len() > 2, "{dialect:?}");
+        for message in &request.messages {
+            let (held, room) = (message.blocks.len(), message.blocks.capacity());
+            assert_eq!(room, held, "{dialect:?}: {message:?}");
+            for block in &message.blocks {
+                if let kaeso_kpp::Block::ToolResult(result) = block {
+                    assert_eq!(result.content.capacity(), 1, "{dialect:?}");
+                }
+            }
+        }
+    }
+}
+
 proptest! {
     #[test]
     fn the_reader_reads_what_serde_json_reads(json in json()) {

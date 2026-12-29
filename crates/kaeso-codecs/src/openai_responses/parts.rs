@@ -305,12 +305,12 @@ fn set_extras(block: &mut Block, extras: Extras) {
 }
 
 pub(super) fn decode_parts(
-    content: &StringOr<Piece<'_>>,
+    content: StringOr<Piece<'_>>,
     kind: TextKind,
     origin: &Origin,
 ) -> Vec<Block> {
     match content {
-        StringOr::String(s) => vec![Block::Text(TextBlock::new(s.clone()))],
+        StringOr::String(s) => vec![Block::Text(TextBlock::new(s))],
         StringOr::List(parts) => parts
             .iter()
             .map(|p| decode_part(*p, kind, origin))
@@ -349,10 +349,8 @@ pub(super) fn arguments_from(text: String, extras: &mut Extras) -> RawJson {
         extras.form.insert(ARGS_BLANK.to_owned(), text.into());
         return RawJson::empty_object();
     }
-    if serde_json::from_str::<&RawValue>(&text).is_ok()
-        && let Ok(raw) = RawJson::from_string(text.clone())
-    {
-        return raw;
+    if serde_json::from_str::<&RawValue>(&text).is_ok() {
+        return RawJson::from_string(text).unwrap_or_else(|_| RawJson::null());
     }
     extras.form.insert(ARGS_STRING.to_owned(), true.into());
     RawJson::from_serialize(&text).unwrap_or_else(|_| RawJson::null())
@@ -398,8 +396,6 @@ pub(super) fn decode_function_call<'a>(
 ) -> Option<ToolCallBlock> {
     let raw: Piece<'a> = raw.into();
     let w: wire::FunctionCallItem = raw.read()?;
-    let mut extras = Extras::new(origin.clone());
-    let args = arguments_from(w.arguments.clone(), &mut extras);
     let keys = id_status.is_none().then(|| {
         Overrides::by_keys(raw, &["type"], |k, v| match k {
             "type" => string_key(v, "function_call"),
@@ -407,12 +403,13 @@ pub(super) fn decode_function_call<'a>(
             _ => Key::Extra,
         })
     });
-    keys.flatten()
-        .unwrap_or_else(|| {
-            let canon = function_call_item(&w.call_id, &w.name, &w.arguments, id_status);
-            Overrides::diff(&canon, raw, &[])
-        })
-        .record(&mut extras, "");
+    let overrides = keys.flatten().unwrap_or_else(|| {
+        let canon = function_call_item(&w.call_id, &w.name, &w.arguments, id_status);
+        Overrides::diff(&canon, raw, &[])
+    });
+    let mut extras = Extras::new(origin.clone());
+    let args = arguments_from(w.arguments, &mut extras);
+    overrides.record(&mut extras, "");
     strip_kaeso_id(&mut extras);
     let mut call = ToolCallBlock::new(w.call_id, w.name, args);
     call.extras = extras;
@@ -442,10 +439,11 @@ pub(super) fn decode_function_call_output<'a>(
 ) -> Option<ToolResultBlock> {
     let raw: Piece<'a> = raw.into();
     let w: wire::FunctionCallOutputItem<'_> = raw.read()?;
-    let content = decode_parts(&w.output, TextKind::Input, origin);
+    let is_list = matches!(w.output, StringOr::List(_));
+    let content = decode_parts(w.output, TextKind::Input, origin);
     let mut result = ToolResultBlock::new(w.call_id, content);
     result.extras = Extras::new(origin.clone());
-    if matches!(w.output, StringOr::List(_)) {
+    if is_list {
         let blocks: Vec<&Block> = result.content.iter().collect();
         if blocks.is_empty() || single_string(&blocks).is_some() {
             result.extras.form.insert(PARTS.to_owned(), true.into());
@@ -597,20 +595,6 @@ pub(super) fn decode_reasoning<'a>(
     if w.id.as_deref().is_some_and(is_kaeso_id) {
         block.extras.form.insert(KAESO_ID.to_owned(), true.into());
     }
-    if let Some(id) = w.id.as_ref().filter(|id| !is_kaeso_id(id)) {
-        block.opaque.push(Opaque::new(
-            origin.clone(),
-            OpaqueKind::OpenAiReasoningItemId,
-            id,
-        ));
-    }
-    if let Some(enc) = &w.encrypted_content {
-        block.opaque.push(Opaque::new(
-            origin.clone(),
-            OpaqueKind::OpenAiEncryptedReasoning,
-            enc,
-        ));
-    }
     let kaeso = std::mem::take(&mut block.extras.form);
     block.extras = Extras::new(origin.clone());
     block.extras.form = kaeso;
@@ -635,6 +619,15 @@ pub(super) fn decode_reasoning<'a>(
         Overrides::diff(&canon, raw, &[])
     })
     .record(&mut block.extras, "");
+    let id = w.id.filter(|id| !is_kaeso_id(id));
+    let kept = [
+        (OpaqueKind::OpenAiReasoningItemId, id),
+        (OpaqueKind::OpenAiEncryptedReasoning, w.encrypted_content),
+    ];
+    block.opaque = kept
+        .into_iter()
+        .filter_map(|(kind, data)| Some(Opaque::new(origin.clone(), kind, data?)))
+        .collect();
     Some(block)
 }
 

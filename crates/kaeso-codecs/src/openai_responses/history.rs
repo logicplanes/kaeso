@@ -394,8 +394,8 @@ fn tag_name(name: &str) -> String {
 // The words Codex itself uses for a model that doesn't take these items, one user message
 // `<external_goal_objective>…</external_goal_objective>`:
 // https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/context/world_state/additional_context.rs
-fn outside_blocks(o: &StandaloneOutput<'_>, origin: &Origin) -> Result<Vec<Block>, KppError> {
-    let mut blocks = decode_parts(&o.output, TextKind::Input, origin);
+fn outside_blocks(o: StandaloneOutput<'_>, origin: &Origin) -> Result<Vec<Block>, KppError> {
+    let mut blocks = decode_parts(o.output, TextKind::Input, origin);
     if blocks.iter().any(|b| {
         matches!(b, Block::Unknown(part) if item_type(part).as_deref() == Some("encrypted_content"))
     }) {
@@ -430,8 +430,8 @@ fn standalone_outputs(messages: &[Message]) -> Result<Vec<Converted>, KppError> 
             ))
             .with_param("input")
         })?;
-        let blocks = outside_blocks(&output, &item.origin)?;
-        let id = output.id.unwrap_or_else(|| format!("at {i}"));
+        let id = output.id.clone().unwrap_or_else(|| format!("at {i}"));
+        let blocks = outside_blocks(output, &item.origin)?;
         converted.push((
             i,
             Message::new(Role::User, blocks),

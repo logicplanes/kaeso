@@ -964,6 +964,27 @@ pub(crate) fn type_tag<'a>(raw: impl Into<Piece<'a>>) -> Result<Option<String>, 
     Ok(serde_json::from_str::<Tag>(raw.get())?.ty)
 }
 
+/// Reads a list into one with room for exactly its values. Collecting into a `Result` doesn't know
+/// how many come and makes room for four, and most messages hold one block of half a kilobyte.
+pub(crate) fn read_each<T, U, E>(
+    list: &[T],
+    mut read: impl FnMut(&T) -> Result<U, E>,
+) -> Result<Vec<U>, E> {
+    let mut values = Vec::with_capacity(list.len());
+    for value in list {
+        values.push(read(value)?);
+    }
+    Ok(values)
+}
+
+/// Pushes a value and doubles the room when it is full, from one and not from four.
+pub(crate) fn push_tightly<T>(values: &mut Vec<T>, value: T) {
+    if values.len() == values.capacity() {
+        values.reserve_exact(values.len().max(1));
+    }
+    values.push(value);
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum StringOr<T> {
     String(String),

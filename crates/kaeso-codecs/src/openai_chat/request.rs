@@ -19,7 +19,7 @@ use super::wire::{
 use crate::codec::{HeaderList, is_forwarded_header};
 use crate::limits::{Form, Scope};
 use crate::read::{Body, Piece};
-use crate::wire::{Ext, StringOr, type_tag, verbatim_into_form};
+use crate::wire::{Ext, StringOr, push_tightly, type_tag, verbatim_into_form};
 
 pub(crate) const FORM_MAX_TOKENS: &str = "max_tokens";
 pub(crate) const FORM_STOP: &str = "stop";
@@ -789,7 +789,7 @@ fn decode_messages(
                         && previous_is_tool(messages, i)
                 });
                 match req.messages.last_mut() {
-                    Some(last) if merge => last.blocks.push(block),
+                    Some(last) if merge => push_tightly(&mut last.blocks, block),
                     _ => {
                         let mut message = Message::new(Role::User, vec![block]);
                         message.extras = Extras::new(origin.clone());
@@ -918,10 +918,9 @@ fn decode_content<C: AsPiece>(
         StringOr::String(text) => Ok(vec![text_block(text, origin)]),
         // A message without parts says nothing, as an empty string does; the form keeps `[]`.
         StringOr::List(parts) if parts.is_empty() => Ok(vec![text_block(String::new(), origin)]),
-        StringOr::List(parts) => parts
-            .iter()
-            .map(|p| decode_part(p.piece(), ctx, origin))
-            .collect(),
+        StringOr::List(parts) => {
+            crate::wire::read_each(&parts, |p| decode_part(p.piece(), ctx, origin))
+        }
     }
 }
 
@@ -1003,11 +1002,11 @@ fn decode_assistant(raw: Piece<'_>, origin: &Origin) -> Result<Message, KppError
     let mut extras = extras_of(origin, extra, verbatim);
     let mut blocks = Vec::new();
     if let Some(thought) = replayed_reasoning(&mut extras, origin) {
-        blocks.push(Block::Reasoning(thought));
+        push_tightly(&mut blocks, Block::Reasoning(thought));
     }
     match known.content {
         Some(StringOr::String(text)) => {
-            blocks.push(text_block(text, origin));
+            push_tightly(&mut blocks, text_block(text, origin));
         }
         // No content, as `null` is: Grok Build replays a call-only turn as `content: []`.
         Some(StringOr::List(parts)) if parts.is_empty() => {
@@ -1017,7 +1016,10 @@ fn decode_assistant(raw: Piece<'_>, origin: &Origin) -> Result<Message, KppError
         }
         Some(StringOr::List(parts)) => {
             for part in &parts {
-                blocks.push(decode_part(part.into(), PartContext::Assistant, origin)?);
+                push_tightly(
+                    &mut blocks,
+                    decode_part(part.into(), PartContext::Assistant, origin)?,
+                );
             }
             extras
                 .form
@@ -1033,10 +1035,10 @@ fn decode_assistant(raw: Piece<'_>, origin: &Origin) -> Result<Message, KppError
     if let Some(refusal) = known.refusal {
         let mut block = kaeso_kpp::RefusalBlock::new(refusal);
         block.extras = Extras::new(origin.clone());
-        blocks.push(Block::Refusal(block));
+        push_tightly(&mut blocks, Block::Refusal(block));
     }
     if let Some(audio) = replayed_audio(&mut extras, origin) {
-        blocks.push(Block::Audio(audio));
+        push_tightly(&mut blocks, Block::Audio(audio));
     }
     if !known.annotations.is_empty() {
         let citations = known
@@ -1058,7 +1060,7 @@ fn decode_assistant(raw: Piece<'_>, origin: &Origin) -> Result<Message, KppError
     for call in &known.tool_calls {
         let block = decode_tool_call(call, origin, false, &|n| n.to_owned(), None)?;
         note_kept_call(&mut extras, &block);
-        blocks.push(block);
+        push_tightly(&mut blocks, block);
     }
     carry_cache(cache, &mut blocks);
     let mut message = Message::new(Role::Assistant, blocks);
