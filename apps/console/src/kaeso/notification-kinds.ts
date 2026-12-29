@@ -147,6 +147,11 @@ export function kindName(kind: string, english: string): string {
   return kinds[kind]?.().name ?? english;
 }
 
+/** What a webhook receives: the events of the whole organization, so none of them is somebody's own. */
+export function webhookEventName(kind: string): string {
+  return kind === "key_expiry" ? t("org.webhooks.keyExpiry", "A key expires") : kindName(kind, kind);
+}
+
 export function areaName(area: { area: string; name: string }): string {
   return areas[area.area]?.() ?? area.name;
 }

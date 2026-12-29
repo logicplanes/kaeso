@@ -905,6 +905,7 @@
   "org.webhooks.formatSlack": "Slack",
   "org.webhooks.formatSlackHint": "Slack: one line of text, for chat",
   "org.webhooks.hidden": "You can't see the webhooks here",
+  "org.webhooks.keyExpiry": "A key expires",
   "org.webhooks.lastDelivered": "Last delivered {date}",
   "org.webhooks.lastDeliveries": "Last deliveries",
   "org.webhooks.lastFailed": "Last try failed",

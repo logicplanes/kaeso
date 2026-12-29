@@ -239,7 +239,6 @@ test("custom providers: one is detected from its base URL and key, added with th
   await page.getByRole("button", { name: "Add custom provider" }).first().click();
   const add = page.getByRole("dialog", { name: "Add custom provider" });
   await add.getByRole("radio", { name: /^Other server or proxy/ }).click();
-  await add.getByRole("button", { name: "Continue" }).click();
   await add.getByRole("textbox", { name: "Base URL" }).fill("http://provider:8080/v1");
   await add.getByLabel("API key", { exact: true }).fill("lab-mock-key-000000000001");
   await add.getByRole("button", { name: "Detect settings" }).click();

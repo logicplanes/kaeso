@@ -789,5 +789,7 @@
   "project.responseCache.hint": "Beantwortet wiederholte Anfragen ohne Stream aus dem Speicher.",
   "project.tools.everyServer": "Jeder Server",
   "project.tools.anyState": "Jeder Zustand",
-  "project.tools.anyHint": "Jede Wirkung"
+  "project.tools.anyHint": "Jede Wirkung",
+  "project.guardrails.listNeeded": "Die Guardrails sind noch nicht geladen",
+  "project.evals.badgeDone": "{n}: fertig"
 }

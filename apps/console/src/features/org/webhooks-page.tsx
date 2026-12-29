@@ -34,7 +34,7 @@ import { joinList } from "~/format/labels";
 import { useEdited, useShownOnce } from "~/kaeso/unsaved";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
-import { kindName } from "~/kaeso/notification-kinds";
+import { webhookEventName } from "~/kaeso/notification-kinds";
 import { usePageCreateAction } from "~/shell/create-action";
 import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
@@ -226,7 +226,7 @@ function WebhookDetails({ org, webhook, onClose }: { org: string; webhook: Webho
                   ? (projects.data?.find((p) => p.id === webhook.project)?.name ?? webhook.project)
                   : t("org.webhooks.wholeOrg", "The whole organization"),
               },
-              { label: t("org.webhooks.receives", "Receives"), value: joinList(webhook.kinds.map((k) => kindName(k, k))) },
+              { label: t("org.webhooks.receives", "Receives"), value: joinList(webhook.kinds.map((k) => webhookEventName(k))) },
             ]}
           />
           <Deliveries key={webhook.id} org={org} webhook={webhook.id} />
@@ -379,7 +379,7 @@ function CreateWebhookDialog({ org, onClose }: { org: string; onClose: () => voi
                   <CheckboxGroup value={kinds} onValueChange={setKinds}>
                     <div className="grid grid-cols-1 gap-x-16 sm:grid-cols-2">
                       {WEBHOOK_KINDS.map((k) => (
-                        <Checkbox key={k} value={k} label={kindName(k, k)} />
+                        <Checkbox key={k} value={k} label={webhookEventName(k)} />
                       ))}
                     </div>
                   </CheckboxGroup>

@@ -142,8 +142,9 @@ function usageFacts(u: InstanceOrgUsage): SummaryFact[] {
         ? t("instance.perRequest", "{value} per request", { value: formatUSD(perRequest(Number(u.cost_30d)).toFixed(8), { significant: 2 }) })
         : undefined,
     },
+    // Everything it keeps, not only what came in these 30 days.
     {
-      label: t("instance.logs", "Logs"),
+      label: t("instance.allLogs", "All logs"),
       value: u.log_logical_bytes == null ? t("instance.logsOffValue", "Off") : formatBytes(u.log_logical_bytes),
       detail: u.log_entries == null ? undefined : t("instance.entryCount", "{count, plural, one {# entry} other {# entries}}", { count: u.log_entries }),
     },
@@ -151,7 +152,10 @@ function usageFacts(u: InstanceOrgUsage): SummaryFact[] {
 }
 
 const loadingFacts = (): SummaryFact[] =>
-  [t("common.requests", "Requests"), t("common.tokens", "Tokens"), t("common.cost", "Cost"), t("instance.logs", "Logs")].map((label) => ({ label, value: "" }));
+  [t("common.requests", "Requests"), t("common.tokens", "Tokens"), t("common.cost", "Cost"), t("instance.allLogs", "All logs")].map((label) => ({
+    label,
+    value: "",
+  }));
 
 const factsHint = () => t("instance.orgPageHint", "You see its metadata, not its content; changes go in its audit log.");
 

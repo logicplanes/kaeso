@@ -26,7 +26,7 @@ Webhook 的菜单中有**发送测试**、**关闭**或**开启**、**轮换密�
 | --- | --- |
 | 预算提醒 | `budget.alert` |
 | 已达限额 | `limit.reached` |
-| 您的密钥即将过期 | `key.expiring` |
+| 密钥即将过期 | `key.expiring` |
 | 模型已弃用 | `model.deprecated` |
 | 模型即将停用 | `model.shutdown_soon`、`model.moved` |
 | 模型系列切换 | `line.moved`、`line.move_available` |

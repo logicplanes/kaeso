@@ -1048,6 +1048,36 @@ describe("ProviderKeyDialog", () => {
     ]);
   });
 
+  it("never carries what was pasted for one provider over to another", async () => {
+    const { user, dialog } = await open();
+    const back = () => user.click(within(dialog).getByRole("button", { name: "Back" }));
+    const go = () => user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await choose(user, dialog, "Azure");
+    await go();
+    await user.click(await within(dialog).findByLabelText("Azure API key"));
+    await user.paste("0123456789abcdef0123456789abcdef");
+    await user.click(within(dialog).getByRole("textbox", { name: "Endpoint" }));
+    await user.paste("https://example.openai.azure.com");
+    await user.click(within(dialog).getByRole("textbox", { name: "Name" }));
+    await user.paste("Prod");
+    await back();
+    await back();
+    await choose(user, dialog, "Azure");
+    await go();
+    expect(await within(dialog).findByLabelText("Azure API key"), "the same provider keeps it").toHaveValue("0123456789abcdef0123456789abcdef");
+    await back();
+    await back();
+    await choose(user, dialog, "Anthropic");
+    expect(await within(dialog).findByLabelText("Anthropic API key")).toHaveValue("");
+    expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveValue("Prod");
+    await hoverReason(user, within(dialog).getByRole("button", { name: "Add key" }), "Paste the Anthropic API key");
+    await back();
+    await choose(user, dialog, "Azure");
+    await go();
+    expect(await within(dialog).findByLabelText("Azure API key")).toHaveValue("");
+    expect(within(dialog).getByRole("textbox", { name: "Endpoint" })).toHaveValue("");
+  });
+
   it("adds an Azure key with its resource's endpoint, checked as the gateway checks it", async () => {
     on("POST", CREDENTIALS, credential({ provider: "azure", name: "Azure prod", is_default: true, endpoint: "https://example.openai.azure.com" }));
     const { user, dialog } = await open();

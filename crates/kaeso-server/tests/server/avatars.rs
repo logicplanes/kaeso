@@ -93,6 +93,11 @@ async fn people_and_organizations_have_pictures() {
     );
     let mine = app.get("/me/memberships", &owner.cookie).await;
     assert_eq!(mine.body["data"][0]["org_avatar_url"], url.as_str());
+    let user = session.body["user"]["id"].as_str().unwrap();
+    let theirs = app
+        .get(&format!("/instance/users/{user}/orgs"), &owner.cookie)
+        .await;
+    assert_eq!(theirs.body["data"][0]["avatar_url"], url.as_str());
 
     let r = app.call(Method::DELETE, "/me/avatar", None, cookie).await;
     assert_eq!(r.status, StatusCode::OK);

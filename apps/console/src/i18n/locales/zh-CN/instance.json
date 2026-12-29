@@ -131,7 +131,6 @@
   "instance.lastSync": "上次同步",
   "instance.logBuffer": "请求日志缓冲区",
   "instance.logEntries": "请求日志条目",
-  "instance.logs": "日志",
   "instance.logsOff": "此安装已关闭请求日志",
   "instance.logsOffHint": "设置 KAESO_CLICKHOUSE_URL 并重启网关即可保留请求日志。",
   "instance.logsOffValue": "关闭",
@@ -553,5 +552,6 @@
   "instance.updates.onServer": "在服务器上",
   "instance.updates.runsNow": "{version} 正在运行",
   "instance.updates.forYou": "您当地 {time}",
-  "instance.updates.stillOpen": "{version}：{ended}"
+  "instance.updates.stillOpen": "{version}：{ended}",
+  "instance.allLogs": "全部日志"
 }

@@ -674,7 +674,13 @@ export const ModelPicker = forwardRef<HTMLButtonElement, ModelPickerProps>(funct
     </PickerPopover>
   );
   const control = chipped ? (
-    <div className={cn("relative w-full min-w-0", size === "sm" ? "min-h-32" : "min-h-36", fc.className)}>
+    <div
+      className={cn(
+        "relative grid w-full min-w-0 grid-cols-1 items-center foot:in-data-phone-layer:min-h-44",
+        size === "sm" ? "min-h-32" : "min-h-36",
+        fc.className,
+      )}
+    >
       {picker}
       <Chips
         chips={[

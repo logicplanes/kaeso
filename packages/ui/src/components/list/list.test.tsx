@@ -431,6 +431,7 @@ describe("List", () => {
       const text = screen.getByText(before);
       const cell = before === "State" ? text : text.parentElement!;
       expect((cell.nextElementSibling as HTMLElement).style.minWidth, before).toBe("var(--k-list-actions, 0px)");
+      expect(cell.nextElementSibling, "under a finger they close the row, over the headings too").toHaveClass("coarse:order-last");
     }
     rect.mockRestore();
     spy.mockRestore();

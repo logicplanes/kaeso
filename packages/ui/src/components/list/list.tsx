@@ -620,6 +620,8 @@ const Headed = createContext(false);
 
 // As wide as the widest row's actions, in every row and under no heading of its own.
 const ACTIONS_COLUMN = { minWidth: "var(--k-list-actions, 0px)" };
+// Under a finger they always show, so they close the row, as they do on a phone; a control at its end stays the last.
+const actionsPlace = (ended: boolean) => !ended && "coarse:order-last";
 const DATE_COLUMN = { minWidth: "max(112px, var(--k-list-date, 0px))" };
 const END_COLUMN = { minWidth: "max(96px, var(--k-list-end, 0px))" };
 
@@ -655,7 +657,7 @@ function Headings({ headings, dated, acted, ended, columnWidth, selectable }: He
             {headings.column}
           </span>
         )}
-        {acted && <span aria-hidden className="-ml-4 shrink-0" style={ACTIONS_COLUMN} />}
+        {acted && <span aria-hidden className={cn("-ml-4 shrink-0", actionsPlace(ended))} style={ACTIONS_COLUMN} />}
         {dated && (
           <span role="columnheader" className="shrink-0 text-right whitespace-nowrap" style={DATE_COLUMN}>
             {headings.date}
@@ -1086,7 +1088,10 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
         )}
         {/* Their own place beside the metadata, never over it: its badges explain themselves under the pointer. */}
         {!lines && !paired && (item.actions || acted) && (
-          <span className={cn("flex shrink-0 justify-end", (item.meta || acted) && "-ml-4")} style={acted ? ACTIONS_COLUMN : undefined}>
+          <span
+            className={cn("flex shrink-0 justify-end", (item.meta || acted) && "-ml-4", actionsPlace(!!item.end || !!ended))}
+            style={acted ? ACTIONS_COLUMN : undefined}
+          >
             {item.actions && (
               <span
                 data-list-actions=""

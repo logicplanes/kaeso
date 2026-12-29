@@ -1360,7 +1360,8 @@ describe("LogsPage", () => {
     signedIn({ session: whoAmI({ timezone: "Asia/Tokyo" }) });
     projectData();
     logsData({ rows: [logRow()] });
-    const { user, router } = await renderApp(projectPath("logs?from=2026-10-01&to=2026-10-03"));
+    const { user, router } = await renderApp(projectPath("logs?from=2026-10-03&to=2026-10-01"));
+    expect(router.state.location.search, "the other way round it is the same period").toEqual({ from: "2026-10-01", to: "2026-10-03" });
 
     await screen.findByRole("row", { name: /key_web/ });
     await user.click(screen.getByRole("button", { description: "Days" }));

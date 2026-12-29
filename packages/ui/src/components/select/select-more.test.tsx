@@ -79,6 +79,12 @@ describe("Select", () => {
     expect(screen.getByRole("combobox", { name: "Region" })).toHaveAttribute("aria-invalid", "true");
   });
 
+  it("is 44px high in a phone's sheet, where a 36px button at the line's end stays in its middle", () => {
+    const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
+    expect(css).toMatch(/\[data-phone-layer\] :is\(\.material-field, \.material-selector\.w-full\) \{\s+min-height: 44px;/);
+    expect(css).toMatch(/\[data-phone-layer\] \.items-end > \.size-36 \{\s+margin-block-end: 4px;/);
+  });
+
   it("draws its trigger like a text input: the same ring, hover and focus", () => {
     render(<Select aria-label="Account creation" options={[{ value: "invite", label: "Invitation only" }]} defaultValue="invite" />);
     const trigger = screen.getByRole("combobox", { name: "Account creation" });

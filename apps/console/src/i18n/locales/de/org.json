@@ -943,5 +943,6 @@
   "org.shared.search": "Geteilte Links suchen",
   "org.shared.searchBy": "Titel, Projekt oder Person",
   "org.shared.noMatch": "Keine Links passen zu „{q}“",
-  "org.group.noModel": "Kein Modell"
+  "org.group.noModel": "Kein Modell",
+  "org.webhooks.keyExpiry": "Ein Schlüssel läuft ab"
 }

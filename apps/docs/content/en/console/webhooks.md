@@ -26,7 +26,7 @@ A webhook's menu has **Send test**, **Turn off** or **Turn on**, **Rotate secret
 | --- | --- |
 | Budget alerts | `budget.alert` |
 | Limit reached | `limit.reached` |
-| Your key expires | `key.expiring` |
+| A key expires | `key.expiring` |
 | Model deprecated | `model.deprecated` |
 | Model shuts down soon | `model.shutdown_soon`, `model.moved` |
 | Model line moves | `line.moved`, `line.move_available` |

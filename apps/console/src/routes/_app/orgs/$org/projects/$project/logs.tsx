@@ -24,8 +24,8 @@ const minCost = (v: unknown): string | undefined => {
 };
 
 function validateLogsSearch(s: Record<string, unknown>): LogsSearch {
-  const from = parseDay(s.from);
-  const to = parseDay(s.to);
+  // Two days typed into the address the other way round still name one period.
+  const [from, to] = [parseDay(s.from), parseDay(s.to)].sort();
   const status = Number(s.status);
   const stream = bool(s.stream);
   const failed = bool(s.failed);
@@ -36,7 +36,7 @@ function validateLogsSearch(s: Record<string, unknown>): LogsSearch {
   const maxScore = score(s.max_score);
   const out: LogsSearch = {
     ...(typeof s.range === "string" && RANGES.has(s.range) ? { range: s.range as LogRange } : {}),
-    ...(from && to && from <= to ? { from, to, ...(bool(s.utc) ? { utc: true } : {}) } : {}),
+    ...(from && to ? { from, to, ...(bool(s.utc) ? { utc: true } : {}) } : {}),
     ...text("key", s.key),
     ...text("member", s.member),
     ...text("model", s.model),

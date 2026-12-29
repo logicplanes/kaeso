@@ -56,6 +56,23 @@ interface ModelStep extends DialogStep {
   onSubmit?: () => void;
 }
 
+/** The ticked models of each provider. */
+type Ticks = Record<string, string[]>;
+
+const without = (ticks: Ticks, provider: string, gone: readonly string[]): Ticks => {
+  const { [provider]: own = [], ...others } = ticks;
+  const left = own.filter((id) => !gone.includes(id));
+  return left.length ? { ...others, [provider]: left } : others;
+};
+
+/** What one press adds, a provider at a time: what is done stays done when a later one is refused, or after signing in again. */
+interface Adding {
+  left: { provider: string; what: { all_current: true } | { model_ids: string[] } }[];
+  ticks: Ticks;
+  added: number;
+  skipped: number;
+}
+
 const LAST_PROVIDER = ["add-models", "provider"];
 const MANY_MODELS = 50;
 
@@ -89,7 +106,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
   const noKey = orgKeys.known && takesKey && !orgKeys.keys.some((k) => k.provider === provider);
   const [q, setQ] = useState("");
   const [deprecated, setDeprecated] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [ticks, setTicks] = useState<Ticks>({});
   const [review, setReview] = useState<{ preview: Preview; draft: FieldDraft; start: FieldDraft } | null>(null);
   const [custom, setCustom] = useState<{ modelId: string; preview: Preview | null; checked: boolean; draft: FieldDraft; start?: FieldDraft; found?: boolean }>(
     emptyCustom(),
@@ -114,16 +131,36 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
 
   const invalidates = projectCatalogue(org, project);
 
+  // With models still ticked the list comes back, so they can be added next.
+  const goOn = (left: Ticks) => {
+    if (!Object.keys(left).length) return close();
+    setTicks(left);
+    setCustom(emptyCustom());
+    setReview(null);
+    setView("search");
+  };
   const batch = useApiMutation({
-    mutationFn: async (body: { all_current: true } | { model_ids: string[] }): Promise<BatchResult> =>
-      data(await api.POST("/platform/v1/orgs/{org}/projects/{project}/models/batch", { params: { path: { org, project } }, body: { provider, ...body } })),
+    mutationFn: async (adding: Adding) => {
+      for (let next = adding.left[0]; next; next = adding.left[0]) {
+        const body = { provider: next.provider, ...next.what };
+        const r: BatchResult = data(await api.POST("/platform/v1/orgs/{org}/projects/{project}/models/batch", { params: { path: { org, project } }, body }));
+        adding.left.shift();
+        adding.added += r.added.length;
+        adding.skipped += r.skipped.length;
+        const asked = "model_ids" in next.what ? next.what.model_ids : [];
+        adding.ticks = without(adding.ticks, next.provider, [...asked, ...r.added.map((m) => m.model_id), ...r.skipped]);
+        setTicks(adding.ticks);
+      }
+    },
     invalidates,
-    onSuccess: (r) => {
-      toast(
-        t("models.addedCount", "Added {count, plural, one {# model} other {# models}}", { count: r.added.length }),
-        r.skipped.length ? { description: t("models.skippedCount", "{count} already in the catalogue", { count: r.skipped.length }) } : undefined,
-      );
-      close();
+    onSuccess: (_done, adding) => {
+      sayAdded(adding);
+      goOn(adding.ticks);
+    },
+    onSettled: (_done, error, adding) => {
+      if (!error || !adding.added) return;
+      sayAdded(adding);
+      for (const queryKey of invalidates) void queryClient.invalidateQueries({ queryKey });
     },
   });
   const addOne = useApiMutation({
@@ -137,12 +174,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
     invalidates,
     onSuccess: (m) => {
       toast(t("models.added", "Added {model}", { model: m.model_id }));
-      const ticked = [...selected].filter((id) => id !== m.model_id);
-      if (!ticked.length) return close();
-      setSelected(new Set(ticked));
-      setCustom(emptyCustom());
-      setReview(null);
-      setView("search");
+      goOn(without(ticks, provider, [m.model_id]));
     },
   });
 
@@ -181,21 +213,29 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
     setCustom({ modelId, preview, checked: true, draft, ...(preview ? { start: draft } : {}) });
   };
 
-  const ids = [...selected];
-  const only = ids.length === 1 ? ids[0] : undefined;
+  const ids = ticks[provider] ?? [];
+  const elsewhere = Object.entries(ticks).filter(([p]) => p !== provider);
+  const ticked = Object.values(ticks).flat().length;
+  const only = ticked === 1 ? ids[0] : undefined;
   const name = catalog.name(provider);
   const list = hits.data?.data ?? [];
   const total = hits.data?.total ?? 0;
 
-  const toggle = (id: string) =>
-    setSelected((now) => {
-      const next = new Set(now);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  const addSelected = () => {
-    if (ids.length) batch.mutate({ model_ids: ids });
+  const tick = (own: string[]) => setTicks(own.length ? { ...ticks, [provider]: own } : without(ticks, provider, ids));
+  const toggle = (id: string) => tick(ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+  const addTicked = () => {
+    if (ticked) batch.mutate({ left: Object.entries(ticks).map(([p, model_ids]) => ({ provider: p, what: { model_ids } })), ticks, added: 0, skipped: 0 });
   };
+  const addTickedLabel = t("models.addCount", "{count, plural, =0 {Add models} one {Add # model} other {Add # models}}", { count: ticked });
+  const tickedElsewhere = elsewhere.length > 0 && (
+    <Text variant="small" tone="secondary">
+      {t("models.tickedElsewhere", "Also ticked: {list}", {
+        list: elsewhere
+          .map(([p, own]) => t("models.tickedOf", "{count} from {provider}", { count: formatNumber(own.length), provider: catalog.name(p) }))
+          .join(t("models.listSeparator", ", ")),
+      })}
+    </Text>
+  );
   const reviewProblem = review ? draftProblem(review.draft, false) : null;
   const addReviewed = () => {
     if (review && !reviewProblem)
@@ -218,7 +258,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
       overrides: custom.preview ? changedFields(custom.draft, previewFields(custom.preview), dialects, custom.start) : allFields(custom.draft, dialects),
     });
   };
-  const addAll = () => batch.mutate({ all_current: true });
+  const addAll = () => batch.mutate({ left: [{ provider, what: { all_current: true } }], ticks, added: 0, skipped: 0 });
 
   const picker = (
     <ProviderPicker
@@ -231,7 +271,6 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
         if (!p) return;
         remember(LAST_PROVIDER, p);
         setProvider(p);
-        setSelected(new Set());
       }}
     />
   );
@@ -306,6 +345,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
             />
           )}
         </div>
+        {tickedElsewhere}
         <Text variant="small" tone="secondary">
           {t("models.ownValuesHint", "Kaeso fills in the limits and capabilities it can find for {provider}'s models; you set their prices next.", {
             provider: name,
@@ -313,6 +353,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
         </Text>
       </div>
     ),
+    ...(ticked ? { actions: <Button onClick={addTicked}>{addTickedLabel}</Button> } : {}),
     submitLabel: typeLabel,
     onSubmit: () => typeOwn(""),
   };
@@ -353,11 +394,12 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
               selectable
               canSelectRow={(h) => !h.catalogue_model_id}
               selection={Object.fromEntries(ids.map((id) => [id, true]))}
-              onSelectionChange={(next: RowSelectionState) => setSelected(new Set(Object.keys(next).filter((id) => next[id])))}
+              onSelectionChange={(next: RowSelectionState) => tick(Object.keys(next).filter((id) => next[id]))}
               onRowClick={(h) => !h.catalogue_model_id && toggle(h.model_id)}
             />
           )}
         </div>
+        {tickedElsewhere}
         {hits.data?.has_more && (
           <Text variant="small" tone="secondary">
             {t("models.showingSome", "Showing {shown} of {total} {provider} models; search to narrow them down.", {
@@ -396,11 +438,11 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
         {t("models.addCustom", "Add a custom model")}
       </Button>
     ),
-    ...(ids.length
+    ...(ticked
       ? {
           actions: (
             <>
-              <Button variant="ghost" onClick={() => setSelected(new Set())}>
+              <Button variant="ghost" onClick={() => setTicks({})}>
                 {t("models.clearSelection", "Clear selection")}
               </Button>
               {only && <Button onClick={() => void startReview(only)}>{t("models.reviewValues", "Review values")}</Button>}
@@ -408,8 +450,8 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
           ),
         }
       : { blockedReason: t("models.chooseFirst", "Choose the models to add first.") }),
-    submitLabel: t("models.addCount", "{count, plural, =0 {Add models} one {Add # model} other {Add # models}}", { count: ids.length }),
-    onSubmit: addSelected,
+    submitLabel: addTickedLabel,
+    onSubmit: addTicked,
   };
 
   const reviewStep: ModelStep = {
@@ -548,7 +590,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
   };
 
   const revalued = !!review && JSON.stringify(review.draft) !== JSON.stringify(review.start);
-  const unsaved = useAskIf(selected.size > 0 || !!custom.modelId.trim() || revalued);
+  const unsaved = useAskIf(ticked > 0 || !!custom.modelId.trim() || revalued);
   const searchStep = ownProvider ? ownStep : kpmrStep;
   const step = { search: searchStep, review: reviewStep, custom: customStep, all: allStep, lines: linesStep }[view];
 
@@ -650,6 +692,13 @@ function hitColumns(providerName: (id: string) => string, prices: Prices, review
       enableResizing: false,
     },
   ];
+}
+
+function sayAdded({ added, skipped }: Adding) {
+  toast(
+    t("models.addedCount", "Added {count, plural, one {# model} other {# models}}", { count: added }),
+    skipped ? { description: t("models.skippedCount", "{count} already in the catalogue", { count: skipped }) } : undefined,
+  );
 }
 
 const previewFields = (p: Preview): Fields => ({ ...p.fields, egress_dialect: p.fields.egress_dialect ?? p.egress_dialect });

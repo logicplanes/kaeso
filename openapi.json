@@ -47423,6 +47423,13 @@
           "role"
         ],
         "properties": {
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its picture; `null` without one."
+          },
           "id": {
             "$ref": "#/components/schemas/OrgId",
             "description": "The org."
@@ -51141,6 +51148,13 @@
                 "role"
               ],
               "properties": {
+                "avatar_url": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Its picture; `null` without one."
+                },
                 "id": {
                   "$ref": "#/components/schemas/OrgId",
                   "description": "The org."

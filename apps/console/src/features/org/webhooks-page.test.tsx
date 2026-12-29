@@ -123,6 +123,7 @@ describe("webhooks", () => {
     await user.click(await screen.findByRole("option", { name: /^Slack/ }));
     expect(await within(dialog).findByText("Whatever people chose for their own emails, the webhook gets these.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("checkbox", { name: "Provider keys need attention" }));
+    expect(within(dialog).getByRole("checkbox", { name: "A key expires" }), "any key of the organization").toBeInTheDocument();
     await user.click(within(dialog).getByRole("checkbox", { name: "Budget alerts" }));
     await hoverReason(user, within(dialog).getByRole("button", { name: "Add webhook" }), "Choose at least one notice");
     await user.click(within(dialog).getByRole("checkbox", { name: "Budget alerts" }));

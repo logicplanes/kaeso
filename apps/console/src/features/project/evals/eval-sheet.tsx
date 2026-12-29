@@ -250,8 +250,9 @@ function ResultBadge({ n, result }: { n: number; result: ResultView }) {
   if (result.state === "running") return <Badge tone="info">{t("project.evals.badgeRunning", "{n}: running", { n })}</Badge>;
   if (result.state === "skipped") return <Badge>{t("project.evals.badgeSkipped", "{n}: skipped", { n })}</Badge>;
   if (result.state !== "done") return <Badge>{t("project.evals.badgeWaiting", "{n}: waiting", { n })}</Badge>;
+  if (!scores.length) return <Badge>{t("project.evals.badgeDone", "{n}: done", { n })}</Badge>;
   return (
-    <Badge tone={scores.length === 0 ? "neutral" : passed === scores.length ? "success" : passed === 0 ? "danger" : "warning"}>
+    <Badge tone={passed === scores.length ? "success" : passed === 0 ? "danger" : "warning"}>
       {t("project.evals.badgePassed", "{n}: {passed} of {count}", { n, passed, count: scores.length })}
     </Badge>
   );

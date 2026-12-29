@@ -764,6 +764,8 @@
   "models.source.setHere": "set here",
   "models.status": "Status",
   "models.thinkingBindingHint": "Replayed thinking must come from the same conversation.",
+  "models.tickedElsewhere": "Also ticked: {list}",
+  "models.tickedOf": "{count} from {provider}",
   "models.timeoutHint": "Empty uses the instance's request timeout.",
   "models.tokens": "{tokens} tokens",
   "models.tryInPlayground": "Try in Playground",

@@ -98,6 +98,23 @@ describe("creating a role", () => {
     expect([...body.rights].sort()).toEqual(["members.view", "org.update", "org.view", "usage.share"]);
   });
 
+  it("counts its steps only once where the role applies has decided how many there are", async () => {
+    signedIn();
+    on("GET", "orgs/:org/members", paged([member()]));
+    serveRoles();
+    const { user, dialog } = await openDialog();
+    expect(within(dialog).queryByText(/^Step \d of/)).not.toBeInTheDocument();
+    await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Support agent");
+    await user.click(within(dialog).getByRole("radio", { name: /Organization role/ }));
+    expect(within(dialog).queryByText(/^Step \d of/)).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    expect(await within(dialog).findByText("Step 2 of 3")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Back" }));
+    await user.click(await within(dialog).findByRole("radio", { name: /Project role/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    expect(await within(dialog).findByText("Step 2 of 2")).toBeInTheDocument();
+  });
+
   it("takes a name before the existing roles have loaded", async () => {
     signedIn();
     on("GET", "orgs/:org/members", paged([member()]));

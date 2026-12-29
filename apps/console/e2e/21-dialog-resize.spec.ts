@@ -53,15 +53,18 @@ window.kaesoResize = {
     this.duration = box ? parseFloat(getComputedStyle(box).getPropertyValue("--k-duration-dialog")) : 0;
     this.easing = box ? getComputedStyle(box).getPropertyValue("--k-ease-drawer").trim() : "";
     this.recording = true;
-    const painted = new MessageChannel();
     const sample = () => {
       if (!box?.isConnected || !this.recording) return;
       const r = box.getBoundingClientRect();
       samples.push({ t: Number(document.timeline.currentTime), w: r.width, h: r.height, cx: r.left + r.width / 2 - innerWidth / 2, cy: r.top + r.height / 2 - innerHeight / 2, top: r.top });
-      requestAnimationFrame(() => painted.port2.postMessage(null));
+      requestAnimationFrame(() => (probe.style.height = probe.offsetHeight === 1 ? "2px" : "1px"));
     };
-    painted.port1.onmessage = sample;
+    // Another size in each frame, so it is measured as the frame's last step, after the dialog. A task after the frame may
+    // come only once something new has arrived, and would read what is never painted.
+    const probe = document.body.appendChild(document.createElement("i"));
+    probe.style.cssText = "position: fixed; visibility: hidden; width: 1px; height: 1px";
     sample();
+    new ResizeObserver(sample).observe(probe);
   },
   stop() {
     this.recording = false;
