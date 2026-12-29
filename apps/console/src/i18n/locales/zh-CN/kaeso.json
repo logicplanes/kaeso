@@ -759,6 +759,7 @@
   "kaeso.analytics.allFailures": "全部类型",
   "kaeso.analytics.failed": "无法加载用量",
   "kaeso.tiles.more": "{count, plural, other {另外 # 个}}",
+  "kaeso.tiles.parts": "分为 {count} 项",
   "kaeso.analytics.unseenMember": "成员 {id}",
   "kaeso.analytics.unseenProject": "项目 {id}",
   "kaeso.analytics.unseenProviderKey": "服务商密钥 {id}",

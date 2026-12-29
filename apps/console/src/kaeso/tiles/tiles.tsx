@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, 
 import { Icon, icons } from "@logicplanes/kaeso-ui";
 import { joinClauses, joinList } from "~/format/labels";
 import { t } from "~/i18n";
-import { HEAD, PAD, TALL, layBoard, planBoard, type BoardTile, type BoardWords, type PlacedTile } from "./board";
+import { FOOT, HEAD, HEAD_OF_TWO, PAD, TALL, layBoard, planBoard, type BoardTile, type BoardWords, type PlacedTile } from "./board";
 import { AREA, colorsOf, FULL, LINE, names, ON_FULL, useRoom } from "./drawing";
 import type { TileBox } from "./layout";
 import { useWordWidth, wide } from "./word-width";
@@ -47,13 +47,14 @@ export interface TilesProps {
 
 export const TILES_REST = "tiles:rest";
 
-const NARROW = 560;
+const NARROW = 500;
 // How long what a person did may still change the board's height, in milliseconds.
 const GLIDE = 600;
 
 const sum = (values: readonly number[]) => values.reduce((a, v) => a + v, 0);
 const nowOf = (f: TileField) => f.now ?? f.value;
 type Format = (v: number) => string;
+const more = (count: number) => t("kaeso.tiles.more", "{count, plural, other {# more}}", { count });
 
 interface Drawn {
   line: string;
@@ -100,6 +101,7 @@ function Skyline({
   width,
   height,
   end,
+  over = 0,
 }: {
   course: readonly number[];
   at: number | null;
@@ -110,6 +112,8 @@ function Skyline({
   width: number;
   height: number;
   end?: boolean | undefined;
+  /** How far over its tile's foot it stands. */
+  over?: number | undefined;
 }) {
   const whole = running && course.length > 1 ? course.slice(0, -1) : course;
   const most = Math.max(...whole, 0) || 1;
@@ -119,7 +123,7 @@ function Skyline({
   const step = (i: number) => ({ x: x(i), y: y(course[i]!), width: Math.max(2, x(i + 1) - x(i)), height });
   const last = course.length - 1;
   return (
-    <svg width={width} height={height} className={names("absolute bottom-0 block", end ? "right-0" : "left-0")} aria-hidden data-course="">
+    <svg width={width} height={height} className={names("absolute block", end ? "right-0" : "left-0")} style={{ bottom: over }} aria-hidden data-course="">
       <path d={`${top}V${height + 1}H0Z`} fill={area} opacity={at === null ? soft : soft * 0.55} />
       <path d={top} fill="none" stroke={line} strokeWidth={STROKE} opacity={at === null ? 1 : 0.45} />
       {whole !== course && at !== last && !!course[last] && <rect {...step(last)} fill={area} opacity={soft / 2} />}
@@ -226,20 +230,24 @@ function Tile({
   const here = placed ?? last;
   if (!here) return null;
   const gone = state === "away" || !placed;
-  const { box } = here;
+  const { box, two, whole } = here;
+  const top = two ? HEAD_OF_TWO : HEAD;
   const by = new Map(tile.fields.map((f) => [f.id, f]));
   // A tile that stepped aside keeps its place of before, whose fields it may not have any more.
   const of = (ids: readonly string[]) => ids.flatMap((id) => by.get(id) ?? []);
-  const more = (count: number) => t("kaeso.tiles.more", "{count, plural, other {# more}}", { count });
   const value = format(nowOf(tile));
   const change = step === null ? (tile.change ?? "") : "";
-  // One that isn't made of fields carries its own course and tone, without a second frame that says nothing.
-  const whole = tile.fields.length === 0;
+  // One that stands without fields carries its own course and tone.
   const tone = whole && step === null ? toneOf(tile.tone) : undefined;
   const leads = !!tone && tile.tone === "lead";
   const drawn = leads ? ON_IT : USUAL;
   const head = wide(tile.label) + wide(value, 20);
+  // Beside the name only what fits is said; under it the comparison follows the sum.
+  const changed = change && (two ? wide(value, 20) + wide(change) + 36 : head + wide(change) + 84) < box.w && (
+    <span className={names("tabular", !leads && "text-fg-secondary")}>{change}</span>
+  );
   const foot = of(here.foot);
+  const under = whole && foot.length ? FOOT + PAD : 0;
   const only = foot.length === 1 && wide(foot[0]!.label, 13) + wide(format(nowOf(foot[0]!)), 13) + 60 < box.w ? foot[0] : undefined;
   return (
     <section
@@ -249,16 +257,18 @@ function Tile({
       className={names("absolute overflow-hidden rounded-panel bg-fill-1 tile-motion", gone && "invisible opacity-0", state === "open" && "z-10")}
       style={{ left: box.x, top: box.y, width: box.w, height: box.h, ...tone }}
     >
-      {whole && !!tile.course?.length && box.h > HEAD + 24 && (
-        <Skyline course={tile.course} at={step} running={running} {...drawn} width={box.w} height={box.h - HEAD - PAD} />
+      {whole && !!tile.course?.length && box.h > top + under + 24 && (
+        <Skyline course={tile.course} at={step} running={running} {...drawn} width={box.w} height={box.h - top - PAD - under} over={under} />
       )}
-      <h3 className="absolute inset-x-0 top-0 flex h-48 items-center gap-8 px-14 text-body whitespace-nowrap text-fg">
+      <h3 className={names("absolute inset-x-0 top-0 flex items-center gap-x-8 px-14 text-body whitespace-nowrap text-fg", two ? "flex-wrap pt-14" : "h-48")}>
         {tile.mark}
         <span className="min-w-0 flex-1 truncate text-left font-medium">{tile.label}</span>
-        {change && head + wide(change) + 84 < box.w && <span className={names("tabular", !leads && "text-fg-secondary")}>{change}</span>}
-        <span className={names("font-medium tabular", head + 76 <= box.w ? "text-title" : "text-body")}>{value}</span>
+        {two && <span className="h-2 w-full" />}
+        {!two && changed}
+        <span className={names("font-medium tabular", two || head + 76 <= box.w ? "text-title" : "text-body")}>{value}</span>
+        {two && changed}
       </h3>
-      <div className="absolute" style={{ left: PAD, top: HEAD, width: Math.max(0, box.w - 2 * PAD), height: Math.max(0, box.h - HEAD - PAD) }}>
+      <div className="absolute" style={{ left: PAD, top, width: Math.max(0, box.w - 2 * PAD), height: Math.max(0, box.h - top - PAD) }}>
         {/* In an order that never changes, so a field that moves is the same element where it was and where it goes. */}
         {[...here.fields]
           .sort((a, b) => a.id.localeCompare(b.id))
@@ -286,10 +296,12 @@ function Tile({
                 {only.mark}
                 <span>{only.label}</span>
               </>
+            ) : whole ? (
+              t("kaeso.tiles.parts", "Split into {count}", { count: foot.length })
             ) : (
               more(foot.length)
             )}
-            <span className="ms-auto text-fg tabular">{format(sum(foot.map(nowOf)))}</span>
+            {!whole && <span className="ms-auto text-fg tabular">{format(sum(foot.map(nowOf)))}</span>}
           </p>
         )}
       </div>
@@ -307,7 +319,7 @@ function Tile({
 
 /** What is too small to stand beside the others, as one line with their marks, their names where all of them fit, and their sum. */
 function Rest({ tiles, width, format, onOpen }: { tiles: readonly TileGroup[]; width: number; format: Format; onOpen?: (() => void) | undefined }) {
-  const count = t("kaeso.tiles.more", "{count, plural, other {# more}}", { count: tiles.length });
+  const count = more(tiles.length);
   const value = format(sum(tiles.map(nowOf)));
   // One that is gone and has no mark of its own comes last.
   const listed = [...tiles].sort((a, b) => Number(!a.mark) - Number(!b.mark));
@@ -363,10 +375,7 @@ export function Tiles({
   // Before its width is known it takes all its room, or it would be measured without a height and grow into it afterwards.
   const narrow = width > 0 && width < NARROW;
   const wordWidth = useWordWidth();
-  const words = useMemo<BoardWords>(
-    () => ({ width: wordWidth, write: formatValue, more: (count) => t("kaeso.tiles.more", "{count, plural, other {# more}}", { count }) }),
-    [formatValue, wordWidth],
-  );
+  const words = useMemo<BoardWords>(() => ({ width: wordWidth, write: formatValue, more }), [formatValue, wordWidth]);
   const now = useMemo(() => standing(tiles), [tiles]);
   // The values of the period decide which tiles stand and how they are cut, so pointing at a step, which changes only what counts
   // now, plans nothing anew.

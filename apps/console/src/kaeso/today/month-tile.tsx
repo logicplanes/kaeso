@@ -8,6 +8,7 @@ import { joinClauses } from "~/format/labels";
 import { t } from "~/i18n";
 import { RouterLink } from "~/shell/router-link";
 import { AREA, LINE, names, useRoom } from "~/kaeso/tiles/drawing";
+import { lengthOf } from "./lengths";
 import { monthOf } from "./month";
 import { wholeMoney } from "./whole-money";
 
@@ -63,9 +64,17 @@ export function MonthTile({ month, currency, money, showCost, dayOver, href, set
         ? t("kaeso.today.month.until", "until {day}", { day: dayAt(at) })
         : t("kaeso.today.month.expectedOn", "expected on {day}", { day: dayAt(at) });
   const expected = m.end === undefined ? undefined : t("kaeso.today.month.expected", "{amount} expected", { amount: write(m.end) });
+  const top = any ? Math.max(52, ceiling + 14) : 18;
   // In its own currency, which stays when the organization's changes.
   const set = showCost ? month.budget : undefined;
   const budget = set ? t("kaeso.today.month.budget", "Budget {amount}", { amount: wholeMoney(moneyIn(set.currency), set.amount) }) : undefined;
+  // Where the stair would come nearer than 12px to the last line of words, that stands beside the budget's, if
+  // both have room there and 12px between them.
+  const wide = lengthOf(expected);
+  const beside = lengthOf(budget ?? (setBudget && t("kaeso.today.month.setBudget", "Set a budget")));
+  const step = Math.min(m.sums.length - 1, Math.floor(((32 + wide) / width) * count) || 0);
+  const crossed = any && y(m.sums[step]!) < top + 84;
+  const above = crossed && !m.gone && m.lastsUntil === undefined && wide + beside + 52 <= width;
   return (
     <section
       ref={room}
@@ -122,6 +131,7 @@ export function MonthTile({ month, currency, money, showCost, dayOver, href, set
               : t("kaeso.today.month.lasts", "Lasts until {day}", { day: dayOfMonth(`${today.slice(0, 8)}${String(m.lastsUntil).padStart(2, "0")}`) })}
           </span>
         )}
+        {above && <span className="mr-auto">{expected}</span>}
         {budget && <span>{budget}</span>}
         {!budget && setBudget && (
           <span className="pointer-events-auto">
@@ -131,10 +141,10 @@ export function MonthTile({ month, currency, money, showCost, dayOver, href, set
           </span>
         )}
       </span>
-      <span className="pointer-events-none absolute left-20 block" style={{ top: any ? Math.max(52, ceiling + 14) : 18 }}>
+      <span className="pointer-events-none absolute left-20 block" style={{ top }}>
         <span className="block text-metric text-fg tabular">{write(shown)}</span>
         <span className="mt-4 block text-body text-fg">{says}</span>
-        {any && expected && <span className="block text-body text-fg-secondary tabular">{expected}</span>}
+        {any && !crossed && expected && <span className="block text-body text-fg-secondary tabular">{expected}</span>}
       </span>
     </section>
   );

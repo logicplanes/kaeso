@@ -18,7 +18,7 @@ import { useProviders } from "~/kaeso/providers";
 import { orgPath, projectPath } from "~/shell/pages";
 import { useRoom } from "~/kaeso/tiles/drawing";
 import { useLate } from "~/shell/use-loading";
-import { BigDial, figureToday, SmallDials, writeIn } from "./dial-art";
+import { BigDial, figureToday, PHONE, SmallDials, writeIn } from "./dial-art";
 import { dialOf, polar, quarterOf, QUARTERS, type Figure } from "./dial";
 import { useFirst, waiting } from "./first-tile";
 import { tail } from "~/format/id-tail";
@@ -30,8 +30,6 @@ import { NeedsTile } from "./needs-tile";
 const weekday = dayFormat({ weekday: "long" });
 // How long the board waits for the words that decide its height, in milliseconds.
 const TOO_LONG = 3000;
-// Under this width the board is a phone's, as today.css has it.
-const PHONE = 580;
 
 interface Scope {
   org: string;
@@ -44,8 +42,8 @@ function Waiting() {
   const plate = "min-w-0 rounded-panel bg-fill-1";
   return (
     <div className="today-board" aria-busy>
-      <section className={`${plate} grid items-center justify-items-center`} style={{ gridArea: "dial" }}>
-        <svg viewBox="0 0 200 200" className="h-4/5 w-4/5" aria-hidden>
+      <section className={`${plate} today-dial relative`} style={{ gridArea: "dial" }}>
+        <svg viewBox="0 0 200 200" className="absolute inset-0 m-auto h-4/5 w-4/5" aria-hidden>
           {Array.from({ length: QUARTERS }, (_, i) => {
             const [cx, cy] = polar(100, 92, i);
             return <circle key={i} cx={cx} cy={cy} r={1} fill="var(--today-usual)" />;
@@ -53,7 +51,7 @@ function Waiting() {
         </svg>
       </section>
       {["need", "one", "two"].map((area) => (
-        <section key={area} className={`${plate} p-20`} style={{ gridArea: area }}>
+        <section key={area} className={`${plate} p-20 ${area === "need" ? "" : "today-small"}`} style={{ gridArea: area }}>
           <Skeleton shape="line" className="w-3/5" />
         </section>
       ))}
@@ -182,7 +180,7 @@ function Board({ scope, overview, never, step, hasKeys }: { scope: Scope; overvi
   return (
     <div ref={room} className="today-board">
       <section
-        className="today-dial tiles-blue relative min-h-0 min-w-0 overflow-hidden rounded-panel bg-fill-1"
+        className="today-dial tiles-blue relative min-w-0 overflow-hidden rounded-panel bg-fill-1"
         style={{ gridArea: "dial" }}
         aria-label={figureToday(figure)}
       >
@@ -197,7 +195,7 @@ function Board({ scope, overview, never, step, hasKeys }: { scope: Scope; overvi
         />
       </section>
       {step ?? needs}
-      <SmallDials dials={[small(a, "one"), small(b, "two")]} now={now} over={width < PHONE} onPress={setFigure} />
+      <SmallDials dials={[small(a, "one"), small(b, "two")]} now={now} board={width} onPress={setFigure} />
       <div className="today-low">
         <MonthTile
           currency={overview.currency}
@@ -210,6 +208,7 @@ function Board({ scope, overview, never, step, hasKeys }: { scope: Scope; overvi
         />
         <HoursTile
           title={models ? t("kaeso.today.modelsByHour", "Models by the hour") : t("kaeso.today.projectsByHour", "Projects by the hour")}
+          phone={width < PHONE}
           rows={rows}
           total={total}
           all={all}

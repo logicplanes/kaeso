@@ -18,7 +18,6 @@ export interface HourRow {
 }
 
 const ROW = 40;
-const PHONE = 520;
 const ON_PHONE = 6;
 const two = (n: number) => String(n % 24).padStart(2, "0");
 const at = (hours: OverviewHours, figure: Figure, h: number) => Number(hours[figure]?.[h] ?? 0);
@@ -77,6 +76,8 @@ function Fields({
 
 export interface HoursTileProps {
   title: string;
+  /** Whether it has the whole width of a phone's board: each name then stands over its hours. */
+  phone: boolean;
   rows: readonly HourRow[];
   /** How many there are, also those the gateway left out. */
   total: number;
@@ -91,9 +92,8 @@ export interface HoursTileProps {
 }
 
 /** Each project's or model's day hour by hour, as many as have room; the rest in one line. */
-export function HoursTile({ title, rows, total, all, figure, write, last, hour, onHour }: HoursTileProps) {
+export function HoursTile({ title, phone, rows, total, all, figure, write, last, hour, onHour }: HoursTileProps) {
   const [room, { width, height }] = useRoom<HTMLDivElement>();
-  const phone = width > 0 && width < PHONE;
   const sorted = [...rows].sort((a, b) => amount(b.so_far, figure) - amount(a.so_far, figure) || b.so_far.requests - a.so_far.requests);
   const fits = phone ? ON_PHONE : Math.max(1, Math.floor(height / ROW));
   const shown = total > fits ? sorted.slice(0, Math.max(1, fits - 1)) : sorted;
@@ -101,7 +101,10 @@ export function HoursTile({ title, rows, total, all, figure, write, last, hour, 
   const more = total - shown.length;
   const valueOf = (r: HourRow) => (hour === null ? amount(r.so_far, figure) : at(r.hours, figure, hour));
   const said = (v: number) => (v > 0 ? write(v) : "–");
-  const columns = phone ? undefined : { gridTemplateColumns: "176px minmax(0, 1fr) 64px" };
+  // As wide as most names, and never so wide that the hours would be slivers.
+  const columns = phone
+    ? undefined
+    : { gridTemplateColumns: `${Math.max(112, Math.min(width > 640 ? 208 : 176, Math.round(width * 0.55 - 105)))}px minmax(0, 1fr) 64px` };
   const pressed = "cursor-pointer rounded-item px-12 text-start transition-control hover:bg-fill-2 focus-ring-inset";
   return (
     <section className="tiles-blue flex min-h-0 min-w-0 flex-col rounded-panel bg-fill-1 px-8 pt-14 pb-8" style={{ gridArea: "hours" }}>
