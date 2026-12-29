@@ -129,6 +129,29 @@ test("no page leaves an answer that was asked for early", async ({ browser, answ
   expect(left).toEqual({});
 });
 
+test("a route that isn't there is asked for as often as without the early question, and nothing is left running", async ({ browser, answers }) => {
+  const context = await browser.newContext();
+  const tab = await context.newPage();
+  await served(tab, answers);
+  const gone = "/orgs/org_northwind/projects/proj_checkout/models/aliases/al_gone";
+  await context.route(/\/platform\/.*\/aliases\/al_gone$/, (route) =>
+    route.fulfill({ status: 404, headers: { "cache-control": "no-store" }, json: { error: { type: "not_found", message: "No such alias." } } }),
+  );
+  const running = new Set<string>();
+  const asked: string[] = [];
+  tab.on(
+    "request",
+    (request) => void (running.add(request.url()), request.url().endsWith("/platform/v1" + gone.replace("/models", "")) && asked.push(request.url())),
+  );
+  for (const ends of ["requestfinished", "requestfailed"] as const) tab.on(ends as "requestfinished", (request) => void running.delete(request.url()));
+  await tab.goto(ORIGIN + gone);
+  await expect(tab.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect.poll(() => [...running], { timeout: 10_000 }).toEqual([]);
+  // The page's loader and the page itself; the early answer is the first of them.
+  expect(asked).toHaveLength(2);
+  await context.close();
+});
+
 const BOARDS = [
   { path: "/orgs/org_northwind/analytics", asks: "/orgs/org_northwind/usage/split", shows: "GPT-6.2 Sol" },
   { path: "/orgs/org_northwind/projects/proj_checkout", asks: "/projects/proj_checkout/overview", shows: "gpt-5.4-mini" },

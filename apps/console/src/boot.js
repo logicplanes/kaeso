@@ -38,11 +38,15 @@
   // stay in this page's memory: see src/api/early.ts.
   const early = (globalThis.kaesoEarly = new Map());
   const ask = (href) => {
-    const answer = fetch(href, { credentials: "include" });
+    // A refusal is read at once: an answer that may not be stored runs on, and keeps its connection, until somebody reads it, and
+    // whoever has no right to a page is led on without a look at what it asked for.
+    const answer = fetch(href, { credentials: "include" }).then(async (response) => (response.ok ? response : new Response(await response.text(), response)));
     answer.catch(() => {});
     early.set(href, { since: Date.now(), answer });
     return answer;
   };
+  // As long as src/api/early.ts gives them out. What nobody has taken by then is let go.
+  setTimeout(() => early.forEach(({ answer }) => answer.then((response) => response.body?.cancel()).catch(() => {})), 30_000);
   const session = ask("/platform/v1/auth/session");
   const [, org, project] = /^\/orgs\/([\w-]+)(?:\/projects\/([\w-]+))?/.exec(path) ?? [];
   if (!org) return;

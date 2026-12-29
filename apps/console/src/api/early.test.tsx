@@ -74,10 +74,37 @@ describe("an answer the page's address asked for before the console was in", () 
     expect(requests("GET", "auth/session")).toHaveLength(1);
   });
 
+  it("is taken as it is when it says that a route isn't there, so the page doesn't ask once more than without it", async () => {
+    const gone = `/platform/v1/orgs/${ORG}/projects/proj_1/aliases/al_gone`;
+    window.kaesoEarly = new Map(Object.entries({ [gone]: early({ error: { type: "not_found", message: "No such alias." } }, { status: 404 }) }));
+    const answer = await askOrTakeEarly(new Request(`${window.location.origin}${gone}`));
+    expect([answer.status, await answer.json()]).toEqual([404, { error: { type: "not_found", message: "No such alias." } }]);
+    expect(requests("GET", "orgs/:org/projects/:project/aliases/:alias")).toHaveLength(0);
+  });
+
   it("is asked for again when it got lost on the way, and a second failure is the console's own", async () => {
     window.kaesoEarly = new Map(Object.entries({ [PROVIDERS]: { since: Date.now(), answer: Promise.reject(new TypeError("Failed to fetch")) } }));
     on("GET", "orgs/:org/providers", apiError(403, "permission_denied", "You can't see these providers."));
     await expect(providers()).rejects.toMatchObject({ type: "permission_denied", message: "You can't see these providers." });
+  });
+
+  it("doesn't keep its connection when nobody takes it: refused, too old, or thrown away", async () => {
+    const ended = vi.fn();
+    const answer = (status: number, since = Date.now()) => ({
+      since,
+      answer: Promise.resolve(new Response(new ReadableStream({ cancel: ended }), { status })),
+    });
+    window.kaesoEarly = new Map(Object.entries({ [PROVIDERS]: answer(404) }));
+    expect(await providers()).toEqual(["asked by the console"]);
+    await waitFor(() => expect(ended).toHaveBeenCalledTimes(1));
+    window.kaesoEarly = new Map(Object.entries({ [PROVIDERS]: answer(200, Date.now() - 60_000) }));
+    expect(await providers()).toEqual(["asked by the console"]);
+    await waitFor(() => expect(ended).toHaveBeenCalledTimes(2));
+    window.kaesoEarly = new Map(
+      Object.entries({ [PROVIDERS]: answer(200), "/platform/v1/lost": { since: 0, answer: Promise.reject(new TypeError("Failed to fetch")) } }),
+    );
+    dropEarly();
+    await waitFor(() => expect(ended).toHaveBeenCalledTimes(3));
   });
 
   it("isn't taken any more after half a minute, as when a laptop slept meanwhile", async () => {

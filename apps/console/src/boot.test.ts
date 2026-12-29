@@ -117,6 +117,29 @@ describe("what runs before the console's code is in", () => {
     });
   });
 
+  it("keeps no connection for an answer nobody takes: a refusal is read at once, and what is left after half a minute is let go", async () => {
+    vi.useFakeTimers();
+    const ended = vi.fn();
+    const refusal = Response.json({ error: { type: "not_found" } }, { status: 404, headers: { "x-from": "the gateway" } });
+    const left = new Response(new ReadableStream({ cancel: ended }));
+    vi.stubGlobal("fetch", (href: string) =>
+      href.endsWith("/aliases/al_gone")
+        ? Promise.resolve(refusal)
+        : href.endsWith("/models")
+          ? Promise.resolve(left)
+          : Promise.reject(new TypeError("Failed to fetch")),
+    );
+    open("/orgs/org_1/projects/proj_1/models/aliases/al_gone");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(refusal.bodyUsed).toBe(true);
+    const handed = await window.kaesoEarly?.get(`${PROJECT}/aliases/al_gone`)?.answer;
+    expect([handed?.status, handed?.headers.get("x-from"), await handed?.json()]).toEqual([404, "the gateway", { error: { type: "not_found" } }]);
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(ended).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(ended).toHaveBeenCalledOnce();
+  });
+
   it("asks on Models for what is in the list, and in the route editor only for the alias its address names", () => {
     const models = "/orgs/org_1/projects/proj_1/models";
     const asked = (path: string) => {
