@@ -103,6 +103,7 @@ Kaeso liest jede Anfrage so, wie `/v1/messages` eine Live-Anfrage liest, bevor i
 - Jede Anfrage hat eine eigene `custom_id`, 1 bis 64 Buchstaben, Ziffern, `_` oder `-`, und `params`, die eine gültige Messages-Anfrage sind.
 - Eine Anfrage lässt `stream`, `speed` und `fallbacks` weg und verlangt `max_tokens` von mindestens 1, wie Anthropic es in einem Batch fordert. Ein `thread` wird abgelehnt, wie bei einer Live-Anfrage.
 - Das Modell wird wie bei einer Live-Anfrage aufgelöst, nach Name, `provider/model` oder ID, und der Schlüssel muss es nutzen dürfen. Ein Alias wird abgelehnt: Ein Batch nennt ein Modell. Ebenso ein abgeschaltetes Modell oder eines, das Anthropic dem Schlüssel des Projekts nicht bereitstellt.
+- Auch jedes weitere Modell, das eine Anfrage nennt, etwa das eines Werkzeugs, muss der Schlüssel nutzen dürfen ([das Modell](../concepts/request-flow.md#das-modell)).
 - Das Modell kann, was jede Anfrage von ihm verlangt, etwa Tools oder Thinking, und jedes Tool-Ergebnis folgt seinem Tool-Aufruf.
 - Der Anthropic-Schlüssel des Projekts ist ein API-Schlüssel.
 - Das Projekt nutzt keine [Guardrails](../console/guardrails.md). Eine Guardrail prüft jede Anfrage und Antwort im Vorbeigehen, und die Anfragen und Antworten eines Batches kommen nicht einzeln vorbei.

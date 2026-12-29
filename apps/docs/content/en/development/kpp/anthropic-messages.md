@@ -180,7 +180,8 @@ Schema `Message`.
 | `usage.output_tokens` | `usage.output_tokens` | Includes thinking. |
 | `usage.output_tokens_details.thinking_tokens` | `usage.reasoning_tokens` | |
 | `usage.server_tool_use.web_search_requests` | `usage.web_searches` | The searches Anthropic bills per search; a stream's last usage counts every search of the reply. |
-| `usage.iterations` of type `compaction` | `usage.passes`, and added to the token counts | Anthropic bills a compaction but leaves it out of the counts at the top. Every other iteration is in them already. |
+| `usage.iterations` of type `compaction` | `usage.passes`, and added to the token counts | Anthropic bills a compaction but leaves it out of the counts at the top. Apart from an attempt that declined, every other iteration is in them already. |
+| `usage.iterations` of type `message` or `fallback_message`, from another model than the last `fallback_message` | `declined_attempts`, outside the token counts | An attempt that declined before a fallback model answered. Anthropic bills it at its own model's prices, so the gateway adds its cost. The last `fallback_message` names the model that answered (`fallback_that_answered`). |
 | `usage.speed: "fast"`, `usage.inference_geo: "us"`, an `advisor_message` iteration | `usage.billed_as`: `fast`, `us`, `advisor_message` | What isn't billed at the model's list price. |
 | the whole `usage` (with `server_tool_use`, `service_tier`, `inference_geo`, `iterations` and unknown keys) | `usage.raw` (bound to its origin) | Written again with the same keys and values for Anthropic replies. |
 

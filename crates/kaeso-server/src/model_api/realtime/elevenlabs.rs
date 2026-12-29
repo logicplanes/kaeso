@@ -314,6 +314,7 @@ impl Opening {
             caller: caller.clone(),
             catalogue_model_id: entry.id,
             model_id: eff.model_id.clone(),
+            further: Vec::new(),
             provider: crate::model_api::hooks::Serving::of(&eff.provider),
             kind,
             at: self.started_at,

@@ -87,6 +87,9 @@ pub struct Admission {
     pub catalogue_model_id: Uuid,
     // The provider's model the entry calls, which an organization's limit names.
     pub model_id: String,
+    // Further models the request names, by catalogue id and the provider's model: a limit that
+    // counts one of them counts the request.
+    pub further: Vec<(Uuid, String)>,
     pub provider: Serving,
     pub kind: RequestKind,
     pub at: OffsetDateTime,
@@ -130,6 +133,9 @@ pub struct Reservation {
     pub(crate) left: Vec<Left>,
     /// The session whose limits admitted the request, which its charge counts in too.
     pub(crate) session: Option<kaeso_core::limits::SessionKey>,
+    /// For a request that names several models: those of `holds` that only limits on its further
+    /// ones made.
+    pub(crate) beside: Option<Vec<String>>,
 }
 
 /// How much of one enforced limit an app has left, for the `kaeso-limits` reply header.
@@ -280,6 +286,9 @@ pub struct Outcome {
     pub prices: Option<Fields>,
     /// Where `prices` come from: the project's own price or the catalogue's.
     pub price_origin: Option<kaeso_core::catalogue::prices::PriceOrigin>,
+    /// The models of which one may answer, the request's own first; empty for a request that names
+    /// no further one.
+    pub may_answer: Vec<crate::services::further_models::MayAnswer>,
     /// What a source said an observed request cost, used when Kaeso has no prices for its model.
     pub observed_cost: Option<rust_decimal::Decimal>,
     pub stream: bool,

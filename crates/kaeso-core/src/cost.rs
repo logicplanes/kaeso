@@ -6,9 +6,11 @@ use rust_decimal::prelude::ToPrimitive;
 
 use crate::catalogue::{Fields, UnitPrice};
 
+mod named;
 mod settings;
 mod unpriced;
 
+pub use named::{Attempt, Further, answers_as, fallback_attempts, further_models};
 pub use settings::{VideoSettings, image_style, video_settings};
 pub use unpriced::{
     LONG_CONTEXT_TOKENS, ProviderRun, Unpriced, cap_searches, provider_run, unpriced,
@@ -814,6 +816,15 @@ impl MediaUnits {
     // One video's length, which a price for longer clips compares with.
     fn clip_ms(&self) -> Option<u64> {
         (self.output_ms > 0).then(|| self.output_ms / self.output_videos.max(1))
+    }
+
+    /// Whether it holds nothing but what another model cost, so the request measured no media.
+    pub fn only_beside(&self) -> bool {
+        !self.beside.is_zero()
+            && MediaUnits {
+                beside: Decimal::ZERO,
+                ..self.clone()
+            } == MediaUnits::default()
     }
 
     /// The unit the request log names these units by, with what went in and what came out:

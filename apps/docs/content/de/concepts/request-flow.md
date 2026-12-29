@@ -60,6 +60,8 @@ Kaeso sucht den Modellnamen im Katalog des Projekts: zuerst als Alias, dann als 
 
 Darf das Mitglied oder der Schlüssel das Modell nicht nutzen, erhält die Anfrage ebenfalls 404. Die Meldung ist dieselbe wie bei einem unbekannten Namen, damit ein Schlüssel nicht erfährt, welche anderen Modelle das Projekt hat. Ein Modell, das sein Anbieter abgeschaltet hat, erhält 410 mit dem Tag der Abschaltung und dem Nachfolger; in einem Alias weicht die Route auf ihren nächsten Schritt aus ([Modell-Lebenszyklus](model-lifecycle.md#nach-der-abschaltung)).
 
+Dasselbe gilt für jedes weitere Modell, das die Anfrage ihrem Anbieter nennt: die Ausweichmodelle eines Gateways wie OpenRouters `models` oder Vercels `providerOptions.gateway.models`, Claudes `fallbacks` und das `model` eines Werkzeugs oder Plugins, das der Anbieter ausführt. Jedes muss im Katalog des Projekts stehen und dem Mitglied und dem Schlüssel offenstehen; der 404 nennt das Feld, und ein Admin kann das Modell hinzufügen. Ein Name, den weder das Projekt noch KPMR kennt, erhält 404, wenn das Mitglied oder der Schlüssel eine Modellliste hat, und 403 unter einem Ausgabenbudget, das keinen Preis dafür hat; sonst kommt er durch. Dasselbe gilt für eine Auswahl, die der Anbieter trifft, etwa Claudes `fallbacks: "default"` oder OpenRouters `preset`, nur mit 400 statt 404. Antwortet ein weiteres Modell, zählt und kostet die Anfrage als dieses Modell.
+
 Der Katalogeintrag sagt, was das Modell kann. Kaeso antwortet mit 400, wenn eine Anfrage etwas braucht, das dem Modell fehlt:
 
 - Bilder, PDFs, Tools, ein JSON-Schema, `enabled`-Denken oder ein Denk-Budget;

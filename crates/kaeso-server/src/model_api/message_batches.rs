@@ -41,6 +41,7 @@ use super::hooks::Caller;
 use super::pipeline;
 use crate::http::client_ip::ClientIp;
 use crate::http::decompress::{self, Encoding};
+use crate::services::further_models;
 use crate::state::AppState;
 use crate::telemetry::Said;
 
@@ -448,6 +449,9 @@ async fn create(
             ..
         } = r;
         let encoded = encode_line(i, &mut req, eff, &mut served)?;
+        let named = kaeso_core::cost::further_models(&req, D);
+        further_models::effective(state, &models, caller, entry, named)
+            .map_err(|f| at_request(i, further_models::refusal(&f)))?;
         demand.add(&req, D, &eff.provider, (encoded.body.len(), 0));
         lines.push(EncodedLine::new(custom_id, encoded));
     }
@@ -484,6 +488,7 @@ async fn create(
     };
     let held = super::batch_limits::admit_batch(
         state,
+        &models,
         caller,
         (batch_id, now),
         (entry, eff, target.percent),

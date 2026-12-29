@@ -739,6 +739,100 @@ async fn a_file_is_refused_by_the_line_that_breaks_the_rules() {
 }
 
 #[tokio::test]
+async fn a_files_further_models_are_held_to_the_keys_models_on_upload_and_when_it_runs() {
+    let env = env().await;
+    let base = format!("/orgs/{}/projects/{}", env.owner.org_id, env.project);
+    let r = env
+        .app
+        .post(
+            &format!("{base}/models"),
+            json!({ "provider": "openai", "model_id": "gpt-image-1-mini" }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let image = r.body["id"].clone();
+    let models = env
+        .app
+        .get(&format!("{base}/models"), &env.owner.cookie)
+        .await;
+    let gpt = models.body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["model_id"] == "gpt-4o")
+        .unwrap()["id"]
+        .clone();
+    let key = async |models: Value| {
+        let r = env
+            .app
+            .post(
+                &format!("{base}/keys"),
+                json!({ "name": "narrow", "models": models }),
+                Some(&env.owner.cookie),
+            )
+            .await;
+        (
+            r.body["id"].clone(),
+            r.body["secret"].as_str().unwrap().to_owned(),
+        )
+    };
+    let asks = json!({ "custom_id": "a", "method": "POST", "url": "/v1/responses", "body": {
+        "model": "gpt-4o",
+        "input": "Draw a cat.",
+        "tools": [{ "type": "image_generation", "model": "gpt-image-1-mini" }],
+    } })
+    .to_string();
+    let (_, narrow) = key(json!([gpt])).await;
+    let r = upload(&env, &narrow, std::slice::from_ref(&asks)).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+    assert_eq!(
+        r.json()["error"]["message"],
+        "Line 1 of the file: You can't use `gpt-image-1-mini` in `tools.0.model`; an admin can add it to the project or your models."
+    );
+    assert!(env.mock.received().is_empty());
+
+    // The key loses the model between the upload and the batch.
+    let (id, both) = key(json!([gpt, image])).await;
+    let r = upload(&env, &both, &[asks]).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let file = r.json()["id"].clone();
+    let r = env
+        .app
+        .call(
+            axum::http::Method::PATCH,
+            &format!("{base}/keys/{}/models", id.as_str().unwrap()),
+            Some(json!({ "models": [gpt] })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let body =
+        json!({ "input_file_id": file, "endpoint": "/v1/responses", "completion_window": "24h" });
+    let r = send(
+        &env,
+        &both,
+        "POST",
+        "/v1/batches",
+        Some("application/json".into()),
+        body.to_string().into_bytes(),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+    assert_eq!(r.json()["error"]["param"], "input_file_id");
+    assert!(
+        r.text()
+            .contains("Line 1 of the file: You can't use `gpt-image-1-mini`"),
+        "{}",
+        r.text()
+    );
+    assert!(
+        !env.mock.received().iter().any(|r| r.path == "/v1/batches"),
+        "no batch started"
+    );
+}
+
+#[tokio::test]
 async fn another_projects_files_and_batches_answer_404_and_a_running_batch_can_be_cancelled() {
     let env = env().await;
     let r = upload(

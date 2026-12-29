@@ -16,7 +16,7 @@ use kaeso_codecs::openai_realtime::{self as rt, AudioFormat, ClientEvent, Server
 use kaeso_core::catalogue::resolve::{ResolveError, Resolved};
 use kaeso_core::catalogue::route::{self, Failure as RouteFailure};
 use kaeso_core::catalogue::{Effective, Entry};
-use kaeso_core::cost::MediaUnits;
+use kaeso_core::cost::{Further, MediaUnits};
 use kaeso_core::id::{ApiKeyId, RequestId, ServiceAccountId, UserId};
 use kaeso_core::limits::WorstCase;
 use kaeso_kpp::{
@@ -33,6 +33,8 @@ use super::{MAX_SESSION, Opened, Refused, Relay, ToApp, ToProvider};
 use crate::http::client_ip::ClientIp;
 use crate::model_api::errors::{Served, error, respond};
 use crate::model_api::hooks::{Admission, Caller, FellBack, Outcome, Realtime, Reservation};
+use crate::model_api::pipeline::no_such_model;
+use crate::services::further_models;
 use crate::state::AppState;
 
 // Realtime events have no dialect of their own; errors before the socket opens and the request
@@ -62,15 +64,6 @@ pub(in crate::model_api) async fn not_served(OriginalUri(uri): OriginalUri) -> R
 
 fn param_error(message: impl Into<String>, param: &'static str) -> KppError {
     error(ErrorKind::InvalidRequest, 400, message).with_param(param)
-}
-
-fn no_such_model(model: &str) -> KppError {
-    error(
-        ErrorKind::NotFound,
-        404,
-        format!("The model `{model}` does not exist or this key may not use it."),
-    )
-    .with_param("model")
 }
 
 /// `GET /v1/realtime`, upgraded to a WebSocket.
@@ -512,6 +505,7 @@ impl Opening {
                 caller: caller.clone(),
                 catalogue_model_id: entry.id,
                 model_id: eff.model_id.clone(),
+                further: Vec::new(),
                 provider: serving.clone(),
                 kind: KIND,
                 at: self.started_at,
@@ -821,6 +815,30 @@ impl Talking {
         }
     }
 
+    // The model that transcribes what the app says is one more that a list of models must hold.
+    // Apps set it by habit, so without a list it needn't be in the project.
+    fn may_transcribe(&self, named: &str) -> Result<(), KppError> {
+        let access = self.models.access(
+            Some(self.key.id),
+            self.key.user_id,
+            self.key.service_account_id,
+        );
+        let further = Further {
+            field: "session.audio.input.transcription.model".to_owned(),
+            model: named.to_owned(),
+            narrows: true,
+        };
+        further_models::usable(
+            &self.transcriber.kpmr.snapshot,
+            &self.models,
+            &access,
+            PROVIDER,
+            vec![further],
+        )
+        .map(|_| ())
+        .map_err(|f| further_models::refusal(&f))
+    }
+
     fn pass(&mut self, event: ClientEvent, text: &str) -> Passed {
         match event {
             ClientEvent::SessionUpdate(update) => {
@@ -838,6 +856,11 @@ impl Talking {
                 }
                 if let Some(named) = update.session.model.as_deref()
                     && let Err(e) = self.same_model(named)
+                {
+                    return Passed::Refused(e);
+                }
+                if let Some(named) = update.session.transcription_model.as_deref()
+                    && let Err(e) = self.may_transcribe(named)
                 {
                     return Passed::Refused(e);
                 }

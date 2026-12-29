@@ -10,7 +10,7 @@ Besides the model's answer, every reply carries what Kaeso adds: what it cost, w
 
 A reply's usage object says what the request cost, so coding tools, SDKs and evaluation tools show what Kaeso charged instead of pricing the tokens themselves. Chat Completions and Responses carry it as `usage.cost`, as OpenRouter does, the Messages API in `usage` and Gemini's API in `usageMetadata`.
 
-A stream says it once, in the usage it ends with: the Chat Completions chunk that `stream_options.include_usage` asks for, `response.completed`, `message_delta`, or Gemini's last chunk. With `stream_options.continuous_usage_stats`, the usage on each chunk has no cost, and the usage chunk at the end has it.
+A stream says it once, in the usage it ends with: the Chat Completions chunk that `stream_options.include_usage` asks for, `response.completed`, `message_delta`, or Gemini's last chunk. With `stream_options.continuous_usage_stats`, the usage on each chunk has no cost, and the usage chunk at the end has it. A stream whose request names further models leaves the cost out, unless the provider says beforehand which one answers: that shows only at its end. The request log has it.
 
 | Member | Value |
 | --- | --- |

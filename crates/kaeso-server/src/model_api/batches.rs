@@ -35,6 +35,7 @@ use super::hooks::Caller;
 use super::message_batches::{Chunks, Lines};
 use super::pipeline;
 use crate::http::client_ip::ClientIp;
+use crate::services::further_models;
 use crate::state::AppState;
 use crate::telemetry::Said;
 
@@ -509,6 +510,7 @@ async fn check(
         caller.service_account_id,
     )
     .await?;
+    let kpmr = state.kpmr.current();
     let armed = guardrails_for_batches(state, caller).await?;
     let mut first: Option<(&'static str, DialectId, RequestKind, String)> = None;
     let mut target = None;
@@ -603,7 +605,7 @@ async fn check(
             }
             Some(_) => {}
         }
-        dispatch::decode_checked_request(kind, &checked_body, &HeaderList::new())
+        let request = dispatch::decode_checked_request(kind, &checked_body, &HeaderList::new())
             .map_err(|e| at_line(n, e.message))?;
         if target.is_none() {
             target = Some(resolve(state, caller, &models, n, &model, dialect).await?);
@@ -611,6 +613,10 @@ async fn check(
         let Some((_, eff, _)) = &target else {
             continue;
         };
+        let access = models.access(caller.key_id, caller.user_id, caller.service_account_id);
+        let named = kaeso_core::cost::further_models(&request, dialect);
+        further_models::usable(&kpmr.snapshot, &models, &access, eff.provider.id(), named)
+            .map_err(|f| at_line(n, further_models::refusal(&f).message))?;
         let mut body_fields = body_fields;
         let sent_model = serde_json::value::to_raw_value(eff.sent_model())
             .map_err(|e| at_line(n, e.to_string()))?;
@@ -991,8 +997,11 @@ async fn resolve(
     Ok((entry.id, eff, credential))
 }
 
+// With `models`, also checks which further models the lines name, as the upload did: the lists may
+// have changed since.
 async fn check_stored_lines(
     state: &AppState,
+    models: Option<&kaeso_store::pg::catalogue::ProjectModels>,
     caller: &Caller,
     checked: &Checked,
     joined: Vec<u8>,
@@ -1062,6 +1071,7 @@ async fn check_stored_lines(
     if checked.endpoint != "/v1/responses" {
         return Ok(joined);
     }
+    let kpmr = state.kpmr.current();
     let false_raw = serde_json::value::RawValue::from_string("false".to_owned())
         .map_err(|e| invalid("file", e.to_string()))?;
     let mut out = Vec::with_capacity(joined.len() + 64);
@@ -1088,6 +1098,13 @@ async fn check_stored_lines(
             &HeaderList::new(),
         )
         .map_err(|e| at_line(n, e.message))?;
+        if let Some(models) = models {
+            let access = models.access(caller.key_id, caller.user_id, caller.service_account_id);
+            let named = kaeso_core::cost::further_models(&req, DialectId::OpenAiResponses);
+            let provider = checked.provider.id();
+            further_models::usable(&kpmr.snapshot, models, &access, provider, named)
+                .map_err(|f| at_line(n, further_models::refusal(&f).message))?;
+        }
         crate::services::stored_responses::admit(
             state,
             &crate::services::stored_responses::Asked {
@@ -1136,6 +1153,7 @@ async fn check_stored_lines(
 
 async fn recheck_stored_batch_file(
     state: &AppState,
+    models: &kaeso_store::pg::catalogue::ProjectModels,
     caller: &Caller,
     file: &FileRow,
     endpoint: &str,
@@ -1180,7 +1198,7 @@ async fn recheck_stored_batch_file(
         lines: Vec::new(),
         guarded_by: Vec::new(),
     };
-    check_stored_lines(state, caller, &dummy, sent.body.to_vec())
+    check_stored_lines(state, Some(models), caller, &dummy, sent.body.to_vec())
         .await
         .map(|_| ())
         .map_err(|e| e.with_param("input_file_id"))
@@ -1284,7 +1302,7 @@ async fn upload(
     .await?;
     let mut joined = checked.lines.join(&b'\n');
     joined.push(b'\n');
-    let joined = check_stored_lines(state, caller, &checked, joined).await?;
+    let joined = check_stored_lines(state, None, caller, &checked, joined).await?;
     let form = FormWriter::write(&[
         FormField::Text("purpose", "batch"),
         FormField::File("file", &filename, "application/jsonl", &joined),
@@ -1589,7 +1607,7 @@ async fn create(state: &AppState, caller: &Caller, body: &[u8]) -> Result<BatchR
     {
         return Err(unknown());
     }
-    recheck_stored_batch_file(state, caller, &file, &endpoint, &upstream_model).await?;
+    recheck_stored_batch_file(state, &models, caller, &file, &endpoint, &upstream_model).await?;
     let eff = crate::services::catalogue::effective(state, entry_ref, &models.providers)
         .ok_or_else(unknown)?;
     let percent = kaeso_core::cost::batch_percent(eff.provider.id()).ok_or_else(unknown)?;
@@ -1598,6 +1616,7 @@ async fn create(state: &AppState, caller: &Caller, body: &[u8]) -> Result<BatchR
     let now = state.clock.now();
     let held = super::batch_limits::admit_batch(
         state,
+        &models,
         caller,
         (batch_id, now),
         (entry_ref, &eff, percent),

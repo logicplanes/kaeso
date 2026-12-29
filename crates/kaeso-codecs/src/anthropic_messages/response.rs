@@ -219,6 +219,51 @@ pub(crate) fn decode_usage_with(
     Ok(u)
 }
 
+/// The fallback model that answered in place of the one the request asked for, as the last
+/// `fallback_message` of `usage.iterations` names it. A stream that falls back partway names the
+/// first model in its `message_start`, so the reply's own model can't tell
+/// (<https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback/responses>).
+pub fn fallback_that_answered(usage: &Usage) -> Option<String> {
+    let raw = usage.raw.as_ref().filter(|r| r.origin.is(D))?;
+    let last = raw
+        .value
+        .get("iterations")?
+        .as_array()?
+        .iter()
+        .rev()
+        .find(|i| i.get("type").and_then(Value::as_str) == Some("fallback_message"))?;
+    last.get("model")?.as_str().map(str::to_owned)
+}
+
+/// The models that declined before the one that answered, each with what it used, which
+/// `usage` doesn't count. Anthropic bills each at its own prices
+/// (<https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback/server-side-fallback>).
+pub fn declined_attempts(usage: &Usage) -> Vec<(String, Usage)> {
+    let (Some(answered), Some(raw)) = (fallback_that_answered(usage), usage.raw.as_ref()) else {
+        return Vec::new();
+    };
+    let iterations = raw.value.get("iterations").and_then(Value::as_array);
+    iterations
+        .into_iter()
+        .flatten()
+        .filter(|i| {
+            matches!(
+                i.get("type").and_then(Value::as_str),
+                Some("message" | "fallback_message")
+            )
+        })
+        .filter_map(|i| {
+            let model = i.get("model")?.as_str().filter(|m| **m != *answered)?;
+            let used = decode_usage(
+                &serde_json::value::to_raw_value(i).ok()?,
+                &raw.origin.clone(),
+            )
+            .ok()?;
+            Some((model.to_owned(), used))
+        })
+        .collect()
+}
+
 const FAST: &str = "fast";
 const US_ONLY: &str = "us";
 const ADVISOR: &str = "advisor_message";

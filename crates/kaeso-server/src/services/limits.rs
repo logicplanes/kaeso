@@ -1022,6 +1022,32 @@ impl Applying {
         .collect()
     }
 
+    // The limits that count a request to any of `targets`, each once, those of its session bound
+    // to it.
+    fn of_any(
+        &self,
+        caller: &Caller,
+        targets: &[Target<'_>],
+        session: Option<&SessionKey>,
+        timeout: Duration,
+    ) -> (Vec<&Limit>, Vec<Limit>) {
+        let mut own: Vec<&Limit> = Vec::new();
+        let mut of_session: Vec<Limit> = Vec::new();
+        for target in targets {
+            for l in self.admitting(caller, *target, timeout) {
+                if !own.iter().any(|o| o.id == l.id) {
+                    own.push(l);
+                }
+            }
+            for l in self.of_session(caller, *target, session) {
+                if !of_session.iter().any(|o| o.id == l.id) {
+                    of_session.push(l);
+                }
+            }
+        }
+        (own, of_session)
+    }
+
     /// The limits each session has that count this request of `session`, bound to it.
     pub fn of_session(
         &self,
@@ -1967,11 +1993,10 @@ async fn admit_in(
     state: &AppState,
     a: &Admission,
     all: &Applying,
-    target: Target<'_>,
+    targets: &[Target<'_>],
     (session, gated): (Option<SessionKey>, bool),
 ) -> Option<Result<Reservation, Refusal>> {
-    let sessions = all.of_session(&a.caller, target, session.as_ref());
-    let mut applicable = all.admitting(&a.caller, target, a.timeout);
+    let (mut applicable, sessions) = all.of_any(&a.caller, targets, session.as_ref(), a.timeout);
     applicable.extend(sessions.iter());
     if applicable.is_empty() {
         return Some(Ok(Reservation::default()));
@@ -2009,7 +2034,7 @@ async fn admit_in(
         let gate = gate.as_ref().map(|(set, s)| (set.as_str(), *s));
         match run_admit(state, a, &applicable, gate).await {
             Ok(Admit::Pass(used)) => {
-                let mut held = reservation(state, a, &applicable);
+                let mut held = reservation(state, a, targets, &applicable);
                 held.left = applicable
                     .iter()
                     .zip(used)
@@ -2101,14 +2126,17 @@ impl Limits for ValkeyLimits {
                     });
                 }
             };
-            let target = Target::new(a.catalogue_model_id, &a.model_id, &a.provider.id);
-            match admit_in(state, a, &all, target, (a.session.clone(), true)).await {
+            let targets: Vec<Target<'_>> = std::iter::once((&a.catalogue_model_id, &a.model_id))
+                .chain(a.further.iter().map(|(id, model)| (id, model)))
+                .map(|(id, model)| Target::new(*id, model, &a.provider.id))
+                .collect();
+            match admit_in(state, a, &all, &targets, (a.session.clone(), true)).await {
                 Some(done) => done,
                 // The key and member started too many sessions today: this one shares their
                 // overflow session's counters.
                 None => {
                     let overflow = SessionKey::overflow(a.caller.key_id, member_of(&a.caller));
-                    admit_in(state, a, &all, target, (Some(overflow), false))
+                    admit_in(state, a, &all, &targets, (Some(overflow), false))
                         .await
                         .unwrap_or_else(|| fail(&[], &LimitsError::NotRebuilt))
                 }
@@ -2226,13 +2254,26 @@ fn reserves(l: &Limit) -> bool {
     l.kind == Kind::TokenRate || (!l.kind.is_rate() && l.enforced())
 }
 
-fn reservation(state: &AppState, a: &Admission, applicable: &[&Limit]) -> Reservation {
-    Reservation {
-        holds: applicable
+fn reservation(
+    state: &AppState,
+    a: &Admission,
+    targets: &[Target<'_>],
+    applicable: &[&Limit],
+) -> Reservation {
+    let holds = |of: &dyn Fn(&Limit) -> bool| {
+        applicable
             .iter()
-            .filter(|l| reserves(l))
+            .filter(|l| reserves(l) && of(l))
             .map(|l| state.valkey.key(&l.holds(a.at)))
-            .collect(),
+            .collect::<Vec<_>>()
+    };
+    let beside = match targets {
+        [own, _, ..] => Some(holds(&|l| !l.scope.matches(*own))),
+        _ => None,
+    };
+    Reservation {
+        holds: holds(&|_| true),
+        beside,
         ttl: in_flight_ttl(a.timeout),
         left: Vec::new(),
         session: None,
@@ -3125,6 +3166,7 @@ pub async fn release_batch_hold(
         ttl: 0,
         left: Vec::new(),
         session: None,
+        beside: None,
     };
     state.limits.release(state, &held, &request_id).await;
     let _ = tokio::time::timeout(

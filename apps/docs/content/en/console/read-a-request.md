@@ -19,7 +19,7 @@ Choose a request to open it:
 
 ![A request open beside the request log, with its duration, tokens and cost above its timing and route](images/request.webp "An open request: the outcome first, then where the time went and the route it took.")
 
-A router, such as `orcarouter/auto` or `openrouter/auto`, chooses a model for each request. **Model** then shows the router the app asked for, and **Chosen by the router** the model that answered, when the provider names it. At OrcaRouter it also names the model of the app's own `models` list that answered in place of one that failed. CSV exports have it as `chosen_model`.
+A router, such as `orcarouter/auto` or `openrouter/auto`, chooses a model for each request. **Model** then shows the router the app asked for, and **Chosen by the router** the model that answered, when the provider names it. When a further model that the request names itself answers, such as one of its `models` list, **Model** shows that one, and **Requested as** the one asked for. **Chosen by the router** also names a model outside the project that OrcaRouter says answered instead. CSV exports have it as `chosen_model`.
 
 **Open in Playground**, at the top of a request sent in the Anthropic Messages, Chat Completions, Responses or Gemini format, tries it again in the [Playground](playground.md). It uses the model that answered and the request's system prompt, temperature, top P, maximum tokens and reasoning settings. The text of its last user message goes into the prompt box.
 

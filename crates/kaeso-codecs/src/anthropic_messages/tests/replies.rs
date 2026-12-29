@@ -21,6 +21,41 @@ pub(super) fn encode_reply(reply: &kaeso_kpp::Reply) -> Value {
 }
 
 #[test]
+fn the_last_fallback_is_the_model_that_answered() {
+    let answered = |iterations: Value| {
+        let body = json!({
+            "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-a",
+            "content": [{ "type": "text", "text": "Hi" }],
+            "stop_reason": "end_turn", "stop_sequence": null,
+            "usage": { "input_tokens": 1, "output_tokens": 1, "iterations": iterations },
+        })
+        .to_string();
+        let reply = AnthropicMessages::decode_response(
+            200,
+            &HeaderList::new(),
+            body.as_bytes(),
+            &generate_ctx(),
+        );
+        match reply {
+            Ok(kaeso_kpp::Reply::Generate(r)) => {
+                crate::anthropic_messages::fallback_that_answered(&r.usage)
+            }
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(
+        answered(json!([
+            { "type": "message", "model": "claude-a" },
+            { "type": "fallback_message", "model": "claude-b" },
+            { "type": "fallback_message", "model": "claude-c" },
+        ]))
+        .as_deref(),
+        Some("claude-c")
+    );
+    assert_eq!(answered(json!([{ "type": "message" }])), None);
+}
+
+#[test]
 fn every_response_fixture_round_trips() {
     let mut n = 0;
     for (name, body) in fixtures(DIALECT, "responses", "json") {

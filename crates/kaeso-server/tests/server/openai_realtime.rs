@@ -38,6 +38,9 @@ fn projects(env: &Env) -> String {
 // from its reservation.
 const SMALL: &str = "gpt-realtime-small";
 
+// The model the session's fixtures have transcribe what the app says.
+const TRANSCRIBER: &str = "gpt-4o-mini-transcribe";
+
 fn unlisted(model: &str) -> Value {
     json!({
         "provider": "openai",
@@ -613,6 +616,35 @@ async fn webrtc_client_secrets_sip_and_translations_are_refused_in_openais_forma
         assert_eq!(body["error"]["type"], "invalid_request_error", "{path}");
     }
     assert!(handshakes(&env).is_empty());
+}
+
+#[tokio::test]
+async fn the_model_that_transcribes_is_held_to_a_keys_list_and_passes_without_one() {
+    let (env, base) = env().await;
+    let own = catalogue_id(&env, MODEL).await;
+    let narrow = key_with(&env, json!({ "name": "narrow", "models": [own] })).await;
+    let update = |model: &str| json!({"type": "session.update", "session": {"type": "realtime", "audio": {"input": {"transcription": {"model": model}}}}});
+    let key = narrow["secret"].as_str().unwrap();
+    let Opened { mut ws, .. } = open(&base, MODEL, key).await.unwrap();
+    assert_eq!(next(&mut ws).await["type"], "session.created");
+    send(&mut ws, update(TRANSCRIBER)).await;
+    let event = next(&mut ws).await;
+    assert_eq!(event["type"], "error", "{event}");
+    let field = "session.audio.input.transcription.model";
+    assert_eq!(event["error"]["param"], field);
+    assert_eq!(
+        event["error"]["message"],
+        format!(
+            "You can't use `{TRANSCRIBER}` in `{field}`; an admin can add it to the project or your models."
+        )
+    );
+    assert!(sent_events(&env).is_empty(), "it went out");
+
+    // The project doesn't have the model either; a key without a list goes on as before.
+    let Opened { mut ws, .. } = open(&base, MODEL, &env.key).await.unwrap();
+    assert_eq!(next(&mut ws).await["type"], "session.created");
+    send(&mut ws, update(TRANSCRIBER)).await;
+    assert_eq!(next(&mut ws).await["type"], "session.updated");
 }
 
 #[tokio::test]

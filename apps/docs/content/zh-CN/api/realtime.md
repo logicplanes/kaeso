@@ -45,7 +45,7 @@ with client.realtime.connect(model="gpt-realtime-2.1") as connection:
 
 ### 输入转写
 
-OpenAI 按转写模型的价格对输入音频转写（`audio.input.transcription`）计费，不计入 `response.done`。Kaeso 按 KPMR 中该模型的价格，把每段转写的费用计入会话费用，但不把其令牌计入会话的令牌，因为它们属于另一个模型。项目按目录价格支付的百分比同样适用；项目为会话模型设置的自有价格则不适用。如果 KPMR 没有该转写模型的价格，会话的费用为未知。
+OpenAI 按转写模型的价格对输入音频转写（`audio.input.transcription`）计费，不计入 `response.done`。Kaeso 按 KPMR 中该模型的价格，把每段转写的费用计入会话费用，但不把其令牌计入会话的令牌，因为它们属于另一个模型。项目按目录价格支付的百分比同样适用；项目为会话模型设置的自有价格则不适用。如果 KPMR 没有该转写模型的价格，会话的费用为未知。如果密钥或成员设有模型列表，转写模型必须在该列表中，否则指定它的 `session.update` 会得到 `error` 事件；没有列表时，它不必在项目中。
 
 ## 不提供的部分
 

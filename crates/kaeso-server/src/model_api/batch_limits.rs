@@ -2,13 +2,14 @@ use std::time::Duration;
 
 use kaeso_codecs::{HeaderList, dispatch};
 use kaeso_core::catalogue::{Effective, Entry, Fields};
-use kaeso_core::cost::{self, Unpriced};
+use kaeso_core::cost::{self, Further, Unpriced};
 use kaeso_core::estimate::tokens_of_bytes;
 use kaeso_core::id::RequestId;
 use kaeso_core::limits::WorstCase;
 use kaeso_core::providers::ProviderRef;
 use kaeso_kpp::{CacheHint, CacheTtl, DialectId, KppError, Request, RequestKind, ToolDef, Usage};
 use kaeso_store::pg::batches::{BatchRow, FileRow};
+use kaeso_store::pg::catalogue::ProjectModels;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use serde_json::value::RawValue;
@@ -16,8 +17,12 @@ use uuid::Uuid;
 
 use super::hooks::{Admission, Caller, Reservation};
 use super::pipeline;
+use crate::services::further_models;
 use crate::services::stored_responses::id_hash;
 use crate::state::AppState;
+
+// How many of a file's further models are kept; past them Kaeso says it can't tell which they are.
+const MOST_FURTHER: usize = 512;
 
 const BATCH_HOLD: Duration = Duration::from_secs(25 * 60 * 60);
 
@@ -61,6 +66,9 @@ struct BatchDemand {
     unbounded_input: bool,
     one_hour_cache: bool,
     unpriced: Option<StoredUnpriced>,
+    // The further models its lines name.
+    #[serde(default)]
+    further: std::collections::BTreeSet<Further>,
 }
 
 #[derive(Deserialize)]
@@ -143,6 +151,17 @@ impl Demand {
                 param: u.param.to_owned(),
                 feature: u.feature,
             });
+        }
+        for f in cost::further_models(req, dialect) {
+            let known = demand.further.len();
+            if known < MOST_FURTHER {
+                demand.further.insert(f);
+            } else if known == MOST_FURTHER && !demand.further.contains(&f) {
+                demand.further.insert(Further {
+                    model: String::new(),
+                    ..f
+                });
+            }
         }
         let line_in =
             tokens_of_bytes(u64::try_from(body_bytes).unwrap_or(u64::MAX)).saturating_add(earlier);
@@ -247,6 +266,7 @@ pub(super) fn evaluate(
                 unbounded_input: false,
                 one_hour_cache: false,
                 unpriced: None,
+                further: std::collections::BTreeSet::new(),
             }
         });
     let total_lines = parsed
@@ -335,8 +355,27 @@ pub(super) fn evaluate(
     (worst, unpriced)
 }
 
+// Lists may have changed since the file was uploaded, so its further models are checked again.
+fn further_of(
+    state: &AppState,
+    models: &ProjectModels,
+    caller: &Caller,
+    entry: &Entry,
+    file: &FileRow,
+) -> Result<further_models::Named, KppError> {
+    let named = file
+        .demand
+        .as_ref()
+        .and_then(|v| serde_json::from_value::<BatchDemand>(v.clone()).ok())
+        .map(|d| d.further.into_iter().collect())
+        .unwrap_or_default();
+    further_models::effective(state, models, caller, entry, named)
+        .map_err(|f| further_models::refusal(&f))
+}
+
 pub(super) async fn admit_batch(
     state: &AppState,
+    models: &ProjectModels,
     caller: &Caller,
     (batch_id, at): (Uuid, time::OffsetDateTime),
     (entry, eff, percent): (&Entry, &Effective, u8),
@@ -349,16 +388,21 @@ pub(super) async fn admit_batch(
         .iter()
         .find(|(e, _, _)| *e == endpoint)
         .map_or(RequestKind::Generate, |(_, _, k)| *k);
-    let batch_prices = cost::at_share(&eff.fields, percent);
-    let (worst, line_unpriced) = evaluate(
-        file.demand.as_ref(),
-        file,
-        kind,
-        &batch_prices,
-        &eff.provider,
-    );
-    let unpriced =
-        cost::unpriced_model(&batch_prices, &eff.by_hand, kind, &eff.model_id).or(line_unpriced);
+    let further = further_of(state, models, caller, entry, file)?;
+    let worst_of = |m: &Effective| {
+        let prices = cost::at_share(&m.fields, percent);
+        let (worst, line) = evaluate(file.demand.as_ref(), file, kind, &prices, &m.provider);
+        let unpriced = cost::unpriced_model(&prices, &m.by_hand, kind, &m.model_id).or(line);
+        (worst, unpriced)
+    };
+    let (worst, unpriced) = further
+        .models
+        .iter()
+        .fold(worst_of(eff), |(worst, unpriced), m| {
+            let (other, other_unpriced) = worst_of(m);
+            (worst.or(other), unpriced.or(other_unpriced))
+        });
+    let unpriced = unpriced.or_else(|| further.unknown.as_ref().map(Further::unpriced));
     let admission = Admission {
         request_id: RequestId::from_uuid(batch_id),
         caller: caller.clone(),
@@ -368,6 +412,11 @@ pub(super) async fn admit_batch(
             .called_model
             .clone()
             .unwrap_or_else(|| eff.model_id.clone()),
+        further: further
+            .models
+            .iter()
+            .map(|m| (m.id, m.model_id.clone()))
+            .collect(),
         provider: super::hooks::Serving::of(provider),
         kind,
         at,
@@ -472,6 +521,7 @@ mod tests {
                 param: "service_tier".into(),
                 feature: "service_tier: priority".into(),
             }),
+            further: std::collections::BTreeSet::new(),
         })
         .unwrap();
         let (worst, unpriced) = evaluate(
