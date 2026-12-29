@@ -77,4 +77,6 @@ Kaeso 内置了以下服务商，按名称排列。如何使用服务商以及�
 
 控制台以文字列出每个服务商的名称，并在许多名称旁以小底块显示其标志，仅用于说明密钥、模型或请求属于谁的服务。每个标志都是其所有者自己的文件，未作改动。Kaeso 未显示标志时，底块中是 Kaeso 自己的图标。Docker 要求其标志周围留出的空间超过列表所能提供的空间，因此列表中的 Docker Model Runner 显示服务商图标。在关于单个模型的行中，底块代表开发该模型的公司：Amazon Bedrock 上的 GPT 模型即 Amazon Bedrock 上的 OpenAI 模型。
 
+OVHcloud 的名称和标志归 OVH SAS 所有。它们不在 Kaeso 的许可证范围内，只能作为未经修改的 Kaeso 副本的一部分原样再分发。
+
 [NOTICE.md](https://github.com/logicplanes/kaeso/blob/dev/NOTICE.md#the-marks-kaeso-shows) 列出了每个标志及其所有者和来源。如果其中有您的标志，而您不希望它显示在这里，请[写信至 mail@logicplanes.com](https://github.com/logicplanes/kaeso/blob/dev/NOTICE.md#if-a-mark-is-yours)，我们会将其移除。
