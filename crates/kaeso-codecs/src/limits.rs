@@ -778,6 +778,14 @@ pub(crate) fn check_depth(body: &[u8]) -> Result<(), KppError> {
 /// like the dialect's request, is counted as far as it can be read, and decoding it then
 /// reports what is wrong.
 pub fn request_shape(dialect: DialectId, body: &[u8]) -> Result<RequestShape, KppError> {
+    Ok(checked(dialect, body)?.0)
+}
+
+// The shape, and the body for a decoder: what the scan counted is valid JSON.
+pub(crate) fn checked(
+    dialect: DialectId,
+    body: &[u8],
+) -> Result<(RequestShape, Body<'_>), KppError> {
     // An image edit or a transcription is a `multipart/form-data` upload, whose bytes are no
     // JSON to walk; its parts are counted and bounded by the multipart reader instead.
     let uploads = matches!(
@@ -790,19 +798,12 @@ pub fn request_shape(dialect: DialectId, body: &[u8]) -> Result<RequestShape, Kp
             | DialectId::Deepgram
     );
     if uploads && !looks_like_json(body) {
-        return Ok(RequestShape {
+        let shape = RequestShape {
             bytes: body.len(),
             ..RequestShape::default()
-        });
+        };
+        return Ok((shape, Body::new(body, false)));
     }
-    Ok(checked(dialect, body)?.0)
-}
-
-// The shape, and the body for a decoder: what the scan counted is valid JSON.
-pub(crate) fn checked(
-    dialect: DialectId,
-    body: &[u8],
-) -> Result<(RequestShape, Body<'_>), KppError> {
     match compact::shape(dialect, body) {
         Some(shape) => Ok((shape, Body::new(body, true))),
         None => Ok((walked(dialect, body)?, Body::new(body, false))),
