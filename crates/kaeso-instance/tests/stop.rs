@@ -10,11 +10,11 @@ use std::time::{Duration, Instant};
 // of a container.
 #[test]
 fn a_gateway_told_to_stop_while_it_starts_ends_by_itself() {
-    for signal in ["TERM", "INT"] {
+    for signal in ["TERM", "INT", "USR1"] {
         let postgres = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = postgres.local_addr().unwrap();
         let mut gateway = Command::new("sh")
-            .args(["-c", "trap '' INT TERM; exec \"$0\" serve"])
+            .args(["-c", "trap '' INT TERM USR1; exec \"$0\" serve"])
             .arg(env!("CARGO_BIN_EXE_kaeso-instance"))
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
@@ -64,4 +64,11 @@ fn a_gateway_told_to_stop_while_it_starts_ends_by_itself() {
         };
         assert_eq!(ended.code(), Some(0), "SIG{signal}: {ended}");
     }
+}
+
+#[test]
+fn the_image_says_how_long_a_gateway_may_hand_over() {
+    let dockerfile = include_str!("../../../deploy/gateway.Dockerfile");
+    let seconds = kaeso_server::serve::HAND_OVER_GRACE.as_secs();
+    assert!(dockerfile.contains(&format!("app.kaeso.hands-over=\"{seconds}\"")));
 }

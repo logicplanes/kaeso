@@ -127,6 +127,8 @@ Kommagetrennte Netze von Proxys, deren `X-Forwarded-For` das Gateway vertraut. `
 
 Wie lange laufende Anfragen und Streams nach dem Signal zum Beenden noch laufen dürfen. Was dann noch offen ist, endet mit 503 und wird abgerechnet und protokolliert. Compose gibt dem Gateway 75 Sekunden zum Beenden; wenn Sie diesen Wert erhöhen, erhöhen Sie `stop_grace_period` des Dienstes `gateway` in `compose.override.yaml` um ebenso viel. Auf einer eigenen Plattform geben Sie ihm mindestens 45 Sekunden mehr als diesen Wert: Ein Gateway, das früher beendet wird, kann nicht festhalten, was die abgebrochenen Anfragen gekostet haben. Bekommt ein Gateway das Signal beim Start, schließt es laufende PostgreSQL-Migrationen ab und beendet sich.
 
+Für Realtime-Sitzungen gilt dieselbe Zeit. Bedient bereits ein anderes Gateway die Anfragen, sagt `SIGUSR1` statt `SIGTERM` einem Gateway, dass es übergeben soll: Es nimmt ebenfalls keine neuen Anfragen an, aber offene Anfragen, Streams und Sitzungen haben 10 Minuten, oder diese Einstellung, wenn sie länger ist. Ein `SIGTERM` danach beginnt die übliche Zeit.
+
 #### `KAESO_SERVER_HEADER_READ_TIMEOUT`
 
 `server.header_read_timeout` · Text · Standard `30s`

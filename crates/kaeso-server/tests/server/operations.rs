@@ -389,6 +389,115 @@ async fn shutdown_sends_the_emails_still_queued() {
     s.cleanup().await;
 }
 
+// A Realtime session holds the same token, on a connection the listener has let go of.
+struct Ending {
+    state: kaeso_server::state::AppState,
+    stop: CancellationToken,
+    hands_over: CancellationToken,
+    gateway: tokio::task::JoinHandle<()>,
+}
+
+async fn ending(s: &TestServices, listen: &str) -> Ending {
+    let extra = [
+        ("KAESO_LISTEN", listen),
+        ("KAESO_METRICS_LISTEN", "127.0.0.1:0"),
+        ("KAESO_SHUTDOWN_GRACE", "300ms"),
+    ];
+    let state = common::state_with(s, &extra).await;
+    let (stop, hands_over) = (CancellationToken::new(), CancellationToken::new());
+    let metrics = metrics_exporter_prometheus::PrometheusBuilder::new()
+        .build_recorder()
+        .handle();
+    let run =
+        kaeso_server::serve::run_until(state.clone(), metrics, stop.clone(), hands_over.clone());
+    let gateway = tokio::spawn(async move { run.await.unwrap() });
+    Ending {
+        state,
+        stop,
+        hands_over,
+        gateway,
+    }
+}
+
+async fn soon<T>(what: &str, happens: impl Future<Output = T>) -> T {
+    tokio::time::timeout(Duration::from_secs(20), happens)
+        .await
+        .expect(what)
+}
+
+#[tokio::test]
+async fn a_gateway_that_hands_over_waits_for_open_sessions_past_the_grace_period() {
+    let s = TestServices::start().await;
+    let mut it = ending(&s, "127.0.0.1:0").await;
+    let session = it.state.in_flight.token();
+    let cut = it.state.in_flight.cut();
+    it.hands_over.cancel();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(!cut.is_cancelled(), "the session goes on");
+    assert!(!it.gateway.is_finished());
+    drop(session);
+    soon("it ends with its last session", &mut it.gateway)
+        .await
+        .unwrap();
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_gateway_that_hands_over_answers_a_request_open_past_the_grace_period_and_takes_no_new_one()
+ {
+    let s = TestServices::start().await;
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let at = free.local_addr().unwrap();
+    drop(free);
+    let it = ending(&s, &at.to_string()).await;
+    common::eventually("the gateway listens", || async {
+        TcpStream::connect(at).await.is_ok()
+    })
+    .await;
+    let mut open = TcpStream::connect(at).await.unwrap();
+    let head = "POST /platform/v1/auth/invites/lookup HTTP/1.1\r\nhost: kaeso.example.com\r\norigin: https://kaeso.example.com\r\ncontent-type: application/json\r\ncontent-length: 2\r\n\r\n{";
+    open.write_all(head.as_bytes()).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    it.hands_over.cancel();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(TcpStream::connect(at).await.is_err(), "no new connection");
+    open.write_all(b"}").await.unwrap();
+    let mut answer = String::new();
+    soon(
+        "the open request is answered",
+        open.read_to_string(&mut answer),
+    )
+    .await
+    .unwrap();
+    assert!(answer.starts_with("HTTP/1.1 4"), "{answer}");
+    assert!(!answer.contains("restarting"), "{answer}");
+    soon("the gateway ends", it.gateway).await.unwrap();
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_gateway_told_to_stop_ends_open_sessions_after_the_grace_period_also_while_it_hands_over()
+{
+    let s = TestServices::start().await;
+    for first in ["stop", "hand over"] {
+        let it = ending(&s, "127.0.0.1:0").await;
+        let session = it.state.in_flight.token();
+        let cut = it.state.in_flight.cut();
+        if first == "hand over" {
+            it.hands_over.cancel();
+            tokio::time::sleep(Duration::from_millis(600)).await;
+            assert!(!cut.is_cancelled());
+        }
+        let told = tokio::time::Instant::now();
+        it.stop.cancel();
+        soon("the session is told to end", cut.cancelled()).await;
+        assert!(told.elapsed() >= Duration::from_millis(300), "{first}");
+        drop(session);
+        soon("the gateway ends", it.gateway).await.unwrap();
+    }
+    s.cleanup().await;
+}
+
 #[tokio::test]
 async fn a_start_told_to_stop_finishes_its_migrations_but_waits_for_nobody_elses() {
     use kaeso_server::serve::{Overrides, ServeError, prepare_until};
@@ -764,8 +873,11 @@ async fn an_idle_connection_outlasts_the_header_timeout_while_the_gateway_has_ro
     let mut reused = TcpStream::connect(addr).await.unwrap();
     assert!(answer_to(&mut reused).await.contains("200 OK"));
     tokio::time::sleep(HEADER_TIMEOUT * 2).await;
+    // The gateway's clock starts when it has written the answer, before that is read here.
+    let asked = tokio::time::Instant::now();
     assert!(answer_to(&mut reused).await.contains("200 OK"));
-    let (_, waited) = until_closed(&mut reused).await;
+    until_closed(&mut reused).await;
+    let waited = asked.elapsed();
     assert!(waited >= idle_timeout, "{waited:?}");
     let mut silent = TcpStream::connect(addr).await.unwrap();
     let (_, waited) = until_closed(&mut silent).await;
@@ -774,8 +886,10 @@ async fn an_idle_connection_outlasts_the_header_timeout_while_the_gateway_has_ro
 
     let (addr, shutdown) = serving_with(router, with_room_for(1)).await;
     let mut only = TcpStream::connect(addr).await.unwrap();
+    let asked = tokio::time::Instant::now();
     assert!(answer_to(&mut only).await.contains("200 OK"));
-    let (_, waited) = until_closed(&mut only).await;
+    until_closed(&mut only).await;
+    let waited = asked.elapsed();
     assert!(
         (HEADER_TIMEOUT..idle_timeout).contains(&waited),
         "{waited:?}"
