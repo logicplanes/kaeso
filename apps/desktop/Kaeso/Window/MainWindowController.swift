@@ -418,7 +418,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         // The name goes with the card, so it fades out while the console comes and in while it leaves.
         address.isHidden = false
         CATransaction.begin()
-        CATransaction.setCompletionBlock { [weak self] in MainActor.assumeIsolated { self?.hideAddress() } }
+        // This may come a millisecond before the clock says so. A movement that took over from this one still needs the name.
+        CATransaction.setCompletionBlock { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.glide == nil || self.glide == glide else { return }
+                self.address.isHidden = !self.addressShown
+            }
+        }
         glide.carry(address.layer, as: .words)
         glide.fade(address.layer, from: addressFades, to: addressShown ? 1 : 0)
         CATransaction.commit()
