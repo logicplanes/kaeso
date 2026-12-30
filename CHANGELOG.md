@@ -4,6 +4,28 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.12.2] - 2026-12-30
+
+### Changed
+
+- The security policy says when Kaeso publishes a security advisory, and what happens with every other problem ([#2433](https://github.com/logicplanes/kaeso/pull/2433))
+- Dependencies updated ([#2423](https://github.com/logicplanes/kaeso/pull/2423), [#2431](https://github.com/logicplanes/kaeso/pull/2431), [#2438](https://github.com/logicplanes/kaeso/pull/2438))
+
+#### Documentation
+
+- The README and the documentation say how to install the kaeso command alone, with Homebrew too, and how to remove it again ([#2440](https://github.com/logicplanes/kaeso/pull/2440))
+
+### Fixed
+
+- Links that are too long for their column or table cell are cut off there again instead of running over what stands beside them ([#2434](https://github.com/logicplanes/kaeso/pull/2434))
+- A name or hint no longer pops up by itself after a menu, a list or a window closes: it comes when you point at something or walk to it with the keyboard ([#2435](https://github.com/logicplanes/kaeso/pull/2435))
+- Analytics as a list keeps each row once and its figures under their heads, however quickly you switch ([#2436](https://github.com/logicplanes/kaeso/pull/2436))
+- Recordings and pictures sent as uploads are accepted again: 0.12.1 refused many of them with "The body nests more than 127 levels deep" ([#2441](https://github.com/logicplanes/kaeso/pull/2441))
+
+#### Desktop
+
+- After a sign-in the app for Mac takes the address off the title bar for good, where it sometimes stayed, invisible, until the page's next change ([#2432](https://github.com/logicplanes/kaeso/pull/2432))
+
 ## [0.12.1] - 2026-12-29
 
 Kaeso 0.12.1 lets one custom provider serve several API formats and adds OrcaRouter as a built-in provider. New Platform API answers support rebuilt Overview and Analytics pages, and shared usage pages gain selectable breakdowns. Long coding-agent conversations and small requests need less gateway work, and the console loads sooner. Going back to 0.12.0 after this update needs the PostgreSQL backup from before it, and ClickHouse set back as the upgrade guide describes.
@@ -3299,7 +3321,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.2...HEAD
+[0.12.2]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.2
 [0.12.1]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.1
 [0.12.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.0
 [0.11.9]: https://github.com/logicplanes/kaeso/releases/tag/v0.11.9
