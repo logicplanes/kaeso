@@ -4,6 +4,7 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
 import { mergeRefs } from "../../utils/merge-refs.js";
 import { focusMoves } from "../../utils/move-focus.js";
+import { hearWhatIsDone, isPointedAt, isWalkedTo } from "./last-done.js";
 import { TooltipSurface, type TooltipSurfaceProps } from "./tooltip-surface.js";
 import { KAESO_TOOLTIP_DEFAULT_VARIANTS, type TooltipProps } from "./tooltip.js";
 import type { TriggerProps, TriggerPropsStore } from "./trigger-props.js";
@@ -32,10 +33,14 @@ export function TooltipRoot({
   };
   const press = usePress(triggerProps, open, change);
   const byFinger = useRef(false);
+  useEffect(hearWhatIsDone, []);
   return (
     <BaseTooltip.Root
       open={open}
       onOpenChange={(to: boolean, details: BaseTooltip.Root.ChangeEventDetails) => {
+        // Asked for by nobody: a menu, a dialog or a page that goes gave the focus back, or left the pointer over the trigger.
+        if (to && details.reason === "trigger-focus" && !isWalkedTo()) return details.cancel();
+        if (to && details.reason === "trigger-hover" && !isPointedAt(triggerProps.element())) return details.cancel();
         if (to ? press.current === "acts" : press.current === "explains" && details.reason === "trigger-press") return details.cancel();
         change(to);
       }}

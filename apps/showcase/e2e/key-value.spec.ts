@@ -35,6 +35,10 @@ test("a value cut to one line is a stop for the keyboard and says all of itself 
   await open(page, "/components/key-value");
   const cut = page.locator("main dd .truncate").filter({ hasText: "Mozilla" }).first();
   await expect(cut).toHaveAttribute("tabindex", "0");
+  // What a control says comes to whoever walks to it, not for a focus that code puts there.
   await cut.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(cut).toBeFocused();
   await expect(page.locator("[data-base-ui-portal]").getByText(/Safari\/537\.36/)).toBeVisible();
 });
