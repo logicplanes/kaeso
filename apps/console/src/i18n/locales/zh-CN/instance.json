@@ -470,6 +470,7 @@
   "instance.check.clockFast": "网关所在服务器的时钟快了 {time}。身份验证器应用的验证码和单点登录可能失败，日志和用量中的时间也不正确。请开启服务器的时间同步 (NTP)。",
   "instance.check.clockSlow": "网关所在服务器的时钟慢了 {time}。身份验证器应用的验证码和单点登录可能失败，日志和用量中的时间也不正确。请开启服务器的时间同步 (NTP)。",
   "instance.check.postgresDiskFull": "它的磁盘在过去 10 分钟内写满过。这时无法保存新条目，PostgreSQL 也可能停止运行。请腾出空间或扩大磁盘；Kaeso 无需重启。",
+  "instance.check.valkeyFull": "内存已使用 {percent}。写满后，Kaeso 会拒绝受硬预算约束的请求，其他限额也不再生效。请为 Valkey 分配更多内存；在 Compose 包中调高 VALKEY_MAXMEMORY。",
   "instance.check.clickhouseDiskFull": "它的磁盘已满，因此请求日志在网关内存中等待，网关停止时就会丢失。请腾出空间或扩大磁盘；Kaeso 无需重启。",
   "instance.check.clickhousePasswordRefused": "ClickHouse 拒绝此用户或密码，因此不会写入请求日志。请填入 ClickHouse 现有的密码并重启网关，或在 ClickHouse 中修改密码。",
   "instance.timeZoneNow": "适用于此实例的所有人；当地时间为 {clock}。",

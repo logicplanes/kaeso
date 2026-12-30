@@ -56,6 +56,8 @@ pub enum SettingProblem {
     ClockWrong,
     #[doc = "PostgreSQL's disk was full within the last 10 minutes, so what needs more room can't be saved."]
     PostgresDiskFull,
+    #[doc = "Valkey has used up its memory, or nearly, and refuses new keys once it is full."]
+    ValkeyFull,
     #[doc = "ClickHouse's disk is full, so request logs wait in the gateway's memory."]
     ClickhouseDiskFull,
     #[doc = "ClickHouse refuses the user or the password."]
@@ -72,7 +74,7 @@ pub struct SettingToCheck {
     #[doc = "The environment variable of the setting or of the store, or `clock`."]
     #[schema(example = "KAESO_TRUSTED_PROXIES")]
     pub setting: &'static str,
-    #[doc = "What the gateway found: an address, a network, a host, Valkey's eviction policy, a number of connections, or for `clock_wrong` how many seconds the clock is fast, negative when it is slow."]
+    #[doc = "What the gateway found: an address, a network, a host, Valkey's eviction policy or the percent of its `maxmemory` in use, a number of connections, or for `clock_wrong` how many seconds the clock is fast, negative when it is slow."]
     pub found: Option<String>,
     #[doc = "The most PostgreSQL takes, for `too_few_postgres_connections`."]
     pub limit: Option<i64>,
@@ -119,6 +121,9 @@ impl SettingToCheck {
             }
             SettingProblem::PostgresDiskFull => {
                 "PostgreSQL's disk is full, so new entries can't be saved and PostgreSQL may stop; make room or enlarge the disk"
+            }
+            SettingProblem::ValkeyFull => {
+                "Valkey has used up its memory, or nearly; when it is full, requests under a hard budget are refused and other limits don't hold, so give it more (VALKEY_MAXMEMORY in the Compose package) or shorten continuity.reasoning_ttl"
             }
             SettingProblem::ClickhouseDiskFull => {
                 "ClickHouse's disk is full, so request logs wait in memory and are lost if the gateway stops; make room or enlarge the disk"
@@ -295,6 +300,10 @@ pub fn warn_about_proxy(address: IpAddr) {
     proxy(address).warn();
 }
 
+// Valkey refuses writes from 100 on. Keys that expire make room for a moment and others take it at once, so a full
+// one is found a little below that at times.
+const VALKEY_FULL_PERCENT: u64 = 95;
+
 // Valkey evicts only once `maxmemory` is reached, so a server without one never does.
 fn in_valkey(info: &str) -> Option<SettingToCheck> {
     let value = |name: &str| {
@@ -303,9 +312,14 @@ fn in_valkey(info: &str) -> Option<SettingToCheck> {
             .map(str::trim)
     };
     let policy = value("maxmemory_policy")?;
-    let limited = value("maxmemory").is_some_and(|max| max != "0");
-    (limited && policy != "noeviction")
-        .then(|| SettingToCheck::new(SettingProblem::ValkeyEvictsKeys, "KAESO_VALKEY_URL", policy))
+    let memory = crate::services::response_cache::memory(info);
+    let percent = memory.used.saturating_mul(100).checked_div(memory.max)?;
+    let (problem, found) = match policy {
+        "noeviction" if percent < VALKEY_FULL_PERCENT => return None,
+        "noeviction" => (SettingProblem::ValkeyFull, percent.to_string()),
+        evicts => (SettingProblem::ValkeyEvictsKeys, evicts.to_owned()),
+    };
+    Some(SettingToCheck::new(problem, "KAESO_VALKEY_URL", found))
 }
 
 fn in_postgres(pool: u32, gateways: i64, takes: i64) -> Option<SettingToCheck> {
@@ -584,6 +598,23 @@ mod tests {
         }
         assert_eq!(in_valkey(&info("1048576", "noeviction")), None);
         assert_eq!(in_valkey(""), None);
+    }
+
+    #[test]
+    fn a_valkey_without_room_is_named_with_how_full_it_is() {
+        let info = |used: u64, max: u64| {
+            format!("used_memory:{used}\r\nmaxmemory:{max}\r\nmaxmemory_policy:noeviction\r\n")
+        };
+        let found = |used, max| in_valkey(&info(used, max)).map(|s| (s.problem, s.found.unwrap()));
+        let full = |percent: &str| Some((SettingProblem::ValkeyFull, percent.to_owned()));
+        assert_eq!(found(949, 1000), None);
+        assert_eq!(found(950, 1000), full("95"));
+        assert_eq!(
+            found(1_012, 1_000),
+            full("101"),
+            "a write may pass the limit once"
+        );
+        assert_eq!(found(u64::MAX, 0), None, "one without a limit");
     }
 
     #[test]

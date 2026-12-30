@@ -1,9 +1,9 @@
 import { Section, SettingsGroup, SettingsRow, Status } from "@logicplanes/kaeso-ui";
-import { formatDuration, formatNumber } from "@logicplanes/kaeso-ui/format";
+import { formatDuration, formatNumber, formatPercent } from "@logicplanes/kaeso-ui/format";
 import type { SettingProblem, SettingToCheck } from "~/api/generated/types";
 import { t } from "~/i18n";
 
-const WRONG_NOW: SettingProblem[] = ["clock_wrong", "postgres_disk_full", "clickhouse_disk_full", "clickhouse_password_refused"];
+const WRONG_NOW: SettingProblem[] = ["clock_wrong", "postgres_disk_full", "valkey_full", "clickhouse_disk_full", "clickhouse_password_refused"];
 
 function titleOf({ problem, setting }: SettingToCheck): string {
   switch (problem) {
@@ -11,6 +11,8 @@ function titleOf({ problem, setting }: SettingToCheck): string {
       return t("instance.check.clock", "Server clock");
     case "postgres_disk_full":
       return "PostgreSQL";
+    case "valkey_full":
+      return "Valkey";
     case "clickhouse_disk_full":
       return "ClickHouse";
     default:
@@ -83,6 +85,12 @@ function advice({ problem, found, limit }: SettingToCheck): string {
       return t(
         "instance.check.postgresDiskFull",
         "Its disk was full within the last 10 minutes. New entries can't be saved then, and PostgreSQL may stop. Make room or enlarge the disk; Kaeso needs no restart.",
+      );
+    case "valkey_full":
+      return t(
+        "instance.check.valkeyFull",
+        "{percent} of its memory is in use. When it is full, Kaeso refuses requests under a hard budget, and other limits don't hold. Give Valkey more memory; in the Compose package, raise VALKEY_MAXMEMORY.",
+        { percent: formatPercent(Number(value) / 100, 0) },
       );
     case "clickhouse_disk_full":
       return t(
