@@ -906,7 +906,9 @@ const messages = (): Rule[] => [
   rule("errors.soraShutDown", () => t("errors.soraShutDown", "OpenAI shut down Sora on 24 September 2026; choose another video model.")),
   rule("errors.videoWrongKind", () => t("errors.videoWrongKind", "A video job started for another kind of request.")),
   rule("errors.videoUnnamed", () => t("errors.videoUnnamed", "The provider started a video job without naming it.")),
-  rule("errors.videoNotKept", () => t("errors.videoNotKept", "Kaeso started the video but cannot keep track of it; try again shortly.")),
+  rule("errors.videoNotKept", () =>
+    t("errors.videoNotKept", "Kaeso started the video but cannot keep track of it; sending the request again starts, and costs, another one."),
+  ),
   rule("errors.videoNotFound", (v) => t("errors.videoNotFound", "No video `{id}` belongs to this project.", v)),
   rule("errors.videosUnavailable", () => t("errors.videosUnavailable", "Kaeso cannot read its videos right now; try again shortly.")),
   rule("errors.videoNotRemixable", (v) => t("errors.videoNotRemixable", "`{id}` is {status}; only a completed video can be remixed.", v)),
@@ -945,7 +947,9 @@ const messages = (): Rule[] => [
   ),
   rule("errors.imageKeyReplaced", () => t("errors.imageKeyReplaced", "The provider key that started this image was replaced, so Kaeso can't reach it.")),
   rule("errors.imageModelGone", (v) => t("errors.imageModelGone", "{provider} no longer serves this image's model.", v)),
-  rule("errors.imageNotKept", () => t("errors.imageNotKept", "Kaeso started the image but cannot keep track of it; try again shortly.")),
+  rule("errors.imageNotKept", () =>
+    t("errors.imageNotKept", "Kaeso started the image but cannot keep track of it; sending the request again starts, and costs, another one."),
+  ),
   rule("errors.videoFileWithheld", (v) => t("errors.videoFileWithheld", "{provider} did not hand over the video's file; try again shortly.", v)),
   rule("errors.resultLinkRefused", (v) => t("errors.resultLinkRefused", "{provider} answered with a link Kaeso does not fetch.", v)),
   rule("errors.resultFileWithheld", (v) => t("errors.resultFileWithheld", "{provider} did not hand over the file it made; try again shortly.", v)),
@@ -1721,6 +1725,9 @@ const messages = (): Rule[] => [
   rule("errors.batches.fileNotFound", (v) => t("errors.batches.fileNotFound", "No file found with id '{id}'.", v)),
   rule("errors.batches.batchNotFound", (v) => t("errors.batches.batchNotFound", "No batch found with id '{id}'.", v)),
   rule("errors.batches.unavailable", () => t("errors.batches.unavailable", "Kaeso cannot read its batches right now. Try again shortly.")),
+  rule("errors.batches.notKept", () =>
+    t("errors.batches.notKept", "Kaeso started the batch but cannot keep track of it, so it was cancelled; requests that ran until then are billed."),
+  ),
   rule("errors.batches.replaced", () => t("errors.batches.replaced", "The provider key this file or batch lives under was replaced, so Kaeso can't reach it.")),
   rule("errors.batches.unreadable", () => t("errors.batches.unreadable", "The provider answered in a form Kaeso can't read.")),
   rule("errors.batches.tooManyLines", (v) => t("errors.batches.tooManyLines", "A batch file holds at most {MAX_LINES} requests.", v)),

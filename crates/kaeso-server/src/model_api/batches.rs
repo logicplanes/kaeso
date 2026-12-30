@@ -30,7 +30,7 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use super::errors::{Served, error, respond};
+use super::errors::{Served, error, respond, unkept};
 use super::hooks::Caller;
 use super::message_batches::{Chunks, Lines};
 use super::pipeline;
@@ -94,6 +94,8 @@ fn not_found(what: &str, id: &str, param: &str) -> KppError {
 pub(super) fn unavailable() -> KppError {
     super::errors::unavailable("Kaeso cannot read its batches right now. Try again shortly.")
 }
+
+pub(super) const BATCH_UNKEPT: &str = "Kaeso started the batch but cannot keep track of it, so it was cancelled; requests that ran until then are billed.";
 
 pub(super) fn store_error(e: kaeso_store::StoreError) -> KppError {
     tracing::error!(error = %e, "cannot read or write a batch");
@@ -1709,7 +1711,8 @@ async fn create(state: &AppState, caller: &Caller, body: &[u8]) -> Result<BatchR
         )
         .await;
         state.limits.release(state, &held, &req_id).await;
-        return Err(store_error(e));
+        tracing::error!(error = %e, "cannot keep a started batch");
+        return Err(unkept(BATCH_UNKEPT));
     }
     if !ENDED.contains(&row.status.as_str()) {
         return Ok(row);
@@ -1717,9 +1720,18 @@ async fn create(state: &AppState, caller: &Caller, body: &[u8]) -> Result<BatchR
     // A batch that ended as it was created is recorded now, with its files registered first,
     // since asking about it later finds it settled and reads nothing more.
     let answer = row.view.clone();
-    let row = take(state, row, answer).await?;
-    settle(state, &row, &provider, &credential).await?;
-    Ok(row)
+    let ended = async {
+        let row = take(state, row.clone(), answer).await?;
+        settle(state, &row, &provider, &credential).await?;
+        Ok::<_, KppError>(row)
+    };
+    match ended.await {
+        Ok(row) => Ok(row),
+        Err(e) => {
+            tracing::warn!(error = %e.message, "cannot record a batch that ended as it was created; a later look does");
+            Ok(row)
+        }
+    }
 }
 
 async fn load_batch(state: &AppState, caller: &Caller, id: &str) -> Result<BatchRow, KppError> {

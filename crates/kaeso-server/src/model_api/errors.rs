@@ -4,7 +4,7 @@ use axum::body::Body;
 use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::response::Response;
 use kaeso_codecs::dispatch;
-use kaeso_kpp::{DialectId, ErrorKind, KppError};
+use kaeso_kpp::{DialectId, ErrorKind, KppError, Retry};
 
 use crate::http::request_id;
 
@@ -351,6 +351,11 @@ pub(crate) const STORE_RETRY_AFTER: Duration = Duration::from_secs(5);
 /// with 500: every format has a way to say that trying again soon is worth it.
 pub(crate) fn unavailable(message: impl Into<String>) -> KppError {
     error(ErrorKind::Overloaded, 503, message).with_retry_after(STORE_RETRY_AFTER)
+}
+
+/// The provider has begun the work and Kaeso can't keep it: the same request again would begin, and cost, another one.
+pub(crate) fn unkept(message: &str) -> KppError {
+    error(ErrorKind::ProviderError, 503, message).with_retry(Retry::Futile)
 }
 
 #[cfg(test)]
