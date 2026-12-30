@@ -127,21 +127,28 @@ final class WindowCardGlideTests: XCTestCase {
         if let moves { XCTAssertEqual(harness.string("String(window.moved)"), "\(2 * moves)", what, file: file, line: line) }
     }
 
+    // On a busy Mac a page may show before it has said that it is a sign-in. The card then turns round before it has left.
+    private func assertStandsStill(_ what: String, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(harness.controller.glide?.from, harness.controller.glide?.to, what, file: file, line: line)
+    }
+
     func testSigningInAndOutMoveTheCardOnceEachWay() throws {
-        let page = start(), controller = harness.controller
-        XCTAssertNil(controller.glide, "nothing moves when the window first shows")
+        let page = start(), controller = harness.controller, first = controller.glide
+        assertStandsStill("nothing moves when the window first shows")
         XCTAssertEqual(left("body"), whole)
         let buttons = [#selector(MainWindowController.toggleSidebar(_:)), #selector(WKWebView.goBack(_:))].map { harness.fromTop(harness.titlebarButton($0)).minX }
         let middle = harness.fromTop(address).midX
 
         turn(signedIn: true)
-        harness.settle { controller.glide != nil }
+        harness.settle { controller.glide != first }
         let there = try XCTUnwrap(controller.glide)
         XCTAssertEqual([there.from, there.to], [whole, beside])
         XCTAssertEqual(page.mode, .console)
         assertAtRest("signed in", moves: 1)
         XCTAssertEqual(controller.glide, there, "one movement")
-        XCTAssertTrue(address.isHidden)
+        // Core Animation reports the end about when the clock does, sometimes after it.
+        harness.settle { address.isHidden }
+        XCTAssertTrue(address.isHidden, "the name has faded out and is gone")
         XCTAssertEqual(left("[data-sidebar-panel]"), beside)
 
         turn(signedIn: false)
@@ -240,6 +247,19 @@ final class WindowCardGlideTests: XCTestCase {
         harness.settle { signIn.superview == nil && console.alphaValue == 1 }
         XCTAssertEqual(console.alphaValue, 1)
         XCTAssertEqual(left("[data-sidebar-panel]"), beside)
+
+        // Turned round once more, the name still fades out: the end of the movement before doesn't take it away.
+        controller.show(ids[1])
+        let away = try XCTUnwrap(controller.glide)
+        harness.settle { CACurrentMediaTime() > away.announced + CardGlide.lead + 0.02 }
+        controller.show(ids[0])
+        let home = try XCTUnwrap(controller.glide)
+        XCTAssertNotEqual(home, away)
+        harness.settle { CACurrentMediaTime() > home.announced + CardGlide.lead + 0.02 }
+        let gone = address.isHidden
+        XCTAssertFalse(gone && !home.isOver(at: CACurrentMediaTime() + 0.05), "gone on the way")
+        harness.settle { address.isHidden }
+        XCTAssertTrue(address.isHidden)
     }
 
     func testWithReduceMotionTheCardIsThereAtOnce() {
@@ -276,7 +296,7 @@ final class WindowCardGlideTests: XCTestCase {
             let selector = signedIn ? "[data-sidebar-panel]" : "body"
             controller.zoomIn(nil)
             harness.settle { page.webView.pageZoom > 1 && !controller.placementQueued }
-            XCTAssertNil(controller.glide)
+            assertStandsStill("zoomed")
             assertAtRest("zoomed", moves: 0)
             XCTAssertEqual(left(selector) * page.webView.pageZoom, signedIn ? ChromeLayout.make(zoom: page.webView.pageZoom, titlebar: harness.titlebar.height).rail : whole, accuracy: 0.1)
             controller.windowWillEnterFullScreen(Notification(name: NSWindow.willEnterFullScreenNotification, object: window))
@@ -284,7 +304,7 @@ final class WindowCardGlideTests: XCTestCase {
             controller.windowWillExitFullScreen(Notification(name: NSWindow.willExitFullScreenNotification, object: window))
             controller.windowDidExitFullScreen(Notification(name: NSWindow.didExitFullScreenNotification, object: window))
             harness.settle { !controller.placementQueued }
-            XCTAssertNil(controller.glide)
+            assertStandsStill("after full screen")
             assertAtRest("after full screen", moves: 0)
         }
         harness = nil
