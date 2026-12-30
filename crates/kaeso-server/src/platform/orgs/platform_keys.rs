@@ -60,7 +60,8 @@ pub async fn create(
     let name = validate_name(&req.name)?;
     let expires_at = req
         .expiry
-        .resolve(ctx.now, ctx.org()?.org.max_key_lifetime_days)?;
+        .resolve(&state, ctx.now, ctx.org()?.org.max_key_lifetime_days)
+        .await?;
     let networks = networks::parse(&req.allowed_networks)?;
     networks::inside(
         &networks,
@@ -413,7 +414,8 @@ pub async fn rotate(
     let stops_at = req.grace_ends_at(ctx.now)?;
     let expires_at = req
         .expiry
-        .resolve(ctx.now, scope.org.max_key_lifetime_days)?;
+        .resolve(&state, ctx.now, scope.org.max_key_lifetime_days)
+        .await?;
     mint(
         &state,
         &ctx,

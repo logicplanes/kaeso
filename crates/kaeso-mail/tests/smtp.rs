@@ -79,7 +79,7 @@ fn every_email(to: &str) -> Vec<Email> {
                         budget: &budget,
                         percent: 80,
                         used: "40",
-                        resets: Some(date!(2026 - 12 - 01).midnight()),
+                        resets: Some((date!(2026 - 12 - 01).midnight().assume_utc(), "UTC")),
                     },
                     url,
                 ),

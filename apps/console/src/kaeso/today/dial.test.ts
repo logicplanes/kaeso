@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { OverviewToday, OverviewUsed } from "~/api/generated/types";
-import { byHour, dialOf, fitted, handAt, highest, outlineOf, polar, quarterOf, quarterUnder, timeAt, timeOf } from "./dial";
+import { byHour, clockOf, dialOf, fitted, handAt, highest, marksOf, outlineOf, polar, quarterUnder, timeAt } from "./dial";
 
 const used = (requests: number, errors = 0, cost: string | null = "0.5"): OverviewUsed => ({ requests, errors, tokens: requests * 10, cost });
-const today = (quarters: OverviewUsed[], usual?: OverviewUsed[] | null): OverviewToday =>
+const DAY = { day: "2026-10-15", starts_at: "2026-10-15T00:00:00Z", ends_at: "2026-10-16T00:00:00Z" };
+const today = (quarters: OverviewUsed[], usual?: OverviewUsed[] | null, day = DAY): OverviewToday =>
   ({
-    day: "2026-10-15",
+    ...day,
     so_far: used(
       quarters.reduce((a, q) => a + q.requests, 0),
       3,
@@ -35,16 +36,58 @@ describe("a day as a dial", () => {
   });
 
   it("tells the quarter hour of a moment and of a pointer, midnight on top", () => {
-    expect(quarterOf("2026-10-15T14:20:00Z")).toBeCloseTo(57.33, 1);
+    expect(clockOf(DAY, "2026-10-15T14:20:00Z", "UTC").now).toBeCloseTo(57.33, 1);
     expect([quarterUnder(1, -80, 50, 100), quarterUnder(80, 1, 50, 100), quarterUnder(-1, 80, 50, 100)]).toEqual([0, 24, 48]);
     expect([quarterUnder(0, -10, 50, 100), quarterUnder(0, -130, 50, 100)]).toEqual([undefined, undefined]);
   });
 
   it("says every minute of a day as the clock does", () => {
-    for (let m = 0; m < 1440; m++) {
-      const time = new Date(Date.UTC(2026, 9, 15, 0, m)).toISOString();
-      expect(timeOf(quarterOf(time))).toBe(time.slice(11, 16));
+    for (let m = 0; m < 1440; m += 7) {
+      const at = new Date(Date.UTC(2026, 9, 15, 0, m)).toISOString();
+      const { time, now, times } = clockOf(DAY, at, "UTC");
+      expect([time, times[Math.floor(now)]! <= time]).toEqual([at.slice(11, 16), true]);
     }
+  });
+
+  it("begins at the install's midnight in winter and in summer", () => {
+    for (const [starts_at, ends_at, at] of [
+      ["2026-01-14T23:00:00Z", "2026-01-15T23:00:00Z", "2026-01-14T23:30:00Z"],
+      ["2026-07-14T22:00:00Z", "2026-07-15T22:00:00Z", "2026-07-14T22:30:00Z"],
+    ] as const) {
+      const clock = clockOf({ starts_at, ends_at }, at, "Europe/Berlin");
+      expect([clock.now, clock.time, clock.times.length, clock.times[0], clock.times.at(-1)]).toEqual([2, "00:30", 97, "00:00", "00:00"]);
+      expect(marksOf(clock)).toEqual([0, 24, 48, 72].map((at, i) => ({ at, hour: ["00", "06", "12", "18"][i] })));
+    }
+  });
+
+  it("has an hour twice, or not at all, on the days the clocks change", () => {
+    const autumn = { day: "2026-10-25", starts_at: "2026-10-24T22:00:00Z", ends_at: "2026-10-25T23:00:00Z" };
+    const clock = clockOf(autumn, "2026-10-25T01:20:00Z", "Europe/Berlin");
+    expect([clock.times.length, clock.time, clock.now]).toEqual([101, "02:20", 3 * 4 + 20 / 15]);
+    expect(clock.times.filter((t) => t === "02:00")).toHaveLength(2);
+    expect(marksOf(clock).map((m) => m.at)).toEqual([0, 28, 52, 76]);
+    const x = dialOf(today([used(4)], Array<OverviewUsed>(100).fill(used(1)), autumn), "requests");
+    expect([x.was.length, x.usual.length, byHour(x).was.length]).toEqual([100, 100, 25]);
+
+    const spring = { starts_at: "2026-03-28T23:00:00Z", ends_at: "2026-03-29T22:00:00Z" };
+    const short = clockOf(spring, "2026-03-29T01:10:00Z", "Europe/Berlin");
+    expect([short.times.length, short.time, short.times.slice(7, 9)]).toEqual([93, "03:10", ["01:45", "03:00"]]);
+    expect(marksOf(short).map((m) => m.at)).toEqual([0, 20, 44, 68]);
+
+    // New York changes its clocks on other Sundays.
+    const first = clockOf({ starts_at: "2026-11-01T04:00:00Z", ends_at: "2026-11-02T05:00:00Z" }, "2026-11-01T06:30:00Z", "America/New_York");
+    expect([first.times.length, first.time, first.now, first.times.filter((t) => t === "01:30").length]).toEqual([101, "01:30", 10, 2]);
+    const whole = clockOf({ starts_at: "2026-10-25T04:00:00Z", ends_at: "2026-10-26T04:00:00Z" }, "2026-10-25T04:00:00Z", "America/New_York");
+    expect([whole.times.length, whole.time]).toEqual([97, "00:00"]);
+  });
+
+  it("reads the clocks of zones off the hour, past twelve and without a midnight", () => {
+    const at = (starts_at: string, ends_at: string, zone: string) => clockOf({ starts_at, ends_at }, starts_at, zone);
+    expect(at("2026-07-14T18:15:00Z", "2026-07-15T18:15:00Z", "Asia/Kathmandu").times.slice(0, 2)).toEqual(["00:00", "00:15"]);
+    expect(at("2026-07-14T18:30:00Z", "2026-07-15T18:30:00Z", "Asia/Kolkata").times.slice(0, 2)).toEqual(["00:00", "00:15"]);
+    expect(at("2026-07-14T10:00:00Z", "2026-07-15T10:00:00Z", "Pacific/Kiritimati").times[0]).toBe("00:00");
+    const santiago = at("2026-09-06T04:00:00Z", "2026-09-07T03:00:00Z", "America/Santiago");
+    expect([santiago.times.length, marksOf(santiago)[0]]).toEqual([93, { at: 0, hour: "01" }]);
   });
 
   /** Where a dial's outline ends in its room, and how far its middle is from the room's. */

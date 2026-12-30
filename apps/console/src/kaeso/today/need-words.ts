@@ -3,6 +3,7 @@ import type { OverviewNeed } from "~/api/generated/types";
 import { moneyIn } from "~/format/currency";
 import { wholeMoney } from "./whole-money";
 import { errorKindLabel, joinClauses } from "~/format/labels";
+import { timeIn, dayIn } from "~/format/clock";
 import { dayFormat } from "~/format/period";
 import { t } from "~/i18n";
 import { orgPath, projectPath } from "~/shell/pages";
@@ -20,8 +21,9 @@ export interface NeedNames {
   project: string | undefined;
   /** Whether the reader may open the requests behind it. */
   logs: boolean;
-  /** Today, in UTC. */
+  /** Today, in the install's zone. */
   day: string;
+  zone: string;
   projectName: (id: string) => string | undefined;
   providerName: (id: string) => string;
 }
@@ -29,16 +31,22 @@ export interface NeedNames {
 const weekday = dayFormat({ weekday: "long" });
 const dayAndMonth = dayFormat({ day: "numeric", month: "long" });
 const daysFrom = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
-export const clockOf = (at: string) => at.slice(11, 16);
 
 /** A moment to come: today's by its time, tomorrow's as such, and any other by its day, within the week by that day's name. */
-function whenTo(at: string, today: string, say: { today: (time: string) => string; tomorrow: () => string; later: (day: string) => string }): string {
-  const day = at.slice(0, 10);
+function whenTo(
+  at: string,
+  { day: today, zone }: NeedNames,
+  say: { today: (time: string) => string; tomorrow: () => string; later: (day: string) => string },
+): string {
+  const day = dayIn(zone)(Date.parse(at));
   const days = daysFrom(today, day);
-  return days < 1 ? say.today(clockOf(at)) : days === 1 ? say.tomorrow() : say.later(days < 7 ? weekday(day) : dayAndMonth(day));
+  return days < 1 ? say.today(timeIn(zone)(Date.parse(at))) : days === 1 ? say.tomorrow() : say.later(days < 7 ? weekday(day) : dayAndMonth(day));
 }
 /** A moment that was: its time where it was today. */
-const momentOf = (at: string, today: string) => (at.slice(0, 10) === today ? clockOf(at) : dayAndMonth(at.slice(0, 10)));
+function momentOf(at: string, { day: today, zone }: NeedNames): string {
+  const day = dayIn(zone)(Date.parse(at));
+  return day === today ? timeIn(zone)(Date.parse(at)) : dayAndMonth(day);
+}
 
 /** What one thing that waits for somebody is, how bad, and where it is seen to; each says only what the gateway knows. */
 export function needSaid(need: OverviewNeed, names: NeedNames): NeedSaid {
@@ -47,7 +55,7 @@ export function needSaid(need: OverviewNeed, names: NeedNames): NeedSaid {
   const base = at ? projectPath(org, at) : undefined;
   // On its own page a project isn't named again.
   const name = project ? undefined : at && projectName(at);
-  const since = need.since ? t("kaeso.today.since", "since {time}", { time: momentOf(need.since, day) }) : undefined;
+  const since = need.since ? t("kaeso.today.since", "since {time}", { time: momentOf(need.since, names) }) : undefined;
   const others = !project && need.projects_total > 1 ? t("kaeso.today.inProjects", "in {count} projects", { count: need.projects_total }) : undefined;
   switch (need.kind) {
     case "provider_key":
@@ -75,10 +83,10 @@ export function needSaid(need: OverviewNeed, names: NeedNames): NeedSaid {
             : t("kaeso.today.failures.areHere", "Requests are failing"),
         detail: joinClauses(
           t("kaeso.today.failures.count", "{failed} of {count} requests", { failed: formatNumber(need.errors), count: formatNumber(need.requests) }),
-          need.until ? t("kaeso.today.failures.well", "well again since {time}", { time: momentOf(need.until, day) }) : since,
+          need.until ? t("kaeso.today.failures.well", "well again since {time}", { time: momentOf(need.until, names) }) : since,
           need.reason && !need.until ? errorKindLabel(need.reason.error_kind) : undefined,
         ),
-        href: `${base ?? orgPath(org)}${base && names.logs ? `/logs?from=${day}&to=${day}&utc=true&failed=true` : "/analytics?metric=errors&period=today"}`,
+        href: `${base ?? orgPath(org)}${base && names.logs ? `/logs?from=${day}&to=${day}&failed=true` : "/analytics?metric=errors&period=today"}`,
       };
     }
     case "budget": {
@@ -109,7 +117,7 @@ export function needSaid(need: OverviewNeed, names: NeedNames): NeedSaid {
               ? t("kaeso.today.budget.refuses", "requests are refused")
               : undefined
             : need.due
-              ? whenTo(need.due, day, {
+              ? whenTo(need.due, names, {
                   today: (time) => t("kaeso.today.budget.untilToday", "enough until {time} today", { time }),
                   tomorrow: () => t("kaeso.today.budget.untilTomorrow", "enough until tomorrow"),
                   later: (day) => t("kaeso.today.budget.until", "enough until {day}", { day }),
@@ -157,7 +165,7 @@ export function needSaid(need: OverviewNeed, names: NeedNames): NeedSaid {
         title: t("kaeso.today.expiring.title", "The API key {name} expires", { name: need.name }),
         detail: joinClauses(
           need.due
-            ? whenTo(need.due, day, {
+            ? whenTo(need.due, names, {
                 today: (time) => t("kaeso.today.expiring.today", "today at {time}", { time }),
                 tomorrow: () => t("kaeso.today.expiring.tomorrow", "tomorrow"),
                 later: (day) => t("kaeso.today.expiring.on", "on {day}", { day }),

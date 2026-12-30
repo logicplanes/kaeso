@@ -1,6 +1,9 @@
+use kaeso_core::calendar::Zone;
 use kaeso_core::text::hidden;
 
 use super::error::{ApiError, ApiResult};
+use super::projects::limits::instance_zone;
+use crate::state::AppState;
 
 pub(crate) fn validate_name(param: &str, name: &str) -> ApiResult<String> {
     validate_label(param, name, 100)
@@ -41,6 +44,23 @@ pub(crate) fn validate_time_zone(param: &str, zone: &str) -> ApiResult<String> {
                 format!("`{param}` isn't a known time zone; choose one such as `Europe/Berlin`."),
             )
         })
+}
+
+/// The zone days are asked for in: UTC when nothing is said, or the instance's. Days are counted in
+/// no other.
+pub(crate) async fn asked_zone(state: &AppState, asked: Option<&str>) -> ApiResult<Zone> {
+    let asked = match asked {
+        None | Some("UTC") => return Ok(Zone::default()),
+        Some(asked) => asked,
+    };
+    let own = instance_zone(state).await?;
+    if asked == "instance" || asked == own {
+        return Ok(Zone::new(&own));
+    }
+    Err(ApiError::invalid(
+        "time_zone",
+        format!("Use `UTC`, or `instance` for the instance's time zone, `{own}`."),
+    ))
 }
 
 #[cfg(test)]

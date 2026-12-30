@@ -85,7 +85,7 @@ function View({ choices, ...frame }: Frame & { choices: Choices }) {
   if (v.kind === "budget")
     return (
       <Page {...frame} legend={<BudgetKey v={v} />}>
-        <SharedBudgets v={v} paper={stage === "paper"} />
+        <SharedBudgets v={v} zone={stage === "paper" ? v.time_zone : undefined} />
       </Page>
     );
   if (v.days.every((r) => !r.requests))
@@ -111,12 +111,12 @@ const about = (v: SharedView) => [v.project, v.member, v.organization].filter((n
 
 const CLOCK = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } as const;
 
-/** When the numbers were counted: on the reader's own clock, and on paper, which has no reader yet, in UTC. */
+/** When the numbers were counted: on the reader's own clock, and on paper, which has no reader yet, on the install's. */
 function counted(v: SharedView, paper: boolean): string {
   const at = countedAt(v);
   if (paper)
-    return t("kaeso.share.countedOnPaper", "Counted on {when} UTC", {
-      when: dateFormatter({ day: "numeric", month: "long", year: "numeric", ...CLOCK, timeZone: "UTC" }, locale())(at),
+    return t("kaeso.share.countedOnPaper", "Counted on {when}", {
+      when: dateFormatter({ day: "numeric", month: "long", year: "numeric", ...CLOCK, timeZone: v.time_zone, timeZoneName: "short" }, locale())(at),
     });
   if (v.live) return t("kaeso.share.upToDate", "Up to date, {time}", { time: dateFormatter(CLOCK, locale())(at) });
   return t("kaeso.share.counted", "Counted {when}", { when: formatDate(at, { time: true }) });

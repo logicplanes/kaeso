@@ -386,7 +386,7 @@ describe("creating a platform key", () => {
     await user.click(within(dialog).getByRole("button", { name: "Create key" }));
     await screen.findByRole("dialog", { name: "Platform key created" });
     expect(requests("POST", "orgs/:org/platform-keys").map((r) => r.body)).toEqual([
-      { name: "Terraform", expires_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) },
+      { name: "Terraform", expires_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), time_zone: "instance" },
     ]);
   });
 

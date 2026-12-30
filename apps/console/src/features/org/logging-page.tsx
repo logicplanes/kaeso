@@ -39,8 +39,9 @@ import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import { docsPage } from "~/format/docs";
 import { common } from "~/i18n/common";
-import { fullDayLabel, utcDay } from "~/format/period";
-import { afterUtcToday, pickedDay, UTC_DAY_PRESETS } from "~/format/picked-day";
+import { fullDayLabel } from "~/format/period";
+import { afterToday, DAY_PRESETS, pickedDay } from "~/format/picked-day";
+import { dayEnd, dayKey, dayStart } from "~/format/zone";
 import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
@@ -474,7 +475,7 @@ const jobKind = (k: string): string =>
         ? t("org.logging.kindShrinkContent", "Shorter content retention")
         : k;
 
-const jobPeriod = (from: string, to: string): string => `${fullDayLabel(utcDay(new Date(from)))} – ${fullDayLabel(utcDay(new Date(Date.parse(to) - 1)))}`;
+const jobPeriod = (from: string, to: string): string => `${fullDayLabel(dayKey(new Date(from)))} – ${fullDayLabel(dayKey(new Date(Date.parse(to) - 1)))}`;
 
 function Deletions({ org }: { org: string }) {
   const rights = useOrgRights(org);
@@ -572,8 +573,8 @@ function DeleteLogsDialog({ org, onClose }: { org: string; onClose: () => void }
         await api.POST("/platform/v1/orgs/{org}/logs/deletions", {
           params: { path: { org } },
           body: {
-            from: `${pickedDay(from)}T00:00:00Z`,
-            to: new Date(Date.parse(`${pickedDay(to)}T00:00:00Z`) + 86_400_000).toISOString(),
+            from: dayStart(pickedDay(from)),
+            to: dayEnd(pickedDay(to)),
             ...(project === ALL_PROJECTS ? {} : { project }),
           },
         }),
@@ -607,11 +608,11 @@ function DeleteLogsDialog({ org, onClose }: { org: string; onClose: () => void }
                 label={t("org.logging.period", "Period")}
                 description={
                   range?.from && range.to
-                    ? t("org.logging.days", "{from} to {to}, whole UTC days.", {
+                    ? t("org.logging.days", "{from} to {to}, whole days.", {
                         from: fullDayLabel(pickedDay(range.from)),
                         to: fullDayLabel(pickedDay(range.to)),
                       })
-                    : t("org.logging.daysHint", "Whole UTC days.")
+                    : t("org.logging.daysHint", "Whole days.")
                 }
               >
                 <DateRangePicker
@@ -619,8 +620,8 @@ function DeleteLogsDialog({ org, onClose }: { org: string; onClose: () => void }
                   fullWidth
                   value={range}
                   onValueChange={setRange}
-                  presets={UTC_DAY_PRESETS}
-                  disabledDays={(d) => afterUtcToday(d)}
+                  presets={DAY_PRESETS}
+                  disabledDays={(d) => afterToday(d)}
                 />
               </Field>
               <Select

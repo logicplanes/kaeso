@@ -43,7 +43,7 @@ async fn change(env: &Env, id: &str, body: Value) -> common::Resp {
 }
 
 // Runs the `webhooks` job once, as every gateway does every few seconds.
-async fn deliver(env: &Env) -> String {
+pub(crate) async fn deliver(env: &Env) -> String {
     env.app.state.in_flight.settled().await;
     kaeso_server::services::webhooks::run(env.app.state.clone())
         .await

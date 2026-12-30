@@ -1,5 +1,6 @@
 use time::{Date, Duration, OffsetDateTime};
 
+use crate::calendar::Zone;
 use crate::secret;
 
 pub const PROJECT_PREFIX: &str = "sk-kso-";
@@ -91,12 +92,13 @@ pub fn expires_at(
     choice: Expiry,
     now: OffsetDateTime,
     max_days: Option<i32>,
+    zone: &Zone,
 ) -> Result<Option<OffsetDateTime>, ExpiryError> {
     let at = match choice {
         Expiry::Days(d) if [1, 7, 30, 90].contains(&d) => Some(now + Duration::days(i64::from(d))),
         Expiry::Days(_) => return Err(ExpiryError::Choice),
         Expiry::Date(date) => {
-            let at = date.midnight().assume_utc();
+            let at = zone.start(date);
             if at <= now {
                 return Err(ExpiryError::Past);
             }
@@ -186,34 +188,55 @@ mod tests {
     #[test]
     fn expiry_choices_are_the_offered_lifetimes() {
         let now = datetime!(2026-10-11 12:00 UTC);
+        let utc = Zone::default();
         assert_eq!(
-            expires_at(Expiry::Days(7), now, None).unwrap(),
+            expires_at(Expiry::Days(7), now, None, &utc).unwrap(),
             Some(now + Duration::days(7))
         );
         assert_eq!(
-            expires_at(Expiry::Days(5), now, None),
+            expires_at(Expiry::Days(5), now, None, &utc),
             Err(ExpiryError::Choice)
         );
-        assert_eq!(expires_at(Expiry::Never, now, None).unwrap(), None);
+        assert_eq!(expires_at(Expiry::Never, now, None, &utc).unwrap(), None);
         assert_eq!(
-            expires_at(Expiry::Never, now, Some(90)),
+            expires_at(Expiry::Never, now, Some(90), &utc),
             Err(ExpiryError::NeverNotAllowed(90))
         );
         assert_eq!(
-            expires_at(Expiry::Days(90), now, Some(30)),
+            expires_at(Expiry::Days(90), now, Some(30), &utc),
             Err(ExpiryError::TooLong(30))
         );
         assert_eq!(
-            expires_at(Expiry::Date(date!(2026 - 10 - 01)), now, None),
+            expires_at(Expiry::Date(date!(2026 - 10 - 01)), now, None, &utc),
             Err(ExpiryError::Past)
         );
         assert_eq!(
-            expires_at(Expiry::Date(date!(2026 - 10 - 20)), now, Some(30)).unwrap(),
+            expires_at(Expiry::Date(date!(2026 - 10 - 20)), now, Some(30), &utc).unwrap(),
             Some(datetime!(2026-10-20 0:00 UTC))
         );
         assert_eq!(max_lifetime(Some(90), Some(30)), Some(30));
         assert_eq!(max_lifetime(None, Some(30)), Some(30));
         assert_eq!(max_lifetime(None, None), None);
+    }
+
+    #[test]
+    fn a_date_begins_at_the_zones_midnight() {
+        let berlin = Zone::new("Europe/Berlin");
+        let on = |date, now| expires_at(Expiry::Date(date), now, None, &berlin);
+        let now = datetime!(2026-10-11 12:00 UTC);
+        assert_eq!(
+            on(date!(2026 - 10 - 25), now),
+            Ok(Some(datetime!(2026-10-24 22:00 UTC)))
+        );
+        assert_eq!(
+            on(date!(2026 - 10 - 26), now),
+            Ok(Some(datetime!(2026-10-25 23:00 UTC)))
+        );
+        // Half past midnight: today has begun, although it is still yesterday in UTC.
+        assert_eq!(
+            on(date!(2026 - 10 - 12), datetime!(2026-10-11 22:30 UTC)),
+            Err(ExpiryError::Past)
+        );
     }
 
     #[test]

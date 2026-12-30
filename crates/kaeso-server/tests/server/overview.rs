@@ -544,3 +544,155 @@ async fn a_young_month_is_projected_from_the_whole_days_there_are() {
     assert_eq!(month["projected_cost"], "136");
     assert_eq!(month["projected_requests"], 70);
 }
+
+// An install in that zone that has kept quarter hours for a year.
+async fn env_at(zone: &str, now: OffsetDateTime) -> Env {
+    let env = env().await;
+    env.app.clock.set(now);
+    sqlx::query("UPDATE usage_quarter_hours_since SET since = $1")
+        .bind(now - Duration::days(365))
+        .execute(&env.app.state.pg)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE instance_settings SET timezone = $1")
+        .bind(zone)
+        .execute(&env.app.state.pg)
+        .await
+        .unwrap();
+    env
+}
+
+fn ten(project: &str, at: OffsetDateTime) -> Used<'_> {
+    Used {
+        project,
+        at,
+        requests: 10,
+        errors: 0,
+        cost: "1",
+    }
+}
+
+fn requests(quarters: &Value) -> Vec<i64> {
+    let all = quarters.as_array().unwrap().iter();
+    all.map(|q| q["requests"].as_i64().unwrap()).collect()
+}
+
+#[tokio::test]
+async fn half_past_midnight_begins_the_installs_day_in_winter_and_in_summer() {
+    for (now, start, day, starts_at) in [
+        (
+            datetime!(2026-01-14 23:30 UTC),
+            datetime!(2026-01-14 23:00 UTC),
+            "2026-01-15",
+            "2026-01-14T23:00:00Z",
+        ),
+        (
+            datetime!(2026-07-14 22:30 UTC),
+            datetime!(2026-07-14 22:00 UTC),
+            "2026-07-15",
+            "2026-07-14T22:00:00Z",
+        ),
+    ] {
+        let env = env_at("Europe/Berlin", now).await;
+        let p = env.project.as_str();
+        let quarter = Duration::minutes(15);
+        add(
+            &env,
+            &[
+                ten(p, start - quarter),
+                ten(p, start),
+                ten(p, start + quarter),
+            ],
+        )
+        .await;
+        let body = get(&env, &org(&env), &env.owner.cookie).await;
+        assert_eq!(body["time_zone"], "Europe/Berlin");
+        let today = &body["today"];
+        assert_eq!(today["day"], day);
+        assert_eq!(today["starts_at"], starts_at);
+        assert_eq!(today["so_far"]["requests"], 20, "{now}");
+        assert_eq!(requests(&today["quarters"]), [10, 10, 0], "{now}");
+        assert_eq!(today["projects"][0]["hours"]["requests"], json!([20]));
+    }
+}
+
+#[tokio::test]
+async fn a_day_of_25_hours_has_them_all_and_a_usual_one_twice_what_comes_twice() {
+    // 23:50 on the Sunday the clocks went back.
+    let env = env_at("Europe/Berlin", datetime!(2026-10-25 22:50 UTC)).await;
+    let p = env.project.as_str();
+    let midnight = datetime!(2026-10-24 22:00 UTC);
+    let mut used = vec![ten(p, datetime!(2026-08-01 9:00 UTC))];
+    // Every hour of the day, and at 2:00 and 12:00 of the four Sundays before.
+    used.extend((0..25).map(|h| ten(p, midnight + Duration::hours(h))));
+    for week in 1..=4 {
+        let midnight = midnight - Duration::weeks(week);
+        used.push(ten(p, midnight + Duration::hours(2)));
+        used.push(ten(p, midnight + Duration::hours(12)));
+    }
+    add(&env, &used).await;
+    let body = get(&env, &org(&env), &env.owner.cookie).await;
+    let today = &body["today"];
+    assert_eq!(today["starts_at"], "2026-10-24T22:00:00Z");
+    assert_eq!(today["ends_at"], "2026-10-25T23:00:00Z");
+    assert_eq!(today["so_far"]["requests"], 250);
+    assert_eq!(today["quarters"].as_array().unwrap().len(), 100);
+    assert_eq!(
+        today["projects"][0]["hours"]["requests"],
+        json!(vec![10; 25])
+    );
+    let usual = &today["usual"];
+    assert_eq!(usual["basis"], "weekday");
+    let quarters = requests(&usual["quarters"]);
+    let used: Vec<usize> = (0..quarters.len()).filter(|i| quarters[*i] == 10).collect();
+    // 2:00 in summer time, 2:00 in winter time, and noon an hour further on.
+    assert_eq!(used, [8, 12, 52]);
+    assert_eq!(usual["whole_day"]["requests"], 20);
+    assert_eq!(usual["by_now"]["requests"], 20);
+}
+
+#[tokio::test]
+async fn a_day_of_23_hours_stands_beside_whole_ones_by_what_the_clocks_show() {
+    // Ten past three, ten minutes after the clocks went forward from two.
+    let env = env_at("Europe/Berlin", datetime!(2026-03-29 1:10 UTC)).await;
+    let p = env.project.as_str();
+    let mut used = vec![ten(p, datetime!(2026-01-05 9:00 UTC))];
+    for week in 1..=4 {
+        let midnight = datetime!(2026-03-28 23:00 UTC) - Duration::weeks(week);
+        used.push(ten(p, midnight + Duration::hours(2)));
+        used.push(ten(p, midnight + Duration::hours(4)));
+    }
+    add(&env, &used).await;
+    let body = get(&env, &org(&env), &env.owner.cookie).await;
+    let today = &body["today"];
+    assert_eq!(today["ends_at"], "2026-03-29T22:00:00Z");
+    assert_eq!(today["quarters"].as_array().unwrap().len(), 9);
+    let usual = &today["usual"];
+    let quarters = requests(&usual["quarters"]);
+    assert_eq!(quarters.len(), 92);
+    assert_eq!(quarters[12], 10, "four o'clock is three hours in");
+    assert_eq!(
+        usual["by_now"]["requests"], 10,
+        "what usually comes at two is over"
+    );
+    assert_eq!(usual["whole_day"]["requests"], 20);
+}
+
+#[tokio::test]
+async fn a_zone_off_the_hour_has_days_of_its_own() {
+    // 0:20 in Kathmandu.
+    let env = env_at("Asia/Kathmandu", datetime!(2026-07-14 18:35 UTC)).await;
+    let p = env.project.as_str();
+    add(
+        &env,
+        &[
+            ten(p, datetime!(2026-07-14 18:00 UTC)),
+            ten(p, datetime!(2026-07-14 18:15 UTC)),
+            ten(p, datetime!(2026-07-14 18:30 UTC)),
+        ],
+    )
+    .await;
+    let body = get(&env, &org(&env), &env.owner.cookie).await;
+    assert_eq!(body["today"]["day"], "2026-07-15");
+    assert_eq!(body["today"]["so_far"]["requests"], 20);
+}

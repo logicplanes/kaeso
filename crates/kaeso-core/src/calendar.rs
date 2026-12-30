@@ -195,6 +195,17 @@ mod tests {
         let autumn = day("Europe/Berlin", date!(2026 - 10 - 25));
         assert_eq!(autumn, (datetime!(2026-10-24 22:00 UTC), 100));
         assert_eq!(day("Europe/Berlin", date!(2026 - 10 - 26)).1, 96);
+        // New York changes them on other Sundays, and Berlin's are whole days there.
+        let spring = day("America/New_York", date!(2026 - 03 - 08));
+        assert_eq!(spring, (datetime!(2026-03-08 5:00 UTC), 92));
+        let autumn = day("America/New_York", date!(2026 - 11 - 01));
+        assert_eq!(autumn, (datetime!(2026-11-01 4:00 UTC), 100));
+        for whole in [date!(2026 - 03 - 29), date!(2026 - 10 - 25)] {
+            assert_eq!(day("America/New_York", whole).1, 96);
+        }
+        for whole in [date!(2026 - 03 - 08), date!(2026 - 11 - 01)] {
+            assert_eq!(day("Europe/Berlin", whole).1, 96);
+        }
         // Half an hour only.
         assert_eq!(day("Australia/Lord_Howe", date!(2026 - 04 - 05)).1, 98);
     }
@@ -227,6 +238,22 @@ mod tests {
     }
 
     #[test]
+    fn days_of_utc_stay_what_they_were() {
+        let utc = Zone::new("UTC");
+        assert_eq!(utc, Zone::default());
+        let mut date = date!(2026 - 01 - 01);
+        while date.year() == 2026 {
+            let day = utc.day(date);
+            assert_eq!(
+                (day.start, day.quarters()),
+                (date.midnight().assume_utc(), 96)
+            );
+            assert_eq!(utc.date(day.end - Duration::SECOND), date);
+            date += Duration::DAY;
+        }
+    }
+
+    #[test]
     fn the_clock_shows_an_hour_twice_or_not_at_all() {
         let berlin = Zone::new("Europe/Berlin");
         let clock = |date| berlin.clock(&berlin.day(date));
@@ -243,7 +270,8 @@ mod tests {
         for zone in [
             "UTC",
             "Europe/Berlin",
-            "America/Los_Angeles",
+            "America/New_York",
+            "Asia/Kolkata",
             "Asia/Kathmandu",
             "America/Santiago",
             "Africa/Cairo",

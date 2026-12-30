@@ -12,7 +12,7 @@ use kaeso_mail::notices::{
 };
 use kaeso_store::pg::mcp_servers::ServerRow;
 use kaeso_store::pg::{credentials, keys, service_accounts};
-use time::{OffsetDateTime, PrimitiveDateTime};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 use super::dispatch::{
@@ -22,7 +22,7 @@ use super::dispatch::{
 use super::triggers::{org_name, person, project_name, provider_name};
 use crate::platform::error::ApiResult;
 use crate::state::AppState;
-use crate::time_zone::local;
+use crate::time_zone::{local, moved};
 
 // Spec: a provider key needs attention after three refusals in a row.
 const REFUSALS: u8 = 3;
@@ -256,15 +256,15 @@ async fn provider_key(
                         message: &message,
                         billing: refusal.billing,
                     },
-                    first: local(since, &zone),
-                    last: local(now, &zone),
+                    first: moved(since, &zone),
+                    last: moved(now, &zone),
                 },
             )
         }
         Change::SignedOut => (
             "signed_out",
             ProviderKey::SignedOut {
-                at: local(now, &zone),
+                at: moved(now, &zone),
             },
         ),
     };
@@ -382,11 +382,11 @@ pub async fn group_name(state: &AppState, subject: Subject) -> ApiResult<Option<
     })
 }
 
-pub fn resets(limit: &Limit, at: OffsetDateTime) -> Option<PrimitiveDateTime> {
-    limit.resets_at(at).map(|r| {
-        let r = r.to_offset(time::UtcOffset::UTC);
-        PrimitiveDateTime::new(r.date(), r.time())
-    })
+/// When a budget starts anew, as the clocks of the zone show it that its days are of.
+pub fn resets(limit: &Limit, at: OffsetDateTime) -> Option<(OffsetDateTime, &str)> {
+    let zone = limit.zone.as_deref().unwrap_or("UTC");
+    let resets = limit.resets_at(at)?;
+    Some((moved(resets, &crate::time_zone::or_utc(zone)), zone))
 }
 
 pub async fn limit_reached(

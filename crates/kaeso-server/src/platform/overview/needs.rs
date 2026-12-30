@@ -1,6 +1,7 @@
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Display;
+use std::sync::Arc;
 
 use kaeso_core::id::{
     ApiKeyId, CatalogueModelId, CredentialId, GroupId, LimitId, McpServerId, ProjectId,
@@ -21,7 +22,7 @@ use time::{Date, Duration, OffsetDateTime};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use super::{LOG_DEADLINE, PastDays, Scope, past, place};
+use super::{LOG_DEADLINE, PastDays, Place, Scope, past};
 use crate::platform::access::{Ctx, rights_by_project};
 use crate::platform::error::ApiResult;
 use crate::platform::orgs::credentials::AuthErrorView;
@@ -480,11 +481,11 @@ async fn find(
     state: &AppState,
     org: OrgRights,
     scope: Scope,
-    now: OffsetDateTime,
+    place: &Place,
     missing: &mut Missing,
 ) -> Found {
     use OverviewNeedKind as K;
-    let (midnight, ..) = place(now);
+    let now = place.now;
     let (pg, id, project) = (&state.pg, scope.org, scope.project);
     // One connection for the small ones: a page many people have open must not take the whole pool.
     let few = async {
@@ -506,9 +507,10 @@ async fn find(
         } else {
             Ok(Vec::new())
         };
-        let (providers, models) = retiring(&state.kpmr.current().snapshot, midnight.date());
-        let since = midnight
-            .date()
+        let (providers, models) = retiring(&state.kpmr.current().snapshot, place.day.date);
+        let since = place
+            .day
+            .date
             .saturating_sub(Duration::days(CALLED_DAYS - 1));
         let models = store::called_models(pg, id, project, (&providers, &models), since).await;
         let lines = store::waiting_lines(pg, id, project).await;
@@ -519,7 +521,13 @@ async fn find(
     let (few, limits, hours) = tokio::join!(
         few,
         limits(state, scope),
-        store::failing_hours(pg, id, project, midnight, (FEWEST_FAILED, ONE_IN))
+        store::failing_hours(
+            pg,
+            id,
+            project,
+            (place.day.start, place.day.end),
+            (FEWEST_FAILED, ONE_IN)
+        )
     );
     let (keys, tools, sign_ins, webhooks, models, lines, expiring) = few;
     Found {
@@ -575,11 +583,12 @@ pub(super) async fn needs(
     state: &AppState,
     ctx: &Ctx,
     scope: Scope,
-    now: OffsetDateTime,
+    place: &Arc<Place>,
 ) -> ApiResult<OverviewNeeds> {
+    let now = place.now;
     let mut missing = Missing::default();
     let org = ctx.org()?.rights;
-    let found = find(state, org, scope, now, &mut missing).await;
+    let found = find(state, org, scope, place, &mut missing).await;
     // Whose rights count is asked only for projects with something to show, not for every project
     // that has a budget.
     let (close, whole) = match close_budgets(state, org, scope, &found.limits, now).await {
@@ -603,7 +612,7 @@ pub(super) async fn needs(
     let eyes = eyes(state, ctx, projects).await?;
     let (keys, failures) = tokio::join!(
         provider_keys(state, &eyes, scope, &found.keys, now),
-        failures(state, &eyes, scope, &found, now),
+        failures(state, &eyes, scope, &found, place),
     );
     let mut data = keys;
     data.extend(
@@ -613,7 +622,7 @@ pub(super) async fn needs(
             .map(|c| budget(state, &eyes, scope, c, now)),
     );
     data.extend(missing.or_empty(OverviewNeedKind::Failures, failures));
-    data.extend(models(state, &eyes, &found.models, now.date()));
+    data.extend(models(state, &eyes, &found.models, place));
     data.extend(lines(&eyes, &found.lines));
     data.extend(tools(&eyes, &found.tools));
     data.extend(sign_ins(&eyes, &found.sign_ins));
@@ -640,7 +649,8 @@ async fn provider_keys(
         return Vec::new();
     }
     let ids: Vec<Uuid> = found.iter().map(|k| k.id).collect();
-    let failed = store::failed_with_keys(&state.pg, scope.org, now.date(), &ids)
+    let today = now.to_offset(time::UtcOffset::UTC).date();
+    let failed = store::failed_with_keys(&state.pg, scope.org, today, &ids)
         .await
         .inspect_err(|e| tracing::warn!(error = %e, "can't count what failed with a key"))
         .ok();
@@ -888,10 +898,11 @@ async fn close_budgets<'a>(
         .collect();
     close.sort_by_key(|(_, _, _, share)| Reverse(*share));
 
-    let (midnight, ..) = place(now);
+    // Whole UTC days, which are added up already; the pace is the same.
+    let today = now.to_offset(time::UtcOffset::UTC).date();
     let week = Window {
-        since: Since::Days(midnight.date().saturating_sub(Duration::days(PACE_DAYS))),
-        until: Some(midnight),
+        since: Since::Days(today.saturating_sub(Duration::days(PACE_DAYS))),
+        until: Some(today.midnight().assume_utc()),
     };
     let going: Vec<(usize, &Limit, Window)> = close
         .iter()
@@ -996,8 +1007,9 @@ fn models(
     state: &AppState,
     eyes: &Eyes,
     found: &[store::CalledModel],
-    today: Date,
+    place: &Place,
 ) -> Vec<OverviewNeed> {
+    let today = place.day.date;
     let loaded = state.kpmr.current();
     let snapshot = &loaded.snapshot;
     found
@@ -1036,11 +1048,11 @@ fn models(
                     since: own
                         .shutdown_on
                         .filter(|_| gone)
-                        .map(|d| d.midnight().assume_utc()),
+                        .map(|d| place.zone.start(d)),
                     due: own
                         .shutdown_on
                         .filter(|_| !gone)
-                        .map(|d| d.midnight().assume_utc()),
+                        .map(|d| place.zone.start(d)),
                 },
                 &projects,
                 eyes.project_act(&projects, ProjectRight::ModelsManage),
@@ -1223,14 +1235,18 @@ fn stretches(hours: &[Hour], usually: impl Fn(&Hour) -> Decimal) -> Vec<Bad> {
     out
 }
 
+// What the clocks show in an hour counted from a day's first.
+fn shown_in(hours: &[usize], hour: i32) -> Option<usize> {
+    hours.get(usize::try_from(hour).ok()?).copied()
+}
+
 async fn bad_hours(
     state: &AppState,
     scope: Scope,
     hours: &[Hour],
-    now: OffsetDateTime,
+    place: &Arc<Place>,
 ) -> ApiResult<Vec<Bad>> {
-    let (midnight, running, _) = place(now);
-    let past = past(state, scope, midnight, running).await?;
+    let past = past(state, scope, place).await?;
     let usual = |p: Uuid| past.projects.get(&p);
     let ids: BTreeSet<Uuid> = hours.iter().map(|h| h.project_id).collect();
     let days: BTreeSet<Date> = ids
@@ -1239,19 +1255,28 @@ async fn bad_hours(
         .flat_map(|p: &PastDays| p.days.iter().map(|d| d.day))
         .collect();
     let days: Vec<Date> = days.into_iter().collect();
-    let mut failed: HashMap<(Uuid, i32, Date), i64> = HashMap::new();
+    // By what the clocks show, as the hours of a day they change aren't those of the others.
+    let mut failed: HashMap<(Uuid, usize, Date), i64> = HashMap::new();
     if !days.is_empty() {
         let ids: Vec<Uuid> = ids.into_iter().collect();
-        let starts: Vec<OffsetDateTime> = days.iter().map(|d| d.midnight().assume_utc()).collect();
-        for (day, h) in store::failed_by_hour(&state.pg, scope.org, &ids, &starts).await? {
-            if let Some(day) = days.get(day) {
-                failed.insert((h.project_id, h.hour, *day), h.errors);
+        let spans: Vec<(OffsetDateTime, OffsetDateTime)> = days
+            .iter()
+            .map(|d| place.zone.day(*d))
+            .map(|d| (d.start, d.end))
+            .collect();
+        let shown: Vec<Vec<usize>> = days.iter().map(|d| place.hours(*d)).collect();
+        for (day, h) in store::failed_by_hour(&state.pg, scope.org, &ids, &spans).await? {
+            let hour = shown.get(day).and_then(|hours| shown_in(hours, h.hour));
+            if let (Some(day), Some(hour)) = (days.get(day), hour) {
+                *failed.entry((h.project_id, hour, *day)).or_default() += h.errors;
             }
         }
     }
+    let today = place.hours(place.day.date);
     Ok(stretches(hours, |h| {
         let of = |d: Date| {
-            let errors = failed.get(&(h.project_id, h.hour, d));
+            let hour = shown_in(&today, h.hour);
+            let errors = hour.and_then(|hour| failed.get(&(h.project_id, hour, d)));
             Decimal::from(errors.copied().unwrap_or_default())
         };
         let days = usual(h.project_id).map(|p| p.days.iter().map(|d| of(d.day)).collect());
@@ -1264,7 +1289,7 @@ async fn failures(
     eyes: &Eyes,
     scope: Scope,
     found: &Found,
-    now: OffsetDateTime,
+    place: &Arc<Place>,
 ) -> ApiResult<Vec<OverviewNeed>> {
     let hours: Vec<Hour> = found
         .hours
@@ -1275,9 +1300,8 @@ async fn failures(
     if hours.is_empty() {
         return Ok(Vec::new());
     }
-    let (midnight, ..) = place(now);
-    let at = |hour: i32| midnight + Duration::hours(i64::from(hour));
-    let mut bad = bad_hours(state, scope, &hours, now).await?;
+    let at = |hour: i32| place.day.start + Duration::hours(i64::from(hour));
+    let mut bad = bad_hours(state, scope, &hours, place).await?;
     bad.sort_by_key(|b| Reverse(b.errors));
     let asked: Vec<Stretch> = bad
         .iter()
@@ -1305,7 +1329,7 @@ async fn failures(
             if reason.as_ref().is_some_and(|r| is_listed(b.project, r)) {
                 return None;
             }
-            let until = Some(at(b.last + 1)).filter(|end| *end <= now);
+            let until = Some(at(b.last + 1)).filter(|end| *end <= place.now);
             Some(need(
                 When {
                     urgency: if until.is_none() {

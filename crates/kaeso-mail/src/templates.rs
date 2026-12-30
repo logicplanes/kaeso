@@ -1,4 +1,4 @@
-use time::PrimitiveDateTime;
+use time::{OffsetDateTime, PrimitiveDateTime};
 
 use crate::layout::{Content, Cover, Instance, Label, Meter, Reason, never};
 use crate::locale::{Locale, zh};
@@ -602,7 +602,8 @@ pub struct BudgetAlert<'a> {
     pub budget: &'a Budget,
     pub percent: u32,
     pub used: &'a str,
-    pub resets: Option<PrimitiveDateTime>,
+    /// When, on the clocks of the zone its days are of.
+    pub resets: Option<(OffsetDateTime, &'a str)>,
 }
 
 pub(crate) fn budget_details(
@@ -612,7 +613,7 @@ pub(crate) fn budget_details(
     scope: BudgetScope<'_>,
     budget: &Budget,
     used: Option<(&str, u32)>,
-    resets: Option<PrimitiveDateTime>,
+    resets: Option<(OffsetDateTime, &str)>,
 ) -> Vec<crate::layout::Detail> {
     let mut out = vec![
         Label::Organization.of(lang, organization),
@@ -629,10 +630,12 @@ pub(crate) fn budget_details(
         };
         out.push(Label::Used.of(lang, value));
     }
-    // Budget periods are days and months in UTC, so their reset is said in UTC.
     out.push(Label::Resets.of(
         lang,
-        resets.map_or_else(|| never(lang).to_owned(), |at| lang.moment(at, "UTC")),
+        resets.map_or_else(
+            || never(lang).to_owned(),
+            |(at, zone)| lang.instant(at, zone),
+        ),
     ));
     out
 }
@@ -1626,7 +1629,7 @@ mod tests {
         }
     }
 
-    const RESETS: PrimitiveDateTime = datetime!(2026 - 12 - 01 0:00);
+    const RESETS: OffsetDateTime = datetime!(2026 - 12 - 01 0:00 UTC);
 
     fn alert<'a>(budget: &'a Budget, scope: BudgetScope<'a>, percent: u32) -> BudgetAlert<'a> {
         BudgetAlert {
@@ -1636,7 +1639,7 @@ mod tests {
             budget,
             percent,
             used: "40",
-            resets: Some(RESETS),
+            resets: Some((RESETS, "UTC")),
         }
     }
 
@@ -1843,7 +1846,7 @@ mod tests {
                     project: "Checkout",
                     budget: &budget,
                     scope: BudgetScope::Project,
-                    resets: Some(RESETS),
+                    resets: Some((RESETS, "UTC")),
                 },
                 Because::Right("limits.manage"),
             ),
@@ -1942,8 +1945,8 @@ mod tests {
                             message: "Incorrect API key provided: sk-pr***XYZ.",
                             billing: false,
                         },
-                        first: datetime!(2026 - 11 - 07 09:10),
-                        last: datetime!(2026 - 11 - 07 09:12),
+                        first: datetime!(2026 - 11 - 07 09:10 UTC),
+                        last: datetime!(2026 - 11 - 07 09:12 UTC),
                     },
                 },
                 Because::Right("provider_credentials.replace"),
@@ -3750,7 +3753,7 @@ mod tests {
                 budget: &tokens,
                 percent: 50,
                 used: "750000",
-                resets: Some(datetime!(2026 - 11 - 08 0:00)),
+                resets: Some((datetime!(2026 - 11 - 08 0:00 +1), "Europe/Berlin")),
             },
             URL,
         );
@@ -3761,7 +3764,10 @@ mod tests {
         let text = member.render(&instance()).text;
         assert!(text.contains("Applies to: Grace Hopper\n"), "{text}");
         assert!(text.contains("Used: 750,000 tokens (50%)\n"), "{text}");
-        assert!(text.contains("Resets: 8 Nov 2026, 00:00 UTC\n"), "{text}");
+        assert!(
+            text.contains("Resets: 8 Nov 2026, 00:00 Europe/Berlin\n"),
+            "{text}"
+        );
     }
 
     #[test]
@@ -3793,8 +3799,8 @@ mod tests {
         };
         let refused = |answer| ProviderKey::Refused {
             answer,
-            first: datetime!(2026 - 11 - 07 09:10),
-            last: datetime!(2026 - 11 - 07 09:12),
+            first: datetime!(2026 - 11 - 07 09:10 UTC),
+            last: datetime!(2026 - 11 - 07 09:12 UTC),
         };
         let billing = Answer {
             status: 402,
@@ -3875,7 +3881,7 @@ mod tests {
             Locale::En,
             &account,
             ProviderKey::SignedOut {
-                at: datetime!(2026 - 11 - 07 09:12),
+                at: datetime!(2026 - 11 - 07 09:12 UTC),
             },
         );
         assert_eq!(signed_out.subject, "[Acme] OpenAI account Team signed out");
@@ -3895,7 +3901,7 @@ mod tests {
             Locale::De,
             &account,
             ProviderKey::SignedOut {
-                at: datetime!(2026 - 11 - 07 09:12),
+                at: datetime!(2026 - 11 - 07 09:12 UTC),
             },
         );
         assert_eq!(de.content.heading, "OpenAI-Konto Team ist abgemeldet");
@@ -3903,7 +3909,7 @@ mod tests {
             Locale::ZhCn,
             &account,
             ProviderKey::SignedOut {
-                at: datetime!(2026 - 11 - 07 09:12),
+                at: datetime!(2026 - 11 - 07 09:12 UTC),
             },
         );
         assert_eq!(zh.content.heading, "OpenAI 账户 Team 已退出登录");

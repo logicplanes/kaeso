@@ -261,8 +261,8 @@ fn actor(a: &Actor<'_>) -> Value {
     }
 }
 
-fn at(t: time::PrimitiveDateTime) -> Value {
-    t.assume_utc()
+fn at(t: OffsetDateTime) -> Value {
+    t.to_offset(time::UtcOffset::UTC)
         .format(&Rfc3339)
         .map_or(Value::Null, Value::from)
 }
@@ -347,7 +347,7 @@ fn typed(fact: &Fact<'_>) -> Option<(&'static str, Value)> {
         } => {
             let data = with(
                 budget_data(budget),
-                json!({ "applies_to": applies_to(*scope), "resets_at": resets.map_or(Value::Null, at) }),
+                json!({ "applies_to": applies_to(*scope), "resets_at": resets.map_or(Value::Null, |(t, _)| at(t)) }),
             );
             ("limit.reached", data)
         }
@@ -898,6 +898,44 @@ mod tests {
             r#"{"test": 2432232314}"#,
         );
         assert_eq!(sig, "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=");
+    }
+
+    #[test]
+    fn moments_in_a_zone_are_sent_as_instants() {
+        use time::macros::datetime;
+        let budget = Budget {
+            kind: LimitKind::TokenBudget,
+            period: LimitPeriod::Day,
+            amount: "1000".to_owned(),
+            currency: "USD".to_owned(),
+            rolling: None,
+            measure: LimitMeasure::All,
+        };
+        let (_, data) = typed(&Fact::LimitReached {
+            organization: "Acme",
+            project: "Checkout",
+            budget: &budget,
+            scope: BudgetScope::Project,
+            resets: Some((datetime!(2026-07-15 0:00 +2), "Europe/Berlin")),
+        })
+        .unwrap();
+        assert_eq!(data["resets_at"], "2026-07-14T22:00:00Z");
+        let key = notices::Credential {
+            organization: "Acme",
+            provider: "OpenAI",
+            name: "Production",
+            last4: None,
+            account: None,
+            default: false,
+            projects: &[],
+            last_used: None,
+            zone: "Europe/Berlin",
+        };
+        let change = ProviderKey::SignedOut {
+            at: datetime!(2026-01-15 0:30 +1),
+        };
+        let (_, data) = typed(&Fact::ProviderKey { key: &key, change }).unwrap();
+        assert_eq!(data["signed_out_at"], "2026-01-14T23:30:00Z");
     }
 
     #[test]

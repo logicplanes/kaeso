@@ -1,12 +1,14 @@
 import type { OverviewToday, OverviewUsed } from "~/api/generated/types";
+import { timeIn } from "~/format/clock";
 
 /** What a day is counted in. */
 export type Figure = "requests" | "cost" | "errors" | "tokens";
 export const QUARTERS = 96;
+const QUARTER = 15 * 60_000;
 
 export const amount = (used: OverviewUsed, figure: Figure): number => (figure === "cost" ? Number(used.cost ?? 0) : used[figure]);
 
-/** A figure's ninety-six quarter hours: what was, how much of it failed, and what a usual day has. */
+/** A figure's quarter hours: what was, how much of it failed, and what a usual day has. */
 export interface Dial {
   was: readonly number[];
   bad: readonly number[];
@@ -20,22 +22,38 @@ export interface Dial {
   drawn: boolean;
 }
 
-/** How far the day is, in quarters of an hour since midnight UTC. */
-export const quarterOf = (at: string): number => {
-  const d = new Date(at);
-  return (d.getUTCHours() * 60 + d.getUTCMinutes()) / 15;
-};
-
-/** That moment as a clock says it. */
-export function timeOf(now: number): string {
-  const minutes = Math.round(now * 15);
-  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+/** What the clocks show on a day of the install: one has ninety-six quarter hours, or four fewer or more when the clocks change. */
+export interface Clock {
+  /** The time at the beginning of each quarter hour, and after the last at the day's end. */
+  times: readonly string[];
+  /** How far the day is, in quarters of an hour. */
+  now: number;
+  /** That moment. */
+  time: string;
 }
+
+export function clockOf({ starts_at, ends_at }: Pick<OverviewToday, "starts_at" | "ends_at">, at: string, zone: string): Clock {
+  const [start, end] = [Date.parse(starts_at), Date.parse(ends_at)];
+  const time = timeIn(zone);
+  return {
+    times: Array.from({ length: (end - start) / QUARTER + 1 }, (_, i) => time(start + i * QUARTER)),
+    now: Math.min((Date.parse(at) - start) / QUARTER, (end - start) / QUARTER - 1e-6),
+    time: time(Date.parse(at)),
+  };
+}
+
+/** The quarter hours at which the clocks show midnight, six, noon and six, or the first later time where they skip it. */
+export const marksOf = ({ times }: Clock): { at: number; hour: string }[] =>
+  [0, 6, 12, 18].map((h) => {
+    const at = times.findIndex((t) => Number(t.slice(0, 2)) >= h);
+    return { at, hour: times[at]!.slice(0, 2) };
+  });
 
 export const highest = (x: Dial): number => Math.max(...x.was, ...x.usual, x.least, 1e-9);
 
-export function dialOf({ so_far, quarters, usual }: OverviewToday, figure: Figure): Dial {
-  const all = <T>(of: (i: number) => T) => Array.from({ length: QUARTERS }, (_, i) => of(i));
+export function dialOf({ so_far, quarters, usual, starts_at, ends_at }: OverviewToday, figure: Figure): Dial {
+  const length = (Date.parse(ends_at) - Date.parse(starts_at)) / QUARTER;
+  const all = <T>(of: (i: number) => T) => Array.from({ length }, (_, i) => of(i));
   const of = (list: readonly OverviewUsed[] | undefined, f: Figure) => all((i) => (list?.[i] ? amount(list[i], f) : 0));
   const usualDay = usual?.quarters?.length ? usual.quarters : undefined;
   return {
@@ -52,7 +70,8 @@ export function dialOf({ so_far, quarters, usual }: OverviewToday, figure: Figur
 
 /** The same day with an hour a stroke. */
 export function byHour(x: Dial): Dial {
-  const four = (values: readonly number[]) => Array.from({ length: values.length / 4 }, (_, h) => values.slice(h * 4, h * 4 + 4).reduce((a, v) => a + v, 0));
+  const four = (values: readonly number[]) =>
+    Array.from({ length: Math.ceil(values.length / 4) }, (_, h) => values.slice(h * 4, h * 4 + 4).reduce((a, v) => a + v, 0));
   return { ...x, least: x.least * 4, was: four(x.was), bad: four(x.bad), usual: four(x.usual) };
 }
 
@@ -153,8 +172,8 @@ export function fitted(
 }
 
 /** Which quarter hour a pointer is on, from the dial's middle; nothing in its hole or outside. */
-export function quarterUnder(dx: number, dy: number, inner: number, outer: number): number | undefined {
+export function quarterUnder(dx: number, dy: number, inner: number, outer: number, n = QUARTERS): number | undefined {
   const r = Math.hypot(dx, dy);
   if (r < inner * 0.7 || r > outer + 14) return undefined;
-  return Math.floor((((Math.atan2(dy, dx) + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI)) * QUARTERS) % QUARTERS;
+  return Math.floor((((Math.atan2(dy, dx) + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI)) * n) % n;
 }

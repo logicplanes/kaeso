@@ -231,7 +231,10 @@ async fn make_key(
         }
         ctx.require_recent_sign_in()?;
     }
-    let expires_at = req.expiry.resolve(ctx.now, project_max(ctx)?)?;
+    let expires_at = req
+        .expiry
+        .resolve(state, ctx.now, project_max(ctx)?)
+        .await?;
     let nets = networks::parse(&req.allowed_networks)?;
     // A replacement keeps the old key's list as it is, even one a later change above left partly
     // outside; those networks let nobody in, and refusing would block the rotation.
