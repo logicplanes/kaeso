@@ -4,7 +4,7 @@ description: Schützen Sie Ihr Konto, melden Sie andere Browser ab und wählen S
 order: 24
 ---
 
-Ihr Konto steht in den **Einstellungen** an erster Stelle, unter **Konto**: Öffnen Sie die **Einstellungen** in der Seitenleiste oder im Menü Ihres Bildes, auf einem Smartphone im Menü. Es hat diese Seiten:
+Ihr Konto steht in den **Einstellungen** an erster Stelle, unter **Konto**: Öffnen Sie die **Einstellungen** in der Seitenleiste, auf einem Smartphone im Menü. Es hat diese Seiten:
 
 | Seite | Inhalt |
 | --- | --- |

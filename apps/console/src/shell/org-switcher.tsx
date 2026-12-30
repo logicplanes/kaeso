@@ -43,7 +43,7 @@ export function OrgSwitcher({ org }: { org: string }) {
   );
 }
 
-export function AccountSwitcher({ org }: { org: string | undefined }) {
+export function AccountSwitcher() {
   const session = useSession();
   const picture = session.user.avatar_url ? { src: session.user.avatar_url } : {};
   const menus = useSidebarMenus();
@@ -55,10 +55,10 @@ export function AccountSwitcher({ org }: { org: string | undefined }) {
         at="bottom"
         avatar={<Avatar name={session.user.name} {...picture} size={24} decorative />}
         label={session.user.name}
-        aria-label={t("shell.orgSwitcher.personDescription", "Settings and sign out")}
+        aria-label={t("shell.orgSwitcher.personDescription", "Sign out and more")}
         header={menus && <menus.AccountHead />}
       >
-        {menus ? <menus.AccountMenu org={org} onCreate={openCreateOrg} /> : null}
+        {menus ? <menus.AccountMenu onCreate={openCreateOrg} /> : null}
       </AppSidebar.RailSwitcher>
     </OpensWhenReady>
   );

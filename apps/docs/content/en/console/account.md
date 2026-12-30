@@ -4,7 +4,7 @@ description: Keep your account secure, sign out other browsers, and choose your 
 order: 24
 ---
 
-Your account comes first in **Settings**, under **Account**: open **Settings** in the sidebar or in the menu of your picture, or on a phone in the menu. It has these pages:
+Your account comes first in **Settings**, under **Account**: open **Settings** in the sidebar, or on a phone in the menu. It has these pages:
 
 | Page | What it holds |
 | --- | --- |

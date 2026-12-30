@@ -52,3 +52,12 @@ export async function served(tab: Page, answers: Answers, signedIn = true): Prom
     return route.fulfill(await answers.answer(request.url(), request.method(), request.postData())).catch(() => {});
   });
 }
+
+/** Changes the session a tab is given, after `served`. */
+export async function sessionAs<Session extends object>(tab: Page, answers: Answers, change: (session: Session) => Partial<Session>): Promise<void> {
+  await tab.context().route(/\/auth\/session$/, async (route) => {
+    const { body, ...answer } = await answers.answer(route.request().url(), "GET", null);
+    const session = JSON.parse(body) as Session;
+    await route.fulfill({ ...answer, body: JSON.stringify({ ...session, ...change(session) }) });
+  });
+}
