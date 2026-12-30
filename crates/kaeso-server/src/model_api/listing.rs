@@ -15,7 +15,7 @@ use kaeso_store::pg::catalogue::ProjectModels;
 use uuid::Uuid;
 
 use super::auth;
-use super::errors::{Served, error, respond};
+use super::errors::{Served, error, respond, unavailable};
 use super::pipeline::{Answered, header_list};
 use crate::state::AppState;
 
@@ -65,11 +65,7 @@ pub(super) async fn project_models(
         .await
         .map_err(|e| {
             tracing::error!(error = %e, "cannot load the project's models");
-            error(
-                ErrorKind::ProviderError,
-                503,
-                "Kaeso cannot load this project's models right now. Try again shortly.",
-            )
+            unavailable("Kaeso cannot load this project's models right now. Try again shortly.")
         })
 }
 

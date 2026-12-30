@@ -91,9 +91,7 @@ fn not_found(id: &str) -> KppError {
 }
 
 fn unavailable() -> KppError {
-    error(
-        ErrorKind::ProviderError,
-        503,
+    super::errors::unavailable(
         "Kaeso cannot read its image generations right now; try again shortly.",
     )
 }

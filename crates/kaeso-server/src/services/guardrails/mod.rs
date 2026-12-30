@@ -24,7 +24,7 @@ use url::Url;
 use uuid::Uuid;
 
 use self::contract::{Asked, Said, Verdict};
-use crate::model_api::errors::error;
+use crate::model_api::errors::{error, unavailable};
 use crate::state::AppState;
 
 /// The guardrails a request passed, in the order they ran: `kaeso-guardrails`.
@@ -429,11 +429,7 @@ fn unchecked(name: &str) -> KppError {
 
 /// Kaeso can't load a project's guardrails, so it sends nothing.
 pub fn unloaded() -> KppError {
-    error(
-        ErrorKind::ProviderError,
-        503,
-        "Kaeso cannot load this project's guardrails right now. Try again shortly.",
-    )
+    unavailable("Kaeso cannot load this project's guardrails right now. Try again shortly.")
 }
 
 fn record(run: &Run) {

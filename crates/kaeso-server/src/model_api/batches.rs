@@ -92,11 +92,7 @@ fn not_found(what: &str, id: &str, param: &str) -> KppError {
 }
 
 pub(super) fn unavailable() -> KppError {
-    error(
-        ErrorKind::ProviderError,
-        503,
-        "Kaeso cannot read its batches right now. Try again shortly.",
-    )
+    super::errors::unavailable("Kaeso cannot read its batches right now. Try again shortly.")
 }
 
 pub(super) fn store_error(e: kaeso_store::StoreError) -> KppError {

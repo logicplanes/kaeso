@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 use time::Duration;
 use uuid::Uuid;
 
-use crate::model_api::errors::error;
+use crate::model_api::errors::{error, unavailable};
 use crate::model_api::hooks::Caller;
 use crate::services::credentials::Resolved;
 use crate::state::AppState;
@@ -151,9 +151,7 @@ pub async fn admit(
             .await
             .map_err(|e| {
                 tracing::error!(error = %e, "cannot read a stored response");
-                Refusal::Final(error(
-                    ErrorKind::ProviderError,
-                    503,
+                Refusal::Final(unavailable(
                     "Kaeso cannot check the stored response right now. Try again shortly.",
                 ))
             })?

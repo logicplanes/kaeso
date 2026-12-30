@@ -94,6 +94,7 @@ mod org_security;
 mod otel;
 mod overview;
 mod overview_needs;
+mod own_outages;
 mod platform_coverage;
 mod platform_keys;
 mod playground;

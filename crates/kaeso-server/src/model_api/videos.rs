@@ -363,7 +363,7 @@ pub(crate) fn is_expired(e: &KppError) -> bool {
 }
 
 fn unavailable() -> KppError {
-    error(ErrorKind::ProviderError, 503, UNAVAILABLE)
+    super::errors::unavailable(UNAVAILABLE)
 }
 
 /// Who asks about a video: an app with its key, which sees every video of its project, or a
