@@ -2,7 +2,7 @@ use kaeso_core::limits::{
     Kind, Limit, Measure, NamedModel, Past, Period, Resets, Scope, ScopedModel, Since, Subject,
     Weekday,
 };
-use rust_decimal::Decimal;
+use rust_decimal::{Decimal, RoundingStrategy};
 use sqlx::{PgConnection, PgExecutor};
 use time::{Date, OffsetDateTime};
 use uuid::Uuid;
@@ -624,13 +624,40 @@ async fn add_rows(
     rows: &[UsageRow],
 ) -> Result<(), StoreError> {
     add_daily(db, Days::Utc, &merged(rows, |r| (r.day, None))).await?;
-    for run in runs {
-        let (run, in_zone) = zone_days::in_run(run, rows);
-        if !in_zone.is_empty() {
-            add_daily(db, Days::Zone(run), &merged(&in_zone, |r| (r.day, None))).await?;
+    if !runs.is_empty() {
+        let rows = costing_their_quarters(rows);
+        for run in runs {
+            let (run, in_zone) = zone_days::in_run(run, &rows);
+            if !in_zone.is_empty() {
+                add_daily(db, Days::Zone(run), &merged(&in_zone, |r| (r.day, None))).await?;
+            }
         }
     }
     add_quarters(db, &merged(rows, |r| (r.day, Some(quarter_of(r))))).await
+}
+
+const COST_PLACES: u32 = 9;
+
+// Each table rounds what it adds up to nine places, and a day keeps rows apart that a quarter hour adds
+// up. `zone_days` compares the two, so rows of one quarter hour share exactly what it keeps.
+fn costing_their_quarters(rows: &[UsageRow]) -> Vec<UsageRow> {
+    let kept = |cost: Decimal| {
+        cost.round_dp_with_strategy(COST_PLACES, RoundingStrategy::MidpointAwayFromZero)
+    };
+    let mut sums: std::collections::HashMap<_, Decimal> = std::collections::HashMap::new();
+    rows.iter()
+        .map(|r| {
+            let sum = sums
+                .entry(key_of(r, r.day, Some(quarter_of(r))))
+                .or_default();
+            let before = kept(*sum);
+            *sum += r.cost;
+            UsageRow {
+                cost: kept(*sum) - before,
+                ..r.clone()
+            }
+        })
+        .collect()
 }
 
 /// How long the ids of usage writes are kept: a write sent again within this time adds nothing.
@@ -688,6 +715,32 @@ fn quarter_of(r: &UsageRow) -> OffsetDateTime {
         .unwrap_or_else(|| r.day.with_time(time::Time::MIDNIGHT).assume_utc())
 }
 
+// What a table's row is of: a day's, or with `quarter` that of a quarter hour.
+fn key_of(
+    r: &UsageRow,
+    day: Date,
+    quarter: Option<OffsetDateTime>,
+) -> impl Eq + std::hash::Hash + use<> {
+    (
+        day,
+        quarter,
+        r.project_id,
+        r.api_key_id,
+        r.user_id,
+        r.service_account_id,
+        r.provider.clone(),
+        r.model_id.clone(),
+        quarter.is_none().then(|| {
+            (
+                r.ingress_dialect.clone(),
+                r.egress_dialect.clone(),
+                r.credential_id,
+            )
+        }),
+        r.source_id,
+    )
+}
+
 // A single upsert can't touch a row twice, so rows that share a table's key (quarters of one day,
 // or dialects and provider keys of one quarter) are summed first.
 fn merged(
@@ -698,25 +751,7 @@ fn merged(
     let mut at: std::collections::HashMap<_, usize> = std::collections::HashMap::new();
     for r in rows {
         let (day, quarter) = when(r);
-        let by_quarter = quarter.is_some();
-        let key = (
-            day,
-            quarter,
-            r.project_id,
-            r.api_key_id,
-            r.user_id,
-            r.service_account_id,
-            r.provider.clone(),
-            r.model_id.clone(),
-            (!by_quarter).then(|| {
-                (
-                    r.ingress_dialect.clone(),
-                    r.egress_dialect.clone(),
-                    r.credential_id,
-                )
-            }),
-            r.source_id,
-        );
+        let key = key_of(r, day, quarter);
         match at.get(&key).and_then(|i| out.get_mut(*i)) {
             Some(o) => {
                 o.requests = o.requests.saturating_add(r.requests);
