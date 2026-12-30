@@ -32,7 +32,7 @@
 <a href="https://demo.kaeso.app">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/demo-dark.gif">
-    <img alt="The Kaeso console: an Anthropic key is added under Providers, a terminal sends a request for Claude Haiku 5.5 with a Kaeso API key, and the request arrives in the project's live request log" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/demo-light.gif" width="100%">
+    <img alt="The Kaeso console: Overview shows the day; an Anthropic key is added under Providers, beside Google AI Studio, OpenAI, DeepSeek and Mistral; a terminal sends a request for Claude Sonnet 5.6 to Kaeso's address, and it appears in the live request log with its tokens and its cost" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/demo-light.gif" width="100%">
   </picture>
 </a>
 

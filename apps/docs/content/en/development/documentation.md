@@ -555,11 +555,16 @@ The site's own words, such as **Edit on GitHub** or the search, are in `apps/doc
 
 ## The README's recording
 
-Near its top, the README shows a short recording of the console in a light and a dark version, `.github/assets/demo-light.gif` and `.github/assets/demo-dark.gif`; GitHub shows the one that matches the reader's theme. `apps/console/scripts/demo.mjs` records both with Playwright against the development stack and its seeded organization, so they show only the mock provider, its placeholder keys and the seed's made-up people. It leaves out other companies' logos: in the README every provider stands beside Kaeso's own icons. Before it records, it creates an API key through the Platform API. Then it takes three steps in the console:
+Near its top, the README shows a short recording of the console in a light and a dark version, `.github/assets/demo-light.gif` and `.github/assets/demo-dark.gif`; GitHub shows the one that matches the reader's theme. `apps/console/scripts/demo.mjs` records both with Playwright against the development stack and its seeded organization, so they show only the mock provider, its placeholder keys and the seed's made-up people. The view stays the same from beginning to end, a window with the whole console:
 
+- It begins on **Overview**.
 - It connects an Anthropic key on **Providers**.
-- It sends a request with the API key from a terminal panel it draws over the page.
-- It waits on **Request logs**, with **Live** on, until the request arrives.
+- It opens **Request logs**, switches **Live** on and sends a request from a terminal that stands beneath the log's first rows.
+- The request appears in the log and gets its tokens and its cost, while the answer comes into the terminal.
+
+The recording shows the console as it is, with other companies' logos where the console shows them. The logos of OVHcloud, HeyGen, Retell AI, Pika and Moark may not be in it; the script stops when the provider picker shows one of them.
+
+Before it records, the script creates an API key through the Platform API and changes the sample data: the seed's requests to Anthropic went to models of Google, Mistral, DeepSeek and OpenAI instead, so that Anthropic is new to the organization. Take the documentation's screenshots before you record, or seed the stack again.
 
 To record them again, start from a freshly seeded stack with the console running, and install `ffmpeg` first, for example with `brew install ffmpeg`:
 
@@ -576,9 +581,9 @@ Then, in a second terminal:
 pnpm demo
 ```
 
-The script records at 1280 × 800 with a device scale factor of 2. It turns the frames into GIFs at 20 frames a second, with one palette each. It writes both into `.github/assets` and prints their sizes and lengths. Keep each under 4 MB. The script fails when a recording runs 15 seconds or longer, so readers see all of it.
+The script records a window of 1,120 × 824 with a device scale factor of 1.5, so the GIFs have 1,680 × 1,236 pixels. It records the page ten times slower than the GIFs show it, so each of their 33 pictures a second is a frame of its own, and dialogs and the pointer move as they do on a screen. Before that it opens every page once, so none has to load. It leaves out the note that the key was added and the moment in which one sidebar fades into the other. In the log's display options it hides the status and the duration, so the cost has room beside the sidebar. It writes both GIFs into `.github/assets` and prints their sizes and lengths. They run for about ten seconds. The script fails when one is larger than 2.5 MB, or runs 11 seconds or longer: then the recording stood still somewhere because the computer was busy, and you record again. Then enter their new SHA-256 hashes under `readme-demo-recording` in `packages/ui/brand-assets.json`.
 
-It also runs on a stack it has recorded on before. In that case it first removes the Anthropic key and archives its own key, but the earlier requests stay in the logs. The README links the GIFs on `dev`, so a new recording shows there once its pull request is merged.
+It also runs on a stack it has recorded on before. In that case it first removes the Anthropic key, archives its own key and takes its earlier request out of the log. The README links the GIFs on `dev`, so a new recording shows there once its pull request is merged. The READMEs of earlier releases link the same two files, so keep their names.
 
 ## Before you merge
 

@@ -155,9 +155,9 @@ function scriptedShape(raw, body, reply) {
   return {
     output: Math.max(1, tokens(reply)),
     input,
-    cached: raw.includes('"cache_control"') ? Math.min(system, input - 1) : 0,
+    cached: numberMarker(raw, "cached") ?? (raw.includes('"cache_control"') ? Math.min(system, input - 1) : 0),
     reasoning: 0,
-    tps: 4000,
+    tps: numberMarker(raw, "tps") || 4000,
     pieces: reply.match(new RegExp(`[\\s\\S]{1,${TOKENS_PER_DELTA * 4}}`, "g")) ?? [reply],
   };
 }

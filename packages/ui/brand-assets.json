@@ -4833,16 +4833,16 @@
       "id": "readme-demo-recording",
       "kind": "recording",
       "owner": "Kaeso",
-      "product": "The README's demo of the console",
-      "source": "A screen recording of Kaeso's console made with `pnpm demo` on 2026-12-28. It shows no other company's logo: its provider picker has Kaeso's provider icon beside each provider's name, and Kaeso's own drawings for Amazon Bedrock, Baidu Qianfan and fal. Its provider list and request log show the provider icon alone.",
+      "product": "The README's recording of the console",
+      "source": "A screen recording of Kaeso's console made with `pnpm demo` on 2026-12-30. It shows other companies' marks only where the console does and as it does, each beside its name: in the provider picker those of Anthropic, AssemblyAI, Azure, Baidu Qianfan, Baseten, Cartesia, Cerebras, Cloudflare, Cohere, Deepgram, DeepInfra, DeepSeek, DigitalOcean, ElevenLabs, fal, Fireworks AI, Gemini Enterprise Agent Platform, Google AI Studio, Groq, Mistral and OpenAI, and Kaeso's own drawing for Amazon Bedrock; in the provider list and the request log those of Anthropic, DeepSeek, Google AI Studio, Mistral and OpenAI.",
       "files": [
         {
           "file": ".github/assets/demo-light.gif",
-          "sha256": "24d33773fe2629ffa665ffbe505e3f6b1f44046ca9a5ff6b0e3efacc9cbc4f4b"
+          "sha256": "868bbe65fbebe8b7002a39caf3af11e3f7d506dbdfdf83b763f07e192a69e98b"
         },
         {
           "file": ".github/assets/demo-dark.gif",
-          "sha256": "86209f1f25ec3c4dc1dcb0d56c1a4e334075f68f84d362c02b10e0f3b37be096"
+          "sha256": "55ba85bfee06e72c2419e39907b4c48322301c41dd5497b8cd286f429acb12a7"
         }
       ],
       "basis": "Kaeso's own recording."
