@@ -30,7 +30,7 @@ kaeso-update = { path = "crates/kaeso-update" }
 tokio = { version = "1.53", features = ["rt-multi-thread", "macros", "net", "time", "sync", "signal", "io-util", "fs"] }
 axum = { version = "0.8.9", default-features = false, features = ["http1", "http2", "json", "query", "tokio", "tower-log", "matched-path", "original-uri"] }
 tower = { version = "0.5", features = ["util", "timeout", "limit"] }
-tower-http = { version = "0.7.1", default-features = false, features = ["compression-gzip", "set-header"] }
+tower-http = { version = "0.7.1", default-features = false, features = ["compression-gzip"] }
 hyper = { version = "1.12", default-features = false, features = ["server", "http1", "http2"] }
 # 0.1.22's server reads the HTTP/1 request line before an HTTP/2 preface is complete and answers
 # a preface split across two reads with 400 (`an_http2_preface_that_arrives_in_two_parts_is_served`).

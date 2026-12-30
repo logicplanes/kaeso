@@ -1,9 +1,8 @@
 use axum::Router;
-use axum::http::HeaderValue;
 use axum::http::header::{self, HeaderName};
+use axum::http::{HeaderMap, HeaderValue};
 use axum::response::IntoResponse;
 use axum::routing::get;
-use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::state::AppState;
 
@@ -24,9 +23,9 @@ async fn robots_txt() -> impl IntoResponse {
     )
 }
 
-pub fn noindex() -> SetResponseHeaderLayer<HeaderValue> {
-    SetResponseHeaderLayer::overriding(
+pub fn noindex(headers: &mut HeaderMap) {
+    headers.insert(
         HeaderName::from_static(HEADER),
         HeaderValue::from_static(NOINDEX),
-    )
+    );
 }
