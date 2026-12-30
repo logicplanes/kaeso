@@ -1,6 +1,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::net::IpAddr;
 use std::sync::Arc;
+use std::task::Poll;
 use std::time::{Duration, Instant};
 
 use axum::body::Body;
@@ -3885,24 +3886,11 @@ async fn attempt(
     let sent_at = Instant::now();
     rec.sent_at = Some(sent_at);
     rec.outcome().overhead = Some(rec.own_time(sent_at));
-    if let (Some(live), Some(o)) = (&rec.live, &rec.outcome) {
-        use crate::services::running::Phase;
-        let phase = match (again, rec.attempts) {
-            (Some(_), _) => Phase::Retrying,
-            (None, 0 | 1) => Phase::Waiting,
-            (None, _) => Phase::FallingBack,
-        };
-        live.sending(o, phase, estimate::tokens_of_bytes(sent));
-    }
     rec.busy = Some(state.in_flight.serve(measurements::busy_key(
         caller.org_id,
         &entry.provider,
         entry.called(),
     )));
-    rec.measuring = models
-        .catalogue
-        .measured(entry)
-        .then(|| measurements::Measuring::of(caller.org_id, entry));
     let gathers = streams_upstream && !stream && kind == RequestKind::Generate;
     let timeouts = with_left(timeouts, left_to_send, stream);
     let deadline = tokio::time::Instant::now() + timeouts.request;
@@ -3955,6 +3943,22 @@ async fn attempt(
         timeouts,
         max_body: state.config.body_limits.provider_response.as_usize(),
     });
+    let note = || {
+        rec.measuring = models
+            .catalogue
+            .measured(entry)
+            .then(|| measurements::Measuring::of(caller.org_id, entry));
+        if let (Some(live), Some(o)) = (&rec.live, &rec.outcome) {
+            use crate::services::running::Phase;
+            let phase = match (again, rec.attempts) {
+                (Some(_), _) => Phase::Retrying,
+                (None, 0 | 1) => Phase::Waiting,
+                (None, _) => Phase::FallingBack,
+            };
+            live.sending(o, phase, estimate::tokens_of_bytes(sent));
+        }
+    };
+    let sending = send_then(sending, note);
     let sent = if gathers {
         tokio::time::timeout_at(deadline, sending)
             .await
@@ -5440,6 +5444,21 @@ fn provider_error(
     ))
 }
 
+// Asked once, `sending` has given the request to its connection, whose task writes it when this one
+// makes way. `note` is what only others look at, so the provider doesn't wait for it.
+async fn send_then<T>(sending: impl Future<Output = T>, note: impl FnOnce()) -> T {
+    let mut sending = std::pin::pin!(sending);
+    let first = std::future::poll_fn(|cx| Poll::Ready(sending.as_mut().poll(cx))).await;
+    if first.is_pending() {
+        tokio::task::yield_now().await;
+    }
+    note();
+    match first {
+        Poll::Ready(sent) => sent,
+        Poll::Pending => sending.await,
+    }
+}
+
 fn decode_reply(
     dialect: DialectId,
     status: u16,
@@ -5664,6 +5683,38 @@ mod tests {
     }
 
     use super::*;
+
+    // As with a connection to a provider: a task of its own writes what it is handed.
+    #[tokio::test]
+    async fn a_request_is_written_before_anything_is_noted_about_it() {
+        let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sees = |what: &'static str| {
+            let seen = seen.clone();
+            move || seen.lock().unwrap().push(what)
+        };
+        let (hand, mut handed) =
+            tokio::sync::mpsc::unbounded_channel::<tokio::sync::oneshot::Sender<u16>>();
+        let write = sees("written");
+        let connection = tokio::spawn(async move {
+            let answer = handed.recv().await.unwrap();
+            write();
+            tokio::task::yield_now().await;
+            answer.send(200).unwrap();
+        });
+        tokio::task::yield_now().await;
+        let sending = async {
+            let (answer, answered) = tokio::sync::oneshot::channel();
+            hand.send(answer).unwrap();
+            answered.await.unwrap()
+        };
+        assert_eq!(send_then(sending, sees("noted")).await, 200);
+        connection.await.unwrap();
+        assert_eq!(*seen.lock().unwrap(), ["written", "noted"]);
+
+        let refused = send_then(std::future::ready(502), sees("noted")).await;
+        assert_eq!(refused, 502);
+        assert_eq!(*seen.lock().unwrap(), ["written", "noted", "noted"]);
+    }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn large_work_in_place_runs_beside_the_other_tasks_of_its_worker() {
