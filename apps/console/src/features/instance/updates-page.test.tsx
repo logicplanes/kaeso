@@ -181,6 +181,11 @@ describe("instance updates page", () => {
     expect(now).toHaveAttribute("aria-current", "step");
     expect(now).toHaveTextContent(/^Migrate the databaseIn progress\d+ s$/);
     expect(within(steps).getAllByText("Waiting")).toHaveLength(1);
+    expect(within(steps).getAllByRole("listitem")[4]).toHaveTextContent("Back online");
+    step = "online";
+    await waitFor(() => expect(within(steps).getAllByRole("listitem")[4]).toHaveTextContent(/^Online\. The last open answers are finishing\./), {
+      timeout: 5_000,
+    });
     step = "end";
     expect(await screen.findByText("Updated just now from 40.4.2", {}, { timeout: 5_000 })).toBeInTheDocument();
     expect(within(await head()).getByText("Set up in the app"), "what it brought stays where it stood").toBeInTheDocument();
@@ -447,12 +452,12 @@ describe("instance updates page", () => {
       return updates({ settings: current });
     });
     const { user } = await renderApp(PATH);
-    expect(await screen.findByText("Kaeso is away for about a minute; times are UTC.")).toBeInTheDocument();
+    expect(await screen.findByText("Kaeso may be away for a minute; times are UTC.")).toBeInTheDocument();
     expect(screen.queryByText(/for you$/)).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Day" })).toHaveTextContent("Every day");
     await choose(user, "Day", "Every Sunday");
     expect(await screen.findByText("Update window saved")).toBeInTheDocument();
-    expect(await screen.findByText("Kaeso is away for about a minute; times are Europe/Berlin.")).toBeInTheDocument();
+    expect(await screen.findByText("Kaeso may be away for a minute; times are Europe/Berlin.")).toBeInTheDocument();
     expect(screen.getByText("01:00 for you"), "the browser is in UTC here").toBeInTheDocument();
     await choose(user, "Time", "05:00");
     await waitFor(() => expect(requests("PATCH", "instance/updates/settings")).toHaveLength(2));

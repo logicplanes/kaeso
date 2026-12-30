@@ -125,6 +125,16 @@ Jeder andere Docker-Aufruf hat ein eigenes Limit: 30 Sekunden, um die Version zu
 
 Beim Start wartet der Updater bis zu zwei Minuten auf Docker. Dann wartet er, bis jeder übrig gebliebene Compose-Runner endet, und entfernt ihn. Er schließt ein Update ab, das `online` war, schließt eines ab, dessen neues Gateway gesund wird, und rollt jedes andere zurück. Ein Update, das eine Datei eingespielt hat, schließt er ab, wenn dessen Aufgabe `up` gut endete, führt `up` erneut aus, wenn das neue Gateway die Datenbank womöglich migriert hat, und rollt es sonst zurück.
 
+### Gateways nebeneinander
+
+Für das Gateway läuft der Austausch anders, wenn das Release nur Images ändert, seine Migrationen die des laufenden Releases sind und jeder Gateway-Container zweimal laufen kann: ohne veröffentlichten Port, ohne feste Adresse und ohne das Netzwerk des Hosts oder eines anderen Containers (`clone.rs`). Das Protokoll hält es in `beside` fest.
+
+1. Das Wartungs-Flag bleibt aus, sodass Caddy weiter Anfragen an die Gateways schickt. Die Konsole wird wie oben ausgetauscht.
+2. Der Updater benennt jedes laufende Gateway in `…-previous` um und startet dann seinen Nachfolger unter dessen Namen. Caddy findet beide über den Netzwerk-Alias `gateway` und nimmt das andere, solange eine Verbindung abgelehnt wird.
+3. Ist jedes neue Gateway gesund und die `compose.yaml` geschrieben, stoppt der Updater die vorherigen mit `SIGUSR1`, das einem Gateway sagt, dass es [übergeben](../../self-hosting/configuration.md#kaeso_shutdown_grace) soll. Das Label `app.kaeso.hands-over` am Image des Gateways sagt, wie viele Sekunden das dauern darf. Ein Gateway ohne das Label erhält sein übliches Signal und seine übliche Zeit. Der Schritt ist so lange `online`.
+
+Ein neues Gateway, das nicht gesund wird, wird entfernt, und das vorherige, das nie angehalten hat, erhält seinen Namen zurück. Nach einem Neustart mittendrin schließt der Updater das Update ab oder rollt es zurück wie sonst auch.
+
 ### Befehle von Hand
 
 Von Hand gestartet würde Docker Compose die Container ersetzen, die der Updater gerade umstellt. Deshalb sehen `kaeso update`, `up`, `down`, `restart` und `local remove` nach, bevor sie eine lokale Installation ändern (`crates/kaeso-cli/src/local/updater.rs`):
@@ -263,6 +273,7 @@ Caddy liest das Wartungs-Flag aus dem Volume `maintenance`. Solange es existiert
 | `crates/kaeso-updater/src/compose_cli.rs` | Der Docker-Compose-Befehl jeder Aufgabe gegen ein nachgebildetes Programm und abgelehnte Images ohne Digest |
 | `crates/kaeso-updater/tests/compose_cli.rs` | Welche Dienste der letzte Schritt ersetzt: Caddy nur, wenn ein anderer läuft oder einer, der sich nicht vergleichen lässt |
 | `crates/kaeso-updater/tests/engine.rs`, `server.rs` | Der Updater gegen eine nachgebildete Docker-API mit nachgebildeten Compose-Runnern: ein vollständiges Update, eine eingespielte `compose.yaml`, jede Ablehnung, Rollbacks, Runner, die nie enden, Neustarts bei jedem Schritt, das Selbstersetzen, die Zustandsdatei und die API |
+| `crates/kaeso-updater/tests/beside.rs` | Der Austausch mit zwei Gateways nebeneinander: wann das alte übergibt, wie lange es Zeit hat, ein neues, das scheitert, Replikate und Neustarts mittendrin |
 | `scripts/release-manifest.test.mjs` | Das Manifest, die festgelegte `compose.yaml`, ein geänderter `docker-proxy` oder `docker-filter`, `manual_since`, die neuesten Migrationen und der Commit |
 | `scripts/caddy-sources.test.mjs` | Die Prüfsumme von Caddy ändert sich mit seinen Quellen und seinem System und bleibt, wenn sich nur die Konsole ändert |
 | `e2e/install` | Die Installation mit dem Profil des Updaters, der Proxy und seine Allow-List, ein Compose-Runner, der darüber eine geänderte `compose.yaml` einspielt und Gateway-Einstellungen ablehnt, die das Release ablehnt, ein abgelehnter Bind-Mount außerhalb der Installation, ein Container, der mehr verlangt als die Dienste von Kaeso, und ein Netzwerk über einem anderen Adressbereich, die `docker-filter` beide ablehnt, die Konsole, die in einem mit einem Proxy geteilten Netzwerk ersetzt wird, während Namen und Netzwerke, die die Installation dort nicht hat, abgelehnt werden, und die Antworten von Caddy in jedem Format, solange Kaeso nicht erreichbar ist |

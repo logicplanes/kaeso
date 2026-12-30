@@ -125,6 +125,16 @@ Every other Docker call has a limit of its own: 30 seconds to report the version
 
 On start, the updater waits up to two minutes for Docker. It then waits for every compose runner left from before to end, and removes it. It finishes an update that was `online`, finishes one whose new gateway turns healthy, and rolls back any other. An update that applied a file finishes when its `up` task ended well, runs `up` again when the new gateway may have migrated the database, and rolls back otherwise.
 
+### Gateways side by side
+
+The gateway's part of the switch differs when the release changes images only, its migrations are those of the running release, and every gateway container can run twice: no published port, no fixed address, no network of the host or of another container (`clone.rs`). The record says so in `beside`.
+
+1. The maintenance flag stays off, so Caddy goes on sending requests to the gateways. The console is switched as above.
+2. The updater renames every running gateway to `…-previous`, then starts its successor under its name. Caddy finds both by the network alias `gateway` and takes the other one while a connection is refused.
+3. Once every new gateway is healthy and `compose.yaml` is written, the updater stops the previous ones with `SIGUSR1`, which tells a gateway to [hand over](../../self-hosting/configuration.md#kaeso_shutdown_grace). The label `app.kaeso.hands-over` on the gateway's image says how many seconds that may take. A gateway without the label gets its usual signal and time. Meanwhile the step is `online`.
+
+A new gateway that doesn't become healthy is removed, and the previous one, which never stopped, gets its name back. After a restart in the middle, the updater finishes or rolls back as it does otherwise.
+
 ### Commands by hand
 
 Docker Compose run by hand would replace the containers the updater is switching. So `kaeso update`, `up`, `down`, `restart` and `local remove` look before they change a local install (`crates/kaeso-cli/src/local/updater.rs`):
@@ -263,6 +273,7 @@ Caddy reads the maintenance flag from the `maintenance` volume. While it exists,
 | `crates/kaeso-updater/src/compose_cli.rs` | Every task's Docker Compose command against a fake binary, and unpinned images refused |
 | `crates/kaeso-updater/tests/compose_cli.rs` | Which services the last step replaces: Caddy only when another one runs, or one that can't be compared |
 | `crates/kaeso-updater/tests/engine.rs`, `server.rs` | The updater against a fake Docker API with fake compose runners: a full update, an applied `compose.yaml`, every refusal, rollbacks, runners that never end, restarts at every step, the self-replacement, the state file and the API |
+| `crates/kaeso-updater/tests/beside.rs` | The switch with two gateways side by side: when the old one hands over, how long it has, a new one that fails, replicas and restarts in the middle |
 | `scripts/release-manifest.test.mjs` | The manifest, the pinned `compose.yaml`, a changed `docker-proxy` or `docker-filter`, `manual_since`, the latest migrations and the commit |
 | `scripts/caddy-sources.test.mjs` | Caddy's checksum changes with its sources and its system, and stays when only the console changes |
 | `e2e/install` | The install with the updater profile, the proxy and its allow-list, a compose runner applying a changed `compose.yaml` through it and refusing gateway settings the release refuses, a bind mount outside the install refused, a container wider than Kaeso's services and a network over another range refused by `docker-filter`, the console replaced on a network it shares with a proxy while names and networks the install doesn't have there are refused, and Caddy's answers in every format while Kaeso is away |

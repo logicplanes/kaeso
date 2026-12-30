@@ -37,7 +37,7 @@ docker compose up -d --wait
 
 Compose 会启动 `gateway-1`、`gateway-2` 等，每个都有自己的内存和进程数上限（[容器限制](configuration.md#容器限制)）。Caddy 每秒通过 Docker 的 DNS 解析 `gateway`，把每个请求发给打开连接最少的网关，并在某个网关失败后一秒内跳过它。`docker compose exec gateway` 连接到第一个网关，对 `kaeso-instance setup-link` 和其他命令来说足够了。
 
-更新器会处理每个副本：先停止全部，再逐个启动新的并等待各自健康，这样不会有旧网关在新网关迁移数据库时继续运行（[更新器](upgrades.md#更新器)）。
+更新器会处理每个副本。如果新版本不更改数据库，它会让新副本与旧副本并行启动，新副本开始服务后旧副本即行交接。否则先停止全部，再逐个启动新的并等待各自健康，这样不会有旧网关在新网关迁移数据库时继续运行（[更新器](upgrades.md#更新器)）。
 
 ## 带来的好处
 

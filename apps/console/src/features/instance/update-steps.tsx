@@ -15,6 +15,10 @@ function useStepSince(job: UpdateJobView, now: number): number | null {
   return seen.since;
 }
 
+// Kaeso is reached again, and the update ends once the earlier gateway has finished its open requests.
+const runningLabel = (step: (typeof STEPS)[number]) =>
+  step === "online" ? t("instance.updates.stepHandingOver", "Online. The last open answers are finishing.") : stepLabel(step);
+
 /** The steps of a running update, in the order they run; the one that runs says for how long. */
 export function UpdateSteps({ job }: { job: UpdateJobView }) {
   const now = useNow(1_000);
@@ -32,7 +36,7 @@ export function UpdateSteps({ job }: { job: UpdateJobView }) {
                 {i < at ? <Icon icon={icons.check} size="sm" /> : runs ? <Spinner size="sm" /> : <Dot />}
               </Text>
               <Text weight={runs ? "medium" : "regular"} tone={runs ? "default" : i < at ? "secondary" : "tertiary"}>
-                {stepLabel(step)}
+                {runs ? runningLabel(step) : stepLabel(step)}
               </Text>
               <VisuallyHidden>
                 {i < at
@@ -50,7 +54,7 @@ export function UpdateSteps({ job }: { job: UpdateJobView }) {
           );
         })}
       </ol>
-      <VisuallyHidden role="status">{running ? stepLabel(running) : ""}</VisuallyHidden>
+      <VisuallyHidden role="status">{running ? runningLabel(running) : ""}</VisuallyHidden>
     </>
   );
 }
