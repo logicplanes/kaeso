@@ -1065,7 +1065,9 @@ jobs:
         run: |
           set -euo pipefail
           releases="$(node scripts/published-releases.mjs before "$VERSION" "$GITHUB_REPOSITORY" 3)"
-          node scripts/side-by-side.mjs --image "ghcr.io/logicplanes/kaeso-gateway@$(cat "$RUNNER_TEMP/published/gateway")" \
+          # GitHub ends a job that takes too long as cancelled, which continue-on-error doesn't cover.
+          timeout --kill-after 30s 35m \
+            node scripts/side-by-side.mjs --image "ghcr.io/logicplanes/kaeso-gateway@$(cat "$RUNNER_TEMP/published/gateway")" \
             --releases "$releases" --out "$RUNNER_TEMP/beside.json"
           oldest="$(jq -r '.runs_beside // empty' "$RUNNER_TEMP/beside.json")"
           echo "oldest=$oldest" >> "$GITHUB_OUTPUT"

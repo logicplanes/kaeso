@@ -53,6 +53,14 @@ test("only finding out which releases run beside a new one may fail in a release
   assert.equal(release({ signing: true, ends: { "side-by-side": "failure" } })["github-release"], "success");
 });
 
+test("a job that may fail ends itself before GitHub does, which would cancel it and with it the release", () => {
+  for (const id of mayFail) {
+    const minutes = jobs[id].steps.flatMap((step) => [...(step.run ?? "").matchAll(/\btimeout (?:--kill-after \d+s )?(\d+)m\b/g)]).map(([, m]) => Number(m));
+    assert.equal(minutes.length, 1, id);
+    assert.ok(minutes[0] <= jobs[id]["timeout-minutes"] - 10, `${id}: ${minutes[0]} of ${jobs[id]["timeout-minutes"]} minutes`);
+  }
+});
+
 test("a release without the secrets of the app for Mac asks for no Mac to find that out, and is published", () => {
   assert.match(jobs["app-for-mac-signing"]["runs-on"], /^ubuntu-/);
   const run = release({ signing: false });
