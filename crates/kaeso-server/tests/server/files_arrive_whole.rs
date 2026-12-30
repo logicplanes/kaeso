@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used, clippy::panic, clippy::type_complexity)]
+
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use base64::Engine as _;
