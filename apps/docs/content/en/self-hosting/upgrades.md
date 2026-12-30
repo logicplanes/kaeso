@@ -136,7 +136,7 @@ An update takes about a minute. **Settings** › **Instance** › **Updates** fo
 4. **Migrate the database.** The new gateway migrates the databases as it starts. The updater gives it up to 10 minutes to become healthy.
 5. **Back online.** The updater writes the new versions into `compose.yaml`, so a later `docker compose up -d --wait` starts the same images.
 
-Once the update has succeeded, the updater replaces itself, and Caddy and every other service that runs one of Kaeso's images. The new updater reports how the update ended. Only one update runs at a time, and the instance audit log records each one.
+Once the update has succeeded, the updater replaces itself and every other service that runs one of Kaeso's images. Replacing Caddy closes Kaeso's ports for some seconds and breaks off the streams that are open, so the updater leaves it running when the release neither has another Caddy nor changes `compose.yaml`. Caddy then runs on with the earlier release's image until the next `docker compose up -d` or `kaeso up`, or until a release changes it. The new updater reports how the update ended. Only one update runs at a time, and the instance audit log records each one.
 
 [Updates](../development/architecture/updates.md) explains how the updater verifies a release and switches containers.
 

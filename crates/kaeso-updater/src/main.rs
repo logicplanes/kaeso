@@ -1,8 +1,10 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use kaeso_updater::config::{Config, healthcheck_address};
+use kaeso_updater::config::{Config, DEFAULT_DOCKER, healthcheck_address};
+use kaeso_updater::docker::Docker;
 use kaeso_updater::{compose_cli, docker_filter};
+use url::Url;
 
 fn log() {
     tracing_subscriber::fmt()
@@ -74,11 +76,26 @@ fn main() -> ExitCode {
     }
 }
 
+async fn compose(args: &[String]) -> ExitCode {
+    let docker = Url::parse(DEFAULT_DOCKER)
+        .map_err(|e| e.to_string())
+        .and_then(|proxy| Docker::new(&proxy).map_err(|e| e.to_string()));
+    let docker = match docker {
+        Ok(docker) => docker,
+        Err(e) => {
+            compose_cli::say(&format!("the compose runner cannot start: {e}"));
+            return ExitCode::FAILURE;
+        }
+    };
+    let project = std::env::var("COMPOSE_PROJECT_NAME").unwrap_or_default();
+    let bin = Path::new(compose_cli::COMPOSE_BIN);
+    ExitCode::from(compose_cli::run(bin, args, &docker, &project).await)
+}
+
 async fn run(args: Vec<String>) -> ExitCode {
     match args.first().map(String::as_str) {
         Some("compose") => {
-            let bin = Path::new(compose_cli::COMPOSE_BIN);
-            return ExitCode::from(compose_cli::run(bin, args.get(1..).unwrap_or_default()));
+            return compose(args.get(1..).unwrap_or_default()).await;
         }
         Some("docker-filter") => return docker_filter(args.get(1..).unwrap_or_default()).await,
         Some("healthcheck") => {
