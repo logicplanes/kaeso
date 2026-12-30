@@ -79,7 +79,8 @@ LABEL org.opencontainers.image.title="Kaeso gateway" \
       org.opencontainers.image.source="https://github.com/logicplanes/kaeso" \
       org.opencontainers.image.url="https://kaeso.app" \
       org.opencontainers.image.documentation="https://docs.kaeso.app" \
-      org.opencontainers.image.licenses="MIT AND OFL-1.1"
+      org.opencontainers.image.licenses="MIT AND OFL-1.1" \
+      app.kaeso.hands-over="600"
 COPY --from=build --chmod=0555 /bin-out/ /usr/local/bin/
 COPY --from=build --chmod=0444 /doc/ /usr/share/doc/kaeso-gateway/
 # The usage spool's folder, the gateway's own, so a volume mounted on it starts out writable.

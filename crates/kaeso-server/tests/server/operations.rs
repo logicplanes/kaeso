@@ -389,6 +389,82 @@ async fn shutdown_sends_the_emails_still_queued() {
     s.cleanup().await;
 }
 
+// A Realtime session holds the same token, on a connection the listener has let go of.
+struct Ending {
+    state: kaeso_server::state::AppState,
+    stop: CancellationToken,
+    hands_over: CancellationToken,
+    gateway: tokio::task::JoinHandle<()>,
+}
+
+async fn ending(s: &TestServices) -> Ending {
+    let extra = [
+        ("KAESO_LISTEN", "127.0.0.1:0"),
+        ("KAESO_METRICS_LISTEN", "127.0.0.1:0"),
+        ("KAESO_SHUTDOWN_GRACE", "300ms"),
+    ];
+    let state = common::state_with(s, &extra).await;
+    let (stop, hands_over) = (CancellationToken::new(), CancellationToken::new());
+    let metrics = metrics_exporter_prometheus::PrometheusBuilder::new()
+        .build_recorder()
+        .handle();
+    let run =
+        kaeso_server::serve::run_until(state.clone(), metrics, stop.clone(), hands_over.clone());
+    let gateway = tokio::spawn(async move { run.await.unwrap() });
+    Ending {
+        state,
+        stop,
+        hands_over,
+        gateway,
+    }
+}
+
+async fn soon<T>(what: &str, happens: impl Future<Output = T>) -> T {
+    tokio::time::timeout(Duration::from_secs(20), happens)
+        .await
+        .unwrap_or_else(|_| panic!("{what}"))
+}
+
+#[tokio::test]
+async fn a_gateway_that_hands_over_waits_for_open_sessions_past_the_grace_period() {
+    let s = TestServices::start().await;
+    let mut it = ending(&s).await;
+    let session = it.state.in_flight.token();
+    let cut = it.state.in_flight.cut();
+    it.hands_over.cancel();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(!cut.is_cancelled(), "the session goes on");
+    assert!(!it.gateway.is_finished());
+    drop(session);
+    soon("it ends with its last session", &mut it.gateway)
+        .await
+        .unwrap();
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_gateway_told_to_stop_ends_open_sessions_after_the_grace_period_also_while_it_hands_over()
+{
+    let s = TestServices::start().await;
+    for first in ["stop", "hand over"] {
+        let it = ending(&s).await;
+        let session = it.state.in_flight.token();
+        let cut = it.state.in_flight.cut();
+        if first == "hand over" {
+            it.hands_over.cancel();
+            tokio::time::sleep(Duration::from_millis(600)).await;
+            assert!(!cut.is_cancelled());
+        }
+        let told = tokio::time::Instant::now();
+        it.stop.cancel();
+        soon("the session is told to end", cut.cancelled()).await;
+        assert!(told.elapsed() >= Duration::from_millis(300), "{first}");
+        drop(session);
+        soon("the gateway ends", it.gateway).await.unwrap();
+    }
+    s.cleanup().await;
+}
+
 #[tokio::test]
 async fn a_start_told_to_stop_finishes_its_migrations_but_waits_for_nobody_elses() {
     use kaeso_server::serve::{Overrides, ServeError, prepare_until};

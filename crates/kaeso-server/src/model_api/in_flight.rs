@@ -175,6 +175,16 @@ impl InFlight {
             .child_token()
     }
 
+    /// Waits for everything in flight to end by itself; `false` when `overdue` came first.
+    pub async fn end_by_themselves(&self, overdue: &CancellationToken) -> bool {
+        self.tracker.close();
+        tokio::select! {
+            biased;
+            () = self.tracker.wait() => true,
+            () = overdue.cancelled() => false,
+        }
+    }
+
     pub async fn end(&self, wait: Duration) -> usize {
         self.cut.cancel();
         self.tracker.close();
