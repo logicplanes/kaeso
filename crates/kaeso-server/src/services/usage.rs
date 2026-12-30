@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -53,8 +53,17 @@ type Open = HashMap<BatchKey, UsageRow>;
 
 type ToolKey = (time::Date, Uuid, Uuid, Uuid);
 
-// What a shard hands the journal, under the write it belongs to.
+type Calls = HashMap<ToolKey, (i64, i64)>;
+
+// What a shard hands the journal, added up under the write it belongs to: the open one is last.
 type Journaled<T> = Vec<(Uuid, T)>;
+
+fn of_write<T: Default>(journal: &mut Journaled<T>, write: Uuid) -> Option<&mut T> {
+    if journal.last().is_none_or(|(id, _)| *id != write) {
+        journal.push((write, T::default()));
+    }
+    journal.last_mut().map(|(_, counted)| counted)
+}
 
 // Requests add to the shard of their thread, so finishing ones never wait on each other. A
 // flush and `pending` hold `rows` across every shard: a limit never sees a flush half done.
@@ -77,14 +86,14 @@ pub struct Batch {
 struct Shard {
     rows: Open,
     write: Uuid,
-    journal: Journaled<UsageRow>,
+    journal: Journaled<Open>,
 }
 
 #[derive(Debug)]
 struct ToolShard {
-    calls: HashMap<ToolKey, (i64, i64)>,
+    calls: Calls,
     write: Uuid,
-    journal: Journaled<ToolUsageRow>,
+    journal: Journaled<Calls>,
 }
 
 #[derive(Debug)]
@@ -258,7 +267,7 @@ fn add_keyed(open: &mut Open, key: BatchKey, row: UsageRow) {
     }
 }
 
-fn add_calls(calls: &mut HashMap<ToolKey, (i64, i64)>, key: ToolKey, (n, errors): (i64, i64)) {
+fn add_calls(calls: &mut Calls, key: ToolKey, (n, errors): (i64, i64)) {
     let counts = calls.entry(key).or_default();
     counts.0 = counts.0.saturating_add(n);
     counts.1 = counts.1.saturating_add(errors);
@@ -288,7 +297,7 @@ fn merged_tools(tools: impl IntoIterator<Item = ToolUsageRow>) -> Vec<ToolUsageR
     tool_rows(calls)
 }
 
-fn tool_rows(calls: HashMap<ToolKey, (i64, i64)>) -> Vec<ToolUsageRow> {
+fn tool_rows(calls: Calls) -> Vec<ToolUsageRow> {
     let mut rows: Vec<ToolUsageRow> = calls
         .into_iter()
         .map(
@@ -365,8 +374,15 @@ impl Batch {
         let key = key_of(&row);
         let mut shard = lock(of_this_thread(&self.open));
         let write = shard.write;
-        if self.journal.is_some() {
-            shard.journal.push((write, row.clone()));
+        if self.journal.is_some()
+            && let Some(open) = of_write(&mut shard.journal, write)
+        {
+            match open.get_mut(&key) {
+                Some(counted) => merge(counted, &row),
+                None => {
+                    open.insert(key.clone(), row.clone());
+                }
+            }
         }
         add_keyed(&mut shard.rows, key, row);
         drop(shard);
@@ -394,20 +410,13 @@ impl Batch {
         let day = at.to_offset(time::UtcOffset::UTC).date();
         let errors = i64::from(failed);
         let mut shard = lock(of_this_thread(&self.tools));
-        add_calls(&mut shard.calls, (day, org, project, server), (1, errors));
-        if self.journal.is_some() {
-            let write = shard.write;
-            shard.journal.push((
-                write,
-                ToolUsageRow {
-                    day,
-                    org_id: org,
-                    project_id: project,
-                    server_id: server,
-                    calls: 1,
-                    errors,
-                },
-            ));
+        let key = (day, org, project, server);
+        add_calls(&mut shard.calls, key, (1, errors));
+        let write = shard.write;
+        if self.journal.is_some()
+            && let Some(calls) = of_write(&mut shard.journal, write)
+        {
+            add_calls(calls, key, (1, errors));
         }
         drop(shard);
         if let Some(journal) = &self.journal {
@@ -450,19 +459,26 @@ impl Batch {
         Some(taken)
     }
 
-    // What the journal hasn't written yet, under the writes it belongs to.
-    fn journal_lines(&self) -> (Journaled<UsageRow>, Journaled<ToolUsageRow>) {
-        let rows = self
-            .open
-            .iter()
-            .flat_map(|s| std::mem::take(&mut lock(s).journal))
-            .collect();
-        let tools = self
-            .tools
-            .iter()
-            .flat_map(|s| std::mem::take(&mut lock(s).journal))
-            .collect();
-        (rows, tools)
+    // What the journal hasn't written yet, added up under the writes it belongs to.
+    fn unjournaled(&self) -> BTreeMap<Uuid, (Vec<UsageRow>, Vec<ToolUsageRow>)> {
+        let mut writes: BTreeMap<Uuid, (Vec<UsageRow>, Calls)> = BTreeMap::new();
+        for shard in &self.open {
+            for (id, rows) in std::mem::take(&mut lock(shard).journal) {
+                writes.entry(id).or_default().0.extend(rows.into_values());
+            }
+        }
+        for shard in &self.tools {
+            for (id, calls) in std::mem::take(&mut lock(shard).journal) {
+                let counted = &mut writes.entry(id).or_default().1;
+                for (key, counts) in calls {
+                    add_calls(counted, key, counts);
+                }
+            }
+        }
+        writes
+            .into_iter()
+            .map(|(id, (rows, calls))| (id, (merged(rows), tool_rows(calls))))
+            .collect()
     }
 
     /// The oldest write that is taken and not done.
