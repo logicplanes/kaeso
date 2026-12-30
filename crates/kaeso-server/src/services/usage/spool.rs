@@ -16,9 +16,8 @@ use uuid::Uuid;
 use super::{Batch, Taken};
 use crate::state::AppState;
 
-// One JSON object per line. A gateway journals each row it counts as a line of its own under the
-// write it belongs to, and lines with the same id add up; a file of an earlier version holds one
-// line per write.
+// One JSON object per line. A gateway journals what it counted since the last line as a line under
+// the write it belongs to, and lines with the same id add up.
 const VERSION: u32 = 1;
 const SUFFIX: &str = ".jsonl";
 // Files an earlier version wrote into the spool itself when it stopped.
@@ -403,21 +402,14 @@ impl Journal {
 
     async fn pass(&self, files: &mut Files, batch: &Batch) -> std::io::Result<()> {
         self.pending.store(false, Ordering::Release);
-        let (rows, tools) = batch.journal_lines();
-        if files.closed || (rows.is_empty() && tools.is_empty()) {
+        let writes = batch.unjournaled();
+        if files.closed || writes.is_empty() {
             return Ok(());
         }
-        let mut lines: BTreeMap<Uuid, String> = BTreeMap::new();
-        for (id, row) in &rows {
-            let text = lines.entry(*id).or_default();
-            text.push_str(&encode(*id, std::slice::from_ref(row), &[], &[])?);
-            text.push('\n');
-        }
-        for (id, tool) in &tools {
-            let text = lines.entry(*id).or_default();
-            text.push_str(&encode(*id, &[], std::slice::from_ref(tool), &[])?);
-            text.push('\n');
-        }
+        let lines = writes
+            .into_iter()
+            .map(|(id, (rows, tools))| Ok((id, encode(id, &rows, &tools, &[])? + "\n")))
+            .collect::<serde_json::Result<BTreeMap<Uuid, String>>>()?;
         let ids: Vec<Uuid> = lines.keys().copied().collect();
         let dir = self.dir.clone();
         let appended = tokio::task::spawn_blocking(move || append(&dir, &lines))
@@ -917,6 +909,58 @@ mod tests {
             (read.id, &read.rows, &read.tools),
             (taken.id, &taken.rows, &taken.tools)
         );
+        assert_eq!(
+            read.pieces().iter().map(|p| p.id).collect::<Vec<_>>(),
+            taken.pieces().iter().map(|p| p.id).collect::<Vec<_>>(),
+            "a split gets the ids the gateway's split would"
+        );
+    }
+
+    #[tokio::test]
+    async fn requests_counted_alike_take_one_line_of_the_journal() {
+        let folder = Folder::new();
+        let batch = Batch::new(Some(Journal::open(&folder.0).unwrap()));
+        let at = time::macros::datetime!(2026-12-02 10:00 UTC);
+        let count = |requests: i64| {
+            for _ in 0..requests {
+                batch.add(usage_row("a", 1));
+                batch.add_tool_call(
+                    at,
+                    Uuid::from_u128(1),
+                    Uuid::from_u128(2),
+                    Uuid::from_u128(7),
+                    false,
+                );
+            }
+            batch.add(usage_row("b", 1))
+        };
+        let journal = batch.journal().unwrap().clone();
+        let lines = |id: Uuid| {
+            let text = std::fs::read_to_string(journal.file_of(id).path()).unwrap();
+            text.lines().map(|l| decode(l).unwrap()).collect::<Vec<_>>()
+        };
+
+        let first = count(500);
+        journal.sync(&batch).await.unwrap();
+        assert_eq!(lines(first).len(), 1, "one line for 1,001 counts");
+        count(3);
+        let taken = batch.take().unwrap();
+        // The next write opens before the journal has the last rows of this one.
+        let second = count(2);
+        journal.sync(&batch).await.unwrap();
+        assert_eq!(lines(first).len(), 2);
+        assert_eq!(lines(second).len(), 1);
+
+        let from = journal.file_of(first);
+        let [read] = &writes(lines(first), &HashSet::new(), &from)[..] else {
+            panic!("one write");
+        };
+        assert_eq!(
+            (read.id, &read.rows, &read.tools),
+            (taken.id, &taken.rows, &taken.tools)
+        );
+        assert_eq!(read.tools, [tool_row(503)]);
+        assert_eq!(read.id, first, "the write keeps the id it opened with");
         assert_eq!(
             read.pieces().iter().map(|p| p.id).collect::<Vec<_>>(),
             taken.pieces().iter().map(|p| p.id).collect::<Vec<_>>(),
