@@ -53,6 +53,17 @@ describe("the agents tab", () => {
     expect(screen.getByText(`${window.location.origin}/mcp`)).toBeInTheDocument();
   });
 
+  it("leads whoever has no kaeso yet from the sign-in command to the page that installs it", async () => {
+    signedIn();
+    agentApi();
+    await renderApp("/settings/account/agents");
+    expect(await screen.findByText(`kaeso login ${window.location.origin}`)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Install the kaeso command/ })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^https:\/\/docs\.kaeso\.app\/cli\/install/),
+    );
+  });
+
   it("shows how to add this instance's MCP server to Claude, Grok Build and GitHub Copilot", async () => {
     signedIn();
     agentApi();
