@@ -9,7 +9,7 @@ export interface SectionHeaderProps {
 }
 
 // The title's line is 24px high with or without actions, which reach 4px over it on both sides: a heading stands as far
-// from its content beside a button as without one.
+// from its content beside a button as without one. Beside a title and its description, actions stand in the middle of both.
 function Title({ rule, children }: { rule?: boolean | undefined; children: ReactNode }) {
   return <h2 className={cn("min-w-0 font-semibold text-balance wrap-break-word text-fg", rule ? "text-title-sm" : "text-body-lg")}>{children}</h2>;
 }
@@ -20,7 +20,7 @@ function Description({ children }: { children: ReactNode }) {
 
 export const SectionHeader = forwardRef<HTMLElement, SectionHeaderProps>(function SectionHeader({ title, description, actions, rule = false }, ref) {
   return (
-    <header ref={ref} className={cn("flex flex-wrap items-start justify-between gap-x-16 gap-y-12 pb-12", rule && "mb-16 rule-b")}>
+    <header ref={ref} className={cn("flex flex-wrap items-center justify-between gap-x-16 gap-y-12 pb-12", rule && "mb-16 rule-b")}>
       <div className="flex min-w-0 grow basis-120 flex-col sm:basis-240">
         {title && (
           <div className="flex min-h-24 items-center">
@@ -41,16 +41,16 @@ SectionHeader.displayName = "SectionHeader";
 
 export const SettingsHeader = forwardRef<HTMLElement, SectionHeaderProps>(function SettingsHeader({ title, description, actions }, ref) {
   return (
-    <header ref={ref} className="flex flex-col pb-12">
-      <div className="flex min-h-24 items-center justify-between gap-16">
-        {title && <Title>{title}</Title>}
-        {actions && (
-          <div data-line-end="" className="-my-4 ml-auto flex shrink-0 items-center gap-4">
-            {actions}
-          </div>
-        )}
+    <header ref={ref} className="flex items-center justify-between gap-16 pb-12">
+      <div className="flex min-w-0 grow flex-col">
+        <div className="flex min-h-24 items-center">{title && <Title>{title}</Title>}</div>
+        {description && <Description>{description}</Description>}
       </div>
-      {description && <Description>{description}</Description>}
+      {actions && (
+        <div data-line-end="" className="-my-4 flex shrink-0 items-center gap-4">
+          {actions}
+        </div>
+      )}
     </header>
   );
 });

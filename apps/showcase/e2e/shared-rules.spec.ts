@@ -80,15 +80,31 @@ test("a section's heading stands as far from its content beside a button as with
   expect(await room("Models")).toEqual(alone);
 });
 
-test("on a phone a short action stays on the line of a long heading", async ({ page }) => {
+for (const [where, width] of [
+  ["a computer", 1440],
+  ["a phone", 390],
+] as const)
+  test(`on ${where} a section's action stands in the middle of the title and its description`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, "/components/section/examples");
+    const action = page.getByRole("button", { name: "Invite", exact: true }).first();
+    const off = await action.evaluate((button) => {
+      const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
+      const text = button.closest("header")!.firstElementChild!;
+      return { lines: text.children.length, by: middle(button.getBoundingClientRect()) - middle(text.getBoundingClientRect()) };
+    });
+    expect(off.lines, "a title and its description").toBe(2);
+    expect(Math.abs(off.by)).toBeLessThanOrEqual(1);
+  });
+
+test("on a phone a short action stays beside a long heading", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await open(page, "/components/section/examples");
-  const top = (role: "heading" | "button", name: string) =>
-    page
-      .getByRole(role, { name, exact: true })
-      .first()
-      .evaluate((node) => node.getBoundingClientRect().top);
-  expect(Math.abs((await top("button", "Invite")) - (await top("heading", "Members")))).toBeLessThan(8);
+  const action = page.getByRole("button", { name: "Invite", exact: true }).first();
+  const [button, text] = await action.evaluate((node) => [node, node.closest("header")!.firstElementChild!].map((each) => each.getBoundingClientRect().toJSON() as DOMRect));
+  expect(button!.left, "beside the words").toBeGreaterThanOrEqual(text!.right);
+  expect(button!.top, "within their height, not under them").toBeGreaterThanOrEqual(text!.top);
+  expect(button!.bottom).toBeLessThanOrEqual(text!.bottom);
 });
 
 test("a phone's soft fill wins over the quiet ring on one element, and a light region on a dark card has its own switched-off fill", async ({ page }) => {
