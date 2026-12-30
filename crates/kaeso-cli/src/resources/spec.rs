@@ -46,7 +46,7 @@ pub enum Kind {
     Numbers,
     Json,
     SecretFile,
-    // A day as YYYY-MM-DD, or today or yesterday in UTC.
+    // A day as YYYY-MM-DD, or today or yesterday, in the instance's time zone.
     Day,
     // A time as RFC 3339, or a day as above for its start.
     Time,

@@ -22,6 +22,7 @@ pub mod setup;
 pub mod status;
 pub mod stop;
 pub mod upgrade;
+pub mod zone;
 
 use std::io::{IsTerminal, Write};
 use std::process::ExitCode;

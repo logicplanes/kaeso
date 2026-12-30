@@ -1,10 +1,11 @@
 use std::time::Duration;
 
+use jiff::tz::TimeZone;
 use reqwest::{Method, StatusCode, header};
 use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
-use serde_json::Value;
+use serde_json::{Map, Value};
 use time::OffsetDateTime;
 use url::Url;
 
@@ -126,6 +127,7 @@ pub async fn probe(http: &reqwest::Client, base: &Url) -> Outcome<Methods> {
         .await
         .map_err(|e| unreachable(base, &e))?;
     let ok = reply.status() == StatusCode::OK;
+    crate::zone::learn(reply.headers());
     match reply.json::<Methods>().await {
         Ok(methods) if ok => Ok(methods),
         _ => Err(Failure::new(
@@ -357,7 +359,27 @@ impl Api {
                 sent.await
             }
         };
-        reply.map_err(|e| unreachable(&self.instance.url, &e))
+        reply
+            .inspect(|r| crate::zone::learn(r.headers()))
+            .map_err(|e| unreachable(&self.instance.url, &e))
+    }
+
+    /// The instance's time zone, asked for when no answer has named it yet; UTC for one that
+    /// doesn't say.
+    pub async fn zone(&self) -> Outcome<TimeZone> {
+        if crate::zone::known().is_none() {
+            probe(&self.http, &self.instance.url).await?;
+        }
+        Ok(crate::zone::known().cloned().unwrap_or(TimeZone::UTC))
+    }
+
+    /// `ends`, what `--expires` says, with whose day it is when it names one. An instance in UTC
+    /// needs no word for that, nor would one from before it knew it.
+    pub async fn dated(&self, ends: &mut Map<String, Value>) -> Outcome<()> {
+        if ends.contains_key("expires_on") && self.zone().await? != TimeZone::UTC {
+            ends.insert("time_zone".to_owned(), "instance".into());
+        }
+        Ok(())
     }
 
     // The answer as it arrives, for the commands that stream it; a refusal is read and told

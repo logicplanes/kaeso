@@ -160,9 +160,9 @@ pub(crate) fn command_tree() -> Command {
         "expires",
         tr!("DAYS|DATE|never", "TAGE|DATUM|never", "天数|日期|never"),
         tr!(
-            "When the key stops working: after 1, 7, 30 or 90 days, when a day such as 2027-03-31 starts in UTC, or never; by default after 90 days",
-            "Wann der Schlüssel aufhört zu gelten: nach 1, 7, 30 oder 90 Tagen, mit dem Beginn eines Tages wie 2027-03-31 in UTC oder mit never nie; ohne Angabe nach 90 Tagen",
-            "密钥失效时间：1、7、30 或 90 天后，某日（例如 2027-03-31，UTC）开始时，或 never（永不）；默认 90 天后"
+            "When the key stops working: after 1, 7, 30 or 90 days, when a day such as 2027-03-31 starts in the instance's time zone, or never; by default after 90 days",
+            "Wann der Schlüssel aufhört zu gelten: nach 1, 7, 30 oder 90 Tagen, mit dem Beginn eines Tages wie 2027-03-31 in der Zeitzone der Instanz oder mit never nie; ohne Angabe nach 90 Tagen",
+            "密钥失效时间：1、7、30 或 90 天后，某日（例如 2027-03-31，按实例时区）开始时，或 never（永不）；默认 90 天后"
         ),
     ))
     .arg(flag(
@@ -1661,6 +1661,7 @@ async fn set_up_one(
     fields.insert("name".to_owned(), json!(name));
     if let Some(e) = run.expires.0.as_object() {
         fields.extend(e.clone());
+        run.api.dated(&mut fields).await?;
     }
     if run.narrowed {
         fields.insert(

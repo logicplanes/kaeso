@@ -219,7 +219,7 @@ CLI 以智能体身份登录。即使您是组织所有者，智能体也无法�
 
 动词：`list`、`show`、`create`、`rename`、`rotate`、`networks`、`enable`、`disable`、`archive`
 
-项目的 API 密钥。`list --mine` 列出您在所有项目中的密钥，`archive --mine` 可归档其中一个，无需管理项目密钥的权限。`create --service-account` 让密钥归属于服务账号。`--expires` 让新密钥在 1、7、30 或 90 天后，或在 `2027-03-31` 这样的日期（UTC）开始时失效；不指定则永不过期，组织或项目可禁止这样做。`rotate` 替换密钥，`--grace-hours` 让旧密钥在这段时间内继续有效。
+项目的 API 密钥。`list --mine` 列出您在所有项目中的密钥，`archive --mine` 可归档其中一个，无需管理项目密钥的权限。`create --service-account` 让密钥归属于服务账号。`--expires` 让新密钥在 1、7、30 或 90 天后，或在 `2027-03-31` 这样的日期（按实例时区）开始时失效；不指定则永不过期，组织或项目可禁止这样做。`rotate` 替换密钥，`--grace-hours` 让旧密钥在这段时间内继续有效。
 
 #### `kaeso service-account`
 
@@ -289,7 +289,7 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 
 动词：`today`、`show`、`split`、`timeline`
 
-组织的请求、Token 和费用，加上 `--project` 则是项目的。`--from` 和 `--to` 设置时间范围，取值为 UTC 日期，如 `2026-01-31`、`today` 或 `yesterday`；`--by` 设置分组方式。费用带有货币。在接受时间的选项中（如 `kaeso request` 和 `kaeso audit`），也可以填日期；`--to` 填日期时包含当天。`today` 显示今天与平常一天的对比、预计的月底结果以及待处理事项的数量。`split` 列出 `--by` 中最大的 `--top` 个分组和其他，并显示各自相对上一时段的变化；`--top-by` 决定按什么判断分组大小。
+组织的请求、Token 和费用，加上 `--project` 则是项目的。`--from` 和 `--to` 设置时间范围，取值为按实例时区的日期，如 `2026-01-31`、`today` 或 `yesterday`；`--by` 设置分组方式。费用带有货币。在接受时间的选项中（如 `kaeso request` 和 `kaeso audit`），也可以填日期；`--to` 填日期时包含当天。`today` 显示今天与平常一天的对比、预计的月底结果以及待处理事项的数量。`split` 列出 `--by` 中最大的 `--top` 个分组和其他，并显示各自相对上一时段的变化；`--top-by` 决定按什么判断分组大小。
 
 #### `kaeso request`
 
