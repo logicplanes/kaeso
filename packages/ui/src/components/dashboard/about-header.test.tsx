@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { AboutHeader } from "./about-header.js";
 
 describe("AboutHeader", () => {
-  it("leads with the wordmark, then the tagline, the version named for screen readers, its line and badge, and the actions", () => {
+  it("leads with the wordmark, then the tagline, the version, its line and badge, and the actions", () => {
     const { container } = render(
       <AboutHeader
         tagline="The open-source AI gateway you run yourself"
@@ -17,7 +17,7 @@ describe("AboutHeader", () => {
     const head = container.firstElementChild as HTMLElement;
     expect(head.firstElementChild).toBe(screen.getByRole("img", { name: "Kaeso" }));
     expect(head).toHaveTextContent(/^The open-source AI gateway you run yourselfVersion 40\.5\.0-rc\.1Published 2 Dec 2026Pre-releaseWhat's new in Kaeso$/);
-    expect(screen.getByText("Version").parentElement).toHaveClass("text-title-lg");
+    expect(screen.getByText("Version 40.5.0-rc.1")).not.toHaveClass("sr-only");
   });
 
   it("draws no picture or colour of its own besides the wordmark", () => {

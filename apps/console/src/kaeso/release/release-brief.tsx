@@ -2,16 +2,16 @@ import { Text } from "@logicplanes/kaeso-ui";
 import { brief } from "./brief";
 import { t } from "~/i18n";
 
-export function ReleaseBrief({ notes, quiet = false, leadOnly = false }: { notes: string; quiet?: boolean; leadOnly?: boolean }) {
+export function ReleaseBrief({ notes, leadOnly = false }: { notes: string; leadOnly?: boolean }) {
   const { lead, points: all } = brief(notes);
   // Where a command has to be run first, one paragraph says what it is for; notes without one still say something.
   const points = leadOnly && lead ? [] : all;
   if (!lead && !points.length) return <Text tone="secondary">{t("instance.updates.noNotes", "This release has no notes.")}</Text>;
   const titled = points.filter((p) => p.title);
   return (
-    <div className={`flex flex-col ${quiet ? "gap-16" : "gap-20"}`}>
+    <div className="flex flex-col gap-20">
       {lead && (
-        <Text as="p" variant={quiet ? "body" : "body-lg"} weight="regular" tone={quiet ? "secondary" : "default"} className="text-pretty">
+        <Text as="p" variant="body-lg" weight="regular" className="text-pretty">
           {lead}
         </Text>
       )}

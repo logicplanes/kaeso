@@ -1,24 +1,24 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
-import license from "../../../../../LICENSE?raw";
+import bugReport from "../../../../../.github/ISSUE_TEMPLATE/bug_report.yml?raw";
 import { version as consoleVersion } from "../../../package.json";
 import { signedIn, user as person, whoAmI } from "~/test/fixtures";
-import { available, updateJob, updates, updateSettings } from "~/test/fixtures/instance-account";
+import { available, updates } from "~/test/fixtures/instance-account";
 import { apiError, on, requests } from "~/test/network";
 import { asPhone } from "~/test/phone";
 import { renderApp, renderUi } from "~/test/render";
 import { queryClient } from "~/query";
 import { sessionQuery } from "~/auth/session";
-import { updatesQuery } from "~/api/queries/instance";
 import { whatsNewQuery } from "~/api/queries/whats-new";
 import type { WhatsNewView } from "~/api/generated/types";
 import { AboutPage } from "./about-page";
 
 const PATH = "/settings/about";
 const CHROME_ON_MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
+const NOTES = "You can run a Kaeso of your own.\n\n### Highlights\n\n- **Set up in the app.** Choose to run Kaeso on your computer.";
 
-function member() {
-  signedIn({ session: whoAmI({ user: person({ is_instance_admin: false }) }) });
+function member(locale?: "de" | "zh-CN") {
+  signedIn({ session: whoAmI({ user: person({ is_instance_admin: false }), ...(locale ? { locale } : {}) }) });
 }
 
 function running(overrides: Partial<WhatsNewView["running"]> = {}): WhatsNewView {
@@ -31,312 +31,194 @@ function running(overrides: Partial<WhatsNewView["running"]> = {}): WhatsNewView
   };
 }
 
-// What "2 min ago" is counted from; the page's own timers go on.
-beforeEach(() => vi.useFakeTimers({ now: new Date("2026-10-15T12:02:00Z"), toFake: ["Date"] }));
-afterEach(() => {
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-});
-
-const TAGLINE = "The open-source AI gateway you run yourself";
-const NOTES = `You can run a Kaeso of your own.
-
-### Highlights
-
-- **Set up in the app.** Choose to run Kaeso on your computer. More follows.
-
-### Fixed
-
-- Streams keep their last chunk.`;
-const identity = () => screen.getByText(TAGLINE).parentElement as HTMLElement;
-const problem = () => screen.getByRole("region", { name: "Something not right?" });
-const facts = () => problem().querySelector("dl") as HTMLElement;
-
 function inBrowser(agent: string) {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue(agent);
 }
 
+afterEach(() => vi.restoreAllMocks());
+
+const main = () => screen.getByRole("main");
+
+async function report(user: Awaited<ReturnType<typeof renderApp>>["user"], name = "Report a problem") {
+  await user.click(await screen.findByRole("button", { name }));
+  return within(await screen.findByRole("dialog", { name }));
+}
+
+async function copied(user: Awaited<ReturnType<typeof renderApp>>["user"], dialog: Awaited<ReturnType<typeof report>>, name = "Copy details") {
+  const writeText = vi.spyOn(navigator.clipboard, "writeText");
+  await user.click(dialog.getByRole("button", { name }));
+  await waitFor(() => expect(writeText).toHaveBeenCalled());
+  return writeText.mock.lastCall?.[0];
+}
+
+const prefilled = (dialog: Awaited<ReturnType<typeof report>>) =>
+  Object.fromEntries(new URL(dialog.getByRole("link", { name: /^Open GitHub/ }).getAttribute("href") ?? "").searchParams);
+
 describe("the About page", () => {
-  it("shows every signed-in person Kaeso's name, version and its day, without a word about updates", async () => {
+  it("shows the name, a sentence, one line of words, and who made it at the foot", async () => {
     member();
+    on("GET", "me/whats-new", running({ version: consoleVersion, prerelease: false }));
     await renderApp(PATH);
+    await screen.findByText(`Version ${consoleVersion}`);
     expect(screen.getByRole("heading", { name: "About", level: 1 })).toHaveClass("sr-only");
-    expect(within(identity()).getByRole("img", { name: "Kaeso" })).toBeInTheDocument();
-    expect(identity()).toHaveTextContent(`${TAGLINE}Version 40.4.2Published 1 Oct 2026`);
-    expect(within(identity()).queryByText("Pre-release")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Up to date|Checked|is out/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Check now" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Installed with")).not.toBeInTheDocument();
+    expect(within(main()).getByRole("img", { name: "Kaeso" })).toBeInTheDocument();
+    expect(main()).toHaveTextContent(
+      new RegExp(
+        `The open-source AI gateway you run yourselfVersion ${consoleVersion.replaceAll(".", "\\.")}MIT License.*Documentation.*Source code.*Report a problemDevin Oldenburg$`,
+      ),
+    );
+    const foot = within(main()).getByText("Devin Oldenburg").parentElement as HTMLElement;
+    // Read out as "Logicplanes, Devin Oldenburg".
+    expect(within(foot).getByRole("img", { name: "Logicplanes" })).toBe(foot.firstElementChild);
     expect(requests("GET", "instance/updates")).toHaveLength(0);
   });
 
-  it("sets a release without a publish date or notes as the version alone", async () => {
-    member();
-    on("GET", "me/whats-new", running({ version: "40.4.2", prerelease: false, published_at: null }));
+  it("leaves what a release brought and how updates stand to other pages", async () => {
+    signedIn();
+    on("GET", "me/whats-new", running({ version: "40.4.2", prerelease: false, notes: NOTES }));
+    on("GET", "instance/updates", available({ github_stars: 1234 }));
     await renderApp(PATH);
-    expect(identity()).toHaveTextContent(new RegExp(`^${TAGLINE}Version 40\\.4\\.2$`));
-    expect(screen.queryByRole("button", { name: "Release notes" })).not.toBeInTheDocument();
+    await screen.findByText("Version 40.4.2");
+    expect(main()).not.toHaveTextContent(/New in|Set up in the app|is out|Up to date|Star|1\.2K/);
   });
 
-  it("shows what the running release brought, and opens its notes beside the page", async () => {
+  it("opens the running version's release notes from the version itself", async () => {
     member();
     on("GET", "me/whats-new", running({ version: "40.4.2", prerelease: false, notes: NOTES }));
     const { user } = await renderApp(PATH);
-    const news = await screen.findByRole("region", { name: "New in 40.4.2" });
-    expect(within(news).getByText("You can run a Kaeso of your own.")).toBeInTheDocument();
-    expect(within(news).getByText("Set up in the app").nextElementSibling).toHaveTextContent(/^Choose to run Kaeso on your computer\.$/);
-    await user.click(within(news).getByRole("button", { name: "Release notes" }));
+    await user.click(await screen.findByRole("button", { name: "Version 40.4.2" }));
     const sheet = await screen.findByRole("dialog", { name: "Kaeso 40.4.2" });
-    expect(await within(sheet).findByText("Streams keep their last chunk.")).toBeInTheDocument();
+    expect(await within(sheet).findByText("Set up in the app.")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
-  it("says in one line what a bug report needs, opens it to read and copies it in one go, saying so to screen readers", async () => {
+  it("names a version without notes in plain words", async () => {
     member();
-    on("GET", "me/whats-new", running());
-    inBrowser(CHROME_ON_MAC);
-    const { user } = await renderApp(PATH);
-    const line = within(problem()).getByRole("button", { name: "Kaeso 40.5.0-rc.1, Chrome on macOS" });
-    expect(line).toHaveAttribute("aria-expanded", "false");
-    expect(facts()).not.toBeVisible();
-    await user.click(line);
-    expect(facts()).toBeVisible();
-    expect(facts()).toHaveTextContent(`Version40.5.0-rc.1Console${consoleVersion}BrowserChrome 142 on macOS`);
-    expect(within(identity()).getByText("Pre-release")).toBeInTheDocument();
-    const writeText = vi.spyOn(navigator.clipboard, "writeText");
-    await user.click(screen.getByRole("button", { name: "Copy details" }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`Version: 40.5.0-rc.1\nConsole: ${consoleVersion}\nBrowser: Chrome 142 on macOS`));
-    expect(screen.getByText("Details copied")).toHaveAttribute("role", "status");
-    expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Report a problem/ })).toHaveAttribute("href", "https://github.com/logicplanes/kaeso/issues/new/choose");
-  });
-
-  it("copies the details with the colons of the reader's language", async () => {
-    signedIn({ session: whoAmI({ user: person({ is_instance_admin: false }), locale: "zh-CN" }) });
-    on("GET", "me/whats-new", running());
-    inBrowser(CHROME_ON_MAC);
-    const { user } = await renderApp(PATH, { locale: "zh-CN" });
-    const writeText = vi.spyOn(navigator.clipboard, "writeText");
-    await user.click(await screen.findByRole("button", { name: "复制信息" }));
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`版本：40.5.0-rc.1\n控制台：${consoleVersion}\n浏览器：macOS 上的 Chrome 142`));
-  });
-
-  it("leaves the browser out when the user agent names none", async () => {
-    member();
-    inBrowser("Mozilla/5.0 (X11; Linux x86_64) Gecko");
+    on("GET", "me/whats-new", running({ version: "40.4.2", prerelease: false }));
     await renderApp(PATH);
-    expect(facts()).toHaveTextContent(`Version40.4.2Console${consoleVersion}BrowserLinux`);
-    inBrowser("curl/8.0");
-    await renderApp(PATH);
-    expect(screen.getAllByRole("region", { name: "Something not right?" }).at(-1)?.querySelector("dl")).toHaveTextContent(
-      `Version40.4.2Console${consoleVersion}`,
-    );
+    expect(await screen.findByText("Version 40.4.2")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Version 40.4.2" })).not.toBeInTheDocument();
   });
 
-  it("asks for the running version again on opening, so details after an update without a reload are current", async () => {
+  it.each([
+    [undefined, { "MIT License": "", Documentation: "https://docs.kaeso.app/", "Source code": "https://github.com/logicplanes/kaeso" }, "(opens in a new tab)"],
+    ["de", { "MIT-Lizenz": "", Dokumentation: "https://docs.kaeso.app/de/", Quellcode: "https://github.com/logicplanes/kaeso" }, "(öffnet in einem neuen Tab)"],
+  ] as const)("leads to the licence of this build, the documentation and the source in a new tab, in %s", async (lang, links, note) => {
+    member(lang);
+    await renderApp(PATH, lang ? { locale: lang } : {});
+    for (const [name, href] of Object.entries(links)) {
+      const link = await within(main()).findByRole("link", { name: `${name} ${note}` });
+      expect(link).toHaveAttribute("href", href || `https://github.com/logicplanes/kaeso/blob/v${consoleVersion}/NOTICE.md#kaesos-licence-and-what-it-covers`);
+      expect(link).toHaveAttribute("target", "_blank");
+    }
+    expect(within(main()).getAllByRole("link")).toHaveLength(3);
+  });
+
+  it("asks for the running version again on opening, so a report after an update without a reload is current", async () => {
     member();
     await queryClient.fetchQuery(whatsNewQuery);
     on("GET", "me/whats-new", running({ version: "40.5.0", prerelease: false }));
     await renderApp(PATH);
-    await waitFor(() => expect(facts()).toHaveTextContent("Version40.5.0"));
+    expect(await screen.findByText("Version 40.5.0")).toBeInTheDocument();
     expect(requests("GET", "me/whats-new").length).toBeGreaterThanOrEqual(2);
   });
 
-  it("says so when the page is of another version than the gateway; the same version it doesn't say twice", async () => {
+  it("says so when the page is of another version than the gateway", async () => {
     member();
     await renderApp(PATH);
-    expect(screen.getByText(`This page is still ${consoleVersion}. Reload it to get the console of 40.4.2.`)).toBeInTheDocument();
+    expect(await screen.findByText(`This page is still ${consoleVersion}. Reload it to get the console of 40.4.2.`)).toBeInTheDocument();
     on("GET", "me/whats-new", running({ version: consoleVersion, prerelease: false }));
     await queryClient.invalidateQueries();
     await waitFor(() => expect(screen.queryByText(/This page is still/)).not.toBeInTheDocument());
-    expect(within(problem()).getByRole("button", { name: new RegExp(`^Kaeso ${consoleVersion.replaceAll(".", "\\.")}`) })).toBeInTheDocument();
   });
 
-  it("ends in one line of links in the console's language, with this build's license and notices, and the license's own copyright line", async () => {
+  it("stands complete while only the version is on its way", async () => {
     member();
-    on("GET", "auth/session", whoAmI({ user: person({ is_instance_admin: false }), locale: "de" }));
-    await renderApp(PATH, { locale: "de" });
-    expect(await screen.findByRole("heading", { name: "Info", level: 1 })).toBeInTheDocument();
-    expect(screen.getByText("Das Open-Source-AI-Gateway, das Sie selbst betreiben")).toBeInTheDocument();
-    const more = {
-      Dokumentation: "https://docs.kaeso.app/de/",
-      Änderungsprotokoll: "https://kaeso.app/de/changelog",
-      Website: "https://kaeso.app/de",
-      Quellcode: "https://github.com/logicplanes/kaeso",
-      "GitHub-Stern geben": "https://github.com/logicplanes/kaeso",
-    };
-    const legal = {
-      "MIT-Lizenz": `https://github.com/logicplanes/kaeso/blob/v${consoleVersion}/LICENSE`,
-      Hinweise: `https://github.com/logicplanes/kaeso/blob/v${consoleVersion}/NOTICE.md`,
-      Sicherheitsrichtlinie: "https://github.com/logicplanes/kaeso/security/policy",
-    };
-    for (const [nav, links] of [
-      ["Mehr über Kaeso", more],
-      ["Lizenz und Hinweise", legal],
-    ] as const)
-      for (const [name, href] of Object.entries(links)) {
-        const link = within(screen.getByRole("navigation", { name: nav })).getByRole("link", { name: `${name} (öffnet in einem neuen Tab)` });
-        expect(link).toHaveAttribute("href", href);
-        expect(link).toHaveAttribute("target", "_blank");
-      }
-    const holder = /Copyright \(c\) (.+)/.exec(license)?.[1];
-    expect(screen.getByText(`© ${holder}`)).toBeInTheDocument();
+    let answer: (value: WhatsNewView) => void = () => {};
+    on("GET", "me/whats-new", () => new Promise((resolve) => (answer = resolve)));
+    await queryClient.fetchQuery(sessionQuery);
+    await renderUi(<AboutPage />);
+    expect(await screen.findByText("MIT License")).toBeInTheDocument();
+    expect(screen.queryByText(/^Version/)).not.toBeInTheDocument();
+    expect(document.title).toBe("About · Kaeso");
+    await waitFor(() => expect(requests("GET", "me/whats-new")).toHaveLength(1));
+    answer(running({ version: "40.4.2", prerelease: false }));
+    expect(await screen.findByText("Version 40.4.2")).toBeInTheDocument();
   });
 
-  it("writes the English links without a language in their path", async () => {
-    member();
-    await renderApp(PATH);
-    expect(screen.getByRole("link", { name: /^Website/ })).toHaveAttribute("href", "https://kaeso.app");
-    expect(screen.getByRole("link", { name: /^Changelog/ })).toHaveAttribute("href", "https://kaeso.app/changelog");
-  });
-
-  it("says why the version is missing and loads it again on request", async () => {
-    member();
-    let fail = true;
-    on("GET", "me/whats-new", () => (fail ? apiError(503, "unavailable", "The gateway is starting.") : running({ version: "40.4.2", prerelease: false })));
-    const { user } = await renderApp(PATH);
-    expect(await screen.findByText("The running version couldn't load")).toBeInTheDocument();
-    expect(screen.getByText("The gateway is starting.")).toBeInTheDocument();
-    fail = false;
-    await user.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(identity()).toHaveTextContent("Version 40.4.2"));
-  });
-});
-
-describe("the About page without an answer", () => {
-  // Something in front of the gateway answers in its place, as a proxy does while Kaeso restarts.
-  const notTheGateway = () => new Response("<html>", { headers: { "content-type": "application/json" } });
-
-  it("says that the gateway can't be reached where the version would stand", async () => {
-    member();
-    on("GET", "me/whats-new", notTheGateway);
-    await renderApp(PATH);
-    expect(await screen.findByText("The running version couldn't load")).toBeInTheDocument();
-    expect(screen.getByText("Can't reach the gateway; try again.")).toBeInTheDocument();
-  });
-
-  it("says so for the update status too, in its hint", async () => {
-    signedIn();
-    on("GET", "instance/updates", notTheGateway);
-    const { user } = await renderApp(PATH);
-    await user.hover(await within(identity()).findByText("The update status couldn't load"));
-    expect((await screen.findAllByText("Can't reach the gateway; try again.")).length).toBeGreaterThan(0);
-  });
-});
-
-describe("the About page on a phone", () => {
-  it("has its title in the bar, and the name below it", async () => {
+  it("has its title in the bar on a phone", async () => {
     asPhone();
     member();
     await renderApp(PATH);
-    const title = screen.getByRole("heading", { name: "About", level: 1 });
-    expect(title).not.toHaveClass("sr-only");
-    expect(within(identity()).getByRole("img", { name: "Kaeso" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "About", level: 1 })).not.toHaveClass("sr-only");
   });
 });
 
-describe("the About page for instance admins", () => {
-  it("says how the version stands in the words of Updates, and looks again on Check now", async () => {
+describe("Report a problem on the About page", () => {
+  it("shows what a report needs, opens GitHub with it filled in, and copies it for those without an account", async () => {
+    member();
+    on("GET", "me/whats-new", running());
+    inBrowser(CHROME_ON_MAC);
+    const { user } = await renderApp(PATH);
+    await screen.findByText("Version 40.5.0-rc.1");
+    const dialog = await report(user);
+    for (const value of ["40.5.0-rc.1", consoleVersion, "Chrome 142 on macOS"]) expect(dialog.getByText(value)).toBeInTheDocument();
+    expect(dialog.getByRole("link", { name: /^Open GitHub/ })).toHaveAttribute("target", "_blank");
+    expect(prefilled(dialog)).toEqual({ template: "bug_report.yml", version: `40.5.0-rc.1, console ${consoleVersion}`, environment: "Chrome 142 on macOS" });
+    expect(await copied(user, dialog)).toBe(`Version: 40.5.0-rc.1\nConsole: ${consoleVersion}\nBrowser: Chrome 142 on macOS`);
+    expect(dialog.getByText("Details copied")).toHaveAttribute("role", "status");
+    expect(dialog.getByRole("button", { name: "Copied" })).toBeInTheDocument();
+  });
+
+  it("fills in fields GitHub's form has", () => {
+    for (const id of ["version", "environment"]) expect(bugReport).toMatch(new RegExp(`^ {4}id: ${id}$`, "m"));
+  });
+
+  it("copies in the reader's language, and fills the form in English", async () => {
+    signedIn({ session: whoAmI({ locale: "zh-CN" }) });
+    on("GET", "me/whats-new", running({ version: consoleVersion, prerelease: false }));
+    on("GET", "instance/updates", available({ installed_with: "helm", can_apply: false, updater: { state: "not_installed", version: null } }));
+    inBrowser(CHROME_ON_MAC);
+    const { user } = await renderApp(PATH, { locale: "zh-CN" });
+    const dialog = await report(user, "报告问题");
+    expect(await dialog.findByText("Kubernetes 上的 Helm")).toBeInTheDocument();
+    expect(await copied(user, dialog, "复制信息")).toBe(
+      `版本：${consoleVersion}\n控制台：${consoleVersion}\n安装方式：Kubernetes 上的 Helm\n浏览器：macOS 上的 Chrome 142`,
+    );
+    const href = dialog.getByRole("link", { name: /打开 GitHub/ }).getAttribute("href") ?? "";
+    expect(Object.fromEntries(new URL(href).searchParams)).toEqual({
+      template: "bug_report.yml",
+      version: consoleVersion,
+      environment: "Helm on Kubernetes, Chrome 142 on macOS",
+    });
+  });
+
+  it("says for instance admins that Kaeso is installed with Docker Compose", async () => {
     signedIn();
     on("GET", "instance/updates", updates());
-    on("POST", "instance/updates/check", updates());
+    inBrowser("curl/8.0");
     const { user } = await renderApp(PATH);
-    expect(identity()).toHaveTextContent(/Version 40\.4\.2Up to date·Checked 2 min ago·Check now/);
-    expect(facts()).toHaveTextContent("Installed withDocker Compose");
-    await user.click(screen.getByRole("button", { name: "Check now" }));
-    await waitFor(() => expect(requests("POST", "instance/updates/check")).toHaveLength(1));
-    queryClient.setQueryData(
-      updatesQuery.queryKey,
-      updates({ state: "unknown", check: { last_checked_at: null, last_success_at: null, next_check_at: null, error: null } }),
-    );
-    await waitFor(() => expect(identity()).toHaveTextContent(/40\.4\.2Not checked yet·Check now/));
-    queryClient.setQueryData(
-      updatesQuery.queryKey,
-      updates({ check: { last_checked_at: null, last_success_at: null, next_check_at: null, error: "update.kaeso.app answered 502" } }),
-    );
-    await waitFor(() => expect(identity()).toHaveTextContent("The last check failed·update.kaeso.app answered 502·Check now"));
-    expect(identity()).not.toHaveTextContent("Up to date");
+    const dialog = await report(user);
+    expect(await dialog.findByText("Docker Compose")).toBeInTheDocument();
+    expect(prefilled(dialog).environment).toBe("Docker Compose");
   });
 
-  it.each([
-    ["installs by itself", available()],
-    ["waits for an admin", available({ settings: updateSettings({ mode: "manual", next_auto_update_at: null }) })],
-    ["comes with Helm", available({ installed_with: "helm", can_apply: false, updater: { state: "not_installed", version: null } })],
-  ])("says a release is out and leads to Updates when it %s", async (_, u) => {
-    signedIn();
-    on("GET", "instance/updates", u);
-    await renderApp(PATH);
-    expect(within(identity()).getByText("40.4.3 is out")).toBeInTheDocument();
-    expect(within(identity()).getByRole("link", { name: "See what it brings" })).toHaveAttribute("href", "/settings/instance/updates");
-    expect(identity()).toHaveTextContent("Version 40.4.2");
-    expect(facts()).toHaveTextContent(u.installed_with === "helm" ? "Installed withHelm on Kubernetes" : "Installed withDocker Compose");
-  });
-
-  it.each([
-    ["en", 99, "Star on GitHub (opens in a new tab)"],
-    ["en", null, "Star on GitHub (opens in a new tab)"],
-    ["en", 100, "Star on GitHub 100 (opens in a new tab)"],
-    ["en", 1234, "Star on GitHub 1.2K (opens in a new tab)"],
-    ["de", 12_345, "GitHub-Stern geben 12.345 (öffnet in einem neuen Tab)"],
-    ["zh-CN", 12_345, /^在 GitHub 上加星标 1\.2万\s*（在新标签页中打开）$/],
-  ] as const)("asks for a star beside the source code, in %s with %s stars", async (locale, github_stars, name) => {
-    signedIn({ session: whoAmI({ locale }) });
-    on("GET", "instance/updates", updates({ github_stars }));
-    await renderApp(PATH, { locale });
-    expect(await screen.findByRole("link", { name })).toHaveAttribute("href", "https://github.com/logicplanes/kaeso");
-  });
-
-  it("says when Kaeso is updating, and leads to its steps", async () => {
-    signedIn();
-    on("GET", "instance/updates", available({ job: updateJob() }));
-    await renderApp(PATH);
-    expect(within(identity()).getByText("Updating to Kaeso 40.4.3")).toBeInTheDocument();
-    expect(within(identity()).getByRole("link", { name: "See how far it is" })).toHaveAttribute("href", "/settings/instance/updates");
-  });
-
-  it("keeps the rest of the page when the update status is missing, and asks for it again", async () => {
-    signedIn();
-    let fail = true;
-    on("GET", "instance/updates", () => (fail ? apiError(500, "internal", "Something went wrong on the gateway.") : updates()));
-    const { user } = await renderApp(PATH);
-    expect(await within(identity()).findByText("The update status couldn't load")).toBeInTheDocument();
-    expect(facts()).not.toHaveTextContent("Installed with");
-    fail = false;
-    await user.click(within(identity()).getByRole("button", { name: "Try again" }));
-    expect(await within(identity()).findByText("Up to date")).toBeInTheDocument();
-  });
-});
-
-describe("the About page while it loads", () => {
-  it("draws the name at once and the rest together once the version and update state are in, and never goes back to waiting", async () => {
-    signedIn();
-    let answer: (value: WhatsNewView) => void = () => {};
-    let answerUpdates: (value: ReturnType<typeof updates>) => void = () => {};
-    on("GET", "me/whats-new", () => new Promise((resolve) => (answer = resolve)));
-    on("GET", "instance/updates", () => new Promise((resolve) => (answerUpdates = resolve)));
-    await queryClient.fetchQuery(sessionQuery);
-    await renderUi(<AboutPage />);
-    expect(await screen.findByText(TAGLINE)).toBeInTheDocument();
-    expect(identity()).toHaveTextContent(new RegExp(`^${TAGLINE}$`));
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Loading"));
-    answer(running({ version: "40.4.2", prerelease: false }));
-    await waitFor(() => expect(requests("GET", "me/whats-new")).toHaveLength(1));
-    expect(screen.queryByRole("region", { name: "Something not right?" })).not.toBeInTheDocument();
-    expect(identity()).toHaveTextContent(new RegExp(`^${TAGLINE}$`));
-    answerUpdates(updates());
-    await waitFor(() => expect(identity()).toHaveTextContent("Version 40.4.2"));
-    expect(identity()).toHaveTextContent("Up to date");
-    expect(document.title).toBe("About · Kaeso");
-    void queryClient.invalidateQueries({ queryKey: updatesQuery.queryKey });
-    await waitFor(() => expect(requests("GET", "instance/updates")).toHaveLength(2));
-    expect(identity()).toHaveTextContent("Up to date");
-  });
-
-  it("waits only for the version when the person can't administer the instance", async () => {
+  it("names only the page's own version while the gateway doesn't answer, and no browser when the user agent names none", async () => {
     member();
-    await renderApp(PATH);
-    expect(identity()).toHaveTextContent("Version 40.4.2");
-    expect(requests("GET", "instance/updates")).toHaveLength(0);
+    on("GET", "me/whats-new", () => apiError(503, "unavailable", "The gateway is starting."));
+    inBrowser("curl/8.0");
+    const { user } = await renderApp(PATH);
+    expect(await screen.findByText(`Version ${consoleVersion}`)).toBeInTheDocument();
+    const dialog = await report(user);
+    expect(prefilled(dialog)).toEqual({ template: "bug_report.yml", version: consoleVersion, environment: "" });
+    expect(await copied(user, dialog)).toBe(`Console: ${consoleVersion}`);
+  });
+
+  it("names the system alone for a browser it doesn't know", async () => {
+    member();
+    inBrowser("Mozilla/5.0 (X11; Linux x86_64) Gecko");
+    const { user } = await renderApp(PATH);
+    expect(prefilled(await report(user)).environment).toBe("Linux");
   });
 });

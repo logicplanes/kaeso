@@ -20,22 +20,22 @@ export const AboutHeader = forwardRef<HTMLDivElement, AboutHeaderProps>(function
   ref,
 ) {
   return (
-    <div ref={ref} className={cn("flex flex-col items-start", className)}>
-      <NavWordmark title={name} className="h-48 w-240 text-fg" />
-      {tagline && <p className="mt-16 text-title-sm font-regular text-balance text-fg-secondary">{tagline}</p>}
+    <div ref={ref} className={cn("flex w-full flex-col items-center text-center", className)}>
+      <NavWordmark title={name} className="h-auto w-full text-fill-3" />
+      {tagline && <p className="mt-48 text-title-sm font-regular text-balance text-fg">{tagline}</p>}
       {version !== undefined && (
-        <p className={cn("mt-32 text-title-lg font-semibold text-fg wrap-anywhere", figures(version))}>
-          {versionLabel && <span className="sr-only">{versionLabel} </span>}
+        <p className={cn("mt-20 text-body text-fg-secondary wrap-anywhere", figures(version))}>
+          {versionLabel && <>{versionLabel} </>}
           {version}
         </p>
       )}
       {(badge || meta) && (
-        <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4 text-body text-fg-secondary">
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-x-8 gap-y-4 text-body text-fg-secondary">
           {meta}
           {badge}
         </div>
       )}
-      {actions && <div className="mt-20 flex flex-wrap items-center gap-8">{actions}</div>}
+      {actions && <div className="mt-20 flex flex-wrap items-center justify-center gap-8">{actions}</div>}
     </div>
   );
 });

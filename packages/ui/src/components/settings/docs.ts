@@ -58,6 +58,7 @@ export const docs = {
       "Link's `standalone` for an action: medium text as large as the text around it, at the end of a line of facts (“Checked 2 min ago · Check now”). It steps back to 60% on hover.",
     props: {
       loading: "It is being done: a spinner stands after the words, which stay where they are, and another press does nothing.",
+      quiet: "Link's `quiet` for an action that stands among such links: grey, underlined on hover.",
       trailingIcon: "An icon after the words, in tertiary: a chevron where it opens something.",
     },
   },

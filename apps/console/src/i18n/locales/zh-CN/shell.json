@@ -263,5 +263,5 @@
   "shell.pageWords.orgs": "公司、团队、租户、组织、zuzhi、zz、organizations",
   "shell.pageWords.updates": "升级、版本、发布、备份、更新、gengxin、gx、updates",
   "shell.pageWords.system": "健康、状态、数据库、存储、磁盘、网关、系统、xitong、xt、health、system",
-  "shell.pageWords.about": "版本、新功能、许可证、更新日志、关于、guanyu、gy、about、changelog"
+  "shell.pageWords.about": "版本、发布说明、许可证、源代码、报告问题、关于、guanyu、gy、about"
 }

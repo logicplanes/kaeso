@@ -113,7 +113,7 @@
   "shell.page.serviceAccounts": "Service accounts",
   "shell.page.sources": "Sources",
   "shell.page.tools": "Tools",
-  "shell.pageWords.about": "version, what's new, license, changelog",
+  "shell.pageWords.about": "version, release notes, license, source code, report a problem",
   "shell.pageWords.agents": "mcp clients, ai agents, access",
   "shell.pageWords.analytics": "usage, cost, costs, spend, spending, requests, tokens, statistics, charts, reports",
   "shell.pageWords.appearance": "theme, dark mode, light mode, language, colors",
