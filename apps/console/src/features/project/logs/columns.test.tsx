@@ -51,7 +51,7 @@ describe("beside the sidebar", () => {
     );
     const columns = drawnColumns(shown, layout);
     const heads = [...container.querySelectorAll("[role=columnheader]")].map((h) => h.textContent);
-    const ids = columns.filter((c) => heads.includes((all[c].header as () => string)()));
+    const ids = columns.filter((c) => heads.includes(all[c].meta?.head as string));
     cleanup();
     return ids;
   }
