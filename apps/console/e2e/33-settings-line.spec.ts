@@ -66,8 +66,13 @@ const LOOK = `(() => {
     return range.getBoundingClientRect();
   };
   const middle = (r) => r.top + r.height / 2 - start;
+  // The letter in place of somebody's picture counts by the tile it stands on.
+  const tiled = (el) => {
+    const r = el.getBoundingClientRect();
+    return Math.abs(r.width - r.height) < 1 && getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)" ? r : words(el);
+  };
   const inked = (list) => {
-    const leaves = [...list.querySelectorAll("*")].filter((e) => e.matches("img, svg, [role=checkbox]") || (!e.childElementCount && e.textContent.trim())).map((e) => (e.matches("img, svg") ? e.getBoundingClientRect() : e.matches("[role=checkbox]") ? (e.firstElementChild ?? e).getBoundingClientRect() : words(e))).filter((r) => r.width > 2);
+    const leaves = [...list.querySelectorAll("*")].filter((e) => e.matches("img, svg, [role=checkbox]") || (!e.childElementCount && e.textContent.trim())).map((e) => (e.matches("img, svg") ? e.getBoundingClientRect() : e.matches("[role=checkbox]") ? (e.firstElementChild ?? e).getBoundingClientRect() : tiled(e))).filter((r) => r.width > 2);
     return { left: Math.min(...leaves.map((r) => r.left)), right: Math.max(...leaves.map((r) => r.right)), height: 0 };
   };
   // A button without a frame shows its words alone.
