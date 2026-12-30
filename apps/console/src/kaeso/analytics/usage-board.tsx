@@ -101,7 +101,7 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
   // Where a press leads.
   const base = project ? projectPath(org, project) : `/orgs/${org}`;
   const path = (x: SplitBy) => `${base}/analytics${x === usual ? "" : `/${PATHS[x]}`}`;
-  const set = useSteps(search);
+  const set = useSteps();
   const asList = () => set({ view: "list", ...(search.open === SMALL ? { open: undefined } : {}) }, "step");
   const go = (x: SplitBy) =>
     void navigate({ to: path(x), search: { ...search, open: undefined, into: undefined, at: undefined, ...(x === "error_kind" ? { metric: "errors" } : {}) } });

@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ALL_ORG_RIGHTS, ORG, PROJECT, signedIn, withRights, without } from "~/test/fixtures";
 import { queryClient } from "~/query";
@@ -263,6 +263,17 @@ describe("Analytics", () => {
       act(() => router.history.back());
       await waitFor(() => expect(search(router)).not.toHaveProperty("view"));
       expect(router.state.location.pathname).toBe(`/orgs/${ORG}/analytics`);
+    });
+
+    it("keep what was just opened when the measure changes before the board is drawn again", async () => {
+      const { router } = await org("", "&view=list");
+      const [opens, requests] = [await row(), screen.getByRole("radio", { name: "Requests" })];
+      act(() => {
+        fireEvent.click(opens);
+        fireEvent.click(requests);
+      });
+      await waitFor(() => expect(search(router)).toMatchObject({ metric: "requests" }), SLOW);
+      expect(search(router)).toMatchObject({ view: "list", open: PROJECT });
     });
 
     it("are gone once the page's own button undid them, and what was chosen in between stays", async () => {
