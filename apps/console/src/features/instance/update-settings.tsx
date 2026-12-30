@@ -80,7 +80,7 @@ export function UpdateSettings({ u }: { u: UpdatesView }) {
         {!helm && s.mode === "automatic" && (
           <SettingsRow
             title={t("instance.updates.window", "Update window")}
-            description={t("instance.updates.windowNote", "Kaeso may be away for up to a minute; times are {zone}.", { zone: timezone })}
+            description={t("instance.updates.windowNote", "Kaeso may be away for a minute; times are {zone}.", { zone: timezone })}
             control={
               <div className="flex">
                 <div className="flex w-fit max-w-full flex-col items-end gap-4">
@@ -153,7 +153,7 @@ export function UpdateSettingsLoading() {
             },
             {
               title: t("instance.updates.window", "Update window"),
-              hint: t("instance.updates.windowNote", "Kaeso may be away for up to a minute; times are {zone}.", { zone: timezone }),
+              hint: t("instance.updates.windowNote", "Kaeso may be away for a minute; times are {zone}.", { zone: timezone }),
               control: "field",
             },
             {

@@ -452,12 +452,12 @@ describe("instance updates page", () => {
       return updates({ settings: current });
     });
     const { user } = await renderApp(PATH);
-    expect(await screen.findByText("Kaeso may be away for up to a minute; times are UTC.")).toBeInTheDocument();
+    expect(await screen.findByText("Kaeso may be away for a minute; times are UTC.")).toBeInTheDocument();
     expect(screen.queryByText(/for you$/)).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Day" })).toHaveTextContent("Every day");
     await choose(user, "Day", "Every Sunday");
     expect(await screen.findByText("Update window saved")).toBeInTheDocument();
-    expect(await screen.findByText("Kaeso may be away for up to a minute; times are Europe/Berlin.")).toBeInTheDocument();
+    expect(await screen.findByText("Kaeso may be away for a minute; times are Europe/Berlin.")).toBeInTheDocument();
     expect(screen.getByText("01:00 for you"), "the browser is in UTC here").toBeInTheDocument();
     await choose(user, "Time", "05:00");
     await waitFor(() => expect(requests("PATCH", "instance/updates/settings")).toHaveLength(2));
