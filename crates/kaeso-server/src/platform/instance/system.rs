@@ -118,7 +118,7 @@ pub async fn get(State(state): State<AppState>) -> ApiResult<Json<SystemView>> {
             request_log_rows: disk.as_ref().map(|d| d.rows),
         },
         log_buffer: LogBufferView {
-            rows: state.logs.len(),
+            rows: state.logs.len() + state.logs.undecided(),
             dropped: state.logs.dropped(),
         },
         model_data: ModelDataView {
