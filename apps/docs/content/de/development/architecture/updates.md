@@ -93,7 +93,8 @@ Das Release entsteht nur, wenn `release.json` und jedes Image mit `gh attestatio
   "migrations": {
     "postgres": "20261017140001_updates",
     "clickhouse": "0002_usage_rollups"
-  }
+  },
+  "runs_beside": "1.3.2"
 }
 ```
 
@@ -104,8 +105,9 @@ Das Release entsteht nur, wenn `release.json` und jedes Image mit `gh attestatio
 | `updater_protocol` | Das Updater-Protokoll, das das Release braucht. Es ist 2 für jedes Release, seit der Updater die `compose.yaml` einspielt und sich selbst ersetzt |
 | `manual_since` | Das neueste Release bis zu diesem mit `manual: true`, übernommen aus der `release.json` des vorigen Releases |
 | `migrations` | Die neueste PostgreSQL- und ClickHouse-Migration des Releases |
+| `runs_beside` | Das älteste Release, dessen Gateway [neben dem dieses Releases antwortet](#gateways-nebeneinander), auf den Datenbanken, die dieses migriert hat. Fehlt, wenn das des letzten Releases es nicht kann oder es sich nicht feststellen ließ. Updater, die das Feld nicht kennen, übergehen es |
 
-`kaeso_update::manifest` parst die Datei, lehnt ein anderes Schema ab und prüft jeden Namen, Digest, jede Migration, `manual_since` und den Commit.
+`kaeso_update::manifest` parst die Datei, lehnt ein anderes Schema ab und prüft jeden Namen, Digest, jede Migration, `manual_since`, `runs_beside` und den Commit.
 
 ## Der Updater
 
@@ -127,13 +129,17 @@ Beim Start wartet der Updater bis zu zwei Minuten auf Docker. Dann wartet er, bi
 
 ### Gateways nebeneinander
 
-Für das Gateway läuft der Austausch anders, wenn das Release nur Images ändert, seine Migrationen die des laufenden Releases sind und jeder Gateway-Container zweimal laufen kann: ohne veröffentlichten Port, ohne feste Adresse und ohne das Netzwerk des Hosts oder eines anderen Containers (`clone.rs`). Das Protokoll hält es in `beside` fest.
+Für das Gateway läuft der Austausch anders, wenn das Release nur Images ändert, seine Migrationen die des laufenden Releases sind oder sein `runs_beside` dieses einschließt und jeder Gateway-Container zweimal laufen kann: ohne veröffentlichten Port, ohne feste Adresse und ohne das Netzwerk des Hosts oder eines anderen Containers (`clone.rs`). Das Protokoll hält es in `beside` fest.
 
 1. Das Wartungs-Flag bleibt aus, sodass Caddy weiter Anfragen an die Gateways schickt. Die Konsole wird wie oben ausgetauscht.
 2. Der Updater benennt jedes laufende Gateway in `…-previous` um und startet dann seinen Nachfolger unter dessen Namen. Caddy findet beide über den Netzwerk-Alias `gateway` und nimmt das andere, solange eine Verbindung abgelehnt wird.
 3. Ist jedes neue Gateway gesund und die `compose.yaml` geschrieben, stoppt der Updater die vorherigen mit `SIGUSR1`, das einem Gateway sagt, dass es [übergeben](../../self-hosting/configuration.md#kaeso_shutdown_grace) soll. Das Label `app.kaeso.hands-over` am Image des Gateways sagt, wie viele Sekunden das dauern darf. Ein Gateway ohne das Label erhält sein übliches Signal und seine übliche Zeit. Der Schritt ist so lange `online`.
 
-Ein neues Gateway, das nicht gesund wird, wird entfernt, und das vorherige, das nie angehalten hat, erhält seinen Namen zurück. Nach einem Neustart mittendrin schließt der Updater das Update ab oder rollt es zurück wie sonst auch.
+Ein neues Gateway, das nicht gesund wird, wird entfernt, und das vorherige, das nie angehalten hat, erhält seinen Namen zurück. Hat das neue die Datenbanken womöglich schon migriert, wird es angehalten und bleibt, und das Update endet mit `needs_attention`: Das vorherige antwortet weiter, könnte aber nicht noch einmal starten. Nach einem Neustart mittendrin schließt der Updater das Update ab oder rollt es zurück wie sonst auch.
+
+Aufgaben, die nur einmal laufen dürfen, etwa Berichte, Webhooks und Aufräumarbeiten, laufen nicht in beiden: Jede nimmt eine PostgreSQL-Advisory-Sperre, deren Nummer in jedem Release dieselbe ist (`crates/kaeso-server/src/jobs/mod.rs`).
+
+Der Release-Workflow ermittelt `runs_beside` (`scripts/side-by-side.mjs`). Für jedes der letzten drei Releases, das neueste zuerst, startet er dessen eigenes Compose-Paket, benutzt es und startet das neue Gateway neben dem laufenden. Unter stetigen Anfragen ändert er dann etwas über jedes Gateway und sucht es an beiden: ein Schlüssel, angelegt und archiviert, ein Mitglied, eingeladen und entfernt, was protokolliert wird, ein Guardrail, ein Alias und ein Budget, das beide teilen. Ein Stream aus der Zeit vor der Migration muss vollständig enden, keine Anfrage darf scheitern, und die Nutzung des Projekts muss jede Anfrage einmal enthalten. Das erste Release, das scheitert, beendet die Suche, und die Zusammenfassung des Laufs sagt, warum. Der Job darf scheitern, ohne das Release aufzuhalten.
 
 ### Befehle von Hand
 
@@ -275,6 +281,7 @@ Caddy liest das Wartungs-Flag aus dem Volume `maintenance`. Solange es existiert
 | `crates/kaeso-updater/tests/engine.rs`, `server.rs` | Der Updater gegen eine nachgebildete Docker-API mit nachgebildeten Compose-Runnern: ein vollständiges Update, eine eingespielte `compose.yaml`, jede Ablehnung, Rollbacks, Runner, die nie enden, Neustarts bei jedem Schritt, das Selbstersetzen, die Zustandsdatei und die API |
 | `crates/kaeso-updater/tests/beside.rs` | Der Austausch mit zwei Gateways nebeneinander: wann das alte übergibt, wie lange es Zeit hat, ein neues, das scheitert, Replikate und Neustarts mittendrin |
 | `scripts/release-manifest.test.mjs` | Das Manifest, die festgelegte `compose.yaml`, ein geänderter `docker-proxy` oder `docker-filter`, `manual_since`, die neuesten Migrationen und der Commit |
+| `scripts/side-by-side.test.mjs` | Welches Release `runs_beside` nennt, wenn welche gescheitert sind; das Skript selbst braucht Docker und läuft im Release-Workflow |
 | `scripts/caddy-sources.test.mjs` | Die Prüfsumme von Caddy ändert sich mit seinen Quellen und seinem System und bleibt, wenn sich nur die Konsole ändert |
 | `e2e/install` | Die Installation mit dem Profil des Updaters, der Proxy und seine Allow-List, ein Compose-Runner, der darüber eine geänderte `compose.yaml` einspielt und Gateway-Einstellungen ablehnt, die das Release ablehnt, ein abgelehnter Bind-Mount außerhalb der Installation, ein Container, der mehr verlangt als die Dienste von Kaeso, und ein Netzwerk über einem anderen Adressbereich, die `docker-filter` beide ablehnt, die Konsole, die in einem mit einem Proxy geteilten Netzwerk ersetzt wird, während Namen und Netzwerke, die die Installation dort nicht hat, abgelehnt werden, und die Antworten von Caddy in jedem Format, solange Kaeso nicht erreichbar ist |
 | `apps/console` | Die Seite Updates in jedem Zustand und die Update-Seite in drei Sprachen |

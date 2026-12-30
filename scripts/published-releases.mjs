@@ -4,6 +4,8 @@
 //   node scripts/published-releases.mjs previous <version> <owner/repository>
 //     as JSON, the newest release before <version> that published a release.json, and the tags after it that say installs
 //     update to them by hand
+//   node scripts/published-releases.mjs before <version> <owner/repository> <count>
+//     the newest <count> releases before <version> that published a release.json, newest first, comma-separated
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -47,15 +49,25 @@ export function previousManifest({ version, repository, git, gh }) {
   return { previous: tags[at], by_hand };
 }
 
+/** The newest versions before one that people could install, newest first. */
+export function versionsBefore({ version, repository, count, git, gh }) {
+  const tags = versionTags(git, "--merged", "HEAD").filter((tag) => tag !== `v${version}`);
+  const published = publishedReleases({ repository, gh });
+  const releases = tags.filter((tag) => published.get(tag)?.assets.includes(MANIFEST));
+  return releases.slice(0, count).map((tag) => tag.slice(1));
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [command, version, repository] = process.argv.slice(2);
-  if (command !== "previous" || !version || !repository) {
+  const [command, version, repository, count] = process.argv.slice(2);
+  if (!["previous", "before"].includes(command) || !version || !repository || (command === "before" && !(Number(count) > 0))) {
     console.error("usage: node scripts/published-releases.mjs previous <version> <owner/repository>");
+    console.error("       node scripts/published-releases.mjs before <version> <owner/repository> <count>");
     process.exit(2);
   }
   const run = (program) => (args) => execFileSync(program, args, { encoding: "utf8", maxBuffer: 1 << 26 });
   try {
-    console.log(JSON.stringify(previousManifest({ version, repository, git: run("git"), gh: run("gh") })));
+    const from = { version, repository, git: run("git"), gh: run("gh") };
+    console.log(command === "before" ? versionsBefore({ ...from, count: Number(count) }).join() : JSON.stringify(previousManifest(from)));
   } catch (error) {
     console.error(process.env.GITHUB_ACTIONS === "true" ? `::error::${error.message.replaceAll("\n", " ")}` : error.message);
     process.exit(1);

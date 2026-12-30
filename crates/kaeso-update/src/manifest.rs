@@ -81,6 +81,10 @@ pub struct Manifest {
     pub images: Images,
     pub compose: Asset,
     pub migrations: Migrations,
+    // The oldest release whose gateways were seen to serve beside this one's, on the databases it
+    // had migrated.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runs_beside: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -105,6 +109,8 @@ pub enum ManifestError {
     ManualSince(String),
     #[error("the release manifest asks for steps by hand but doesn't name itself as their release")]
     ManualUnnamed,
+    #[error("the release manifest names `{0}` as the oldest release that runs beside it")]
+    RunsBeside(String),
     #[error("the release manifest names the malformed migration `{0}`")]
     Migration(String),
 }
@@ -167,7 +173,20 @@ impl Manifest {
             Some((text, Err(_))) => return Err(ManifestError::ManualSince(text.to_owned())),
             _ => {}
         }
-        Ok(())
+        match &self.runs_beside {
+            Some(text) if !Version::parse(text).is_ok_and(|oldest| oldest < *expected) => {
+                Err(ManifestError::RunsBeside(text.clone()))
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Whether a gateway of `from` goes on serving after this release has migrated the databases.
+    pub fn runs_beside(&self, from: &Version) -> bool {
+        self.runs_beside
+            .as_deref()
+            .and_then(|v| Version::parse(v).ok())
+            .is_some_and(|oldest| oldest <= *from)
     }
 
     pub fn asks_for_steps_after(&self, from: &Version) -> bool {
@@ -309,6 +328,28 @@ mod tests {
             let mut v = valid();
             change(&mut v);
             assert_eq!(parse(&v).unwrap_err(), expected);
+        }
+    }
+
+    #[test]
+    fn a_release_says_which_earlier_ones_run_beside_it() {
+        let beside = |oldest: serde_json::Value| {
+            let mut v = valid();
+            v["runs_beside"] = oldest;
+            parse(&v)
+        };
+        let runs = |m: &Manifest, from: &str| m.runs_beside(&Version::parse(from).unwrap());
+        let tried = beside(json!("40.1.4")).unwrap();
+        assert!(runs(&tried, "40.1.4") && runs(&tried, "40.1.5"));
+        assert!(!runs(&tried, "40.1.3") && !runs(&tried, "40.1.4-rc.1"));
+        for unknown in [parse(&valid()), beside(serde_json::Value::Null)] {
+            assert!(!runs(&unknown.unwrap(), "40.1.5"));
+        }
+        for wrong in ["the last one", "40.2.0", "41.0.0"] {
+            assert_eq!(
+                beside(json!(wrong)).unwrap_err(),
+                ManifestError::RunsBeside(wrong.into())
+            );
         }
     }
 

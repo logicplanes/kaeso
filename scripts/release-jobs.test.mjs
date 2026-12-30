@@ -24,7 +24,7 @@ function holds(condition, needs) {
 /**
  * How a release's jobs end by GitHub's rules: without a status function in its `if`, a job runs only when every job
  * before it, however far back, succeeded; `needs` in an `if` holds those too (https://github.com/actions/runner/issues/1540).
- * `ends` names the jobs that end otherwise once they run.
+ * `ends` names the jobs that end otherwise once they run; one with `continue-on-error` counts as succeeded even then.
  */
 function release({ signing, ends = {} }) {
   const run = {};
@@ -38,13 +38,20 @@ function release({ signing, ends = {} }) {
     const needs = Object.fromEntries([...ancestors(id)].map((n) => [n, run[n]]));
     const wanted = condition === undefined || holds(condition, needs);
     const free = (condition !== undefined && STATUS.test(condition)) || [...ancestors(id)].every((n) => run[n].result === "success");
-    const result = wanted && free ? (ends[id] ?? "success") : "skipped";
+    const end = jobs[id]["continue-on-error"] ? "success" : (ends[id] ?? "success");
+    const result = wanted && free ? end : "skipped";
     run[id] = { result, outputs: id === "app-for-mac-signing" && result === "success" ? { ready: String(signing) } : {} };
   }
   return Object.fromEntries(Object.entries(run).map(([id, { result }]) => [id, result]));
 }
 
-const others = Object.keys(jobs).filter((id) => id !== "github-release" && id !== "app-for-mac");
+const mayFail = Object.keys(jobs).filter((id) => jobs[id]["continue-on-error"]);
+const others = Object.keys(jobs).filter((id) => id !== "github-release" && id !== "app-for-mac" && !mayFail.includes(id));
+
+test("only finding out which releases run beside a new one may fail in a release", () => {
+  assert.deepEqual(mayFail, ["side-by-side"]);
+  assert.equal(release({ signing: true, ends: { "side-by-side": "failure" } })["github-release"], "success");
+});
 
 test("a release without the secrets of the app for Mac asks for no Mac to find that out, and is published", () => {
   assert.match(jobs["app-for-mac-signing"]["runs-on"], /^ubuntu-/);

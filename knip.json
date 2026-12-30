@@ -4,7 +4,7 @@
   "ignoreBinaries": ["7z", "dpkg-deb", "ffmpeg", "jq", "reg", "where.exe"],
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.mjs"],
+      "entry": ["scripts/*.mjs", "scripts/side-by-side/provider.mjs"],
       "project": ["scripts/**/*.mjs"]
     },
     "packages/tokens": {

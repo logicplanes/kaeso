@@ -78,9 +78,10 @@ export function sourceCommit({ cwd, version, commit }) {
   return commit;
 }
 
-export function manifest({ version, commit, digests, compose, migrations, previousCompose = null, previous = null, manual = false }) {
+export function manifest({ version, commit, digests, compose, migrations, previousCompose = null, previous = null, manual = false, runsBeside = null }) {
   if (!isVersion(version)) throw new Error(`${version} is not a version`);
   if (!COMMIT.test(commit)) throw new Error(`${commit} is not a commit`);
+  if (runsBeside !== null && !isVersion(runsBeside)) throw new Error(`${runsBeside} is not a version`);
   if (!migrations?.postgres || !migrations?.clickhouse) throw new Error("the latest migrations are missing");
   const images = {};
   for (const service of SERVICES) {
@@ -101,6 +102,7 @@ export function manifest({ version, commit, digests, compose, migrations, previo
     images,
     compose: { name: "compose.yaml", sha256: sha256(published) },
     migrations,
+    ...(runsBeside && { runs_beside: runsBeside }),
   };
 }
 
@@ -123,6 +125,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     previousCompose: o.previous ? readFileSync(o.previous, "utf8") : null,
     previous: o["previous-manifest"] ? JSON.parse(readFileSync(o["previous-manifest"], "utf8")) : null,
     manual: o.manual === "true",
+    runsBeside: o["runs-beside"] || null,
   });
   if (o["compose-out"]) writeFileSync(o["compose-out"], pin(compose.toString("utf8"), o.version, digests));
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);

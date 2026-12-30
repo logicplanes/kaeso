@@ -93,7 +93,8 @@ The release is created only when `release.json` and every image verify with `gh 
   "migrations": {
     "postgres": "20261017140001_updates",
     "clickhouse": "0002_usage_rollups"
-  }
+  },
+  "runs_beside": "1.3.2"
 }
 ```
 
@@ -104,8 +105,9 @@ The release is created only when `release.json` and every image verify with `gh 
 | `updater_protocol` | The updater protocol the release needs. It is 2 for every release since the updater applies `compose.yaml` and replaces itself |
 | `manual_since` | The newest release up to this one with `manual: true`, carried over from the previous release's `release.json` |
 | `migrations` | The latest PostgreSQL and ClickHouse migration of the release |
+| `runs_beside` | The oldest release whose gateway [serves beside this one's](#gateways-side-by-side) on the databases this one has migrated. Left out when the last release's doesn't, or when nobody could tell. Updaters that don't know the field ignore it |
 
-`kaeso_update::manifest` parses the file, refuses another schema, and checks every name, digest, migration, `manual_since` and the commit.
+`kaeso_update::manifest` parses the file, refuses another schema, and checks every name, digest, migration, `manual_since`, `runs_beside` and the commit.
 
 ## The updater
 
@@ -127,13 +129,17 @@ On start, the updater waits up to two minutes for Docker. It then waits for ever
 
 ### Gateways side by side
 
-The gateway's part of the switch differs when the release changes images only, its migrations are those of the running release, and every gateway container can run twice: no published port, no fixed address, no network of the host or of another container (`clone.rs`). The record says so in `beside`.
+The gateway's part of the switch differs when the release changes images only, its migrations are those of the running release or its `runs_beside` covers that one, and every gateway container can run twice: no published port, no fixed address, no network of the host or of another container (`clone.rs`). The record says so in `beside`.
 
 1. The maintenance flag stays off, so Caddy goes on sending requests to the gateways. The console is switched as above.
 2. The updater renames every running gateway to `…-previous`, then starts its successor under its name. Caddy finds both by the network alias `gateway` and takes the other one while a connection is refused.
 3. Once every new gateway is healthy and `compose.yaml` is written, the updater stops the previous ones with `SIGUSR1`, which tells a gateway to [hand over](../../self-hosting/configuration.md#kaeso_shutdown_grace). The label `app.kaeso.hands-over` on the gateway's image says how many seconds that may take. A gateway without the label gets its usual signal and time. Meanwhile the step is `online`.
 
-A new gateway that doesn't become healthy is removed, and the previous one, which never stopped, gets its name back. After a restart in the middle, the updater finishes or rolls back as it does otherwise.
+A new gateway that doesn't become healthy is removed, and the previous one, which never stopped, gets its name back. When the new one may have migrated the databases, it is stopped and stays, and the update ends `needs_attention`: the previous one serves on, but couldn't start again. After a restart in the middle, the updater finishes or rolls back as it does otherwise.
+
+Jobs that must run once, such as reports, webhooks and cleanups, don't run in both: each takes a PostgreSQL advisory lock whose number is the same in every release (`crates/kaeso-server/src/jobs/mod.rs`).
+
+The Release workflow finds `runs_beside` out (`scripts/side-by-side.mjs`). For each of the last three releases, newest first, it starts that release's own Compose package, uses it, and starts the new gateway beside the running one. Under steady requests, it then changes things through each gateway and looks for them at both: a key made and archived, a member invited and removed, what is logged, a guardrail, an alias, and a budget both share. A stream from before the migration has to end whole, no request may fail, and the project's usage has to have every request once. The first release that fails ends the search, and the run's summary says why. The job may fail without stopping the release.
 
 ### Commands by hand
 
@@ -275,6 +281,7 @@ Caddy reads the maintenance flag from the `maintenance` volume. While it exists,
 | `crates/kaeso-updater/tests/engine.rs`, `server.rs` | The updater against a fake Docker API with fake compose runners: a full update, an applied `compose.yaml`, every refusal, rollbacks, runners that never end, restarts at every step, the self-replacement, the state file and the API |
 | `crates/kaeso-updater/tests/beside.rs` | The switch with two gateways side by side: when the old one hands over, how long it has, a new one that fails, replicas and restarts in the middle |
 | `scripts/release-manifest.test.mjs` | The manifest, the pinned `compose.yaml`, a changed `docker-proxy` or `docker-filter`, `manual_since`, the latest migrations and the commit |
+| `scripts/side-by-side.test.mjs` | Which release `runs_beside` names after some failed; the script itself needs Docker and runs in the Release workflow |
 | `scripts/caddy-sources.test.mjs` | Caddy's checksum changes with its sources and its system, and stays when only the console changes |
 | `e2e/install` | The install with the updater profile, the proxy and its allow-list, a compose runner applying a changed `compose.yaml` through it and refusing gateway settings the release refuses, a bind mount outside the install refused, a container wider than Kaeso's services and a network over another range refused by `docker-filter`, the console replaced on a network it shares with a proxy while names and networks the install doesn't have there are refused, and Caddy's answers in every format while Kaeso is away |
 | `apps/console` | The Updates page in every state, and the updating page in three languages |

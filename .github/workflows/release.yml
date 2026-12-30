@@ -1032,9 +1032,52 @@ jobs:
             echo "Published [$crate $VERSION](https://crates.io/crates/$crate/$VERSION)." >> "$GITHUB_STEP_SUMMARY"
           done
 
+  side-by-side:
+    name: Earlier releases beside it
+    needs: [validate, manifest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # Without an answer the release goes on, and an update to it stops the old gateway first when it migrates.
+    continue-on-error: true
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      oldest: ${{ steps.try.outputs.oldest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: v${{ needs.validate.outputs.version }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: published-gateway
+          path: ${{ runner.temp }}/published
+      - id: try
+        name: Run the gateways of the last three releases beside this one's
+        run: |
+          set -euo pipefail
+          releases="$(node scripts/published-releases.mjs before "$VERSION" "$GITHUB_REPOSITORY" 3)"
+          node scripts/side-by-side.mjs --image "ghcr.io/logicplanes/kaeso-gateway@$(cat "$RUNNER_TEMP/published/gateway")" \
+            --releases "$releases" --out "$RUNNER_TEMP/beside.json"
+          oldest="$(jq -r '.runs_beside // empty' "$RUNNER_TEMP/beside.json")"
+          echo "oldest=$oldest" >> "$GITHUB_OUTPUT"
+          jq -r '"Beside this release:", (.releases[] | "- \(.release): \(if .problems == [] then "serves" else .problems | join("; ") | gsub("\n"; " ") end)")' \
+            "$RUNNER_TEMP/beside.json" >> "$GITHUB_STEP_SUMMARY"
+          if [[ -z "$oldest" ]]; then
+            echo "::warning::The last release's gateway doesn't serve beside this one's, so an update between them interrupts requests when it migrates. The summary says why."
+          fi
+
   release-manifest:
     name: Release manifest
-    needs: [validate, manifest]
+    needs: [validate, manifest, side-by-side]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -1042,6 +1085,7 @@ jobs:
     env:
       VERSION: ${{ needs.validate.outputs.version }}
       MANUAL: ${{ inputs.manual }}
+      RUNS_BESIDE: ${{ needs.side-by-side.outputs.oldest }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -1079,7 +1123,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/compose"
           node scripts/release-manifest.mjs --version "$VERSION" --commit "$GITHUB_SHA" --digests "$RUNNER_TEMP/published" \
             --compose deploy/compose.yaml --compose-out "$RUNNER_TEMP/compose/compose.yaml" \
-            --migrations crates/kaeso-store/migrations --manual "$MANUAL" "${since[@]}" > "$out/release.json"
+            --migrations crates/kaeso-store/migrations --manual "$MANUAL" --runs-beside "$RUNS_BESIDE" "${since[@]}" > "$out/release.json"
           if [[ "$(jq -r .manual "$out/release.json")" == true ]]; then
             echo "Installs update to $VERSION by hand: it${by_hand:+ or the withdrawn $by_hand} was marked so, or it changes docker-proxy, docker-filter or their network." >> "$GITHUB_STEP_SUMMARY"
           fi

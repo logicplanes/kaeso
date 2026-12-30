@@ -1054,6 +1054,7 @@ pub struct Shape<'a> {
     pub manual: bool,
     pub manual_since: Option<&'a str>,
     pub postgres: &'a str,
+    pub runs_beside: Option<&'a str>,
 }
 
 impl Default for Shape<'_> {
@@ -1062,6 +1063,7 @@ impl Default for Shape<'_> {
             manual: false,
             manual_since: None,
             postgres: FROM_MIGRATIONS,
+            runs_beside: None,
         }
     }
 }
@@ -1080,6 +1082,7 @@ pub fn manifest_for(version: &str, compose: &[u8], shape: &Shape<'_>) -> Vec<u8>
         "manual": shape.manual,
         "manual_since": since,
         "migrations": { "postgres": shape.postgres, "clickhouse": "0002_usage_rollups" },
+        "runs_beside": shape.runs_beside,
         "updater_protocol": 1,
         "images": {
             "gateway": image(Service::Gateway),

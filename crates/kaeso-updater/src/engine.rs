@@ -1123,7 +1123,7 @@ impl Engine {
         self.update(|s| s.migrates = migrates);
         // Compose, which applies a changed compose.yaml, stops what it replaces first.
         let beside = place.is_none()
-            && !migrates
+            && (!migrates || manifest.runs_beside(&from))
             && self
                 .targets(&project, Service::Gateway, &manifest)
                 .await?
@@ -1731,14 +1731,24 @@ impl Engine {
                 .iter()
                 .map(|s| format!("{}{PREVIOUS_SUFFIX}", s.name))
                 .collect();
+            let done = if saved.beside {
+                // Beside the previous one it would get a part of the requests.
+                for new in saved.switched.iter().filter(|s| s.service == w.service) {
+                    let Some(id) = &new.new_id else { continue };
+                    let seconds = new.stop_seconds.unwrap_or(self.settings.stop_seconds);
+                    if let Err(e) = self.docker.stop(id, seconds).await {
+                        tracing::warn!(error = %e, container = %new.name, "cannot stop the new gateway");
+                    }
+                }
+                "it was stopped and the previous gateway serves on, but can't start again; the previous ones are"
+            } else if saved.switched.len() > 1 {
+                "the new console and gateway were left in place and the previous ones stay stopped as"
+            } else {
+                "the new gateway was left in place and the previous ones stay stopped as"
+            };
             let detail = format!(
-                "{}; the new gateway may have migrated the database, so the new {} left in place and the previous ones stay stopped as {}",
+                "{}; the new gateway may have migrated the database, so {done} {}",
                 failure.detail,
-                if saved.switched.len() > 1 {
-                    "console and gateway were"
-                } else {
-                    "gateway was"
-                },
                 kept.join(" and ")
             );
             tracing::warn!(gateway = %w.name, "the update needs a person");
