@@ -594,6 +594,26 @@ async fn transcriptions_take_every_form_and_log_the_audio_length_without_its_byt
 }
 
 #[tokio::test]
+async fn a_recording_arrives_whole_whatever_its_bytes_look_like() {
+    let env = env().await;
+    let mut recording = MP3.to_vec();
+    recording.extend_from_slice(&[b'['; 200]);
+    recording.extend_from_slice(&[b'{'; 200]);
+    for path in ["/v1/audio/transcriptions", "/v1/audio/translations"] {
+        let file = ("file", "a.mp3", "audio/mpeg", recording.as_slice());
+        let r = upload_file(&env, path, &[("model", "whisper-1")], file).await;
+        assert_eq!(r.status, StatusCode::OK, "{path}: {}", r.text());
+        let sent = env.mock.last().unwrap();
+        assert!(
+            sent.body
+                .windows(recording.len())
+                .any(|part| part == recording),
+            "{path}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn groq_makes_subtitles_kaeso_builds_from_its_segments_and_gemini_transcribes() {
     let env = env().await;
     let r = upload(

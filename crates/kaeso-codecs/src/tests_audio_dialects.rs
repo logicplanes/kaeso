@@ -185,6 +185,27 @@ fn broken_audio_streams_end_with_one_error() {
 }
 
 #[test]
+fn the_bytes_of_an_uploaded_file_are_not_read_as_json() {
+    let mut upload =
+        b"--kaeso\r\ncontent-disposition: form-data; name=\"file\"; filename=\"a.mp3\"\r\n\r\n"
+            .to_vec();
+    upload.extend_from_slice(&[b'['; 200]);
+    upload.extend_from_slice(b"\r\n--kaeso--\r\n");
+    for dialect in [
+        DialectId::OpenAiImages,
+        DialectId::OpenAiTranscriptions,
+        DialectId::ElevenLabs,
+        DialectId::OpenAiVideos,
+        DialectId::SystemOne,
+        DialectId::Deepgram,
+    ] {
+        let checked = crate::limits::Checked::new(dialect, upload.as_slice())
+            .unwrap_or_else(|e| panic!("{dialect:?}: {e}"));
+        assert_eq!(checked.shape().bytes, upload.len(), "{dialect:?}");
+    }
+}
+
+#[test]
 fn uploads_in_a_shared_body_are_slices_of_it_and_other_bodies_are_copied() {
     let boundary = "kaeso";
     let form = |file: &str| {

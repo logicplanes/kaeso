@@ -289,6 +289,27 @@ async fn an_upload_with_a_mask_reaches_openai_as_an_upload_and_is_logged_without
 }
 
 #[tokio::test]
+async fn a_picture_arrives_whole_whatever_its_bytes_look_like() {
+    let env = env().await;
+    let mut picture = PNG.to_vec();
+    picture.extend_from_slice(&[b'['; 200]);
+    picture.extend_from_slice(&[b'{'; 200]);
+    let r = upload(
+        &env,
+        "/v1/images/edits",
+        &[("model", "gpt-image-2"), ("prompt", "Put a hat on it")],
+        &[("image", &picture)],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let sent = env.mock.last().unwrap();
+    assert!(
+        sent.body.windows(picture.len()).any(|part| part == picture),
+        "the picture reached the provider as it was"
+    );
+}
+
+#[tokio::test]
 async fn a_streamed_generation_brings_partial_and_finished_images() {
     let env = env().await;
     let r = generate(&env, json!({ "model": "gpt-image-2", "prompt": "A red fox", "stream": true, "partial_images": 1 })).await;
