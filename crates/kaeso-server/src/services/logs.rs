@@ -27,6 +27,8 @@ use crate::services::log_parts::{self, Cuts};
 use crate::state::AppState;
 
 const WRITE_RETRY_WAIT: Duration = Duration::from_secs(2);
+// At shutdown, between two looks at rows that wait for their project's settings.
+const LAST_LOOK_WAIT: Duration = Duration::from_millis(100);
 const FULL_WARNED_EVERY: Duration = Duration::from_secs(60);
 // ClickHouse's client sets no timeouts of its own, so a stalled server would hold the writer, and
 // the batch it took, until the gateway restarts.
@@ -100,6 +102,11 @@ impl Finished {
                 held::<Undecided>()
                     + held::<Outcome>()
                     + body.as_ref().map_or(0, Bytes::len) as u64
+                    + outcome
+                        .prompt
+                        .as_ref()
+                        .and_then(|p| p.variables.as_ref())
+                        .map_or(0, String::len) as u64
                     + outcome.reply.as_ref().map_or(0, json_bytes)
                     + outcome.media_reply.as_ref().map_or(0, json_bytes)
                     + outcome.media_reply_logged.as_ref().map_or(0, String::len) as u64
@@ -323,10 +330,18 @@ impl Buffer {
         }
     }
 
+    // What waits for its project's settings goes first: the others may be written right away.
     fn trim(&self, shards: &mut [Shard<'_>], cap: u64) {
         while self.bytes.load(Ordering::Relaxed) > cap {
-            let Some(old) = oldest(shards) else { break };
-            self.uncounted(&old, Left::Dropped);
+            let undecided = self.lock_undecided().pop_front();
+            if let Some(old) = undecided {
+                self.bytes.fetch_sub(old.size, Ordering::Relaxed);
+                self.waiting_for_settings.fetch_sub(1, Ordering::SeqCst);
+            } else if let Some(old) = oldest(shards) {
+                self.uncounted(&old, Left::Dropped);
+            } else {
+                break;
+            }
             self.dropped.fetch_add(1, Ordering::Relaxed);
             metrics::counter!(crate::metrics::LOG_ROWS_DROPPED).increment(1);
         }
@@ -346,17 +361,6 @@ impl Buffer {
         if self.bytes.load(Ordering::Relaxed) > cap {
             self.trim(&mut self.lock_all(), cap);
         }
-        let mut undecided = self.lock_undecided();
-        while self.bytes.load(Ordering::Relaxed) > cap {
-            let Some(old) = undecided.pop_front() else {
-                break;
-            };
-            self.bytes.fetch_sub(old.size, Ordering::Relaxed);
-            self.waiting_for_settings.fetch_sub(1, Ordering::SeqCst);
-            self.dropped.fetch_add(1, Ordering::Relaxed);
-            metrics::counter!(crate::metrics::LOG_ROWS_DROPPED).increment(1);
-        }
-        drop(undecided);
         self.gauges(self.len());
     }
 
@@ -963,20 +967,40 @@ fn keep_unwritten(
 
 pub async fn flush_all(state: &AppState, timeout: Duration) -> usize {
     let deadline = tokio::time::Instant::now() + timeout;
+    let deciding = async {
+        while state.logs.undecided() > 0 {
+            if !decide_waiting(state).await || state.logs.undecided() > 0 {
+                tokio::time::sleep(LAST_LOOK_WAIT).await;
+            }
+        }
+    };
+    // Beside each other, so a PostgreSQL that is away holds up no row that can be written.
+    let (_, written) = tokio::join!(
+        tokio::time::timeout_at(deadline, deciding),
+        write_all(state, deadline)
+    );
+    written
+}
+
+async fn write_all(state: &AppState, deadline: tokio::time::Instant) -> usize {
     let mut written = 0;
-    if state.logs.undecided() > 0 {
-        let _ = tokio::time::timeout_at(deadline, decide_waiting(state)).await;
-    }
     while tokio::time::Instant::now() < deadline {
         if state.logs.is_empty() {
             // The background writer may still be writing rows it took from the queues: they are
             // written or queued again once it lets go, and only then are empty queues all done.
-            let Ok(_writing) = tokio::time::timeout_at(deadline, state.logs.writing.lock()).await
+            let Ok(writing) = tokio::time::timeout_at(deadline, state.logs.writing.lock()).await
             else {
                 break;
             };
+            // In this order: a row is queued before it stops counting as undecided.
+            let decided = state.logs.undecided() == 0;
             if state.logs.is_empty() {
-                break;
+                if decided {
+                    break;
+                }
+                drop(writing);
+                let look = (tokio::time::Instant::now() + LAST_LOOK_WAIT).min(deadline);
+                tokio::time::sleep_until(look).await;
             }
             continue;
         }
@@ -1537,7 +1561,8 @@ pub async fn record(state: &AppState, o: &Outcome) {
 fn wait_for_settings(state: &AppState, outcome: Outcome, body: Option<Bytes>, cuts: Cuts) {
     let what = Finished::Request {
         outcome: Box::new(outcome),
-        body,
+        // Without the rest of the buffer it was read into, which its size doesn't show.
+        body: body.map(|b| Bytes::copy_from_slice(&b)),
         cuts,
     };
     let cap = state.config.logs.buffer_size.0;

@@ -4264,6 +4264,35 @@ async fn a_request_that_ends_while_postgresql_is_away_is_logged_once_it_is_back(
 }
 
 #[tokio::test]
+async fn at_shutdown_rows_that_can_be_written_go_out_and_the_others_have_until_the_end() {
+    let (pg, env) = on_flaky_postgres(&[]).await;
+    let state = &env.app.state;
+    let body = messages("claude-haiku-4-5", "Hello");
+    let r = call(&env, "/v1/messages", Some(&env.key), true, Some(body)).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    state.in_flight.settled().await;
+    let id = r.header("kaeso-request-id").unwrap();
+    let outcome = env.capture.recorded(id).await;
+    pg.cut();
+    forget_settings(&env).await;
+    kaeso_server::services::logs::record(state, &outcome).await;
+    assert_eq!((state.logs.undecided(), state.logs.held()), (1, 2));
+
+    let last = Duration::from_secs(20);
+    let flushed = kaeso_server::services::logs::flush_all(state, last);
+    let back = async {
+        common::eventually("the row that can be written is", || async {
+            state.logs.held() == 1
+        })
+        .await;
+        assert_eq!(state.logs.undecided(), 1);
+        pg.restore();
+    };
+    let (written, ()) = tokio::join!(flushed, back);
+    assert_eq!((written, state.logs.held()), (2, 0));
+}
+
+#[tokio::test]
 async fn requests_that_wait_for_their_log_settings_stay_within_the_log_buffer() {
     let (pg, env) = on_flaky_postgres(&[("KAESO_LOGS_BUFFER_SIZE", "64KiB")]).await;
     let state = &env.app.state;
