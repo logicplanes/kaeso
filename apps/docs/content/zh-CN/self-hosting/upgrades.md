@@ -136,7 +136,7 @@ curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version {{version}
 4. **迁移数据库。** 新网关启动时迁移数据库。更新器最多给它 10 分钟变为健康。
 5. **恢复在线。** 更新器把新版本号写入 `compose.yaml`，这样之后运行 `docker compose up -d --wait` 会启动相同的镜像。
 
-更新成功后，更新器会替换自己，以及其他所有使用 Kaeso 镜像的服务。替换 Caddy 会让 Kaeso 的端口关闭几秒钟，并中断正在进行的流，因此如果新版本既没有更换 Caddy，也没有修改 `compose.yaml`，更新器会让它继续运行。此时 Caddy 仍使用先前版本的镜像，直到下次运行 `docker compose up -d` 或 `kaeso up`，或者某个版本更换了它。新的更新器会报告更新的结果。同一时间只运行一个更新，实例审计日志会记录每次更新。
+更新成功后，更新器会替换自己，以及其他所有使用 Kaeso 镜像的服务。替换 Caddy 会让 Kaeso 的端口关闭几秒钟，并中断正在进行的流，因此如果新版本既没有更换 Caddy，也没有修改 `compose.yaml`，更新器会让它继续运行。此时 Caddy 仍使用先前版本的镜像，直到下次运行 `docker compose up -d --wait` 或 `kaeso up`，或者某个版本更换了它。新的更新器会报告更新的结果。同一时间只运行一个更新，实例审计日志会记录每次更新。
 
 [更新](../development/architecture/updates.md)介绍了更新器如何验证版本和切换容器。
 

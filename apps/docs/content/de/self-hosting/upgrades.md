@@ -136,7 +136,7 @@ Ein Update dauert etwa eine Minute. **Einstellungen** › **Instanz** › **Upda
 4. **Datenbank migrieren.** Das neue Gateway migriert beim Start die Datenbanken. Der Updater gibt ihm bis zu 10 Minuten, um gesund zu werden.
 5. **Wieder erreichbar.** Der Updater schreibt die neuen Versionen in die `compose.yaml`, sodass ein späteres `docker compose up -d --wait` dieselben Images startet.
 
-Ist das Update gelungen, ersetzt der Updater sich selbst und jeden weiteren Dienst, der ein Image von Kaeso nutzt. Caddy zu ersetzen schließt für einige Sekunden die Ports von Kaeso und bricht offene Streams ab. Deshalb lässt der Updater ihn weiterlaufen, wenn das Release weder einen anderen Caddy enthält noch die `compose.yaml` ändert. Caddy läuft dann mit dem Image des früheren Releases weiter, bis zum nächsten `docker compose up -d` oder `kaeso up` oder bis ein Release ihn ändert. Der neue Updater meldet, wie das Update ausgegangen ist. Es läuft immer nur ein Update, und das Audit-Log der Instanz hält jedes fest.
+Ist das Update gelungen, ersetzt der Updater sich selbst und jeden weiteren Dienst, der ein Image von Kaeso nutzt. Caddy zu ersetzen schließt für einige Sekunden die Ports von Kaeso und bricht offene Streams ab. Deshalb lässt der Updater ihn weiterlaufen, wenn das Release weder einen anderen Caddy enthält noch die `compose.yaml` ändert. Caddy läuft dann mit dem Image des früheren Releases weiter, bis zum nächsten `docker compose up -d --wait` oder `kaeso up` oder bis ein Release ihn ändert. Der neue Updater meldet, wie das Update ausgegangen ist. Es läuft immer nur ein Update, und das Audit-Log der Instanz hält jedes fest.
 
 [Updates](../development/architecture/updates.md) erklärt, wie der Updater ein Release prüft und Container umstellt.
 
