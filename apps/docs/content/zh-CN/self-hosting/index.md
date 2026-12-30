@@ -24,7 +24,7 @@ Kaeso 以一个 Docker Compose 项目的形式运行在您的服务器上。[快
 - [健康状态和指标](monitoring.md)：检查健康状态、抓取 Prometheus 指标并阅读日志。
 - [故障排除](troubleshooting.md)：为遇到的问题找到解决方法。
 - [多个网关](scaling.md)：在 Caddy 或负载均衡器后面运行多个网关，并了解它们共享什么。
-- [性能](performance.md)：了解在 BerriAI 的基准测试中，Kaeso 与 LiteLLM、Bifrost 和 Portkey 相比增加了多少时间、CPU 和内存。
+- [性能](performance.md)：了解在 BerriAI 的基准测试中，Kaeso 与其他网关相比增加了多少时间、CPU 和内存。
 - [后量子密码学](post-quantum.md)：了解是什么在保护实例免受量子计算机的威胁，以及如何检查。
 - [Kaeso 回传的数据](usage-report.md)：逐个字段查看匿名的每日使用报告、实例如何同意发送，以及如何关闭。
 - [来自控制台的反馈](feedback.md)：查看“发送反馈”会发送什么、网关如何签名，并将其关闭。
