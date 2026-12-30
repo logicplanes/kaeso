@@ -338,7 +338,7 @@
   "account.signInHint": "使用单点登录时，第二重验证由您的身份提供商负责。",
   "account.about.differs": "此页面仍是 {old}。重新加载即可使用 {version} 的控制台。",
   "account.about.openGitHub": "打开 GitHub",
-  "account.about.reportHint": "GitHub 打开时会自动填入这些信息。如果没有 GitHub 帐户，请复制它们，发给负责此实例的人。",
+  "account.about.reportHint": "GitHub 打开时会自动填入这些信息。如果没有 GitHub 账户，请复制它们，发给负责此实例的人。",
   "account.about.version": "版本 {version}",
   "account.cliNotInstalled": "尚未安装？{link}"
 }
