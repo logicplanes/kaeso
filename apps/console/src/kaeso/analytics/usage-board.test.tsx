@@ -231,6 +231,62 @@ describe("Analytics", () => {
     expect(plain).not.toHaveClass("cursor-pointer");
   });
 
+  it("advises a longer period only where a day outside this one had usage", async () => {
+    on("GET", ORG_SPLIT, usageSplit([]));
+    on("GET", "orgs/:org/usage/span", { first_day: "2026-09-01" });
+    const first = await org();
+    expect(await screen.findByText("Choose a longer period to see more.")).toBeInTheDocument();
+    first.unmount();
+    const all = await renderApp(`/orgs/${ORG}/analytics?period=all`);
+    expect(await screen.findByText("Nothing in this period")).toBeInTheDocument();
+    expect(screen.queryByText(/Choose a longer period/)).not.toBeInTheDocument();
+    all.unmount();
+    queryClient.clear();
+    on("GET", "orgs/:org/usage/span", { first_day: null });
+    await org();
+    expect(await screen.findByText("Nothing in this period")).toBeInTheDocument();
+    expect(screen.queryByText(/Choose a longer period/)).not.toBeInTheDocument();
+  });
+
+  describe("steps", () => {
+    const search = (router: Awaited<ReturnType<typeof org>>["router"]) => router.state.location.search as Record<string, unknown>;
+    const row = () => screen.findByText("Checkout assistant", { selector: "[role=row] *" });
+
+    it("are undone by Back: the list, and a project opened in it", async () => {
+      const { user, router } = await org();
+      await user.click(await screen.findByRole("button", { name: "View as list" }));
+      await user.click(await row());
+      await waitFor(() => expect(search(router)).toMatchObject({ view: "list", open: PROJECT }), SLOW);
+      act(() => router.history.back());
+      await waitFor(() => expect(search(router)).not.toHaveProperty("open"));
+      expect(search(router)).toMatchObject({ view: "list" });
+      act(() => router.history.back());
+      await waitFor(() => expect(search(router)).not.toHaveProperty("view"));
+      expect(router.state.location.pathname).toBe(`/orgs/${ORG}/analytics`);
+    });
+
+    it("are gone once the page's own button undid them, and what was chosen in between stays", async () => {
+      const { user, router } = await org("", "&view=list");
+      const here = () => (router.history.location.state as { __TSR_index: number }).__TSR_index;
+      const start = here();
+      for (let i = 0; i < 2; i++) {
+        await user.click(await row());
+        await waitFor(() => expect(here()).toBe(start + 1), SLOW);
+        await user.click(await screen.findByRole("tab", { name: "Members" }));
+        await waitFor(() => expect(search(router)).toMatchObject({ into: "member" }));
+        await user.click(screen.getByRole("button", { name: "All projects" }));
+        await waitFor(() => expect(here()).toBe(start));
+        expect(search(router)).not.toHaveProperty("open");
+      }
+      await user.click(await row());
+      await user.click(await screen.findByRole("radio", { name: "Requests" }));
+      await waitFor(() => expect(search(router)).toMatchObject({ open: PROJECT, metric: "requests" }));
+      await user.click(screen.getByRole("button", { name: "All projects" }));
+      await waitFor(() => expect(search(router)).not.toHaveProperty("open"));
+      expect(search(router)).toMatchObject({ metric: "requests" });
+    });
+  });
+
   it("goes on into the next day while it stays open", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date("2026-10-15T23:58:30Z") });
     await renderApp(`/orgs/${ORG}/analytics?period=7d`);

@@ -89,8 +89,8 @@ const toneOf = (tone: TileField["tone"]): CSSProperties | undefined =>
   tone === "lead" ? { background: FULL } : tone === "behind" ? { background: "var(--k-bg)", boxShadow: "inset 0 0 0 1px var(--k-fill-3)" } : undefined;
 
 /**
- * A field's own steps as a skyline that fills it, as high as its own best step: a clear line over the same colour, soft. The step
- * still running is a faint plate, as the line would show it as a fall.
+ * A field's own steps as a skyline that fills it, as high as its own best step: a clear line over the same colour, soft, and nothing
+ * where nothing was. The step still running is a faint plate, as the line would show it as a fall.
  */
 function Skyline({
   course,
@@ -117,15 +117,17 @@ function Skyline({
   over?: number | undefined;
 }) {
   const whole = running && course.length > 1 ? course.slice(0, -1) : course;
-  const most = Math.max(...whole, 0) || 1;
+  // Where only the running step has anything, as on the first day, it is the best one.
+  const most = Math.max(...whole, 0) || course.at(-1) || 1;
   const x = (i: number) => Math.round((i / course.length) * width);
-  const y = (v: number) => Math.round(height - (Math.min(v, most) / most) * (height - 2)) + 0.5;
+  // A step with nothing lies out of sight under the foot, or the line would underscore it.
+  const y = (v: number) => (v > 0 ? Math.round(height - (Math.min(v, most) / most) * (height - 2)) + 0.5 : height + 2);
   const top = whole.map((v, i) => `${i ? "L" : "M"}${x(i)} ${y(v)}H${x(i + 1)}`).join("");
   const step = (i: number) => ({ x: x(i), y: y(course[i]!), width: Math.max(2, x(i + 1) - x(i)), height });
   const last = course.length - 1;
   return (
     <svg width={width} height={height} className={names("absolute block", end ? "right-0" : "left-0")} style={{ bottom: over }} aria-hidden data-course="">
-      <path d={`${top}V${height + 1}H0Z`} fill={area} opacity={at === null ? soft : soft * 0.55} />
+      <path d={`${top}V${height + 2}H0Z`} fill={area} opacity={at === null ? soft : soft * 0.55} />
       <path d={top} fill="none" stroke={line} strokeWidth={STROKE} opacity={at === null ? 1 : 0.45} />
       {whole !== course && at !== last && !!course[last] && <rect {...step(last)} fill={area} opacity={soft / 2} />}
       {at !== null && !!course[at] && <rect {...step(at)} fill={line} />}

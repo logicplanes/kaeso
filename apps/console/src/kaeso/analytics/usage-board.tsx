@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Empty, Link, Segmented, Select, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
+import { Button, Link, Segmented, Select, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import { usageSpanQuery } from "~/api/queries/usage";
-import { LOG_REACH, usageSplitQuery, type CountedBy, type SplitBy } from "~/api/queries/usage-split";
+import { usageSplitQuery, type CountedBy, type SplitBy } from "~/api/queries/usage-split";
 import { LoadFailed } from "~/features/org/load-failed";
 import { moneyIn } from "~/format/currency";
 import { fullDayLabel, utcDay } from "~/format/period";
@@ -20,9 +20,10 @@ import { TilesHead } from "~/kaeso/tiles/head";
 import { TilesStrip } from "~/kaeso/tiles/strip";
 import { Tiles, TILES_REST, type TileGroup } from "~/kaeso/tiles/tiles";
 import { projectPath } from "~/shell/pages";
+import { lazyReady } from "~/shell/lazy-ready";
 import { useProjectRights } from "~/auth/rights";
 import { useMinute } from "~/kaeso/use-minute";
-import { sayPartIsMissing } from "~/shell/late";
+import { Late, sayPartIsMissing } from "~/shell/late";
 import { useBar, usePhone } from "~/shell/use-phone";
 import { COUNTED, ORG_SPLITS, PATHS, PROJECT_SPLITS, SMALL, type BoardSearch, type Only } from "./address";
 import { requestsOf } from "./requests";
@@ -31,6 +32,7 @@ import { BoardFilters } from "./board-filters";
 import { details } from "./board-says";
 import { BoardTabs } from "./board-tabs";
 import { useNames } from "./names";
+import { useSteps } from "./steps";
 import { SplitList, type SplitListProps } from "./split-list";
 import { MEASURES, type Measure } from "./measures";
 import { against, amount, course, daysShown, keyOf, OTHERS, nth, seenAt, together, tones, type SplitGroup } from "./split";
@@ -38,6 +40,8 @@ import { beforeName, changeText, everyName, measureName, splitName, stepNames } 
 
 // A small window's bar has room for so many tabs in whole words; the others wait behind "More".
 const TABS_IN_BAR = 3;
+// Rarely shown, so its code and words come only then.
+const BoardEmpty = lazyReady(() => import("./board-empty").then((m) => m.BoardEmpty));
 
 export interface UsageBoardProps extends Sight {
   org: string;
@@ -97,8 +101,8 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
   // Where a press leads.
   const base = project ? projectPath(org, project) : `/orgs/${org}`;
   const path = (x: SplitBy) => `${base}/analytics${x === usual ? "" : `/${PATHS[x]}`}`;
-  const set = (next: BoardSearch) => void navigate({ to: ".", search: { ...search, ...next }, replace: true });
-  const asList = () => set({ view: "list", ...(search.open === SMALL ? { open: undefined } : {}) });
+  const set = useSteps(search);
+  const asList = () => set({ view: "list", ...(search.open === SMALL ? { open: undefined } : {}) }, "step");
   const go = (x: SplitBy) =>
     void navigate({ to: path(x), search: { ...search, open: undefined, into: undefined, at: undefined, ...(x === "error_kind" ? { metric: "errors" } : {}) } });
 
@@ -202,7 +206,7 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
       more={moreShown}
       tools={tools}
       onChoose={(x) => (one ? set({ into: x === first ? undefined : x }) : go(x))}
-      back={open ? { label: everyName(by), go: () => set({ open: undefined, into: undefined }) } : undefined}
+      back={open ? { label: everyName(by), go: () => set({ open: undefined, into: undefined }, "back") } : undefined}
     />
   );
   // The figures are of what the board shows or the list is held at: a step, or the time before.
@@ -239,7 +243,7 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
         variant="quiet"
         icon={list ? icons.board : icons.list}
         aria-label={list ? t("kaeso.analytics.asTiles", "View as tiles") : t("kaeso.analytics.asList", "View as list")}
-        onClick={() => (list ? set({ view: undefined }) : asList())}
+        onClick={() => (list ? set({ view: undefined }, "step") : asList())}
       />
       {all && <Button size="sm" variant="quiet" icon={icons.requestLog} aria-label={t("kaeso.analytics.allRequests", "All requests")} href={all} />}
       <Share quiet org={org} target={{ kind: "analytics", ...(project ? { project } : {}), from, to, costs: showCost }} />
@@ -339,9 +343,8 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
   // Of what the page speaks of: this period, or the time before.
   const spoken = before ? whole?.before : whole?.sum;
   const nothing = !!split && amount(spoken, measure === "errors" ? "errors" : "requests") <= 0;
-  const answered = measure === "errors" && amount(spoken, "requests") > 0;
   // There were requests, only none that has this figure: a board of nothing would say less than a sentence.
-  const none = !!split && !nothing && !list && amount(spoken, measure) <= 0;
+  const none = !!split && !list && amount(spoken, measure) <= 0;
   const strip = split && !nothing && !none && (
     <TilesStrip
       aria-label={t("kaeso.analytics.point", "Point in time")}
@@ -354,7 +357,7 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
       formatValue={write}
       held={held >= 0 ? held : null}
       onPoint={setPointed}
-      onHold={(i) => set({ at: i === null ? undefined : split.steps[i] })}
+      onHold={(i) => set({ at: i === null ? undefined : split.steps[i] }, i === null ? "back" : search.at ? undefined : "step")}
       worse={measure === "errors"}
     />
   );
@@ -370,48 +373,15 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
           <LoadFailed title={t("kaeso.analytics.failed", "The usage couldn't load")} query={answer} />
         ) : !split ? (
           <Skeleton shape="chart" className="flex-1" />
-        ) : far ? (
-          <Empty
-            title={t("kaeso.analytics.far", "{split} can be shown for up to {days} days", { split: splitName(far), days: LOG_REACH })}
-            description={t("kaeso.analytics.farHint", "They are read from the request log, which isn't kept for longer.")}
-            actions={
-              <Button size="sm" onClick={() => set({ period: "90d", from: undefined, to: undefined, at: undefined })}>
-                {t("kaeso.analytics.farAction", "Show the last 90 days")}
-              </Button>
-            }
-          />
-        ) : nothing ? (
-          <Empty
-            title={answered ? t("kaeso.analytics.noFailures", "No failures in this period") : t("kaeso.analytics.nothing", "Nothing in this period")}
-            description={
-              answered
-                ? t("kaeso.analytics.noFailuresHint", "Every request was answered.")
-                : t("kaeso.analytics.nothingHint", "Choose a longer period to see more.")
-            }
-          />
-        ) : none ? (
-          <Empty
-            title={
-              measure !== "cost"
-                ? t("kaeso.analytics.noTokens", "No tokens in this period")
-                : !before && whole?.unpriced
-                  ? t("kaeso.analytics.noKnownCost", "No price is known for these requests")
-                  : t("kaeso.analytics.noCost", "No cost in this period")
-            }
-            description={t("kaeso.analytics.noCostHint", "{count, plural, one {# request} other {# requests}} came through.", {
-              count: amount(spoken, "requests"),
-            })}
-            actions={
-              <Button size="sm" onClick={() => set({ metric: "requests" })}>
-                {t("kaeso.analytics.showRequests", "Show requests")}
-              </Button>
-            }
-          />
+        ) : far || nothing || none ? (
+          <Late>
+            <BoardEmpty {...{ far, measure, nothing, before, whole, from, to, set }} first={span.data?.first_day} />
+          </Late>
         ) : list && table ? (
           <div className="flex flex-col gap-12">
             <SplitList
               {...table}
-              onOpen={one ? (leads ? toRequests : undefined) : (key) => set({ open: key })}
+              onOpen={one ? (leads ? toRequests : undefined) : (key) => set({ open: key }, "step")}
               opens={one ? (key) => !!requests(key) : undefined}
             />
             {showCost && <RatesNote money={money} from={from} />}
@@ -423,7 +393,7 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
             tiles={tiles}
             formatValue={write}
             open={open === SMALL ? TILES_REST : (open ?? null)}
-            onOpen={(id) => set({ open: id === TILES_REST ? SMALL : id })}
+            onOpen={(id) => set({ open: id === TILES_REST ? SMALL : id }, "step")}
             onAll={asList}
             onFold={setSmall}
             {...(leads ? { onOpenField: (_tile: string, field: string) => toRequests(field) } : {})}

@@ -104,7 +104,7 @@ export function useNames(org: string, keysOf: string | undefined, project: strin
         return { label: providers.name(id), mark: <ProviderBadge provider={id} decorative /> };
       case "billed_to": {
         const found = credentials.data?.find((c) => c.id === id);
-        if (id === "none") return { label: t("orgHome.noProviderSent", "No provider") };
+        if (id === "none") return { label: t("kaeso.analytics.noProviderKey", "No provider key") };
         if (found) return { label: found.name, mark: <ProviderBadge provider={found.provider} decorative /> };
         if (credentials.isLoading) return { label: LOADING };
         return {

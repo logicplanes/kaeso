@@ -256,6 +256,28 @@ describe("Tiles", () => {
     expect(onAll).toHaveBeenCalledOnce();
   });
 
+  it("fills a tile with the running step where nothing was before it, however little that is, and underscores no empty step", () => {
+    const one = (course: number[]) => {
+      const { container, unmount } = render(<Board tiles={[{ ...field("Codex", 0.04), course, fields: [] }]} running />);
+      const svg = container.querySelector("[data-course]")!;
+      const plate = svg.querySelector("rect")!;
+      const said = {
+        room: Number(svg.getAttribute("height")),
+        y: Number(plate.getAttribute("y")),
+        line: svg.querySelector("path[stroke]")!.getAttribute("d")!,
+      };
+      unmount();
+      return said;
+    };
+    const first = one([0, 0, 0.04]);
+    expect(first.y).toBeLessThan(4);
+    const heights = (d: string) => [...d.matchAll(/[ML]\d+ ([\d.]+)/g)].map((m) => Number(m[1]));
+    for (const y of heights(first.line)) expect(y).toBeGreaterThan(first.room + 1);
+    const [none, some] = heights(one([0, 0.02, 0.01]).line);
+    expect(none).toBeGreaterThan(first.room + 1);
+    expect(some).toBeLessThan(4);
+  });
+
   it("draws a tile without fields by its own course, hollow where it fell far behind", () => {
     render(
       <Board

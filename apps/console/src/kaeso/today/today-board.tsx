@@ -72,7 +72,11 @@ const NOTHING = { requests: 0, errors: 0, tokens: 0, cost: null };
 const NO_HOURS = { requests: [], errors: [], tokens: [], cost: [] };
 
 /** Whose day the hours show: each project's, or where there is one alone, its models'. */
-function useRows({ org, project }: Scope, overview: Overview, figure: Figure): { rows: HourRow[]; total: number; models: boolean; all: string } {
+function useRows(
+  { org, project }: Scope,
+  overview: Overview,
+  figure: Figure,
+): { rows: HourRow[]; total: number; models: boolean; all: string; waits: boolean } {
   const projects = useQuery({ ...orgProjectsQuery(org, true), enabled: !project });
   const { today } = overview;
   const active = projects.data?.filter((p) => !p.archived_at);
@@ -95,6 +99,7 @@ function useRows({ org, project }: Scope, overview: Overview, figure: Figure): {
           .map((m) => ({ key: `${m.provider}/${m.model_id}`, name: m.effective.display_name ?? null, so_far: NOTHING, hours: NO_HOURS }));
     return {
       models: true,
+      waits: one.isLoading || models.isLoading,
       total: own?.models.length ? own.models_total : listed.length,
       all: `${projectPath(org, alone)}/analytics?period=today&view=list${measured}`,
       rows: listed.map((m) => {
@@ -122,6 +127,7 @@ function useRows({ org, project }: Scope, overview: Overview, figure: Figure): {
         .map((p) => ({ project_id: p.id, so_far: NOTHING, hours: NO_HOURS }));
   return {
     models: false,
+    waits: projects.isLoading,
     total: today?.projects.length ? today.projects_total : listed.length,
     all: `${orgPath(org)}/analytics?period=today&view=list${measured}`,
     rows: listed.map((p) => {
@@ -153,7 +159,7 @@ function Board({ scope, overview, never, step, hasKeys }: { scope: Scope; overvi
   const projectRights = useProjectRights(org, project ?? "");
   const projects = useQuery({ ...orgProjectsQuery(org, true), enabled: !project });
   const [figure, setFigure] = useState<Figure>("requests");
-  const { rows, total, models, all } = useRows(scope, overview, figure);
+  const { models, ...listed } = useRows(scope, overview, figure);
   // Who sees every project also sees what is logged of them; of a single one the page knows it.
   const logs = useRequestLogs() && (project ? projectRights.has("logs.metadata.view") : orgRights.has("projects.view.all"));
   const [hour, setHour] = useState<number | null>(null);
@@ -209,9 +215,7 @@ function Board({ scope, overview, never, step, hasKeys }: { scope: Scope; overvi
         <HoursTile
           title={models ? t("kaeso.today.modelsByHour", "Models by the hour") : t("kaeso.today.projectsByHour", "Projects by the hour")}
           phone={width < PHONE}
-          rows={rows}
-          total={total}
-          all={all}
+          {...listed}
           figure={figure}
           write={writeIn(figure, money)}
           last={Math.floor(now / 4)}

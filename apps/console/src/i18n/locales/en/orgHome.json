@@ -374,7 +374,6 @@
   "orgHome.noProviderKeys": "No provider keys yet",
   "orgHome.noProviderKeysHint": "A provider key lets this organization's projects call that provider's models.",
   "orgHome.noProviderKeysMatch": "No provider keys match “{query}”",
-  "orgHome.noProviderSent": "No provider",
   "orgHome.noRequestsIn30Days": "No requests in 30 days",
   "orgHome.noRequestsYetHint": "A project gives an app its models and keys; its requests are counted here.",
   "orgHome.noUsage": "You can't see this organization's usage",

@@ -404,7 +404,6 @@
   "orgHome.tenant": "Mandant",
   "orgHome.testAgain": "Erneut testen",
   "orgHome.test": "Testen",
-  "orgHome.noProviderSent": "Kein Anbieter",
   "orgHome.removedKey": "Entfernter Schlüssel",
   "orgHome.addProviderKeyHint": "Kaeso ruft Modelle mit Ihren eigenen Schlüsseln auf und braucht zuerst einen von einem Anbieter.",
   "orgHome.noRequestsYetHint": "Ein Projekt gibt einer App ihre Modelle und Schlüssel; ihre Anfragen werden hier gezählt.",
