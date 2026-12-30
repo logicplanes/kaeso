@@ -12,9 +12,9 @@ use tower::ServiceExt;
 use crate::common;
 
 const SIZE: usize = 3 << 20;
-// 64 by 64 pixels, as whoever looks at a picture's size reads it.
+// 512 by 512 pixels, as whoever looks at a picture's size reads it: System One takes 280 to 1568 a side.
 const PNG: &[u8] =
-    b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x00\x40\x00\x00\x00\x40\x08\x02\x00\x00\x00";
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR\x00\x00\x02\x00\x00\x00\x02\x00\x08\x02\x00\x00\x00";
 const MP3: &[u8] = b"ID3\x04\x00";
 
 // What a recording or a picture is to whoever doesn't know its format: any byte after any other. Small and tame files
