@@ -134,6 +134,7 @@
   "kaeso.analytics.says.same": "As much as {before}",
   "kaeso.analytics.says.since": "Since {date}",
   "kaeso.analytics.says.standout": "{step}: {amount} more than usual, most of it {name}",
+  "kaeso.analytics.says.standoutShort": "{step}: {amount} more than usual",
   "kaeso.analytics.says.unknown": "Nothing before to compare with",
   "kaeso.analytics.share": "Share",
   "kaeso.analytics.showRequests": "Show requests",

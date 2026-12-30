@@ -48,7 +48,7 @@ export function TooltipRoot({
           collisionBoundary={pageBoundary()}
           side={side}
           sideOffset={sideOffset}
-          collisionPadding={8}
+          collisionPadding={16}
           className="z-70"
         >
           <BaseTooltip.Popup

@@ -30,16 +30,16 @@ function difference(
   const name = (g: SplitGroup) => nameOf(by, keyOf(g), g.name).label;
   const one = standout(whole, measure, split.before_counted, running);
   const led = one && [...parts].sort((a, b) => nth(course(b.steps, measure), one.step) - nth(course(a.steps, measure), one.step))[0];
-  if (one && led)
+  if (one && led) {
+    const step = stepNames(split, split.steps)
+      .flatMap(({ name }, i) => (i === one.step ? [name] : []))
+      .join("");
+    const amount = write(one.by);
     return [
-      t("kaeso.analytics.says.standout", "{step}: {amount} more than usual, most of it {name}", {
-        step: stepNames(split, split.steps)
-          .flatMap(({ name }, i) => (i === one.step ? [name] : []))
-          .join(""),
-        amount: write(one.by),
-        name: name(led),
-      }),
+      t("kaeso.analytics.says.standout", "{step}: {amount} more than usual, most of it {name}", { step, amount, name: name(led) }),
+      t("kaeso.analytics.says.standoutShort", "{step}: {amount} more than usual", { step, amount }),
     ];
+  }
   const said = movers(parts, whole, measure, split.before_counted).map(
     ({ group, by: more }) => `${name(group)} ${more > 0 ? "+" : "−"}${write(Math.abs(more))}`,
   );

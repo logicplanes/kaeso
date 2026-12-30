@@ -101,7 +101,7 @@ export const MediaResponse = forwardRef<HTMLElement, MediaResponseProps>(functio
             const item = waiting ? undefined : items[i];
             if (item)
               return (
-                <li key={item.src} className="min-w-0">
+                <li key={`${i} ${item.src}`} className="min-w-0">
                   <MediaView size="lg" kind={kind} src={item.src} label={item.label ?? item.name} alt={item.alt} filename={item.name} />
                 </li>
               );

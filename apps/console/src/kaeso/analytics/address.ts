@@ -6,7 +6,7 @@ import { MEASURES, type Measure } from "./measures";
 /** What an address of Analytics says besides its path, which names the split. */
 export type BoardSearch = PeriodSearch & {
   metric?: Measure | undefined;
-  /** The group that takes the board, or `small` for those too small to stand beside the others. */
+  /** The group that takes the board, or `SMALL` for those too small to stand beside the others. */
   open?: string | undefined;
   /** What the open group is split into, where it isn't the first choice. */
   into?: SplitBy | undefined;
@@ -21,7 +21,8 @@ export type BoardSearch = PeriodSearch & {
 
 export type Only = { [K in CountedBy]?: string };
 
-export const SMALL = "small";
+/** No group's key: an alias may be called `small`, but nothing that names a group is two words. */
+export const SMALL = "small ones";
 
 export interface Splits {
   /** As tabs; the first is at the address without a name of its own. */

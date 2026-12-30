@@ -183,8 +183,10 @@ export function FilterToolbar({
     if (f.withValues) return <Fragment key={id}>{f.withValues((values, loading) => chip(undefined, values, loading))}</Fragment>;
     return f.withGroups ? <Fragment key={id}>{f.withGroups(chip)}</Fragment> : chip();
   });
+  // Beside something else the bar is as wide as its controls: the filters have a line under them, and ask for no more.
+  const line = compact ? <div className="flex w-full flex-wrap gap-8 contain-inline-size coarse:gap-y-12">{chips}</div> : chips;
   return (
-    <Toolbar {...bar} {...(chips.length > 0 ? { filters: chips } : {})}>
+    <Toolbar {...bar} {...(chips.length > 0 ? { filters: line } : {})}>
       {children}
       <AddFilter ref={button} filters={rest} set={active.length} many={filters.length > FEW} compact={compact} onAdd={add} />
     </Toolbar>

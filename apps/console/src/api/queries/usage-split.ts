@@ -37,7 +37,8 @@ export const usageSplitQuery = (org: string, project: string | undefined, { only
     placeholderData: (before, query) => {
       const had = query?.queryKey.at(-1) as Partial<SplitAsk> | undefined;
       const same = query?.queryKey.length === (project ? 7 : 5) && query.queryKey[1] === org && (!project || query.queryKey[3] === project);
-      return same && had?.by === ask.by && had.then === ask.then ? before : undefined;
+      // A list has no use for what the groups of a board are made of.
+      return same && had?.by === ask.by && (!ask.then || had.then === ask.then) ? before : undefined;
     },
     queryFn: async (): Promise<UsageSplit> => {
       const query = { ...ask, ...only };

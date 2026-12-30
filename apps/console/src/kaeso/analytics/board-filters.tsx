@@ -74,7 +74,7 @@ export function BoardFilters({
     <FilterToolbar
       size="inset"
       // Under the sentence the head sets the distances; beside it the bar's own padding does.
-      className="-my-16 @settings:my-0"
+      className="-my-16 abreast:my-0"
       aria-label={t("kaeso.analytics.filters", "Filter usage")}
       filters={filters}
       compact

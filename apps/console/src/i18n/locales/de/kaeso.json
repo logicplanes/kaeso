@@ -697,6 +697,7 @@
   "kaeso.analytics.says.early": "Zu früh für den Vergleich mit {before}",
   "kaeso.analytics.says.unknown": "Davor gibt es nichts zum Vergleichen",
   "kaeso.analytics.says.standout": "{step}: {amount} mehr als üblich, das meiste davon {name}",
+  "kaeso.analytics.says.standoutShort": "{step}: {amount} mehr als üblich",
   "kaeso.analytics.splitBy": "Aufteilen nach",
   "kaeso.analytics.more": "Mehr",
   "kaeso.analytics.asTiles": "Als Kacheln zeigen",

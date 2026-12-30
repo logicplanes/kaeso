@@ -221,6 +221,13 @@ describe("the board", () => {
     expect(cutsOf({ ...v, splits: undefined as never })).toHaveLength(3);
   });
 
+  it("keeps groups of one name apart, also from the rest, however the link names them", () => {
+    const groups = [{ name: "Test" }, { name: "Test" }, { name: "others" }, { number: 4 }, { number: 5 }].map((id) => ({ ...part(id, 10, 5), ...none }));
+    const cut = cutsOf(view({ splits: [split("member", groups, { other: part({}, 5, 5), groups_total: 9 })] })).find((c) => c.by === "member");
+    expect(cut?.groups.map((g) => g.name)).toEqual(["Test", "Test", "others", null, null, "1 other"]);
+    expect(new Set(cut?.groups.map((g) => g.id)).size).toBe(6);
+  });
+
   it("calls a model without a name by its id, without the provider", () => {
     expect(groupLabel("model", { key: "acme/house/model", name: null, number: null })).toBe("house/model");
     expect(groupLabel("model", { key: null, name: "2 others", number: null, rest: true })).toBe("2 others");
