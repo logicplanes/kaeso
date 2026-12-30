@@ -337,7 +337,7 @@ impl hyper::body::Body for StreamBody {
     }
 }
 
-pub(super) fn body(rx: Receiver<Bytes>, taken: Taken, aborted: Aborted) -> Body {
+fn body(rx: Receiver<Bytes>, taken: Taken, aborted: Aborted) -> Body {
     Body::new(StreamBody {
         rx,
         taken,
@@ -349,8 +349,8 @@ pub(super) fn body(rx: Receiver<Bytes>, taken: Taken, aborted: Aborted) -> Body 
 // A binary reply's handler waits for its first bytes (`None`) before it answers, or for the error
 // that came before any, which it answers as an error in the app's format.
 pub(super) struct Binary {
-    pub(super) first: tokio::sync::oneshot::Sender<Option<KppError>>,
-    pub(super) aborted: Aborted,
+    first: tokio::sync::oneshot::Sender<Option<KppError>>,
+    aborted: Aborted,
 }
 
 struct ToApp {
@@ -559,6 +559,72 @@ pub(super) enum Mode {
     },
 }
 
+/// What a stream's reply needs besides its first event, made while the provider still works on it:
+/// an attempt that fails before any output drops it, and nothing outside has seen it.
+pub(super) struct SetUp {
+    tx: Sender<Bytes>,
+    body: Option<Body>,
+    taken: Taken,
+    aborted: Aborted,
+    asm: Option<Assembler>,
+    frame: Option<Vec<u8>>,
+    pump: Box<std::mem::MaybeUninit<Pump>>,
+}
+
+impl SetUp {
+    pub(super) fn new() -> SetUp {
+        let (tx, rx) = tokio::sync::mpsc::channel(32);
+        let (taken, aborted) = (Taken::default(), Aborted::default());
+        SetUp {
+            tx,
+            body: Some(body(rx, taken.clone(), aborted.clone())),
+            taken,
+            aborted,
+            asm: None,
+            frame: None,
+            pump: Box::new_uninit(),
+        }
+    }
+
+    /// For a reply whose events are read one by one: what puts them together for the log.
+    pub(super) fn reading(
+        &mut self,
+        rec: &mut Recording,
+        dialect: DialectId,
+        keep_reply: bool,
+        encoder: &mut dyn StreamEncoder,
+    ) {
+        self.asm = Some(assembler(rec, dialect, keep_reply));
+        self.frame = Some(encoder.keepalive());
+    }
+
+    /// The reply's body, which the pump fills.
+    pub(super) fn body(&mut self) -> Body {
+        self.body.take().unwrap_or_default()
+    }
+
+    /// For a reply that isn't an event stream: answers `None` with its first bytes, or the error
+    /// that came before any.
+    pub(super) fn binary(&self) -> (Binary, tokio::sync::oneshot::Receiver<Option<KppError>>) {
+        let (first, wait) = tokio::sync::oneshot::channel();
+        let aborted = self.aborted.clone();
+        (Binary { first, aborted }, wait)
+    }
+}
+
+fn assembler(rec: &mut Recording, dialect: DialectId, keep_reply: bool) -> Assembler {
+    let asm = if keep_reply {
+        Assembler::new(dialect)
+    } else {
+        Assembler::without_blocks(dialect)
+    };
+    if rec.outcome().watch_session {
+        asm.fingerprinting()
+    } else {
+        asm
+    }
+}
+
 pub(super) struct Parts {
     pub(super) chunks: kaeso_upstream::ByteStream,
     pub(super) mode: Mode,
@@ -568,7 +634,7 @@ pub(super) struct Parts {
     pub(super) carry: Option<StreamCarry>,
     pub(super) keep_reply: bool,
     pub(super) account: Option<AccountSignIn>,
-    pub(super) taken: Taken,
+    pub(super) set_up: SetUp,
     pub(super) binary: Option<Binary>,
     // Puts back the values built-in rules masked, where the model names their placeholders.
     pub(super) restoring: Option<crate::services::guardrails::rules::Restoring>,
@@ -1127,7 +1193,7 @@ impl Pump {
     // Boxed: the async fns below take the stream's state by value, and an async fn keeps such an
     // argument twice in its future (rust-lang/rust#62958), which an open stream's task holds
     // until the stream ends; twice a pointer is all they keep of it then.
-    fn new(parts: Parts, tx: Sender<Bytes>, mut rec: Recording) -> Box<Pump> {
+    fn new(parts: Parts, mut rec: Recording) -> Box<Pump> {
         let state = rec.state().clone();
         let reserved = Reserved::new(&mut rec);
         let Parts {
@@ -1139,11 +1205,20 @@ impl Pump {
             carry,
             keep_reply,
             account,
-            taken,
+            set_up,
             binary,
             restoring,
             output_cap,
         } = parts;
+        let SetUp {
+            tx,
+            body: _,
+            taken,
+            aborted: _,
+            asm,
+            frame,
+            pump,
+        } = set_up;
         let (first, aborted) = match binary {
             Some(b) => (Some(b.first), Some(b.aborted)),
             None => (None, None),
@@ -1155,16 +1230,7 @@ impl Pump {
                 encoder,
                 initial,
             } => {
-                let asm = if keep_reply {
-                    Assembler::new(counter.dialect)
-                } else {
-                    Assembler::without_blocks(counter.dialect)
-                };
-                let asm = if rec.outcome().watch_session {
-                    asm.fingerprinting()
-                } else {
-                    asm
-                };
+                let asm = asm.unwrap_or_else(|| assembler(&mut rec, counter.dialect, keep_reply));
                 let streamed =
                     StreamedMedia::new(rec.outcome().content_kept, rec.outcome().media_kept);
                 (
@@ -1205,8 +1271,8 @@ impl Pump {
         // The reply, its log copy and an encoder that answers with the whole reply at its end grow
         // with every byte the provider sends, so the stream holds the answers' memory for them.
         let holding = state.upstream.answers().map(AnswerMemory::charge);
-        let frame = engine.keepalive();
-        Box::new(Pump {
+        let frame = frame.unwrap_or_else(|| engine.keepalive());
+        let made = Pump {
             rec,
             reserved,
             chunks: Some(chunks),
@@ -1237,7 +1303,8 @@ impl Pump {
             passthrough_initial,
             observer,
             saw_output: false,
-        })
+        };
+        Box::write(pump, made)
     }
 
     // What the consoles watching running requests see of the stream: its output so far, and when
@@ -2145,9 +2212,9 @@ impl Pump {
 /// Pushes any already-decoded or already-buffered SSE chunks into `tx` before the response is
 /// returned so the HTTP layer writes headers and the first bytes together without a task hop;
 /// spawns the pump only when more chunks or async finalization remain.
-pub(super) async fn start(parts: Parts, tx: Sender<Bytes>, rec: Recording) {
+pub(super) async fn start(parts: Parts, rec: Recording) {
     let state = rec.state().clone();
-    let mut pump = Pump::new(parts, tx, rec);
+    let mut pump = Pump::new(parts, rec);
     let pending = if let Some(init) = pump.passthrough_initial.take() {
         pump.process_batch(BatchStart::PassthroughInitial(init))
             .await
@@ -2173,8 +2240,8 @@ pub(super) async fn start(parts: Parts, tx: Sender<Bytes>, rec: Recording) {
 }
 
 // Not an async fn, which would keep the stream's parts in its task beside the state made of them.
-pub(super) fn pump(parts: Parts, tx: Sender<Bytes>, rec: Recording) -> impl Future<Output = ()> {
-    Pump::new(parts, tx, rec).run(None)
+pub(super) fn pump(parts: Parts, rec: Recording) -> impl Future<Output = ()> {
+    Pump::new(parts, rec).run(None)
 }
 
 async fn cut_off<E: ErrorEncoder + ?Sized>(
@@ -2627,15 +2694,15 @@ mod tests {
     fn an_open_stream_does_not_hold_the_memory_of_the_work_that_ends_it() {
         const OPEN_STREAM: usize = 32 << 10;
         assert!(future_of_2(Pump::run) < OPEN_STREAM);
-        assert!(future_of_3(pump) < OPEN_STREAM);
-        assert!(future_of_3(start) < OPEN_STREAM);
+        assert!(future_of_2(pump) < OPEN_STREAM);
+        assert!(future_of_2(start) < OPEN_STREAM);
     }
 
     #[test]
     fn a_stream_keeps_its_state_once_while_it_runs_and_ends() {
         let state = std::mem::size_of::<Pump>();
         assert!(future_of_2(Pump::run) < state);
-        assert!(future_of_3(pump) < state);
+        assert!(future_of_2(pump) < state);
         assert!(
             future_of_2(Pump::finalize) < future_of_3(Pump::finish_accounting) + state,
             "the end keeps no copy of the state beside its accounting"

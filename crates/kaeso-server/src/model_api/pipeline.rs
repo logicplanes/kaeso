@@ -4181,6 +4181,18 @@ async fn attempt(
                 }
                 _ => None,
             };
+            // What the reply needs besides the first event is made while the provider still works on
+            // it. An attempt that fails before any output drops it unseen.
+            let mut set_up = stream::SetUp::new();
+            let mut encoder = passthrough
+                .is_none()
+                .then(|| dispatch::stream_encoder(ingress, &encode_ctx));
+            if let Some(Ok(encoder)) = &mut encoder {
+                set_up.reading(rec, counter.dialect, keep_content, encoder.as_mut());
+            }
+            let head = |rec: &mut Recording| stream_head(rec, &media_type, &served);
+            // Checking the reply adds to what its headers say.
+            let early_head = (!checks_replies).then(|| head(rec));
             let mut peeked_decoder = None;
             let mut initial = None;
             let mut peeked_passthrough = None;
@@ -4288,19 +4300,17 @@ async fn attempt(
                         dispatch::stream_decoder(plan.dialect, &ectx).map_err(fail(Stage::Reply))?
                     }
                 };
-                let encoder =
-                    dispatch::stream_encoder(ingress, &encode_ctx).map_err(fail(Stage::Reply))?;
+                let encoder = encoder
+                    .unwrap_or_else(|| dispatch::stream_encoder(ingress, &encode_ctx))
+                    .map_err(fail(Stage::Reply))?;
                 stream::Mode::Codec {
                     decoder,
                     encoder,
                     initial,
                 }
             };
-            let (tx, rx) = tokio::sync::mpsc::channel::<Bytes>(32);
-            let taken = stream::Taken::default();
-            let timing = rec.timing();
-            let verdict = rec.outcome().response_cache;
-            let checked = crate::services::guardrails::header_value(&rec.outcome().guardrails);
+            let mut resp = early_head.unwrap_or_else(|| head(rec));
+            *resp.body_mut() = set_up.body();
             let task_rec = Recording {
                 state: rec.state.clone(),
                 sink: rec.sink.clone(),
@@ -4339,51 +4349,28 @@ async fn attempt(
                 carry,
                 keep_reply: keep_content,
                 account,
-                taken: taken.clone(),
+                set_up,
                 binary: None,
                 restoring,
                 output_cap,
             };
-            let aborted = stream::Aborted::default();
             // Audio has no room for an error once it has begun, so its status waits for the
             // provider's first bytes; event streams answer at once and carry errors as events.
             if is_sse {
-                stream::start(parts, tx, task_rec).await;
+                stream::start(parts, task_rec).await;
             } else {
-                let (first, wait) = tokio::sync::oneshot::channel();
-                let binary = stream::Binary {
-                    first,
-                    aborted: aborted.clone(),
-                };
+                let (binary, wait) = parts.set_up.binary();
                 let parts = stream::Parts {
                     binary: Some(binary),
                     ..parts
                 };
-                state.in_flight.spawn(stream::pump(parts, tx, task_rec));
+                state.in_flight.spawn(stream::pump(parts, task_rec));
                 if let Ok(Some(err)) = wait.await {
                     let mut failure = Failure::new(err, Stage::Provider);
                     failure.served = served.clone();
                     return Ok(Done::Refused(failure));
                 }
             }
-            let mut resp = Response::new(stream::body(rx, taken, aborted));
-            let h = resp.headers_mut();
-            h.insert(
-                header::CONTENT_TYPE,
-                HeaderValue::from_str(&media_type).unwrap_or_else(|_| {
-                    HeaderValue::from_static("text/event-stream; charset=utf-8")
-                }),
-            );
-            h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
-            h.insert("x-accel-buffering", HeaderValue::from_static("no"));
-            h.insert(TIMING_HEADER, timing);
-            if let Some(v) = verdict {
-                h.insert(response_cache::HEADER, v.header());
-            }
-            if let Some(v) = checked {
-                h.insert(crate::services::guardrails::HEADER, v);
-            }
-            stamp(&mut resp, &served);
             Ok(Done::Streaming(resp))
         }
         body => {
@@ -5424,6 +5411,31 @@ async fn replay(
             .insert(header::AGE, HeaderValue::from(age.as_secs()));
     }
     Ok(done)
+}
+
+// The headers of a streamed reply, all known once the provider has accepted the request.
+fn stream_head(rec: &mut Recording, media_type: &str, served: &Served) -> Response {
+    let timing = rec.timing();
+    let o = rec.outcome();
+    let checked = crate::services::guardrails::header_value(&o.guardrails);
+    let mut resp = Response::new(axum::body::Body::empty());
+    let h = resp.headers_mut();
+    h.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_str(media_type)
+            .unwrap_or_else(|_| HeaderValue::from_static("text/event-stream; charset=utf-8")),
+    );
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    h.insert("x-accel-buffering", HeaderValue::from_static("no"));
+    h.insert(TIMING_HEADER, timing);
+    if let Some(v) = o.response_cache {
+        h.insert(response_cache::HEADER, v.header());
+    }
+    if let Some(v) = checked {
+        h.insert(crate::services::guardrails::HEADER, v);
+    }
+    stamp(&mut resp, served);
+    resp
 }
 
 fn provider_error(
