@@ -1,0 +1,2533 @@
+---
+source: crates/kaeso-server/tests/server/answer_headers.rs
+expression: out
+---
+=== no web app
+health (GET /healthz at kaeso.test from no origin) 200
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+health, headers only (HEAD /healthz at kaeso.test from no origin) 200
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a static file (GET /robots.txt at kaeso.test from no origin) 200
+    content-type: text/plain; charset=utf-8
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such route (GET /nowhere at kaeso.test from no origin) 404
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+no such method (DELETE /v1/messages at kaeso.test from no origin) 405
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+no such route of the model API (GET /v1/nowhere at kaeso.test from no origin) 404
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight for no such route (OPTIONS /v1/nowhere at kaeso.test from no origin) 404
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a refused token request (POST /oauth/token at kaeso.test from no origin) 400
+    content-type: application/json
+    cache-control: no-store
+    pragma: no-cache
+    x-content-type-options: nosniff
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such platform route (GET /platform/v1/nowhere at kaeso.test from no origin) 404
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+signed out (GET /platform/v1/auth/session at kaeso.test from no origin) 401
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the platform (GET /platform/v1/auth/methods at kaeso.test from no origin) 200
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a redirect (GET /oauth/authorize at kaeso.test from no origin) 303
+    location: https://kaeso.test/authorize#error=invalid_client
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the portal (POST /mcp at kaeso.test from no origin) 401
+    content-type: application/json
+    www-authenticate: Bearer resource_metadata="https://kaeso.test/.well-known/oauth-protected-resource/mcp"
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no key (POST /v1/messages at kaeso.test from no origin) 401
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a reply (POST /v1/messages at kaeso.test from no origin) 200
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock
+    server-timing: ...
+    kaeso-cost: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a stream (POST /v1/messages at kaeso.test from no origin) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream over HTTP/2 (POST /v1/messages at kaeso.test from no origin) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream in another format (POST /v1/chat/completions at kaeso.test from no origin) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+not a request (POST /v1/messages at kaeso.test from no origin) 400
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the provider's error (POST /v1/messages at kaeso.test from no origin) 529
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_011CMeCSVvpKS9NrLro7CU5X
+    server-timing: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such model (POST /v1/chat/completions at kaeso.test from no origin) 404
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight (OPTIONS /v1/messages at kaeso.test from no origin) 405
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+health (GET /healthz at kaeso.test from https://app.example.com) 200
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+health, headers only (HEAD /healthz at kaeso.test from https://app.example.com) 200
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a static file (GET /robots.txt at kaeso.test from https://app.example.com) 200
+    content-type: text/plain; charset=utf-8
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such route (GET /nowhere at kaeso.test from https://app.example.com) 404
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+no such method (DELETE /v1/messages at kaeso.test from https://app.example.com) 405
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+no such route of the model API (GET /v1/nowhere at kaeso.test from https://app.example.com) 404
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight for no such route (OPTIONS /v1/nowhere at kaeso.test from https://app.example.com) 404
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a refused token request (POST /oauth/token at kaeso.test from https://app.example.com) 400
+    content-type: application/json
+    cache-control: no-store
+    pragma: no-cache
+    x-content-type-options: nosniff
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such platform route (GET /platform/v1/nowhere at kaeso.test from https://app.example.com) 404
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+signed out (GET /platform/v1/auth/session at kaeso.test from https://app.example.com) 401
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the platform (GET /platform/v1/auth/methods at kaeso.test from https://app.example.com) 200
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a redirect (GET /oauth/authorize at kaeso.test from https://app.example.com) 303
+    location: https://kaeso.test/authorize#error=invalid_client
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the portal (POST /mcp at kaeso.test from https://app.example.com) 403
+    content-type: application/json
+    cache-control: no-store
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no key (POST /v1/messages at kaeso.test from https://app.example.com) 401
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a reply (POST /v1/messages at kaeso.test from https://app.example.com) 200
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock
+    server-timing: ...
+    kaeso-cost: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a stream (POST /v1/messages at kaeso.test from https://app.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream over HTTP/2 (POST /v1/messages at kaeso.test from https://app.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream in another format (POST /v1/chat/completions at kaeso.test from https://app.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+not a request (POST /v1/messages at kaeso.test from https://app.example.com) 400
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the provider's error (POST /v1/messages at kaeso.test from https://app.example.com) 529
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_011CMeCSVvpKS9NrLro7CU5X
+    server-timing: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such model (POST /v1/chat/completions at kaeso.test from https://app.example.com) 404
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight (OPTIONS /v1/messages at kaeso.test from https://app.example.com) 405
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+health (GET /healthz at kaeso.test from https://other.example.com) 200
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+health, headers only (HEAD /healthz at kaeso.test from https://other.example.com) 200
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a static file (GET /robots.txt at kaeso.test from https://other.example.com) 200
+    content-type: text/plain; charset=utf-8
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such route (GET /nowhere at kaeso.test from https://other.example.com) 404
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+no such method (DELETE /v1/messages at kaeso.test from https://other.example.com) 405
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+no such route of the model API (GET /v1/nowhere at kaeso.test from https://other.example.com) 404
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight for no such route (OPTIONS /v1/nowhere at kaeso.test from https://other.example.com) 404
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a refused token request (POST /oauth/token at kaeso.test from https://other.example.com) 400
+    content-type: application/json
+    cache-control: no-store
+    pragma: no-cache
+    x-content-type-options: nosniff
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such platform route (GET /platform/v1/nowhere at kaeso.test from https://other.example.com) 404
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+signed out (GET /platform/v1/auth/session at kaeso.test from https://other.example.com) 401
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the platform (GET /platform/v1/auth/methods at kaeso.test from https://other.example.com) 200
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a redirect (GET /oauth/authorize at kaeso.test from https://other.example.com) 303
+    location: https://kaeso.test/authorize#error=invalid_client
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the portal (POST /mcp at kaeso.test from https://other.example.com) 403
+    content-type: application/json
+    cache-control: no-store
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no key (POST /v1/messages at kaeso.test from https://other.example.com) 401
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a reply (POST /v1/messages at kaeso.test from https://other.example.com) 200
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock
+    server-timing: ...
+    kaeso-cost: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a stream (POST /v1/messages at kaeso.test from https://other.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream over HTTP/2 (POST /v1/messages at kaeso.test from https://other.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream in another format (POST /v1/chat/completions at kaeso.test from https://other.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+not a request (POST /v1/messages at kaeso.test from https://other.example.com) 400
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the provider's error (POST /v1/messages at kaeso.test from https://other.example.com) 529
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_011CMeCSVvpKS9NrLro7CU5X
+    server-timing: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such model (POST /v1/chat/completions at kaeso.test from https://other.example.com) 404
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight (OPTIONS /v1/messages at kaeso.test from https://other.example.com) 405
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+refused by a limit (POST /v1/messages at kaeso.test from no origin) 429
+    content-type: application/json
+    retry-after: ...
+    x-should-retry: false
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-limits: ...
+    server-timing: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+refused by a limit (POST /v1/messages at kaeso.test from no origin) 429
+    content-type: application/json
+    retry-after: ...
+    x-should-retry: false
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-limits: ...
+    server-timing: ...
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+=== a web app and a host of its own for the model API
+health (GET /healthz at kaeso.test from no origin) 200
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+health, headers only (HEAD /healthz at kaeso.test from no origin) 200
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a static file (GET /robots.txt at kaeso.test from no origin) 200
+    content-type: text/plain; charset=utf-8
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such route (GET /nowhere at kaeso.test from no origin) 404
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+no such method (DELETE /v1/messages at kaeso.test from no origin) 405
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+no such route of the model API (GET /v1/nowhere at kaeso.test from no origin) 404
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight for no such route (OPTIONS /v1/nowhere at kaeso.test from no origin) 404
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a refused token request (POST /oauth/token at kaeso.test from no origin) 400
+    content-type: application/json
+    cache-control: no-store
+    pragma: no-cache
+    x-content-type-options: nosniff
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such platform route (GET /platform/v1/nowhere at kaeso.test from no origin) 404
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+signed out (GET /platform/v1/auth/session at kaeso.test from no origin) 401
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the platform (GET /platform/v1/auth/methods at kaeso.test from no origin) 200
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a redirect (GET /oauth/authorize at kaeso.test from no origin) 303
+    location: https://kaeso.test/authorize#error=invalid_client
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the portal (POST /mcp at kaeso.test from no origin) 401
+    content-type: application/json
+    www-authenticate: Bearer resource_metadata="https://kaeso.test/.well-known/oauth-protected-resource/mcp"
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no key (POST /v1/messages at kaeso.test from no origin) 401
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a reply (POST /v1/messages at kaeso.test from no origin) 200
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock
+    server-timing: ...
+    kaeso-cost: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a stream (POST /v1/messages at kaeso.test from no origin) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream over HTTP/2 (POST /v1/messages at kaeso.test from no origin) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream in another format (POST /v1/chat/completions at kaeso.test from no origin) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+not a request (POST /v1/messages at kaeso.test from no origin) 400
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the provider's error (POST /v1/messages at kaeso.test from no origin) 529
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_011CMeCSVvpKS9NrLro7CU5X
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such model (POST /v1/chat/completions at kaeso.test from no origin) 404
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight (OPTIONS /v1/messages at kaeso.test from no origin) 405
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+health (GET /healthz at kaeso.test from https://app.example.com) 200
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+health, headers only (HEAD /healthz at kaeso.test from https://app.example.com) 200
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a static file (GET /robots.txt at kaeso.test from https://app.example.com) 200
+    content-type: text/plain; charset=utf-8
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such route (GET /nowhere at kaeso.test from https://app.example.com) 404
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+no such method (DELETE /v1/messages at kaeso.test from https://app.example.com) 405
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+no such route of the model API (GET /v1/nowhere at kaeso.test from https://app.example.com) 404
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight for no such route (OPTIONS /v1/nowhere at kaeso.test from https://app.example.com) 204
+    vary: origin, access-control-request-method, access-control-request-headers
+    access-control-allow-origin: https://app.example.com
+    access-control-allow-methods: GET, POST, DELETE
+    access-control-max-age: 7200
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a refused token request (POST /oauth/token at kaeso.test from https://app.example.com) 400
+    content-type: application/json
+    cache-control: no-store
+    pragma: no-cache
+    x-content-type-options: nosniff
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such platform route (GET /platform/v1/nowhere at kaeso.test from https://app.example.com) 404
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+signed out (GET /platform/v1/auth/session at kaeso.test from https://app.example.com) 401
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the platform (GET /platform/v1/auth/methods at kaeso.test from https://app.example.com) 200
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a redirect (GET /oauth/authorize at kaeso.test from https://app.example.com) 303
+    location: https://kaeso.test/authorize#error=invalid_client
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the portal (POST /mcp at kaeso.test from https://app.example.com) 401
+    content-type: application/json
+    www-authenticate: Bearer resource_metadata="https://kaeso.test/.well-known/oauth-protected-resource/mcp"
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no key (POST /v1/messages at kaeso.test from https://app.example.com) 401
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a reply (POST /v1/messages at kaeso.test from https://app.example.com) 200
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock
+    server-timing: ...
+    kaeso-cost: ...
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a stream (POST /v1/messages at kaeso.test from https://app.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream over HTTP/2 (POST /v1/messages at kaeso.test from https://app.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream in another format (POST /v1/chat/completions at kaeso.test from https://app.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+not a request (POST /v1/messages at kaeso.test from https://app.example.com) 400
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the provider's error (POST /v1/messages at kaeso.test from https://app.example.com) 529
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_011CMeCSVvpKS9NrLro7CU5X
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such model (POST /v1/chat/completions at kaeso.test from https://app.example.com) 404
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight (OPTIONS /v1/messages at kaeso.test from https://app.example.com) 204
+    vary: origin, access-control-request-method, access-control-request-headers
+    access-control-allow-origin: https://app.example.com
+    access-control-allow-methods: GET, POST, DELETE
+    access-control-max-age: 7200
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+health (GET /healthz at kaeso.test from https://other.example.com) 200
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+health, headers only (HEAD /healthz at kaeso.test from https://other.example.com) 200
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a static file (GET /robots.txt at kaeso.test from https://other.example.com) 200
+    content-type: text/plain; charset=utf-8
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such route (GET /nowhere at kaeso.test from https://other.example.com) 404
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+no such method (DELETE /v1/messages at kaeso.test from https://other.example.com) 405
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+no such route of the model API (GET /v1/nowhere at kaeso.test from https://other.example.com) 404
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight for no such route (OPTIONS /v1/nowhere at kaeso.test from https://other.example.com) 204
+    vary: origin, access-control-request-method, access-control-request-headers
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a refused token request (POST /oauth/token at kaeso.test from https://other.example.com) 400
+    content-type: application/json
+    cache-control: no-store
+    pragma: no-cache
+    x-content-type-options: nosniff
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such platform route (GET /platform/v1/nowhere at kaeso.test from https://other.example.com) 404
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+signed out (GET /platform/v1/auth/session at kaeso.test from https://other.example.com) 401
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the platform (GET /platform/v1/auth/methods at kaeso.test from https://other.example.com) 200
+    content-type: application/json
+    kaeso-time-zone: UTC
+    cache-control: no-store
+    vary: accept-encoding
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a redirect (GET /oauth/authorize at kaeso.test from https://other.example.com) 303
+    location: https://kaeso.test/authorize#error=invalid_client
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the portal (POST /mcp at kaeso.test from https://other.example.com) 403
+    content-type: application/json
+    cache-control: no-store
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no key (POST /v1/messages at kaeso.test from https://other.example.com) 401
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a reply (POST /v1/messages at kaeso.test from https://other.example.com) 200
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock
+    server-timing: ...
+    kaeso-cost: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a stream (POST /v1/messages at kaeso.test from https://other.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream over HTTP/2 (POST /v1/messages at kaeso.test from https://other.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream in another format (POST /v1/chat/completions at kaeso.test from https://other.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+not a request (POST /v1/messages at kaeso.test from https://other.example.com) 400
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the provider's error (POST /v1/messages at kaeso.test from https://other.example.com) 529
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_011CMeCSVvpKS9NrLro7CU5X
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such model (POST /v1/chat/completions at kaeso.test from https://other.example.com) 404
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight (OPTIONS /v1/messages at kaeso.test from https://other.example.com) 204
+    vary: origin, access-control-request-method, access-control-request-headers
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+health (GET /healthz at llm.example.com from no origin) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+health, headers only (HEAD /healthz at llm.example.com from no origin) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a static file (GET /robots.txt at llm.example.com from no origin) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such route (GET /nowhere at llm.example.com from no origin) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+no such method (DELETE /v1/messages at llm.example.com from no origin) 405
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+no such route of the model API (GET /v1/nowhere at llm.example.com from no origin) 404
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight for no such route (OPTIONS /v1/nowhere at llm.example.com from no origin) 404
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a refused token request (POST /oauth/token at llm.example.com from no origin) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such platform route (GET /platform/v1/nowhere at llm.example.com from no origin) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+signed out (GET /platform/v1/auth/session at llm.example.com from no origin) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the platform (GET /platform/v1/auth/methods at llm.example.com from no origin) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a redirect (GET /oauth/authorize at llm.example.com from no origin) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the portal (POST /mcp at llm.example.com from no origin) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no key (POST /v1/messages at llm.example.com from no origin) 401
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a reply (POST /v1/messages at llm.example.com from no origin) 200
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock
+    server-timing: ...
+    kaeso-cost: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a stream (POST /v1/messages at llm.example.com from no origin) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream over HTTP/2 (POST /v1/messages at llm.example.com from no origin) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream in another format (POST /v1/chat/completions at llm.example.com from no origin) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+not a request (POST /v1/messages at llm.example.com from no origin) 400
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the provider's error (POST /v1/messages at llm.example.com from no origin) 529
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_011CMeCSVvpKS9NrLro7CU5X
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such model (POST /v1/chat/completions at llm.example.com from no origin) 404
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight (OPTIONS /v1/messages at llm.example.com from no origin) 405
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+health (GET /healthz at llm.example.com from https://app.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+health, headers only (HEAD /healthz at llm.example.com from https://app.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a static file (GET /robots.txt at llm.example.com from https://app.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such route (GET /nowhere at llm.example.com from https://app.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+no such method (DELETE /v1/messages at llm.example.com from https://app.example.com) 405
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+no such route of the model API (GET /v1/nowhere at llm.example.com from https://app.example.com) 404
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight for no such route (OPTIONS /v1/nowhere at llm.example.com from https://app.example.com) 204
+    vary: origin, access-control-request-method, access-control-request-headers
+    access-control-allow-origin: https://app.example.com
+    access-control-allow-methods: GET, POST, DELETE
+    access-control-max-age: 7200
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a refused token request (POST /oauth/token at llm.example.com from https://app.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such platform route (GET /platform/v1/nowhere at llm.example.com from https://app.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+signed out (GET /platform/v1/auth/session at llm.example.com from https://app.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the platform (GET /platform/v1/auth/methods at llm.example.com from https://app.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a redirect (GET /oauth/authorize at llm.example.com from https://app.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the portal (POST /mcp at llm.example.com from https://app.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no key (POST /v1/messages at llm.example.com from https://app.example.com) 401
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a reply (POST /v1/messages at llm.example.com from https://app.example.com) 200
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock
+    server-timing: ...
+    kaeso-cost: ...
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a stream (POST /v1/messages at llm.example.com from https://app.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream over HTTP/2 (POST /v1/messages at llm.example.com from https://app.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream in another format (POST /v1/chat/completions at llm.example.com from https://app.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+not a request (POST /v1/messages at llm.example.com from https://app.example.com) 400
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the provider's error (POST /v1/messages at llm.example.com from https://app.example.com) 529
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_011CMeCSVvpKS9NrLro7CU5X
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such model (POST /v1/chat/completions at llm.example.com from https://app.example.com) 404
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    access-control-allow-origin: https://app.example.com
+    access-control-expose-headers: kaeso-request-id, kaeso-upstream-request-id, kaeso-cost, kaeso-provider, kaeso-model, kaeso-left-out, kaeso-adapted, kaeso-route, kaeso-limits, kaeso-cache, kaeso-guardrails, server-timing, age, retry-after, retry-after-ms, x-should-retry
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight (OPTIONS /v1/messages at llm.example.com from https://app.example.com) 204
+    vary: origin, access-control-request-method, access-control-request-headers
+    access-control-allow-origin: https://app.example.com
+    access-control-allow-methods: GET, POST, DELETE
+    access-control-max-age: 7200
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+health (GET /healthz at llm.example.com from https://other.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+health, headers only (HEAD /healthz at llm.example.com from https://other.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a static file (GET /robots.txt at llm.example.com from https://other.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such route (GET /nowhere at llm.example.com from https://other.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+no such method (DELETE /v1/messages at llm.example.com from https://other.example.com) 405
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+no such route of the model API (GET /v1/nowhere at llm.example.com from https://other.example.com) 404
+    content-type: application/json
+    x-should-retry: false
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight for no such route (OPTIONS /v1/nowhere at llm.example.com from https://other.example.com) 204
+    vary: origin, access-control-request-method, access-control-request-headers
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a refused token request (POST /oauth/token at llm.example.com from https://other.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such platform route (GET /platform/v1/nowhere at llm.example.com from https://other.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+signed out (GET /platform/v1/auth/session at llm.example.com from https://other.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the platform (GET /platform/v1/auth/methods at llm.example.com from https://other.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a redirect (GET /oauth/authorize at llm.example.com from https://other.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the portal (POST /mcp at llm.example.com from https://other.example.com) 404
+    content-type: application/json
+    kaeso-request-id: ...
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no key (POST /v1/messages at llm.example.com from https://other.example.com) 401
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a reply (POST /v1/messages at llm.example.com from https://other.example.com) 200
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock
+    server-timing: ...
+    kaeso-cost: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a stream (POST /v1/messages at llm.example.com from https://other.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream over HTTP/2 (POST /v1/messages at llm.example.com from https://other.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+a stream in another format (POST /v1/chat/completions at llm.example.com from https://other.example.com) 200
+    content-type: text/event-stream; charset=utf-8
+    cache-control: no-cache
+    x-accel-buffering: no
+    server-timing: ...
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_mock_stream
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+not a request (POST /v1/messages at llm.example.com from https://other.example.com) 400
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+the provider's error (POST /v1/messages at llm.example.com from https://other.example.com) 529
+    content-type: application/json
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-upstream-request-id: req_011CMeCSVvpKS9NrLro7CU5X
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+no such model (POST /v1/chat/completions at llm.example.com from https://other.example.com) 404
+    content-type: application/json
+    x-should-retry: false
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+a preflight (OPTIONS /v1/messages at llm.example.com from https://other.example.com) 204
+    vary: origin, access-control-request-method, access-control-request-headers
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    allow: POST
+    content-length: ...
+refused by a limit (POST /v1/messages at kaeso.test from no origin) 429
+    content-type: application/json
+    retry-after: ...
+    x-should-retry: false
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-limits: ...
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...
+refused by a limit (POST /v1/messages at kaeso.test from no origin) 429
+    content-type: application/json
+    retry-after: ...
+    x-should-retry: false
+    kaeso-model: claude-haiku-4-5
+    kaeso-provider: anthropic
+    kaeso-limits: ...
+    server-timing: ...
+    kaeso-request-id: ...
+    vary: origin
+    x-robots-tag: noindex, nofollow
+    x-content-type-options: nosniff
+    x-frame-options: DENY
+    referrer-policy: no-referrer
+    content-security-policy: default-src 'none'; frame-ancestors 'none'
+    strict-transport-security: max-age=31536000; includeSubDomains
+    content-length: ...

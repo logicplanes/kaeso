@@ -5,7 +5,7 @@ use http_body_util::{BodyExt as _, LengthLimitError, Limited};
 
 // Collecting the frames and joining them at the end holds a large upload twice; copying each
 // frame into a buffer sized from the body's length as it arrives holds it once. The rest of a
-// refused body is read by `body_timeout::middleware` after the handler answers.
+// refused body is read by `body_timeout::reading` after the handler answers.
 pub async fn read(mut body: Body, limit: usize) -> Result<Bytes, axum::Error> {
     let limit_bytes = u64::try_from(limit).unwrap_or(u64::MAX);
     match body.size_hint().exact() {

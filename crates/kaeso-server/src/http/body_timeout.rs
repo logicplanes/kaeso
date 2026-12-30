@@ -4,7 +4,7 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 use axum::body::{Body, Bytes, HttpBody};
-use axum::extract::{Request, State};
+use axum::extract::Request;
 use axum::http::{Version, header};
 use axum::middleware::Next;
 use axum::response::Response;
@@ -22,7 +22,7 @@ pub struct BodyWaits {
 // What a body the handler left unread may still send before the gateway stops reading it.
 const DRAIN_LIMIT: u64 = 1 << 30;
 
-pub async fn middleware(State(waits): State<BodyWaits>, req: Request, next: Next) -> Response {
+pub async fn reading(waits: BodyWaits, req: Request, next: Next) -> Response {
     let deadline = Instant::now() + waits.whole_body;
     // HTTP/2 refuses the rest of a stream on its own (`RST_STREAM` with `NO_ERROR`) and the
     // client keeps the answer, so only HTTP/1 needs the rest read.
@@ -315,7 +315,9 @@ mod tests {
                     StatusCode::ACCEPTED
                 }),
             )
-            .layer(axum::middleware::from_fn_with_state(waits, middleware))
+            .layer(axum::middleware::from_fn(move |req, next| {
+                reading(waits, req, next)
+            }))
     }
 
     async fn send(

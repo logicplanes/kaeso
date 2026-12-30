@@ -1,10 +1,8 @@
 use std::collections::BTreeSet;
-use std::sync::Arc;
 
 use axum::body::Body;
-use axum::extract::{Request, State};
+use axum::extract::Request;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
-use axum::middleware::Next;
 use axum::response::Response;
 use url::Url;
 
@@ -241,15 +239,21 @@ fn preflight(origin: Option<HeaderValue>, headers: &HeaderMap, extra: &ExtraHead
     resp
 }
 
-pub async fn middleware(State(cors): State<Arc<Cors>>, req: Request, next: Next) -> Response {
+/// Answers `req` through `served` so that the web apps listed in `cors` can read it, and a
+/// preflight itself.
+pub async fn answering<F: Future<Output = Response>>(
+    cors: &Cors,
+    req: Request,
+    served: impl FnOnce(Request) -> F,
+) -> Response {
     if !in_scope(req.uri().path()) {
-        return next.run(req).await;
+        return served(req).await;
     }
     let origin = listed_origin(&cors.origins, req.headers());
     if is_preflight(&req) {
         return preflight(origin, req.headers(), &cors.headers);
     }
-    let mut resp = next.run(req).await;
+    let mut resp = served(req).await;
     let h = resp.headers_mut();
     h.append(header::VARY, HeaderValue::from_static("origin"));
     if let Some(origin) = origin {

@@ -15,7 +15,7 @@ const BASELINE: [(HeaderName, &str); 4] = [
 
 const HSTS: &str = "max-age=31536000; includeSubDomains";
 
-fn add(headers: &mut HeaderMap, https: bool) {
+pub fn add(headers: &mut HeaderMap, https: bool) {
     for (name, value) in BASELINE {
         headers
             .entry(name)
@@ -26,16 +26,6 @@ fn add(headers: &mut HeaderMap, https: bool) {
             .entry(header::STRICT_TRANSPORT_SECURITY)
             .or_insert(HeaderValue::from_static(HSTS));
     }
-}
-
-pub async fn middleware(
-    axum::extract::State(https): axum::extract::State<bool>,
-    req: axum::extract::Request,
-    next: axum::middleware::Next,
-) -> axum::response::Response {
-    let mut resp = next.run(req).await;
-    add(resp.headers_mut(), https);
-    resp
 }
 
 #[cfg(test)]
