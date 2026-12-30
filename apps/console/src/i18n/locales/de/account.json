@@ -335,5 +335,6 @@
   "account.about.differs": "Diese Seite ist noch {old}. Laden Sie sie neu, um die Konsole von {version} zu bekommen.",
   "account.about.openGitHub": "GitHub öffnen",
   "account.about.reportHint": "GitHub öffnet sich mit diesen Angaben; ohne Konto kopieren Sie sie für die Person, die Kaeso hier betreibt.",
-  "account.about.version": "Version {version}"
+  "account.about.version": "Version {version}",
+  "account.cliNotInstalled": "Noch nicht installiert? {link}"
 }

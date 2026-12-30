@@ -100,7 +100,22 @@ export function CopyValue({ value, label }: { value: string; label: string }) {
 }
 
 /** A row for an address people copy into another system: the whole address under its title, so it can be checked there character by character. */
-export function CopyRow({ title, hint, value, label, children }: { title: ReactNode; hint?: ReactNode; value: string; label: string; children?: ReactNode }) {
+export function CopyRow({
+  title,
+  hint,
+  value,
+  note,
+  label,
+  children,
+}: {
+  title: ReactNode;
+  hint?: ReactNode;
+  value: string;
+  /** Under the address, for whoever can't use it yet. */
+  note?: ReactNode;
+  label: string;
+  children?: ReactNode;
+}) {
   return (
     <SettingsRow
       title={title}
@@ -110,6 +125,7 @@ export function CopyRow({ title, hint, value, label, children }: { title: ReactN
           <Text mono tone="secondary" className="wrap-anywhere">
             {value}
           </Text>
+          {note && <span className="block">{note}</span>}
         </>
       }
       control={

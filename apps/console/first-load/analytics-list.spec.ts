@@ -232,9 +232,12 @@ for (const width of [1440, 1000])
     const [next, slow] = [series(20261230 + width), series(99)];
     const one = <T>(of: readonly T[]) => of[Math.floor(next() * of.length)] as T;
     await served(tab, answers);
+    let onTheirWay = 0;
     await context.route(/\/usage\/split\?/, async (route) => {
+      onTheirWay++;
       await new Promise((resolve) => setTimeout(resolve, slow() < 0.15 ? 500 : slow() * 120));
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(answer(new URL(route.request().url()))) }).catch(() => {});
+      onTheirWay--;
     });
     await tab.goto(`${ORIGIN}${org}/analytics?view=list`);
     await expect(tab.getByRole("columnheader").first()).toBeVisible({ timeout: 20_000 });
@@ -306,12 +309,24 @@ for (const width of [1440, 1000])
       const [address, at] = [tab.url().replace(/[?&]metric=\w+/, ""), before.split(" ")[0] ?? ""];
       if (last.address === address && last.at !== at) say(`another measure moves the list from ${last.at} to ${at}`);
       last = { address, at };
-      if (await tab.evaluate("document.activeElement === document.body")) say("the focus is lost");
+      // It goes on to the chosen tab a frame after the tabs are drawn, and a busy machine takes a while for a frame.
+      const kept = tab.waitForFunction("document.activeElement !== document.body", null, { timeout: 2000 });
+      if (
+        !(await kept.then(
+          () => true,
+          () => false,
+        ))
+      )
+        say("the focus is lost");
       const bars = await tab.getByRole("slider", { name: "Point in time" }).boundingBox();
       if (!bars || i % 3) continue;
+      // A list that is right already may still get an answer, such as the times to answer by which it is sorted now.
+      while (onTheirWay) await tab.waitForTimeout(20);
+      await tab.waitForTimeout(60);
+      const still = await placeOf(tab);
       await tab.mouse.move(bars.x + bars.width / 3, bars.y + 20);
       await tab.mouse.move(bars.x + bars.width / 2, bars.y + 30);
-      if ((await placeOf(tab)) !== before) say("the list changes under a pointer that only crosses the bars");
+      if ((await placeOf(tab)) !== still) say("the list changes under a pointer that only crosses the bars");
       await tab.mouse.move(2, 2);
     }
     expect(found).toEqual([]);

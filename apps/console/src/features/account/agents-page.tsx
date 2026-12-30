@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Empty, Section, SettingsGroup, SettingsRow } from "@logicplanes/kaeso-ui";
+import { Badge, Empty, Link, Section, SettingsGroup, SettingsRow } from "@logicplanes/kaeso-ui";
 import { agentDates, agentLabel } from "~/format/agent";
+import { docsPage } from "~/format/docs";
 import { agentCatalogueQuery, agentsQuery, grantableQuery } from "~/api/queries/agents";
 import { instanceOrigin } from "~/auth/addresses";
 import { ConnectClients, mcpUrl } from "~/features/account/connect-client";
 import { LoadFailed } from "~/features/org/load-failed";
 import { t } from "~/i18n";
+import { tRich } from "~/i18n/rich";
 import { CopyRow } from "~/kaeso/setting-controls";
 import { fromGrant, summary } from "~/kaeso/agent-grant";
 import { RowsLoading, SettingsPage } from "~/shell/settings-page";
@@ -23,7 +25,18 @@ export function AgentsPage() {
           <CopyRow title={t("account.mcpServer", "MCP server")} value={mcpUrl()} label={t("account.copyMcpUrl", "Copy the MCP server address")}>
             <ConnectClients />
           </CopyRow>
-          <CopyRow title={t("account.cli", "Sign in with Kaeso CLI")} value={login} label={t("account.copyCliLogin", "Copy the CLI sign-in command")} />
+          <CopyRow
+            title={t("account.cli", "Sign in with Kaeso CLI")}
+            note={tRich("account.cliNotInstalled", "Not installed yet? {link}", {
+              link: (
+                <Link href={docsPage("/cli/install")} external>
+                  {t("keys.installCli", "Install the kaeso command")}
+                </Link>
+              ),
+            })}
+            value={login}
+            label={t("account.copyCliLogin", "Copy the CLI sign-in command")}
+          />
         </SettingsGroup>
       </Section>
       <Section spacing="settings" title={t("account.connectedAgents", "Connected agents")}>

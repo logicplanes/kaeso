@@ -65,6 +65,7 @@
   "account.changePassword": "Change password",
   "account.checkForUpdates": "Check for updates",
   "account.cli": "Sign in with Kaeso CLI",
+  "account.cliNotInstalled": "Not installed yet? {link}",
   "account.codesStored": "I stored these codes",
   "account.confirmCodesStored": "Tick “I stored these codes” first",
   "account.connectAgent": "Connect an agent",
