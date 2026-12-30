@@ -1,0 +1,7 @@
+# OSV leaves out where GHSA-fjhj-hvgg-j937 ends for this module, so an ignore by its id would hide it for the exporters it concerns.
+[[PackageOverrides]]
+name = "go.opentelemetry.io/otel/exporters/otlp/otlptrace"
+version = "1.48.0"
+ecosystem = "Go"
+vulnerability.ignore = true
+reason = "GHSA-fjhj-hvgg-j937 names this module only below 1.3.0, where its retries moved to otlptracegrpc and otlptracehttp; OSV lists every later version too, because the advisory names no fixed one. Look again by 2027-01-19."
