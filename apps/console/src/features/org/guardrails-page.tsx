@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Button, DialogScope, Empty, List, Menu, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, DialogScope, List, Menu, Text, icons } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { GuardrailView, GuardrailWithSecret } from "~/api/generated/types";
 import { guardrailsKey, guardrailsQuery } from "~/api/queries/guardrails";
@@ -14,7 +14,7 @@ import { GuardrailDialog, SecretDialog } from "./guardrail-dialog";
 import { GuardrailTestDialog } from "./guardrail-test-dialog";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
-import { PageSection } from "~/shell/settings-page";
+import { PageEmpty, PageSection, PageWaits } from "~/shell/settings-page";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
 
@@ -125,30 +125,24 @@ export function GuardrailsPage({ org }: { org: string }) {
         ) : null
       }
     >
-      <PageSection
-        count={
-          guardrails.data?.length
-            ? t("org.guardrails.count", "{count, plural, one {# guardrail} other {# guardrails}}", { count: guardrails.data.length })
-            : undefined
-        }
-      >
-        <List
-          stackOnPhone
-          aria-label={t("org.guardrails.title", "Guardrails")}
-          items={items}
-          loading={guardrails.isPending}
-          ghost={!guardrails.isError && { meta: 1 }}
-          empty={
-            guardrails.isError ? (
-              <LoadFailed query={guardrails} title={t("org.guardrails.loadFailed", "The guardrails couldn't load")} size="md" />
-            ) : (
-              <Empty
-                title={t("org.guardrails.none", "No guardrails yet")}
-                description={t("org.guardrails.noneHint", "Services that check requests and replies; add one, then choose it in each project.")}
-              />
-            )
-          }
-        />
+      <PageSection title={t("org.guardrails.forProjects", "Available to projects")}>
+        {guardrails.isPending && <PageWaits />}
+        {guardrails.data?.length === 0 ? (
+          <PageEmpty
+            icon={icons.guardrail}
+            title={t("org.guardrails.none", "No guardrails yet")}
+            description={t("org.guardrails.noneHint", "Services that check requests and replies; add one, then choose it in each project.")}
+          />
+        ) : (
+          <List
+            stackOnPhone
+            aria-label={t("org.guardrails.title", "Guardrails")}
+            items={items}
+            loading={guardrails.isPending}
+            ghost={guardrails.isPending && { meta: 1 }}
+            empty={<LoadFailed query={guardrails} title={t("org.guardrails.loadFailed", "The guardrails couldn't load")} size="md" />}
+          />
+        )}
       </PageSection>
       {adding && <GuardrailDialog org={org} onClose={() => setAdding(false)} />}
       {editing && <GuardrailDialog org={org} guardrail={editing} onClose={() => setEditing(null)} />}

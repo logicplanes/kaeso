@@ -41,17 +41,13 @@ export function InstanceUpdatesPage() {
         <LoadFailed query={updates} title={t("instance.updates.failed", "The update status couldn't load")} />
       ) : !u ? (
         <>
-          <div className="mt-16">
-            <UpdateStateLoading />
-          </div>
+          <UpdateStateLoading />
           <UpdateSettingsLoading />
           <UpdateHistoryLoading />
         </>
       ) : (
         <>
-          <div className="mt-16">
-            <UpdateState u={u} onRead={onRead} />
-          </div>
+          <UpdateState u={u} onRead={onRead} />
           <UpdateSettings u={u} />
           <UpdateHistory jobs={jobs} releases={running ? [...u.releases, running] : u.releases} onRead={(r) => onRead([r])} />
           {/* Handed down, not asked for again: a second observer mounted on a failed query retries it, which would hide the section again. */}

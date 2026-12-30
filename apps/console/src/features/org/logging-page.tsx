@@ -1,4 +1,3 @@
-import { SummaryFacts } from "~/kaeso/summary-facts";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -6,8 +5,6 @@ import {
   AlertDialog,
   Banner,
   Button,
-  Status,
-  type DateRange,
   DateRangePicker,
   Empty,
   Field,
@@ -16,16 +13,19 @@ import {
   Section,
   Select,
   SettingsGroup,
+  SettingsPanel,
   SettingsRow,
-  Skeleton,
+  Status,
   StepDialog,
   Table,
   Tabs,
   Text,
   icons,
   typedMatches,
+  type DateRange,
 } from "@logicplanes/kaeso-ui";
-import { SettingsLoading } from "~/shell/settings-page";
+import { handsOver } from "@logicplanes/kaeso-ui/utils";
+import { FactRows, PageTabs, RowsLoading, SettingsLoading } from "~/shell/settings-page";
 import { formatBytes, formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { OrgLogSettings } from "~/api/generated/types";
@@ -63,10 +63,10 @@ export function OrgLoggingPage({ org, tab }: { org: string; tab: LoggingTab }) {
       {requestLogs ? (
         <LoggingTabs org={org} shown={shown} canStorage={canStorage} />
       ) : (
-        <div className="flex flex-col gap-32">
+        <>
           <LogsOff />
           <RequestPolicies org={org} />
-        </div>
+        </>
       )}
     </OrgPage>
   );
@@ -85,47 +85,47 @@ function RequestPolicies({ org }: { org: string }) {
 
 function LogsOff() {
   return (
-    <Empty
-      icon={icons.requestLog}
-      title={t("org.logging.off", "Request logs are off on this install")}
-      description={t("org.logging.offHint", "Usage, limits and budgets still count every request; instance admins can turn logs on.")}
-    />
+    <Section spacing="settings" title={t("org.logging.content", "Content logging")}>
+      <Empty
+        size="card"
+        icon={icons.requestLog}
+        title={t("org.logging.off", "Request logs are off on this install")}
+        description={t("org.logging.offHint", "Usage, limits and budgets still count every request; instance admins can turn logs on.")}
+      />
+    </Section>
   );
 }
 
 function LoggingTabs({ org, shown, canStorage }: { org: string; shown: LoggingTab; canStorage: boolean }) {
   const navigate = useNavigate();
+  const settings = (
+    <>
+      <LogSettings org={org} />
+      <RequestPolicies org={org} />
+    </>
+  );
+  if (!canStorage) return settings;
   return (
-    <Tabs
-      className="beside:mt-16"
+    <PageTabs
+      label={t("org.logging.title", "Logging")}
       value={shown}
-      onValueChange={(next) =>
-        void navigate({
-          to: "/settings/orgs/$org/logging",
-          params: { org },
-          search: next === "settings" ? {} : { tab: next as LoggingTab },
-          replace: true,
-        })
+      onChange={(next) =>
+        void navigate({ to: "/settings/orgs/$org/logging", params: { org }, search: next === "settings" ? {} : { tab: next }, replace: true })
       }
+      tabs={[
+        { value: "settings", label: common.settings() },
+        { value: "storage", label: t("org.logging.storage", "Storage") },
+        { value: "deletions", label: t("org.logging.deletions", "Deletions") },
+      ]}
     >
-      {canStorage && (
-        <Tabs.List aria-label={t("org.logging.title", "Logging")}>
-          <Tabs.Tab value="settings">{common.settings()}</Tabs.Tab>
-          <Tabs.Tab value="storage">{t("org.logging.storage", "Storage")}</Tabs.Tab>
-          <Tabs.Tab value="deletions">{t("org.logging.deletions", "Deletions")}</Tabs.Tab>
-        </Tabs.List>
-      )}
-      <Tabs.Panel value="settings">
-        <LogSettings org={org} />
-        <RequestPolicies org={org} />
-      </Tabs.Panel>
+      <Tabs.Panel value="settings">{settings}</Tabs.Panel>
       <Tabs.Panel value="storage">
         <Storage org={org} />
       </Tabs.Panel>
       <Tabs.Panel value="deletions">
         <Deletions org={org} />
       </Tabs.Panel>
-    </Tabs>
+    </PageTabs>
   );
 }
 
@@ -372,45 +372,48 @@ function Storage({ org }: { org: string }) {
   const s = storage.data;
   const name = (id: string) => projects.data?.find((p) => p.id === id)?.name ?? id;
   return (
-    <div className="mt-40 flex flex-col gap-24">
-      {storage.isError ? (
-        <LoadFailed query={storage} title={t("org.logging.storageFailed", "The log storage couldn't load")} />
-      ) : (
-        <SummaryFacts
-          aria-label={t("org.logging.totals", "Log storage in total")}
-          loading={!s}
-          items={[
-            {
-              label: t("org.logging.entries", "Entries"),
-              value: s ? formatNumber(s.entries) : "",
-              detail: s
-                ? t("org.logging.withContentCount", "{count} with content", {
-                    count: formatNumber(s.projects.reduce((sum, p) => sum + p.entries_with_content, 0)),
-                  })
-                : undefined,
-            },
-            {
-              label: t("org.logging.logicalSize", "Logical size"),
-              value: s ? formatBytes(s.logical_bytes) : "",
-              detail: s ? t("org.logging.asReceived", "As received") : undefined,
-            },
-            {
-              label: t("org.logging.onDisk", "On disk"),
-              value: s ? formatBytes(s.estimated_disk_bytes) : "",
-              detail: s ? t("org.logging.estimated", "Estimated") : undefined,
-            },
-          ]}
-        />
-      )}
-      {s && (
-        <>
-          {s.projects.length === 0 ? (
-            <Empty
-              size="compact"
-              title={t("org.logging.noLogs", "No request logs yet")}
-              description={t("org.logging.noLogsHint", "Storage shows here once a project has logged a request.")}
-            />
-          ) : (
+    <>
+      <Section spacing="settings" title={t("org.logging.totals", "Log storage in total")}>
+        {storage.isError ? (
+          <LoadFailed size="compact" query={storage} title={t("org.logging.storageFailed", "The log storage couldn't load")} />
+        ) : s?.projects.length === 0 ? (
+          <Empty
+            size="card"
+            icon={icons.requestLog}
+            title={t("org.logging.noLogs", "No request logs yet")}
+            description={t("org.logging.noLogsHint", "Storage shows here once a project has logged a request.")}
+          />
+        ) : (
+          <FactRows
+            aria-label={t("org.logging.totals", "Log storage in total")}
+            loading={!s}
+            items={[
+              {
+                label: t("org.logging.entries", "Entries"),
+                value: s ? formatNumber(s.entries) : "",
+                detail: s
+                  ? t("org.logging.withContentCount", "{count} with content", {
+                      count: formatNumber(s.projects.reduce((sum, p) => sum + p.entries_with_content, 0)),
+                    })
+                  : undefined,
+              },
+              {
+                label: t("org.logging.logicalSize", "Logical size"),
+                value: s ? formatBytes(s.logical_bytes) : "",
+                detail: s ? t("org.logging.asReceived", "As received") : undefined,
+              },
+              {
+                label: t("org.logging.onDisk", "On disk"),
+                value: s ? formatBytes(s.estimated_disk_bytes) : "",
+                detail: s ? t("org.logging.estimated", "Estimated") : undefined,
+              },
+            ]}
+          />
+        )}
+      </Section>
+      {s && s.projects.length > 0 && (
+        <Section spacing="settings" title={t("org.logging.byProject", "Storage by project")}>
+          <SettingsPanel padding="compact">
             <Table aria-label={t("org.logging.byProject", "Storage by project")}>
               <Table.Head>
                 <Table.Row>
@@ -451,17 +454,17 @@ function Storage({ org }: { org: string }) {
                   ))}
               </Table.Body>
             </Table>
-          )}
-        </>
+          </SettingsPanel>
+        </Section>
       )}
       {session.user.is_instance_admin && (s || storage.isError) && (
-        <Banner tone="neutral" title={t("org.logging.backupTitle", "Back up the master keys")}>
+        <Banner className="mt-40" tone="neutral" title={t("org.logging.backupTitle", "Back up the master keys")}>
           {tRich("org.logging.backupText", "As an instance admin, keep the master keys apart from database backups; {backups} explains how.", {
             backups: <Link href={docsPage("/self-hosting/backups")}>{t("org.logging.backupsGuide", "Backups")}</Link>,
           })}
         </Banner>
       )}
-    </div>
+    </>
   );
 }
 
@@ -484,80 +487,80 @@ function Deletions({ org }: { org: string }) {
   const canDelete = rights.has("logs.delete");
   const name = (id: string | null | undefined) => (id ? (projects.data?.find((p) => p.id === id)?.name ?? id) : t("org.logging.everyProject", "Every project"));
   const list = jobs.data ?? [];
+  const remove = canDelete && (
+    <Button size="sm" variant="danger-secondary" onClick={() => setDeleting(true)}>
+      {t("org.logging.delete", "Delete logs")}
+    </Button>
+  );
+  const none = jobs.isSuccess && list.length === 0;
   return (
-    <div>
-      {canDelete && (
-        <Section spacing="settings">
-          <SettingsGroup>
-            <SettingsRow
-              title={t("org.logging.delete", "Delete logs")}
-              description={t("org.logging.deleteHint", "Deletes a period's entries for good.")}
-              control={
-                <Button size="sm" variant="danger-secondary" aria-label={t("org.logging.delete", "Delete logs")} onClick={() => setDeleting(true)}>
-                  {common.delete()}
-                </Button>
-              }
-            />
-          </SettingsGroup>
-        </Section>
-      )}
-      <Section spacing="settings">
+    <>
+      <Section spacing="settings" title={t("org.logging.deletionsTable", "Log deletions")} {...(remove && !none ? { actions: remove } : {})}>
         {jobs.isError ? (
           <LoadFailed query={jobs} title={t("org.logging.deletionsFailed", "The deletions couldn't load")} size="compact" />
         ) : jobs.isPending ? (
-          <Skeleton announce lines={4} />
-        ) : list.length === 0 ? (
-          <Empty size="compact" title={t("org.logging.noDeletions", "No deletions yet.")} />
+          <RowsLoading rows={3} />
+        ) : none ? (
+          <Empty
+            ref={handsOver}
+            size="card"
+            icon={icons.delete}
+            title={t("org.logging.noDeletions", "No deletions yet")}
+            description={t("org.logging.noDeletionsHint", "Every deletion of a period's logs is listed here.")}
+            actions={remove}
+          />
         ) : (
-          <Table aria-label={t("org.logging.deletionsTable", "Log deletions")}>
-            <Table.Head>
-              <Table.Row>
-                <Table.HeaderCell>{t("org.logging.kind", "Kind")}</Table.HeaderCell>
-                <Table.HeaderCell className={PHONE_HIDDEN}>{t("org.logging.period", "Period")}</Table.HeaderCell>
-                <Table.HeaderCell className={PHONE_HIDDEN}>{common.project()}</Table.HeaderCell>
-                <Table.HeaderCell>{t("org.logging.state", "State")}</Table.HeaderCell>
-                <Table.HeaderCell align="end" className={NUMBER}>
-                  {t("org.logging.doneAt", "Done")}
-                </Table.HeaderCell>
-              </Table.Row>
-            </Table.Head>
-            <Table.Body>
-              {list.map((j) => (
-                <Table.Row key={j.id}>
-                  <Table.Cell>
-                    <span className="flex flex-col gap-2">
-                      {jobKind(j.kind)}
-                      <Text variant="small" tone="secondary" className="break-keep sm:hidden">
-                        {jobPeriod(j.from, j.to)}
-                      </Text>
-                      <Text variant="small" tone="secondary" className="sm:hidden">
-                        {name(j.project_id)}
-                      </Text>
-                      {j.last_error && (
-                        <Text variant="small" tone="secondary">
-                          {t("org.logging.retrying", "Retrying: {error}", { error: j.last_error })}
-                        </Text>
-                      )}
-                    </span>
-                  </Table.Cell>
-                  <Table.Cell className={PHONE_HIDDEN}>{jobPeriod(j.from, j.to)}</Table.Cell>
-                  <Table.Cell className="hidden sm:table-cell">{name(j.project_id)}</Table.Cell>
-                  <Table.Cell className={NUMBER}>
-                    <Status tone={j.state === "done" ? "neutral" : "info"}>
-                      {j.state === "done" ? t("org.logging.done", "Done") : t("org.logging.queued", "Queued")}
-                    </Status>
-                  </Table.Cell>
-                  <Table.Cell align="end" className={NUMBER}>
-                    {j.done_at ? formatDate(j.done_at) : t("org.logging.notYet", "Not yet")}
-                  </Table.Cell>
+          <SettingsPanel padding="compact">
+            <Table aria-label={t("org.logging.deletionsTable", "Log deletions")}>
+              <Table.Head>
+                <Table.Row>
+                  <Table.HeaderCell>{t("org.logging.kind", "Kind")}</Table.HeaderCell>
+                  <Table.HeaderCell className={PHONE_HIDDEN}>{t("org.logging.period", "Period")}</Table.HeaderCell>
+                  <Table.HeaderCell className={PHONE_HIDDEN}>{common.project()}</Table.HeaderCell>
+                  <Table.HeaderCell>{t("org.logging.state", "State")}</Table.HeaderCell>
+                  <Table.HeaderCell align="end" className={NUMBER}>
+                    {t("org.logging.doneAt", "Done")}
+                  </Table.HeaderCell>
                 </Table.Row>
-              ))}
-            </Table.Body>
-          </Table>
+              </Table.Head>
+              <Table.Body>
+                {list.map((j) => (
+                  <Table.Row key={j.id}>
+                    <Table.Cell>
+                      <span className="flex flex-col gap-2">
+                        {jobKind(j.kind)}
+                        <Text variant="small" tone="secondary" className="break-keep sm:hidden">
+                          {jobPeriod(j.from, j.to)}
+                        </Text>
+                        <Text variant="small" tone="secondary" className="sm:hidden">
+                          {name(j.project_id)}
+                        </Text>
+                        {j.last_error && (
+                          <Text variant="small" tone="secondary">
+                            {t("org.logging.retrying", "Retrying: {error}", { error: j.last_error })}
+                          </Text>
+                        )}
+                      </span>
+                    </Table.Cell>
+                    <Table.Cell className={PHONE_HIDDEN}>{jobPeriod(j.from, j.to)}</Table.Cell>
+                    <Table.Cell className="hidden sm:table-cell">{name(j.project_id)}</Table.Cell>
+                    <Table.Cell className={NUMBER}>
+                      <Status tone={j.state === "done" ? "neutral" : "info"}>
+                        {j.state === "done" ? t("org.logging.done", "Done") : t("org.logging.queued", "Queued")}
+                      </Status>
+                    </Table.Cell>
+                    <Table.Cell align="end" className={NUMBER}>
+                      {j.done_at ? formatDate(j.done_at) : t("org.logging.notYet", "Not yet")}
+                    </Table.Cell>
+                  </Table.Row>
+                ))}
+              </Table.Body>
+            </Table>
+          </SettingsPanel>
         )}
       </Section>
       {deleting && <DeleteLogsDialog org={org} onClose={() => setDeleting(false)} />}
-    </div>
+    </>
   );
 }
 

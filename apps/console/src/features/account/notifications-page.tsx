@@ -34,13 +34,13 @@ export function NotificationsPage() {
         <SettingsLoading sections={[2, 2, 8].map((rows) => ({ title: headingLoading, rows }))} />
       ) : (
         <>
-          {!sends && (
-            <Banner tone="neutral" title={t("account.noEmailTitle", "This install doesn't send email")}>
-              {t("account.noEmailHint", "None of these reach you; ask an instance admin to set up SMTP.")}
-            </Banner>
-          )}
-          {settings.areas.map((area) => (
+          {settings.areas.map((area, i) => (
             <Section key={area.area} spacing="settings" title={areaName(area)}>
+              {!sends && i === 0 && (
+                <Banner className="mb-12" tone="neutral" title={t("account.noEmailTitle", "This install doesn't send email")}>
+                  {t("account.noEmailHint", "None of these reach you; ask an instance admin to set up SMTP.")}
+                </Banner>
+              )}
               <SettingsGroup fields="narrow">
                 {area.kinds.map((kind) => {
                   const words = kindWords(kind);

@@ -111,8 +111,8 @@ describe("an organization seen from the instance", () => {
     expect(await screen.findByText("None in this period")).toBeInTheDocument();
     expect(screen.getByText("1 entry")).toBeInTheDocument();
     expect(screen.queryByText(/per request/)).not.toBeInTheDocument();
-    expect(await screen.findByText("No members.")).toBeInTheDocument();
-    expect(await screen.findByText("No projects.")).toBeInTheDocument();
+    expect(await screen.findByText("No members")).toBeInTheDocument();
+    expect(await screen.findByText("No projects")).toBeInTheDocument();
   });
 
   it("says its logs are off on an install without request logs", async () => {
@@ -439,7 +439,7 @@ describe("an organization scheduled for deletion", () => {
     signedIn();
     orgData({ view: instanceOrg({ state: "scheduled_for_deletion" }) });
     const { user } = await renderApp(path());
-    expect(await screen.findByText("Scheduled for deletion")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Scheduled for deletion" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Delete now" }));
     const dialog = await screen.findByRole("dialog", { name: "Delete organization now?" });
     await user.click(within(dialog).getByRole("button", { name: "Close" }));

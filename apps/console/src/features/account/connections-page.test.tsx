@@ -154,7 +154,8 @@ describe("Account › Connections", () => {
     signedIn();
     on("GET", MINE, page([]));
     await renderApp(PATH);
-    expect(await screen.findByText("None yet; MCP servers where you sign in with your own account appear here.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No connections yet" })).toBeInTheDocument();
+    expect(screen.getByText("MCP servers where you sign in with your own account appear here.")).toBeInTheDocument();
   });
 
   it("says when your connections couldn't load", async () => {

@@ -631,7 +631,7 @@ export const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function A
             {actions && <div className="flex min-h-32 shrink-0 items-center gap-8">{actions}</div>}
           </header>
         )}
-        <div className={wide ? "pt-16" : undefined}>
+        <div className={wide ? "pt-20" : "pt-12"}>
           {/* On a phone a list runs from edge to edge here too; a settings' rows keep their card. */}
           <InsetContent inset={!phone} starts>
             <GutterContent>{children}</GutterContent>

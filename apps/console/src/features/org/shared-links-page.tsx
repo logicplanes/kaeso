@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { DialogScope, Empty, Input, List, Text, type ListGroup, type ListItemData } from "@logicplanes/kaeso-ui";
+import { DialogScope, Empty, Input, List, Text, icons, type ListGroup, type ListItemData } from "@logicplanes/kaeso-ui";
 import type { SharedLinkView } from "~/api/generated/types";
 import { securityQuery } from "~/api/queries/orgs";
 import { orgProjectsQuery } from "~/api/queries/projects";
@@ -11,7 +11,7 @@ import { t } from "~/i18n";
 import { audienceLabel, endLabel, openedLabel, useLinkActions } from "~/kaeso/share-links";
 import { Late } from "~/shell/late";
 import { lazyReady } from "~/shell/lazy-ready";
-import { PageFilters, PageSection } from "~/shell/settings-page";
+import { PageEmpty, PageFilters, PageSection } from "~/shell/settings-page";
 import { usePhone } from "~/shell/use-phone";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
@@ -101,42 +101,45 @@ export function SharedLinksPage({ org }: { org: string }) {
   });
   return (
     <OrgPage org={org} title={t("org.shared.title", "Shared links")} hidden={t("org.shared.hidden", "You can't see shared links here")} right="usage.share">
-      {all.length > SEARCHED && (
-        <PageFilters>
-          <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
-            <Input
-              type="search"
-              size="sm"
-              aria-label={t("org.shared.search", "Search shared links")}
-              placeholder={t("org.shared.searchBy", "Title, project or person")}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              onClear={() => setQ("")}
-            />
-          </div>
-        </PageFilters>
-      )}
-      <PageSection {...(all.length > SEARCHED ? { spacing: "none" } : {})} {...(manages ? {} : { title: t("org.shared.yours", "Your links") })}>
-        <List
-          density="comfortable"
-          aria-label={t("org.shared.title", "Shared links")}
-          {...(groups.length ? { groups } : { items: [] })}
-          {...(demo ? {} : { onOpen: (row) => setChanging(all.find((l) => l.id === row.id)) })}
-          loading={links.isPending}
-          ghost={!links.isError && { meta: 1 }}
-          empty={
-            links.isError ? (
-              <LoadFailed query={links} title={t("org.shared.loadFailed", "The shared links couldn't load")} size="md" />
-            ) : q.trim() ? (
-              <Empty title={t("org.shared.noMatch", "No links match “{q}”", { q: q.trim() })} />
-            ) : (
-              <Empty
-                title={t("org.shared.none", "No shared links")}
-                description={t("org.shared.noneHint", "Press Share on Analytics, an overview, a project's limits or a member to make one.")}
+      <PageSection title={manages ? t("org.shared.everyones", "Every member's links") : t("org.shared.yours", "Your links")}>
+        {all.length > SEARCHED && (
+          <PageFilters>
+            <div className="min-w-0 flex-1 basis-160 sm:max-w-240">
+              <Input
+                type="search"
+                size="sm"
+                aria-label={t("org.shared.search", "Search shared links")}
+                placeholder={t("org.shared.searchBy", "Title, project or person")}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onClear={() => setQ("")}
               />
-            )
-          }
-        />
+            </div>
+          </PageFilters>
+        )}
+        {links.isSuccess && all.length === 0 ? (
+          <PageEmpty
+            icon={icons.alias}
+            title={t("org.shared.none", "No shared links")}
+            description={t("org.shared.noneHint", "Press Share on Analytics, an overview, a project's limits or a member to make one.")}
+          />
+        ) : (
+          <List
+            density="comfortable"
+            aria-label={t("org.shared.title", "Shared links")}
+            {...(groups.length ? { groups } : { items: [] })}
+            {...(demo ? {} : { onOpen: (row) => setChanging(all.find((l) => l.id === row.id)) })}
+            loading={links.isPending}
+            ghost={links.isPending && { meta: 1 }}
+            empty={
+              links.isError ? (
+                <LoadFailed query={links} title={t("org.shared.loadFailed", "The shared links couldn't load")} size="md" />
+              ) : (
+                <Empty size="card" icon={icons.search} title={t("org.shared.noMatch", "No links match “{q}”", { q: q.trim() })} />
+              )
+            }
+          />
+        )}
       </PageSection>
       {actions.dialogs}
       <DialogScope open={!!changing}>

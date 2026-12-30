@@ -109,21 +109,17 @@ describe("Section's rule", () => {
 });
 
 describe("Section on a settings page", () => {
-  it("heads its rows from above, with the actions beside the heading and its description, in the middle of both", () => {
+  it("heads its rows with one line, the heading and the actions, and says what the section is about under them", () => {
     render(
       <Section spacing="settings" title="Guardrails" description="Checks on this project's requests." actions={<button type="button">Choose</button>}>
         <p>rows</p>
       </Section>,
     );
-    const heading = screen.getByRole("heading", { level: 2, name: "Guardrails" });
-    const action = screen.getByRole("button", { name: "Choose" });
-    const header = heading.closest("header")!;
-    const [text, end] = [...header.children];
-    expect(header).toHaveClass("items-center");
-    expect(text).toContainElement(heading);
-    expect(text).toContainElement(screen.getByText("Checks on this project's requests."));
-    expect(end).toContainElement(action);
+    const header = screen.getByRole("heading", { level: 2, name: "Guardrails" }).closest("header")!;
+    expect(header).toContainElement(screen.getByRole("button", { name: "Choose" }));
+    expect(header).not.toContainElement(screen.getByText("Checks on this project's requests."));
     expect(header.nextElementSibling).toBe(screen.getByText("rows"));
+    expect(screen.getByText("rows").nextElementSibling).toBe(screen.getByText("Checks on this project's requests."));
     expect(header.className).not.toMatch(/rule/);
   });
 

@@ -14,6 +14,7 @@ import {
   KeyValue,
   List,
   Section,
+  Select,
   SettingsGroup,
   SettingsRow,
   Sheet,
@@ -43,7 +44,7 @@ import { InstancePage } from "./instance-page";
 import { locale, t, type Locale } from "~/i18n";
 import { patchSearch, type SearchPatch } from "~/search";
 import { SavedSwitch } from "~/kaeso/saved-switch";
-import { PageFilters } from "~/shell/settings-page";
+import { PageFilters, PageTabs } from "~/shell/settings-page";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
 import { NoEmail, inviteLinkCommand } from "~/kaeso/no-email";
@@ -123,32 +124,17 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
         </Button>
       }
     >
-      <Tabs
-        className="beside:mt-16"
+      <PageTabs
+        label={t("instance.users", "Users")}
         value={search.tab ?? "users"}
-        onValueChange={(next) => void navigate({ to: "/settings/instance/users", search: next === "invites" ? { tab: "invites" } : {}, replace: true })}
+        onChange={(next) => void navigate({ to: "/settings/instance/users", search: next === "invites" ? { tab: "invites" } : {}, replace: true })}
+        tabs={[
+          { value: "users", label: t("instance.users", "Users") },
+          { value: "invites", label: t("org.invites.title", "Invitations"), ...(invited ? { count: invited } : {}) },
+        ]}
       >
-        <Tabs.List aria-label={t("instance.users", "Users")}>
-          <Tabs.Tab value="users">{t("instance.users", "Users")}</Tabs.Tab>
-          <Tabs.Tab value="invites" {...(invited ? { count: invited } : {})}>
-            {t("org.invites.title", "Invitations")}
-          </Tabs.Tab>
-        </Tabs.List>
         <Tabs.Panel value="users">
-          <PageFilters
-            tabs={
-              <Tabs variant="pill" value={search.state ?? "all"} onValueChange={(v) => setSearch({ state: STATES.find((s) => s === v), user: undefined })}>
-                <Tabs.List aria-label={t("instance.state", "State")}>
-                  <Tabs.Tab value="all">{t("common.all", "All")}</Tabs.Tab>
-                  {STATES.map((id) => (
-                    <Tabs.Tab key={id} value={id}>
-                      {userStateLabel(id)}
-                    </Tabs.Tab>
-                  ))}
-                </Tabs.List>
-              </Tabs>
-            }
-          >
+          <PageFilters>
             <Toolbar.Search
               aria-label={t("instance.searchUsers", "Search users")}
               placeholder={t("instance.nameOrEmail", "Name or email")}
@@ -157,6 +143,14 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
               onClear={() => setSearch({ q: undefined })}
               onKeyDown={(e) => e.key === "Enter" && setSearch({ q: q.trim() || undefined, user: undefined })}
               onBlur={() => q.trim() !== (search.q ?? "") && setSearch({ q: q.trim() || undefined })}
+            />
+            <Select
+              aria-label={t("instance.state", "State")}
+              size="sm"
+              icon={icons.filter}
+              value={search.state ?? "all"}
+              onValueChange={(v) => setSearch({ state: STATES.find((s) => s === v), user: undefined })}
+              options={[{ value: "all", label: t("instance.everyState", "Every state") }, ...STATES.map((id) => ({ value: id, label: userStateLabel(id) }))]}
             />
           </PageFilters>
           <DataTable
@@ -172,6 +166,8 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
             empty={
               search.q ? (
                 <Empty
+                  size="card"
+                  icon={icons.search}
                   title={t("instance.noUsersMatchQuery", "No users match “{query}”", { query: search.q })}
                   description={t("instance.searchAnotherNameOrEmail", "Search by another name or email address.")}
                   actions={
@@ -187,7 +183,7 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
                   }
                 />
               ) : (
-                <Empty title={search.state ? noUsersIn(search.state) : t("instance.noUsers", "No users")} />
+                <Empty size="card" icon={icons.members} title={search.state ? noUsersIn(search.state) : t("instance.noUsers", "No users")} />
               )
             }
             hasMore={users.hasNextPage}
@@ -200,7 +196,7 @@ export function InstanceUsersPage({ search }: { search: UsersSearch }) {
         <Tabs.Panel value="invites">
           <InstanceInvitesPanel />
         </Tabs.Panel>
-      </Tabs>
+      </PageTabs>
       <UserSheet userId={search.user} onClose={() => setSearch({ user: undefined })} />
       {inviting && (
         <InviteUserDialog

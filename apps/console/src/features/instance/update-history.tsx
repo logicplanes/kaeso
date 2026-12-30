@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { UseInfiniteQueryResult } from "@tanstack/react-query";
-import { Button, Empty, Section, SettingsGroup, SettingsRow, Skeleton, Status, Text } from "@logicplanes/kaeso-ui";
+import { Button, Empty, Section, SettingsGroup, SettingsRow, Skeleton, Status, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { UpdateJobView } from "~/api/generated/types";
 import { LoadFailed } from "~/features/org/load-failed";
@@ -96,7 +96,8 @@ export function UpdateHistory({
         <LoadFailed query={jobs} title={t("instance.updates.historyFailed", "The update history couldn't load")} />
       ) : rows.length === 0 ? (
         <Empty
-          size="compact"
+          size="card"
+          icon={icons.update}
           title={t("instance.updates.noHistory", "No updates yet")}
           description={t("instance.updates.noHistoryHint", "Each update the updater installs shows up here, with how it ended.")}
         />

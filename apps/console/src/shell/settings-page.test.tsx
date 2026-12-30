@@ -4,7 +4,7 @@ import { Button, Sidebar, icons } from "@logicplanes/kaeso-ui";
 import { ORG, signedIn } from "~/test/fixtures";
 import { asPhone } from "~/test/phone";
 import { renderApp } from "~/test/render";
-import { PageFilters, PageSection, SettingsPage } from "./settings-page";
+import { PageEmpty, PageFilters, PageSection, PageTabs, SettingsPage } from "./settings-page";
 
 const add = (
   <Button size="sm" variant="primary" leadingIcon={icons.add}>
@@ -47,12 +47,12 @@ describe("a settings page", () => {
 
   it("has nothing but its title in its head, and its action on the line of the section it adds to", () => {
     show(
-      <PageSection count="2 webhooks">
+      <PageSection title="Endpoints">
         <p>The list</p>
       </PageSection>,
     );
     expect(head()).toHaveTextContent(/^Webhooks$/);
-    const line = screen.getByRole("heading", { level: 2, name: "2 webhooks" }).closest("header");
+    const line = screen.getByRole("heading", { level: 2, name: "Endpoints" }).closest("header");
     expect(line).toContainElement(button());
   });
 
@@ -67,14 +67,65 @@ describe("a settings page", () => {
     expect(screen.getByRole("toolbar").parentElement?.parentElement).toContainElement(button());
   });
 
-  it("on a phone, has the action once, in the bar, and no count that would come with the list and push it down", () => {
+  it("on a phone, has the action once, in the bar", () => {
     asPhone();
     show(
-      <PageSection count="2 webhooks">
+      <PageSection title="Endpoints">
         <p>The list</p>
       </PageSection>,
     );
     expect(document.querySelector("[data-page-bar]")).toContainElement(button());
-    expect(screen.queryByText("2 webhooks")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Endpoints" }).closest("header")).not.toHaveTextContent("Add webhook");
+  });
+
+  it("names the choice between its parts in its first line, with the action at the line's end", () => {
+    show(
+      <PageTabs
+        label="Logging"
+        value="settings"
+        onChange={() => undefined}
+        tabs={[
+          { value: "settings", label: "Settings" },
+          { value: "storage", label: "Storage", count: 2 },
+        ]}
+      >
+        <PageFilters>
+          <input aria-label="Search" />
+        </PageFilters>
+      </PageTabs>,
+    );
+    const lines = document.querySelectorAll("[data-settings-line]");
+    expect(lines[0]).toContainElement(screen.getByRole("tab", { name: "Storage 2" }));
+    expect(lines[0]).toContainElement(button());
+    expect(lines[1]).toContainElement(screen.getByRole("textbox", { name: "Search" }));
+  });
+
+  describe.each([
+    ["beside the sidebar", () => undefined],
+    ["on a phone", asPhone],
+  ])("with nothing in it, %s", (_where, screens) => {
+    it("has its action in the middle of the empty card alone, and the keyboard goes with it to the line once something is there", async () => {
+      screens();
+      const page = (some: boolean) => (
+        <Sidebar.Provider shortcut={false}>
+          <SettingsPage title="Webhooks" actions={add}>
+            <PageSection title="Endpoints">
+              {some ? <p>The list</p> : <PageEmpty icon={icons.api} title="No webhooks yet" description="They post alerts." />}
+            </PageSection>
+          </SettingsPage>
+        </Sidebar.Provider>
+      );
+      const { rerender } = render(page(false));
+      expect(screen.getByRole("heading", { name: "Endpoints" })).toBeInTheDocument();
+      const card = screen.getByRole("heading", { name: "No webhooks yet" }).closest<HTMLElement>("[data-framed]");
+      expect(card).toContainElement(button());
+      button().focus();
+      rerender(page(true));
+      expect(screen.queryByText("No webhooks yet")).not.toBeInTheDocument();
+      expect(button()).toBeInTheDocument();
+      await waitFor(() => expect(button()).toHaveFocus());
+      rerender(page(false));
+      expect(screen.getByRole("heading", { name: "No webhooks yet" }).closest("[data-framed]")).toContainElement(button());
+    });
   });
 });

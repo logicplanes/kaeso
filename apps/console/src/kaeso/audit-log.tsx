@@ -198,6 +198,7 @@ export function AuditLog({
   const failed = log.isError && rows.length === 0;
   const empty = filtered ? (
     <Empty
+      {...(about ? {} : { size: "card", icon: icons.search })}
       title={t("kaeso.audit.noMatch", "No events match these filters")}
       description={t("kaeso.audit.noMatchHint", "Remove a filter or widen the days.")}
       actions={
@@ -221,7 +222,11 @@ export function AuditLog({
       }
     />
   ) : (
-    <Empty title={t("kaeso.audit.empty", "No events yet")} description={t("kaeso.audit.emptyHint", "Every change is recorded here.")} />
+    <Empty
+      {...(about ? {} : { size: "card", icon: icons.audit })}
+      title={t("kaeso.audit.empty", "No events yet")}
+      description={t("kaeso.audit.emptyHint", "Every change is recorded here.")}
+    />
   );
 
   const targetField = !about && (

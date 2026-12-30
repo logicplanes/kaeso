@@ -39,7 +39,7 @@ import { usePageCreateAction } from "~/shell/create-action";
 import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
-import { PageSection } from "~/shell/settings-page";
+import { PageEmpty, PageSection, PageWaits } from "~/shell/settings-page";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
 
@@ -163,28 +163,26 @@ export function WebhooksPage({ org }: { org: string }) {
         ) : null
       }
     >
-      <PageSection
-        count={hooks.data?.length ? t("org.webhooks.count", "{count, plural, one {# webhook} other {# webhooks}}", { count: hooks.data.length }) : undefined}
-      >
-        <List
-          stackOnPhone
-          aria-label={t("org.webhooks.title", "Webhooks")}
-          items={items}
-          loading={hooks.isPending}
-          ghost={!hooks.isError && { meta: 1 }}
-          activeRowId={open}
-          onOpen={(item) => setOpen(item.id)}
-          empty={
-            hooks.isError ? (
-              <LoadFailed query={hooks} title={t("org.webhooks.loadFailed", "The webhooks couldn't load")} size="md" />
-            ) : (
-              <Empty
-                title={t("org.webhooks.none", "No webhooks yet")}
-                description={t("org.webhooks.noneHint", "Add one to post budget alerts, refused provider keys and more to a URL of yours.")}
-              />
-            )
-          }
-        />
+      <PageSection title={t("org.webhooks.endpoints", "Endpoints")}>
+        {hooks.isPending && <PageWaits />}
+        {hooks.data?.length === 0 ? (
+          <PageEmpty
+            icon={icons.api}
+            title={t("org.webhooks.none", "No webhooks yet")}
+            description={t("org.webhooks.noneHint", "Add one to post budget alerts, refused provider keys and more to a URL of yours.")}
+          />
+        ) : (
+          <List
+            stackOnPhone
+            aria-label={t("org.webhooks.title", "Webhooks")}
+            items={items}
+            loading={hooks.isPending}
+            ghost={hooks.isPending && { meta: 1 }}
+            activeRowId={open}
+            onOpen={(item) => setOpen(item.id)}
+            empty={<LoadFailed query={hooks} title={t("org.webhooks.loadFailed", "The webhooks couldn't load")} size="md" />}
+          />
+        )}
       </PageSection>
       {creating && <CreateWebhookDialog org={org} onClose={() => setCreating(false)} />}
       {rotating && <RotateDialog org={org} webhook={rotating} onClose={() => setRotating(null)} />}

@@ -30,12 +30,12 @@ describe("memberships", () => {
     twoOrgs();
     await renderApp(PATH);
     expect(await screen.findByRole("heading", { name: "Contoso" })).toBeInTheDocument();
-    expect(screen.getByText("Owner of the organization")).toBeInTheDocument();
-    expect(screen.getByText("Member of the organization")).toBeInTheDocument();
     const northwind = screen.getByRole("group", { name: "Projects in Northwind Labs" });
+    expect(within(northwind).getByText("Owner")).toBeInTheDocument();
     expect(within(northwind).getByRole("link", { name: /Checkout assistant/ })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`);
     expect(within(northwind).getByRole("link", { name: /Support triage/ })).toHaveAttribute("href", `/orgs/${ORG}/projects/${OTHER_PROJECT}`);
     const contoso = screen.getByRole("group", { name: "Projects in Contoso" });
+    expect(within(contoso).getByText("Member")).toBeInTheDocument();
     expect(within(contoso).getByText("You belong to none of its projects.")).toBeInTheDocument();
   });
 
@@ -72,7 +72,7 @@ describe("memberships", () => {
   it("says when the person belongs to no organization", async () => {
     signedIn({ session: whoAmI({ memberships: [] }), memberships: [] });
     await renderApp(PATH);
-    expect(await screen.findByText("You don't belong to an organization.")).toBeInTheDocument();
+    expect(await screen.findByText("You don't belong to an organization")).toBeInTheDocument();
   });
 
   it("leaves an organization after confirming", async () => {

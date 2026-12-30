@@ -126,7 +126,8 @@ describe("the agents tab", () => {
     agentApi();
     on("GET", "me/agents", { data: [], has_more: false, next_cursor: null });
     await renderApp("/settings/account/agents");
-    expect(await screen.findByText("None yet; agents are Kaeso CLI and MCP clients that act for you, with the rights you give them.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No agents yet" })).toBeInTheDocument();
+    expect(screen.getByText("Agents are Kaeso CLI and MCP clients that act for you, with the rights you give them.")).toBeInTheDocument();
   });
 
   it("keeps the registered client visible after a CLI sign-in is renamed", async () => {
@@ -411,13 +412,12 @@ describe("the agents tab", () => {
     expect((await screen.findByText("get_project_usage")).parentElement).toHaveTextContent(/Northwind Labs › proj_\w+$/);
   });
 
-  it("says when there are no tool calls yet, in one line where they would be", async () => {
+  it("says when there are no tool calls yet", async () => {
     signedIn();
     agentApi();
     on("GET", "me/agents/:agent/activity", page([]));
     await renderApp(`/settings/account/agents/${AGENT}`);
-    expect(await screen.findByText("No tool calls yet")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "No tool calls yet" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No tool calls yet" })).toBeInTheDocument();
   });
 
   it("says when the activity couldn't load", async () => {

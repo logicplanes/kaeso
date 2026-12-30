@@ -1,3 +1,4 @@
+import type { UserEvent } from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import type { InstanceUserView } from "~/api/generated/types";
@@ -40,6 +41,12 @@ async function openUser(u: InstanceUserView) {
   const sheet = await screen.findByRole("dialog", { name: u.name });
   await within(sheet).findByText(u.id);
   return { ...rendered, sheet };
+}
+
+/** Chooses whose state the list shows. */
+async function inState(user: UserEvent, name: string) {
+  await user.click(screen.getByRole("combobox", { name: "State" }));
+  await user.click(await screen.findByRole("option", { name }));
 }
 
 describe("instance users list", () => {
@@ -176,13 +183,13 @@ describe("instance users list", () => {
     users([GRACE]);
     const { user } = await renderApp(PATH);
     await within(table()).findByText("Grace Hopper");
-    await user.click(screen.getByRole("tab", { name: "Deactivated" }));
+    await inState(user, "Deactivated");
     expect(await screen.findByText("No deactivated users")).toBeInTheDocument();
     expect(new URLSearchParams(window.location.search).get("state")).toBe("deactivated");
     expect(userQueries().at(-1)).toEqual({ limit: "100", state: "deactivated" });
-    await user.click(screen.getByRole("tab", { name: "Deleted" }));
+    await inState(user, "Deleted");
     expect(await screen.findByText("No deleted users")).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "All" }));
+    await inState(user, "Every state");
     expect(await within(table()).findByText("Grace Hopper")).toBeInTheDocument();
     expect(window.location.search).toBe("");
   });

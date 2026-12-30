@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Empty, Link, Section, SettingsGroup, SettingsRow } from "@logicplanes/kaeso-ui";
+import { Badge, Empty, Link, Section, SettingsGroup, SettingsRow, icons } from "@logicplanes/kaeso-ui";
 import { agentDates, agentLabel } from "~/format/agent";
 import { docsPage } from "~/format/docs";
 import { agentCatalogueQuery, agentsQuery, grantableQuery } from "~/api/queries/agents";
@@ -46,8 +46,10 @@ export function AgentsPage() {
           <RowsLoading rows={2} />
         ) : list.length === 0 ? (
           <Empty
-            size="compact"
-            title={t("account.noAgents", "None yet; agents are Kaeso CLI and MCP clients that act for you, with the rights you give them.")}
+            size="card"
+            icon={icons.agent}
+            title={t("account.noAgents", "No agents yet")}
+            description={t("account.noAgentsHint", "Agents are Kaeso CLI and MCP clients that act for you, with the rights you give them.")}
           />
         ) : (
           <SettingsGroup>

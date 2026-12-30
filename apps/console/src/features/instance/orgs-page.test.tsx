@@ -199,15 +199,18 @@ describe("instance organizations list", () => {
     }
   });
 
-  it("orders by deletion date with the tabs beside the search", async () => {
+  it("orders by deletion date with the menu beside the search", async () => {
     signedIn();
     orgs();
     const { user } = await renderApp(PATH);
     await within(table()).findByText("Northwind Labs");
-    expect(screen.getByRole("tab", { name: "Newest first" })).toHaveAttribute("aria-selected", "true");
-    await user.click(screen.getByRole("tab", { name: "Deletion due first" }));
+    const order = () => screen.getByRole("combobox", { name: "Order" });
+    expect(order()).toHaveTextContent("Newest first");
+    await user.click(order());
+    await user.click(await screen.findByRole("option", { name: "Deletion due first" }));
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("sort")).toBe("deletion"));
-    await user.click(screen.getByRole("tab", { name: "Newest first" }));
+    await user.click(order());
+    await user.click(await screen.findByRole("option", { name: "Newest first" }));
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("sort")).toBeNull());
   });
 

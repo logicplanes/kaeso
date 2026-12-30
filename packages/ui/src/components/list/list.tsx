@@ -555,7 +555,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
             if (e.currentTarget.contains(e.target) && !e.relatedTarget) lastFocus.current = null;
           }}
           onWheel={retryRows}
-          className={cn("relative flex flex-col outline-none", inset && "overflow-hidden rounded-group bg-raised shadow-xs first:mt-16", className)}
+          className={cn("relative flex flex-col outline-none", inset && "overflow-hidden rounded-group bg-raised shadow-xs", className)}
         >
           {headed && (
             <Headings

@@ -8,6 +8,7 @@ import { AuditExportButton, AuditLog } from "~/kaeso/audit-log";
 import { userLabel, type PartyLabel, type PartyRef } from "~/kaeso/party";
 import { InstancePage } from "./instance-page";
 import { t } from "~/i18n";
+import { PageSection } from "~/shell/settings-page";
 
 const unique = (ids: (string | null | undefined)[]): string[] => [...new Set(ids.filter((id): id is string => !!id))];
 const loaded = <T,>(results: { data?: T | undefined }[]): T[] => results.flatMap((r) => (r.data ? [r.data] : []));
@@ -59,17 +60,19 @@ export function InstanceAuditLogPage({ search }: { search: AuditSearch }) {
       // Instance admins hold every instance right, `instance.audit_log.export` included.
       actions={<AuditExportButton scope={{ instance: true }} filters={filters} />}
     >
-      <AuditLog
-        scope={{ instance: true }}
-        search={search}
-        onSearch={(next) => void navigate({ to: "/settings/instance/audit-log", search: next, replace: true })}
-        partyLabel={partyLabel}
-        actors={actors}
-        onActorSearch={setActorQuery}
-        actorsLoading={found.isFetching}
-        targetName={targetName}
-        targetHref={targetHref}
-      />
+      <PageSection title={t("kaeso.audit.changes", "Recorded changes")}>
+        <AuditLog
+          scope={{ instance: true }}
+          search={search}
+          onSearch={(next) => void navigate({ to: "/settings/instance/audit-log", search: next, replace: true })}
+          partyLabel={partyLabel}
+          actors={actors}
+          onActorSearch={setActorQuery}
+          actorsLoading={found.isFetching}
+          targetName={targetName}
+          targetHref={targetHref}
+        />
+      </PageSection>
     </InstancePage>
   );
 }

@@ -11,15 +11,14 @@ export function DesktopPage() {
     windows: t("account.desktopWindows", "Kaeso app for Windows"),
     linux: t("account.desktopLinux", "Kaeso app for Linux"),
   };
-  const version = updates?.version ? t("account.desktopVersion", "Version {version}", { version: updates.version }) : undefined;
   return (
     <SettingsPage title={t("account.desktop", "Desktop")} context={t("account.title", "Account")}>
       {platform && (
-        <Section spacing="settings">
+        <Section spacing="settings" title={apps[platform]}>
           <SettingsGroup>
             <SettingsRow
-              title={apps[platform]}
-              description={updates ? version : t("account.desktopNoUpdates", "This copy of the app doesn't update itself.")}
+              title={t("instance.version", "Version")}
+              description={updates ? updates.version : t("account.desktopNoUpdates", "This copy of the app doesn't update itself.")}
               control={
                 updates && (
                   <Button size="sm" onClick={() => checkForUpdates()}>

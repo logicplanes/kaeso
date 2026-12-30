@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Avatar, Badge, Button, DialogScope, Empty, List, Menu, SelectionAction, Status, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Avatar, Badge, Button, DialogScope, Empty, List, Menu, Select, SelectionAction, Status, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
-import { ScopeTabs, type Scope } from "~/kaeso/scope-tabs";
+import type { Scope } from "~/kaeso/scope-tabs";
 import { api, data } from "~/api/client";
 import type { InviteView } from "~/api/generated/types";
 import { invitesQuery, orgMembersQuery } from "~/api/queries/orgs";
@@ -17,7 +17,7 @@ import type { InviteDraft } from "./invite-dialog";
 import { LoadFailed } from "./load-failed";
 import { InviteDialog } from "./member-parts";
 import { useBar } from "~/shell/use-phone";
-import { PageFilters } from "~/shell/settings-page";
+import { PageEmpty, PageFilters, PageWaits, RowsLoading, useNothingAtAll } from "~/shell/settings-page";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
 import { NoEmail, copyInviteLinkCommand } from "~/kaeso/no-email";
@@ -52,6 +52,7 @@ export function InvitesPanel({ org }: { org: string }) {
   const [scope, setScope] = useState<Scope>("active");
   const all = scope === "all";
   const invites = useQuery({ ...invitesQuery(org, !all), enabled: rights.has("members.view") });
+  const { none, unsure } = useNothingAtAll(invites, !all, invitesQuery(org, false));
   const members = useQuery({ ...orgMembersQuery(org), enabled: rights.has("members.view") });
   const projects = useQuery(orgProjectsQuery(org, true));
   const [revoking, setRevoking] = useState<InviteView | null>(null);
@@ -170,60 +171,72 @@ export function InvitesPanel({ org }: { org: string }) {
 
   return (
     <>
-      <PageFilters
-        tabs={
-          <ScopeTabs
-            label={t("org.invites.title", "Invitations")}
-            value={scope}
-            onChange={setScope}
-            activeLabel={t("org.invites.pending", "Pending")}
-            archivedLabel={null}
+      {(invites.isPending || unsure) && <PageWaits />}
+      {unsure ? (
+        <RowsLoading rows={3} />
+      ) : none ? (
+        <PageEmpty
+          icon={icons.mail}
+          title={t("org.invites.noneYet", "No invitations yet")}
+          description={
+            mails
+              ? t("org.invites.noneYetHint", "Invite people by email; each link works for 21 days.")
+              : t("org.invite.whoHintNoMail", "Each invitation works for 21 days.")
+          }
+        />
+      ) : (
+        <>
+          <PageFilters>
+            <Select
+              aria-label={t("org.invites.title", "Invitations")}
+              size="sm"
+              icon={icons.filter}
+              value={scope}
+              onValueChange={(v) => setScope(v === "all" ? "all" : "active")}
+              options={[
+                { value: "active", label: t("org.invites.pending", "Pending") },
+                { value: "all", label: t("common.all", "All") },
+              ]}
+            />
+          </PageFilters>
+          {!mails && !!list.length && (
+            <div className="mb-12">
+              <NoEmail>
+                {t("org.invites.noMail", "Nobody was told of these invitations. The menu of each has the command that prints its link where the gateway runs.")}
+              </NoEmail>
+            </div>
+          )}
+          <List
+            density="comfortable"
+            aria-label={t("org.invites.title", "Invitations")}
+            items={items}
+            selectable={!all && canRevoke}
+            selectOnLeading
+            selected={selected}
+            onSelectedChange={setSelected}
+            selectionActions={
+              <SelectionAction icon={icons.delete} danger onClick={() => setBulkOpen(true)}>
+                {t("org.invites.revoke", "Revoke")}
+              </SelectionAction>
+            }
+            wrapSubtitle
+            loading={invites.isPending}
+            ghost={invites.isPending && { leading: !phone, meta: 1 }}
+            empty={
+              invites.isError ? (
+                <LoadFailed query={invites} title={t("org.invites.loadFailed", "The invitations couldn't load")} size="md" />
+              ) : (
+                <Empty
+                  size="card"
+                  icon={icons.mail}
+                  title={t("org.invites.nonePending", "No pending invitations")}
+                  description={t("org.invites.nonePendingHint", "Accepted, revoked and expired invitations are under All.")}
+                />
+              )
+            }
           />
-        }
-      />
-      {!mails && !!list.length && (
-        <div className="mb-16">
-          <NoEmail>
-            {t("org.invites.noMail", "Nobody was told of these invitations. The menu of each has the command that prints its link where the gateway runs.")}
-          </NoEmail>
-        </div>
+        </>
       )}
-      <List
-        density="comfortable"
-        aria-label={t("org.invites.title", "Invitations")}
-        items={items}
-        selectable={!all && canRevoke}
-        selectOnLeading
-        selected={selected}
-        onSelectedChange={setSelected}
-        selectionActions={
-          <SelectionAction icon={icons.delete} danger onClick={() => setBulkOpen(true)}>
-            {t("org.invites.revoke", "Revoke")}
-          </SelectionAction>
-        }
-        wrapSubtitle
-        loading={invites.isPending}
-        ghost={!invites.isError && { leading: !phone, meta: 1 }}
-        empty={
-          invites.isError ? (
-            <LoadFailed query={invites} title={t("org.invites.loadFailed", "The invitations couldn't load")} size="md" />
-          ) : all ? (
-            <Empty
-              title={t("org.invites.noneYet", "No invitations yet")}
-              description={
-                mails
-                  ? t("org.invites.noneYetHint", "Invite people by email; each link works for 21 days.")
-                  : t("org.invite.whoHintNoMail", "Each invitation works for 21 days.")
-              }
-            />
-          ) : (
-            <Empty
-              title={t("org.invites.nonePending", "No pending invitations")}
-              description={t("org.invites.nonePendingHint", "Accepted, revoked and expired invitations are under All.")}
-            />
-          )
-        }
-      />
       {revoking && (
         <DialogScope open={revokeOpen}>
           <RevokeDialog org={org} invite={revoking} open={revokeOpen} onOpenChange={setRevokeOpen} />

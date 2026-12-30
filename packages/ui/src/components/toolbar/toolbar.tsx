@@ -11,8 +11,8 @@ export const KAESO_TOOLBAR_VARIANTS = {
   size: {
     md: { classes: "px-gutter py-8", description: "Under a page's header: the gutter at its sides, 48px tall with one line of controls (default)" },
     inset: {
-      classes: "py-16",
-      description: "In a settings column, chosen there by itself: no side padding, 16px above it and above the list under it",
+      classes: "pb-12",
+      description: "In a settings column, chosen there by itself: no side padding, 12px above the list under it",
     },
   },
 } as const;
@@ -66,6 +66,7 @@ const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar(
   return (
     <div
       ref={ref}
+      {...(size === "inset" ? { "data-settings-line": "" } : {})}
       className={cn("rings-quiet phone-controls-soft flex min-w-0 shrink-0 items-start gap-8", KAESO_TOOLBAR_VARIANTS.size[size].classes, className)}
       onFocus={(e) => {
         onFocus?.(e);
@@ -81,7 +82,7 @@ const Root = forwardRef<HTMLDivElement, ToolbarProps>(function Toolbar(
       }}
       {...props}
     >
-      <div ref={beside} className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-16 gap-y-8">
+      <div ref={beside} className={cn("flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-16", size === "inset" ? "gap-y-12" : "gap-y-8")}>
         {tabs && <div className="flex max-w-full min-w-0">{tabs}</div>}
         {holds && (
           <div

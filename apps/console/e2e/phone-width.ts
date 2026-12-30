@@ -14,7 +14,7 @@ const PHONE = { ...phone, viewport: { width: 390, height: 844 }, reducedMotion: 
 // Read from the generated route tree and Analytics' splits, so a new page or view is checked without being listed here.
 const tree = readFileSync(new URL("../src/routeTree.gen.ts", import.meta.url), "utf8");
 const byFullPath = tree.slice(tree.indexOf("export interface FileRoutesByFullPath {"));
-const ROUTES = [
+export const ROUTES = [
   ...new Set([...byFullPath.slice(0, byFullPath.indexOf("\n}")).matchAll(/^ {2}'(\/[^']*)': typeof /gm)].map((m) => (m[1] ?? "").replace(/(.)\/$/, "$1"))),
 ];
 // The other widths a page is read at: a small and a large phone, both sides of the phone's and the tablet's bar, and a phone on its side.
@@ -48,20 +48,20 @@ const TABS: Record<string, string[]> = {
   "/settings/instance/users": ["?tab=invites"],
 };
 
-interface Ids {
+export interface Ids {
   org: string;
   project: string;
   share: string;
 }
 
-interface Owner {
+export interface Owner {
   ids: Ids;
   cookies: Cookie[];
 }
 
 // Signed in once for the file: the gateway limits sign-in attempts, and the shared helper waits for the sidebar,
 // which a phone keeps in its navigation sheet.
-async function signIn(browser: Browser): Promise<Owner> {
+export async function signIn(browser: Browser): Promise<Owner> {
   const context = await browser.newContext();
   try {
     const page = await context.newPage();
@@ -93,7 +93,7 @@ async function signIn(browser: Browser): Promise<Owner> {
   }
 }
 
-function urls(route: string, { org, project, share }: Ids): string[] {
+export function urls(route: string, { org, project, share }: Ids): string[] {
   const filled = (view: string) =>
     route
       .replace("$instanceOrg", org)

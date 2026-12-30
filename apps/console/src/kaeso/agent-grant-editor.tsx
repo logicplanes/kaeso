@@ -201,7 +201,7 @@ export function AgentGrantEditor({
       }
     >
       {children && <div className="mb-24">{children}</div>}
-      <Tabs value={tab} onValueChange={setTab}>
+      <Tabs variant="pill" value={tab} onValueChange={setTab}>
         <Tabs.List aria-label={title}>
           <Tabs.Tab value="organizations">{t("kaeso.agents.organizations", "Organizations")}</Tabs.Tab>
           {grantable.instance.length > 0 && <Tabs.Tab value="instance">{t("kaeso.agents.instance", "Instance")}</Tabs.Tab>}

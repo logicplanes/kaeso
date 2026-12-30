@@ -23,7 +23,7 @@ import { usePageCreateAction } from "~/shell/create-action";
 import { INSIDE_REACH, Reach, useReach } from "~/shell/on-press";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
-import { PageFilters } from "~/shell/settings-page";
+import { PageFilters, PageTabs } from "~/shell/settings-page";
 import { patchSearch, type SearchPatch } from "~/search";
 
 type OrgMembersTab = "members" | "groups" | "invites" | "roles";
@@ -72,26 +72,19 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
         ) : null
       }
     >
-      <Tabs
-        className="beside:mt-16"
+      <PageTabs
+        label={t("org.members.people", "People")}
         value={tab}
-        onValueChange={(next) =>
-          void navigate({
-            to: "/settings/orgs/$org/members",
-            params: { org },
-            search: next === "groups" || next === "invites" || next === "roles" ? { tab: next } : {},
-            replace: true,
-          })
+        onChange={(next) =>
+          void navigate({ to: "/settings/orgs/$org/members", params: { org }, search: next === "members" ? {} : { tab: next }, replace: true })
         }
+        tabs={[
+          { value: "members", label: common.members() },
+          { value: "groups", label: t("org.groups.title", "Groups") },
+          { value: "invites", label: t("org.members.invites", "Invites"), ...(invited ? { count: invited } : {}) },
+          { value: "roles", label: t("org.members.roles", "Roles") },
+        ]}
       >
-        <Tabs.List aria-label={t("org.members.people", "People")}>
-          <Tabs.Tab value="members">{common.members()}</Tabs.Tab>
-          <Tabs.Tab value="groups">{t("org.groups.title", "Groups")}</Tabs.Tab>
-          <Tabs.Tab value="invites" {...(invited ? { count: invited } : {})}>
-            {t("org.members.invites", "Invites")}
-          </Tabs.Tab>
-          <Tabs.Tab value="roles">{t("org.members.roles", "Roles")}</Tabs.Tab>
-        </Tabs.List>
         <Tabs.Panel value="members">
           <MembersPanel org={org} member={search.member} role={search.role} onRole={(role) => setSearch({ role })} onOpen={(member) => setSearch({ member })} />
         </Tabs.Panel>
@@ -122,7 +115,7 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
             }}
           />
         </Tabs.Panel>
-      </Tabs>
+      </PageTabs>
       <OrgMemberSheet org={org} userId={search.member} onClose={() => setSearch({ member: undefined })} />
       {inviting && (
         <InviteDialog
@@ -207,7 +200,7 @@ function MembersPanel({
           aria-label={common.members()}
           items={items}
           loading={members.isPending}
-          ghost={!members.isError && { leading: true, meta: 1 }}
+          ghost={members.isPending && { leading: true, meta: 1 }}
           activeRowId={member}
           onOpen={(item) => onOpen(item.id)}
           empty={
@@ -215,6 +208,8 @@ function MembersPanel({
               <LoadFailed query={members} title={t("org.members.loadFailed", "The members couldn't load")} size="md" />
             ) : words ? (
               <Empty
+                size="card"
+                icon={icons.search}
                 title={t("org.members.noneMatch", "No members match “{query}”", { query: query.trim() })}
                 description={t("org.members.searchAnother", "Search by another name or email address.")}
                 actions={
@@ -225,6 +220,8 @@ function MembersPanel({
               />
             ) : role ? (
               <Empty
+                size="card"
+                icon={icons.search}
                 title={t("org.members.noneWithRole", "No members with the {role} role", { role: roles.find((r) => r.id === role)?.name ?? role })}
                 description={t("org.members.noneWithRoleHint", "Choose another role, or every role, to see the others.")}
                 actions={
@@ -234,7 +231,7 @@ function MembersPanel({
                 }
               />
             ) : (
-              <Empty title={t("org.members.none", "No members")} />
+              <Empty size="card" icon={icons.members} title={t("org.members.none", "No members")} />
             )
           }
         />

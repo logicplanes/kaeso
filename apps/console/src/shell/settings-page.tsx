@@ -1,25 +1,91 @@
-import { createContext, useContext, type ComponentProps, type ReactNode } from "react";
-import { AppFrame, SettingsGroup, SettingsRow, Section, Skeleton, Toolbar } from "@logicplanes/kaeso-ui";
+import { createContext, useContext, useLayoutEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { useQuery, type UseQueryOptions, type UseQueryResult } from "@tanstack/react-query";
+import { AppFrame, Empty, SettingsGroup, SettingsRow, Section, Skeleton, Tabs, Toolbar } from "@logicplanes/kaeso-ui";
+import { handsOver } from "@logicplanes/kaeso-ui/utils";
 import { usePageTitle } from "./title";
 import { useBar } from "./use-phone";
 
-// A page's one action is named once, with the page. A phone has it in its bar; beside the sidebar it stands where the page
-// puts its `PageFilters` or `PageSection`: at the right end of the row above the list it adds to.
+// A page's one action is named once, with the page. A phone has it in its bar; beside the sidebar it stands at the end of the
+// page's first line. While the page is empty it stands in the middle of the empty card, and nowhere else.
 const PageAction = createContext<ReactNode>(null);
+const Emptiness = createContext<{ action: ReactNode; tell: (empty: boolean) => void }>({ action: null, tell: () => undefined });
 
-/** The row of tabs and filters over a settings page's list, with the page's action at its right end. */
+/** A line of a settings page that holds a choice or filters instead of a heading; the page's first one ends with its action. */
 export function PageFilters(props: Omit<ComponentProps<typeof Toolbar>, "action" | "ref">) {
   const action = useContext(PageAction);
   return <Toolbar {...props} {...(action ? { action } : {})} />;
 }
 
-/**
- * The section a settings page's action adds to, where no row of filters stands over it. `count` stands opposite the action
- * once it is known, and only there: a line of its own that comes with the list would push the list down.
- */
-export function PageSection({ count, ...props }: Omit<ComponentProps<typeof Section>, "actions" | "ref"> & { count?: string | undefined }) {
+/** What a settings page's action adds to, under a heading. */
+export function PageSection({ children, ...props }: Omit<ComponentProps<typeof Section>, "actions" | "ref" | "spacing"> & { title: ReactNode }) {
   const actions = useContext(PageAction);
-  return <Section spacing="settings" {...props} {...(actions ? { actions, ...(count ? { title: count } : {}) } : {})} />;
+  return (
+    <Section spacing="settings" {...props} {...(actions ? { actions } : {})}>
+      <PageAction value={null}>{children}</PageAction>
+    </Section>
+  );
+}
+
+/** A settings page of several parts: the choice between them is its first line. */
+export function PageTabs<T extends string>({
+  label,
+  value,
+  onChange,
+  tabs,
+  children,
+}: {
+  label: string;
+  value: T;
+  onChange: (value: T) => void;
+  tabs: { value: T; label: string; count?: number | undefined }[];
+  children: ReactNode;
+}) {
+  return (
+    <Tabs variant="pill" value={value} onValueChange={(next) => onChange(next as T)}>
+      <PageFilters
+        tabs={
+          <Tabs.List aria-label={label}>
+            {tabs.map(({ label: name, ...tab }) => (
+              <Tabs.Tab key={tab.value} {...tab}>
+                {name}
+              </Tabs.Tab>
+            ))}
+          </Tabs.List>
+        }
+      />
+      <PageAction value={null}>{children}</PageAction>
+    </Tabs>
+  );
+}
+
+/** A settings page, or a part of it, that holds nothing yet: what is missing, what it is good for, and the page's action or `children`. */
+export function PageEmpty({ children, ...props }: Pick<ComponentProps<typeof Empty>, "icon" | "title" | "description"> & { children?: ReactNode }) {
+  const { action, tell } = useContext(Emptiness);
+  useLayoutEffect(() => {
+    tell(true);
+    return () => tell(false);
+  }, [tell]);
+  return <Empty ref={handsOver} size="card" {...props} actions={children ?? action} />;
+}
+
+/** While a settings page doesn't know yet whether it holds anything: its action comes with the answer, in the line or in the empty card, and never moves. */
+export function PageWaits() {
+  const { tell } = useContext(Emptiness);
+  useLayoutEffect(() => {
+    tell(true);
+    return () => tell(false);
+  }, [tell]);
+  return null;
+}
+
+/** What a settings page begins with where that is larger than a line, such as the version that runs. */
+export function PageHead({ children }: { children: ReactNode }) {
+  return (
+    // The room stands within: the apps for Mac take a page's first margin away.
+    <div data-settings-top="" className="-mb-4 grid">
+      <div className="mt-24 min-w-0">{children}</div>
+    </div>
+  );
 }
 
 export function SettingsPage({
@@ -31,15 +97,20 @@ export function SettingsPage({
   title: string;
   /** Whose page it is, for the browser's tab and history, where "General" alone would be one of three. The page shows its title alone. */
   context?: string | undefined;
-  /** What the page is for doing, at most one: `PageFilters` or `PageSection` puts it above the list it adds to. */
+  /** What the page is for doing, at most one: it stands at the end of the first line, or in the empty card. */
   actions?: ReactNode;
   children: ReactNode;
 }) {
   usePageTitle(title, context);
   const bar = useBar();
+  const [empty, tell] = useState(false);
+  const shown = empty ? null : actions;
+  const emptiness = useMemo(() => ({ action: actions, tell }), [actions]);
   return (
-    <AppFrame.Settings title={title} {...(actions && bar ? { actions } : {})}>
-      <PageAction value={bar ? null : actions}>{children}</PageAction>
+    <AppFrame.Settings title={title} {...(shown && bar ? { actions: shown } : {})}>
+      <Emptiness value={emptiness}>
+        <PageAction value={bar ? null : shown}>{children}</PageAction>
+      </Emptiness>
     </AppFrame.Settings>
   );
 }
@@ -103,4 +174,40 @@ export function SettingsLoading({ rows = 3, sections }: { rows?: number; section
       <RowsLoading {...shape} announce={i === 0} />
     </Section>
   ));
+}
+
+export interface Fact {
+  label: string;
+  value: ReactNode;
+  detail?: string | undefined;
+}
+
+/** Figures on a settings page, each on a row of its card: what it is, what it means, and how much. */
+export function FactRows({ items, loading, "aria-label": label }: { items: Fact[]; loading: boolean; "aria-label": string }) {
+  return (
+    <SettingsGroup aria-label={label} aria-busy={loading || undefined}>
+      {items.map((f) => (
+        <SettingsRow
+          key={f.label}
+          title={f.label}
+          description={loading ? <Skeleton shape="word" className="w-96" /> : f.detail}
+          value={loading ? <Skeleton shape="word" className="w-64" /> : f.value}
+        />
+      ))}
+    </SettingsGroup>
+  );
+}
+
+/**
+ * Whether a list that shows its active entries first has none of any kind, so there is nothing to choose between either.
+ * Every entry is asked for only once there is no active one; until that answer is in, `unsure`.
+ */
+export function useNothingAtAll<T, K extends readonly unknown[]>(
+  active: Pick<UseQueryResult<T[]>, "data">,
+  onlyActive: boolean,
+  every: UseQueryOptions<T[], Error, T[], K>,
+): { none: boolean; unsure: boolean } {
+  const bare = onlyActive && active.data?.length === 0;
+  const all = useQuery({ ...every, enabled: bare });
+  return { none: bare && all.data?.length === 0, unsure: bare && all.isPending };
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, CodeBlock, Link, SettingsPanel, Skeleton, Status, Text, TextAction, VersionHead, icons } from "@logicplanes/kaeso-ui";
+import { Badge, Button, CodeBlock, Link, Section, SettingsPanel, Skeleton, Status, Text, TextAction, VersionHead, icons } from "@logicplanes/kaeso-ui";
 import type { ReleaseView, UpdateJobView, UpdatesView } from "~/api/generated/types";
 import { updateJobQuery } from "~/api/queries/instance";
 import { whatsNewQuery } from "~/api/queries/whats-new";
@@ -10,6 +10,7 @@ import type { ReleaseToRead } from "~/kaeso/release/release-notes";
 import { OnAsk } from "~/kaeso/on-ask";
 import { lazyReady } from "~/shell/lazy-ready";
 import { t } from "~/i18n";
+import { PageHead } from "~/shell/settings-page";
 import { listOf } from "~/format/list";
 import { manual, outcomeShown } from "./update-status";
 import { nextText, outSince, updatingSince, whenChecked } from "./update-when";
@@ -54,13 +55,22 @@ function useFollowed(u: UpdatesView) {
 }
 
 // From a release that is out to its steps to its end the panel may grow once, for the steps, and never gets lower.
-function Card({ state, foot, children }: { state: string; foot: ReactNode; children: ReactNode }) {
+function Card({ state, foot, children }: { state: keyof typeof CARD; foot: ReactNode; children: ReactNode }) {
   return (
-    <SettingsPanel state={state} foot={foot} aria-label={t("instance.version", "Version")}>
-      {children}
-    </SettingsPanel>
+    <Section spacing="settings" title={CARD[state]()}>
+      <SettingsPanel state={state} foot={foot} aria-label={t("instance.version", "Version")}>
+        {children}
+      </SettingsPanel>
+    </Section>
   );
 }
+
+const CARD = {
+  running: () => t("instance.updates.cardRunning", "Updating"),
+  done: () => t("instance.updates.cardDone", "Just updated"),
+  failed: () => t("instance.updates.cardFailed", "Last update"),
+  out: () => t("instance.updates.cardOut", "New version"),
+};
 
 interface HeadProps {
   version: string;
@@ -123,11 +133,13 @@ const Guide = ({ href, primary = false }: { href: string; primary?: boolean }) =
 /** The head of a page that is up to date, while its status loads. */
 export function UpdateStateLoading() {
   return (
-    <VersionHead place="page" version={<Skeleton announce shape="word" className="w-120" />} actions={<Skeleton shape="field" className="w-120" />}>
-      <span>
-        <Skeleton shape="word" className="w-240" />
-      </span>
-    </VersionHead>
+    <PageHead>
+      <VersionHead place="page" version={<Skeleton announce shape="word" className="w-120" />} actions={<Skeleton shape="field" className="w-120" />}>
+        <span>
+          <Skeleton shape="word" className="w-240" />
+        </span>
+      </VersionHead>
+    </PageHead>
   );
 }
 
@@ -289,46 +301,48 @@ function UpToDate({ u, onRead }: { u: UpdatesView; onRead: Read }) {
   const updater = updaterText(u);
   const { error, last_success_at: last } = u.check;
   return (
-    <section aria-label={t("instance.version", "Version")} className="flex flex-col gap-8">
-      <Head
-        place="page"
-        version={u.current}
-        action={news.isPending ? <Skeleton shape="field" className="w-120" /> : running?.version === u.current && <Notes onClick={() => onRead([running])} />}
-      >
-        {error ? (
-          <>
-            <Status tone="warning" icon={icons.warning}>
-              {t("instance.updates.lastCheckFailed", "The last check failed")}
-            </Status>
+    <PageHead>
+      <section aria-label={t("instance.version", "Version")} className="flex flex-col gap-8">
+        <Head
+          place="page"
+          version={u.current}
+          action={news.isPending ? <Skeleton shape="field" className="w-120" /> : running?.version === u.current && <Notes onClick={() => onRead([running])} />}
+        >
+          {error ? (
+            <>
+              <Status tone="warning" icon={icons.warning}>
+                {t("instance.updates.lastCheckFailed", "The last check failed")}
+              </Status>
+              <Dot />
+              <span>{checkErrorText(error)}</span>
+            </>
+          ) : (
+            <>
+              {u.state === "up_to_date" && (
+                <>
+                  <Status tone="success" icon={icons.success}>
+                    {t("instance.updates.upToDate", "Up to date")}
+                  </Status>
+                  <Dot />
+                </>
+              )}
+              <CheckLine u={u} />
+            </>
+          )}
+        </Head>
+        {error && (
+          <Text variant="small" tone="secondary" className="flex flex-wrap items-center gap-x-8">
+            <span>
+              {last && u.state === "up_to_date"
+                ? t("instance.updates.upToDateWhen", "Up to date when last checked, {when}. Kaeso tries again by itself.", { when: whenChecked(last) })
+                : t("instance.updates.triesAgain", "Kaeso tries again by itself.")}
+            </span>
             <Dot />
-            <span>{checkErrorText(error)}</span>
-          </>
-        ) : (
-          <>
-            {u.state === "up_to_date" && (
-              <>
-                <Status tone="success" icon={icons.success}>
-                  {t("instance.updates.upToDate", "Up to date")}
-                </Status>
-                <Dot />
-              </>
-            )}
-            <CheckLine u={u} />
-          </>
+            <CheckNow />
+          </Text>
         )}
-      </Head>
-      {error && (
-        <Text variant="small" tone="secondary" className="flex flex-wrap items-center gap-x-8">
-          <span>
-            {last && u.state === "up_to_date"
-              ? t("instance.updates.upToDateWhen", "Up to date when last checked, {when}. Kaeso tries again by itself.", { when: whenChecked(last) })
-              : t("instance.updates.triesAgain", "Kaeso tries again by itself.")}
-          </span>
-          <Dot />
-          <CheckNow />
-        </Text>
-      )}
-      {updater && <Status tone="warning">{updater}</Status>}
-    </section>
+        {updater && <Status tone="warning">{updater}</Status>}
+      </section>
+    </PageHead>
   );
 }

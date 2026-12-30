@@ -18,7 +18,7 @@ async function cellOf(name: string) {
 
 async function openCreate() {
   const view = await renderApp(PATH);
-  await screen.findByText("No active platform keys");
+  await screen.findByText("No platform keys yet");
   await view.user.click(screen.getAllByRole("button", { name: "Create platform key" })[0] as HTMLElement);
   const dialog = await screen.findByRole("dialog", { name: "Create platform key" });
   return { ...view, dialog };
@@ -73,15 +73,14 @@ describe("platform keys", () => {
     expect(await screen.findByText("No archived platform keys")).toBeInTheDocument();
   });
 
-  it("says when there are no active keys, and none at all under All", async () => {
+  it("says when there are no keys at all, with the action there and nothing to choose between", async () => {
     signedIn();
     on("GET", "orgs/:org/platform-keys", paged([]));
-    const { user } = await renderApp(PATH);
-    expect(await screen.findByText("No active platform keys")).toBeInTheDocument();
-    expect(screen.getByText("Create one for scripts that manage the organization; archived keys are under Archived.")).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "All" }));
-    expect(await screen.findByText("No platform keys yet")).toBeInTheDocument();
+    await renderApp(PATH);
+    expect(await screen.findByRole("heading", { name: "No platform keys yet" })).toBeInTheDocument();
     expect(screen.getByText("Create one for scripts that manage the organization through the Platform API.")).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Create platform key" })).toHaveLength(1);
     expect(keyQueries()).toEqual(["false", "true"]);
   });
 
@@ -368,7 +367,7 @@ describe("creating a platform key", () => {
     on("GET", "orgs/:org/platform-keys", paged([]));
     on("POST", "orgs/:org/platform-keys", createdPlatformKey());
     const { user } = await renderApp(PATH);
-    await screen.findByText("No active platform keys");
+    await screen.findByText("No platform keys yet");
     await user.keyboard("c");
     const dialog = await screen.findByRole("dialog", { name: "Create platform key" });
     await fill(user, within(dialog).getByRole("textbox", { name: "Name" }), "Terraform");

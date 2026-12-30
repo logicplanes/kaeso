@@ -2,7 +2,7 @@ import { createRef } from "react";
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { Logo } from "./logo.js";
-import { AuthLayout } from "../section/section.js";
+import { AuthLayout } from "../section/auth-layout.js";
 import { Sidebar } from "../sidebar/sidebar.js";
 
 describe("the navigation wordmark", () => {

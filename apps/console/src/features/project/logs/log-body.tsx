@@ -152,7 +152,7 @@ export function LogBody({
   const canContent = rights.has("logs.content.view");
   return (
     <Again value={again}>
-      <Tabs value={tab} onValueChange={setTab}>
+      <Tabs variant="pill" value={tab} onValueChange={setTab}>
         <Tabs.List aria-label={t("logs.inspector.title", "Request")}>
           <Tabs.Tab value="overview">{t("logs.inspector.overview", "Overview")}</Tabs.Tab>
           <Tabs.Tab value="request">{t("logs.inspector.request", "Request")}</Tabs.Tab>

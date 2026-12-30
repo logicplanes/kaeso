@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertDialog, Button, DialogScope, SettingsGroup, SettingsRow, Section, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, DialogScope, SettingsGroup, SettingsRow, Section, Text, icons } from "@logicplanes/kaeso-ui";
 import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
 import type { MyMembership } from "~/api/generated/types";
@@ -9,7 +9,7 @@ import { everyProjectRights, membershipsQuery, useMemberships, useSession } from
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { projectPath } from "~/shell/pages";
 import { ProjectPicture } from "~/kaeso/project-picture";
-import { SettingsPage } from "~/shell/settings-page";
+import { PageEmpty, SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
 import { SavedSwitch } from "~/kaeso/saved-switch";
 import { tRich } from "~/i18n/rich";
@@ -25,9 +25,15 @@ export function MembershipsPage() {
   };
   return (
     <SettingsPage title={t("account.memberships", "Memberships")} context={t("account.title", "Account")}>
-      {memberships.length === 0 && <Text tone="secondary">{t("account.noMemberships", "You don't belong to an organization.")}</Text>}
+      {memberships.length === 0 && (
+        <PageEmpty
+          icon={icons.organization}
+          title={t("account.noMemberships", "You don't belong to an organization")}
+          description={t("account.noMembershipsHint", "The organizations you join, and your projects in them, appear here.")}
+        />
+      )}
       {memberships.map((m) => (
-        <Section spacing="settings" key={m.org_id} title={m.org_name} description={t("account.orgRole", "{role} of the organization", { role: m.role.name })}>
+        <Section spacing="settings" key={m.org_id} title={m.org_name}>
           <SettingsGroup aria-label={t("account.projectsIn", "Projects in {org}", { org: m.org_name })}>
             {m.org_state === "scheduled_for_deletion" && (
               <SettingsRow
@@ -40,6 +46,7 @@ export function MembershipsPage() {
                 }
               />
             )}
+            <SettingsRow title={t("account.yourRole", "Your role")} value={m.role.name} />
             {m.projects.length === 0 ? (
               <SettingsRow
                 title={

@@ -7,7 +7,6 @@ import { usePhone } from "~/shell/use-phone";
 import { RoleDialog } from "./member-parts";
 import { draftFrom, type RoleDraft } from "./role-draft";
 import { RoleBody, RoleSheet } from "./role-sheet";
-import { PageSection } from "~/shell/settings-page";
 
 const rightsOf = (r: RoleView) => (r.scope === "org" && r.id === "owner" ? t("org.roles.everyRight", "Every right") : roleSize(r));
 const held = (count: number) => (count ? t("org.roles.heldBy", "Held by {count}", { count }) : t("org.roles.nobodyYet", "Nobody yet"));
@@ -49,7 +48,8 @@ export function RolesPanel({
 
   return (
     <>
-      <PageSection
+      <Section
+        spacing="settings"
         title={t("org.roles.orgRoles", "Organization roles")}
         description={t("org.roles.orgRolesHint", "One per member: their rights in the organization, and in every project.")}
       >
@@ -65,7 +65,7 @@ export function RolesPanel({
             onOpen={(item) => open(item.id)}
           />
         </Reach>
-      </PageSection>
+      </Section>
       {/* It comes with the roles, so the first list growing to its length moves nothing. */}
       {roles && (
         <Section
@@ -82,7 +82,7 @@ export function RolesPanel({
               wrapSubtitle
               activeRowId={role}
               onOpen={(item) => open(item.id)}
-              empty={<Empty title={t("org.roles.noProjectRoles", "No project roles")} />}
+              empty={<Empty size="card" title={t("org.roles.noProjectRoles", "No project roles")} />}
             />
           </Reach>
         </Section>

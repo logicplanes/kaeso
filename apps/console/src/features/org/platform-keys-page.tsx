@@ -43,7 +43,7 @@ import { usePageCreateAction } from "~/shell/create-action";
 import { toast } from "~/shell/toast";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
-import { PageFilters } from "~/shell/settings-page";
+import { PageEmpty, PageFilters, PageSection, PageWaits, RowsLoading, useNothingAtAll } from "~/shell/settings-page";
 import { LastUsed } from "~/kaeso/last-used";
 import { archiveKeyHint } from "~/kaeso/archive-key";
 
@@ -133,6 +133,7 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
     );
 
   const fetched = keys.data ?? [];
+  const { none, unsure } = useNothingAtAll(keys, scope === "active", platformKeysQuery(org, true));
   const items = (scope === "all" ? fetched : fetched.filter((k) => k.state === scope)).map((k) => {
     const expiry = expiryText(k);
     return {
@@ -171,41 +172,51 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
         )
       }
     >
-      <PageFilters tabs={<ScopeTabs label={t("org.platformKeys.title", "Platform keys")} value={scope} onChange={setScope} />} />
-      <List
-        stackOnPhone
-        aria-label={t("org.platformKeys.title", "Platform keys")}
-        items={items}
-        loading={keys.isPending}
-        ghost={!keys.isError && { meta: 1 }}
-        activeRowId={open}
-        onOpen={(item) => onOpen(item.id)}
-        empty={
-          keys.isError ? (
-            <LoadFailed query={keys} title={t("org.platformKeys.loadFailed", "The platform keys couldn't load")} size="md" />
+      {(keys.isPending || unsure) && <PageWaits />}
+      {none || unsure ? (
+        <PageSection title={t("org.platformKeys.forScripts", "For scripts and tools")}>
+          {unsure ? (
+            <RowsLoading rows={3} />
           ) : (
-            <Empty
-              title={
-                scope === "all"
-                  ? t("org.platformKeys.noneYet", "No platform keys yet")
-                  : scope === "archived"
-                    ? t("org.platformKeys.noneArchived", "No archived platform keys")
-                    : t("org.platformKeys.noneActive", "No active platform keys")
-              }
-              {...(scope === "archived"
-                ? {}
-                : {
-                    description:
-                      scope === "all"
-                        ? t("org.platformKeys.noneYetHint", "Create one for scripts that manage the organization through the Platform API.")
-                        : fetched.length > 0
-                          ? t("org.platformKeys.inactiveHint", "Disabled and expired keys are under All.")
-                          : t("org.platformKeys.noneActiveHint", "Create one for scripts that manage the organization; archived keys are under Archived."),
-                  })}
+            <PageEmpty
+              icon={icons.key}
+              title={t("org.platformKeys.noneYet", "No platform keys yet")}
+              description={t("org.platformKeys.noneYetHint", "Create one for scripts that manage the organization through the Platform API.")}
             />
-          )
-        }
-      />
+          )}
+        </PageSection>
+      ) : (
+        <>
+          <PageFilters tabs={<ScopeTabs label={t("org.platformKeys.title", "Platform keys")} value={scope} onChange={setScope} />} />
+          <List
+            stackOnPhone
+            aria-label={t("org.platformKeys.title", "Platform keys")}
+            items={items}
+            loading={keys.isPending}
+            ghost={keys.isPending && { meta: 1 }}
+            activeRowId={open}
+            onOpen={(item) => onOpen(item.id)}
+            empty={
+              keys.isError ? (
+                <LoadFailed query={keys} title={t("org.platformKeys.loadFailed", "The platform keys couldn't load")} size="md" />
+              ) : (
+                <Empty
+                  size="card"
+                  icon={icons.key}
+                  title={
+                    scope === "archived"
+                      ? t("org.platformKeys.noneArchived", "No archived platform keys")
+                      : t("org.platformKeys.noneActive", "No active platform keys")
+                  }
+                  {...(scope === "active" && fetched.length > 0
+                    ? { description: t("org.platformKeys.inactiveHint", "Disabled and expired keys are under All.") }
+                    : {})}
+                />
+              )
+            }
+          />
+        </>
+      )}
       <PlatformKeySheet org={org} keyId={open} onClose={() => onOpen(undefined)} actions={actionsFor} />
       {creating && <CreatePlatformKeyDialog org={org} onClose={() => setCreating(false)} />}
       {rotating && <RotatePlatformKeyDialog org={org} k={rotating} onClose={() => setRotating(null)} />}

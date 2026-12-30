@@ -18,6 +18,10 @@ describe("when", () => {
     expect(whenChecked(local(12, 18), evening)).toBe("on 12 Oct 2026, 18:00");
   });
 
+  it("never puts a check that is over in the future, where the server's clock is ahead", () => {
+    expect(whenChecked(local(16, 14), evening)).toBe("today at 23:30");
+  });
+
   it.each([
     [2, 0, "tomorrow at 03:00"],
     [3, 30, "tomorrow at 03:00"],

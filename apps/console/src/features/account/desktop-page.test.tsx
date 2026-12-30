@@ -40,8 +40,8 @@ describe("desktop in the Kaeso app for Mac", () => {
     signedIn();
     const { user } = await renderApp(PATH);
     expect(await screen.findByRole("heading", { name: "Desktop", level: 1 })).toBeInTheDocument();
-    expect(screen.getByText("Kaeso app for Mac")).toBeInTheDocument();
-    expect(screen.getByText("Version 9.4.2")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Kaeso app for Mac", level: 2 })).toBeInTheDocument();
+    expect(screen.getByText("9.4.2")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Check for updates" }));
     expect(app.posted).toEqual([{ type: "check-for-updates" }]);
@@ -62,9 +62,9 @@ describe("desktop in the Kaeso app for Mac", () => {
     const app = inTheApp("macos", { automatic: true, version: "9.4.2" });
     signedIn();
     await renderApp(PATH);
-    expect(await screen.findByText("Version 9.4.2")).toBeInTheDocument();
+    expect(await screen.findByText("9.4.2")).toBeInTheDocument();
     act(() => app.choose({ automatic: true, version: "9.4.3" }));
-    expect(await screen.findByText("Version 9.4.3")).toBeInTheDocument();
+    expect(await screen.findByText("9.4.3")).toBeInTheDocument();
   });
 
   it("sits next to Appearance in the account's settings", async () => {
@@ -79,8 +79,8 @@ describe("desktop in the Kaeso app for Mac", () => {
   });
 
   it.each([
-    ["de", "Einstellungen", "Desktop", "Kaeso-App für den Mac", "Version 9.4.2", "Nach Updates suchen", "Updates automatisch installieren"],
-    ["zh-CN", "设置", "桌面应用", "Mac 版 Kaeso 应用", "版本 9.4.2", "检查更新", "自动安装更新"],
+    ["de", "Einstellungen", "Desktop", "Kaeso-App für den Mac", "9.4.2", "Nach Updates suchen", "Updates automatisch installieren"],
+    ["zh-CN", "设置", "桌面应用", "Mac 版 Kaeso 应用", "9.4.2", "检查更新", "自动安装更新"],
   ] as const)("speaks %s", async (locale, settings, heading, app, version, check, automatic) => {
     inTheApp("macos", { automatic: false, version: "9.4.2" });
     signedIn({ session: whoAmI({ locale }) });
@@ -99,7 +99,7 @@ describe("desktop in the Kaeso app for Mac", () => {
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Check for updates" }));
     expect(app.posted).toEqual([{ type: "check-for-updates" }]);
-    expect(screen.queryByText(/^Version/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\d\.\d/)).not.toBeInTheDocument();
   });
 
   it("offers no check and no choice in a build of the app that can't update itself", async () => {
@@ -107,7 +107,7 @@ describe("desktop in the Kaeso app for Mac", () => {
     signedIn();
     await renderApp(PATH);
     expect(await screen.findByText("This copy of the app doesn't update itself.")).toBeInTheDocument();
-    expect(screen.getByText("Kaeso app for Mac")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Kaeso app for Mac", level: 2 })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Check for updates" })).not.toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: "Install updates automatically" })).not.toBeInTheDocument();
   });

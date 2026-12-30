@@ -285,7 +285,7 @@ describe("log settings", () => {
     expect(await screen.findByRole("table", { name: "Storage by project" })).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Deletions" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: "deletions" }));
-    expect(await screen.findByText("No deletions yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No deletions yet")).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Settings" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
@@ -294,7 +294,7 @@ describe("log settings", () => {
     signedIn();
     on("GET", "orgs/:org/logs/deletions", { data: [] });
     const { router } = await renderApp(`/settings/orgs/${ORG}/logs?tab=deletions`);
-    expect(await screen.findByText("No deletions yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No deletions yet")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(PATH);
   });
 });
@@ -331,7 +331,7 @@ describe("log storage", () => {
     on("GET", "orgs/:org/logs/storage", storage({ entries: 0, logical_bytes: 0, estimated_disk_bytes: 0, projects: [] }));
     await renderApp(`${PATH}?tab=storage`);
     expect(await screen.findByText("No request logs yet")).toBeInTheDocument();
-    expect(screen.getByText("0 with content")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
   it("says when the log storage couldn't load", async () => {

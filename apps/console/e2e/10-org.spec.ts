@@ -70,7 +70,8 @@ test("invites: an invitation is sent, resent and revoked on the Members page's I
   await page.getByRole("alertdialog").getByRole("button", { name: "Revoke invitation" }).click();
   await expect(toastText(page, "Invitation revoked")).toBeVisible();
   await expect(row).toHaveCount(0);
-  await page.getByRole("tab", { name: "All", exact: true }).click();
+  await page.getByRole("combobox", { name: "Invitations" }).click();
+  await page.getByRole("option", { name: "All", exact: true }).click();
   await expect(page.getByRole("gridcell").filter({ hasText: "temp@example.com" }).getByText("Revoked")).toBeVisible();
 
   const org = /\/settings\/orgs\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";

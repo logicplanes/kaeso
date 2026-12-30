@@ -1,3 +1,4 @@
+import type { UserEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { ORG, OTHER_PROJECT, PROJECT, project, roles, signedIn, withRights } from "~/test/fixtures";
@@ -15,6 +16,12 @@ const inviteQueries = () => requests("GET", "orgs/:org/invites").map((r) => r.qu
 async function cellOf(email: string) {
   const grid = await screen.findByRole("grid", { name: "Invitations" });
   return within(grid).findByRole("gridcell", { name: new RegExp(email) });
+}
+
+/** Chooses between the pending invitations and every one. */
+async function choose(user: UserEvent, name: string) {
+  await user.click(await screen.findByRole("combobox", { name: "Invitations" }));
+  await user.click(await screen.findByRole("option", { name }));
 }
 
 describe("organization invitations", () => {
@@ -94,14 +101,10 @@ describe("organization invitations", () => {
   it("offers the pending invitations first and every invitation under All", async () => {
     signedIn();
     on("GET", "orgs/:org/members", paged([member()]));
-    on("GET", "orgs/:org/invites", paged([]));
-    await renderApp(PATH);
-    expect(await screen.findByRole("tablist", { name: "Invitations" })).toBeInTheDocument();
-    expect(
-      within(screen.getByRole("tablist", { name: "Invitations" }))
-        .getAllByRole("tab")
-        .map((tab) => tab.textContent),
-    ).toEqual(["Pending", "All"]);
+    on("GET", "orgs/:org/invites", paged([invite()]));
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("combobox", { name: "Invitations" }));
+    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual(["Pending", "All"]);
   });
 
   it("shows every invitation with its state under All", async () => {
@@ -125,7 +128,7 @@ describe("organization invitations", () => {
     const { user } = await renderApp(PATH);
     expect(await screen.findByText("No pending invitations")).toBeInTheDocument();
     expect(screen.getByText("Accepted, revoked and expired invitations are under All.")).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "All" }));
+    await choose(user, "All");
     expect(await cellOf("accepted@example.com")).toHaveTextContent("Accepted");
     expect(await cellOf("revoked@example.com")).toHaveTextContent("Revoked");
     expect(await cellOf("revoked@example.com")).toHaveTextContent("A project · Viewer");
@@ -138,13 +141,12 @@ describe("organization invitations", () => {
     expect(inviteQueries()).toEqual(["true", "false"]);
   });
 
-  it("promises no email under All where the install sends none and nobody was invited yet", async () => {
+  it("promises no email where the install sends none and nobody was invited yet", async () => {
     signedIn();
     on("GET", "auth/methods", methods({ sends_email: false }));
     on("GET", "orgs/:org/members", paged([member()]));
     on("GET", "orgs/:org/invites", paged([]));
-    const { user } = await renderApp(PATH);
-    await user.click(await screen.findByRole("tab", { name: "All" }));
+    await renderApp(PATH);
     expect(await screen.findByText("No invitations yet")).toBeInTheDocument();
     expect(screen.getByText("Each invitation works for 21 days.")).toBeInTheDocument();
   });
@@ -167,8 +169,7 @@ describe("organization invitations", () => {
     signedIn();
     on("GET", "orgs/:org/members", paged([member()]));
     on("GET", "orgs/:org/invites", paged([]));
-    const { user } = await renderApp(PATH);
-    await user.click(await screen.findByRole("tab", { name: "All" }));
+    await renderApp(PATH);
     expect(await screen.findByText("No invitations yet")).toBeInTheDocument();
     expect(screen.getByText("Invite people by email; each link works for 21 days.")).toBeInTheDocument();
   });
@@ -261,7 +262,7 @@ describe("organization invitations", () => {
     on("GET", "orgs/:org/invites", paged([invite({ id: "inv_e", email: "expired@example.com", status: "expired" })]));
     on("POST", "orgs/:org/invites/:invite/resend", invite({ id: "inv_e", email: "expired@example.com" }));
     const { user } = await renderApp(PATH);
-    await user.click(screen.getByRole("tab", { name: "All" }));
+    await choose(user, "All");
     await user.click(await screen.findByRole("button", { name: "Actions for the invitation to expired@example.com" }));
     await user.click(await screen.findByRole("menuitem", { name: "Resend" }));
     expect(await notifications().findByText("Invitation sent to expired@example.com again")).toBeInTheDocument();
@@ -292,7 +293,7 @@ describe("organization invitations", () => {
     let arrive = () => {};
     on("GET", "orgs/:org/roles", () => new Promise((resolve) => (arrive = () => resolve(page(roles)))));
     const { user } = await renderApp(PATH);
-    await user.click(screen.getByRole("tab", { name: "All" }));
+    await choose(user, "All");
     await user.click(within(await cellOf("revoked@example.com")).getByRole("button", { name: "Invite again" }));
     const dialog = await screen.findByRole("dialog", { name: "Invite members" });
     expect(within(dialog).getByText("revoked@example.com")).toBeInTheDocument();

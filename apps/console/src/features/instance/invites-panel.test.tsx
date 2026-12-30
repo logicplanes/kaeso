@@ -1,3 +1,4 @@
+import type { UserEvent } from "@testing-library/user-event";
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { USER, signedIn } from "~/test/fixtures";
@@ -35,6 +36,12 @@ function api() {
 const list = () => screen.findByRole("grid", { name: "Invitations" });
 const row = async (email: string) => (await within(await list()).findByText(email)).closest('[role="row"]') as HTMLElement;
 
+/** Chooses between the pending invitations and every one. */
+async function choose(user: UserEvent, name: string) {
+  await user.click(await screen.findByRole("combobox", { name: "Invitations" }));
+  await user.click(await screen.findByRole("option", { name }));
+}
+
 describe("invitations to the install", () => {
   atFixtureTime();
 
@@ -47,7 +54,7 @@ describe("invitations to the install", () => {
     expect(within(await row("ada@example.com")).getByText(/expires in/)).toBeInTheDocument();
     expect(await within(await row("lin@example.com")).findByText(/Invited by an instance admin/)).toBeInTheDocument();
     expect(within(await list()).queryByText("old@example.com")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "All" }));
+    await choose(user, "All");
     expect(await within(await row("old@example.com")).findByText("Accepted")).toBeInTheDocument();
     expect(within(await row("old@example.com")).queryByRole("button")).not.toBeInTheDocument();
     expect(await row("odd@example.com")).toHaveTextContent("Bounced");
@@ -73,7 +80,7 @@ describe("invitations to the install", () => {
     on("GET", INVITES, paged([]));
     on("GET", "auth/methods", methods({ sends_email: false }));
     await renderApp(PATH);
-    expect(await screen.findByText("No pending invitations")).toBeInTheDocument();
+    expect(await screen.findByText("No invitations yet")).toBeInTheDocument();
     expect(screen.queryByText("This install doesn't send email")).not.toBeInTheDocument();
   });
 
@@ -108,14 +115,23 @@ describe("invitations to the install", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   });
 
-  it("says when there are no invitations, pending or at all", async () => {
+  it("says when nobody was ever invited, with the action there and nowhere else", async () => {
     signedIn();
     on("GET", "instance/users", paged([]));
     on("GET", INVITES, paged([]));
-    const { user } = await renderApp(PATH);
+    await renderApp(PATH);
+    expect(await screen.findByRole("heading", { name: "No invitations yet" })).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Invitations" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Invite user" })).toHaveLength(1);
+  });
+
+  it("says when none is pending any more", async () => {
+    signedIn();
+    on("GET", "instance/users", paged([]));
+    on("GET", INVITES, ({ query }: { query: URLSearchParams }) => paged(query.get("pending") === "false" ? [ACCEPTED] : []));
+    await renderApp(PATH);
     expect(await screen.findByText("No pending invitations")).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "All" }));
-    expect(await screen.findByText("No invitations yet")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Invitations" })).toBeInTheDocument();
   });
 
   it("lists the invitations from every page", async () => {

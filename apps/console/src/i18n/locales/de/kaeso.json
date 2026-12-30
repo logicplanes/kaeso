@@ -9,6 +9,7 @@
   "kaeso.audit.before": "Vorher",
   "kaeso.audit.beforeAfter": "Vorher → nachher",
   "kaeso.audit.change": "Änderung",
+  "kaeso.audit.changes": "Aufgezeichnete Änderungen",
   "kaeso.audit.clearFilters": "Filter zurücksetzen",
   "kaeso.audit.copyRequestId": "Anfrage-ID kopieren",
   "kaeso.audit.copyTargetId": "Ziel-ID kopieren",

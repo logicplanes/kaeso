@@ -42,9 +42,11 @@ export function OrgPage({
     <SettingsPage title={title} context={context} {...(actions ? { actions } : {})}>
       <Suspense fallback={null}>
         {membership?.org_state === "scheduled_for_deletion" && (
-          <Contained>
-            <ScheduledForDeletion org={org} layout="inline" />
-          </Contained>
+          <div className="mb-40">
+            <Contained>
+              <ScheduledForDeletion org={org} layout="inline" />
+            </Contained>
+          </div>
         )}
         {children}
       </Suspense>

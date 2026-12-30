@@ -48,6 +48,18 @@ afterEach(() => {
 });
 
 describe("instance updates page", () => {
+  it("says a check was just now where the server's clock is ahead of the reader's", async () => {
+    signedIn();
+    on(
+      "GET",
+      "instance/updates",
+      updates({ check: { last_checked_at: new Date(Date.now() + 14 * 3_600_000).toISOString(), last_success_at: null, next_check_at: null, error: null } }),
+    );
+    history();
+    await renderApp(PATH);
+    expect(await screen.findByText("Checked just now")).toBeInTheDocument();
+  });
+
   it("leads with the running version, whether it is up to date and when it was checked, and looks again on Check now", async () => {
     signedIn();
     on("GET", "instance/updates", updates());

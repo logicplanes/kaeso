@@ -10,6 +10,7 @@ import { t } from "~/i18n";
 import { AuditExportButton, AuditLog } from "~/kaeso/audit-log";
 import { projectPath } from "~/shell/pages";
 import { OrgPage } from "./org-page";
+import { PageSection } from "~/shell/settings-page";
 import { useOrgPartyLabel } from "./party";
 
 const filtersOf = ({ event: _event, ...filters }: AuditSearch) => filters;
@@ -57,15 +58,17 @@ export function OrgAuditLogPage({ org, search }: { org: string; search: AuditSea
       right="audit_log.view"
       actions={rights.has("audit_log.export") ? <AuditExportButton scope={{ org }} filters={filtersOf(search)} /> : undefined}
     >
-      <AuditLog
-        scope={{ org }}
-        search={search}
-        onSearch={(next) => void navigate({ to: "/settings/orgs/$org/audit-log", params: { org }, search: next, replace: true })}
-        partyLabel={partyLabel}
-        actors={(members.data ?? []).map((m) => m.user)}
-        targetHref={targetHref}
-        targetName={targetName}
-      />
+      <PageSection title={t("kaeso.audit.changes", "Recorded changes")}>
+        <AuditLog
+          scope={{ org }}
+          search={search}
+          onSearch={(next) => void navigate({ to: "/settings/orgs/$org/audit-log", params: { org }, search: next, replace: true })}
+          partyLabel={partyLabel}
+          actors={(members.data ?? []).map((m) => m.user)}
+          targetHref={targetHref}
+          targetName={targetName}
+        />
+      </PageSection>
     </OrgPage>
   );
 }

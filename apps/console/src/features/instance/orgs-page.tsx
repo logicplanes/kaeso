@@ -11,7 +11,6 @@ import {
   Input,
   Menu,
   Select,
-  Tabs,
   Status,
   Text,
   Toolbar,
@@ -34,7 +33,8 @@ import { DeleteNowDialog, useRestoreOrg } from "./org-deletion";
 import { t } from "~/i18n";
 import { dayWithinYear } from "~/format/short-date";
 import { cellWidth, columnWidth } from "~/format/text-width";
-import { PageFilters } from "~/shell/settings-page";
+import { PhoneFilters, type PhoneFilter } from "~/kaeso/phone-filters";
+import { PageFilters, PageSection } from "~/shell/settings-page";
 import { useEdited } from "~/kaeso/unsaved";
 
 const STATE_MAX = 208;
@@ -133,6 +133,48 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
     [stateWidth, phone],
   );
 
+  const menus = (
+    <>
+      <Select
+        aria-label={t("instance.orgOrder", "Order")}
+        size="sm"
+        fullWidth={phone}
+        icon={icons.sort}
+        value={byDeletion ? "deletion" : "created"}
+        onValueChange={(v) => show({ sort: v === "deletion" ? "deletion" : undefined })}
+        options={[
+          { value: "created", label: t("instance.newestFirst", "Newest first") },
+          { value: "deletion", label: t("instance.deletionFirst", "Deletion due first") },
+        ]}
+      />
+      <Select
+        aria-label={t("instance.ssoFilter", "Single sign-on")}
+        size="sm"
+        fullWidth={phone}
+        icon={icons.filter}
+        value={search.sso ?? "all"}
+        onValueChange={(v) => show({ sso: v === "with" || v === "without" ? v : undefined })}
+        options={[
+          { value: "all", label: t("instance.ssoAll", "All sign-in") },
+          { value: "with", label: t("instance.ssoWith", "With single sign-on") },
+          { value: "without", label: t("instance.ssoWithout", "Without single sign-on") },
+        ]}
+      />
+    </>
+  );
+  const filtersSet: PhoneFilter[] = [
+    ...(byDeletion ? [{ id: "order", label: t("instance.deletionFirst", "Deletion due first"), onRemove: () => show({ sort: undefined }) }] : []),
+    ...(search.sso
+      ? [
+          {
+            id: "sso",
+            label: search.sso === "with" ? t("instance.ssoWith", "With single sign-on") : t("instance.ssoWithout", "Without single sign-on"),
+            onRemove: () => show({ sso: undefined }),
+          },
+        ]
+      : []),
+  ];
+
   return (
     <InstancePage
       title={t("instance.orgs", "Organizations")}
@@ -142,90 +184,74 @@ export function InstanceOrgsPage({ search }: { search: InstanceOrgsSearch }) {
         </Button>
       }
     >
-      <PageFilters
-        tabs={
-          <Tabs variant="pill" value={byDeletion ? "deletion" : "created"} onValueChange={(v) => show({ sort: v === "deletion" ? "deletion" : undefined })}>
-            <Tabs.List aria-label={t("instance.orgOrder", "Order")}>
-              <Tabs.Tab value="created">{t("instance.newestFirst", "Newest first")}</Tabs.Tab>
-              <Tabs.Tab value="deletion">{t("instance.deletionFirst", "Deletion due first")}</Tabs.Tab>
-            </Tabs.List>
-          </Tabs>
-        }
-      >
-        <Toolbar.Search
-          aria-label={t("instance.searchOrgs", "Search organizations")}
-          placeholder={t("common.name", "Name")}
-          value={q}
-          onValueChange={setQ}
-          onClear={() => searchFor("")}
-          onKeyDown={(e) => e.key === "Enter" && searchFor(q)}
-          onBlur={() => q.trim() !== (search.q ?? "") && searchFor(q)}
-        />
-        <Select
-          aria-label={t("instance.ssoFilter", "Single sign-on")}
-          size="sm"
-          icon={icons.filter}
-          value={search.sso ?? "all"}
-          onValueChange={(v) => show({ sso: v === "with" || v === "without" ? v : undefined })}
-          options={[
-            { value: "all", label: t("instance.ssoAll", "All sign-in") },
-            { value: "with", label: t("instance.ssoWith", "With single sign-on") },
-            { value: "without", label: t("instance.ssoWithout", "Without single sign-on") },
-          ]}
-        />
-      </PageFilters>
-      <DataTable
-        aria-label={t("instance.orgs", "Organizations")}
-        data={rows}
-        columns={columns}
-        listOnPhone
-        density={phone ? "comfortable" : "default"}
-        getRowId={(o) => o.id}
-        loading={orgs.isPending}
-        error={orgs.isError && rows.length === 0 ? t("instance.orgsFailed", "Organizations couldn't load") : undefined}
-        onRetry={() => void orgs.refetch()}
-        empty={
-          search.q || search.sso ? (
-            <Empty
-              title={t("instance.noOrgsMatch", "No organizations match these filters")}
-              description={t("instance.noOrgsMatchHint", "Search by another name or show every kind of sign-in.")}
-              actions={
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    setQ("");
-                    show({ q: undefined, sso: undefined });
-                  }}
-                >
-                  {t("instance.clearFilters", "Clear filters")}
-                </Button>
-              }
-            />
-          ) : (
-            <Empty title={t("instance.noOrgs", "No organizations")} />
-          )
-        }
-        hasMore={orgs.hasNextPage}
-        loadingMore={orgs.isFetchingNextPage}
-        onLoadMore={() => void orgs.fetchNextPage()}
-        onRowClick={(o) => void navigate({ to: "/settings/instance/orgs/$instanceOrg", params: { instanceOrg: o.id } })}
-        sorting={sorting}
-        onSortingChange={sortBy}
-        rowMenu={(o) =>
-          o.state === "scheduled_for_deletion" ? (
-            <>
-              <Menu.Item icon={icons.undo} onClick={() => restore.mutate(o.id)}>
-                {t("instance.restoreOrg", "Restore organization")}
-              </Menu.Item>
-              {session.org_deletion.allowed && (
-                <Menu.Item icon={icons.delete} variant="danger" onClick={() => setDeleting(o)}>
-                  {t("instance.deleteNow", "Delete now")}
+      <PageSection title={t("instance.allOrgs", "All organizations")}>
+        <PageFilters>
+          <Toolbar.Search
+            aria-label={t("instance.searchOrgs", "Search organizations")}
+            placeholder={t("common.name", "Name")}
+            value={q}
+            onValueChange={setQ}
+            onClear={() => searchFor("")}
+            onKeyDown={(e) => e.key === "Enter" && searchFor(q)}
+            onBlur={() => q.trim() !== (search.q ?? "") && searchFor(q)}
+          />
+          {phone ? <PhoneFilters set={filtersSet}>{menus}</PhoneFilters> : menus}
+        </PageFilters>
+        <DataTable
+          aria-label={t("instance.orgs", "Organizations")}
+          data={rows}
+          columns={columns}
+          listOnPhone
+          density={phone ? "comfortable" : "default"}
+          getRowId={(o) => o.id}
+          loading={orgs.isPending}
+          error={orgs.isError && rows.length === 0 ? t("instance.orgsFailed", "Organizations couldn't load") : undefined}
+          onRetry={() => void orgs.refetch()}
+          empty={
+            search.q || search.sso ? (
+              <Empty
+                size="card"
+                icon={icons.search}
+                title={t("instance.noOrgsMatch", "No organizations match these filters")}
+                description={t("instance.noOrgsMatchHint", "Search by another name or show every kind of sign-in.")}
+                actions={
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setQ("");
+                      show({ q: undefined, sso: undefined });
+                    }}
+                  >
+                    {t("instance.clearFilters", "Clear filters")}
+                  </Button>
+                }
+              />
+            ) : (
+              <Empty size="card" icon={icons.organization} title={t("instance.noOrgs", "No organizations")} />
+            )
+          }
+          hasMore={orgs.hasNextPage}
+          loadingMore={orgs.isFetchingNextPage}
+          onLoadMore={() => void orgs.fetchNextPage()}
+          onRowClick={(o) => void navigate({ to: "/settings/instance/orgs/$instanceOrg", params: { instanceOrg: o.id } })}
+          sorting={sorting}
+          onSortingChange={sortBy}
+          rowMenu={(o) =>
+            o.state === "scheduled_for_deletion" ? (
+              <>
+                <Menu.Item icon={icons.undo} onClick={() => restore.mutate(o.id)}>
+                  {t("instance.restoreOrg", "Restore organization")}
                 </Menu.Item>
-              )}
-            </>
-          ) : undefined
-        }
-      />
+                {session.org_deletion.allowed && (
+                  <Menu.Item icon={icons.delete} variant="danger" onClick={() => setDeleting(o)}>
+                    {t("instance.deleteNow", "Delete now")}
+                  </Menu.Item>
+                )}
+              </>
+            ) : undefined
+          }
+        />
+      </PageSection>
       {creating && (
         <CreateOrgDialog
           onClose={() => {
