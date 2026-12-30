@@ -873,8 +873,11 @@ async fn an_idle_connection_outlasts_the_header_timeout_while_the_gateway_has_ro
     let mut reused = TcpStream::connect(addr).await.unwrap();
     assert!(answer_to(&mut reused).await.contains("200 OK"));
     tokio::time::sleep(HEADER_TIMEOUT * 2).await;
+    // The gateway's clock starts when it has written the answer, before that is read here.
+    let asked = tokio::time::Instant::now();
     assert!(answer_to(&mut reused).await.contains("200 OK"));
-    let (_, waited) = until_closed(&mut reused).await;
+    until_closed(&mut reused).await;
+    let waited = asked.elapsed();
     assert!(waited >= idle_timeout, "{waited:?}");
     let mut silent = TcpStream::connect(addr).await.unwrap();
     let (_, waited) = until_closed(&mut silent).await;
@@ -883,8 +886,10 @@ async fn an_idle_connection_outlasts_the_header_timeout_while_the_gateway_has_ro
 
     let (addr, shutdown) = serving_with(router, with_room_for(1)).await;
     let mut only = TcpStream::connect(addr).await.unwrap();
+    let asked = tokio::time::Instant::now();
     assert!(answer_to(&mut only).await.contains("200 OK"));
-    let (_, waited) = until_closed(&mut only).await;
+    until_closed(&mut only).await;
+    let waited = asked.elapsed();
     assert!(
         (HEADER_TIMEOUT..idle_timeout).contains(&waited),
         "{waited:?}"
