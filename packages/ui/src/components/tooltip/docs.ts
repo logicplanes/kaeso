@@ -3,7 +3,7 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   Tooltip: {
     description:
-      "What a control is called, a value in full or why something is off: a word or a sentence on a dark plate in both themes, so it never reads as another control. It comes when the pointer rests on its trigger and with the keyboard's focus. On a trigger that does nothing when pressed, such as a badge, a cut text or a control that is off with a reason, a press opens it at once, so a finger can read it too; a control that is on does what it is for instead, so never put there what is said nowhere else. When it says more than the control's name, it is also the control's accessible description.",
+      "What a control is called, a value in full or why something is off: a word or a sentence on a dark plate in both themes, so it never reads as another control. It comes when a person points at its trigger or walks to it with the keyboard, never by itself: not when a menu, a dialog or a page that goes gives the focus back or leaves the pointer over it. On a trigger that does nothing when pressed, such as a badge, a cut text or a control that is off with a reason, a press opens it at once, so a finger can read it too; a control that is on does what it is for instead, so never put there what is said nowhere else. When it says more than the control's name, it is also the control's accessible description.",
     props: {
       children: "The trigger: a single element that accepts a ref.",
       content: "What the tooltip says. Keep it to the control's name or one short sentence; what is longer than twelve lines is cut.",
