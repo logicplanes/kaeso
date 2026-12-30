@@ -4,6 +4,7 @@ pub mod accounts;
 pub mod agent_protection;
 pub mod assembler;
 pub mod azure;
+pub mod calendar;
 pub mod catalogue;
 pub mod clock;
 pub mod cost;

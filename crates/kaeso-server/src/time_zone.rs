@@ -15,12 +15,17 @@ pub fn or_utc(name: &str) -> TimeZone {
 
 /// The wall-clock time `at` reads in `zone`.
 pub fn local(at: OffsetDateTime, zone: &TimeZone) -> PrimitiveDateTime {
+    let at = moved(at, zone);
+    PrimitiveDateTime::new(at.date(), at.time())
+}
+
+/// The same instant as the clocks of `zone` show it: its date and time are the zone's.
+pub fn moved(at: OffsetDateTime, zone: &TimeZone) -> OffsetDateTime {
     let offset = jiff::Timestamp::from_second(at.unix_timestamp())
         .ok()
         .and_then(|t| UtcOffset::from_whole_seconds(zone.to_offset(t).seconds()).ok())
         .unwrap_or(UtcOffset::UTC);
-    let at = at.to_offset(offset);
-    PrimitiveDateTime::new(at.date(), at.time())
+    at.to_offset(offset)
 }
 
 #[cfg(test)]

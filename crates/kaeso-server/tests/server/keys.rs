@@ -149,6 +149,33 @@ async fn a_key_expires_on_the_date_sent_and_a_misspelt_field_is_refused() {
     assert_eq!(param, "expires_in_day");
     assert_eq!(message, "`expires_in_day` is not a field of this request.");
 
+    // The same date in the instance's zone, by either name, and in no other.
+    app.call(
+        Method::PATCH,
+        "/instance/settings",
+        Some(json!({ "timezone": "Asia/Kolkata" })),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let before = on.previous_day().unwrap();
+    for (zone, at) in [
+        ("instance", format!("{before}T18:30:00Z")),
+        ("Asia/Kolkata", format!("{before}T18:30:00Z")),
+        ("UTC", format!("{on}T00:00:00Z")),
+    ] {
+        let body = json!({ "name": "dated", "expires_on": on.to_string(), "time_zone": zone });
+        let (_, created) = key(&app, &owner, &project, body).await;
+        assert_eq!(created["expires_at"], at, "{zone}");
+    }
+    let body = json!({ "name": "x", "expires_on": on.to_string(), "time_zone": "Asia/Tokyo" });
+    let (param, message) = refused(body).await;
+    assert_eq!(param, "time_zone");
+    assert_eq!(
+        message,
+        "Use `UTC`, or `instance` for the instance's time zone, `Asia/Kolkata`."
+    );
+
     let r = app
         .call(
             Method::PATCH,

@@ -212,7 +212,7 @@ describe("CreateKeyDialog", () => {
 
     await screen.findByRole("dialog", { name: "Key created" });
     const body = requests("POST", KEYS)[0]?.body as { expires_on: string };
-    expect(body).toEqual({ name: "short", access: "inference", expires_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) });
+    expect(body).toEqual({ name: "short", access: "inference", expires_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), time_zone: "instance" });
     const days = (Date.parse(`${body.expires_on}T00:00:00Z`) - Date.now()) / 86_400_000;
     expect(days).toBeGreaterThan(0);
     expect(days).toBeLessThanOrEqual(10);
@@ -583,7 +583,7 @@ describe("CreateKeyDialog", () => {
     const expires = await within(dialog).findByRole("combobox", { name: "Expires" });
     await waitFor(() => expect(expires).toHaveTextContent("On a date"));
     expect(within(dialog).getByText("Expiry date")).toBeInTheDocument();
-    expect(within(dialog).getByText("The key stops working at the start of this day (UTC).")).toBeInTheDocument();
+    expect(within(dialog).getByText("The key stops working at the start of this day.")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Create key" })).toHaveAttribute("aria-disabled", "true");
   });
 

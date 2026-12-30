@@ -5,7 +5,7 @@ import { joinList } from "~/format/labels";
 import { t } from "~/i18n";
 import { RouterLink } from "~/shell/router-link";
 import { names, useRoom } from "~/kaeso/tiles/drawing";
-import { amount, type Figure } from "./dial";
+import { amount, marksOf, type Clock, type Figure } from "./dial";
 import type { Write } from "./dial-art";
 
 export interface HourRow {
@@ -19,13 +19,13 @@ export interface HourRow {
 
 const ROW = 40;
 const ON_PHONE = 6;
-const two = (n: number) => String(n % 24).padStart(2, "0");
 const at = (hours: OverviewHours, figure: Figure, h: number) => Number(hours[figure]?.[h] ?? 0);
 
 /** One row's day, an hour a field: the fuller the busier, red as much of it as failed. */
 function Fields({
   row,
   figure,
+  count,
   last,
   hour,
   onHour,
@@ -33,6 +33,8 @@ function Fields({
 }: {
   row: HourRow;
   figure: Figure;
+  /** How many hours the day has. */
+  count: number;
   last: number;
   hour: number | null;
   onHour: (h: number | null) => void;
@@ -40,8 +42,8 @@ function Fields({
 }) {
   const most = Math.max(...(row.hours[figure] ?? []).map(Number), 1e-9);
   return (
-    <span aria-hidden className={names("today-hours", className)}>
-      {Array.from({ length: 24 }, (_, h) => {
+    <span aria-hidden className={names("today-hours", className)} style={{ gridTemplateColumns: `repeat(${count}, minmax(0, 1fr))` }}>
+      {Array.from({ length: count }, (_, h) => {
         const value = at(row.hours, figure, h);
         const requests = at(row.hours, "requests", h);
         const failed = at(row.hours, "errors", h);
@@ -87,14 +89,15 @@ export interface HoursTileProps {
   waits?: boolean;
   figure: Figure;
   write: Write;
-  /** The hour that runs. */
-  last: number;
+  clock: Clock;
   hour: number | null;
   onHour: (h: number | null) => void;
 }
 
 /** Each project's or model's day hour by hour, as many as have room; the rest in one line. */
-export function HoursTile({ title, phone, rows, total, all, waits, figure, write, last, hour, onHour }: HoursTileProps) {
+export function HoursTile({ title, phone, rows, total, all, waits, figure, write, clock, hour, onHour }: HoursTileProps) {
+  const n = clock.times.length - 1;
+  const [count, last] = [Math.ceil(n / 4), Math.floor(clock.now / 4)];
   const [room, { width, height }] = useRoom<HTMLDivElement>();
   const sorted = [...rows].sort((a, b) => amount(b.so_far, figure) - amount(a.so_far, figure) || b.so_far.requests - a.so_far.requests);
   const fits = phone ? ON_PHONE : Math.max(1, Math.floor(height / ROW));
@@ -115,14 +118,18 @@ export function HoursTile({ title, phone, rows, total, all, waits, figure, write
       {!phone && rows.length > 0 && (
         <div aria-hidden className="grid items-center gap-x-16 px-12 text-small text-fg-secondary tabular" style={columns}>
           <span />
-          <span className="flex">
-            {[0, 6, 12, 18].map((h) => (
-              <span key={h} className="flex-1">
-                {two(h)}
+          <span className="relative h-lh">
+            {marksOf(clock).map(({ at, hour }) => (
+              <span key={at} className="absolute" style={{ left: `${(at / n) * 100}%` }}>
+                {hour}
               </span>
             ))}
           </span>
-          <span className="text-end whitespace-nowrap">{hour === null ? t("kaeso.today.todayColumn", "today") : `${two(hour)}–${two(hour + 1)}`}</span>
+          <span className="text-end whitespace-nowrap">
+            {hour === null
+              ? t("kaeso.today.todayColumn", "today")
+              : `${clock.times[hour * 4]?.slice(0, 2)}–${clock.times[Math.min(n, hour * 4 + 4)]?.slice(0, 2)}`}
+          </span>
         </div>
       )}
       <div ref={room} className="mt-4 flex min-h-0 flex-1 flex-col" onPointerLeave={() => onHour(null)}>
@@ -136,7 +143,15 @@ export function HoursTile({ title, phone, rows, total, all, waits, figure, write
             );
             const value = <span className="text-end text-body text-fg tabular">{said(valueOf(r))}</span>;
             const fields = (
-              <Fields row={r} figure={figure} last={last} hour={hour} onHour={onHour} className={phone ? "mt-6 h-20" : "h-3/5 max-h-48 min-h-28 self-center"} />
+              <Fields
+                row={r}
+                figure={figure}
+                count={count}
+                last={last}
+                hour={hour}
+                onHour={onHour}
+                className={phone ? "mt-6 h-20" : "h-3/5 max-h-48 min-h-28 self-center"}
+              />
             );
             return phone ? (
               <RouterLink key={r.id} href={r.href} className={names(pressed, "block py-8")}>

@@ -788,6 +788,29 @@ async fn a_total_budget_alerts_once_per_threshold_too() {
 }
 
 #[tokio::test]
+async fn a_budget_alert_says_when_the_day_ends_by_the_clocks_of_the_budgets_zone() {
+    let env = common::v1::env(None, None).await;
+    let now = time::macros::datetime!(2026-07-14 9:00 UTC);
+    env.app.clock.set(now);
+    sqlx::query("UPDATE instance_settings SET timezone = 'Europe/Berlin'")
+        .execute(&env.app.state.pg)
+        .await
+        .unwrap();
+    let lim = limit(&env, json!({ "level": "project", "kind": "token_budget", "period": "day", "amount": 50, "hard": false, "alert_thresholds": [50] })).await;
+    assert_eq!(ask(&env, &env.key).await.status, StatusCode::OK);
+    used(&env, lim["id"].as_str().unwrap(), "28").await;
+    env.app.wait_for_mail("owner@example.com", 1).await;
+    let mails = env.app.mail.to("owner@example.com");
+    let alert = mails
+        .iter()
+        .find(|m| m.subject.contains("daily token budget"))
+        .unwrap();
+    // Ten in the evening in UTC.
+    let resets = "Resets: 15 Jul 2026, 00:00 Europe/Berlin\n";
+    assert!(alert.text.contains(resets), "{}", alert.text);
+}
+
+#[tokio::test]
 async fn counters_are_rebuilt_from_postgres_after_valkey_loses_them() {
     let env = common::v1::env(None, None).await;
     let (secret, id) = key_of(&env, "k", json!({})).await;
@@ -4492,4 +4515,108 @@ async fn only_someone_who_may_see_limits_is_told_and_spend_only_with_costs() {
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert_eq!(r.header("kaeso-limits"), None);
     assert!(limit_headers(&r, "anthropic-ratelimit-").is_empty());
+}
+
+// Every place that says when today ends names one instant, whatever the zone does that day.
+#[tokio::test]
+async fn overview_a_budget_a_key_and_their_messages_end_the_day_at_the_same_hour() {
+    use time::macros::datetime;
+    for (zone, now, next, ends, words) in [
+        (
+            "Europe/Berlin",
+            datetime!(2026-03-29 9:00 UTC),
+            "2026-03-30",
+            "2026-03-29T22:00:00Z",
+            "30 Mar 2026, 00:00 Europe/Berlin",
+        ),
+        (
+            "Europe/Berlin",
+            datetime!(2026-10-25 9:00 UTC),
+            "2026-10-26",
+            "2026-10-25T23:00:00Z",
+            "26 Oct 2026, 00:00 Europe/Berlin",
+        ),
+        (
+            "America/New_York",
+            datetime!(2026-11-01 9:00 UTC),
+            "2026-11-02",
+            "2026-11-02T05:00:00Z",
+            "2 Nov 2026, 00:00 America/New_York",
+        ),
+        (
+            "Asia/Kolkata",
+            datetime!(2026-07-14 9:00 UTC),
+            "2026-07-15",
+            "2026-07-14T18:30:00Z",
+            "15 Jul 2026, 00:00 Asia/Kolkata",
+        ),
+        // The clocks go from midnight to 1:00, where the next day begins.
+        (
+            "America/Santiago",
+            datetime!(2026-09-05 15:00 UTC),
+            "2026-09-06",
+            "2026-09-06T04:00:00Z",
+            "6 Sep 2026, 01:00 America/Santiago",
+        ),
+        (
+            "UTC",
+            datetime!(2026-10-25 9:00 UTC),
+            "2026-10-26",
+            "2026-10-26T00:00:00Z",
+            "26 Oct 2026, 00:00 UTC",
+        ),
+    ] {
+        let loopback = ("KAESO_WEBHOOKS_ALLOWED_NETWORKS", "127.0.0.0/8");
+        let env = common::v1::env(None, Some(&[loopback])).await;
+        env.app.clock.set(now);
+        sqlx::query("UPDATE instance_settings SET timezone = $1")
+            .bind(zone)
+            .execute(&env.app.state.pg)
+            .await
+            .unwrap();
+        let receiver = kaeso_testkit::webhooks::MockReceiver::start().await;
+        env.app
+            .post(
+                &format!("/orgs/{}/webhooks", env.owner.org_id),
+                json!({ "name": "On-call", "url": receiver.url, "kinds": ["budget_alerts"] }),
+                Some(&env.owner.cookie),
+            )
+            .await
+            .expect_status(StatusCode::CREATED);
+
+        let overview = format!("/orgs/{}/overview", env.owner.org_id);
+        let page = env.app.get(&overview, &env.owner.cookie).await;
+        assert_eq!(page.body["today"]["ends_at"], ends, "{zone}: Overview");
+        let ending = json!({ "name": "ends", "expires_on": next, "time_zone": "instance" });
+        let key = env
+            .app
+            .post(
+                &format!("{}/keys", base(&env)),
+                ending,
+                Some(&env.owner.cookie),
+            )
+            .await;
+        assert_eq!(key.body["expires_at"], ends, "{zone}: a key");
+        let lim = limit(&env, json!({ "level": "project", "kind": "token_budget", "period": "day", "amount": 50, "hard": false, "alert_thresholds": [50] })).await;
+        assert_eq!(lim["resets_at"], ends, "{zone}: a budget");
+
+        assert_eq!(ask(&env, &env.key).await.status, StatusCode::OK);
+        used(&env, lim["id"].as_str().unwrap(), "28").await;
+        env.app.wait_for_mail("owner@example.com", 1).await;
+        let mails = env.app.mail.to("owner@example.com");
+        let alert = mails
+            .iter()
+            .find(|m| m.subject.contains("daily token budget"))
+            .unwrap();
+        let resets = format!("Resets: {words}\n");
+        assert!(alert.text.contains(&resets), "{zone}: {}", alert.text);
+        crate::webhooks::deliver(&env).await;
+        let sent = receiver.got();
+        assert_eq!(sent.len(), 1, "{zone}");
+        assert_eq!(
+            sent[0].json()["data"]["resets_at"],
+            ends,
+            "{zone}: a webhook"
+        );
+    }
 }

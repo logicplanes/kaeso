@@ -36,7 +36,8 @@ export const afterUtcToday = (d: Date, now = new Date()) => pickedDay(d) > utcDa
 
 const days = (from: string, to: string) => ({ from: pickerDate(from), to: pickerDate(to) });
 
-function dayPresets(today: () => string): DateRangePreset[] {
+function dayPresets(): DateRangePreset[] {
+  const today = () => dayKey(new Date());
   const ranges: { label: () => string; range: DateRangePreset["range"] }[] = [
     { label: () => t("format.period.today", "Today"), range: () => days(today(), today()) },
     { label: () => t("format.period.last7Days", "Last 7 days"), range: () => days(shiftDay(today(), -6), today()) },
@@ -59,9 +60,7 @@ function dayPresets(today: () => string): DateRangePreset[] {
   }));
 }
 
-export const DAY_PRESETS = dayPresets(() => dayKey(new Date()));
-
-export const UTC_DAY_PRESETS = dayPresets(() => utcDay(new Date()));
+export const DAY_PRESETS = dayPresets();
 
 const span = (r: { from: string; to: string }) => ({ from: pickerDate(r.from), to: pickerDate(r.to) });
 

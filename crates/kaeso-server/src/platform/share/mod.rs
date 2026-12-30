@@ -1435,6 +1435,9 @@ pub struct SharedView {
     #[doc = "When the numbers were read: as the page was opened, or when a snapshot was taken."]
     #[serde(with = "time::serde::rfc3339")]
     pub as_of: OffsetDateTime,
+    #[doc = "The instance's time zone, for times on a printed page."]
+    #[schema(example = "Europe/Berlin")]
+    pub time_zone: String,
     #[doc = "When the link stops working; `null` for never."]
     #[serde(with = "time::serde::rfc3339::option")]
     pub expires_at: Option<OffsetDateTime>,
@@ -1620,6 +1623,7 @@ async fn view(
         unpriced: data.unpriced,
         created_at: link.created_at,
         as_of,
+        time_zone: crate::platform::projects::limits::instance_zone(state).await?,
         expires_at: link.expires_at,
         made_with_kaeso: store::instance(&state.pg).await?.share_mark,
         days: data.days,

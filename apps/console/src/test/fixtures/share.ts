@@ -35,6 +35,7 @@ export const sharedView = (overrides: Partial<SharedView> = {}): SharedView => (
   unpriced: null,
   created_at: "2026-10-14T09:00:00Z",
   as_of: "2026-10-14T09:30:00Z",
+  time_zone: "UTC",
   expires_at: "2026-11-13T09:00:00Z",
   made_with_kaeso: true,
   days: [sharedRow({ key: "2026-10-13", requests: 80 }), sharedRow()],

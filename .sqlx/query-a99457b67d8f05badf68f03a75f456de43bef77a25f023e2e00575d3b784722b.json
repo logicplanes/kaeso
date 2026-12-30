@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT d.n AS \"n!\", u.project_id, (extract(epoch FROM date_bin('1 hour', u.quarter, d.start) - d.start) / 3600)::int AS \"hour!\", sum(u.requests)::bigint AS \"requests!\", sum(u.errors)::bigint AS \"errors!\" FROM unnest($3::timestamptz[]) WITH ORDINALITY AS d (start, n) JOIN usage_quarter_hours u ON u.quarter >= d.start AND u.quarter < d.start + interval '24 hours' WHERE u.org_id = $1 AND u.project_id = ANY($2) AND u.errors > 0 GROUP BY 1, 2, 3",
+  "query": "SELECT d.n AS \"n!\", u.project_id, (extract(epoch FROM date_bin('1 hour', u.quarter, d.start) - d.start) / 3600)::int AS \"hour!\", sum(u.requests)::bigint AS \"requests!\", sum(u.errors)::bigint AS \"errors!\" FROM unnest($3::timestamptz[], $4::timestamptz[]) WITH ORDINALITY AS d (start, stop, n) JOIN usage_quarter_hours u ON u.quarter >= d.start AND u.quarter < d.stop WHERE u.org_id = $1 AND u.project_id = ANY($2) AND u.errors > 0 GROUP BY 1, 2, 3",
   "describe": {
     "columns": [
       {
@@ -43,6 +43,7 @@
       "Left": [
         "Uuid",
         "UuidArray",
+        "TimestamptzArray",
         "TimestamptzArray"
       ]
     },
@@ -54,5 +55,5 @@
       null
     ]
   },
-  "hash": "55342773690203ab944386867ae3c8ce5944b392cb4fdcce2133f1ab06efaddf"
+  "hash": "a99457b67d8f05badf68f03a75f456de43bef77a25f023e2e00575d3b784722b"
 }

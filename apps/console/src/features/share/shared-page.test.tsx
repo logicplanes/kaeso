@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { signedOut } from "~/test/fixtures";
 import { sharedRow as row, sharedView as view } from "~/test/fixtures/share";
@@ -485,7 +485,7 @@ describe("a shared link's page", () => {
   const sheet = () => within(document.querySelector('[data-stage="paper"]') as HTMLElement);
   const print = (does: string) => act(() => void window.dispatchEvent(new Event(does)));
 
-  it("has every row on paper, where nothing opens, and the time in UTC", async () => {
+  it("has every row on paper, where nothing opens, and the time by the install's clocks", async () => {
     await opened(board());
     print("beforeprint");
     expect(
@@ -931,6 +931,12 @@ describe("shared rows", () => {
   });
 
   it("say when a budget is used up, and only where that is before it starts anew", () => {
+    const zone = process.env["TZ"];
+    process.env["TZ"] = "UTC";
+    onTestFinished(() => {
+      if (zone === undefined) delete process.env["TZ"];
+      else process.env["TZ"] = zone;
+    });
     const now = Date.parse("2026-10-16T00:00:00Z");
     const l = (more: object) =>
       ({
@@ -949,8 +955,8 @@ describe("shared rows", () => {
     expect(outlook(l({ used: "40" }), now)).toBe("Used up at this pace: 19 October");
     expect(outlook(l({ used: "10" }), now)).toBe("Heading for $20.67 at this pace");
     expect(outlook(l({ used: "50" }), now)).toBe("Used up; requests stop until 1 November");
-    expect(outlook(l({ used: "50", period: "day", resets_at: "2026-10-16T22:00:00Z" }), now, true)).toBe("Used up; requests stop until 22:00 UTC");
-    expect(outlook(l({ used: "50" }), now, true)).toBe("Used up; requests stop until 1 November");
+    expect(outlook(l({ used: "50", period: "day", resets_at: "2026-10-16T22:00:00Z" }), now, "Europe/Berlin")).toBe("Used up; requests stop until 00:00 CEST");
+    expect(outlook(l({ used: "50" }), now, "UTC")).toBe("Used up; requests stop until 1 November");
     expect(outlook(l({ used: "50", period: "total", resets_at: null }), now)).toBe("Used up; requests stop");
     expect(outlook(l({ used: "51.2", hard: false }), now)).toBe("Over by $1.20; requests go on");
     expect(outlook(l({ used: "50", hard: false }), now)).toBe("Used up; requests go on");

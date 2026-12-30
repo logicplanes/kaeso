@@ -285,13 +285,13 @@ pub struct Hour {
     pub errors: i64,
 }
 
-/// The hours of the UTC day that begins at `day` in which at least `fewest` requests failed, and
-/// at least one in `share` did.
+/// The hours from `start` to `end`, a day, in which at least `fewest` requests failed, and at least
+/// one in `share` did.
 pub async fn failing_hours(
     db: impl PgExecutor<'_>,
     org: Uuid,
     project: Option<Uuid>,
-    day: OffsetDateTime,
+    (start, end): (OffsetDateTime, OffsetDateTime),
     (fewest, share): (i64, i64),
 ) -> Result<Vec<Hour>, StoreError> {
     Ok(sqlx::query_as!(
@@ -300,11 +300,12 @@ pub async fn failing_hours(
          sum(requests)::bigint AS \"requests!\", sum(errors)::bigint AS \"errors!\" FROM ( \
              SELECT project_id, date_bin('1 hour', quarter, $3) AS quarter, requests, errors \
              FROM usage_quarter_hours WHERE org_id = $1 AND ($2::uuid IS NULL OR project_id = $2) \
-             AND quarter >= $3 AND quarter < $3 + interval '24 hours') u \
-         GROUP BY 1, 2 HAVING sum(errors) >= $4::bigint AND sum(errors) * $5::bigint >= sum(requests) ORDER BY 1, 2",
+             AND quarter >= $3 AND quarter < $4) u \
+         GROUP BY 1, 2 HAVING sum(errors) >= $5::bigint AND sum(errors) * $6::bigint >= sum(requests) ORDER BY 1, 2",
         org,
         project,
-        day,
+        start,
+        end,
         fewest,
         share
     )
@@ -312,23 +313,25 @@ pub async fn failing_hours(
     .await?)
 }
 
-/// How many requests of `projects` failed in each hour of the UTC days that begin at `days`, with
-/// the day counted from the first of them. Hours without a failure are left out.
+/// How many requests of `projects` failed in each hour of `days`, each from its start to its end,
+/// with the day counted from the first of them. Hours without a failure are left out.
 pub async fn failed_by_hour(
     db: impl PgExecutor<'_>,
     org: Uuid,
     projects: &[Uuid],
-    days: &[OffsetDateTime],
+    days: &[(OffsetDateTime, OffsetDateTime)],
 ) -> Result<Vec<(usize, Hour)>, StoreError> {
+    let (starts, ends): (Vec<OffsetDateTime>, Vec<OffsetDateTime>) = days.iter().copied().unzip();
     let rows = sqlx::query!(
         "SELECT d.n AS \"n!\", u.project_id, (extract(epoch FROM date_bin('1 hour', u.quarter, d.start) - d.start) / 3600)::int AS \"hour!\", \
          sum(u.requests)::bigint AS \"requests!\", sum(u.errors)::bigint AS \"errors!\" \
-         FROM unnest($3::timestamptz[]) WITH ORDINALITY AS d (start, n) \
-         JOIN usage_quarter_hours u ON u.quarter >= d.start AND u.quarter < d.start + interval '24 hours' \
+         FROM unnest($3::timestamptz[], $4::timestamptz[]) WITH ORDINALITY AS d (start, stop, n) \
+         JOIN usage_quarter_hours u ON u.quarter >= d.start AND u.quarter < d.stop \
          WHERE u.org_id = $1 AND u.project_id = ANY($2) AND u.errors > 0 GROUP BY 1, 2, 3",
         org,
         projects,
-        days
+        &starts,
+        &ends
     )
     .fetch_all(db)
     .await?;
