@@ -422,7 +422,7 @@ async fn ending(s: &TestServices, listen: &str) -> Ending {
 async fn soon<T>(what: &str, happens: impl Future<Output = T>) -> T {
     tokio::time::timeout(Duration::from_secs(20), happens)
         .await
-        .unwrap_or_else(|_| panic!("{what}"))
+        .expect(what)
 }
 
 #[tokio::test]
