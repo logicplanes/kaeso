@@ -608,6 +608,15 @@ jobs:
         name: The checksum of the recorded profile
         if: matrix.image == 'gateway'
         run: echo "sha256=$(sha256sum < "$RUNNER_TEMP/profile/gateway.profdata" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - if: matrix.image == 'console'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - id: caddy
+        name: The checksum of what Caddy is built from
+        if: matrix.image == 'console'
+        run: echo "sources=$(node scripts/caddy-sources.mjs)" >> "$GITHUB_OUTPUT"
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
@@ -617,6 +626,7 @@ jobs:
           platforms: linux/${{ matrix.arch }}
           build-args: |
             VERSION=${{ needs.validate.outputs.version }}
+            ${{ matrix.image == 'console' && format('CADDY={0}', steps.caddy.outputs.sources) || '' }}
             ${{ matrix.image == 'gateway' && 'PROFILE=dist' || '' }}
             ${{ matrix.image == 'gateway' && format('PGO={0}', steps.profile.outputs.sha256) || '' }}
           build-contexts: ${{ matrix.image == 'gateway' && format('profile={0}/profile', runner.temp) || '' }}

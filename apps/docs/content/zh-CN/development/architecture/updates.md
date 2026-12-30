@@ -184,9 +184,11 @@ Docker Compose 不能在更新器自己的容器中运行：重建更新器会�
 | `pull` | `pull --quiet --policy missing` | 除 `updater`、`updater-init`、`docker-proxy` 和 `docker-filter` 外的每个服务；它会拒绝未按摘要固定的镜像，因为代理不允许 Compose 查看这类镜像；它也会拒绝新网关在启动时会拒绝的网关设置（`gateway_settings.rs`），这些设置读自解析后的环境变量和 `KAESO_CONFIG` 指向的文件，因为会迁移数据库的版本一旦启动其网关就无法回退。`up` 不检查这些设置，因此回退时能启动之前的版本 |
 | `stop` | `stop gateway console` | 每个网关副本和控制台 |
 | `up` | 先 `up --detach --wait --wait-timeout 600`，再 `up --detach --no-deps --wait --wait-timeout 600` | 先是与 `pull` 相同但不含 `caddy` 和 `caddy-init` 的服务，然后是这两个：Compose 会先删除所有要替换的容器，再启动第一个新容器；如果一起处理，在新网关完成迁移之前 Caddy 都不会运行 |
-| `replace` | `up --detach --no-deps --wait` | 除网关和控制台外每个使用 Kaeso 镜像的服务，例如更新器和 Caddy |
+| `replace` | `up --detach --no-deps --wait` | 除网关和控制台外每个使用 Kaeso 镜像的服务，例如更新器。只有新版本中的 Caddy 不同时才包含 `caddy` 和 `caddy-init` |
 
 `replace` 不包含网关和控制台，因为它们已经在运行：切换它们的更新是自己创建的容器，标签中仍是旧的配置哈希，所以之后在实例文件夹中运行 `docker compose up -d --wait` 时会把它们重建一次。由其他版本的 Docker Compose 创建的容器也可能带有不同的配置哈希，因此第一次 `up` 可能会重建定义没有变化的服务。
+
+`replace` 通过控制台镜像的标签 `app.kaeso.caddy` 比较 Caddy：它是 Caddy、其基础镜像以及 `kaeso-edge` 配置的校验和（`scripts/caddy-sources.mjs`）。Alpine 软件包没有固定版本，因此仅证书更新不会改变它。如果正在运行的容器带有与新镜像相同的标签，Caddy 就继续使用先前版本的镜像运行。缺少标签或 Caddy 不健康时，则会替换它。之后手动运行 `docker compose up -d --wait` 时，它会切换到 `compose.yaml` 中指定的镜像。
 
 更新器只通过 `http://docker-proxy:2375/` 访问 Docker，`compose.yaml` 中的允许列表列出了它和运行器用到的每个路径，适用于 1.44 及以上的任何 API 版本：
 
@@ -259,7 +261,9 @@ Caddy 从 `maintenance` 卷读取维护标志。标志存在时，每个请求�
 | `crates/kaeso-updater/src/guard.rs` | 在会放宽权限的 `HostConfig` 字段上与被替换容器不同的容器、其他名称和其他镜像都会被拒绝，设置更宽的 compose 运行器也会被拒绝 |
 | `crates/kaeso-updater/tests/docker_filter.rs` | 针对模拟 Docker API 的过滤器：更新发出的每个调用都原样通过，每个更宽的容器、拉取、网络、卷和复制都在 Docker 看到之前被拒绝，日志以流的方式传递 |
 | `crates/kaeso-updater/src/compose_cli.rs` | 每个任务对接模拟程序时的 Docker Compose 命令，以及被拒绝的未固定摘要的镜像 |
+| `crates/kaeso-updater/tests/compose_cli.rs` | 最后一步替换哪些服务：只有在运行的 Caddy 不同或无法比较时才替换它 |
 | `crates/kaeso-updater/tests/engine.rs`、`server.rs` | 更新器对接模拟的 Docker API 和模拟的 compose 运行器：完整更新、应用新的 `compose.yaml`、每种拒绝、回滚、永不结束的运行器、每一步的重启、自我替换、状态文件和 API |
 | `scripts/release-manifest.test.mjs` | 清单、固定版本的 `compose.yaml`、修改过的 `docker-proxy` 或 `docker-filter`、`manual_since`、最新的迁移和提交 |
+| `scripts/caddy-sources.test.mjs` | Caddy 的校验和随其源代码和系统而变化，仅控制台变化时保持不变 |
 | `e2e/install` | 启用了 updater profile 的实例、代理及其允许列表、通过代理应用修改过的 `compose.yaml` 并拒绝该版本所拒绝的网关设置的 compose 运行器、被拒绝的实例目录之外的绑定挂载、被 `docker-filter` 拒绝的超出 Kaeso 服务所需的容器和使用其他网段的网络、在与代理共享的网络上替换控制台并拒绝本实例在该网络上没有的名称和网络，以及 Kaeso 不可用时 Caddy 以各种格式给出的应答 |
 | `apps/console` | 各种状态下的更新页面，以及三种语言的更新中页面 |

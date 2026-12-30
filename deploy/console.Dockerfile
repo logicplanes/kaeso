@@ -29,13 +29,15 @@ RUN pnpm --filter kaeso-console... build \
 
 FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 ARG VERSION=dev
+ARG CADDY=
 LABEL org.opencontainers.image.title="Kaeso console" \
       org.opencontainers.image.description="The web console for the Kaeso gateway." \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.source="https://github.com/logicplanes/kaeso" \
       org.opencontainers.image.url="https://kaeso.app" \
       org.opencontainers.image.documentation="https://docs.kaeso.app" \
-      org.opencontainers.image.licenses="MIT AND Apache-2.0 AND OFL-1.1"
+      org.opencontainers.image.licenses="MIT AND Apache-2.0 AND OFL-1.1" \
+      app.kaeso.caddy="${CADDY}"
 RUN apk add --no-cache ca-certificates mailcap \
   && addgroup -S console && adduser -S -G console -H -s /sbin/nologin console \
   && mkdir -p /etc/caddy /srv /var/lib/console/data /var/lib/console/config /usr/share/doc/kaeso-console \

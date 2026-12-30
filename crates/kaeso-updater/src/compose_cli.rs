@@ -4,6 +4,7 @@ use std::process::{Command, Stdio};
 
 use serde_json::Value;
 
+use crate::docker::{Docker, DockerError};
 use crate::gateway_settings::Check;
 
 pub const COMPOSE_BIN: &str = "/usr/local/bin/docker-compose";
@@ -19,11 +20,13 @@ const PROXIES: [&str; 2] = ["docker-proxy", "docker-filter"];
 const SWITCHED: [&str; 2] = ["gateway", "console"];
 // Compose removes every container it replaces before it starts the first new one, and starts Caddy after the gateway.
 // Together with the others, Caddy would be away for as long as the gateway migrates, with nothing left to answer that
-// Kaeso is being updated. So the others come first, and then Caddy as at the end of every other update.
+// Kaeso is being updated. So the others come first.
 const LAST: [&str; 2] = ["caddy", "caddy-init"];
+// What the Caddy in a console image is built from (scripts/caddy-sources.mjs). An image built without it has none.
+pub const CADDY_LABEL: &str = "app.kaeso.caddy";
 const KAESO_IMAGES: &str = "ghcr.io/logicplanes/kaeso-";
 
-fn say(text: &str) {
+pub fn say(text: &str) {
     let _ = writeln!(std::io::stderr(), "{text}");
 }
 
@@ -98,6 +101,45 @@ pub fn replaced(services: &[Service]) -> Vec<String> {
         .collect()
 }
 
+// Every release has a new console image, and nearly always the same Caddy in it. While Caddy is replaced, nobody
+// reaches Kaeso, and the streams that go through it break off. So one that runs from the same sources stays, whatever
+// release its image is of, and one that can't be compared is replaced.
+pub async fn same_caddy(docker: &Docker, project: &str, image: &str) -> Result<bool, DockerError> {
+    let sources = |of: &Value| {
+        let labels = of.pointer("/Config/Labels")?;
+        let sources = labels.get(CADDY_LABEL)?.as_str()?;
+        (!sources.is_empty()).then(|| sources.to_owned())
+    };
+    let Some(new) = docker.image(image).await?.as_ref().and_then(sources) else {
+        return Ok(false);
+    };
+    let containers = docker.containers(project, "caddy").await?;
+    for c in &containers {
+        let c = docker.inspect(&c.id).await?;
+        // Docker says that a container it keeps starting again runs.
+        let healthy = c.pointer("/State/Health/Status").and_then(Value::as_str) == Some("healthy");
+        if !healthy || sources(&c).as_ref() != Some(&new) {
+            return Ok(false);
+        }
+    }
+    Ok(!containers.is_empty())
+}
+
+async fn keeps_caddy(docker: &Docker, project: &str, services: &[Service]) -> bool {
+    let caddy = services.iter().find(|s| s.name == "caddy");
+    let Some(image) = caddy.and_then(|s| s.image.as_deref()) else {
+        return false;
+    };
+    same_caddy(docker, project, image)
+        .await
+        .unwrap_or_else(|e| {
+            say(&format!(
+                "cannot compare the running Caddy with the release's, so it is replaced: {e}"
+            ));
+            false
+        })
+}
+
 fn compose(bin: &Path, args: &[String]) -> u8 {
     say(&format!("docker compose {}", args.join(" ")));
     match Command::new(bin).args(args).stdin(Stdio::null()).status() {
@@ -169,7 +211,7 @@ fn owned(args: &[&str]) -> Vec<String> {
     args.iter().map(|a| (*a).to_owned()).collect()
 }
 
-pub fn run(bin: &Path, args: &[String]) -> u8 {
+pub async fn run(bin: &Path, args: &[String], docker: &Docker, project: &str) -> u8 {
     let task = args.first().map(String::as_str);
     let wait = seconds(args.get(1));
     match (task, wait) {
@@ -228,7 +270,13 @@ pub fn run(bin: &Path, args: &[String]) -> u8 {
         (Some("replace"), Some(wait)) if args.len() == 2 => match config(bin) {
             Err(code) => code,
             Ok((services, _)) => {
-                let names = replaced(&services);
+                let mut names = replaced(&services);
+                if names.iter().any(|n| n == "caddy")
+                    && keeps_caddy(docker, project, &services).await
+                {
+                    say("this release has the Caddy that runs already, so it stays");
+                    names.retain(|n| !LAST.contains(&n.as_str()));
+                }
                 if names.is_empty() {
                     say("no service runs a Kaeso image the update hasn't replaced");
                     return DONE;
@@ -383,7 +431,7 @@ mod tests {
             }
 
             fn run(&self, args: &[&str]) -> u8 {
-                run(&self.dir.join("docker-compose"), &owned(args))
+                ran(&self.dir.join("docker-compose"), args)
             }
 
             fn calls(&self) -> Vec<String> {
@@ -393,6 +441,17 @@ mod tests {
                     .map(str::to_owned)
                     .collect()
             }
+        }
+
+        // Where no Docker answers, so nothing can be compared.
+        fn ran(bin: &Path, args: &[&str]) -> u8 {
+            let nowhere = url::Url::parse("http://127.0.0.1:1").unwrap();
+            let docker = Docker::new(&nowhere).unwrap();
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap()
+                .block_on(run(bin, &owned(args), &docker, "kaeso"))
         }
 
         impl Drop for Fake {
@@ -512,7 +571,7 @@ mod tests {
             let broken = Fake::new("broken", "{", 0);
             assert_eq!(broken.run(&["pull"]), FAILED);
             assert_eq!(
-                run(Path::new("/nonexistent/docker-compose"), &owned(&["stop"])),
+                ran(Path::new("/nonexistent/docker-compose"), &["stop"]),
                 FAILED
             );
         }
