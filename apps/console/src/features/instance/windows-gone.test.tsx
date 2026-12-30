@@ -25,7 +25,7 @@ describe("a window whose file an update took away", () => {
     ["/settings/instance/updates", "Update now", available()],
     ["/settings/instance/updates", "See what it says", updates()],
     ["/settings/instance/updates", "See how it's sent", updates()],
-    ["/settings/about", "Release notes", updates()],
+    ["/settings/about", "Version 40.4.2", updates()],
   ])("%s: %s leaves the page as it is and says what is missing", async (path, press, status) => {
     signedIn();
     on("GET", "instance/updates", status);

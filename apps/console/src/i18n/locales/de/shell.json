@@ -263,5 +263,5 @@
   "shell.pageWords.orgs": "Firmen, Teams, Mandanten, organizations",
   "shell.pageWords.updates": "aktualisieren, Version, Release, Backup, upgrade, updates",
   "shell.pageWords.system": "Zustand, Status, Datenbank, Speicher, Gateways, health, system",
-  "shell.pageWords.about": "Version, Neuigkeiten, Neues, Lizenz, Änderungen, about, changelog"
+  "shell.pageWords.about": "Version, Neuigkeiten, Release-Notizen, Lizenz, Quellcode, Problem melden, about"
 }

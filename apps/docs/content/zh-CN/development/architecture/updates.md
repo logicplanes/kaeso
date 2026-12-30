@@ -41,7 +41,7 @@ flowchart TD
 
 每个条目还带有 `art`，即 update.kaeso.app 为该版本一次性选定并永久保留的配图。它由一种风格、一套调色板和一个种子组成，由 UI 库的 `ReleaseArt` 绘制。每个新版本都以 `glow` 风格绘制：深色背景上的白色版本名，由十二种光色之一的一团光照亮，与 kaeso.app 上的版本文章一致。更早的版本保留它们已有的扁平几何配图。早于 `glow` 的网关不认识它，不会为这样的版本保存配图；升级之后，它的第一次检查会读取完整列表，从此保留配图。网关把它为某个版本看到的第一个 `art` 存入 `update_releases.art`，之后从不替换。`me/whats-new` 返回它，版本没有配图时控制台根据版本号绘制一幅。
 
-`v1/releases.json` 的每个响应（包括 `304`）都带有 `Kaeso-Stars` 头，即 logicplanes/kaeso 在 GitHub 上的星标数。网关在内存中保留最近一次成功检查得到的数字，并在 `instance/updates` 中以 `github_stars` 返回。没有该头时（例如来自镜像站点），它为 `null`。从 100 个星标起，**设置** › **关于**会在**在 GitHub 上加星标**旁向实例管理员显示它。
+`v1/releases.json` 的每个响应（包括 `304`）都带有 `Kaeso-Stars` 头，即 logicplanes/kaeso 在 GitHub 上的星标数。网关在内存中保留最近一次成功检查得到的数字，并在 `instance/updates` 中以 `github_stars` 返回。没有该头时（例如来自镜像站点），它为 `null`。控制台不显示它。
 
 ## 网关
 

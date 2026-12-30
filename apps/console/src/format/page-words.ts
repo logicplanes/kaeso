@@ -39,7 +39,7 @@ const read = (): Record<string, string> => ({
   orgs: t("shell.pageWords.orgs", "companies, teams, tenants"),
   updates: t("shell.pageWords.updates", "upgrade, version, release, backup"),
   system: t("shell.pageWords.system", "health, status, database, storage, disk, gateways"),
-  about: t("shell.pageWords.about", "version, what's new, license, changelog"),
+  about: t("shell.pageWords.about", "version, release notes, license, source code, report a problem"),
 });
 
 let known: { language: string; words: Record<string, string[]> } | undefined;

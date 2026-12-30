@@ -36,11 +36,7 @@ Eine Liste, etwa der API-Schlüssel oder Mitglieder, ist ein einziger Tab-Stopp.
 
 ## Version und Neuigkeiten ansehen
 
-**Info**, die letzte Seite der Einstellungen, steht allen offen. Sie zeigt die Version, die Ihre Installation ausführt, ob es eine Vorabversion ist und wann sie erschienen ist, und was dieses Release gebracht hat. **Release-Notizen** öffnet alle seine Notizen. Instanz-Admins sehen außerdem, ob Kaeso aktuell ist und wann es zuletzt gesucht hat; ist ein neueres Release erschienen, führt **Ansehen, was es bringt** zu **Einstellungen** › **Instanz** › **Updates**.
-
-**Stimmt etwas nicht?** sagt in einer Zeile, welches Kaeso Sie mit welchem Browser und System verwenden; Instanz-Admins sehen auch, womit Kaeso installiert wurde. Klicken Sie auf die Zeile, um alles zu lesen, mit der eigenen Version der Konsole. **Angaben kopieren** kopiert es für ein Issue, und **Problem melden** öffnet das Issue-Formular von Kaeso auf GitHub. Hat die Konsole eine andere Version als das Gateway, sagt es die Seite und bittet Sie, sie neu zu laden.
-
-Am Ende verlinkt die Seite die Dokumentation, das Änderungsprotokoll, die Website und den Quellcode sowie Lizenz, Hinweise und Sicherheitsrichtlinie.
+**Info**, die letzte Seite der Einstellungen, steht allen offen. Sie nennt die Version, die Ihre Installation ausführt und die beim Anklicken die Notizen des Releases öffnet, und führt zur Lizenz mit den Hinweisen zu Drittsoftware, zu dieser Dokumentation und zum Quellcode. **Problem melden** zeigt die Version, Instanz-Admins auch, wie Kaeso installiert ist, und Ihren Browser: **GitHub öffnen** beginnt eine Meldung, in der diese Angaben schon stehen, und **Angaben kopieren** kopiert sie. Ob Kaeso aktuell ist, steht unter **Einstellungen** › **Instanz** › **Updates**. Hat die Konsole eine andere Version als das Gateway, sagt es die Seite und bittet Sie, sie neu zu laden.
 
 ## Nächste Schritte
 

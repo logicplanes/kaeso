@@ -5,11 +5,12 @@ import { Spinner, useDelayedLoading } from "../loader/loader.js";
 
 export interface TextActionProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean | undefined;
+  quiet?: boolean | undefined;
   trailingIcon?: IconData | undefined;
 }
 
 export const TextAction = forwardRef<HTMLButtonElement, TextActionProps>(function TextAction(
-  { loading = false, trailingIcon, className, onClick, children, ...props },
+  { loading = false, quiet = false, trailingIcon, className, onClick, children, ...props },
   ref,
 ) {
   const spins = useDelayedLoading(loading);
@@ -18,7 +19,10 @@ export const TextAction = forwardRef<HTMLButtonElement, TextActionProps>(functio
       ref={ref}
       type="button"
       className={cn(
-        "relative -mx-2 inline-flex max-w-full cursor-pointer items-center gap-8 rounded-code px-2 text-start font-medium text-fg outline-offset-0 transition-control focus-ring tap-target hover:opacity-60 active:opacity-60",
+        "relative -mx-2 inline-flex max-w-full cursor-pointer items-center gap-8 rounded-code px-2 text-start outline-offset-0 transition-control focus-ring tap-target active:opacity-60",
+        quiet
+          ? "underline decoration-1 underline-offset-3 hover:decoration-current text-fg-secondary decoration-transparent hover:text-fg"
+          : "font-medium text-fg hover:opacity-60",
         className,
       )}
       {...props}
