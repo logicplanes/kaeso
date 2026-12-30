@@ -397,9 +397,9 @@ struct Ending {
     gateway: tokio::task::JoinHandle<()>,
 }
 
-async fn ending(s: &TestServices) -> Ending {
+async fn ending(s: &TestServices, listen: &str) -> Ending {
     let extra = [
-        ("KAESO_LISTEN", "127.0.0.1:0"),
+        ("KAESO_LISTEN", listen),
         ("KAESO_METRICS_LISTEN", "127.0.0.1:0"),
         ("KAESO_SHUTDOWN_GRACE", "300ms"),
     ];
@@ -428,7 +428,7 @@ async fn soon<T>(what: &str, happens: impl Future<Output = T>) -> T {
 #[tokio::test]
 async fn a_gateway_that_hands_over_waits_for_open_sessions_past_the_grace_period() {
     let s = TestServices::start().await;
-    let mut it = ending(&s).await;
+    let mut it = ending(&s, "127.0.0.1:0").await;
     let session = it.state.in_flight.token();
     let cut = it.state.in_flight.cut();
     it.hands_over.cancel();
@@ -443,11 +443,44 @@ async fn a_gateway_that_hands_over_waits_for_open_sessions_past_the_grace_period
 }
 
 #[tokio::test]
+async fn a_gateway_that_hands_over_answers_a_request_open_past_the_grace_period_and_takes_no_new_one()
+ {
+    let s = TestServices::start().await;
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let at = free.local_addr().unwrap();
+    drop(free);
+    let it = ending(&s, &at.to_string()).await;
+    common::eventually("the gateway listens", || async {
+        TcpStream::connect(at).await.is_ok()
+    })
+    .await;
+    let mut open = TcpStream::connect(at).await.unwrap();
+    let head = "POST /platform/v1/auth/invites/lookup HTTP/1.1\r\nhost: kaeso.example.com\r\norigin: https://kaeso.example.com\r\ncontent-type: application/json\r\ncontent-length: 2\r\n\r\n{";
+    open.write_all(head.as_bytes()).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    it.hands_over.cancel();
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    assert!(TcpStream::connect(at).await.is_err(), "no new connection");
+    open.write_all(b"}").await.unwrap();
+    let mut answer = String::new();
+    soon(
+        "the open request is answered",
+        open.read_to_string(&mut answer),
+    )
+    .await
+    .unwrap();
+    assert!(answer.starts_with("HTTP/1.1 4"), "{answer}");
+    assert!(!answer.contains("restarting"), "{answer}");
+    soon("the gateway ends", it.gateway).await.unwrap();
+    s.cleanup().await;
+}
+
+#[tokio::test]
 async fn a_gateway_told_to_stop_ends_open_sessions_after_the_grace_period_also_while_it_hands_over()
 {
     let s = TestServices::start().await;
     for first in ["stop", "hand over"] {
-        let it = ending(&s).await;
+        let it = ending(&s, "127.0.0.1:0").await;
         let session = it.state.in_flight.token();
         let cut = it.state.in_flight.cut();
         if first == "hand over" {

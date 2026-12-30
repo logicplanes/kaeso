@@ -399,8 +399,9 @@ pub async fn run_until(
     crate::services::otel::spawn_exporter(state.clone(), shutdown.clone(), flushing.clone());
     crate::services::response_cache::spawn_memory_watch(state.clone(), shutdown.clone());
     state.caches.spawn_keep_warm(shutdown.clone());
-    crate::services::agent_protection::spawn_reload(state.clone(), shutdown.clone());
-    crate::services::running::publish::spawn(state.clone(), shutdown.clone());
+    // As long as open requests run, which may be minutes.
+    crate::services::agent_protection::spawn_reload(state.clone(), flushing.clone());
+    crate::services::running::publish::spawn(state.clone(), flushing.clone());
     crate::services::measurements::spawn_writer(state.clone(), flushing.clone());
 
     crate::services::settings_to_check::spawn_announce(state.clone(), shutdown.clone());
