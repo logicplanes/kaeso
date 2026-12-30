@@ -1,19 +1,25 @@
 ---
 title: 安装和更新 CLI
 nav: 安装和更新
-description: 下载适用于 macOS、Linux 或 Windows 的 kaeso，校验下载内容，并让命令保持最新。
+description: 在 macOS、Linux 或 Windows 上只安装 kaeso 命令，无需服务器和 Docker，并了解如何更新和移除它。
 order: 1
 ---
 
-在 macOS、Linux 和 Windows 上用一条命令安装 `kaeso`，或从发布版本中下载。安装程序会先校验下载内容，再进行安装。
+用一行命令在您的电脑上安装 `kaeso`。这里安装的只是命令本身，用于已在某处运行的 Kaeso：它不需要服务器，也不需要 Docker。要搭建 Kaeso 服务器，请改为按照[快速开始](../get-started/quick-start.md)操作。
 
 ```bash tab="macOS 和 Linux"
-curl -fsSL https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.sh | sh
+curl -fsSL https://kaeso.app/install-cli.sh | sh
 ```
 
 ```powershell tab="Windows"
-irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps1 | iex
+irm https://kaeso.app/install-cli.ps1 | iex
 ```
+
+```bash tab="Homebrew"
+brew install logicplanes/tap/kaeso
+```
+
+然后用 `kaeso login` 加上您的 Kaeso 地址登录（[登录实例](index.md#登录实例)）。
 
 ## 使用安装程序安装
 
@@ -27,16 +33,36 @@ irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps
 要安装到其他文件夹或安装较早的版本，请向安装程序传入选项：
 
 ```bash tab="macOS 和 Linux"
-curl -fsSL https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.sh | sh -s -- --dir /usr/local/bin --version {{version}}
+curl -fsSL https://kaeso.app/install-cli.sh | sh -s -- --dir /usr/local/bin --version {{version}}
 ```
 
 ```powershell tab="Windows"
 $env:KAESO_CLI_DIR = "C:\Tools"
 $env:KAESO_CLI_VERSION = "{{version}}"
-irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps1 | iex
+irm https://kaeso.app/install-cli.ps1 | iex
 ```
 
 在 Linux 上，`--static` 会安装静态构建，无论系统的 glibc 是哪个版本。
+
+在只能访问 GitHub 的服务器上，请从发布版本运行同一个安装程序：
+
+```bash tab="macOS 和 Linux"
+curl -fsSL https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.sh | sh
+```
+
+```powershell tab="Windows"
+irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps1 | iex
+```
+
+## 使用 Homebrew 安装
+
+在 macOS 和 Linux 上，[Homebrew](https://brew.sh) 从 Kaeso 的 tap 安装该命令，其中包含每个稳定版本：
+
+```bash
+brew install logicplanes/tap/kaeso
+```
+
+它还会安装手册页以及 bash、zsh 和 fish 的补全脚本。`brew upgrade kaeso` 用于更新该命令。
 
 ## 下载
 
@@ -125,7 +151,7 @@ kaeso upgrade
 `kaeso upgrade` 只更新 `kaeso` 命令本身。实例由其自身或其安装方式更新（[升级](../self-hosting/upgrades.md)）。
 
 > [!NOTE]
-> 如果 `kaeso` 是通过软件包安装的，即 `.deb`、`.rpm`、Homebrew、Scoop、winget 或 Nix，`kaeso upgrade` 不会改动该命令，并会说明如何更新该软件包。
+> 如果 `kaeso` 是通过软件包安装的，即 `.deb`、`.rpm`、Homebrew 或其他软件包管理器，`kaeso upgrade` 不会改动该命令，并会说明如何更新该软件包。
 
 在无法访问 GitHub 的服务器上，请将 `KAESO_DOWNLOAD_URL` 设为发布版本的一份副本，安装程序和 `kaeso upgrade` 随后会从那里下载。该副本需通过 HTTPS 提供与 `https://github.com/logicplanes/kaeso/releases` 相同的路径。
 
@@ -147,7 +173,50 @@ kaeso completions zsh > ~/.zfunc/_kaeso
 
 ## 移除命令
 
-删除安装程序写入的文件，即 `~/.local/bin/kaeso` 或 `%LOCALAPPDATA%\Programs\Kaeso\bin\kaeso.exe`。您的实例列表和登录信息会保留在原处（[实例列表和登录信息](instance-list.md)）；要结束登录，请先用 `kaeso logout` 退出每个实例。
+请先撤销该命令所做的设置，因为 Claude Code 和 Codex 会向它获取密钥：
+
+1. 恢复编程工具的设置，并归档它们的密钥（[撤销设置](setup.md#撤销)）：
+
+   ```bash
+   kaeso setup --undo
+   ```
+
+2. 如果不再需要用 `kaeso up` 在本机运行的 Kaeso，请先将其删除，因为这需要用到该命令（[删除安装](local.md#删除安装)）。
+
+3. 退出每个实例，并将其从列表中移除。`kaeso instance list` 会显示它们的名称：
+
+   ```bash
+   kaeso instance remove Example
+   ```
+
+4. 按安装时的方式移除命令。第一行适用于在 macOS 和 Linux 上使用安装程序的情况：
+
+   ```bash tab="macOS 和 Linux"
+   rm ~/.local/bin/kaeso
+   ```
+
+   ```powershell tab="Windows"
+   Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\Kaeso\bin"
+   ```
+
+   ```bash tab="Homebrew"
+   brew uninstall kaeso
+   ```
+
+   ```bash tab="Debian 和 Ubuntu"
+   sudo apt remove kaeso-cli
+   ```
+
+   ```bash tab="Fedora 和 RHEL"
+   sudo dnf remove kaeso-cli
+   ```
+
+   在 Windows 上，安装程序还将该文件夹加入了您的 `Path`。请在**编辑帐户的环境变量**中将其移除。如果您安装到了其他文件夹，请删除那里的 `kaeso`。
+
+保留下来的是 Kaeso 的设置文件夹，其中有您的实例列表（[列表的位置](instance-list.md#列表在哪里)）。您没有结束的登录信息会留在系统的凭据存储中，名称为 `app.kaeso.cli`。
+
+> [!WARNING]
+> 只有在没有其他程序使用时，才删除该设置文件夹。适用于 Windows 和 Linux 的 Kaeso 应用读取同一份列表，用 `kaeso up` 创建的安装也将密码和 `master-keys` 存放在那里。
 
 ## 出现问题时
 

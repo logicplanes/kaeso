@@ -1,19 +1,25 @@
 ---
 title: CLI installieren und aktualisieren
 nav: Installieren und aktualisieren
-description: Laden Sie kaeso für macOS, Linux oder Windows herunter, prüfen Sie den Download und halten Sie den Befehl aktuell.
+description: Installieren Sie nur den Befehl kaeso unter macOS, Linux oder Windows, ohne Server und Docker, und halten Sie ihn aktuell.
 order: 1
 ---
 
-Installieren Sie `kaeso` mit einem Befehl unter macOS, Linux und Windows, oder laden Sie es aus dem Release herunter. Das Installationsprogramm prüft den Download, bevor es etwas installiert.
+Installieren Sie den Befehl `kaeso` mit einer Zeile auf Ihrem Computer. Das ist nur der Befehl, für ein Kaeso, das bereits irgendwo läuft: Er braucht keinen Server und kein Docker. Um einen Kaeso-Server einzurichten, folgen Sie stattdessen dem [Schnellstart](../get-started/quick-start.md).
 
 ```bash tab="macOS und Linux"
-curl -fsSL https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.sh | sh
+curl -fsSL https://kaeso.app/install-cli.sh | sh
 ```
 
 ```powershell tab="Windows"
-irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps1 | iex
+irm https://kaeso.app/install-cli.ps1 | iex
 ```
+
+```bash tab="Homebrew"
+brew install logicplanes/tap/kaeso
+```
+
+Melden Sie sich danach mit `kaeso login` und der Adresse Ihres Kaeso an ([bei einer Instanz anmelden](index.md#bei-einer-instanz-anmelden)).
 
 ## Mit dem Installationsprogramm installieren
 
@@ -27,16 +33,36 @@ Das Installationsprogramm wählt den Download für Ihr System und Ihren Prozesso
 Um in einen anderen Ordner oder ein älteres Release zu installieren, übergeben Sie dem Installationsprogramm Optionen:
 
 ```bash tab="macOS und Linux"
-curl -fsSL https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.sh | sh -s -- --dir /usr/local/bin --version {{version}}
+curl -fsSL https://kaeso.app/install-cli.sh | sh -s -- --dir /usr/local/bin --version {{version}}
 ```
 
 ```powershell tab="Windows"
 $env:KAESO_CLI_DIR = "C:\Tools"
 $env:KAESO_CLI_VERSION = "{{version}}"
-irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps1 | iex
+irm https://kaeso.app/install-cli.ps1 | iex
 ```
 
 Unter Linux installiert `--static` den statischen Build, gleich welche glibc das System hat.
+
+Auf einem Server, der nur GitHub erreicht, führen Sie dasselbe Installationsprogramm aus dem Release aus:
+
+```bash tab="macOS und Linux"
+curl -fsSL https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.sh | sh
+```
+
+```powershell tab="Windows"
+irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps1 | iex
+```
+
+## Mit Homebrew installieren
+
+Unter macOS und Linux installiert [Homebrew](https://brew.sh) den Befehl aus Kaesos Tap, der jedes stabile Release enthält:
+
+```bash
+brew install logicplanes/tap/kaeso
+```
+
+Es installiert auch die Handbuchseiten und die Vervollständigungen für bash, zsh und fish. `brew upgrade kaeso` aktualisiert den Befehl.
 
 ## Downloads
 
@@ -125,7 +151,7 @@ Der Befehl lädt das Archiv des Release für Ihr System herunter, prüft dessen 
 `kaeso upgrade` ändert nur den Befehl `kaeso`. Eine Instanz aktualisiert sich selbst oder über ihre eigene Installation ([Upgrades](../self-hosting/upgrades.md)).
 
 > [!NOTE]
-> Hat ein Paket `kaeso` installiert, mit einem `.deb`, einem `.rpm`, Homebrew, Scoop, winget oder Nix, rührt `kaeso upgrade` den Befehl nicht an und sagt, wie dieses Paket aktualisiert wird.
+> Hat ein Paket `kaeso` installiert, mit einem `.deb`, einem `.rpm`, Homebrew oder einem anderen Paketmanager, rührt `kaeso upgrade` den Befehl nicht an und sagt, wie dieses Paket aktualisiert wird.
 
 Auf einem Server ohne Zugang zu GitHub setzen Sie `KAESO_DOWNLOAD_URL` auf eine Kopie der Releases, von der die Installationsprogramme und `kaeso upgrade` dann herunterladen. Die Kopie liefert dieselben Pfade wie `https://github.com/logicplanes/kaeso/releases`, über HTTPS.
 
@@ -147,7 +173,50 @@ kaeso completions zsh > ~/.zfunc/_kaeso
 
 ## Den Befehl entfernen
 
-Löschen Sie die Datei, die das Installationsprogramm geschrieben hat, `~/.local/bin/kaeso` oder `%LOCALAPPDATA%\Programs\Kaeso\bin\kaeso.exe`. Ihre Instanzliste und Ihre Anmeldungen bleiben, wo sie sind ([Instanzliste und Anmeldungen](instance-list.md)); melden Sie sich vorher mit `kaeso logout` bei jeder Instanz ab, um die Anmeldungen zu beenden.
+Machen Sie zuerst rückgängig, was der Befehl eingerichtet hat, denn Claude Code und Codex fragen ihn nach ihrem Schlüssel:
+
+1. Stellen Sie die Einstellungen Ihrer Coding-Tools wieder her und archivieren Sie deren Schlüssel ([rückgängig machen](setup.md#rückgängig-machen)):
+
+   ```bash
+   kaeso setup --undo
+   ```
+
+2. Löschen Sie ein Kaeso, das Sie auf diesem Computer mit `kaeso up` betreiben, falls Sie es nicht mehr brauchen: Dafür brauchen Sie den Befehl noch ([eine Installation löschen](local.md#eine-installation-löschen)).
+
+3. Melden Sie sich bei jeder Instanz ab und nehmen Sie sie von Ihrer Liste. `kaeso instance list` zeigt die Namen:
+
+   ```bash
+   kaeso instance remove Example
+   ```
+
+4. Entfernen Sie den Befehl so, wie Sie ihn installiert haben. Die erste Zeile gilt für das Installationsprogramm unter macOS und Linux:
+
+   ```bash tab="macOS und Linux"
+   rm ~/.local/bin/kaeso
+   ```
+
+   ```powershell tab="Windows"
+   Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\Kaeso\bin"
+   ```
+
+   ```bash tab="Homebrew"
+   brew uninstall kaeso
+   ```
+
+   ```bash tab="Debian und Ubuntu"
+   sudo apt remove kaeso-cli
+   ```
+
+   ```bash tab="Fedora und RHEL"
+   sudo dnf remove kaeso-cli
+   ```
+
+   Unter Windows hat das Installationsprogramm diesen Ordner auch Ihrem `Path` hinzugefügt. Nehmen Sie ihn unter **Umgebungsvariablen für dieses Konto bearbeiten** heraus. Haben Sie in einen anderen Ordner installiert, löschen Sie `kaeso` dort.
+
+Es bleibt Kaesos Einstellungsordner mit Ihrer Instanzliste ([wo die Liste liegt](instance-list.md#wo-die-liste-liegt)). Eine Anmeldung, die Sie nicht beendet haben, bleibt im Schlüsselspeicher Ihres Systems, unter `app.kaeso.cli`.
+
+> [!WARNING]
+> Löschen Sie den Einstellungsordner nur, wenn ihn nichts anderes nutzt. Die Kaeso-App für Windows und Linux liest dieselbe Liste, und eine Installation mit `kaeso up` bewahrt dort ihre Passwörter und `master-keys` auf.
 
 ## Wenn etwas schiefgeht
 

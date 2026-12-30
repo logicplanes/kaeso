@@ -18,17 +18,21 @@ kaeso project list
 
 ## 安装命令
 
-运行适用于您系统的安装程序。它会下载最新版本、校验并安装 `kaeso`：
+在您自己的电脑上运行适用于您系统的那一行。它只安装命令本身，不需要服务器，也不需要 Docker：
 
 ```bash tab="macOS 和 Linux"
-curl -fsSL https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.sh | sh
+curl -fsSL https://kaeso.app/install-cli.sh | sh
 ```
 
 ```powershell tab="Windows"
-irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps1 | iex
+irm https://kaeso.app/install-cli.ps1 | iex
 ```
 
-之后 `kaeso --version` 会输出 `kaeso {{version}}`。[安装和更新 CLI](install.md)列出了所有下载文件、Linux 软件包以及 `kaeso upgrade`。
+```bash tab="Homebrew"
+brew install logicplanes/tap/kaeso
+```
+
+之后 `kaeso --version` 会输出 `kaeso {{version}}`。[安装和更新 CLI](install.md)列出了所有下载文件、Linux 软件包、`kaeso upgrade` 以及移除命令的方法。
 
 ## 登录实例
 
@@ -105,7 +109,7 @@ kaeso project list --json
 
 ## 后续步骤
 
-- [安装和更新 CLI](install.md)：下载适用于您系统的命令、更新它，并设置补全和手册。
+- [安装和更新 CLI](install.md)：下载适用于您系统的命令、更新或移除它，并设置补全和手册。
 - [在本机运行 Kaeso](local.md)：用 `kaeso up` 和 Docker 安装并启动自己的 Kaeso。
 - [命令](reference.md)：查阅每个命令、选项、环境变量和退出码。
 - [实例列表和登录信息](instance-list.md)：了解列表和登录信息保存在哪里，以及列表的文件格式。

@@ -7,6 +7,8 @@ steps: true
 
 Installieren Sie Kaeso auf einem Server, verbinden Sie einen Modellanbieter wie OpenAI oder Anthropic, und senden Sie Ihre erste Anfrage darüber, mit curl, einem SDK oder Ihrem Coding-Tool.
 
+Um ein Kaeso zu nutzen, das bereits läuft, installieren Sie auf Ihrem Computer nur den [Befehl `kaeso`](../cli/install.md).
+
 ## Bevor Sie beginnen
 
 - Ein Server mit 2 vCPUs, 4 GB Arbeitsspeicher und 20 GB Festplatte, mit Docker Engine und Docker Compose 2.24 oder neuer ([Anforderungen](../self-hosting/requirements.md)). Unter Linux bietet das Installationsskript an, Docker zu installieren, wenn es fehlt.

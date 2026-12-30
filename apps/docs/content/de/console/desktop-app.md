@@ -57,7 +57,7 @@ Das Fenster können Sie währenddessen schließen. Das Kaeso-Symbol im Dock zeig
 
 Dieses Kaeso antwortet nur auf Ihrem Mac, unter einer Adresse wie `http://localhost:8080`, und behält seine Daten dort. Es läuft weiter, wenn Sie die App beenden, und kommt wieder, sobald Docker startet, außer Sie haben es angehalten.
 
-Die App und der [Befehl `kaeso`](../cli/local.md) verwalten dieselben Installationen: Eine, die Sie mit `kaeso up` angelegt haben, steht auch in der App, und der Befehl kennt die, die Sie hier einrichten. Im Terminal arbeitet `kaeso` weiter mit der [Instanz, die Sie gewählt haben](../cli/instance-list.md); `kaeso instance use local` wechselt zur neuen.
+Die App und der [Befehl `kaeso`](../cli/local.md) verwalten dieselben Installationen: Eine, die Sie mit `kaeso up` angelegt haben, steht auch in der App, und der Befehl kennt die, die Sie hier einrichten. Im Terminal arbeitet `kaeso` weiter mit der [Instanz, die Sie gewählt haben](../cli/instance-list.md); `kaeso instance use local` wechselt zur neuen. In den Pfad Ihres Terminals legt die App `kaeso` nicht; [installieren Sie dafür den Befehl](../cli/install.md).
 
 ### Docker holen
 

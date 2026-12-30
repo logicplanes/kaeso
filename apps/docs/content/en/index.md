@@ -54,6 +54,8 @@ This documentation describes Kaeso {{version}}.
 - [Calling models](get-started/calling-models.md): Call any model from your code with the OpenAI, Anthropic or Google Gen AI SDK.
 - [Operations](self-hosting/index.md): Run Kaeso in production, with sign-in, backups, upgrades and monitoring.
 
+Does a Kaeso already run for you, on your team's server for example? Then you need only the [`kaeso` command](cli/install.md) on your computer. It installs with one line, without a server or Docker.
+
 ## What Kaeso does for you
 
 - **One API for every provider.** Any chat model answers the OpenAI, Anthropic and Gemini formats, so an OpenAI SDK can call Claude ([format translation](concepts/format-translation.md)).

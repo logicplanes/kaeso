@@ -13,6 +13,8 @@ For Claude Code, Codex, OpenCode and Gemini CLI, one command does it for you. `k
 kaeso setup --instance kaeso.example.com
 ```
 
+The `kaeso` command runs on your computer and [installs with one line](../cli/install.md), without a server or Docker.
+
 Each tool speaks one API format, and Kaeso translates it for whichever model you choose:
 
 | Tool | Speaks | Base URL |

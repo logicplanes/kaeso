@@ -57,7 +57,7 @@ apps/desktop/scripts/package.sh
 
 此 Kaeso 只在您的 Mac 上响应，地址类似 `http://localhost:8080`，数据也保存在这台 Mac 上。退出应用后它会继续运行；只要您没有停止它，Docker 启动时它也会随之恢复。
 
-应用和 [`kaeso` 命令](../cli/local.md)管理的是同一批安装：用 `kaeso up` 创建的也会出现在应用中，命令也能识别您在这里设置的。在终端中，`kaeso` 仍使用[您选择的实例](../cli/instance-list.md)；运行 `kaeso instance use local` 可切换到新的实例。
+应用和 [`kaeso` 命令](../cli/local.md)管理的是同一批安装：用 `kaeso up` 创建的也会出现在应用中，命令也能识别您在这里设置的。在终端中，`kaeso` 仍使用[您选择的实例](../cli/instance-list.md)；运行 `kaeso instance use local` 可切换到新的实例。应用不会把 `kaeso` 加入终端的路径；如需在终端中使用，请[安装该命令](../cli/install.md)。
 
 ### 获取 Docker
 

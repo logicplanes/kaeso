@@ -18,17 +18,21 @@ kaeso project list
 
 ## Den Befehl installieren
 
-Führen Sie das Installationsprogramm für Ihr System aus. Es lädt das neueste Release herunter, prüft es und installiert `kaeso`:
+Führen Sie die Zeile für Ihr System auf Ihrem eigenen Computer aus. Sie installiert nur den Befehl, der keinen Server und kein Docker braucht:
 
 ```bash tab="macOS und Linux"
-curl -fsSL https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.sh | sh
+curl -fsSL https://kaeso.app/install-cli.sh | sh
 ```
 
 ```powershell tab="Windows"
-irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps1 | iex
+irm https://kaeso.app/install-cli.ps1 | iex
 ```
 
-`kaeso --version` gibt danach `kaeso {{version}}` aus. [CLI installieren und aktualisieren](install.md) nennt jeden Download, die Linux-Pakete und `kaeso upgrade`.
+```bash tab="Homebrew"
+brew install logicplanes/tap/kaeso
+```
+
+`kaeso --version` gibt danach `kaeso {{version}}` aus. [CLI installieren und aktualisieren](install.md) nennt jeden Download, die Linux-Pakete, `kaeso upgrade` und wie Sie den Befehl entfernen.
 
 ## Bei einer Instanz anmelden
 
@@ -105,7 +109,7 @@ In der CI geben Sie dem Befehl ein Zugriffstoken in `KAESO_TOKEN` und die Instan
 
 ## Nächste Schritte
 
-- [CLI installieren und aktualisieren](install.md): Laden Sie den Befehl für Ihr System herunter, aktualisieren Sie ihn und richten Sie Vervollständigungen und das Handbuch ein.
+- [CLI installieren und aktualisieren](install.md): Laden Sie den Befehl für Ihr System herunter, aktualisieren oder entfernen Sie ihn und richten Sie Vervollständigungen und das Handbuch ein.
 - [Kaeso auf Ihrem Rechner betreiben](local.md): Installieren und starten Sie ein eigenes Kaeso mit `kaeso up` und Docker.
 - [Befehle](reference.md): Schlagen Sie jeden Befehl, jede Option, Umgebungsvariable und jeden Exit-Code nach.
 - [Instanzliste und Anmeldungen](instance-list.md): Sehen Sie, wo die Liste und Ihre Anmeldungen liegen, und das Dateiformat der Liste.

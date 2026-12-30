@@ -7,6 +7,8 @@ steps: true
 
 在服务器上安装 Kaeso，连接 OpenAI、Anthropic 等模型服务商，并用 curl、SDK 或编程工具通过它发送第一个请求。
 
+要使用已在运行的 Kaeso，只需在您的电脑上安装 [`kaeso` 命令](../cli/install.md)。
+
 ## 准备工作
 
 - 一台服务器，2 个 vCPU、4 GB 内存和 20 GB 磁盘，并装有 Docker Engine 和 Docker Compose 2.24 或更高版本（[系统要求](../self-hosting/requirements.md)）。在 Linux 上，如果缺少 Docker，安装脚本会提议为您安装。

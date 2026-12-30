@@ -18,17 +18,21 @@ kaeso project list
 
 ## Install the command
 
-Run the installer for your system. It downloads the newest release, checks it and installs `kaeso`:
+Run the line for your system on your own computer. It installs the command alone, which needs no server and no Docker:
 
 ```bash tab="macOS and Linux"
-curl -fsSL https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.sh | sh
+curl -fsSL https://kaeso.app/install-cli.sh | sh
 ```
 
 ```powershell tab="Windows"
-irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps1 | iex
+irm https://kaeso.app/install-cli.ps1 | iex
 ```
 
-`kaeso --version` then prints `kaeso {{version}}`. [Install and update the CLI](install.md) has every download, the Linux packages and `kaeso upgrade`.
+```bash tab="Homebrew"
+brew install logicplanes/tap/kaeso
+```
+
+`kaeso --version` then prints `kaeso {{version}}`. [Install and update the CLI](install.md) has every download, the Linux packages, `kaeso upgrade` and how to remove the command.
 
 ## Sign in to an instance
 
@@ -105,7 +109,7 @@ In CI, give the command an access token in `KAESO_TOKEN` and the instance in `KA
 
 ## Next steps
 
-- [Install and update the CLI](install.md): Download the command for your system, update it, and set up completions and the manual.
+- [Install and update the CLI](install.md): Download the command for your system, update or remove it, and set up completions and the manual.
 - [Run Kaeso on your machine](local.md): Install and start a Kaeso of your own with `kaeso up` and Docker.
 - [Commands](reference.md): Look up every command, option, environment variable and exit code.
 - [Instance list and sign-ins](instance-list.md): See where the list and your sign-ins are kept, and the list's file format.

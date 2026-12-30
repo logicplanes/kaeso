@@ -57,7 +57,7 @@ You can close the window meanwhile. The Kaeso icon in the Dock shows how much is
 
 This Kaeso answers only on your Mac, at an address such as `http://localhost:8080`, and keeps its data there. It keeps running when you quit the app, and unless you stopped it, it comes back whenever Docker starts.
 
-The app and the [`kaeso` command](../cli/local.md) manage the same installs: one you made with `kaeso up` is in the app too, and the command knows the ones you set up here. In a terminal, `kaeso` keeps working with the [instance you chose](../cli/instance-list.md); `kaeso instance use local` switches to the new one.
+The app and the [`kaeso` command](../cli/local.md) manage the same installs: one you made with `kaeso up` is in the app too, and the command knows the ones you set up here. In a terminal, `kaeso` keeps working with the [instance you chose](../cli/instance-list.md); `kaeso instance use local` switches to the new one. The app doesn't put `kaeso` on your terminal's path; [install the command](../cli/install.md) for that.
 
 ### Get Docker
 

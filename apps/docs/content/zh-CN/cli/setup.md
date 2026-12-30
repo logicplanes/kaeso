@@ -13,7 +13,7 @@ kaeso setup --instance kaeso.example.com --org org_01jx7n4t2b8k5m3c9q6w0d1f4h --
 
 ## 前提条件
 
-- `kaeso` 命令（[安装命令](install.md)）。
+- 本机上的 `kaeso` 命令。它[用一行命令即可安装](install.md)，无需服务器和 Docker。
 - 在项目中创建自己密钥和发送请求的权限（`keys.own.create` 和 `api.request`），您为 `kaeso login` 批准的登录也需要这些权限。
 - 以下工具之一：Claude Code、Codex、OpenCode 或 Gemini CLI。
 

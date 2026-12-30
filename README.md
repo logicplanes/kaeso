@@ -58,6 +58,20 @@ Also on [Railway](https://docs.kaeso.app/self-hosting/platforms/railway), [Fly.i
 
 <sub>The DigitalOcean button carries a referral code; [its guide](https://docs.kaeso.app/self-hosting/platforms/digitalocean) also has the path without one.</sub>
 
+## Command
+
+```sh
+curl -fsSL https://kaeso.app/install-cli.sh | sh
+```
+
+`kaeso` is one command for every Kaeso you use; it needs no server and no Docker. The line above installs it on macOS and Linux, and so does Homebrew with `brew install logicplanes/tap/kaeso`. On Windows, run this in PowerShell:
+
+```powershell
+irm https://kaeso.app/install-cli.ps1 | iex
+```
+
+Then `kaeso login kaeso.example.com` signs you in, and [`kaeso setup`](https://docs.kaeso.app/cli/setup) connects Claude Code, Codex, OpenCode and Gemini CLI. [Every download, updating and removing it](https://docs.kaeso.app/cli/install).
+
 ## Call
 
 ```python
