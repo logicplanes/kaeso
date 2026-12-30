@@ -2,12 +2,15 @@
 
 use crate::common;
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use axum::http::{Method, StatusCode};
 use common::v1::{Env, call, chat, messages};
 use kaeso_core::clock::Clock;
+use kaeso_server::model_api::hooks::Sink;
 use kaeso_store::clickhouse::logs::{self as ch, ContentRow, LogRow};
+use secrecy::ExposeSecret;
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -4205,4 +4208,113 @@ async fn a_request_records_the_groups_its_member_was_in_and_the_log_filters_by_o
         "the next request records a change to the member's groups: {all:?}"
     );
     assert_eq!(groups_of(false), [json!(sorted)], "{all:?}");
+}
+
+async fn on_flaky_postgres(
+    capture: Option<Arc<common::v1::Capture>>,
+    more: &[(&'static str, &'static str)],
+) -> (common::flaky_postgres::FlakyPostgres, Env) {
+    let services = kaeso_testkit::services::TestServices::start().await;
+    let pg = common::flaky_postgres::FlakyPostgres::start(services.pg_url.expose_secret()).await;
+    let mut extra = vec![("KAESO_POSTGRES_URL", pg.url.as_str()), common::RACING];
+    extra.extend(more);
+    let sink = capture.clone().map(|c| c as Arc<dyn Sink>);
+    let env = common::v1::env_on(services, capture, None, sink, Some(&extra), false).await;
+    let state = &env.app.state;
+    let clickhouse = state.clickhouse.as_ref().unwrap();
+    clickhouse.migrate(&state.pg).await.unwrap();
+    (pg, env)
+}
+
+// As once the settings a gateway keeps in memory have run out: the next to ask reads PostgreSQL.
+async fn forget_settings(env: &Env) {
+    let project: kaeso_core::id::ProjectId = env.project.parse().unwrap();
+    kaeso_server::services::logs::forget(&env.app.state, project.uuid()).await;
+}
+
+#[tokio::test]
+async fn a_request_that_ends_while_postgresql_is_away_is_logged_once_it_is_back() {
+    let (pg, env) = on_flaky_postgres(None, &[]).await;
+    let state = &env.app.state;
+    let mut gate = env.mock.gate();
+    let body = messages("claude-haiku-4-5", &format!("Hello {}", gate.marker()));
+    let request = call(&env, "/v1/messages", Some(&env.key), true, Some(body));
+    let meanwhile = async {
+        gate.next_arrival().await;
+        pg.cut();
+        forget_settings(&env).await;
+        gate.open();
+    };
+    let (r, ()) = tokio::join!(request, meanwhile);
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    state.in_flight.settled().await;
+    assert_eq!((state.logs.undecided(), state.logs.held()), (1, 1));
+    assert!(!kaeso_server::services::logs::decide_waiting(state).await);
+    assert_eq!(state.logs.held(), 1, "it waits on");
+    assert_eq!(state.logs.dropped(), 0);
+
+    pg.restore();
+    common::eventually("the settings can be read again", || async {
+        kaeso_server::services::logs::decide_waiting(state).await
+    })
+    .await;
+    assert_eq!((state.logs.undecided(), state.logs.held()), (0, 1));
+    flush(&env).await;
+    let logged = logs(&env, "").await;
+    let rows = logged["data"].as_array().unwrap();
+    assert_eq!(rows.len(), 1, "{logged}");
+    assert_eq!(rows[0]["has_content"], true, "with its content: {logged}");
+    assert_eq!(state.logs.held(), 0);
+}
+
+#[tokio::test]
+async fn at_shutdown_rows_that_can_be_written_go_out_and_the_others_have_until_the_end() {
+    let (pg, env) = on_flaky_postgres(Some(Arc::default()), &[]).await;
+    let state = &env.app.state;
+    let body = messages("claude-haiku-4-5", "Hello");
+    let r = call(&env, "/v1/messages", Some(&env.key), true, Some(body)).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let id = r.header("kaeso-request-id").unwrap();
+    let outcome = env.capture.recorded(id).await;
+    kaeso_server::services::logs::record(state, &outcome).await;
+    pg.cut();
+    forget_settings(&env).await;
+    kaeso_server::services::logs::record(state, &outcome).await;
+    assert_eq!((state.logs.undecided(), state.logs.held()), (1, 2));
+
+    let last = Duration::from_secs(20);
+    let flushed = kaeso_server::services::logs::flush_all(state, last);
+    let back = async {
+        common::eventually("the row that can be written is", || async {
+            state.logs.held() == 1
+        })
+        .await;
+        assert_eq!(state.logs.undecided(), 1);
+        pg.restore();
+    };
+    let (written, ()) = tokio::join!(flushed, back);
+    assert_eq!((written, state.logs.held()), (2, 0));
+}
+
+#[tokio::test]
+async fn requests_that_wait_for_their_log_settings_stay_within_the_log_buffer() {
+    let (pg, env) =
+        on_flaky_postgres(Some(Arc::default()), &[("KAESO_LOGS_BUFFER_SIZE", "64KiB")]).await;
+    let state = &env.app.state;
+    let body = messages("claude-haiku-4-5", &"x".repeat(20_000));
+    let r = call(&env, "/v1/messages", Some(&env.key), true, Some(body)).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    state.in_flight.settled().await;
+    flush(&env).await;
+    let id = r.header("kaeso-request-id").unwrap();
+    let outcome = env.capture.recorded(id).await;
+    pg.cut();
+    for _ in 0..8 {
+        forget_settings(&env).await;
+        kaeso_server::services::logs::record(state, &outcome).await;
+    }
+    assert!(state.logs.dropped() > 0, "the oldest are dropped");
+    let held = state.logs.held();
+    assert!((1..8).contains(&held), "{held} wait");
+    assert_eq!(held as u64 + state.logs.dropped(), 8);
 }
