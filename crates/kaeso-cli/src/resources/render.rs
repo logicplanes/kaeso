@@ -67,7 +67,10 @@ pub fn cell(col: &Col, item: &Value) -> String {
     match col.fmt {
         Fmt::Date => moment(value).map_or_else(
             || plain(value),
-            |t| format!("{:04}-{:02}-{:02}", t.year(), u8::from(t.month()), t.day()),
+            |t| {
+                let t = crate::zone::known().map_or(t, |zone| crate::zone::local(t, zone));
+                format!("{:04}-{:02}-{:02}", t.year(), u8::from(t.month()), t.day())
+            },
         ),
         Fmt::Time => moment(value).map_or_else(
             || plain(value),

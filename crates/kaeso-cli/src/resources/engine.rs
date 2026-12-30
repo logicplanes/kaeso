@@ -3,6 +3,7 @@ use std::io::Read;
 
 use clap::builder::PossibleValue;
 use clap::{Arg, ArgAction, ArgMatches, Command};
+use jiff::tz::TimeZone;
 use reqwest::Method;
 use serde_json::{Map, Value, json};
 
@@ -721,7 +722,14 @@ async fn value(scope: &mut Scope<'_>, param: &Param) -> Outcome<Option<Value>> {
             None => None,
         },
         Kind::Day | Kind::Time => match given(matches, param.id) {
-            Some(text) => Some(Value::String(when(param, &text)?)),
+            Some(text) => {
+                let mut at = when(param, &text, &TimeZone::UTC)?;
+                // Only a day, or a word for one, needs the zone it is one of.
+                if at != text.trim() {
+                    at = when(param, &text, &scope.api.zone().await?)?;
+                }
+                Some(Value::String(at))
+            }
             None => None,
         },
         Kind::Expiry => match given(matches, param.id) {
@@ -742,8 +750,8 @@ async fn value(scope: &mut Scope<'_>, param: &Param) -> Outcome<Option<Value>> {
 
 // A day or a time as the API takes it, checked here so a typo is a usage error with the forms
 // that work rather than the instance's refusal.
-fn when(param: &Param, given: &str) -> Outcome<String> {
-    let today = time::OffsetDateTime::now_utc().date();
+fn when(param: &Param, given: &str, zone: &TimeZone) -> Outcome<String> {
+    let today = crate::zone::local(time::OffsetDateTime::now_utc(), zone).date();
     let format = time::macros::format_description!("[year]-[month]-[day]");
     let day = match given.trim() {
         "today" => Some(today),
@@ -760,10 +768,9 @@ fn when(param: &Param, given: &str) -> Outcome<String> {
             } else {
                 day
             };
-            Ok(format!(
-                "{}T00:00:00Z",
-                day.format(&format).unwrap_or_default()
-            ))
+            Ok(crate::zone::start(day, zone)
+                .format(&time::format_description::well_known::Rfc3339)
+                .unwrap_or_default())
         }
         (Kind::Time, None)
             if time::OffsetDateTime::parse(
@@ -977,6 +984,9 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
     let path = scope.path(cmd, template).await?;
 
     let mut query: Vec<(&str, String)> = Vec::new();
+    if cmd.params.iter().any(|p| p.kind == Kind::Day) {
+        query.push(("time_zone", "instance".to_owned()));
+    }
     let mut body = match given(matches, "body").filter(|_| cmd.body) {
         Some(text) => match parsed("body", &text)? {
             Value::Object(map) => map,
@@ -1005,6 +1015,7 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
                 let given = value(&mut scope, param).await?;
                 if let (Kind::Expiry, Some(Value::Object(ends))) = (param.kind, &given) {
                     body.extend(ends.clone());
+                    api.dated(&mut body).await?;
                 } else if let (Kind::PerSearch, Some(price)) = (param.kind, &given) {
                     let listed = Value::Object(body.clone());
                     let mut units = listed
@@ -1017,6 +1028,9 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
                     set(&mut body, field, Value::Array(units));
                 } else if let Some(v) = given.or_else(|| param.default.map(|d| json!(d))) {
                     set(&mut body, field, v);
+                    if field == "expires_on" {
+                        api.dated(&mut body).await?;
+                    }
                     if let Some((field, fixed)) = param.also {
                         set(&mut body, field, json!(fixed));
                     }

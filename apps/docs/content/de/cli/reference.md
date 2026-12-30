@@ -219,7 +219,7 @@ Die CLI meldet sich als Agent an. Agenten können `tools.use` auch dann nicht ve
 
 Verben: `list`, `show`, `create`, `rename`, `rotate`, `networks`, `enable`, `disable`, `archive`
 
-Die API-Schlüssel eines Projekts. `list --mine` listet Ihre Schlüssel in jedem Projekt, und `archive --mine` archiviert einen davon ohne das Recht, die Schlüssel des Projekts zu verwalten. `create --service-account` macht den Schlüssel zu dem eines Dienstkontos. `--expires` beendet einen neuen Schlüssel nach 1, 7, 30 oder 90 Tagen oder mit dem Beginn eines Tages wie `2027-03-31` in UTC; ohne die Option läuft er nie ab, was die Organisation oder das Projekt verbieten kann. `rotate` ersetzt einen Schlüssel, und mit `--grace-hours` funktioniert der alte so lange weiter.
+Die API-Schlüssel eines Projekts. `list --mine` listet Ihre Schlüssel in jedem Projekt, und `archive --mine` archiviert einen davon ohne das Recht, die Schlüssel des Projekts zu verwalten. `create --service-account` macht den Schlüssel zu dem eines Dienstkontos. `--expires` beendet einen neuen Schlüssel nach 1, 7, 30 oder 90 Tagen oder mit dem Beginn eines Tages wie `2027-03-31` in der Zeitzone der Instanz; ohne die Option läuft er nie ab, was die Organisation oder das Projekt verbieten kann. `rotate` ersetzt einen Schlüssel, und mit `--grace-hours` funktioniert der alte so lange weiter.
 
 #### `kaeso service-account`
 
@@ -289,7 +289,7 @@ Die Preise, die ein Projekt für seine Modelle zahlt ([Projektpreise](../concept
 
 Verben: `today`, `show`, `split`, `timeline`
 
-Anfragen, Tokens und Kosten der Organisation oder mit `--project` eines Projekts. `--from` und `--to` setzen den Zeitraum, als Tage wie `2026-01-31`, `today` oder `yesterday` in UTC, und `--by` die Gruppierung. Kosten tragen ihre Währung. Wo eine Option eine Zeit nimmt, wie bei `kaeso request` und `kaeso audit`, nimmt sie auch einen Tag; ein Tag bei `--to` schließt diesen Tag ein. `today` zeigt heute neben einem üblichen Tag, wo der Monat enden wird und wie viel auf jemanden wartet. `split` führt die `--top` größten Gruppen von `--by` und alle anderen auf, jede mit ihrer Änderung zum Zeitraum davor; `--top-by` legt fest, was eine Gruppe groß macht.
+Anfragen, Tokens und Kosten der Organisation oder mit `--project` eines Projekts. `--from` und `--to` setzen den Zeitraum, als Tage wie `2026-01-31`, `today` oder `yesterday` in der Zeitzone der Instanz, und `--by` die Gruppierung. Kosten tragen ihre Währung. Wo eine Option eine Zeit nimmt, wie bei `kaeso request` und `kaeso audit`, nimmt sie auch einen Tag; ein Tag bei `--to` schließt diesen Tag ein. `today` zeigt heute neben einem üblichen Tag, wo der Monat enden wird und wie viel auf jemanden wartet. `split` führt die `--top` größten Gruppen von `--by` und alle anderen auf, jede mit ihrer Änderung zum Zeitraum davor; `--top-by` legt fest, was eine Gruppe groß macht.
 
 #### `kaeso request`
 

@@ -37,7 +37,7 @@ For anything else, go from wide to narrow. Each tool has a `get_project_…` twi
 3. `get_org_usage_timeline` reads the request log by `minute` (up to 2 days) or `hour` (up to 62 days), with the same filters plus `failed`. `group_by` (also `error_kind`) gives a bucket per step and group, and `top` keeps the busiest groups. Each bucket has latency percentiles in milliseconds, so it shows when something spiked and which model, key or error drove it.
 4. `get_project_logs` lists the single requests behind a bucket: its range as `from` and `to`, then `failed=true` or `min_duration_ms`. There a member is `user` or `service_account`, and `model` is the provider's model id, with `provider` apart.
 
-Days and buckets are UTC. Costs are USD strings; `null` means you lack the right to see costs, not that nothing was spent. `converted_cost` is the same amount in the organization's `currency`, the one the console shows the user, so quote that. The timeline reaches back only as far as the organization keeps logs; use usage for older periods.
+Days, weeks and months are those of UTC unless you pass `time_zone=instance`: then they are the instance's, as the console and `get_org_overview` count them, so pass it whenever the user speaks of "today" or a date. The answer's `time_zone` says which it was; it is UTC while the instance is still counting its own days. Times and the timeline's buckets are UTC. Costs are USD strings; `null` means you lack the right to see costs, not that nothing was spent. `converted_cost` is the same amount in the organization's `currency`, the one the console shows the user, so quote that. The timeline reaches back only as far as the organization keeps logs; use usage for older periods.
 
 ## Running requests, sessions and feedback
 

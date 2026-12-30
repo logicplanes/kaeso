@@ -205,9 +205,9 @@ pub fn usage() -> Group {
         )
         .alt("project", "orgs/{org}/projects/{project}/usage")
         .params(period(t(
-                "The first day, as 2026-01-31 in UTC, today or yesterday; by default 30 days ago",
-                "Der erste Tag, als 2026-01-31 in UTC, today oder yesterday; ohne Angabe vor 30 Tagen",
-                "起始日期（UTC），如 2026-01-31、today 或 yesterday；默认 30 天前",
+                "The first day, as 2026-01-31, today or yesterday in the instance's time zone; by default 30 days ago",
+                "Der erste Tag, als 2026-01-31, today oder yesterday in der Zeitzone der Instanz; ohne Angabe vor 30 Tagen",
+                "起始日期（按实例时区），如 2026-01-31、today 或 yesterday；默认 30 天前",
             )))
         .param(
             filter(
@@ -268,9 +268,9 @@ pub fn usage() -> Group {
         )
         .alt("project", "orgs/{org}/projects/{project}/usage/split")
         .params(period(t(
-            "The first day, as 2026-01-31 in UTC, today or yesterday; by default 29 days before the last",
-            "Der erste Tag, als 2026-01-31 in UTC, today oder yesterday; ohne Angabe 29 Tage vor dem letzten",
-            "起始日期（UTC），如 2026-01-31、today 或 yesterday；默认为结束日期前 29 天",
+            "The first day, as 2026-01-31, today or yesterday in the instance's time zone; by default 29 days before the last",
+            "Der erste Tag, als 2026-01-31, today oder yesterday in der Zeitzone der Instanz; ohne Angabe 29 Tage vor dem letzten",
+            "起始日期（按实例时区），如 2026-01-31、today 或 yesterday；默认为结束日期前 29 天",
         )))
         .param(
             filter(

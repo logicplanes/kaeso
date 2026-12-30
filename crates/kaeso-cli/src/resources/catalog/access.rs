@@ -874,9 +874,9 @@ fn lifetime() -> [Param; 3] {
             "expires_in_days",
             t("DAYS|DATE|never", "TAGE|DATUM|never", "天数|日期|never"),
             t(
-                "When it stops working: after 1, 7, 30 or 90 days, when a day such as 2027-03-31 starts in UTC, or never; by default never, which a project can forbid",
-                "Wann er aufhört zu gelten: nach 1, 7, 30 oder 90 Tagen, mit dem Beginn eines Tages wie 2027-03-31 in UTC oder mit never nie; ohne Angabe nie, was ein Projekt verbieten kann",
-                "失效时间：1、7、30 或 90 天后，某日（例如 2027-03-31，UTC）开始时，或 never（永不）；默认永不失效，项目可禁止这样做",
+                "When it stops working: after 1, 7, 30 or 90 days, when a day such as 2027-03-31 starts in the instance's time zone, or never; by default never, which a project can forbid",
+                "Wann er aufhört zu gelten: nach 1, 7, 30 oder 90 Tagen, mit dem Beginn eines Tages wie 2027-03-31 in der Zeitzone der Instanz oder mit never nie; ohne Angabe nie, was ein Projekt verbieten kann",
+                "失效时间：1、7、30 或 90 天后，某日（例如 2027-03-31，按实例时区）开始时，或 never（永不）；默认永不失效，项目可禁止这样做",
             ),
         )
         .kind(Kind::Expiry),
@@ -896,9 +896,9 @@ fn lifetime() -> [Param; 3] {
             "expires_on",
             t("DATE", "DATUM", "日期"),
             t(
-                "Stop working when this day starts in UTC, as 2026-12-31",
-                "Mit dem Beginn dieses Tages in UTC nicht mehr funktionieren, als 2026-12-31",
-                "在该日（UTC）开始时失效，格式如 2026-12-31",
+                "Stop working when this day starts in the instance's time zone, as 2026-12-31",
+                "Mit dem Beginn dieses Tages in der Zeitzone der Instanz nicht mehr funktionieren, als 2026-12-31",
+                "在该日（按实例时区）开始时失效，格式如 2026-12-31",
             ),
         ),
     ]

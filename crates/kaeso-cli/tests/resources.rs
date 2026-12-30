@@ -72,9 +72,15 @@ type Rule = Arc<dyn Fn(&Seen) -> Option<Answer> + Send + Sync>;
 struct Mock {
     seen: Arc<Mutex<Vec<Seen>>>,
     rule: Rule,
+    // The time zone every answer names, as an instance's does.
+    zone: Arc<Mutex<Option<&'static str>>>,
 }
 
 impl Mock {
+    fn in_zone(&self, zone: &'static str) {
+        *self.zone.lock().unwrap() = Some(zone);
+    }
+
     fn calls(&self) -> Vec<String> {
         self.seen
             .lock()
@@ -112,11 +118,28 @@ async fn answer(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    let zone = *mock.zone.lock().unwrap();
+    let mut reply = answer_to(&mock, &method, &uri, &headers, &body);
+    if let Some(zone) = zone {
+        reply
+            .headers_mut()
+            .insert("kaeso-time-zone", zone.parse().unwrap());
+    }
+    reply
+}
+
+fn answer_to(
+    mock: &Mock,
+    method: &Method,
+    uri: &Uri,
+    headers: &HeaderMap,
+    body: &Bytes,
+) -> Response {
     let seen = Seen {
         method: method.to_string(),
         path: uri.path().to_owned(),
         query: uri.query().unwrap_or_default().to_owned(),
-        body: serde_json::from_slice(&body).unwrap_or(Value::Null),
+        body: serde_json::from_slice(body).unwrap_or(Value::Null),
     };
     if seen.path == "/platform/v1/auth/methods" {
         return axum::Json(json!({ "password": true, "setup_required": false })).into_response();
@@ -175,6 +198,7 @@ async fn stand(
     let mock = Mock {
         seen: Arc::default(),
         rule: Arc::new(move |seen| rule(seen).or_else(|| scope(seen))),
+        zone: Arc::default(),
     };
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin = format!("http://{}", listener.local_addr().unwrap());
@@ -1073,7 +1097,7 @@ async fn every_group_explains_itself_in_three_languages() {
     let english = stand.run(&["key", "create", "--help"]).await;
     let help = english.out.split_whitespace().collect::<Vec<_>>().join(" ");
     assert!(
-        help.contains("Stop working when this day starts in UTC"),
+        help.contains("Stop working when this day starts in the instance's time zone"),
         "{help}"
     );
     let chinese = stand.run_in("zh-CN", &["key", "create", "--help"]).await;
@@ -1274,6 +1298,70 @@ async fn days_and_times_are_checked_before_they_are_sent() {
     );
     let bad = stand.run(&["request", "list", "--to", "noon"]).await;
     assert_eq!(bad.code, 2, "{}", bad.err);
+}
+
+#[tokio::test]
+async fn days_are_those_of_the_instances_zone() {
+    let stand = stand("zone", |seen| {
+        if seen.path == org_path("usage") || seen.path == project_path("logs") {
+            return Some(page(json!([])));
+        }
+        if seen.method == "GET" && seen.path == project_path("keys") {
+            // Midnight in Berlin, where the last day of March has begun.
+            let key =
+                json!({ "id": "key_1", "name": "Deploy", "expires_at": "2027-03-30T22:00:00Z" });
+            return Some(page(json!([key])));
+        }
+        keys(seen)
+    })
+    .await;
+    // Fourteen hours ahead of UTC all year, so its day is another one for most of UTC's.
+    stand.mock.in_zone("Pacific/Kiritimati");
+    let ahead = || (time::OffsetDateTime::now_utc() + time::Duration::hours(14)).date();
+    let before = ahead();
+    let ran = stand.run(&["usage", "show", "--from", "today"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let query = stand.mock.last().query;
+    assert!(
+        [before, ahead()]
+            .iter()
+            .any(|day| query.contains(&format!("from={day}"))),
+        "{query}"
+    );
+    assert!(query.contains("time_zone=instance"), "{query}");
+
+    stand.mock.in_zone("Europe/Berlin");
+    let ran = stand
+        .run(&[
+            "request",
+            "list",
+            "--from",
+            "2026-03-29",
+            "--to",
+            "2026-03-29",
+        ])
+        .await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let query = stand.mock.last().query;
+    assert!(
+        query.contains("from=2026-03-28T23%3A00%3A00Z")
+            && query.contains("to=2026-03-29T22%3A00%3A00Z"),
+        "the day the clocks go forward has 23 hours: {query}"
+    );
+
+    for end in ["--expires", "--expires-on"] {
+        let made = stand
+            .run(&["key", "create", "Deploy", end, "2027-03-31"])
+            .await;
+        assert_eq!(made.code, 0, "{end}: {}", made.err);
+        assert_eq!(
+            stand.mock.last().body,
+            json!({ "name": "Deploy", "expires_on": "2027-03-31", "time_zone": "instance" }),
+            "{end}"
+        );
+    }
+    let listed = stand.run(&["key", "list"]).await;
+    assert!(listed.out.contains("2027-03-31"), "{}", listed.out);
 }
 
 #[tokio::test]

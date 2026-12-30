@@ -13,7 +13,6 @@ export interface LogFilters {
   range?: LogRange;
   from?: string;
   to?: string;
-  /** `from` and `to` are days in UTC, as Analytics counts them, not in the install's time zone. */
   key?: string;
   identity_provider_tokens?: boolean;
   member?: string;
