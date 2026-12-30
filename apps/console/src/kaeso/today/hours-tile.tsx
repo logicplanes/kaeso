@@ -83,6 +83,8 @@ export interface HoursTileProps {
   total: number;
   /** Where all of them are. */
   all: string;
+  /** Whether what there is isn't known yet, so no rows don't mean that there is nothing. */
+  waits?: boolean;
   figure: Figure;
   write: Write;
   /** The hour that runs. */
@@ -92,7 +94,7 @@ export interface HoursTileProps {
 }
 
 /** Each project's or model's day hour by hour, as many as have room; the rest in one line. */
-export function HoursTile({ title, phone, rows, total, all, figure, write, last, hour, onHour }: HoursTileProps) {
+export function HoursTile({ title, phone, rows, total, all, waits, figure, write, last, hour, onHour }: HoursTileProps) {
   const [room, { width, height }] = useRoom<HTMLDivElement>();
   const sorted = [...rows].sort((a, b) => amount(b.so_far, figure) - amount(a.so_far, figure) || b.so_far.requests - a.so_far.requests);
   const fits = phone ? ON_PHONE : Math.max(1, Math.floor(height / ROW));
@@ -109,7 +111,8 @@ export function HoursTile({ title, phone, rows, total, all, figure, write, last,
   return (
     <section className="tiles-blue flex min-h-0 min-w-0 flex-col rounded-panel bg-fill-1 px-8 pt-14 pb-8" style={{ gridArea: "hours" }}>
       <h2 className="sr-only">{title}</h2>
-      {!phone && (
+      {!rows.length && !waits && <p className="px-12 text-body text-fg">{t("kaeso.today.nothingYet", "Nothing has come in yet today")}</p>}
+      {!phone && rows.length > 0 && (
         <div aria-hidden className="grid items-center gap-x-16 px-12 text-small text-fg-secondary tabular" style={columns}>
           <span />
           <span className="flex">

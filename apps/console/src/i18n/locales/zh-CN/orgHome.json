@@ -404,7 +404,6 @@
   "orgHome.tenant": "租户",
   "orgHome.testAgain": "重新测试",
   "orgHome.test": "测试",
-  "orgHome.noProviderSent": "无服务商",
   "orgHome.removedKey": "已移除的密钥",
   "orgHome.addProviderKeyHint": "Kaeso 使用您自己的密钥调用模型，因此首先需要一个服务商密钥。",
   "orgHome.noRequestsYetHint": "项目为应用提供模型和密钥；其请求会统计在这里。",

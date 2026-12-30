@@ -48,7 +48,7 @@ describe("when", () => {
     expect(whenText("2026-10-15T18:00:00Z", now)).toBe("tonight at 03:00");
     expect(whenText("2026-10-16T18:00:00Z", now)).toBe("on 17 Oct 2026, 03:00");
     expect(outSince("2026-10-15T00:12:00Z", now)).toBe("Out since today, 09:12");
-    expect(dayText("2026-10-14T18:00:00Z", now)).toBe("Today, 03:00");
+    expect(dayText("2026-10-14T18:00:00Z", now)).toBe("Today, 03:00 GMT+9");
     expect(updatingSince("2026-10-15T09:20:00Z", now)).toBe("Updating since 18:20");
     expect(dayText("2025-12-31T18:00:00Z", now)).toBe("1 Jan");
   });

@@ -55,7 +55,7 @@ describe("what an organization's groups are called", () => {
 
   it("provider keys by name, a removed one as such, and none", async () => {
     await inOrg("provider-keys", ["cred_1", "cred_gone", "none"]);
-    await waitFor(() => expect(said()).toEqual(["Production", "Removed key", "No provider"]));
+    await waitFor(() => expect(said()).toEqual(["Production", "Removed key", "No provider key"]));
   });
 
   it("provider keys by the end of their id for who may not see them", async () => {

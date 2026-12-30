@@ -154,6 +154,20 @@ describe("the organization's overview", () => {
     expect(screen.getByRole("link", { name: "Add provider key" })).toHaveAttribute("href", `/orgs/${ORG}/providers?add=true`);
   });
 
+  it("says that nothing came in yet where there is no project to show, and only once that is known", async () => {
+    on("GET", OF_ORG, overview({ today: nothing }));
+    on("GET", "orgs/:org/usage/span", { first_day: null });
+    let go = () => {};
+    const held = new Promise<void>((resolve) => (go = resolve));
+    on("GET", "orgs/:org/projects", async () => (await held, page([])));
+    await renderApp(`/orgs/${ORG}`);
+    await dial();
+    expect(screen.queryByText("Nothing has come in yet today")).not.toBeInTheDocument();
+    go();
+    expect(await screen.findByText("Nothing has come in yet today")).toBeInTheDocument();
+    expect(screen.queryByText("today")).not.toBeInTheDocument();
+  });
+
   it("offers another try where it couldn't load", async () => {
     on("GET", OF_ORG, apiError(500, "internal", "The database is away."));
     const { user } = await renderApp(`/orgs/${ORG}`);

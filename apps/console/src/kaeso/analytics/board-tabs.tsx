@@ -82,11 +82,14 @@ export function BoardTabs({ within, chosen, first, more, tools, onChoose, back }
   return (
     <div ref={bar} className="flex items-center gap-8">
       {back && (
-        <Button
-          size="sm"
-          {...(narrow ? { icon: icons.chevronLeft, "aria-label": back.label } : { leadingIcon: icons.chevronLeft, children: back.label })}
-          onClick={back.go}
-        />
+        // Under a phone's bar each part brings the page's edges, which a button would draw into itself.
+        <span className="bar:-mr-gutter">
+          <Button
+            size="sm"
+            {...(narrow ? { icon: icons.chevronLeft, "aria-label": back.label } : { leadingIcon: icons.chevronLeft, children: back.label })}
+            onClick={back.go}
+          />
+        </span>
       )}
       {chosen && (
         <>

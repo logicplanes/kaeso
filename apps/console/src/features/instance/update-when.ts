@@ -41,9 +41,12 @@ export function windowForReader({ schedule: s, next_auto_update_at: next }: Upda
   return at.getHours() === s.hour && at.getMinutes() === 0 ? null : time;
 }
 
-/** "Today, 03:00", or the day alone, with its year only where it is another one. */
+/** "Today, 03:00", with the zone where the reader's own clock says another time, or the day alone, with its year only where it is another one. */
 export function dayText(at: string, now: Date = new Date()): string {
-  if (daysTo(at, now) === 0) return t("instance.updates.todayTime", "Today, {time}", { time: clock(at) });
+  if (daysTo(at, now) === 0) {
+    const zone = dateFormatter(HOUR)(at) === clock(at) ? {} : { timeZoneName: "short" as const };
+    return t("instance.updates.todayTime", "Today, {time}", { time: dateFormatter({ ...HOUR, ...zone, ...inZone() })(at) });
+  }
   const year = yearOf(new Date(at)) === yearOf(now) ? {} : { year: "numeric" as const };
   return dateFormatter({ day: "numeric", month: "short", ...year, ...inZone() })(at);
 }
