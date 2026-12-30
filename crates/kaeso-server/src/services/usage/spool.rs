@@ -220,6 +220,8 @@ enum Unreadable {
     Newer(u32),
     #[error(transparent)]
     Json(#[from] serde_json::Error),
+    #[error(transparent)]
+    Text(#[from] std::str::Utf8Error),
 }
 
 struct Read {
@@ -475,13 +477,26 @@ fn append(dir: &Path, lines: &BTreeMap<Uuid, String>) -> std::io::Result<()> {
             .create(true)
             .append(true)
             .open(&path)?;
-        file.write_all(text.as_bytes())?;
-        file.sync_data()?;
+        whole(&mut file, |file| {
+            file.write_all(text.as_bytes())?;
+            file.sync_data()
+        })?;
     }
     if created {
         sync_dir(dir)?;
     }
     Ok(())
+}
+
+// Lines that couldn't be written whole are taken back, or the next would go on where they broke off.
+fn whole(
+    file: &mut std::fs::File,
+    write: impl FnOnce(&mut std::fs::File) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let before = file.metadata()?.len();
+    write(file).inspect_err(|_| {
+        let _ = file.set_len(before);
+    })
 }
 
 fn replace(dir: &Path, id: Uuid, text: &str) -> std::io::Result<()> {
@@ -695,25 +710,43 @@ fn adopt(dir: &Path) -> Vec<Taken> {
 }
 
 fn read_file(path: &Path) -> Option<Vec<Read>> {
-    let text = match std::fs::read_to_string(path) {
-        Ok(text) => text,
+    let bytes = match std::fs::read(path) {
+        Ok(bytes) => bytes,
         Err(e) => {
             tracing::warn!(error = %e, file = %path.display(), "cannot read a usage spool file; it is kept");
             return None;
         }
     };
-    match text
-        .lines()
-        .filter(|l| !l.trim().is_empty())
-        .map(decode)
-        .collect::<Result<Vec<Read>, Unreadable>>()
-    {
+    match lines_of(&bytes) {
         Ok(lines) => Some(lines),
         Err(e) => {
             tracing::error!(error = %e, file = %path.display(), "a usage spool file can't be read; it is kept and its usage isn't counted");
             None
         }
     }
+}
+
+// A gateway killed while it appended leaves a last line without its end. No write went out before
+// its lines were whole and on disk, so that line is left out and those before it count.
+fn lines_of(bytes: &[u8]) -> Result<Vec<Read>, Unreadable> {
+    let ended = bytes
+        .iter()
+        .rposition(|b| *b == b'\n')
+        .map_or(0, |at| at + 1);
+    let (lines, last) = bytes.split_at(ended);
+    let mut read = std::str::from_utf8(lines)?
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(decode)
+        .collect::<Result<Vec<Read>, Unreadable>>()?;
+    match std::str::from_utf8(last).map(decode) {
+        _ if last.is_empty() => {}
+        Ok(Ok(line)) => read.push(line),
+        Ok(Err(Unreadable::Json(e))) if e.is_eof() || e.is_syntax() => {}
+        Ok(Err(e)) => return Err(e),
+        Err(_) => {}
+    }
+    Ok(read)
 }
 
 // The writes in a file's lines, those with one id added up, without writes another took in.
@@ -955,6 +988,58 @@ mod tests {
             "the file of the write the joined one took in is removed"
         );
         assert_eq!(spool.jsonl().len(), 4, "two of each journal");
+    }
+
+    #[tokio::test]
+    async fn a_line_cut_short_by_a_kill_costs_only_itself() {
+        let spool = Folder::new();
+        let batch = Batch::new(Some(Journal::open(&spool.0).unwrap()));
+        let journal = batch.journal().unwrap().clone();
+        let id = batch.add(usage_row("a", 3));
+        journal.sync(&batch).await.unwrap();
+        let file = journal.file_of(id).path().to_owned();
+        let synced = std::fs::read(&file).unwrap();
+        let next = encode(id, &[usage_row("größer", 1)], &[], &[]).unwrap();
+        drop(journal.take_lock());
+
+        // The count of the last line's bytes that reached the disk.
+        for cut in 0..=next.len() {
+            let mut bytes = synced.clone();
+            bytes.extend_from_slice(&next.as_bytes()[..cut]);
+            std::fs::write(&file, bytes).unwrap();
+            let read = read_all(&spool.0, None);
+            assert_eq!(read.len(), 1, "cut after {cut} bytes");
+            let rows = if cut == next.len() { 2 } else { 1 };
+            assert_eq!(read[0].id, id);
+            assert_eq!(read[0].rows.len(), rows, "cut after {cut} bytes");
+            assert_eq!(read[0].rows[0], usage_row("a", 3), "cut after {cut} bytes");
+        }
+
+        // A broken line with others after it says the file is damaged, so it is kept as it is.
+        let mut bytes = b"{\"version\":1\n".to_vec();
+        bytes.extend_from_slice(&synced);
+        std::fs::write(&file, &bytes).unwrap();
+        assert!(read_all(&spool.0, None).is_empty());
+        assert_eq!(std::fs::read(&file).unwrap(), bytes);
+    }
+
+    #[test]
+    fn a_failed_append_leaves_no_half_line_for_the_next_one() {
+        let folder = Folder::new();
+        let path = folder.0.join("write.jsonl");
+        let mut file = std::fs::File::options()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .unwrap();
+        whole(&mut file, |f| f.write_all(b"one\n")).unwrap();
+        let full = whole(&mut file, |f| {
+            f.write_all(b"tw")?;
+            Err(std::io::ErrorKind::StorageFull.into())
+        });
+        assert!(full.is_err());
+        whole(&mut file, |f| f.write_all(b"three\n")).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "one\nthree\n");
     }
 
     #[test]
