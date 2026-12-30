@@ -37,6 +37,7 @@ use super::auth;
 use super::client_session;
 use super::errors::{
     Served, TIMING_HEADER, Tried, Walked, error, respond, server_timing, stamp, stamp_route,
+    unavailable,
 };
 use super::hooks::{
     Admission, CLIENT_DISCONNECTED, CLIENT_STALLED, Caller, Chose, ChoseBranch, FellBack, Outcome,
@@ -3197,7 +3198,7 @@ async fn attempt(
         }
         CredentialError::Store(err) => {
             tracing::error!(error = %err, "cannot load a provider credential");
-            fail(Stage::Credential)(error(ErrorKind::ProviderError, 503, "Kaeso cannot load the provider credential right now. Try again shortly."))
+            fail(Stage::Credential)(unavailable("Kaeso cannot load the provider credential right now. Try again shortly."))
         }
         CredentialError::SignedOut { product } if product == crate::services::credentials::ENTRA_ID => {
             fail(Stage::SignedOut(product))(error(ErrorKind::ProviderError, 502, ENTRA_REFUSED).with_retry(kaeso_kpp::Retry::Futile))

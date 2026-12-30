@@ -13,7 +13,7 @@ use kaeso_core::providers::ProviderRef;
 use kaeso_kpp::{DialectId, ErrorKind, KppError};
 use kaeso_upstream::{Call, Outgoing, ResponseBody};
 
-use super::errors::{Served, error, respond};
+use super::errors::{Served, error, respond, unavailable};
 use super::pipeline::{self, Incoming};
 use crate::http::client_ip::ClientIp;
 use crate::state::AppState;
@@ -151,11 +151,7 @@ async fn relay_voices(
         }
         other => {
             tracing::error!(error = %other, "cannot load the ElevenLabs credential");
-            error(
-                ErrorKind::ProviderError,
-                503,
-                "Kaeso cannot load the provider credential right now. Try again shortly.",
-            )
+            unavailable("Kaeso cannot load the provider credential right now. Try again shortly.")
         }
     })?;
     let base = pipeline::base_url(state, &elevenlabs).ok_or_else(|| {

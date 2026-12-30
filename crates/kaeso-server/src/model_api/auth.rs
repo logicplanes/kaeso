@@ -6,7 +6,7 @@ use kaeso_core::rights::ProjectRight;
 use kaeso_kpp::{ErrorKind, KppError};
 use kaeso_store::pg::keys::KeyAuth;
 
-use super::errors::error;
+use super::errors::{error, unavailable};
 use crate::auth::key_failures::{Gate, Throttled};
 use crate::auth::keys::{self, Blocked, KeyCaller, LookupError, Refusal};
 use crate::auth::model_tokens;
@@ -222,11 +222,7 @@ fn refused_token(reason: model_tokens::Refused) -> Refused {
             "This app may not use identity provider tokens here; ask a project admin to add its client ID.",
         )
         .into(),
-        model_tokens::Refused::Unavailable => error(
-            ErrorKind::Overloaded,
-            503,
-            "Kaeso cannot check identity provider tokens right now. Try again shortly.",
-        )
+        model_tokens::Refused::Unavailable => unavailable("Kaeso cannot check identity provider tokens right now. Try again shortly.")
         .into(),
     }
 }
@@ -285,12 +281,9 @@ async fn identify_secret(
         }
         Err(LookupError::Store(e)) => {
             tracing::error!(error = %e, "key lookup failed");
-            return Err(error(
-                ErrorKind::ProviderError,
-                503,
-                "Kaeso cannot check API keys right now. Try again shortly.",
-            )
-            .into());
+            return Err(
+                unavailable("Kaeso cannot check API keys right now. Try again shortly.").into(),
+            );
         }
     };
     let key = match found {

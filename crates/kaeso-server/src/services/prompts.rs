@@ -7,7 +7,7 @@ use kaeso_store::pg::prompts as store;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::model_api::errors::error;
+use crate::model_api::errors::{self, error};
 use crate::state::AppState;
 
 pub const PROMPT_HEADER: &str = "kaeso-prompt";
@@ -367,11 +367,7 @@ async fn found(
 
 fn unavailable(e: StoreError) -> KppError {
     tracing::warn!(error = %e, "cannot read a prompt");
-    error(
-        ErrorKind::Overloaded,
-        503,
-        "Kaeso can't read its prompts right now; try again shortly.",
-    )
+    errors::unavailable("Kaeso can't read its prompts right now; try again shortly.")
 }
 
 fn pick(head: &Head, asked: &Asked) -> Result<i32, KppError> {

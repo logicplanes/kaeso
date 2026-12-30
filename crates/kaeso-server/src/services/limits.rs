@@ -2180,9 +2180,7 @@ impl Limits for ValkeyLimits {
     }
 }
 
-// Valkey answers again within seconds of a blip, and rebuilding the counters takes about as
-// long, so an app that waits this long and retries usually gets through.
-const RECHECK_AFTER: Duration = Duration::from_secs(5);
+const RECHECK_AFTER: Duration = crate::model_api::errors::STORE_RETRY_AFTER;
 
 fn unavailable() -> Refusal {
     Refusal {

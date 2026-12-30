@@ -19,7 +19,7 @@ use kaeso_upstream::ws::{CloseCode, CloseFrame, Dial, Message, Socket, WsError};
 use secrecy::{ExposeSecret, SecretString};
 use url::Url;
 
-use super::errors::error;
+use super::errors::{error, unavailable};
 use super::hooks::{Caller, Outcome, Reservation, Serving, Settled};
 use crate::http::client_ip::ClientIp;
 use crate::state::AppState;
@@ -206,11 +206,7 @@ async fn credential(
         }
         other => {
             tracing::error!(error = %other, "cannot load a realtime provider's credential");
-            error(
-                ErrorKind::ProviderError,
-                503,
-                "Kaeso cannot load the provider credential right now. Try again shortly.",
-            )
+            unavailable("Kaeso cannot load the provider credential right now. Try again shortly.")
         }
     })?;
     if resolved.account.is_some() {

@@ -35,7 +35,7 @@ use super::batches::{
     Ran, Results, Sent, caller, caller_of, current, reach, record_results, send, settle,
     store_error, stream_lines, translating_busy,
 };
-use super::errors::{Served, error, respond, stamp};
+use super::errors::{Served, error, respond, stamp, unkept};
 use super::hooks::Caller;
 use super::pipeline;
 use crate::http::client_ip::ClientIp;
@@ -545,7 +545,8 @@ async fn create(
         )
         .await;
         state.limits.release(state, &held, &req_id).await;
-        return Err(store_error(e));
+        tracing::error!(error = %e, "cannot keep a started batch");
+        return Err(unkept(super::batches::BATCH_UNKEPT));
     }
     if row.status == ENDED {
         settle_later(state, &row, eff.provider.clone(), target.credential.clone());

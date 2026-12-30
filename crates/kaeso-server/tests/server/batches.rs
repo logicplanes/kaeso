@@ -1352,7 +1352,7 @@ async fn follow_up_routes_and_jobs_leave_key_fragments_out_of_provider_errors() 
 }
 
 /// An OpenAI stand-in that takes one batch, `batch-up-1`, and reports it completed.
-async fn one_batch_upstream() -> String {
+async fn one_batch_upstream(at_first: &'static str) -> String {
     let upstream = axum::Router::new()
         .route(
             "/v1/files",
@@ -1362,8 +1362,8 @@ async fn one_batch_upstream() -> String {
         )
         .route(
             "/v1/batches",
-            axum::routing::post(|| async {
-                axum::Json(json!({ "id": "batch-up-1", "object": "batch", "endpoint": "/v1/chat/completions", "status": "validating", "completion_window": "24h" }))
+            axum::routing::post(move || async move {
+                axum::Json(json!({ "id": "batch-up-1", "object": "batch", "endpoint": "/v1/chat/completions", "status": at_first, "output_file_id": (at_first == "completed").then_some("file-out-1"), "completion_window": "24h" }))
             }),
         )
         .route(
@@ -1435,7 +1435,7 @@ async fn holding(env: &Env, holds: &str) -> i64 {
 
 #[tokio::test]
 async fn a_batch_lets_go_of_a_budget_whose_scope_moved_away_from_it() {
-    let up_url = one_batch_upstream().await;
+    let up_url = one_batch_upstream("validating").await;
     let env = common::v1::env(None, Some(&[("KAESO_PROVIDERS_OPENAI_BASE_URL", &up_url)])).await;
     let limits_path = format!("/orgs/{}/projects/{}/limits", env.owner.org_id, env.project);
     let budget = env
@@ -1486,7 +1486,7 @@ async fn a_batch_lets_go_of_a_budget_whose_scope_moved_away_from_it() {
 
 #[tokio::test]
 async fn a_budget_widened_while_a_batch_runs_keeps_counting_what_it_holds() {
-    let up_url = one_batch_upstream().await;
+    let up_url = one_batch_upstream("validating").await;
     let env = common::v1::env(None, Some(&[("KAESO_PROVIDERS_OPENAI_BASE_URL", &up_url)])).await;
     let limits_path = format!("/orgs/{}/projects/{}/limits", env.owner.org_id, env.project);
     let budget = env
@@ -1543,7 +1543,7 @@ async fn a_budget_widened_while_a_batch_runs_keeps_counting_what_it_holds() {
 
 #[tokio::test]
 async fn a_batch_counts_under_its_model_when_the_provider_knows_that_model_by_another_id() {
-    let up_url = one_batch_upstream().await;
+    let up_url = one_batch_upstream("validating").await;
     let env = common::v1::env(None, Some(&[("KAESO_PROVIDERS_OPENAI_BASE_URL", &up_url)])).await;
     let models = format!("/orgs/{}/projects/{}/models", env.owner.org_id, env.project);
     let listed = env.app.get(&models, &env.owner.cookie).await;
@@ -1920,9 +1920,34 @@ async fn a_batch_kaeso_cannot_keep_is_cancelled_at_the_provider() {
         .unwrap();
     let r = create(&env, &env.key, &file).await;
     assert!(r.status.is_server_error(), "{}", r.text());
+    assert_eq!(r.header("x-should-retry"), Some("false"), "{}", r.text());
     let last = env.mock.last().unwrap();
     assert_eq!(
         (last.method.as_str(), last.path.as_str()),
         ("POST", "/v1/batches/batch_mock1/cancel")
     );
+}
+
+#[tokio::test]
+async fn a_batch_that_ended_as_it_began_is_answered_and_recorded_later_when_kaeso_cannot_now() {
+    let up_url = one_batch_upstream("completed").await;
+    let env = common::v1::env(None, Some(&[("KAESO_PROVIDERS_OPENAI_BASE_URL", &up_url)])).await;
+    let file = fit_file(&env).await;
+    let pg = &env.app.state.pg;
+    for sql in [
+        "CREATE FUNCTION no_room() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no room'; END $$",
+        "CREATE TRIGGER no_room BEFORE UPDATE ON batches FOR EACH ROW EXECUTE FUNCTION no_room()",
+    ] {
+        sqlx::query(sql).execute(pg).await.unwrap();
+    }
+    let r = create(&env, &env.key, &file).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let id = r.json()["id"].as_str().unwrap().to_owned();
+    sqlx::query("DROP TRIGGER no_room ON batches")
+        .execute(pg)
+        .await
+        .unwrap();
+    run_job(&env, "batches").await;
+    let id: kaeso_core::id::BatchId = id.parse().unwrap();
+    assert!(settled(&env, id.uuid()).await);
 }

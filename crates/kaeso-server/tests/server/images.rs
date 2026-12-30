@@ -1181,3 +1181,37 @@ async fn a_finished_generation_is_billed_when_the_app_leaves_while_it_is_charged
     charging.let_go();
     assert_eq!(finished_generations(&env).await.len(), 1);
 }
+
+#[tokio::test]
+async fn an_image_that_was_done_at_once_is_answered_and_billed_later_when_kaeso_cannot_now() {
+    let done = || async {
+        axum::Json(
+            json!({ "id": "at-once", "status": "completed", "content_url": "http://example.com/a.png", "content_mime_type": "image/png" }),
+        )
+    };
+    let upstream = axum::Router::new()
+        .route("/v1/flows/image", axum::routing::post(done))
+        .route("/v1/flows/image/at-once", axum::routing::get(done));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, upstream).await });
+    let capture = std::sync::Arc::new(common::v1::Capture::default());
+    let extra = [("KAESO_PROVIDERS_ELEVENLABS_BASE_URL", url.as_str())];
+    let env = common::v1::env(Some(capture), Some(&extra)).await;
+    with_elevenlabs(&env).await;
+    let pg = &env.app.state.pg;
+    for sql in [
+        "CREATE FUNCTION no_room() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'no room'; END $$",
+        "CREATE TRIGGER no_room BEFORE UPDATE ON image_generations FOR EACH ROW EXECUTE FUNCTION no_room()",
+    ] {
+        sqlx::query(sql).execute(pg).await.unwrap();
+    }
+    let id = start(&env, "A lighthouse").await;
+    assert!(finished_generations(&env).await.is_empty());
+    sqlx::query("DROP TRIGGER no_room ON image_generations")
+        .execute(pg)
+        .await
+        .unwrap();
+    assert_eq!(generation(&env, &id).await["status"], "completed");
+    assert_eq!(finished_generations(&env).await.len(), 1);
+}
