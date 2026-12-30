@@ -19,6 +19,7 @@ describe("the addresses of Analytics", () => {
     expect(boardSearch(all)).toEqual(all);
     expect(boardSearch({ metric: "tools", into: "member", at: "yesterday", before: "yes", view: "map", open: "" })).toEqual({});
     expect(boardSearch({ at: "2026-10-05T13:00:00Z" })).toEqual({ at: "2026-10-05T13:00:00Z" });
+    expect(boardSearch({ at: "2026-10-05T13:20:00Z" })).toEqual({});
   });
 
   it.each([

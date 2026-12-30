@@ -71,6 +71,20 @@ describe("Analytics", () => {
     expect(stepNames(day, steps).map((s) => s.label)).toEqual(["01:00", "02:00", "02:00"]);
   });
 
+  it.each([
+    ["Asia/Kolkata", "2026-10-06T18:30:00Z", "2026-10-06T19:30:00Z"],
+    ["Asia/Kathmandu", "2026-10-06T18:15:00Z", "2026-10-06T19:15:00Z"],
+  ])("holds an hour that is pressed in %s, where hours begin between those of UTC", async (time_zone, ...steps) => {
+    const day = { step: "hour" as const, time_zone, from: "2026-10-07", to: "2026-10-07", steps, steps_before: steps };
+    on("GET", ORG_SPLIT, usageSplit([{ key: PROJECT, cost: 30, requests: 100 }], day));
+    const { user, router } = await renderApp(`/orgs/${ORG}/analytics?from=2026-10-07&to=2026-10-07&view=list`);
+    act(() => screen.getByRole("slider", { name: "Point in time" }).focus());
+    await user.keyboard("{Home}{Enter}");
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ at: steps[0] }));
+    act(() => screen.getByRole("slider", { name: "Point in time" }).blur());
+    expect(await screen.findByText("7 Oct 2026, 00:00")).toBeInTheDocument();
+  });
+
   it("says once until when days are those of UTC, only where the period reaches back to them", async () => {
     const since = { time_zone: "Europe/Berlin", time_zone_since: "2026-10-07", time_zone_before: "UTC" };
     on("GET", ORG_SPLIT, { ...PROJECTS, ...since });

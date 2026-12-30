@@ -51,7 +51,10 @@ export function dayStart(day: string): string {
   if (!timeZone) return new Date(year, month - 1, date).toISOString();
   const wall = Date.UTC(year, month - 1, date);
   // The offset at the wall time itself can be an hour off across a change of offset, so take it again at the first guess.
-  return new Date(wall - offsetAt(wall - offsetAt(wall, timeZone), timeZone)).toISOString();
+  const guess = wall - offsetAt(wall, timeZone);
+  const start = wall - offsetAt(guess, timeZone);
+  // Where the clocks skip midnight neither of them shows it, and the day begins with the later one.
+  return new Date(start + offsetAt(start, timeZone) === wall ? start : Math.max(guess, start)).toISOString();
 }
 
 export const dayEnd = (day: string): string => dayStart(shiftDay(day, 1));
