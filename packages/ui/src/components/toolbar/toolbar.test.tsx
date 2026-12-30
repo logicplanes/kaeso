@@ -237,7 +237,7 @@ describe("Toolbar's parts", () => {
         <Toolbar data-testid="bar" />
       </InsetContent>,
     );
-    expect(screen.getByTestId("bar")).toHaveClass("py-16");
+    expect(screen.getByTestId("bar")).toHaveClass("pb-12");
     expect(screen.getByTestId("bar")).not.toHaveClass("px-gutter");
   });
 });

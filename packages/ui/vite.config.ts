@@ -48,6 +48,8 @@ for (const file of ["timeseries", "bar", "sparkline", "donut", "share-bar", "hea
 }
 // A page with a dialog that loads when it opens needs the scope around it, and not the dialog.
 entries["components/dialog-scope"] = resolve(src, "components/dialog/scope.tsx");
+// Sign-in needs its layout and none of the sections beside it.
+entries["components/auth-layout"] = resolve(src, "components/section/auth-layout.tsx");
 // The dashboard's parts are entries of their own, so a page loads only the parts it shows.
 for (const file of ["metric-tabs", "rank-list", "legend", "model-card", "about-header"]) {
   entries[`components/dashboard/${file}`] = resolve(src, "components/dashboard", `${file}.tsx`);

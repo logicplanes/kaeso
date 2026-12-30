@@ -89,7 +89,7 @@ describe("AppFrame.Settings", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(document.querySelector("[data-settings-head]")).toBeNull();
   });
-  it("begins a first section 32px under the title", () => {
+  it("begins with its first section at the top of the column", () => {
     const first = (
       <Section spacing="settings" title="Details">
         Rows
@@ -97,15 +97,15 @@ describe("AppFrame.Settings", () => {
     );
     const section = () => screen.getByRole("heading", { level: 2 }).closest("section")!;
     const { rerender } = render(<Page>{first}</Page>);
-    expect(section()).toHaveClass("first:mt-16");
-    expect(section().parentElement).toHaveClass("pt-16");
+    expect(section()).toHaveClass("first:mt-0");
+    expect(section().parentElement).toHaveClass("pt-20");
     rerender(first);
     expect(section(), "outside a settings page").toHaveClass("first:mt-32");
   });
   it("on a phone, begins with the content under the bar", () => {
     phone();
     render(<Page />);
-    expect(screen.getByText("Rows").parentElement).not.toHaveClass("pt-16");
+    expect(screen.getByText("Rows").parentElement).toHaveClass("pt-12");
   });
   it("on a phone, runs a list from edge to edge instead of in a card", () => {
     const list = <List aria-label="Members" items={[{ id: "a", title: "Ada Okafor" }]} />;

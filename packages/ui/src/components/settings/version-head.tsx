@@ -7,7 +7,10 @@ import { Icon } from "../icon/icon.js";
 export const KAESO_VERSION_HEAD_VARIANTS = {
   place: {
     panel: { classes: "items-start", description: "At the top of a panel: the action stands beside the version, across the panel on a phone (default)" },
-    page: { classes: "items-end sm:flex-nowrap", description: "On the page itself: the action stands beside the line under the version" },
+    page: {
+      classes: "items-center sm:flex-nowrap",
+      description: "On the page itself: the action stands on the middle line of the version and the line under it",
+    },
   },
 } as const;
 export const KAESO_VERSION_HEAD_DEFAULT_VARIANTS = { place: "panel" } as const;

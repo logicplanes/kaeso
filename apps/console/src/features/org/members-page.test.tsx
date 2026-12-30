@@ -233,7 +233,7 @@ describe("organization members", () => {
     const { user, router } = await renderApp(PATH);
     await user.click(await screen.findByRole("tab", { name: "Invites" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: "invites" }));
-    expect(await screen.findByText("No pending invitations")).toBeInTheDocument();
+    expect(await screen.findByText("No invitations yet")).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Roles" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: "roles" }));
     // The button fits its own label, so its icon sits beside "Create role" instead of where "Invite members" would end.
@@ -272,7 +272,7 @@ describe("organization members", () => {
     on("GET", "orgs/:org/members", paged(people));
     on("GET", "orgs/:org/invites", paged([]));
     const { router } = await renderApp(`/settings/orgs/${ORG}/invites`);
-    expect(await screen.findByText("No pending invitations")).toBeInTheDocument();
+    expect(await screen.findByText("No invitations yet")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(PATH);
     expect(router.state.location.search).toEqual({ tab: "invites" });
   });

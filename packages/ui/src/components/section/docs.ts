@@ -20,7 +20,7 @@ export const docs = {
       description: "One sentence under the heading.",
       rule: "A rule under a larger heading, for the sections of a document. Without it (default) room alone parts one section from the next.",
       spacing:
-        "The space above the section: 40px, or none in a sheet, whose column puts 32px between its parts. `settings` is a section of `AppFrame.Settings`: its actions stay beside the heading on a phone too, however long that is.",
+        "The space above the section: 40px, or none in a sheet, whose column puts 32px between its parts. `settings` is a section of `AppFrame.Settings`: its heading and its actions share one line, as tall with a button as without one, and its description stands under its content.",
       title: "The section's heading.",
     },
   },

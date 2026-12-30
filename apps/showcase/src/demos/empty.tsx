@@ -32,6 +32,7 @@ export const examples = [
 export const kinds = [
   { name: "A page's list", says: "between faint rows of its own", fn: "InList", wide: true },
   { name: "A section", says: "one quiet line, the action on the heading's line", fn: "InSection", wide: true },
+  { name: "A settings page", says: "a card of its own, with the action in it", fn: "InSettings", wide: true },
   { name: "A page", says: "without a list, under its own icon", fn: "Page" },
   { name: "A chart", says: "small, in the middle of its room", fn: "InChart" },
 ];
@@ -63,6 +64,25 @@ export function InList() {
         />
       }
     />
+  );
+}
+export function InSettings() {
+  return (
+    <div className="w-full">
+      <Section spacing="settings" className="first:mt-0" title="Endpoints">
+        <Empty
+          size="card"
+          icon={icons.api}
+          title="No webhooks yet"
+          description="Add one to post budget alerts, refused provider keys and more to a URL of yours."
+          actions={
+            <Button size="sm" variant="primary" leadingIcon={icons.add}>
+              Add webhook
+            </Button>
+          }
+        />
+      </Section>
+    </div>
   );
 }
 export function Filtered() {

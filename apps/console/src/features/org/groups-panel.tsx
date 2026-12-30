@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Button, Empty, List, Text, Toolbar } from "@logicplanes/kaeso-ui";
+import { Badge, Button, Empty, List, Text, Toolbar, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import type { GroupView } from "~/api/generated/types";
 import { groupsQuery } from "~/api/queries/groups";
@@ -12,7 +12,7 @@ import { usePhone } from "~/shell/use-phone";
 import { GroupBody, GroupSheet } from "./group-sheet";
 import { LoadFailed } from "./load-failed";
 import { CreateGroupDialog } from "./member-parts";
-import { PageFilters } from "~/shell/settings-page";
+import { PageEmpty, PageFilters, PageWaits } from "~/shell/settings-page";
 
 export function groupSourceLabel(source: string): string {
   switch (source) {
@@ -78,47 +78,55 @@ export function GroupsPanel({
 
   return (
     <>
-      <PageFilters>
-        <Toolbar.Search
-          aria-label={t("org.groups.search", "Search groups by name or identity provider id")}
-          placeholder={t("org.groups.nameOrId", "Name or id")}
-          value={query}
-          onValueChange={setQuery}
+      {groups.isPending && <PageWaits />}
+      {groups.data?.length === 0 ? (
+        <PageEmpty
+          icon={icons.members}
+          title={t("org.groups.none", "No groups yet")}
+          description={t("org.groups.noneHint", "Groups come from SCIM or single sign-on, or you make one here.")}
         />
-      </PageFilters>
-      <Reach opens={[GroupBody]}>
-        <List
-          className={INSIDE_REACH}
-          density="comfortable"
-          aria-label={t("org.groups.title", "Groups")}
-          items={items}
-          wrapSubtitle
-          loading={groups.isPending}
-          ghost={!groups.isError && { meta: 2 }}
-          activeRowId={group}
-          onOpen={(item) => onGroup(item.id)}
-          empty={
-            groups.isError ? (
-              <LoadFailed query={groups} title={t("org.groups.loadFailed", "The groups couldn't load")} size="md" />
-            ) : words ? (
-              <Empty
-                title={t("org.groups.noneMatch", "No groups match “{query}”", { query: query.trim() })}
-                description={t("org.groups.searchAnother", "Search by another name or identity provider id.")}
-                actions={
-                  <Button size="sm" onClick={() => setQuery("")}>
-                    {t("org.groups.clearSearch", "Clear search")}
-                  </Button>
-                }
-              />
-            ) : (
-              <Empty
-                title={t("org.groups.none", "No groups yet")}
-                description={t("org.groups.noneHint", "Groups arrive through SCIM or a sign-in's group claim, or you make one here.")}
-              />
-            )
-          }
-        />
-      </Reach>
+      ) : (
+        <>
+          <PageFilters>
+            <Toolbar.Search
+              aria-label={t("org.groups.search", "Search groups by name or identity provider id")}
+              placeholder={t("org.groups.nameOrId", "Name or id")}
+              value={query}
+              onValueChange={setQuery}
+            />
+          </PageFilters>
+          <Reach opens={[GroupBody]}>
+            <List
+              className={INSIDE_REACH}
+              density="comfortable"
+              aria-label={t("org.groups.title", "Groups")}
+              items={items}
+              wrapSubtitle
+              loading={groups.isPending}
+              ghost={groups.isPending && { meta: 2 }}
+              activeRowId={group}
+              onOpen={(item) => onGroup(item.id)}
+              empty={
+                groups.isError ? (
+                  <LoadFailed query={groups} title={t("org.groups.loadFailed", "The groups couldn't load")} size="md" />
+                ) : (
+                  <Empty
+                    size="card"
+                    icon={icons.search}
+                    title={t("org.groups.noneMatch", "No groups match “{query}”", { query: query.trim() })}
+                    description={t("org.groups.searchAnother", "Search by another name or identity provider id.")}
+                    actions={
+                      <Button size="sm" onClick={() => setQuery("")}>
+                        {t("org.groups.clearSearch", "Clear search")}
+                      </Button>
+                    }
+                  />
+                )
+              }
+            />
+          </Reach>
+        </>
+      )}
       <GroupSheet org={org} groupId={group} onClose={() => onGroup(undefined)} />
       {creating && (
         <CreateGroupDialog

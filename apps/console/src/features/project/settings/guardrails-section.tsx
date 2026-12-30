@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button, Checkbox, CheckboxGroup, Dialog, Empty, List, Section, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
+import { handsOver } from "@logicplanes/kaeso-ui/utils";
 import { LoadFailed } from "~/features/org/load-failed";
 import { api, data } from "~/api/client";
 import type { GuardrailView, ProjectGuardrailView } from "~/api/generated/types";
@@ -28,13 +29,14 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
       spacing="settings"
       title={t("project.guardrails.title", "Guardrails")}
       actions={
-        canManage && used.isSuccess ? (
+        canManage && some ? (
           <Button
+            ref={handsOver}
             size="sm"
             variant="quiet"
+            icon={icons.edit}
             aria-label={t("project.guardrails.choose", "Choose guardrails")}
             onClick={() => setChoosing(true)}
-            {...(some ? { icon: icons.edit } : { children: t("project.guardrails.chooseShort", "Choose") })}
           />
         ) : null
       }
@@ -42,7 +44,18 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
       {used.isError ? (
         <LoadFailed size="compact" query={used} title={t("project.guardrails.loadFailed", "The guardrails couldn't load")} />
       ) : used.isSuccess && !some ? (
-        <Empty size="compact" title={t("project.guardrails.none", "No guardrails; requests go to models unchecked.")} />
+        <Empty
+          ref={handsOver}
+          size="card"
+          icon={icons.guardrail}
+          title={t("project.guardrails.none", "No guardrails chosen")}
+          description={t("project.guardrails.noneHint", "Requests go to models unchecked.")}
+          actions={
+            <Button size="sm" onClick={() => setChoosing(true)}>
+              {t("project.guardrails.choose", "Choose guardrails")}
+            </Button>
+          }
+        />
       ) : (
         <List
           stackOnPhone

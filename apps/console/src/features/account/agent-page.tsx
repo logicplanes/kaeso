@@ -129,21 +129,22 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
   return (
     <SettingsPage title={agent.name} context={t("account.agents", "Agents")}>
       {unsaved.confirm}
-      {requested && (
-        <Banner
-          tone={requested.held ? "info" : "warning"}
-          title={
-            requested.held
-              ? t("account.agentAsks", "The agent asks for {right}", { right: askedFor })
-              : t("account.agentAsksNotHeld", "The agent asks for {right}, which you don't hold", { right: askedFor })
-          }
-        >
-          {requested.held
-            ? t("account.agentAsksHint", "It's added below; save the rights to give it.")
-            : t("account.agentAsksNotHeldHint", "Ask an admin for it first; an agent never gets more than you hold.")}
-        </Banner>
-      )}
       <Section spacing="settings" title={t("account.agentDetails", "Details")}>
+        {requested && (
+          <Banner
+            className="mb-12"
+            tone={requested.held ? "info" : "warning"}
+            title={
+              requested.held
+                ? t("account.agentAsks", "The agent asks for {right}", { right: askedFor })
+                : t("account.agentAsksNotHeld", "The agent asks for {right}, which you don't hold", { right: askedFor })
+            }
+          >
+            {requested.held
+              ? t("account.agentAsksHint", "It's added below; save the rights to give it.")
+              : t("account.agentAsksNotHeldHint", "Ask an admin for it first; an agent never gets more than you hold.")}
+          </Banner>
+        )}
         <SettingsGroup>
           <SettingsRow
             title={t("common.name", "Name")}
@@ -275,14 +276,14 @@ function Activity({ agent, grantable }: { agent: string; grantable: Grantable })
       {activity.isError ? (
         <LoadFailed size="compact" query={activity} title={t("account.agentActivityFailed", "The activity couldn't load")} />
       ) : activity.isSuccess && calls.length === 0 ? (
-        <Empty size="compact" title={t("account.agentNoActivity", "No tool calls yet")} />
+        <Empty size="card" icon={icons.tools} title={t("account.agentNoActivity", "No tool calls yet")} />
       ) : (
         <List
           density="comfortable"
           wrapSubtitle
           aria-label={t("account.agentActivity", "Activity")}
           loading={activity.isPending}
-          ghost={{ date: false }}
+          ghost={activity.isPending && { date: false }}
           items={calls.map((c) => {
             const where = place(c);
             return {

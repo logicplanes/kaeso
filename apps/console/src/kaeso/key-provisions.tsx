@@ -39,7 +39,11 @@ export function WaitingKeys({ project }: { project?: string | undefined }) {
   if (mine.length === 0 && !open) return null;
   const title = t("kaeso.keyProvisions.yours", "Keys waiting for you");
   return (
-    <Section title={title} description={t("kaeso.keyProvisions.yoursHint", "Claim a key to create it and see its secret once; it acts as you.")} spacing="none">
+    <Section
+      title={title}
+      description={t("kaeso.keyProvisions.yoursHint", "Claim a key to create it and see its secret once; it acts as you.")}
+      spacing={project ? "none" : "settings"}
+    >
       <List
         aria-label={title}
         items={mine.map((p) => ({

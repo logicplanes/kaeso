@@ -53,7 +53,9 @@ export function dayText(at: string, now: Date = new Date()): string {
 
 /** "yesterday at 18:20", "today at 14:47", or the date and time. */
 export function whenChecked(at: string, now: Date = new Date()): string {
-  return daysTo(at, now) === -1 ? t("instance.updates.yesterdayAt", "yesterday at {time}", { time: clock(at) }) : whenText(at, now);
+  // A server whose clock is ahead of the reader's hasn't checked in the future.
+  const past = new Date(at) > now ? now.toISOString() : at;
+  return daysTo(past, now) === -1 ? t("instance.updates.yesterdayAt", "yesterday at {time}", { time: clock(past) }) : whenText(past, now);
 }
 
 export function outSince(at: string, now: Date = new Date()): string {

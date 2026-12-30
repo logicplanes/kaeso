@@ -163,6 +163,7 @@
   "kaeso.audit.beforeAfter": "Before → after",
   "kaeso.audit.byAgents": "Agents",
   "kaeso.audit.change": "Change",
+  "kaeso.audit.changes": "Recorded changes",
   "kaeso.audit.clearFilters": "Clear filters",
   "kaeso.audit.copyRequestId": "Copy request id",
   "kaeso.audit.copyTargetId": "Copy target id",

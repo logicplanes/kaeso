@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertDialog, Button, DialogScope, Input, NumberInput, SettingsGroup, SettingsRow, Section } from "@logicplanes/kaeso-ui";
@@ -170,7 +170,9 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
             id={p.id}
             createdAt={p.created_at}
             canUpdate={rights.has("project.update")}
-          />
+          >
+            {p.archived_at ? <ArchivedOn date={p.archived_at} /> : rights.has("project.archive") && <Archive org={org} project={project} name={p.name} />}
+          </General>
           {(keyLifetime || networks) && (
             <Section spacing="settings" title={keysTitle}>
               <SettingsGroup>
@@ -211,7 +213,6 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
           {rights.has("models.view") && (
             <ModelLifecycleSection org={org} project={project} canChange={rights.has("models.manage")} archived={!!p.archived_at} />
           )}
-          {p.archived_at ? <ArchivedOn date={p.archived_at} /> : rights.has("project.archive") && <Archive org={org} project={project} name={p.name} />}
         </>
       )}
     </SettingsPage>
@@ -229,6 +230,7 @@ function General({
   id,
   createdAt,
   canUpdate,
+  children,
 }: {
   org: string;
   project: string;
@@ -238,6 +240,7 @@ function General({
   id: string;
   createdAt: string;
   canUpdate: boolean;
+  children: ReactNode;
 }) {
   const needs = useNeedsRight(org, project);
   const draft = useDraft(name);
@@ -285,6 +288,7 @@ function General({
           control={<CopyValue value={id} label={t("project.settings.copyId", "Copy project id")} />}
         />
         <SettingsRow title={common.created()} value={formatDate(createdAt)} />
+        {children}
       </SettingsGroup>
     </Section>
   );
@@ -498,38 +502,31 @@ const archivedReadOnly = () => t("project.settings.archivedReadOnly", "An archiv
 
 function ArchivedOn({ date }: { date: string }) {
   return (
-    <Section spacing="settings">
-      <SettingsGroup>
-        <SettingsRow
-          title={t("project.settings.archivedTitle", "Archived")}
-          description={t("project.settings.archivedHint", "Its keys and service accounts went with it; history is kept.")}
-          value={formatDate(date)}
-        />
-      </SettingsGroup>
-    </Section>
+    <SettingsRow
+      title={t("project.settings.archivedTitle", "Archived")}
+      description={t("project.settings.archivedHint", "Its keys and service accounts went with it; history is kept.")}
+      value={formatDate(date)}
+    />
   );
 }
 
 function Archive({ org, project, name }: { org: string; project: string; name: string }) {
   const [open, setOpen] = useState(false);
-  const button = (
-    <Button variant="danger-secondary" size="sm" aria-label={t("project.settings.archiveProject", "Archive project")} onClick={() => setOpen(true)}>
-      {common.archive()}
-    </Button>
-  );
   return (
-    <Section spacing="settings">
-      <SettingsGroup>
-        <SettingsRow
-          title={t("project.settings.archiveProject", "Archive project")}
-          description={t("project.settings.archiveHint", "Its keys and service accounts go with it; history is kept.")}
-          control={button}
-        />
-      </SettingsGroup>
+    <>
+      <SettingsRow
+        title={t("project.settings.archiveProject", "Archive project")}
+        description={t("project.settings.archiveHint", "Its keys and service accounts go with it; history is kept.")}
+        control={
+          <Button variant="danger-secondary" size="sm" aria-label={t("project.settings.archiveProject", "Archive project")} onClick={() => setOpen(true)}>
+            {common.archive()}
+          </Button>
+        }
+      />
       <DialogScope open={open}>
         <ArchiveDialog org={org} project={project} name={name} open={open} onOpenChange={setOpen} />
       </DialogScope>
-    </Section>
+    </>
   );
 }
 

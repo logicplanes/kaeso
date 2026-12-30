@@ -1,5 +1,4 @@
 import { useColorsOf } from "~/kaeso/project-picture";
-import { SummaryFacts, type SummaryFact } from "~/kaeso/summary-facts";
 import { useState } from "react";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
@@ -13,10 +12,9 @@ import {
   Input,
   KeyValue,
   List,
+  Section,
   SettingsGroup,
   SettingsRow,
-  Section,
-  Skeleton,
   StepDialog,
   icons,
   typedMatches,
@@ -38,7 +36,7 @@ import { DeleteNowDialog, useRestoreOrg } from "./org-deletion";
 import { TypeToConfirm } from "~/kaeso/type-to-confirm";
 import { t } from "~/i18n";
 import { orgSignIn } from "./sign-in";
-import { PageSection } from "~/shell/settings-page";
+import { FactRows, PageSection, RowsLoading, type Fact } from "~/shell/settings-page";
 import { useEdited } from "~/kaeso/unsaved";
 
 const TOUCHED = [["instance", "orgs"], ["session"], ["me", "memberships"]];
@@ -82,7 +80,7 @@ export function InstanceOrgPage({ org }: { org: string }) {
         : {})}
     >
       {o?.state === "scheduled_for_deletion" && (
-        <Section spacing="settings">
+        <Section spacing="settings" title={t("instance.scheduledForDeletion", "Scheduled for deletion")}>
           <SettingsGroup>
             <ScheduledRows o={o} />
           </SettingsGroup>
@@ -90,21 +88,14 @@ export function InstanceOrgPage({ org }: { org: string }) {
       )}
       <Usage org={org} />
       {!o ? (
-        <PageSection title={t("common.organization", "Organization")} description={factsHint()}>
-          <Skeleton announce lines={4} />
-        </PageSection>
+        <Section spacing="settings" title={t("common.organization", "Organization")} description={factsHint()}>
+          <RowsLoading rows={6} />
+        </Section>
       ) : (
         <>
-          <Facts org={org} o={o} />
+          <Facts org={org} o={o} deletable={session.org_deletion.allowed} />
           <Members org={org} count={o.members} />
           <Projects org={org} count={o.projects} />
-          {o.state !== "scheduled_for_deletion" && session.org_deletion.allowed && (
-            <Section spacing="settings">
-              <SettingsGroup>
-                <ScheduleDeletionRow o={o} />
-              </SettingsGroup>
-            </Section>
-          )}
         </>
       )}
     </InstancePage>
@@ -115,13 +106,13 @@ function Usage({ org }: { org: string }) {
   const usage = useQuery(instanceOrgUsageQuery(org));
   const u = usage.data;
   return (
-    <Section spacing="settings" title={t("instance.last30Days", "Last 30 days")}>
-      <SummaryFacts aria-label={t("instance.usage30Days", "Usage in the last 30 days")} loading={!u} items={u ? usageFacts(u) : loadingFacts()} />
-    </Section>
+    <PageSection title={t("instance.last30Days", "Last 30 days")}>
+      <FactRows aria-label={t("instance.usage30Days", "Usage in the last 30 days")} loading={!u} items={u ? usageFacts(u) : loadingFacts()} />
+    </PageSection>
   );
 }
 
-function usageFacts(u: InstanceOrgUsage): SummaryFact[] {
+function usageFacts(u: InstanceOrgUsage): Fact[] {
   const n = u.requests_30d;
   const perRequest = (v: number) => v / n;
   return [
@@ -151,7 +142,7 @@ function usageFacts(u: InstanceOrgUsage): SummaryFact[] {
   ];
 }
 
-const loadingFacts = (): SummaryFact[] =>
+const loadingFacts = (): Fact[] =>
   [t("common.requests", "Requests"), t("common.tokens", "Tokens"), t("common.cost", "Cost"), t("instance.allLogs", "All logs")].map((label) => ({
     label,
     value: "",
@@ -159,9 +150,9 @@ const loadingFacts = (): SummaryFact[] =>
 
 const factsHint = () => t("instance.orgPageHint", "You see its metadata, not its content; changes go in its audit log.");
 
-function Facts({ org, o }: { org: string; o: InstanceOrgView }) {
+function Facts({ org, o, deletable }: { org: string; o: InstanceOrgView; deletable: boolean }) {
   return (
-    <PageSection title={t("common.organization", "Organization")} description={factsHint()}>
+    <Section spacing="settings" title={t("common.organization", "Organization")} description={factsHint()}>
       <SettingsGroup>
         <SettingsRow title={t("common.name", "Name")} description={o.name} control={<Rename o={o} />} />
         <SettingsRow
@@ -195,8 +186,9 @@ function Facts({ org, o }: { org: string; o: InstanceOrgView }) {
           }
           control={o.state === "active" ? <AppointOwner org={org} hasOwner={o.owners > 0} /> : undefined}
         />
+        {o.state !== "scheduled_for_deletion" && deletable && <ScheduleDeletionRow o={o} />}
       </SettingsGroup>
-    </PageSection>
+    </Section>
   );
 }
 
@@ -213,7 +205,7 @@ function Members({ org, count }: { org: string; count: number }) {
   return (
     <Section spacing="settings" title={t("common.members", "Members")} {...(description ? { description } : {})}>
       {!members.isPending && list.length === 0 ? (
-        <Empty size="compact" title={t("instance.noMembers", "No members.")} />
+        <Empty size="card" icon={icons.members} title={t("instance.noMembers", "No members")} />
       ) : (
         <List
           aria-label={t("common.members", "Members")}
@@ -253,7 +245,7 @@ function Projects({ org, count }: { org: string; count: number }) {
   return (
     <Section spacing="settings" title={t("common.projects", "Projects")} {...(description ? { description } : {})}>
       {!projects.isPending && list.length === 0 ? (
-        <Empty size="compact" title={t("instance.noProjects", "No projects.")} />
+        <Empty size="card" icon={icons.project} title={t("instance.noProjects", "No projects")} />
       ) : (
         <List
           aria-label={t("common.projects", "Projects")}

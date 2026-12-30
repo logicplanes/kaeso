@@ -1,5 +1,6 @@
 export { cn } from "./cn.js";
 export { copyText } from "./copy-text.js";
+export { handsOver } from "./hands-over.js";
 export { PhoneMarkup } from "./phone-markup.js";
 export { ProviderMarksProvider } from "./provider-marks.js";
 export { LinkProvider, useLinkComponent, isExternalHref, type LinkComponent, type LinkComponentProps } from "./link-provider.js";

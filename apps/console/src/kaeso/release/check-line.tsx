@@ -42,15 +42,17 @@ export function CheckNow() {
 
 /** When Kaeso last looked for releases, and the way to look now. */
 export function CheckLine({ u, small = false }: { u: UpdatesView; small?: boolean }) {
-  useNow(15_000);
+  const now = useNow(15_000);
   const at = u.check.last_checked_at;
+  // A server whose clock is ahead of the reader's hasn't checked in the future.
+  const checked = at && new Date(Math.min(Date.parse(at), now));
   return (
     <Text variant={small ? "small" : "body"} tone="secondary" className="inline-flex flex-wrap items-center gap-x-8">
       <span>
         {!u.settings.check
           ? t("instance.updates.checksOff", "Release checks are off in the configuration")
-          : at
-            ? t("instance.updates.checked", "Checked {when}", { when: formatRelative(at) })
+          : checked
+            ? t("instance.updates.checked", "Checked {when}", { when: formatRelative(checked, now) })
             : t("instance.updates.notChecked", "Not checked yet")}
       </span>
       <Dot />

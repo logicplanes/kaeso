@@ -63,7 +63,7 @@ describe("project guardrails", () => {
   it("says when the project uses none", async () => {
     setUp([]);
     await renderApp(projectPath("settings"));
-    expect(await screen.findByText("No guardrails; requests go to models unchecked.")).toBeInTheDocument();
+    expect(await screen.findByText("No guardrails chosen")).toBeInTheDocument();
     expect(screen.queryByText("Realtime sessions, transcriptions, voice changes and media inside requests pass unchecked.")).not.toBeInTheDocument();
   });
 
@@ -72,7 +72,7 @@ describe("project guardrails", () => {
     on("GET", USED, apiError(500, "internal_error", "Down."));
     await renderApp(projectPath("settings"));
     expect(await screen.findByText("The guardrails couldn't load")).toBeInTheDocument();
-    expect(screen.queryByText("No guardrails; requests go to models unchecked.")).not.toBeInTheDocument();
+    expect(screen.queryByText("No guardrails chosen")).not.toBeInTheDocument();
   });
 
   it("is hidden from people who can't choose guardrails while the project has none", async () => {
@@ -149,14 +149,14 @@ describe("project guardrails", () => {
     expect(within(dialog).getByRole("checkbox", { name: /PII check/ })).toBeChecked();
   });
 
-  it("hands the keyboard from the empty row's button to the heading's once the first are chosen", async () => {
+  it("hands the keyboard from the empty card's button to the heading's once the first are chosen", async () => {
     setUp([]);
     let current: ReturnType<typeof used>[] = [];
     on("GET", USED, () => paged(current));
     on("GET", ALL, paged([org()]));
     on("PUT", SET, () => paged((current = [used()])));
     const { user } = await renderApp(projectPath("settings"));
-    expect(await screen.findByText("No guardrails; requests go to models unchecked.")).toBeInTheDocument();
+    expect(await screen.findByText("No guardrails chosen")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Choose guardrails" }));
     const dialog = await screen.findByRole("dialog", { name: "Choose guardrails" });
     await user.click(await within(dialog).findByRole("checkbox", { name: /PII check/ }));
@@ -165,7 +165,7 @@ describe("project guardrails", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Choose guardrails" })).toHaveFocus());
   });
 
-  it("hands the keyboard from the heading's button to the empty row's once the last is left out", async () => {
+  it("hands the keyboard from the heading's button to the empty card's once the last is left out", async () => {
     setUp([]);
     let current = [used()];
     on("GET", USED, () => paged(current));
@@ -177,7 +177,7 @@ describe("project guardrails", () => {
     const dialog = await screen.findByRole("dialog", { name: "Choose guardrails" });
     await user.click(await within(dialog).findByRole("checkbox", { name: /PII check/ }));
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    await screen.findByText("No guardrails; requests go to models unchecked.");
+    await screen.findByText("No guardrails chosen");
     await waitFor(() => expect(screen.getByRole("button", { name: "Choose guardrails" })).toHaveFocus());
   });
 
@@ -185,7 +185,7 @@ describe("project guardrails", () => {
     setUp([]);
     on("GET", ALL, paged([]));
     const { user } = await renderApp(projectPath("settings"));
-    await screen.findByText("No guardrails; requests go to models unchecked.");
+    await screen.findByText("No guardrails chosen");
     await user.click(screen.getByRole("button", { name: "Choose guardrails" }));
     const dialog = await screen.findByRole("dialog", { name: "Choose guardrails" });
     expect(await within(dialog).findByText("Add one under Settings › Northwind Labs › Guardrails first.")).toBeInTheDocument();

@@ -20,11 +20,14 @@ export function InstanceLoggingPage() {
   return (
     <InstancePage title={t("shell.settings.logging", "Logging")}>
       {!requestLogs ? (
-        <Empty
-          icon={icons.requestLog}
-          title={t("instance.logsOff", "Request logs are off on this install")}
-          description={t("instance.logsOffHint", "Set KAESO_CLICKHOUSE_URL and restart the gateway to keep request logs.")}
-        />
+        <Section spacing="settings" title={t("instance.retention", "Request log retention")}>
+          <Empty
+            size="card"
+            icon={icons.requestLog}
+            title={t("instance.logsOff", "Request logs are off on this install")}
+            description={t("instance.logsOffHint", "Set KAESO_CLICKHOUSE_URL and restart the gateway to keep request logs.")}
+          />
+        </Section>
       ) : settings.isError ? (
         <LoadFailed query={settings} title={t("instance.settingsFailed", "The instance settings couldn't load")} />
       ) : !s ? (

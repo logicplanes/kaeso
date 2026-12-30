@@ -39,15 +39,13 @@ export const SectionHeader = forwardRef<HTMLElement, SectionHeaderProps>(functio
 });
 SectionHeader.displayName = "SectionHeader";
 
-export const SettingsHeader = forwardRef<HTMLElement, SectionHeaderProps>(function SettingsHeader({ title, description, actions }, ref) {
+/** The line over what a settings page shows: as tall with a button as without one, so every card stands as far below it. */
+export const SettingsHeader = forwardRef<HTMLElement, Omit<SectionHeaderProps, "description" | "rule">>(function SettingsHeader({ title, actions }, ref) {
   return (
-    <header ref={ref} className="flex items-center justify-between gap-16 pb-12">
-      <div className="flex min-w-0 grow flex-col">
-        <div className="flex min-h-24 items-center">{title && <Title>{title}</Title>}</div>
-        {description && <Description>{description}</Description>}
-      </div>
+    <header ref={ref} data-settings-line="" className="mb-12 flex min-h-32 items-center justify-between gap-16">
+      {title && <Title>{title}</Title>}
       {actions && (
-        <div data-line-end="" className="-my-4 flex shrink-0 items-center gap-4">
+        <div data-line-end="" className="ml-auto flex shrink-0 items-center gap-4">
           {actions}
         </div>
       )}

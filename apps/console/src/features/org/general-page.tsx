@@ -99,7 +99,7 @@ export function OrgGeneralPage({ org }: { org: string }) {
             </SettingsGroup>
           </Section>
           {(transfers || deletes) && (
-            <Section spacing="settings">
+            <Section spacing="settings" title={t("org.general.ownershipAndDeletion", "Ownership and deletion")}>
               <SettingsGroup>
                 {transfers && <TransferOwnership org={org} />}
                 {deletes && <DeleteOrg org={org} name={o.name} />}

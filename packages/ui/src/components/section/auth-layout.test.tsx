@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { AuthLayout } from "./section.js";
+import { AuthLayout } from "./auth-layout.js";
 
 describe("AuthLayout", () => {
   it("breaks a long address or name in its title and description instead of running off a phone's screen", () => {

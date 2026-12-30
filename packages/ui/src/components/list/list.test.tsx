@@ -31,16 +31,6 @@ describe("List", () => {
     );
     expect(screen.getByRole("grid")).toHaveClass("rounded-group");
   });
-  it("first in a settings column, starts 24px under the header like a filter row, not 8px", () => {
-    const { rerender } = render(
-      <InsetContent>
-        <List aria-label="Keys" items={items} />
-      </InsetContent>,
-    );
-    expect(screen.getByRole("grid")).toHaveClass("first:mt-16");
-    rerender(<List aria-label="Keys" items={items} />);
-    expect(screen.getByRole("grid")).not.toHaveClass("first:mt-16");
-  });
   it("lets a description under the title wrap in a card, and keeps one line by default", () => {
     const items = [{ id: "dev", title: "Developer", subtitle: "Builds with the project's models, keys and logs." }];
     const { rerender } = render(

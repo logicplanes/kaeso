@@ -66,14 +66,13 @@ describe("your API keys", () => {
     ]);
   });
 
-  it("says when there are no active keys, then none at all", async () => {
+  it("says when there are no keys at all, with nothing to choose between", async () => {
     signedIn();
     keys([]);
-    const { user } = await renderApp(PATH);
-    expect(await screen.findByText("No active keys")).toBeInTheDocument();
-    expect(screen.getByText("Archived keys are under Archived; create new ones on a project's API keys page.")).toBeInTheDocument();
-    await user.click(screen.getByRole("tab", { name: "All" }));
-    expect(await screen.findByText("No keys yet")).toBeInTheDocument();
+    await renderApp(PATH);
+    expect(await screen.findByRole("heading", { name: "No keys yet" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Your keys", level: 2 })).toBeInTheDocument();
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
     expect(keyQueries()).toContainEqual({ limit: "100", include_archived: "true" });
   });
 

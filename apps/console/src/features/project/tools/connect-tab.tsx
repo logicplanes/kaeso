@@ -14,6 +14,7 @@ import {
   SettingsGroup,
   SettingsRow,
   Text,
+  icons,
   useHasClientLogo,
   type ClientMark,
 } from "@logicplanes/kaeso-ui";
@@ -187,7 +188,8 @@ function ConnectedClients({ org, project }: { org: string; project: string }) {
             <LoadFailed query={grants} title={t("project.tools.clientsFailed", "The connected clients couldn't load")} />
           ) : (
             <Empty
-              size="compact"
+              size="card"
+              icon={icons.agent}
               title={t("project.tools.noClients", "No clients connected yet")}
               description={t("project.tools.noClientsHint", "Clients appear here once someone signs in to the portal from them.")}
             />

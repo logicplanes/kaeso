@@ -33,7 +33,7 @@ export function AppearancePage() {
   };
   return (
     <SettingsPage title={t("account.appearance", "Appearance")} context={t("account.title", "Account")}>
-      <Section spacing="settings">
+      <Section spacing="settings" title={t("account.themeAndLanguage", "Theme and language")}>
         <SettingsGroup>
           <SettingsRow
             title={t("account.theme", "Theme")}

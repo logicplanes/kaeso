@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Button, Dialog, DialogScope, Empty, Section, SettingsGroup, SettingsRow, Status } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, Dialog, DialogScope, Section, SettingsGroup, SettingsRow, Status, icons } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { PersonConnectionView } from "~/api/generated/types";
@@ -15,7 +15,7 @@ import { McpConnectionFacts } from "~/kaeso/mcp-connection-facts";
 import { HeaderFields } from "~/kaeso/mcp-header-fields";
 import { signInPage } from "~/kaeso/mcp-sign-in";
 import type { Word } from "~/kaeso/mcp-servers";
-import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
+import { PageEmpty, SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 import { tRich } from "~/i18n/rich";
 import { Named } from "~/kaeso/named";
@@ -67,13 +67,17 @@ export function ConnectionsPage({ search = {} }: { search?: ConnectionsSearch })
       {connections.isError ? (
         <LoadFailed query={connections} title={t("account.connections.failed", "Your connections couldn't load")} />
       ) : connections.isPending ? (
-        <SettingsLoading rows={2} />
+        <SettingsLoading sections={[{ title: t("account.connections.servers", "MCP servers"), rows: 2 }]} />
       ) : list.length === 0 ? (
-        <Section spacing="settings">
-          <Empty size="compact" title={t("account.connections.empty", "None yet; MCP servers where you sign in with your own account appear here.")} />
+        <Section spacing="settings" title={t("account.connections.servers", "MCP servers")}>
+          <PageEmpty
+            icon={icons.provider}
+            title={t("account.connections.none", "No connections yet")}
+            description={t("account.connections.noneHint", "MCP servers where you sign in with your own account appear here.")}
+          />
         </Section>
       ) : (
-        <Section spacing="settings">
+        <Section spacing="settings" title={t("account.connections.servers", "MCP servers")}>
           <SettingsGroup>
             {list.map((c) => {
               const word = wordOf(c);

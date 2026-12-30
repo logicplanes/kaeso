@@ -31,6 +31,7 @@ export function ProfilePage() {
         <SettingsLoading
           sections={[
             {
+              title: t("account.yourDetails", "Your details"),
               rows: [
                 { title: t("account.picture", "Picture"), control: "field" },
                 { title: t("common.name", "Name"), control: "field" },
@@ -42,22 +43,20 @@ export function ProfilePage() {
           ]}
         />
       ) : (
-        <>
-          <Section spacing="settings">
-            <SettingsGroup>
-              <PictureRow name={m.name} src={m.avatar_url} />
-              <NameRow name={m.name} />
-              <EmailRow email={m.email ?? ""} twoFactor={m.totp_enabled} />
-              <ManagedByRow />
-              <SettingsRow
-                title={t("account.accountId", "Account id")}
-                control={<CopyValue value={m.id} label={t("account.copyAccountId", "Copy account id")} />}
-              />
-              <SettingsRow title={t("common.created", "Created")} value={formatDate(m.created_at)} />
-            </SettingsGroup>
-          </Section>
-          <DeleteAccount email={m.email ?? ""} />
-        </>
+        <Section spacing="settings" title={t("account.yourDetails", "Your details")}>
+          <SettingsGroup>
+            <PictureRow name={m.name} src={m.avatar_url} />
+            <NameRow name={m.name} />
+            <EmailRow email={m.email ?? ""} twoFactor={m.totp_enabled} />
+            <ManagedByRow />
+            <SettingsRow
+              title={t("account.accountId", "Account id")}
+              control={<CopyValue value={m.id} label={t("account.copyAccountId", "Copy account id")} />}
+            />
+            <SettingsRow title={t("common.created", "Created")} value={formatDate(m.created_at)} />
+            <DeleteAccount email={m.email ?? ""} />
+          </SettingsGroup>
+        </Section>
       )}
     </SettingsPage>
   );
@@ -219,22 +218,20 @@ function ChangeEmailDialog({
 function DeleteAccount({ email }: { email: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <Section spacing="settings">
-      <SettingsGroup>
-        <SettingsRow
-          title={t("account.deleteAccount", "Delete account")}
-          description={t("account.deleteHint", "You leave every organization; this can't be undone.")}
-          control={
-            <Button variant="danger-secondary" size="sm" aria-label={t("account.deleteAccount", "Delete account")} onClick={() => setOpen(true)}>
-              {t("common.delete", "Delete")}
-            </Button>
-          }
-        />
-      </SettingsGroup>
+    <>
+      <SettingsRow
+        title={t("account.deleteAccount", "Delete account")}
+        description={t("account.deleteHint", "You leave every organization; this can't be undone.")}
+        control={
+          <Button variant="danger-secondary" size="sm" aria-label={t("account.deleteAccount", "Delete account")} onClick={() => setOpen(true)}>
+            {t("common.delete", "Delete")}
+          </Button>
+        }
+      />
       <DialogScope open={open}>
         <DeleteAccountDialog email={email} open={open} onOpenChange={setOpen} />
       </DialogScope>
-    </Section>
+    </>
   );
 }
 

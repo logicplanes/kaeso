@@ -53,7 +53,7 @@ test("profile, notifications, sessions and memberships", async ({ page }) => {
 
   await page.getByRole("link", { name: "Memberships" }).click();
   await expect(page.getByRole("heading", { name: OWNER.org })).toBeVisible();
-  await expect(page.getByText("Owner of the organization")).toBeVisible();
+  await expect(page.getByRole("group", { name: `Projects in ${OWNER.org}` }).getByText("Owner", { exact: true })).toBeVisible();
   const emails = page.getByRole("group", { name: `Emails about ${OWNER.org}` }).getByRole("switch");
   await emails.click();
   await expect(page.getByText(`Emails about ${OWNER.org} stopped`)).toBeVisible();

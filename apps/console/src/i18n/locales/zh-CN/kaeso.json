@@ -9,6 +9,7 @@
   "kaeso.audit.before": "变更前",
   "kaeso.audit.beforeAfter": "变更前 → 变更后",
   "kaeso.audit.change": "变更",
+  "kaeso.audit.changes": "已记录的变更",
   "kaeso.audit.clearFilters": "清除筛选",
   "kaeso.audit.copyRequestId": "复制请求 ID",
   "kaeso.audit.copyTargetId": "复制目标 ID",
