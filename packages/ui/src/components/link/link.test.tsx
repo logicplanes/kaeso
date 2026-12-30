@@ -49,7 +49,7 @@ describe("Link", () => {
 
   it("is as wide as its words in a column, so that nothing beside them leads away", () => {
     render(<Link href="/docs/backups">How to back up</Link>);
-    expect(screen.getByRole("link", { name: "How to back up" })).toHaveClass("w-fit");
+    expect(screen.getByRole("link", { name: "How to back up" })).toHaveClass("w-fit", "max-w-full");
   });
 
   it("keeps the external mark on the line of the last word when the text wraps", () => {
