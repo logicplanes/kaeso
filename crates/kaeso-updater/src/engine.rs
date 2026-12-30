@@ -842,11 +842,21 @@ impl Engine {
                 tracing::warn!(error = %e, image = %image.reference(), "cannot tag the new image");
             }
         }
+        // Compose may have been stopping a new one while it still counted as there, or have
+        // stopped it and been cut short.
+        let ended = [Held::Stopped, Held::Killed];
         let beside = saved.as_ref().is_some_and(|s| s.beside);
         let old: Vec<Switched> = saved.map(|s| s.switched).unwrap_or_default();
         if beside {
+            if let Err(f) = self.start_again(known, &ended).await {
+                return self.leave_to_a_person(f).await;
+            }
             let gateways = old.iter().filter(|w| w.service == Service::Gateway);
-            futures::future::join_all(gateways.map(|w| self.hand_over(w))).await;
+            let handing_over = futures::future::join_all(gateways.map(|w| self.hand_over(w)));
+            tokio::select! {
+                _ = handing_over => {}
+                never = self.keep_new_ones(known) => match never {},
+            }
         }
         let mut left = Vec::new();
         for w in &old {
@@ -855,9 +865,9 @@ impl Engine {
                 left.push(format!("{}{PREVIOUS_SUFFIX}", w.name));
             }
         }
-        // Compose may have been stopping a new one while it still counted as there, or have
-        // stopped it and been cut short.
-        let ended = [Held::Stopped, Held::Killed];
+        if beside && left.is_empty() {
+            self.update(|s| s.beside = false);
+        }
         if let Err(f) = self.start_again(known, &ended).await {
             return self.leave_to_a_person(f).await;
         }
@@ -896,15 +906,51 @@ impl Engine {
             Some(more) => (Some(HAND_OVER), usual.saturating_add(more)),
             None => (None, usual),
         };
-        let asked = tokio::time::Instant::now();
-        let Err(e) = self.docker.stop_with(signal, &w.old_id, seconds).await else {
-            return;
-        };
-        // The call waits as long as the gateway takes, and something in between may give up on it.
-        tracing::warn!(error = %e, container = %w.name, "cannot wait for the previous gateway in one call; looking at it instead");
-        let until = asked + Duration::from_secs(seconds.into());
-        while tokio::time::Instant::now() < until && self.runs(&w.old_id).await {
+        let until = tokio::time::Instant::now() + Duration::from_secs(seconds.into());
+        let mut warned = false;
+        loop {
+            // The call waits as long as the gateway takes. Something in between may give up on it,
+            // or it never reached Docker, so it is made again: one more signal changes nothing.
+            let left = until.saturating_duration_since(tokio::time::Instant::now());
+            let left = u32::try_from(left.as_millis().div_ceil(1_000)).unwrap_or(seconds);
+            let Err(e) = self.docker.stop_with(signal, &w.old_id, left).await else {
+                return;
+            };
+            if !std::mem::replace(&mut warned, true) {
+                tracing::warn!(error = %e, container = %w.name, "cannot wait for the previous gateway in one call; asking again until it has ended");
+            }
+            if left == 0 || !self.runs(&w.old_id).await {
+                return;
+            }
             tokio::time::sleep(self.settings.poll).await;
+        }
+    }
+
+    // Puts a new container back that another command takes away while a previous gateway still
+    // finishes its requests, which may take minutes.
+    async fn keep_new_ones(&self, known: &[Target]) -> Infallible {
+        let mut seen = 0;
+        loop {
+            tokio::time::sleep(self.settings.poll).await;
+            let Some(saved) = self.snapshot() else {
+                continue;
+            };
+            seen = match self.away(&saved).await {
+                Ok(true) => seen + 1,
+                _ => 0,
+            };
+            // Somebody stops Kaeso, or has put another release's compose.yaml there.
+            if seen < AWAY_POLLS
+                || self.leaving.load(Ordering::Relaxed)
+                || !self.compose_names(&saved.job.to).unwrap_or(false)
+            {
+                continue;
+            }
+            seen = 0;
+            tracing::warn!("another command took a new container away; it is put back");
+            if let Err(f) = self.start_again(known, &[Held::Killed]).await {
+                tracing::warn!(detail = %f.detail, "cannot put a new container back yet");
+            }
         }
     }
 

@@ -118,6 +118,8 @@ pub struct Daemon {
     pub signals: Vec<(String, String)>,
     // Something between the updater and Docker gives up on a call that takes long.
     pub gives_up_on_signals: bool,
+    // Another command takes the new gateway away while the previous one hands over.
+    pub loses_the_new_gateway: bool,
     pub fail_pull: bool,
     pub pulled_version: Option<String>,
     pub new_health: HashMap<String, Health>,
@@ -477,7 +479,7 @@ impl Daemon {
         self.containers.push(replica);
     }
 
-    fn find(&mut self, key: &str) -> Option<&mut Container> {
+    pub fn find(&mut self, key: &str) -> Option<&mut Container> {
         self.containers
             .iter_mut()
             .find(|c| c.id == key || c.id.starts_with(key) || c.name == key)
@@ -557,7 +559,10 @@ async fn daemon(
             let id = path.split('/').nth(1).unwrap().to_owned();
             d.signals.push((id.clone(), signal.clone()));
             if d.gives_up_on_signals {
-                d.find(&id).unwrap().ends_after = Some(5);
+                d.find(&id).unwrap().ends_after.get_or_insert(5);
+                if std::mem::take(&mut d.loses_the_new_gateway) {
+                    d.containers.retain(|c| c.name != "kaeso-gateway-1");
+                }
                 return StatusCode::GATEWAY_TIMEOUT.into_response();
             }
         }

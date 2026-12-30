@@ -170,6 +170,23 @@ async fn an_update_waits_for_the_old_gateway_also_when_the_call_that_stops_it_br
         .filter(|c| calls.contains(c))
         .count();
     assert!(looks >= 5, "it is looked at until it has ended: {after:?}");
+    let signals = world.daemon.lock().unwrap().signals.len();
+    assert!(signals > 1, "and asked again: {signals}");
+}
+
+#[tokio::test]
+async fn a_new_gateway_taken_away_while_the_old_one_hands_over_comes_back_at_once() {
+    let mut daemon = behind_caddy(Some("600"));
+    daemon.gives_up_on_signals = true;
+    daemon.loses_the_new_gateway = true;
+    let previous = daemon.find(&old("gateway")).unwrap();
+    previous.ends_after = Some(300);
+    let world = World::new("beside-taken", daemon, Verifier::default()).await;
+    let job = update(&world).await;
+    assert_eq!(job.state, JobState::Succeeded, "{job:?}");
+    whole(&world);
+    let beside = world.daemon.lock().unwrap().beside.clone();
+    assert_eq!(beside, [1, 1], "the old one still served when it came back");
 }
 
 fn interrupted(step: Step, new: Option<&str>) -> Saved {
