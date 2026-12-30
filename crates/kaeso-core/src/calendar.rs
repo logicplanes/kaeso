@@ -3,7 +3,7 @@
 
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, civil};
-use time::{Date, Duration, OffsetDateTime, UtcOffset};
+use time::{Date, Duration, OffsetDateTime, Time, UtcOffset};
 
 /// The quarter hours of a day without a change of the clocks.
 pub const QUARTERS: usize = 96;
@@ -77,17 +77,28 @@ impl Zone {
 
     /// The first instant of a day: its midnight, or 1:00 where the clocks skip that hour.
     pub fn start(&self, date: Date) -> OffsetDateTime {
-        let first = || {
+        self.at(date, Time::MIDNIGHT)
+    }
+
+    /// When the clocks show `time` on a day: the first time of two, and as much after a skipped
+    /// hour as `time` is into it.
+    pub fn at(&self, date: Date, time: Time) -> OffsetDateTime {
+        let instant = || {
             let year = i16::try_from(date.year()).ok()?;
             let month = i8::try_from(u8::from(date.month())).ok()?;
             let day = civil::Date::new(year, month, i8::try_from(date.day()).ok()?).ok()?;
             let at = day
-                .at(0, 0, 0, 0)
+                .at(
+                    i8::try_from(time.hour()).ok()?,
+                    i8::try_from(time.minute()).ok()?,
+                    i8::try_from(time.second()).ok()?,
+                    0,
+                )
                 .to_zoned_datetime(self.rules.clone())
                 .ok()?;
             OffsetDateTime::from_unix_timestamp(at.timestamp().as_second()).ok()
         };
-        first().unwrap_or_else(|| date.midnight().assume_utc())
+        instant().unwrap_or_else(|| date.with_time(time).assume_utc())
     }
 
     pub fn day(&self, date: Date) -> Day {

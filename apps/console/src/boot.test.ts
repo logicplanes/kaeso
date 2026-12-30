@@ -25,7 +25,7 @@ const ORG = `${API}/orgs/org_1`;
 const PROJECT = `${ORG}/projects/proj_1`;
 
 /** What is asked for early at an address, once the rights are known; `rights` are what the session and the project say one holds. */
-async function askedEarly(path: string, rights: string[], meanwhile: () => void = () => undefined): Promise<string[]> {
+async function askedEarly(path: string, rights: string[], meanwhile: () => void = () => undefined, zone = "UTC"): Promise<string[]> {
   const answers: Record<string, unknown> = {
     [`${API}/auth/session`]: {
       memberships: [
@@ -35,7 +35,9 @@ async function askedEarly(path: string, rights: string[], meanwhile: () => void 
     },
     [`${PROJECT}/my-rights`]: { rights: rights.map((right) => ({ right })) },
   };
-  vi.stubGlobal("fetch", (href: string) => Promise.resolve(Response.json(answers[href] ?? {}, { status: rights.length ? 200 : 401 })));
+  vi.stubGlobal("fetch", (href: string) =>
+    Promise.resolve(Response.json(answers[href] ?? {}, { status: rights.length ? 200 : 401, headers: { "kaeso-time-zone": zone } })),
+  );
   open(path);
   meanwhile();
   await new Promise((done) => setTimeout(done, 20));
@@ -71,7 +73,7 @@ describe("what runs before the console's code is in", () => {
   describe("what the overview and Analytics ask for", () => {
     const now = () => vi.useFakeTimers({ now: new Date("2026-03-01T00:30:00Z"), toFake: ["Date"] });
     const usage = (of: string, groups: string, by: string) =>
-      `${of}/usage/split?from=2026-01-31&to=2026-03-01&step=day&${groups}&then_top=8&top=20&top_by=${by}`;
+      `${of}/usage/split?from=2026-01-31&to=2026-03-01&step=day&${groups}&then_top=8&top=20&top_by=${by}&time_zone=instance`;
 
     it("goes out as soon as the rights to it are known, and as the page would ask with them", async () => {
       now();
@@ -80,6 +82,17 @@ describe("what runs before the console's code is in", () => {
       expect(await askedEarly("/orgs/org_1/projects/proj_1/analytics", ["usage.view"])).toContain(usage(PROJECT, "by=model&then=member", "requests"));
       expect(await askedEarly("/orgs/org_1/analytics", ["usage.org.view", "costs.org.view"])).toContain(usage(ORG, "by=project&then=model", "cost"));
       expect(await askedEarly("/orgs/org_1/analytics", ["usage.org.view"])).toContain(usage(ORG, "by=project&then=model", "requests"));
+    });
+
+    it("ends with the install's day, which begins before UTC's or after it", async () => {
+      const last = async (zone: string, at: string) => {
+        vi.useFakeTimers({ now: new Date(at), toFake: ["Date"] });
+        const asked = await askedEarly("/orgs/org_1/analytics", ["usage.org.view"], undefined, zone);
+        return /from=([\d-]+)&to=([\d-]+)/.exec(asked.join())?.slice(1);
+      };
+      expect(await last("Europe/Berlin", "2026-01-14T23:30:00Z")).toEqual(["2025-12-17", "2026-01-15"]);
+      expect(await last("Europe/Berlin", "2026-07-14T22:30:00Z")).toEqual(["2026-06-16", "2026-07-15"]);
+      expect(await last("America/Los_Angeles", "2026-07-15T03:00:00Z")).toEqual(["2026-06-15", "2026-07-14"]);
     });
 
     it("doesn't go out for somebody without the right to it, nor for nobody", async () => {

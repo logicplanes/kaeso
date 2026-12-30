@@ -1,10 +1,12 @@
 use std::collections::HashMap;
 
+use kaeso_core::calendar::Zone;
 use kaeso_core::rights::{OrgRight, OrgRights, ProjectRight, ProjectRights};
 use kaeso_store::clickhouse::logs::{self as ch_logs, TimelineGroup};
 use kaeso_store::pg::limits as limits_store;
 use kaeso_store::pg::shared_links::{self as store, SharedLink};
 use kaeso_store::pg::usage::{self as usage_store, GroupBy, TopBy};
+use kaeso_store::pg::zone_days::{Counted, counted};
 use serde::{Deserialize, Serialize};
 use time::Date;
 use utoipa::ToSchema;
@@ -166,7 +168,19 @@ pub struct SharedSplit {
     #[doc = "What a step covers: a day, a week for more than 92 days, and for a single day an hour\n\
         while Kaeso still has its hours."]
     pub step: UsageStep,
-    #[doc = "The period's first day (UTC)."]
+    #[doc = "The time zone it is counted in: the instance's, or `UTC` in a snapshot from before days\n\
+        followed it."]
+    #[schema(required = true, example = "Europe/Berlin")]
+    #[serde(default = "utc")]
+    pub time_zone: String,
+    #[doc = "The first day counted in `time_zone`, when there is usage from before, whose days are those\n\
+        of UTC or of the zone the instance had; otherwise `null`."]
+    #[serde(default)]
+    pub time_zone_since: Option<String>,
+    #[doc = "The zone of the days before `time_zone_since`; `null` with it."]
+    #[serde(default)]
+    pub time_zone_before: Option<String>,
+    #[doc = "The period's first day."]
     pub from: String,
     #[doc = "The period's last day."]
     pub to: String,
@@ -205,6 +219,10 @@ pub struct SharedSplit {
     pub groups_total: u64,
 }
 
+fn utc() -> String {
+    "UTC".to_owned()
+}
+
 fn uncosted(part: &mut UsageSplitPart) {
     let sum = |s: &mut UsageSplitSum| s.cost = None;
     let steps = |s: &mut UsageSplitSteps| s.cost = None;
@@ -229,9 +247,10 @@ fn bare(part: UsageSplitPart) -> UsageSplitPart {
 impl SharedSplit {
     fn of(by: &str, s: UsageSplit, naming: &Naming<'_>, then: Option<&str>) -> SharedSplit {
         let start = s.before_from.clone();
+        let zone = Zone::new(&s.time_zone);
         let since = s.counted_since.map(|at| {
             let format = time::macros::format_description!("[year]-[month]-[day]");
-            Date::parse(&start, &format).map_or(at, |d| at.max(d.midnight().assume_utc()))
+            Date::parse(&start, &format).map_or(at, |d| at.max(zone.start(d)))
         });
         let groups = s
             .groups
@@ -258,6 +277,9 @@ impl SharedSplit {
         SharedSplit {
             by: by.to_owned(),
             step: s.step,
+            time_zone: s.time_zone,
+            time_zone_since: s.time_zone_since,
+            time_zone_before: s.time_zone_before,
             from: s.from,
             to: s.to,
             before_from: s.before_from,
@@ -648,12 +670,24 @@ impl Names {
     }
 }
 
-pub(crate) fn period(link: &SharedLink, today: Date) -> (Date, Date) {
-    match (link.live, link.period_days, link.from_day, link.to_day) {
+/// The days a link shows, and whose they are.
+#[derive(Clone, Debug)]
+pub(crate) struct Window {
+    pub zone: Counted,
+    pub from: Date,
+    pub to: Date,
+}
+
+/// The days of a link: of a live one the last ones, with today in the instance's zone.
+pub(crate) async fn window(state: &AppState, link: &SharedLink) -> ApiResult<Window> {
+    let zone = counted(&state.pg).await?;
+    let today = zone.zone.date(state.clock.now());
+    let (from, to) = match (link.live, link.period_days, link.from_day, link.to_day) {
         (true, Some(days), _, _) => (today - time::Duration::days(i64::from(days - 1)), today),
         (_, _, Some(from), Some(to)) => (from, to),
         _ => (today, today),
-    }
+    };
+    Ok(Window { zone, from, to })
 }
 
 fn shared(r: &UsageRow, costs: bool) -> SharedRow {
@@ -851,16 +885,16 @@ async fn clients(
     org: Uuid,
     project: Option<Uuid>,
     filter: &usage_store::Filter,
-    (from, to): (Date, Date),
+    Window { zone, from, to }: &Window,
     costs: bool,
     money: &Money,
 ) -> Option<Vec<SharedRow>> {
-    if (to - from).whole_days() >= LONGEST_CLIENT_SPAN {
+    if (*to - *from).whole_days() >= LONGEST_CLIENT_SPAN {
         return None;
     }
     let ch = crate::platform::logs::log_store(state).ok()?;
-    let start = from.midnight().assume_utc();
-    let end = to.next_day()?.midnight().assume_utc();
+    let start = zone.zone.start(*from);
+    let end = zone.zone.start(to.next_day()?);
     // A bucket per day, so each day's cost is converted at its own rate.
     let step = 86_400;
     let query = ch_logs::Timeline {
@@ -896,7 +930,7 @@ async fn clients(
             };
             let cost = kaeso_core::cost::cost_from_raw(r.cost);
             let day = time::OffsetDateTime::from_unix_timestamp(r.start_unix)
-                .map_or(from, |at| at.date());
+                .map_or(*from, |at| at.date());
             let converted = money.on(cost, day).unwrap_or_default();
             row.cost = Some(add(&row.cost, cost).normalize().to_string());
             row.converted_cost = Some(money.text(add(&row.converted_cost, converted)));
@@ -914,7 +948,7 @@ pub(crate) async fn headline(
     link: &SharedLink,
     names: Names,
     costs: bool,
-    window: (Date, Date),
+    window: &Window,
 ) -> ApiResult<SharedData> {
     let first = parts(link)
         .iter()
@@ -943,7 +977,7 @@ async fn lead(
     link: &SharedLink,
     names: Names,
     costs: bool,
-    (from, to): (Date, Date),
+    window: &Window,
     money: &Money,
 ) -> ApiResult<SharedData> {
     let filter = filter_of(link);
@@ -957,6 +991,7 @@ async fn lead(
         data.limits = limits(state, link, names).await?;
         return Ok(data);
     }
+    let (from, to) = (window.from, window.to);
     let days = (to - from).whole_days() + 1;
     let before = (
         from - time::Duration::days(days),
@@ -967,7 +1002,17 @@ async fn lead(
         project: link.project_id,
         costs,
     };
-    let day_rows = |window| rows(state, of(), window, GroupBy::Day, &filter, money);
+    let day_rows = |days| {
+        rows(
+            state,
+            of(),
+            &window.zone,
+            days,
+            GroupBy::Day,
+            &filter,
+            money,
+        )
+    };
     let days = day_rows((from, to)).await?;
     data.unpriced = costs.then(|| days.iter().map(|r| r.unpriced).sum());
     data.days = days.iter().map(|r| shared(r, costs)).collect();
@@ -986,13 +1031,13 @@ pub(crate) async fn compute(
     link: &SharedLink,
     names: Names,
     costs: bool,
-    (from, to): (Date, Date),
+    window: &Window,
 ) -> ApiResult<SharedData> {
     let org = link.org_id;
     let project = link.project_id;
     let filter = filter_of(link);
     let money = Money::of_org(state, org).await?;
-    let mut data = lead(state, link, names, costs, (from, to), &money).await?;
+    let mut data = lead(state, link, names, costs, window, &money).await?;
     if link.kind == "budget" {
         return Ok(data);
     }
@@ -1025,10 +1070,10 @@ pub(crate) async fn compute(
     let mut found = Vec::with_capacity(dims.len());
     let mut splits = Vec::with_capacity(dims.len());
     for (by, group) in dims {
-        found.push((
-            by,
-            rows(state, of(), (from, to), group, &filter, &money).await?,
-        ));
+        found.push((by, {
+            let days = (window.from, window.to);
+            rows(state, of(), &window.zone, days, group, &filter, &money).await?
+        }));
         let (by, group) = match group {
             GroupBy::Route => ("provider", GroupBy::Provider),
             other => (by, other),
@@ -1050,7 +1095,7 @@ pub(crate) async fn compute(
             // By cost, what is listed would tell what costs the most in a link that hides it.
             top_by: TopBy::Requests,
         };
-        let split = steps(state, of, (from, to), ask, &filter, &money).await?;
+        let split = steps(state, of, window, ask, &filter, &money).await?;
         splits.push((by, then, split));
     }
 
@@ -1107,7 +1152,7 @@ pub(crate) async fn compute(
     }
     if link.kind != "project_card"
         && !leaves_out(link, "client")
-        && let Some(rows) = clients(state, org, project, &filter, (from, to), costs, &money).await
+        && let Some(rows) = clients(state, org, project, &filter, window, costs, &money).await
     {
         data.breakdowns.push(SharedBreakdown {
             by: "client".into(),
@@ -1132,31 +1177,30 @@ fn placed(rows: &[UsageRow]) -> Vec<String> {
 async fn steps(
     state: &AppState,
     of: impl Fn() -> UsageOf,
-    (from, to): (Date, Date),
+    Window { zone, from, to }: &Window,
     ask: SplitInto,
     filter: &usage_store::Filter,
     money: &Money,
 ) -> ApiResult<UsageSplit> {
     let now = state.clock.now();
     let asked = |step| SplitAsk {
-        days: (from, to),
+        days: (*from, *to),
         step,
+        zone: zone.clone(),
         split: ask,
         times: false,
         filter,
     };
-    let kept = now - from.midnight().assume_utc() < limits_store::QUARTERS_KEPT;
+    let start = zone.zone.start(*from);
+    let kept = now - start < limits_store::QUARTERS_KEPT;
     if from == to && kept {
         let by_hour = split(state, of(), asked(UsageStep::Hour), money, now).await?;
         // Kaeso didn't keep hours yet when that day began: only the day has all of it.
-        if by_hour
-            .counted_since
-            .is_some_and(|at| at <= from.midnight().assume_utc())
-        {
+        if by_hour.counted_since.is_some_and(|at| at <= start) {
             return Ok(by_hour);
         }
     }
-    let step = if (to - from).whole_days() < MOST_BY_DAY {
+    let step = if (*to - *from).whole_days() < MOST_BY_DAY {
         UsageStep::Day
     } else {
         UsageStep::Week

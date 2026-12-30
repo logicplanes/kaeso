@@ -66,8 +66,8 @@ pub async fn failed_with_keys(
     keys: &[Uuid],
 ) -> Result<Vec<(Uuid, Uuid, i64)>, StoreError> {
     let rows = sqlx::query!(
-        "SELECT credential_id AS \"credential_id!\", project_id, sum(errors)::bigint AS \"errors!\" \
-         FROM usage_daily WHERE org_id = $1 AND day = $2 AND credential_id = ANY($3) GROUP BY 1, 2",
+        "SELECT credential_id AS \"credential_id!\", project_id AS \"project_id!\", sum(errors)::bigint AS \"errors!\" \
+         FROM usage_local_days WHERE org_id = $1 AND day = $2 AND credential_id = ANY($3) GROUP BY 1, 2",
         org,
         day,
         keys

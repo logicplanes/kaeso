@@ -169,6 +169,7 @@ describe("a split of usage", () => {
     const split = (over: object) =>
       ({
         step: "day",
+        time_zone: "UTC",
         from: "2026-10-06",
         to: "2026-10-08",
         before_from: "2026-09-29",

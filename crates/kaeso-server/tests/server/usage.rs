@@ -397,7 +397,10 @@ async fn long_periods_go_by_week_or_month_from_the_first_day_with_usage() {
     for scope in [org.clone(), base(&env)] {
         let r = get(format!("{scope}/usage/span")).await;
         assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
-        assert_eq!(r.body, json!({ "first_day": null, "last_day": null }));
+        assert_eq!(
+            r.body,
+            json!({ "first_day": null, "last_day": null, "time_zone": "UTC", "time_zone_since": null })
+        );
     }
 
     for (day, requests) in [
@@ -413,7 +416,7 @@ async fn long_periods_go_by_week_or_month_from_the_first_day_with_usage() {
         let r = get(format!("{scope}/usage/span")).await;
         assert_eq!(
             r.body,
-            json!({ "first_day": "2024-01-01", "last_day": "2025-03-10" })
+            json!({ "first_day": "2024-01-01", "last_day": "2025-03-10", "time_zone": "UTC", "time_zone_since": null })
         );
     }
 
@@ -1085,6 +1088,7 @@ async fn usage_filters_take_the_keys_groupings_return_and_combine_with_any_group
     .unwrap();
     kaeso_store::pg::usage::add_tool_usage(
         &env.app.state.pg,
+        env.app.clock.now(),
         &[kaeso_store::pg::usage::ToolUsageRow {
             day: today,
             org_id: org,

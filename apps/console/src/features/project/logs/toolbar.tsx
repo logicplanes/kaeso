@@ -13,7 +13,6 @@ import {
   type SearchMenuGroup,
   Select,
   SourceBadge,
-  Text,
   Toolbar,
   type ToolbarProps,
   icons,
@@ -53,7 +52,6 @@ export interface RangeSearch {
   range?: LogRange | undefined;
   from?: string | undefined;
   to?: string | undefined;
-  utc?: boolean | undefined;
 }
 
 export function RangeControls({ value, onChange }: { value: RangeSearch; onChange: (next: Required<RangeSearch>) => void }) {
@@ -68,8 +66,8 @@ export function RangeControls({ value, onChange }: { value: RangeSearch; onChang
           value={value.from ? "custom" : (value.range ?? "24h")}
           onValueChange={(v) =>
             v === "custom"
-              ? onChange({ from: dayKey(new Date()), to: dayKey(new Date()), range: undefined, utc: undefined })
-              : onChange({ range: ranges().find((r) => r.value === v && v !== "24h")?.value, from: undefined, to: undefined, utc: undefined })
+              ? onChange({ from: dayKey(new Date()), to: dayKey(new Date()), range: undefined })
+              : onChange({ range: ranges().find((r) => r.value === v && v !== "24h")?.value, from: undefined, to: undefined })
           }
           options={[...(phone ? shortRanges() : ranges()), { value: "custom", label: t("logs.range.custom", "Custom range") }]}
         />
@@ -80,15 +78,10 @@ export function RangeControls({ value, onChange }: { value: RangeSearch; onChang
           size="sm"
           className="shrink-0"
           value={{ from: pickerDate(value.from), to: pickerDate(value.to) }}
-          onValueChange={(r) => r?.from && onChange({ from: pickedDay(r.from), to: pickedDay(r.to ?? r.from), range: undefined, utc: undefined })}
+          onValueChange={(r) => r?.from && onChange({ from: pickedDay(r.from), to: pickedDay(r.to ?? r.from), range: undefined })}
           presets={DAY_PRESETS}
           disabledDays={(d) => afterToday(d)}
         />
-      )}
-      {value.from && value.to && value.utc && (
-        <Text variant="small" tone="secondary" className="shrink-0">
-          {t("logs.utcDays", "Days in UTC")}
-        </Text>
       )}
     </>
   );

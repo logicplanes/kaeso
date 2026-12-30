@@ -16,6 +16,7 @@ use kaeso_store::StoreError;
 use kaeso_store::clickhouse::logs::{self as log, Stretch};
 use kaeso_store::pg::limits::{self as limit_store, LimitRow};
 use kaeso_store::pg::needs::{self as store, Hour};
+use kaeso_store::pg::zone_days;
 use rust_decimal::Decimal;
 use serde::Serialize;
 use time::{Date, Duration, OffsetDateTime};
@@ -649,8 +650,11 @@ async fn provider_keys(
         return Vec::new();
     }
     let ids: Vec<Uuid> = found.iter().map(|k| k.id).collect();
-    let today = now.to_offset(time::UtcOffset::UTC).date();
-    let failed = store::failed_with_keys(&state.pg, scope.org, today, &ids)
+    let failed = async {
+        let today = zone_days::counted(&state.pg).await?.zone.date(now);
+        store::failed_with_keys(&state.pg, scope.org, today, &ids).await
+    };
+    let failed = failed
         .await
         .inspect_err(|e| tracing::warn!(error = %e, "can't count what failed with a key"))
         .ok();

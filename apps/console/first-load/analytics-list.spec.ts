@@ -108,6 +108,9 @@ function answer(url: URL): unknown {
   });
   return {
     step: "day",
+    time_zone: "UTC",
+    time_zone_since: null,
+    time_zone_before: null,
     from,
     to,
     before_from: from,

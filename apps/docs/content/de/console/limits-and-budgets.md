@@ -60,7 +60,7 @@ Ein Limit kann nicht höher sein als dasselbe Limit eine Ebene darüber, das all
 
 ## Fenster
 
-Stunden, Tage, Wochen und Monate eines Budgets sind Kalenderzeiträume in der Zeitzone der Organisation. Das ist die der Instanz, bis ein Admin in den Einstellungen **Allgemein** der Organisation unter **Zeitzone für Limits** eine andere wählt; eine neue verschiebt das Fenster jedes Limits. Unter **Weitere Optionen** kann ein Tages-, Wochen- oder Monatsbudget zu einer anderen Stunde beginnen, ein Wochenbudget an einem anderen Wochentag und ein Monatsbudget an einem anderen Tag von 1 bis 28, etwa freitags um 09:00 oder am 15. jedes Monats.
+Stunden, Tage, Wochen und Monate eines Budgets sind Kalenderzeiträume in der Zeitzone der Organisation. Das ist die der Instanz, bis ein Admin in den Einstellungen **Allgemein** der Organisation unter **Zeitzone für Limits** eine andere wählt; eine neue verschiebt das Fenster jedes Limits. Solange beide Zonen gleich sind, ist der Tag eines Budgets der Tag, den Übersicht und Analytics zeigen. Unter **Weitere Optionen** kann ein Tages-, Wochen- oder Monatsbudget zu einer anderen Stunde beginnen, ein Wochenbudget an einem anderen Wochentag und ein Monatsbudget an einem anderen Tag von 1 bis 28, etwa freitags um 09:00 oder am 15. jedes Monats.
 
 Ein Stunden- oder Tagesbudget kann auch rollieren: Wählen Sie unter **Weitere Optionen** **Rollierend** und wie viele der letzten Stunden (bis 720) oder Tage (bis 90) es zählt. Es zählt in ganzen UTC-Stunden, die aktuelle eingeschlossen, sodass der Verbrauch einer Stunde das Fenster verlässt, sobald das Fenster über sie hinausgerückt ist. Ein aufgebrauchtes rollierendes Budget sagt, wann sein ältester Verbrauch es verlässt, und sein `Retry-After` nennt die Sekunden bis dahin.
 

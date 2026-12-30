@@ -1,4 +1,5 @@
 import { PERIODS, shiftDay, utcDay, type PeriodId, type PeriodSearch } from "./period";
+import { today } from "./zone";
 
 function shiftMonths(day: string, months: number): string {
   const [y = 1970, m = 1, d = 1] = day.split("-").map(Number);
@@ -16,7 +17,7 @@ const BACK: Record<Exclude<PeriodId, "all">, (to: string) => string> = {
 };
 
 export function presetDays(id: PeriodId, now = new Date(), first?: string | null): { from: string; to: string } {
-  const to = utcDay(now);
+  const to = today(now);
   return { from: id === "all" ? (first && first < to ? first : to) : BACK[id](to), to };
 }
 

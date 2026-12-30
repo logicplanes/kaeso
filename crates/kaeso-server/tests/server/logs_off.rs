@@ -88,7 +88,10 @@ async fn requests_are_answered_and_counted_without_request_logs() {
     );
     let span = get(format!("{}/usage/span", project(&env))).await;
     let today = env.app.clock.now().date().to_string();
-    assert_eq!(span.body, json!({ "first_day": today, "last_day": today }));
+    assert_eq!(
+        span.body,
+        json!({ "first_day": today, "last_day": today, "time_zone": "UTC", "time_zone_since": null })
+    );
 }
 
 #[tokio::test]

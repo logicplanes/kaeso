@@ -40,11 +40,11 @@ describe("the time before", () => {
 
 describe("the steps of a period", () => {
   it("are all named while they are few, and over a longer time only where a month begins, January with its year", () => {
-    expect(stepNames({ step: "hour" }, ["2026-10-15T09:00:00Z"])).toEqual([{ label: "09:00", name: "15 Oct 2026, 09:00", opens: false }]);
-    expect(stepNames({ step: "day" }, ["2026-10-14", "2026-10-15"]).every((s) => s.label)).toBe(true);
-    const weeks = stepNames({ step: "week" }, ["2026-12-14", "2026-12-21", "2026-12-28", "2027-01-04", "2027-01-11"]);
+    expect(stepNames({ step: "hour", time_zone: "UTC" }, ["2026-10-15T09:00:00Z"])).toEqual([{ label: "09:00", name: "15 Oct 2026, 09:00", opens: false }]);
+    expect(stepNames({ step: "day", time_zone: "UTC" }, ["2026-10-14", "2026-10-15"]).every((s) => s.label)).toBe(true);
+    const weeks = stepNames({ step: "week", time_zone: "UTC" }, ["2026-12-14", "2026-12-21", "2026-12-28", "2027-01-04", "2027-01-11"]);
     expect(weeks.map((s) => s.label)).toEqual(["", "", "", expect.stringContaining("2027"), ""]);
     expect(weeks.map((s) => s.opens)).toEqual([false, false, false, true, false]);
-    expect(stepNames({ step: "week" }, ["2026-11-02"])[0]?.label).not.toBe("");
+    expect(stepNames({ step: "week", time_zone: "UTC" }, ["2026-11-02"])[0]?.label).not.toBe("");
   });
 });

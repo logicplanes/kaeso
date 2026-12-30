@@ -57,6 +57,7 @@ const split = (by: string, groups: object[], more: object = {}): SharedSplit =>
   ({
     by,
     step: "day",
+    time_zone: "UTC",
     from: "2026-10-12",
     to: "2026-10-14",
     before_from: "2026-10-05",

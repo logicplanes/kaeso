@@ -150,6 +150,7 @@ export function clientUsage(buckets: readonly TimelineBucket[]): UsageRow[] {
       cost: costs.some((c) => c != null) ? sumAmounts(costs) : null,
       converted_cost: converted.some((c) => c != null) ? sumAmounts(converted) : null,
       currency: list[0]?.currency ?? USD,
+      time_zone: "UTC",
       tool_calls: 0,
       tool_call_errors: 0,
       unpriced: 0,

@@ -6,6 +6,7 @@ use crate::overview::{NOW, Used, add, env, get, row};
 use axum::http::{Method, StatusCode};
 use common::uuid;
 use common::v1::Env;
+use kaeso_core::clock::Clock;
 use kaeso_store::pg::usage::{ToolUsageRow, add_tool_usage};
 use serde_json::{Value, json};
 use time::macros::datetime;
@@ -95,7 +96,9 @@ async fn each_group_has_its_days_the_days_before_and_its_change() {
         calls(d, "2026-12-18", 8),
         calls(d, "2026-12-20", 100),
     ];
-    add_tool_usage(&env.app.state.pg, &rows).await.unwrap();
+    add_tool_usage(&env.app.state.pg, env.app.clock.now(), &rows)
+        .await
+        .unwrap();
 
     let s = split(&env, "by=project&from=2026-12-23&to=2026-12-25&top=2").await;
     assert_eq!(s["step"], "day");
@@ -682,6 +685,77 @@ async fn whole_months_stand_beside_whole_months() {
 }
 
 #[tokio::test]
+async fn tool_calls_of_the_day_after_a_period_count_for_none_of_it() {
+    let env = env().await;
+    let ids = projects(&env, 2).await;
+    let [a, b] = [ids[0].as_str(), ids[1].as_str()];
+    let calls = |project: &str, day: &str, calls| ToolUsageRow {
+        day: on(day).date(),
+        org_id: uuid(&env.owner.org_id),
+        project_id: uuid(project),
+        server_id: Uuid::now_v7(),
+        calls,
+        errors: 0,
+    };
+    add(
+        &env,
+        &[
+            // Something from before all of it, so there is a time to compare with.
+            used(a, on("2025-01-05"), 1, "0"),
+            used(a, on("2026-11-12"), 9, "0"),
+            used(b, on("2026-11-12"), 1, "0"),
+        ],
+    )
+    .await;
+    for (ask, last, after) in [
+        (
+            "step=day&from=2026-11-10&to=2026-11-12",
+            "2026-11-12",
+            "2026-11-13",
+        ),
+        (
+            "step=week&from=2026-11-09&to=2026-11-15",
+            "2026-11-15",
+            "2026-11-16",
+        ),
+        (
+            "step=month&from=2026-11-01&to=2026-11-30",
+            "2026-11-30",
+            "2026-12-01",
+        ),
+    ] {
+        sqlx::query("DELETE FROM tool_usage_daily")
+            .execute(&env.app.state.pg)
+            .await
+            .unwrap();
+        let ask = format!("by=project&top=1&{ask}");
+        let before = split(&env, &ask).await;
+        let day_of = |key: &str| on(before[key].as_str().unwrap()).date();
+        let earlier = (day_of("before_from") - Duration::DAY).to_string();
+        let last_before = day_of("before_to").to_string();
+        let rows = [
+            calls(a, last, 3),
+            calls(b, last, 4),
+            calls(a, after, 100),
+            calls(b, after, 1000),
+            calls(a, &last_before, 5),
+            calls(b, &last_before, 6),
+            calls(a, &earlier, 10_000),
+        ];
+        add_tool_usage(&env.app.state.pg, env.app.clock.now(), &rows)
+            .await
+            .unwrap();
+        let s = split(&env, &ask).await;
+        let group = &s["groups"][0];
+        assert_eq!(group["key"], a);
+        for (part, now, was) in [(&s["total"], 7, 11), (group, 3, 5), (&s["other"], 4, 6)] {
+            assert_eq!(part["sum"]["tool_calls"], now, "{ask}");
+            assert_eq!(part["before"]["tool_calls"], was, "{ask}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn a_project_that_only_called_tools_has_a_row_where_there_is_room() {
     let env = env().await;
     let ids = projects(&env, 3).await;
@@ -697,7 +771,9 @@ async fn a_project_that_only_called_tools_has_a_row_where_there_is_room() {
             errors: 0,
         })
         .collect();
-    add_tool_usage(&env.app.state.pg, &calls).await.unwrap();
+    add_tool_usage(&env.app.state.pg, env.app.clock.now(), &calls)
+        .await
+        .unwrap();
     for (top, listed, other) in [(7, 3, Value::Null), (1, 1, json!(14))] {
         let s = split(
             &env,

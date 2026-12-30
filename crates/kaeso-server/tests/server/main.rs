@@ -198,6 +198,7 @@ mod unit_conditions;
 mod updates;
 mod usage;
 mod usage_cost;
+mod usage_days;
 mod usage_estimates;
 mod usage_report;
 mod usage_split;

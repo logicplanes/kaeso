@@ -35,6 +35,7 @@ import { useProjectRights } from "~/auth/rights";
 import { LoadFailed } from "~/features/org/load-failed";
 import { compareNames } from "~/format/collate";
 import { dayLabel } from "~/format/period";
+import { today } from "~/format/zone";
 import { useEdited, useShownOnce } from "~/kaeso/unsaved";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
@@ -50,8 +51,6 @@ import { Connection } from "./connection";
 import { usePhone } from "~/shell/use-phone";
 
 export type SourcesSearch = { source?: string; scope?: "archived" | "all"; add?: boolean };
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 export function SourcesPage({ org, project, search }: { org: string; project: string; search: SourcesSearch }) {
   const navigate = useNavigate();

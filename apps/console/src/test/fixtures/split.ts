@@ -56,6 +56,9 @@ export function usageSplit(groups: (Counted & { groups?: Counted[] })[], over: P
   });
   return {
     step: "day",
+    time_zone: "UTC",
+    time_zone_since: null,
+    time_zone_before: null,
     from: "2026-10-06",
     to: "2026-10-08",
     before_from: "2026-09-29",

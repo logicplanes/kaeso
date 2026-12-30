@@ -4,16 +4,17 @@ use axum::Json;
 use axum::extract::State;
 use kaeso_core::id::{OrgId, ProjectId};
 use kaeso_store::StoreError;
-use kaeso_store::clickhouse::logs::{self as log, LogSplit, TimelineGroup, TimesOf};
+use kaeso_store::clickhouse::logs::{self as log, LogSpans, LogSplit, TimelineGroup, TimesOf};
 use kaeso_store::pg::limits::{MediaSums, QUARTERS_KEPT};
 use kaeso_store::pg::overview::{first_day, quarters_since};
 use kaeso_store::pg::usage::{
-    self as store, GroupBy, Split, SplitBefore, SplitDays, SplitMedia, SplitPart, Step, TopBy,
+    self as store, GroupBy, Split, SplitDays, SplitMedia, SplitPart, SplitSpan, Step, TopBy,
 };
+use kaeso_store::pg::zone_days::Counted;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use time::format_description::well_known::Rfc3339;
-use time::{Date, Duration, Month, OffsetDateTime, PrimitiveDateTime, Time};
+use time::{Date, Duration, Month, OffsetDateTime, PrimitiveDateTime};
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
@@ -21,8 +22,8 @@ use super::access::Ctx;
 use super::error::{ApiError, ApiResult};
 use super::logs::{log_store, unavailable as logs_unavailable};
 use super::usage::{
-    ProjectFilter, Scope, USAGE_UNAVAILABLE, UsageFilter, UsageMedia, UsageOf, count, grouping,
-    ids_of, org_scope, parse_day, project_scope, public_key,
+    ProjectFilter, Scope, USAGE_UNAVAILABLE, UsageFilter, UsageMedia, UsageOf, asked_days, count,
+    grouping, ids_of, org_scope, parse_day, project_scope, public_key,
 };
 use crate::platform::params::{Path, Query};
 use crate::services::exchange_rates::Money;
@@ -49,13 +50,17 @@ pub struct UsageSplitQuery {
         `error_kind`, each empty for requests without one."]
     #[param(example = "model", required = true)]
     pub by: Option<String>,
-    #[doc = "First day (UTC, `YYYY-MM-DD`); default 29 days before `to`."]
+    #[doc = "First day (`YYYY-MM-DD`, of `time_zone`); default 29 days before `to`."]
     pub from: Option<String>,
-    #[doc = "Last day (UTC, inclusive), today at the latest; default today."]
+    #[doc = "Last day (inclusive), today at the latest; default today."]
     pub to: Option<String>,
+    #[doc = "Whose days, weeks, months and hours: `UTC` (default), or `instance` for the instance's\n\
+        time zone, which its name stands for too."]
+    #[param(example = "instance")]
+    pub time_zone: Option<String>,
     #[doc = "What a step covers: `day` (default, `from` and `to` at most 400 days apart), `week`\n\
         (Monday to Sunday) or `month`, both as far back as you like, or `hour` (at most 7 days, of\n\
-        the last 95). All are UTC."]
+        the last 95)."]
     #[param(example = "month")]
     pub step: Option<String>,
     #[doc = "A second grouping: splits each listed group further, such as `then=model` with\n\
@@ -197,7 +202,7 @@ pub struct UsageSplitGroup {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
-#[schema(description = "What a step covers, in UTC.")]
+#[schema(description = "What a step covers.")]
 pub enum UsageStep {
     #[doc = "An hour."]
     Hour,
@@ -227,7 +232,21 @@ pub enum UsageBeforeCounted {
 pub struct UsageSplit {
     #[doc = "What a step covers."]
     pub step: UsageStep,
-    #[doc = "The period's first day (UTC)."]
+    #[doc = "The time zone it is counted in: the one asked for, or `UTC` while the instance's own\n\
+        days are being counted, for some minutes after an update or a change of its zone."]
+    #[schema(required = true, example = "Europe/Berlin")]
+    #[serde(default = "utc")]
+    pub time_zone: String,
+    #[doc = "The first day counted in `time_zone`, when there is usage from before: days until then\n\
+        are those of UTC, or of the zone the instance had. `null` when every day is one of\n\
+        `time_zone`."]
+    #[serde(default)]
+    pub time_zone_since: Option<String>,
+    #[doc = "The zone of the days before `time_zone_since`; `null` with it."]
+    #[schema(example = "UTC")]
+    #[serde(default)]
+    pub time_zone_before: Option<String>,
+    #[doc = "The period's first day."]
     #[schema(example = "2026-01-01")]
     pub from: String,
     #[doc = "The period's last day."]
@@ -276,6 +295,10 @@ pub struct UsageSplit {
     pub other: Option<UsageSplitPart>,
     #[doc = "How many groups there are in both periods, the ones in `other` included."]
     pub groups_total: u64,
+}
+
+fn utc() -> String {
+    "UTC".to_owned()
 }
 
 #[derive(Clone, Copy, Default)]
@@ -327,12 +350,11 @@ fn months_before(day: Date, n: i64) -> Date {
 }
 
 impl UsageStep {
+    // Where the step of a day begins; an hour begins where it is asked for.
     fn start(self, at: PrimitiveDateTime) -> PrimitiveDateTime {
         let day = at.date();
         match self {
-            UsageStep::Hour => {
-                day.with_time(Time::from_hms(at.hour(), 0, 0).unwrap_or(Time::MIDNIGHT))
-            }
+            UsageStep::Hour => at,
             UsageStep::Day => midnight(day),
             UsageStep::Week => {
                 let since_monday = i64::from(day.weekday().number_days_from_monday());
@@ -400,21 +422,43 @@ impl Shift {
     }
 }
 
+// Days, weeks and months stand on the calendar, as the midnights of their days whatever the zone;
+// hours are instants in UTC, as an hour of the clocks can come twice.
 struct Period {
+    zone: Counted,
     step: UsageStep,
     from: Date,
     to: Date,
     before_from: Date,
     before_to: Date,
+    now: Span,
+    before: Span,
     // Where the compared stretch ends, in the period and in the one before.
     until: Option<(PrimitiveDateTime, PrimitiveDateTime)>,
     steps: Vec<PrimitiveDateTime>,
+    // By hour as long as `steps`, so an hour that comes twice has the same one beside it twice.
     steps_before: Vec<PrimitiveDateTime>,
 }
 
+#[derive(Clone, Copy)]
+struct Span {
+    from: PrimitiveDateTime,
+    end: PrimitiveDateTime,
+}
+
+fn in_utc(at: OffsetDateTime) -> PrimitiveDateTime {
+    let at = at.to_offset(time::UtcOffset::UTC);
+    PrimitiveDateTime::new(at.date(), at.time())
+}
+
 impl Period {
-    fn new((from, to): (Date, Date), step: UsageStep, now: OffsetDateTime) -> ApiResult<Period> {
-        let today = now.date();
+    fn new(
+        (from, to): (Date, Date),
+        step: UsageStep,
+        zone: Counted,
+        now: OffsetDateTime,
+    ) -> ApiResult<Period> {
+        let today = zone.zone.date(now);
         let to = to.min(today);
         if from > to {
             return Err(ApiError::invalid(
@@ -427,7 +471,7 @@ impl Period {
             UsageStep::Hour if apart >= MOST_HOURLY_DAYS => {
                 Some("By hour, a split covers at most 7 days; use `day`.")
             }
-            UsageStep::Hour if now - from.midnight().assume_utc() >= QUARTERS_KEPT => {
+            UsageStep::Hour if now - zone.zone.start(from) >= QUARTERS_KEPT => {
                 Some("Hours are kept for 95 days; use `day`.")
             }
             UsageStep::Day if apart > MOST_DAYS => {
@@ -445,41 +489,96 @@ impl Period {
             return Err(ApiError::invalid("from", why));
         }
         let shift = Shift::of(step, from, to);
-        let before_from = shift.back(from);
-        let before_to = shift.end_back(to);
-
-        let clock = PrimitiveDateTime::new(today, now.time());
-        let steps = |from: Date, end: PrimitiveDateTime| {
-            std::iter::successors(Some(step.start(midnight(from))), |s| Some(step.next(*s)))
-                .take_while(|s| *s < end)
-                .collect::<Vec<_>>()
-        };
-        let end = midnight(to).saturating_add(days(1));
-        // Hours to come hold nothing yet, so they are no steps.
-        let in_period = steps(from, end.min(clock.saturating_add(Duration::NANOSECOND)));
-        let mut before = steps(before_from, midnight(before_to).saturating_add(days(1)));
-        before.truncate(in_period.len());
-
-        let is_over = match step {
-            UsageStep::Hour => step.start(clock),
-            _ => midnight(today),
-        };
-        let until = end.min(is_over);
-        let until = (until > midnight(from)).then(|| {
-            let last = until.saturating_sub(Duration::NANOSECOND);
-            let before = shift.end_back(last.date()).with_time(last.time());
-            (until, before.saturating_add(Duration::NANOSECOND))
-        });
-        Ok(Period {
+        let mut period = Period {
             step,
             from,
             to,
-            before_from,
-            before_to,
-            until,
-            steps: in_period,
-            steps_before: before,
-        })
+            before_from: shift.back(from),
+            before_to: shift.end_back(to),
+            now: Span {
+                from: midnight(from),
+                end: midnight(to),
+            },
+            before: Span {
+                from: midnight(from),
+                end: midnight(from),
+            },
+            until: None,
+            steps: Vec::new(),
+            steps_before: Vec::new(),
+            zone,
+        };
+        period.now = period.span(from, to);
+        period.before = period.span(period.before_from, period.before_to);
+        if step == UsageStep::Hour {
+            period.hours(shift, now);
+        } else {
+            period.days(shift, today);
+        }
+        Ok(period)
+    }
+
+    fn span(&self, from: Date, to: Date) -> Span {
+        let next = to.saturating_add(days(1));
+        Span {
+            from: self.begin(from),
+            end: self.begin(next),
+        }
+    }
+
+    // Where a day begins, as steps are written.
+    fn begin(&self, day: Date) -> PrimitiveDateTime {
+        match self.step {
+            UsageStep::Hour => in_utc(self.zone.zone.start(day)),
+            _ => midnight(day),
+        }
+    }
+
+    fn instant(&self, at: PrimitiveDateTime) -> OffsetDateTime {
+        match self.step {
+            UsageStep::Hour => at.assume_utc(),
+            _ => self.zone.zone.start(at.date()),
+        }
+    }
+
+    fn all_steps(&self, from: PrimitiveDateTime, end: PrimitiveDateTime) -> Vec<PrimitiveDateTime> {
+        std::iter::successors(Some(self.step.start(from)), |s| Some(self.step.next(*s)))
+            .take_while(|s| *s < end)
+            .collect()
+    }
+
+    fn days(&mut self, shift: Shift, today: Date) {
+        self.steps = self.all_steps(self.now.from, self.now.end);
+        self.steps_before = self.all_steps(self.before.from, self.before.end);
+        self.steps_before.truncate(self.steps.len());
+        let until = self.now.end.min(midnight(today));
+        self.until = (until > self.now.from).then(|| {
+            let last = until.date().saturating_sub(days(1));
+            (
+                until,
+                midnight(shift.end_back(last)).saturating_add(days(1)),
+            )
+        });
+    }
+
+    fn hours(&mut self, shift: Shift, now: OffsetDateTime) {
+        let clock = in_utc(now).saturating_add(Duration::NANOSECOND);
+        // Hours to come hold nothing yet, so they are no steps.
+        self.steps = self.all_steps(self.now.from, self.now.end.min(clock));
+        // The same time of day a week or more before, whatever the clocks did in between.
+        let zone = &self.zone.zone;
+        let back = |at: PrimitiveDateTime| {
+            let local = zone.local(at.assume_utc());
+            in_utc(zone.at(shift.back(local.date()), local.time()))
+        };
+        self.steps_before = self.steps.iter().map(|s| back(*s)).collect();
+        let running = self.steps.last().copied().unwrap_or(self.now.from);
+        let is_over = self.now.end < clock;
+        self.until = if is_over {
+            Some((self.now.end, self.before.end))
+        } else {
+            (running > self.now.from).then(|| (running, back(running)))
+        };
     }
 
     fn label(&self, step: &PrimitiveDateTime) -> String {
@@ -511,8 +610,13 @@ impl Period {
 
     fn read(&self, before: bool) -> SplitDays {
         // What is still running has no part in a change, and neither has what stands beside it.
-        let nothing = (midnight(self.from), midnight(self.before_from));
+        let nothing = (self.now.from, self.before.from);
         let (until, before_until) = self.until.unwrap_or(nothing);
+        let span = |span: Span, until| SplitSpan {
+            from: span.from,
+            end: span.end,
+            until,
+        };
         SplitDays {
             step: match self.step {
                 UsageStep::Hour => Step::Hour,
@@ -520,25 +624,48 @@ impl Period {
                 UsageStep::Week => Step::Week,
                 UsageStep::Month => Step::Month,
             },
-            from: self.from,
-            to: self.to,
-            until,
-            before: before.then_some(SplitBefore {
-                from: self.before_from,
-                to: self.before_to,
-                until: before_until,
-            }),
+            days: self.zone.days(),
+            now: span(self.now, until),
+            before: before.then(|| span(self.before, before_until)),
         }
+    }
+
+    // The same as instants, cut into days or hours.
+    fn logged(&self, before: bool) -> LogSpans {
+        let instants = |span: Span| (self.instant(span.from), self.instant(span.end));
+        let cuts = |span: Span| {
+            let step = match self.step {
+                UsageStep::Hour => UsageStep::Hour,
+                _ => UsageStep::Day,
+            };
+            std::iter::successors(Some(span.from), move |s| Some(step.next(*s)))
+                .take_while(move |s| *s < span.end)
+                .map(|s| self.instant(s))
+        };
+        let (from, end) = instants(self.now);
+        let was = before.then(|| cuts(self.before)).into_iter().flatten();
+        LogSpans {
+            from,
+            end,
+            before: before.then(|| instants(self.before)),
+            starts: was.chain(cuts(self.now)).collect(),
+        }
+    }
+
+    // Which of the two periods a moment is of, and whether it isn't over yet there.
+    fn place(&self, at: PrimitiveDateTime) -> (bool, bool) {
+        let is_now = at >= self.now.from;
+        let is_open = self
+            .until
+            .is_none_or(|(until, before_until)| at >= if is_now { until } else { before_until });
+        (is_now, is_open)
     }
 
     fn before_counted(&self, since: Option<PrimitiveDateTime>) -> UsageBeforeCounted {
         // Between the two stretches there can be days that belong to neither.
-        let end = self.until.map_or(
-            midnight(self.before_to).saturating_add(days(1)),
-            |(_, before_until)| before_until,
-        );
+        let end = self.until.map_or(self.before.end, |(_, until)| until);
         match since {
-            Some(since) if since <= midnight(self.before_from) => UsageBeforeCounted::Whole,
+            Some(since) if since <= self.before.from => UsageBeforeCounted::Whole,
             Some(since) if since < end => UsageBeforeCounted::Part,
             _ => UsageBeforeCounted::None,
         }
@@ -601,8 +728,14 @@ impl Sums<'_> {
             }
             (&self.period.steps_before, &mut group.steps_before)
         };
-        let slot = steps.binary_search(&start).ok();
-        if let Some(slot) = slot.and_then(|i| slots.get_mut(i)) {
+        // The hour before one that comes twice stands beside both.
+        let first = steps.partition_point(|s| *s < start);
+        let same = steps
+            .iter()
+            .skip(first)
+            .take_while(|s| **s == start)
+            .count();
+        for slot in slots.iter_mut().skip(first).take(same) {
             slot.add(used);
         }
     }
@@ -826,27 +959,26 @@ fn size(used: &Used, by: TopBy) -> Decimal {
 async fn counted_since(
     state: &AppState,
     of: &UsageOf,
-    hourly: bool,
+    period: &Period,
+    of_hours: bool,
     now: OffsetDateTime,
 ) -> Result<Option<PrimitiveDateTime>, StoreError> {
-    let Some(first) = first_day(&state.pg, of.org, of.project).await? else {
+    let days = period.zone.days();
+    let Some(first) = first_day(&state.pg, of.org, of.project, days).await? else {
         return Ok(None);
     };
-    if !hourly {
-        return Ok(Some(midnight(first)));
+    if !of_hours {
+        return Ok(Some(period.begin(first)));
     }
-    let utc = |t: OffsetDateTime| {
-        let t = t.to_offset(time::UtcOffset::UTC);
-        PrimitiveDateTime::new(t.date(), t.time())
-    };
-    let kept = utc(quarters_since(&state.pg).await?).max(utc(now - QUARTERS_KEPT));
-    Ok(Some(midnight(first).max(kept)))
+    let kept = quarters_since(&state.pg).await?.max(now - QUARTERS_KEPT);
+    Ok(Some(period.begin(first).max(in_utc(kept))))
 }
 
 // The first day the request log holds whole; `None` while it is off.
 async fn logged_since(
     state: &AppState,
     org: Uuid,
+    period: &Period,
     now: OffsetDateTime,
 ) -> Result<Option<PrimitiveDateTime>, StoreError> {
     if state.clickhouse.is_none() {
@@ -855,7 +987,8 @@ async fn logged_since(
     let kept = kaeso_store::pg::orgs::get(&state.pg, org)
         .await?
         .map(|o| i64::from(o.metadata_retention_days));
-    Ok(kept.map(|kept| midnight(now.date().saturating_sub(days(kept - 1)))))
+    let today = period.zone.zone.date(now);
+    Ok(kept.map(|kept| period.begin(today.saturating_sub(days(kept - 1)))))
 }
 
 type OfTotals = (
@@ -873,10 +1006,19 @@ async fn of_totals(
     filter: &store::Filter,
     money: &Money,
 ) -> Result<OfTotals, StoreError> {
-    let first = read.before.map_or(read.from, |b| b.from);
+    // An hour of the first day can be one of the day before in UTC.
+    let first = read.first().date();
+    // The last day that is read. By hour the end is an instant in it; otherwise it is the midnight
+    // after it.
+    let end = read.now.end.date();
+    let last = if read.step == Step::Hour {
+        end
+    } else {
+        end.saturating_sub(days(1))
+    };
     let rates: Option<Vec<(Date, Decimal)>> = (!money.is_usd()).then(|| {
         std::iter::successors(Some(first), |d| d.next_day())
-            .take_while(|d| *d <= read.to)
+            .take_while(|d| *d <= last)
             .map(|d| (d, money.on(Decimal::ONE, d).unwrap_or_default()))
             .collect()
     });
@@ -885,7 +1027,7 @@ async fn of_totals(
         store::usage_split(pg, org, project, read, split, rates.as_deref(), filter),
         async {
             if tool_calls {
-                store::tool_calls_by_project(pg, org, project, (first, read.to)).await
+                store::tool_calls_by_project(pg, org, project, (read.days, first, last)).await
             } else {
                 Ok(Vec::new())
             }
@@ -894,7 +1036,7 @@ async fn of_totals(
             if read.step == Step::Hour {
                 return Ok(Vec::new());
             }
-            let days = (read.from, read.to);
+            let days = (read.days, read.now.from.date(), last);
             store::split_media(pg, org, project, days, (split.by, split.then), filter).await
         }
     )
@@ -903,7 +1045,8 @@ async fn of_totals(
 async fn of_log(
     state: &AppState,
     of: &UsageOf,
-    read: SplitDays,
+    period: &Period,
+    before: bool,
     split: &SplitInto,
     filter: &store::Filter,
     money: &Money,
@@ -912,12 +1055,29 @@ async fn of_log(
     let split = split
         .logged()
         .ok_or_else(|| ApiError::internal("a split by time"))?;
-    let mut parts = log::split(ch, of.org, of.project, read, split, filter)
+    let spans = period.logged(before);
+    let steps = log::split(ch, of.org, of.project, &spans, split, filter)
         .await
         .map_err(logs_unavailable)?;
-    for part in &mut parts {
-        part.cost = money.on(part.cost, part.at.date()).unwrap_or_default();
-    }
+    let zone = &period.zone.zone;
+    let parts = steps
+        .into_iter()
+        .map(|step| {
+            let day = zone.date(step.start);
+            let at = match period.step {
+                UsageStep::Hour => in_utc(step.start),
+                _ => midnight(day),
+            };
+            let (now, open) = period.place(at);
+            SplitPart {
+                at,
+                now,
+                open,
+                cost: money.on(step.part.cost, day).unwrap_or_default(),
+                ..step.part
+            }
+        })
+        .collect();
     Ok(parts)
 }
 
@@ -933,9 +1093,11 @@ async fn answer_times(
     let (Some(ch), Some(split)) = (state.clickhouse.as_ref(), split.logged()) else {
         return HashMap::new();
     };
-    let from = midnight(period.from).assume_utc();
-    let end = midnight(period.to).assume_utc() + days(1);
-    let read = log::split_times(ch, of.org, of.project, (from, end), split, listed, filter);
+    let whole = (
+        period.instant(period.now.from),
+        period.instant(period.now.end),
+    );
+    let read = log::split_times(ch, of.org, of.project, whole, split, listed, filter);
     let found = match tokio::time::timeout(TIMES_DEADLINE, read).await {
         Ok(Ok(found)) => found,
         Ok(Err(e)) => {
@@ -966,6 +1128,8 @@ async fn answer_times(
 pub(crate) struct SplitAsk<'a> {
     pub days: (Date, Date),
     pub step: UsageStep,
+    /// Whose days, weeks, months and hours.
+    pub zone: Counted,
     pub split: SplitInto,
     /// Whether each group and part says how long its answers took.
     pub times: bool,
@@ -984,6 +1148,7 @@ pub(crate) async fn split(
     let SplitAsk {
         days,
         step,
+        zone,
         mut split,
         times,
         filter,
@@ -995,7 +1160,7 @@ pub(crate) async fn split(
             "`top_by=cost` needs the right to see costs.",
         ));
     }
-    let period = Period::new(days, step, now)?;
+    let period = Period::new(days, step, zone, now)?;
     period.fit(&mut split);
     let totals = split.totals();
     if totals.is_none() && (period.to - period.from).whole_days() >= MOST_LOG_DAYS {
@@ -1021,13 +1186,13 @@ pub(crate) async fn split(
     }
     let unavailable = |e| ApiError::unavailable(USAGE_UNAVAILABLE, e);
     let logged_since = if totals.is_none() || times {
-        logged_since(state, of.org, now)
+        logged_since(state, of.org, &period, now)
             .await
             .map_err(unavailable)?
     } else {
         None
     };
-    let mut since = counted_since(state, &of, hourly && totals.is_some(), now)
+    let mut since = counted_since(state, &of, &period, hourly && totals.is_some(), now)
         .await
         .map_err(unavailable)?;
     if totals.is_none() {
@@ -1035,16 +1200,18 @@ pub(crate) async fn split(
     }
     let before_counted = period.before_counted(since);
     let before = before_counted != UsageBeforeCounted::None;
-    let read = period.read(before);
     let tool_calls =
         split.by == SplitBy::Total(GroupBy::Project) && !filter.narrows_requests() && !hourly;
     let tool_calls = tool_calls && totals.is_some();
     let (read, calls, media) = match totals {
-        Some(totals) => of_totals(state, &of, read, totals, tool_calls, filter, money)
-            .await
-            .map_err(unavailable)?,
+        Some(totals) => {
+            let read = period.read(before);
+            of_totals(state, &of, read, totals, tool_calls, filter, money)
+                .await
+                .map_err(unavailable)?
+        }
         None => {
-            let parts = of_log(state, &of, read, &split, filter, money).await?;
+            let parts = of_log(state, &of, &period, before, &split, filter, money).await?;
             (parts, Vec::new(), Vec::new())
         }
     };
@@ -1114,11 +1281,7 @@ pub(crate) async fn split(
             continue;
         }
         let at = midnight(day);
-        let is_now = day >= period.from;
-        let is_open = period
-            .until
-            .is_none_or(|(until, before_until)| at >= if is_now { until } else { before_until });
-        let when = (is_now, is_open);
+        let when = period.place(at);
         let used = Used {
             tool_calls: calls.calls,
             ..Used::default()
@@ -1146,7 +1309,7 @@ pub(crate) async fn split(
         .map(|(key, node)| (key.clone(), node.parts.keys().cloned().collect()))
         .collect();
     let is_logged = (period.to - period.from).whole_days() < MOST_LOG_DAYS
-        && logged_since.is_some_and(|s| s <= midnight(period.from));
+        && logged_since.is_some_and(|s| s <= period.now.from);
     let times = if times && is_logged {
         answer_times(state, &of, &period, &split, &listed, filter).await
     } else {
@@ -1197,25 +1360,27 @@ pub(crate) async fn split(
         })
         .collect();
     let text = |steps: &[PrimitiveDateTime]| steps.iter().map(|s| period.label(s)).collect();
-    let end = midnight(period.to).saturating_add(self::days(1));
     Ok(UsageSplit {
         step: period.step,
+        time_zone: period.zone.zone.name().to_owned(),
+        time_zone_since: period.zone.whole_since.map(|d| d.to_string()),
+        time_zone_before: period.zone.before.clone(),
         from: period.from.to_string(),
         to: period.to.to_string(),
         before_from: period.before_from.to_string(),
         before_to: period.before_to.to_string(),
         before_counted,
-        counted_since: since.map(PrimitiveDateTime::assume_utc),
-        compared_until: period.until.map(|(until, _)| until.assume_utc()),
+        counted_since: since.map(|s| period.instant(s)),
+        compared_until: period.until.map(|(until, _)| period.instant(until)),
         currency: money.code.clone(),
         steps: text(&period.steps),
         steps_before: text(&period.steps_before),
-        first_partial: period.step.start(midnight(period.from)) < midnight(period.from),
+        first_partial: period.step.start(period.now.from) < period.now.from,
         last_partial: period.step != UsageStep::Hour
             && period
                 .steps
                 .last()
-                .is_some_and(|s| period.step.next(*s) > end),
+                .is_some_and(|s| period.step.next(*s) > period.now.end),
         total: timed(sums.view(None, None, &total), TimesOf::All),
         groups: listed,
         other: others.then(|| timed(sums.view(None, None, &other), TimesOf::Group(None))),
@@ -1230,7 +1395,8 @@ async fn usage_split(
     q: &UsageSplitQuery,
     f: &UsageFilter,
 ) -> ApiResult<Json<UsageSplit>> {
-    let today = ctx.now.date();
+    let zone = asked_days(state, q.time_zone.as_deref()).await?;
+    let today = zone.zone.date(ctx.now);
     let to = parse_day("to", q.to.as_deref(), today)?.min(today);
     let from = parse_day("from", q.from.as_deref(), to.saturating_sub(days(29)))?;
     let step = match q.step.as_deref().unwrap_or("day") {
@@ -1249,6 +1415,7 @@ async fn usage_split(
     let ask = SplitAsk {
         days: (from, to),
         step,
+        zone,
         split: split_of(q, scope)?,
         times: q.times.unwrap_or_default(),
         filter: &filter,

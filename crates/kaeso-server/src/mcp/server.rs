@@ -965,7 +965,12 @@ async fn stats_of(
         project_scope = json!({ "id": project, "name": name });
     }
     console.push_str("/analytics");
-    let w = stats::window(ask.range, c.state.clock.now());
+    let zone = kaeso_store::pg::zone_days::counted(&c.state.pg)
+        .await
+        .inspect_err(|e| tracing::warn!(error = %e, "can't read which days usage is counted by"))
+        .unwrap_or_default()
+        .zone;
+    let w = stats::window(ask.range, c.state.clock.now(), &zone);
     let timeline = format!("{base}/usage/timeline");
     let usage = format!("{base}/usage");
     let span = [
@@ -976,6 +981,7 @@ async fn stats_of(
     let days_span = [
         ("from", stats::day(w.first_day)),
         ("to", stats::day(w.last_day)),
+        ("time_zone", "instance".to_owned()),
     ];
     let group = ask.group_name().to_owned();
     let hourly_groups = ask.range == Range::Day || ask.metric == Metric::Latency;

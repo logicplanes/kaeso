@@ -1,4 +1,6 @@
 import { Button, icons } from "@logicplanes/kaeso-ui";
+import { shiftDay } from "~/format/period";
+import { today } from "~/format/zone";
 import { t } from "~/i18n";
 import { useBar, usePhone } from "~/shell/use-phone";
 import { PhoneActions } from "./phone-actions";
@@ -57,9 +59,8 @@ export function Share({ org, target, ...look }: { org: string; target: ShareTarg
   );
 }
 
-/** The last `days` days up to today, UTC, as a period to share. */
+/** The last `days` days up to today as a period to share. */
 export function lastDays(days: number, now = new Date()): { from: string; to: string } {
-  const to = now.toISOString().slice(0, 10);
-  const from = new Date(Date.parse(`${to}T00:00:00Z`) - (days - 1) * 86_400_000).toISOString().slice(0, 10);
-  return { from, to };
+  const to = today(now);
+  return { from: shiftDay(to, 1 - days), to };
 }

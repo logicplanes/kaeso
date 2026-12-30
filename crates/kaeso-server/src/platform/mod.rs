@@ -305,18 +305,9 @@ async fn time_zone_header(
     next: axum::middleware::Next,
 ) -> axum::response::Response {
     let mut resp = next.run(req).await;
-    let zone = state
-        .caches
-        .time_zone
-        .try_get_with((), async {
-            kaeso_store::pg::instance::time_zone(&state.pg)
-                .await
-                .map(|z| std::sync::Arc::<str>::from(z.as_str()))
-        })
-        .await;
-    match zone {
+    match crate::time_zone::of_instance(&state).await {
         Ok(zone) => {
-            if let Ok(value) = axum::http::HeaderValue::from_str(&zone) {
+            if let Ok(value) = axum::http::HeaderValue::from_str(zone.name()) {
                 resp.headers_mut().insert(TIME_ZONE_HEADER, value);
             }
         }

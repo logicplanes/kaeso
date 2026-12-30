@@ -60,7 +60,7 @@ A limit can't be higher than the same limit one level up that counts all of its 
 
 ## Windows
 
-A budget's hours, days, weeks and months are calendar periods in the organization's time zone. It is the instance's until an admin chooses another under **Time zone for limits** in the organization's **General** settings; changing it moves every limit's window. Under **More options**, a daily, weekly or monthly budget can start at another hour, a weekly one on another weekday, and a monthly one on another day from 1 to 28, such as Fridays at 09:00 or the 15th of each month.
+A budget's hours, days, weeks and months are calendar periods in the organization's time zone. It is the instance's until an admin chooses another under **Time zone for limits** in the organization's **General** settings; changing it moves every limit's window. While both zones are the same, a budget's day is the day Overview and Analytics show. Under **More options**, a daily, weekly or monthly budget can start at another hour, a weekly one on another weekday, and a monthly one on another day from 1 to 28, such as Fridays at 09:00 or the 15th of each month.
 
 An hourly or daily budget can also roll: under **More options**, choose **Rolling** and how many of the last hours (up to 720) or days (up to 90) it counts. It counts in whole UTC hours, the current one included, so what an hour used leaves the window once the window has moved past it. A used-up rolling budget says when its oldest use leaves, and its `Retry-After` is the seconds until then.
 

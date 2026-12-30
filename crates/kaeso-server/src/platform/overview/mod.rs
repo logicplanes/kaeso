@@ -766,12 +766,16 @@ async fn month(
     money: &Money,
     now: OffsetDateTime,
 ) -> ApiResult<OverviewMonth> {
-    let day = now.date();
+    // Its days are counted ones, which follow a change of the zone some minutes later.
+    let counted = kaeso_store::pg::zone_days::counted(&state.pg)
+        .await
+        .map_err(|e| ApiError::unavailable(USAGE_UNAVAILABLE, e))?;
+    let day = counted.zone.date(now);
     let first = day.replace_day(1).unwrap_or(day);
     let week = day.saturating_sub(Duration::days(7));
     let (read, first_used) = tokio::try_join!(
         store::days_from(&state.pg, scope.org, scope.project, first.min(week)),
-        store::first_day(&state.pg, scope.org, scope.project)
+        store::first_day(&state.pg, scope.org, scope.project, counted.days())
     )
     .map_err(|e| ApiError::unavailable(USAGE_UNAVAILABLE, e))?;
     let sums: HashMap<Date, [Decimal; 2]> = read

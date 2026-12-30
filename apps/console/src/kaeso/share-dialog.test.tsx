@@ -1,3 +1,4 @@
+import { setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { act, renderHook, screen, waitFor, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -869,8 +870,13 @@ describe("defaultTitle", () => {
 });
 
 describe("lastDays", () => {
-  it("ends today, UTC, and counts today", () => {
+  it("ends today in the install's zone, and counts today", () => {
+    setFormatTimeZone("UTC");
     expect(lastDays(30, new Date("2026-10-14T23:30:00Z"))).toEqual({ from: "2026-09-15", to: "2026-10-14" });
     expect(lastDays(1, new Date("2026-10-14T00:00:00Z"))).toEqual({ from: "2026-10-14", to: "2026-10-14" });
+    setFormatTimeZone("Europe/Berlin");
+    expect(lastDays(1, new Date("2026-07-14T22:30:00Z"))).toEqual({ from: "2026-07-15", to: "2026-07-15" });
+    expect(lastDays(7, new Date("2026-01-14T23:30:00Z"))).toEqual({ from: "2026-01-09", to: "2026-01-15" });
+    setFormatTimeZone(undefined);
   });
 });

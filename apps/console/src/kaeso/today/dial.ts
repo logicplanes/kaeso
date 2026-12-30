@@ -1,5 +1,5 @@
 import type { OverviewToday, OverviewUsed } from "~/api/generated/types";
-import { timeIn } from "~/format/clock";
+import { timeIn } from "~/format/zone";
 
 /** What a day is counted in. */
 export type Figure = "requests" | "cost" | "errors" | "tokens";

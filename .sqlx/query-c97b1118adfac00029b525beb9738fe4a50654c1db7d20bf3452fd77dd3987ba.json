@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pg_advisory_xact_lock_shared($1) AS held",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "held",
+        "type_info": "Void",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c97b1118adfac00029b525beb9738fe4a50654c1db7d20bf3452fd77dd3987ba"
+}

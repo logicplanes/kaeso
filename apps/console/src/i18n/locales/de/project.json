@@ -152,7 +152,7 @@
   "project.settings.wholeDays": "Ganze Tage eingeben, mindestens 1.",
   "project.sources.activity": "Aktivität",
   "project.sources.activityChart": "Anfragen und Tool-Aufrufe pro Tag",
-  "project.sources.activityHint": "Was sie pro Tag gemeldet hat, UTC; Duplikate und Abgelehntes werden nicht protokolliert.",
+  "project.sources.activityHint": "Was sie pro Tag gemeldet hat; Duplikate und Abgelehntes werden nicht protokolliert.",
   "project.sources.activitySum": "{duplicates, plural, one {# Duplikat} other {# Duplikate}} ausgelassen, {refused, plural, one {# abgelehnt} other {# abgelehnt}}.",
   "project.sources.add": "Quelle hinzufügen",
   "project.sources.added": "Quelle {name} hinzugefügt",

@@ -5,6 +5,7 @@ pub mod mcp_sync;
 pub mod notifications;
 pub mod org_deletion;
 pub mod update_check;
+pub mod usage_days;
 
 use std::panic::AssertUnwindSafe;
 use std::time::Duration;
@@ -191,6 +192,12 @@ pub fn all() -> Vec<Job> {
             run: |s| Box::pin(async move { crate::services::spikes::run(&s).await }),
         },
         Job {
+            name: "usage_days",
+            every: Duration::from_secs(60),
+            lock: 24,
+            run: |s| Box::pin(usage_days::run(s)),
+        },
+        Job {
             name: "notifications",
             every: Duration::from_secs(60),
             lock: 8,
@@ -336,6 +343,16 @@ pub async fn tick(state: &AppState, job: Job) -> Option<Duration> {
         }
     }
     None
+}
+
+/// Runs a job once in the background, without waiting for its turn.
+pub fn start_now(state: &AppState, name: &'static str) {
+    let state = state.clone();
+    tokio::spawn(async move {
+        if let Some(job) = all().into_iter().find(|j| j.name == name) {
+            tick(&state, job).await;
+        }
+    });
 }
 
 /// One turn of a job's loop: a [`tick`], unless the job goes by the date and this server's clock

@@ -94,7 +94,7 @@ pub enum SourceStatus {
 }
 
 #[derive(Debug, Serialize, ToSchema)]
-#[schema(description = "What a source reported on one day, UTC.")]
+#[schema(description = "What a source reported on one day of the instance's time zone.")]
 pub struct SourceDay {
     #[doc = "The day."]
     #[schema(value_type = String, format = Date, example = "2026-11-22")]
@@ -259,7 +259,10 @@ pub async fn views(
     now: OffsetDateTime,
 ) -> ApiResult<Vec<ExternalSourceView>> {
     let ids: Vec<Uuid> = rows.iter().map(|s| s.id).collect();
-    let from = now.date() - Duration::days(ACTIVITY_DAYS - 1);
+    let zone = crate::time_zone::of_instance(state)
+        .await
+        .map_err(|e| ApiError::unavailable(crate::platform::usage::USAGE_UNAVAILABLE, e))?;
+    let from = zone.date(now) - Duration::days(ACTIVITY_DAYS - 1);
     let days = store::activity(&state.pg, &ids, from).await?;
     Ok(rows.iter().map(|s| view(state, s, &days, now)).collect())
 }
@@ -645,7 +648,11 @@ pub async fn add_activity(state: &AppState, source: Uuid, at: OffsetDateTime, a:
     if a == Activity::default() {
         return;
     }
-    if let Err(e) = store::add_activity(&state.pg, source, at.date(), a).await {
+    let day = match crate::time_zone::of_instance(state).await {
+        Ok(zone) => zone.date(at),
+        Err(_) => at.date(),
+    };
+    if let Err(e) = store::add_activity(&state.pg, source, day, a).await {
         tracing::warn!(error = %e, "cannot count a source's activity");
     }
 }

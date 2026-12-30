@@ -42,6 +42,7 @@ import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { dayLabel } from "~/format/period";
+import { dayKey } from "~/format/zone";
 import { toast } from "~/shell/toast";
 import { usePartyName } from "../keys/party";
 import { eventsByDay, kindName, refusalText, statusLabel, statusTone, totals } from "./labels";
@@ -121,7 +122,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
   const canManage = rights.has("sources.manage") && !archived;
   const readOnly = archived ? t("project.sources.archivedReadOnly", "Archived sources can't change") : canManage ? undefined : needs("sources.manage");
   const sum = totals(s);
-  const days = eventsByDay(s, new Date().toISOString().slice(0, 10));
+  const days = eventsByDay(s, dayKey(new Date()));
   const account = s.service_account_id ? accounts.data?.find((a) => a.id === s.service_account_id) : undefined;
   const me = session.user.id;
   const owners = [
@@ -223,7 +224,7 @@ function SourceBody({ org, project, sourceId, onClose }: { org: string; project:
       )}
       <Section
         title={t("project.sources.activity", "Activity")}
-        description={t("project.sources.activityHint", "What it reported each day, UTC; duplicates and refusals aren't logged.")}
+        description={t("project.sources.activityHint", "What it reported each day; duplicates and refusals aren't logged.")}
         spacing="none"
       >
         <div className="flex flex-col gap-12">

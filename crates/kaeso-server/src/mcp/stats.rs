@@ -1,3 +1,4 @@
+use kaeso_core::calendar::Zone;
 use std::collections::HashMap;
 
 use kaeso_core::rights::Right;
@@ -242,14 +243,15 @@ pub struct Window {
     pub last_day: Date,
 }
 
-pub fn window(range: Range, now: OffsetDateTime) -> Window {
+/// The last 24 hours, or whole days of `zone` up to today.
+pub fn window(range: Range, now: OffsetDateTime, zone: &Zone) -> Window {
     let now = now.to_offset(time::UtcOffset::UTC);
     let hour = now.replace_time(Time::from_hms(now.hour(), 0, 0).unwrap_or(Time::MIDNIGHT));
-    let last_day = now.date();
+    let last_day = zone.date(now);
     let first_day = last_day - Duration::days(range.days() - 1);
     let start = match range {
         Range::Day => hour - Duration::hours(23),
-        _ => first_day.midnight().assume_utc(),
+        _ => zone.start(first_day),
     };
     Window {
         start,
@@ -694,15 +696,41 @@ mod tests {
     #[test]
     fn windows_end_now_and_start_on_the_hour_or_the_day() {
         let now = datetime!(2026-11-10 13:27:05 UTC);
-        let d = window(Range::Day, now);
+        let d = window(Range::Day, now, &Zone::default());
         assert_eq!(rfc3339(d.start), "2026-11-09T14:00:00Z");
-        let w = window(Range::Week, now);
+        let w = window(Range::Week, now, &Zone::default());
         assert_eq!(rfc3339(w.start), "2026-11-04T00:00:00Z");
         assert_eq!(
             (day(w.first_day), day(w.last_day)),
             ("2026-11-04".to_owned(), "2026-11-10".to_owned())
         );
-        assert_eq!(day(window(Range::Month, now).first_day), "2026-10-12");
+        assert_eq!(
+            day(window(Range::Month, now, &Zone::default()).first_day),
+            "2026-10-12"
+        );
+    }
+
+    #[test]
+    fn days_are_those_of_the_installs_zone() {
+        let berlin = Zone::new("Europe/Berlin");
+        for (now, start, last) in [
+            (
+                datetime!(2026-01-14 23:30 UTC),
+                "2026-01-08T23:00:00Z",
+                "2026-01-15",
+            ),
+            (
+                datetime!(2026-07-14 22:30 UTC),
+                "2026-07-08T22:00:00Z",
+                "2026-07-15",
+            ),
+        ] {
+            let w = window(Range::Week, now, &berlin);
+            assert_eq!(
+                (rfc3339(w.start).as_str(), day(w.last_day).as_str()),
+                (start, last)
+            );
+        }
     }
 
     fn hour(start: &str, requests: i64, p50: i64, p95: i64, cost: Option<&str>) -> Value {
@@ -712,7 +740,7 @@ mod tests {
     #[test]
     fn a_day_draws_every_hour_and_sums_them_exactly() {
         let now = datetime!(2026-11-10 13:27:05 UTC);
-        let w = window(Range::Day, now);
+        let w = window(Range::Day, now, &Zone::default());
         let hours = vec![
             hour("2026-11-10T12:00:00Z", 3, 100, 900, Some("0.10")),
             hour("2026-11-10T13:00:00Z", 2, 300, 400, Some("0.20")),
@@ -764,7 +792,7 @@ mod tests {
     #[test]
     fn days_fill_the_gaps_and_hidden_costs_stay_hidden() {
         let now = datetime!(2026-11-10 08:00:00 UTC);
-        let w = window(Range::Week, now);
+        let w = window(Range::Week, now, &Zone::default());
         let days = vec![
             json!({ "key": "2026-11-05", "requests": 7, "errors": 0, "cost": null, "input_tokens": 1, "output_tokens": 1, "cache_read_tokens": 0, "cache_write_tokens": 0 }),
         ];

@@ -14,6 +14,7 @@ import { colorsOf, useRoom } from "~/kaeso/tiles/drawing";
 import { TilesHead } from "~/kaeso/tiles/head";
 import { TilesStrip } from "~/kaeso/tiles/strip";
 import { Tiles, TILES_REST } from "~/kaeso/tiles/tiles";
+import { OtherDays } from "~/kaeso/analytics/other-days";
 import { BudgetKey, SharedBudgets } from "./shared-budgets";
 import {
   capital,
@@ -355,7 +356,7 @@ function Usage({ choices, ...frame }: Frame & { choices: Choices }) {
         </span>
       )}
       <Text variant="small" tone="secondary" className="shared-whole">
-        {whole.step === "hour" ? t("kaeso.share.inUtc", "{period}, UTC", { period }) : period}
+        {period}
       </Text>
       {phone && <span className="flex-1" />}
       {cut && stage === "screen" && (
@@ -381,6 +382,7 @@ function Usage({ choices, ...frame }: Frame & { choices: Choices }) {
         onHold={setHeld}
         worse={measure === "errors"}
       />
+      {whole.days && <OtherDays {...whole.days} />}
     </div>
   );
   const legend = (

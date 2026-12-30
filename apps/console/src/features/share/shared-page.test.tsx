@@ -76,6 +76,7 @@ const splitOf = (by: string, groups: object[]) =>
   ({
     by,
     step: "day",
+    time_zone: "UTC",
     from: "2026-10-13",
     to: "2026-10-14",
     before_from: "2026-10-06",
@@ -320,10 +321,16 @@ describe("a shared link's page", () => {
     expect(tile("Checkout")).toBeInTheDocument();
   });
 
-  it("says that the hours of a single day are UTC", async () => {
-    const hours = { ...splitOf("model", [{ ...part(GPT, 3, 4), ...flat }]), step: "hour", steps: ["2026-10-14T08:00:00Z", "2026-10-14T09:00:00Z"] };
+  it("names the hours of a single day by the install's clocks, in winter and in summer", async () => {
+    const hours = {
+      ...splitOf("model", [{ ...part(GPT, 3, 4), ...flat }]),
+      step: "hour",
+      time_zone: "Europe/Berlin",
+      steps: ["2026-10-14T08:00:00Z", "2026-10-14T09:00:00Z"],
+    };
     await opened(board({ from: "2026-10-14", splits: [hours as never], breakdowns: [] }));
-    expect(screen.getByText("14 October 2026, UTC")).toBeInTheDocument();
+    expect(screen.getByText("14 October 2026")).toBeInTheDocument();
+    expect(screen.getByText("10:00")).toBeInTheDocument();
   });
 
   it("lists the days' figures in the table where one points at a day, and one group alone where it is open", async () => {

@@ -82,11 +82,11 @@ pub struct SharedLinkView {
     pub live: bool,
     #[doc = "The days a live link shows, today included."]
     pub days: Option<i32>,
-    #[doc = "The first day of a snapshot (UTC)."]
+    #[doc = "The first day of a snapshot."]
     #[schema(value_type = Option<String>, format = Date)]
     #[serde(with = "iso_date::option")]
     pub from: Option<Date>,
-    #[doc = "The last day of a snapshot (UTC)."]
+    #[doc = "The last day of a snapshot."]
     #[schema(value_type = Option<String>, format = Date)]
     #[serde(with = "iso_date::option")]
     pub to: Option<Date>,
@@ -190,11 +190,11 @@ pub struct SharedLinkCreate {
     #[doc = "The days a live link shows, today included, 1 to 400; default 30."]
     #[schema(example = 30)]
     pub days: Option<i32>,
-    #[doc = "The first day of a snapshot (UTC)."]
+    #[doc = "The first day of a snapshot."]
     #[schema(value_type = Option<String>, format = Date)]
     #[serde(default, with = "iso_date::option")]
     pub from: Option<Date>,
-    #[doc = "The last day of a snapshot (UTC), at most 400 days after `from`."]
+    #[doc = "The last day of a snapshot, at most 400 days after `from`."]
     #[schema(value_type = Option<String>, format = Date)]
     #[serde(default, with = "iso_date::option")]
     pub to: Option<Date>,
@@ -245,11 +245,11 @@ pub struct SharedLinkUpdate {
     pub live: Option<bool>,
     #[doc = "The days a live link shows, today included, 1 to 400."]
     pub days: Option<i32>,
-    #[doc = "The first day of a snapshot (UTC)."]
+    #[doc = "The first day of a snapshot."]
     #[schema(value_type = Option<String>, format = Date)]
     #[serde(default, with = "iso_date::option")]
     pub from: Option<Date>,
-    #[doc = "The last day of a snapshot (UTC), at most 400 days after `from`."]
+    #[doc = "The last day of a snapshot, at most 400 days after `from`."]
     #[schema(value_type = Option<String>, format = Date)]
     #[serde(default, with = "iso_date::option")]
     pub to: Option<Date>,
@@ -607,15 +607,16 @@ async fn sight(
 
 /// A link's numbers as they are kept: all its maker sees, and what the link shows of it.
 async fn snapshot(state: &AppState, link: &mut SharedLink, maker: &Sight) -> ApiResult<()> {
-    let (Some(from), Some(to)) = (link.from_day, link.to_day) else {
+    if link.from_day.is_none() || link.to_day.is_none() {
         return Err(ApiError::internal("a snapshot without its days"));
-    };
+    }
+    let window = data::window(state, link).await?;
     let all = data::compute(
         state,
         &whole(link),
         maker.seen.can_name(link),
         maker.costs,
-        (from, to),
+        &window,
     )
     .await?;
     link.kept = Some(serde_json::to_value(&all).map_err(ApiError::internal)?);
@@ -707,7 +708,7 @@ async fn draft(state: &AppState, ctx: &Ctx, req: &SharedLinkCreate) -> ApiResult
         req.days,
         req.from,
         req.to,
-        ctx.now.date(),
+        today(state, ctx.now).await?,
     )?
     .set(&mut link);
     let title = req
@@ -895,13 +896,13 @@ async fn everything(
     link: &SharedLink,
     sight: &Sight,
 ) -> ApiResult<SharedView> {
-    let window = data::period(link, ctx.now.date());
+    let window = data::window(state, link).await?;
     let names = sight.seen.can_name(link);
     let data = match link.kept.as_ref().or(link.snapshot.as_ref()) {
         Some(kept) if !link.live => serde_json::from_value::<SharedData>(kept.clone())
             .map_err(ApiError::internal)?
             .kept(),
-        _ => data::compute(state, &whole(link), names, sight.costs, window).await?,
+        _ => data::compute(state, &whole(link), names, sight.costs, &window).await?,
     };
     let data = data.within(names, sight.costs);
     let as_of = if link.live {
@@ -913,7 +914,13 @@ async fn everything(
         hide_organization: false,
         ..link.clone()
     };
-    view(state, &named, data, names, window, as_of).await
+    view(state, &named, data, names, (window.from, window.to), as_of).await
+}
+
+// Today, by which a link's days end.
+async fn today(state: &AppState, now: OffsetDateTime) -> ApiResult<Date> {
+    let zone = kaeso_store::pg::zone_days::counted(&state.pg).await?.zone;
+    Ok(zone.date(now))
 }
 
 struct Managed {
@@ -1034,7 +1041,7 @@ pub async fn update(
             req.days.or(link.period_days),
             req.from.or(link.from_day),
             req.to.or(link.to_day),
-            ctx.now.date(),
+            today(&state, ctx.now).await?,
         )?
         .set(&mut link);
     }
@@ -1409,11 +1416,11 @@ pub struct SharedView {
     #[doc = "Whether the numbers are of the last days up to today, worked out as the\n\
         page is opened; `false` for numbers kept from when the link was made."]
     pub live: bool,
-    #[doc = "The first day shown (UTC)."]
+    #[doc = "The first day shown."]
     #[schema(value_type = String, format = Date)]
     #[serde(with = "iso_date")]
     pub from: Date,
-    #[doc = "The last day shown (UTC)."]
+    #[doc = "The last day shown."]
     #[schema(value_type = String, format = Date)]
     #[serde(with = "iso_date")]
     pub to: Date,
@@ -1531,14 +1538,14 @@ pub async fn open(
         return Err(ApiError::Authentication(MEMBERS_ONLY.into()));
     }
     let link = &o.link;
-    let window = data::period(link, ctx.now.date());
-    let data = numbers(&state, &o, window, Part::Whole).await?;
+    let window = data::window(&state, link).await?;
+    let data = numbers(&state, &o, &window, Part::Whole).await?;
     let as_of = if link.live {
         ctx.now
     } else {
         data.taken_at(link)
     };
-    let shown = view(&state, link, data, o.names, window, as_of).await?;
+    let shown = view(&state, link, data, o.names, (window.from, window.to), as_of).await?;
     let mut tx = state.pg.begin().await?;
     store::opened(&mut *tx, link.id, ctx.now).await?;
     audited(&ctx, link, Action::SharedLinkOpen)
@@ -1559,7 +1566,7 @@ enum Part {
 async fn numbers(
     state: &AppState,
     o: &Opened,
-    window: (Date, Date),
+    window: &data::Window,
     part: Part,
 ) -> ApiResult<SharedData> {
     Ok(match (&o.link.snapshot, o.link.live) {
@@ -1704,9 +1711,14 @@ pub async fn preview(
     let card = if o.members_only {
         None
     } else {
-        let window = data::period(link, ctx.now.date());
-        let data = numbers(&state, &o, window, Part::Lead).await?;
-        Some(image::Card::of(link, &data, window, locale.as_deref()))
+        let window = data::window(&state, link).await?;
+        let data = numbers(&state, &o, &window, Part::Lead).await?;
+        Some(image::Card::of(
+            link,
+            &data,
+            (window.from, window.to),
+            locale.as_deref(),
+        ))
     };
     let png = crate::off_thread::compute(move || image::render(card.as_ref(), locale.as_deref()))
         .await

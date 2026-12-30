@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO usage_zone_runs (zone, active, since, seam, seam_start, whole_since, counted_from, zone_before) VALUES ($1, false, $2, $3, $4, $5, $6, $7)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Date",
+        "Date",
+        "Timestamptz",
+        "Date",
+        "Date",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bad45666ded94254007f977db6d02bb7134f4754aa7695253ccadfd0d2095410"
+}

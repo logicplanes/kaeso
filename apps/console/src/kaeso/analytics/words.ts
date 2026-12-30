@@ -1,5 +1,6 @@
 import type { Money } from "~/format/currency";
 import { bucketAxisLabel, bucketLabel } from "~/format/buckets";
+import { dayIn, timeIn } from "~/format/zone";
 import { formatNumber, formatPercent } from "@logicplanes/kaeso-ui/format";
 import { fullDayLabel } from "~/format/period";
 import type { SplitBy } from "~/api/queries/usage-split";
@@ -81,7 +82,6 @@ export function everyName(by: SplitBy): string {
 
 const DAY_MS = 86_400_000;
 const daysApart = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY_MS);
-const clock = (at: string) => at.slice(11, 16);
 
 /** What a period is held against, as it is said within a sentence: when that was, or with `than` what is more or less than it. */
 export function beforeName({ step, from, before_from }: Pick<Split, "step" | "from" | "before_from">, than = false): string {
@@ -108,10 +108,12 @@ export function beforeName({ step, from, before_from }: Pick<Split, "step" | "fr
 const DAYS_NAMED = 45;
 
 /** The steps of a period: what stands under the strip, and in full where one is pointed at. January has its year. */
-export function stepNames({ step }: Pick<Split, "step">, steps: readonly string[]): { label: string; name: string; opens: boolean }[] {
+export function stepNames({ step, time_zone }: Pick<Split, "step" | "time_zone">, steps: readonly string[]): { label: string; name: string; opens: boolean }[] {
+  const [day, time] = [dayIn(time_zone), timeIn(time_zone)];
   return steps.map((at, i) => {
-    if (step === "hour")
-      return { label: clock(at), name: t("kaeso.analytics.hour", "{day}, {time}", { day: fullDayLabel(at.slice(0, 10)), time: clock(at) }), opens: false };
+    if (step === "hour") {
+      return { label: time(at), name: t("kaeso.analytics.hour", "{day}, {time}", { day: fullDayLabel(day(at)), time: time(at) }), opens: false };
+    }
     const name = bucketLabel(at, step, true);
     if (step === "day" && steps.length <= DAYS_NAMED) return { label: bucketAxisLabel(at, step), name, opens: false };
     const month = at.slice(0, 7);

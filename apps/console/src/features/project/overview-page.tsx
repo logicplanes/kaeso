@@ -1,6 +1,7 @@
 import { AppFrame } from "@logicplanes/kaeso-ui";
 import { useProjectRights } from "~/auth/rights";
-import { shiftDay, utcDay } from "~/format/period";
+import { shiftDay } from "~/format/period";
+import { dayKey } from "~/format/zone";
 import { t } from "~/i18n";
 import { Late } from "~/shell/late";
 import { Missing } from "~/shell/missing";
@@ -11,7 +12,7 @@ import { ShareCard, TodayBoard } from "./overview-parts";
 const SHARED_DAYS = 30;
 
 export function OverviewPage({ org, project }: { org: string; project: string }) {
-  const today = utcDay(new Date());
+  const today = dayKey(new Date());
   return (
     <>
       <ProjectHeader

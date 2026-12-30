@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE usage_zone_runs SET active = true WHERE run = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a1be8aebe00c7f43523528817dc30d223ec58b153a85c69fd74d5280b49e7663"
+}

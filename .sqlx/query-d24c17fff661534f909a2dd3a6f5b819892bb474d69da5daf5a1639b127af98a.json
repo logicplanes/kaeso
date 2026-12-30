@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT zone, whole_since, zone_before FROM usage_zone_runs WHERE active",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "zone",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "usage_zone_runs",
+            "name": "zone"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "whole_since",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "usage_zone_runs",
+            "name": "whole_since"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "zone_before",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "usage_zone_runs",
+            "name": "zone_before"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "d24c17fff661534f909a2dd3a6f5b819892bb474d69da5daf5a1639b127af98a"
+}

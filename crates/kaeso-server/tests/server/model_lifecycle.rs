@@ -737,7 +737,7 @@ async fn who_may_not_see_usage_gets_the_retiring_models_without_it() {
 async fn counted_alone(env: &Env, model: &str, announced: Date) -> Value {
     use kaeso_core::id::{ApiKeyId, ServiceAccountId, UserId};
     use kaeso_store::clickhouse::logs::{Timeline, TimelineGroup, timeline};
-    use kaeso_store::pg::usage::{Filter, GroupBy, Model, UsageGroup, usage};
+    use kaeso_store::pg::usage::{Days, Filter, GroupBy, Model, UsageGroup, usage};
 
     let (org, project) = (common::uuid(&env.owner.org_id), common::uuid(&env.project));
     let filter = Filter {
@@ -754,8 +754,7 @@ async fn counted_alone(env: &Env, model: &str, announced: Date) -> Value {
             &env.app.state.pg,
             org,
             Some(project),
-            from,
-            to,
+            (Days::Utc, from, to),
             group,
             &filter,
         )
@@ -976,7 +975,7 @@ async fn more_retiring_models_or_projects_take_no_more_queries() {
     let env = common::v1::env(Some(Arc::new(Capture::default())), Some(&extra)).await;
     let clickhouse = env.app.state.clickhouse.as_ref().unwrap();
     clickhouse.migrate(&env.app.state.pg).await.unwrap();
-    let statements = Statements::about(&["usage_daily", "catalogue_models"]);
+    let statements = Statements::about(&["usage_daily", "usage_local_days", "catalogue_models"]);
     // With a single subscriber, a test on another thread could switch sqlx's events off for
     // every thread; a second one keeps them on.
     let _second = tracing::Dispatch::new(tracing_subscriber::registry());

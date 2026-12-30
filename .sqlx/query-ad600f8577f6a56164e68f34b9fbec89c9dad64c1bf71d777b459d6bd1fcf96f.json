@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM usage_zone_runs WHERE run = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ad600f8577f6a56164e68f34b9fbec89c9dad64c1bf71d777b459d6bd1fcf96f"
+}

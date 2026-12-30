@@ -6,7 +6,7 @@ use uuid::Uuid;
 use super::clients::CLIENT_SQL;
 use super::{Bounded, ClickHouse, parts};
 use crate::StoreError;
-use crate::pg::usage::{Filter as UsageFilter, Member, SplitDays, SplitPart, Step, TopBy};
+use crate::pg::usage::{Filter as UsageFilter, Member, SplitPart, TopBy};
 
 #[derive(Clone, Debug, PartialEq, Row, Serialize, Deserialize)]
 pub struct LogRow {
@@ -342,6 +342,7 @@ enum Bind {
     Str(String),
     U16(u16),
     I64(i64),
+    I64s(Vec<i64>),
     Bool(bool),
     F64(f64),
 }
@@ -358,6 +359,7 @@ impl Bind {
             Bind::Str(s) => q.bind(s),
             Bind::U16(v) => q.bind(v),
             Bind::I64(v) => q.bind(v),
+            Bind::I64s(v) => q.bind(v),
             Bind::Bool(v) => q.bind(v),
             Bind::F64(v) => q.bind(v),
         }
@@ -748,23 +750,36 @@ fn path(split: &str, part: &str) -> String {
 
 const PATH: &str = "concat(split, char(0), part)";
 
-/// The request log split by day, or by hour, and group; costs are in dollars. What a group is made
+/// The instants a split of the log reads: the period, the stretch before it, and when each step of
+/// both begins, in order.
+#[derive(Clone, Debug)]
+pub struct LogSpans {
+    pub from: OffsetDateTime,
+    pub end: OffsetDateTime,
+    pub before: Option<(OffsetDateTime, OffsetDateTime)>,
+    pub starts: Vec<OffsetDateTime>,
+}
+
+/// What a step of one group holds, by the instant the step began.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LogStep {
+    pub start: OffsetDateTime,
+    pub part: SplitPart,
+}
+
+/// The request log split by the steps asked for and by group; costs are in dollars. What a group is made
 /// of is decided first, so that what is read afterwards has a bound, however many there are.
 pub async fn split(
     ch: &ClickHouse,
     org: Uuid,
     project: Option<Uuid>,
-    days: SplitDays,
+    spans: &LogSpans,
     split: LogSplit,
     filter: &UsageFilter,
-) -> Result<Vec<SplitPart>, StoreError> {
-    let from = days.from.midnight().assume_utc();
-    let day = time::Duration::DAY;
-    let end = days.to.midnight().assume_utc() + day;
-    let first = days.before.map_or(from, |b| b.from.midnight().assume_utc());
-    let before_end = days
-        .before
-        .map_or(from, |b| b.to.midnight().assume_utc() + day);
+) -> Result<Vec<LogStep>, StoreError> {
+    let first = spans.before.map_or(spans.from, |(from, _)| from);
+    let before_end = spans.before.map_or(spans.from, |(_, end)| end);
+    let (from, end) = (spans.from, spans.end);
     let of = Timeline {
         project,
         filter: filter.clone(),
@@ -814,22 +829,17 @@ pub async fn split(
          sum(n) AS requests, sum(e) AS errors, sum(i) AS input_tokens, sum(o) AS output_tokens, \
          sum(cr) AS cache_read_tokens, sum(cw) AS cache_write_tokens, sum(c) AS cost, sum(u) AS unpriced \
          FROM (SELECT start_unix, {keys}, {PATH} AS path, n, e, i, o, cr, cw, c, u FROM (SELECT \
-         toInt64(toUnixTimestamp(toStartOfInterval(started_at, toIntervalSecond(?), 'UTC'))) AS start_unix, \
+         toInt64(roundDown(toInt64(toUnixTimestamp(started_at)), ?)) AS start_unix, \
          {columns}, countIf({STARTED}) AS n, countIf(status >= 400 AND {STARTED}) AS e, \
          sum(input_tokens) AS i, sum(output_tokens) AS o, sum(cache_read_tokens) AS cr, \
          sum(cache_write_tokens) AS cw, sum(cost) AS c, countIf(NOT cost_known) AS u",
         keys = split.keys(),
         columns = split.columns(),
     );
-    let step = if days.step == Step::Hour {
-        3600
-    } else {
-        86_400
-    };
     let mut binds = vec![
         Bind::Strs(groups.clone()),
         Bind::Strs(paths),
-        Bind::I64(step),
+        Bind::I64s(spans.starts.iter().map(|s| s.unix_timestamp()).collect()),
     ];
     inside(&mut sql, &mut binds);
     sql.push_str(&format!(
@@ -846,20 +856,14 @@ pub async fn split(
     Ok(read
         .into_iter()
         .filter_map(|r| {
-            let at = OffsetDateTime::from_unix_timestamp(r.start_unix).ok()?;
-            let at = time::PrimitiveDateTime::new(at.date(), at.time());
-            let is_now = at >= days.from.midnight();
-            let until = if is_now {
-                days.until
-            } else {
-                days.before.map_or(days.from.midnight(), |b| b.until)
-            };
+            let start = OffsetDateTime::from_unix_timestamp(r.start_unix).ok()?;
             let group = place(r.split).and_then(|n| groups.get(n)).cloned();
             let of_group = listed.iter().find(|l| Some(&l.split) == group.as_ref());
-            Some(SplitPart {
-                at,
-                now: is_now,
-                open: at >= until,
+            // Which of the periods it is of, and whether it is over, the steps say.
+            let part = SplitPart {
+                at: time::PrimitiveDateTime::new(start.date(), start.time()),
+                now: start >= from,
+                open: false,
                 part: place(r.part)
                     .and_then(|n| listed.get(n))
                     .map(|l| l.part.clone()),
@@ -875,7 +879,8 @@ pub async fn split(
                 cost: kaeso_core::cost::cost_from_raw(r.cost),
                 cost_usd: kaeso_core::cost::cost_from_raw(r.cost),
                 unpriced: whole(r.unpriced),
-            })
+            };
+            Some(LogStep { start, part })
         })
         .collect())
 }
