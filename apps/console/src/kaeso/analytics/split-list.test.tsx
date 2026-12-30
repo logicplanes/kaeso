@@ -4,7 +4,9 @@ import userEvent from "@testing-library/user-event";
 import { moneyIn } from "~/format/currency";
 import { asPhone } from "~/test/phone";
 import { renderUi } from "~/test/render";
-import { boardCsv, SplitList, type SplitListProps } from "./split-list";
+import { boardCsv } from "./board-csv";
+import { SplitList, type SplitListProps } from "./split-list";
+import type { Measure } from "./measures";
 import type { SplitGroup } from "./split";
 
 const sum = (cost: string, requests: number, errors = 0) => ({
@@ -189,5 +191,90 @@ describe("SplitList", () => {
     const blind = { ...group("a", "Checkout", sum("0", 10), null), sum: { ...sum("0", 10), cost: null } };
     await renderUi(<SplitList {...props} groups={[blind]} measure="requests" />);
     expect(screen.getByText("Checkout")).toBeInTheDocument();
+  });
+
+  // The key the log gives an app it doesn't know is one like any other, and mustn't be the rest's. Two rows of one key stay behind
+  // once their order changes, so each measure has another order here.
+  const APPS: SplitListProps = {
+    ...props,
+    by: "client",
+    groups: [
+      group("claude-code", "Claude Code", sum("30", 100, 5), sum("15", 90)),
+      group("other", "Other client", sum("2", 700, 90), sum("9", 600)),
+      group("codex", "Codex", sum("4", 200, 20), sum("9", 90)),
+    ],
+    other: { group: { ...group("", "", sum("8", 300, 12), sum("4", 350)), key: null, name: null }, label: "3 others" },
+  };
+  const ORDERS: { measure: Measure; head: string; rows: string[][] }[] = [
+    {
+      measure: "cost",
+      head: "Cost",
+      rows: [
+        ["Claude Code", "$30.00"],
+        ["Codex", "$4.00"],
+        ["Other client", "$2.00"],
+        ["3 others", "$8.00"],
+      ],
+    },
+    {
+      measure: "requests",
+      head: "Requests",
+      rows: [
+        ["Other client", "700"],
+        ["Codex", "200"],
+        ["Claude Code", "100"],
+        ["3 others", "300"],
+      ],
+    },
+    {
+      measure: "tokens",
+      head: "Tokens",
+      rows: [
+        ["Claude Code", "450"],
+        ["Other client", "450"],
+        ["Codex", "450"],
+        ["3 others", "450"],
+      ],
+    },
+    {
+      measure: "errors",
+      head: "Failed",
+      rows: [
+        ["Other client", "90"],
+        ["Codex", "20"],
+        ["Claude Code", "5"],
+        ["3 others", "12"],
+      ],
+    },
+  ];
+  it.each([
+    ["the table", false],
+    ["a phone's list", true],
+  ])("keeps each row once and its figures under their heads through every measure, in %s", async (_, phone) => {
+    if (phone) asPhone();
+    const { rerender } = await renderUi(<SplitList {...APPS} />);
+    for (const { measure, head, rows } of [1, 0, 3, 2, 0, 1, 2, 3, 0, 3, 1, 0].flatMap((i) => ORDERS[i] ?? [])) {
+      rerender(<SplitList {...APPS} measure={measure} />);
+      const shown = screen.getAllByRole("row").slice(phone ? 0 : 1);
+      expect(shown.map((r) => /Claude Code|Codex|Other client|3 others/.exec(r.textContent)?.[0])).toEqual(rows.map(([name]) => name));
+      if (phone) shown.forEach((r, k) => expect(r).toHaveTextContent(String(rows[k]?.[1])));
+      else {
+        expect(heads()[1]).toBe(head);
+        expect(shown.map((r) => within(r).getAllByRole("cell")[1]?.textContent)).toEqual(rows.map(([, figure]) => figure));
+      }
+    }
+  });
+
+  it("begins with its own order for another measure or split, and goes by a head only while there is one", async () => {
+    const user = userEvent.setup();
+    const { rerender } = await renderUi(<SplitList {...APPS} />);
+    const sorted = () => screen.getAllByRole("columnheader").flatMap((h) => (h.getAttribute("aria-sort") === "none" ? [] : [h.textContent]));
+    await user.click(screen.getByRole("button", { name: "Median" }));
+    expect(sorted()).toEqual(["Median"]);
+    // Over a longer period there are no response times.
+    rerender(<SplitList {...APPS} timed={false} />);
+    expect(sorted()).toEqual(["Cost"]);
+    rerender(<SplitList {...APPS} measure="errors" />);
+    expect(sorted()).toEqual(["Failed"]);
   });
 });

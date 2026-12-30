@@ -5,7 +5,7 @@ import type { Money } from "~/format/currency";
 import { daysBetween, shiftDay } from "~/format/period";
 import { locale, t } from "~/i18n";
 import { MEASURES, type Measure } from "~/kaeso/analytics/measures";
-import { against, amount, course, movers, tones, type Split, type SplitGroup, type SplitSum } from "~/kaeso/analytics/split";
+import { against, amount, course, movers, OTHERS, tones, type Split, type SplitGroup, type SplitSum } from "~/kaeso/analytics/split";
 import { beforeName, changeText, stepNames } from "~/kaeso/analytics/words";
 import type { TilesStripStep } from "~/kaeso/tiles/strip";
 import type { TileField, TileGroup } from "~/kaeso/tiles/tiles";
@@ -64,30 +64,41 @@ const stepsOf = (sums: readonly Counted[]): SplitSteps => ({
   cost: priced(sums) ? sums.map((s) => s.cost ?? "0") : null,
 });
 
-const idOf = (g: SharedPart, i: number) => g.key ?? g.name ?? (g.number ? `#${g.number}` : `${i}`);
-const groupOf = (g: SharedPart & Partial<SharedGroup>, i: number): Group => ({
-  ...g,
-  id: idOf(g, i),
-  groups: [...(g.groups ?? []).map((p, k) => ({ ...p, id: idOf(p, k), groups: [] })), ...restOf(g.other, t("kaeso.analytics.others", "Others"))],
-});
+/**
+ * Each group's id. Where the link leaves out the key it goes by its name or its place, and several may have one name; what one is
+ * called is never the id of what goes by a key, nor of the rest.
+ */
+function idsOf(groups: readonly SharedPart[]): string[] {
+  const seen = new Map<string, number>();
+  return groups.map((g, i) => {
+    const id = g.key ?? (g.name ? `name ${g.name}` : `#${g.number ?? `at ${i}`}`);
+    const count = seen.get(id) ?? 0;
+    seen.set(id, count + 1);
+    return count ? `${id} \0${count}` : id;
+  });
+}
+const groupsOf = (groups: readonly (SharedPart & Partial<SharedGroup>)[]): Group[] => {
+  const ids = idsOf(groups);
+  return groups.map((g, i) => ({
+    ...g,
+    id: String(ids[i]),
+    groups: [...groupsOf(g.groups ?? []), ...restOf(g.other, t("kaeso.analytics.others", "Others"))],
+  }));
+};
 const restOf = (other: UsageSplitPart | null | undefined, name: string): Group[] =>
-  other ? [{ ...other, key: null, name, id: "rest", groups: [], rest: true }] : [];
+  other ? [{ ...other, key: null, name, id: OTHERS, groups: [], rest: true }] : [];
 
-const fromRow = (r: SharedRow, i: number): Group =>
-  groupOf(
-    {
-      key: r.key ?? null,
-      name: r.name ?? null,
-      number: r.number ?? null,
-      sum: sumOf(r),
-      compared: null,
-      before: null,
-      change: null,
-      steps: stepsOf([]),
-      steps_before: null,
-    },
-    i,
-  );
+const partOf = (r: SharedRow): SharedPart => ({
+  key: r.key ?? null,
+  name: r.name ?? null,
+  number: r.number ?? null,
+  sum: sumOf(r),
+  compared: null,
+  before: null,
+  change: null,
+  steps: stepsOf([]),
+  steps_before: null,
+});
 
 const splitBy = (v: SharedView, by: string) => (v.splits ?? []).find((s) => s.by === by);
 
@@ -97,12 +108,12 @@ export function cutsOf(v: SharedView): Cut[] {
   return PARTS.flatMap((by): Cut[] => {
     const split = splitBy(v, by);
     const found = rows.find((b) => b.by === by)?.rows ?? [];
-    if (!split) return found.length > 0 ? [{ by, steps: false, groups: found.map(fromRow) }] : [];
+    if (!split) return found.length > 0 ? [{ by, steps: false, groups: groupsOf(found.map(partOf)) }] : [];
     // The split also counts those used only in the period before, the breakdown only what this one has.
     const listed = split.groups.filter((g) => g.sum.requests > 0).length;
     const count = Math.max(1, found.length - listed);
     const groups = [
-      ...split.groups.map(groupOf),
+      ...groupsOf(split.groups),
       ...restOf(split.other, t("kaeso.share.otherCount", "{count, plural, one {# other} other {# others}}", { count })),
     ];
     return groups.length > 0 ? [{ by, steps: true, groups }] : [];
@@ -148,7 +159,7 @@ export function wholeOf(v: SharedView): Whole {
   const names = stepNames({ step: "day" }, days);
   return {
     total: {
-      ...fromRow({} as SharedRow, 0),
+      ...partOf({} as SharedRow),
       sum: added(now),
       compared: counted ? added(now.slice(0, over)) : null,
       before: counted ? added(before.slice(0, over)) : null,

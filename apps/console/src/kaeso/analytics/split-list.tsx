@@ -2,26 +2,25 @@ import { useState, type ReactNode } from "react";
 import { DataTable, List, Text, Tooltip, col, type SortingState } from "@logicplanes/kaeso-ui";
 import { formatLocale, formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import { LOG_REACH, type SplitBy } from "~/api/queries/usage-split";
-import { USD, type Money } from "~/format/currency";
+import type { Money } from "~/format/currency";
 import { figureWidth } from "~/format/text-width";
 import { timeTaken } from "~/format/time-taken";
 import { t } from "~/i18n";
 import { formatRate, formatShare } from "~/kaeso/overview/metrics";
-import { csvText } from "~/kaeso/csv";
 import { costUnknown, mediaSummary } from "~/kaeso/media-usage";
 import { usePhone } from "~/shell/use-phone";
 import type { Named } from "./names";
 import type { Measure } from "./measures";
-import { against, amount, FACTS, keyOf, type Split, type SplitGroup } from "./split";
+import { against, amount, FACTS, keyOf, OTHERS, type Split, type SplitGroup } from "./split";
 import { changeText, measureName, splitName, unitCost } from "./words";
 
-type ColumnId = Measure | "share" | "change" | "unit" | "cache" | "rate" | "median" | "p95" | "media";
+export type ColumnId = Measure | "share" | "change" | "unit" | "cache" | "rate" | "median" | "p95" | "media";
 
 // What belongs to a measure stands straight after it, and is what a narrow window keeps.
 const OWN: Record<Measure, ColumnId[]> = { cost: ["unit"], requests: ["median", "p95"], tokens: ["cache"], errors: ["rate"] };
 const ALL: ColumnId[] = ["cost", "requests", "tokens", "errors", "rate", "unit", "cache", "median", "p95", "media"];
 
-function columnsOf(measure: Measure, by: SplitBy, showCost: boolean, timed: boolean, media: boolean): ColumnId[] {
+export function columnsOf(measure: Measure, by: SplitBy, showCost: boolean, timed: boolean, media: boolean): ColumnId[] {
   if (by === "error_kind") return ["errors", "share", "change"];
   const own = OWN[measure];
   return [measure, "share" as const, "change" as const, ...own, ...ALL.filter((id) => id !== measure && !own.includes(id))].filter(
@@ -30,7 +29,7 @@ function columnsOf(measure: Measure, by: SplitBy, showCost: boolean, timed: bool
 }
 
 /** A column's head, and in full where the head is short. */
-function headOf(id: ColumnId): { head: string; full?: string } {
+export function headOf(id: ColumnId): { head: string; full?: string } {
   switch (id) {
     case "share":
       return { head: t("kaeso.analytics.share", "Share") };
@@ -56,15 +55,15 @@ function headOf(id: ColumnId): { head: string; full?: string } {
   }
 }
 
-const mediaOf = (g: SplitGroup) => mediaSummary(g.media ?? undefined);
-const unknown = (g: SplitGroup) => costUnknown({ requests: g.sum.requests, cost: g.sum.cost ?? null, unpriced: g.unpriced ?? 0 });
+export const mediaOf = (g: SplitGroup) => mediaSummary(g.media ?? undefined);
+export const unknown = (g: SplitGroup) => costUnknown({ requests: g.sum.requests, cost: g.sum.cost ?? null, unpriced: g.unpriced ?? 0 });
 
 interface Figures {
   value: (g: SplitGroup, id: ColumnId) => number | null;
   text: (g: SplitGroup, id: ColumnId) => string;
 }
 
-function figuresOf(whole: SplitGroup, measure: Measure, counted: Split["before_counted"], money: Money): Figures {
+export function figuresOf(whole: SplitGroup, measure: Measure, counted: Split["before_counted"], money: Money): Figures {
   const all = amount(whole.sum, measure);
   const value: Figures["value"] = (g, id) => {
     switch (id) {
@@ -151,10 +150,14 @@ export interface SplitListProps {
 /** The board as figures: every one it has, exactly, those of the chosen measure first. */
 export function SplitList({ groups, other, whole, by, nameOf, measure, counted, money, showCost, timed, reaches, onOpen, opens }: SplitListProps) {
   const phone = usePhone();
-  // What the log has no name for has an empty key, the rest none at all.
-  const rowId = (g: SplitGroup) => g.key ?? "other";
+  // The log has keys such as `other` and an empty one, so the rest goes by an id no key can be: two rows of one id would both stay
+  // behind at every new order.
+  const rowId = (g: SplitGroup) => (g === other?.group ? OTHERS : keyOf(g));
   const canOpen = (g: SplitGroup) => !!g.key && opens?.(g.key) !== false;
-  const [sorting, setSorting] = useState<SortingState>([]);
+  // Another split or measure is another question, which begins with its own order.
+  const asked = `${by} ${measure}`;
+  const [sorted, setSorted] = useState<{ of: string; by: SortingState }>({ of: "", by: [] });
+  const sorting = sorted.of === asked ? sorted.by : [];
   const live = [...groups, ...(other ? [other.group] : [])].filter((g) => amount(g.sum, by === "error_kind" ? "errors" : "requests") > 0);
   const { value, text } = figuresOf(whole, measure, counted, money);
   const ids = columnsOf(
@@ -165,7 +168,8 @@ export function SplitList({ groups, other, whole, by, nameOf, measure, counted, 
     live.some((g) => mediaOf(g)),
   );
   const name = (g: SplitGroup) => (g === other?.group ? { label: other.label, mark: undefined } : nameOf(by, keyOf(g), g.name));
-  const by_ = sorting[0] ?? { id: measure, desc: true };
+  // The column it was sorted by may be gone, such as the response times over a longer period.
+  const by_ = sorting.find((s) => s.id === "name" || ids.includes(s.id as ColumnId)) ?? { id: measure, desc: true };
   const rows = [...live].sort((a, b) => {
     // The rest stands last, however the others are sorted.
     const last = Number(a === other?.group) - Number(b === other?.group);
@@ -273,7 +277,7 @@ export function SplitList({ groups, other, whole, by, nameOf, measure, counted, 
         columns={columns}
         getRowId={rowId}
         sorting={[by_]}
-        onSortingChange={setSorting}
+        onSortingChange={(next) => setSorted({ of: asked, by: next })}
         manualSorting
         stickyFirstColumn
         {...(onOpen ? { onRowClick: (g: SplitGroup) => onOpen(keyOf(g)), rowOpens: canOpen } : {})}
@@ -281,50 +285,4 @@ export function SplitList({ groups, other, whole, by, nameOf, measure, counted, 
       {note && <div className="mx-gutter">{note}</div>}
     </div>
   );
-}
-
-/** The board's groups with every column, for a spreadsheet, whose figures aren't rounded. */
-export function boardCsv({
-  groups,
-  other,
-  whole,
-  by,
-  nameOf,
-  measure,
-  counted,
-  money,
-  showCost,
-  timed,
-}: Omit<SplitListProps, "onOpen" | "opens" | "reaches">): string {
-  const { value } = figuresOf(whole, measure, counted, money);
-  const all = [...groups, ...(other ? [other.group] : [])];
-  const ids = columnsOf(
-    measure,
-    by,
-    showCost,
-    timed,
-    all.some((g) => mediaOf(g)),
-  );
-  // For accounting the dollars stand beside the organization's own currency, and what the cost leaves out.
-  const dollars = ids.includes("cost") && money.code !== USD && all.some((g) => g.cost_usd != null);
-  const open = ids.includes("cost") && all.some((g) => g.unpriced);
-  const plain = (v: number | null) => (v === null || !Number.isFinite(v) ? null : Number(v.toPrecision(8)));
-  const head = (id: ColumnId) =>
-    id === "cost" ? t("kaeso.usage.costIn", "Cost ({currency})", { currency: money.code }) : (headOf(id).full ?? headOf(id).head);
-  return csvText([
-    [
-      splitName(by),
-      t("project.overview.id", "Id"),
-      ...ids.map(head),
-      ...(dollars ? [t("kaeso.usage.costIn", "Cost ({currency})", { currency: USD })] : []),
-      ...(open ? [t("kaeso.analytics.unpriced", "Requests without a known price")] : []),
-    ],
-    ...all.map((g) => [
-      g === other?.group ? other.label : nameOf(by, keyOf(g), g.name).label,
-      g.key,
-      ...ids.map((id) => (id === "cost" ? (unknown(g) ? null : g.sum.cost) : id === "media" ? mediaOf(g) : plain(value(g, id)))),
-      ...(dollars ? [g.cost_usd] : []),
-      ...(open ? [g.unpriced] : []),
-    ]),
-  ]);
 }

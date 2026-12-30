@@ -697,6 +697,7 @@
   "kaeso.analytics.says.early": "现在与{before}比较还为时过早",
   "kaeso.analytics.says.unknown": "之前没有可比较的数据",
   "kaeso.analytics.says.standout": "{step}：比平常多 {amount}，主要来自 {name}",
+  "kaeso.analytics.says.standoutShort": "{step}：比平常多 {amount}",
   "kaeso.analytics.splitBy": "拆分方式",
   "kaeso.analytics.more": "更多",
   "kaeso.analytics.asTiles": "以方块查看",

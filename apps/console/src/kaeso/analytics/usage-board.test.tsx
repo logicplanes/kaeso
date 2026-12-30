@@ -179,7 +179,7 @@ describe("Analytics", () => {
   });
 
   it("lists all where the small ones were opened as tiles", async () => {
-    await org("", "&view=list&open=small");
+    await org("", "&view=list&open=small%20ones");
     expect(await screen.findByText("Checkout assistant", { selector: "[role=row] *" })).toBeInTheDocument();
   });
 

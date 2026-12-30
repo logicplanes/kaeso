@@ -9,6 +9,8 @@ export type { Split, SplitSum };
 
 /** One of several values, or 0 beyond them. */
 export const nth = (values: readonly number[], i: number): number => values[i] ?? 0;
+/** The id of everything an answer doesn't list, as one: no name of anything in the data can hold its first character. */
+export const OTHERS = "\0others";
 /** What names a group; empty where it has no name of its own. */
 export const keyOf = (group: SplitGroup): string => group.key ?? "";
 

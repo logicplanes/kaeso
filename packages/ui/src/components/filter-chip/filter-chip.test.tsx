@@ -60,6 +60,16 @@ describe("FilterChip", () => {
     expect(screen.queryAllByRole("option")).toHaveLength(0);
     expect(screen.getByText("No values match")).toBeInTheDocument();
   });
+  it("opens its values once they have loaded, unless that isn't wanted any more", async () => {
+    const values = [{ value: "200", label: "200" }];
+    const { rerender, unmount } = render(<FilterChip property="Status" values={[]} loading defaultValuesOpen />);
+    rerender(<FilterChip property="Status" values={values} defaultValuesOpen />);
+    expect(await screen.findByRole("menuitemradio", { name: "200" })).toBeInTheDocument();
+    unmount();
+    const other = render(<FilterChip property="Status" values={[]} loading defaultValuesOpen />);
+    other.rerender(<FilterChip property="Status" values={values} />);
+    expect(screen.queryByRole("menuitemradio")).toBeNull();
+  });
   it("matches a rich label by its text value", async () => {
     const values = MODELS.map((m) => ({ value: m, label: <b>{m.toUpperCase()}</b>, textValue: `Display ${m}` }));
     render(<FilterChip property="Model" operator="is" value="any" values={values} defaultValuesOpen />);

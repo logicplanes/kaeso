@@ -45,7 +45,8 @@ export interface TilesProps {
   className?: string | undefined;
 }
 
-export const TILES_REST = "tiles:rest";
+/** No id of a tile: none begins with this character. */
+export const TILES_REST = "\0rest";
 
 const NARROW = 500;
 // How long what a person did may still change the board's height, in milliseconds.

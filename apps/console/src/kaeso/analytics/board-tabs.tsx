@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Button, Menu, Tabs, icons } from "@logicplanes/kaeso-ui";
 import type { SplitBy } from "~/api/queries/usage-split";
@@ -50,10 +50,27 @@ function useRoomInBar(under: boolean): [(el: HTMLElement | null) => void, number
   return [setEl, under ? Infinity : room];
 }
 
+// Whether somebody has just chosen another split. What was pressed goes: a menu's item is a tab then, and a page of its own has new
+// tabs. So the focus goes on to the chosen one.
+let chose = false;
+
 /** What a board is split by: as many of the usual ones as tabs as the bar has room for in whole words, every other one behind "More". The chosen one is always a tab. */
 export function BoardTabs({ within, chosen, first, more, tools, onChoose, back }: BoardTabsProps) {
   const navigate = useNavigate();
   const [bar, room] = useRoomInBar(useBar());
+  useEffect(() => {
+    if (!chose) return;
+    chose = false;
+    // The bar takes the tabs in after they are drawn, which would take the focus from them again.
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === document.body) document.querySelector<HTMLElement>("[role=tab][aria-selected=true]")?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [chosen]);
+  const choose = (x: SplitBy) => {
+    chose = true;
+    onChoose(x);
+  };
   const wide = useWordWidth();
   const word = t("kaeso.analytics.more", "More");
   const all = [...first, ...more.filter((x) => x === chosen)];
@@ -73,7 +90,7 @@ export function BoardTabs({ within, chosen, first, more, tools, onChoose, back }
       )}
       {chosen && (
         <>
-          <Tabs key={within ? "within" : "all"} variant="pill" value={chosen} onValueChange={(v) => onChoose(v as SplitBy)}>
+          <Tabs key={within ? "within" : "all"} variant="pill" value={chosen} onValueChange={(v) => choose(v as SplitBy)}>
             <Tabs.List aria-label={within ? t("kaeso.analytics.splitBy", "Split by") : t("project.analytics.views", "Analytics views")}>
               {shown.map((x) => (
                 <Tabs.Tab key={x} value={x}>
@@ -90,7 +107,7 @@ export function BoardTabs({ within, chosen, first, more, tools, onChoose, back }
             </Menu.Trigger>
             <Menu.Content>
               {hidden.map((x) => (
-                <Menu.Item key={x} onClick={() => onChoose(x)}>
+                <Menu.Item key={x} onClick={() => choose(x)}>
                   {splitName(x)}
                 </Menu.Item>
               ))}

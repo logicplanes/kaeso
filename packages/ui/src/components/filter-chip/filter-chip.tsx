@@ -168,6 +168,12 @@ export const FilterChip = forwardRef<HTMLDivElement, FilterChipProps>(function F
   const value = givenValue ?? (loading ? "…" : chooses ? t("filterChip.any", "any") : undefined);
 
   const [open, setOwnOpen] = useState(!!defaultValuesOpen && opens);
+  // A list whose values still load opens once they are there, unless that isn't wanted any more.
+  const [waits, setWaits] = useState(!!defaultValuesOpen && loading);
+  if (waits && !loading) {
+    setWaits(false);
+    setOwnOpen(!!defaultValuesOpen && opens);
+  }
   const setOpen = (o: boolean) => {
     setOwnOpen(o);
     onValuesOpenChange?.(o);

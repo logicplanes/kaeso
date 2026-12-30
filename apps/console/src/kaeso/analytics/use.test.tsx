@@ -84,8 +84,8 @@ describe("going through Analytics", () => {
     const { user, router } = await open();
     await user.click(await screen.findByRole("button", { name: "Add filter" }));
     await user.click(await screen.findByRole("menuitem", { name: "Models" }));
-    const chip = await screen.findByRole("group", { name: "Filter: Models" });
-    if (!screen.queryByRole("menuitemradio")) await user.click(within(chip).getAllByRole("button")[0] as HTMLElement);
+    // Its values open by themselves once they have loaded.
+    expect(await screen.findByRole("group", { name: "Filter: Models" })).toBeInTheDocument();
     await user.click(await screen.findByText("Claude Opus 5.6", { selector: "[role=menu] *, [role=listbox] *, [role=dialog] *" }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ only: { model: "anthropic/claude-opus-5-6" } }));
     await waitFor(() => expect(asked().at(-1)).toMatchObject({ model: "anthropic/claude-opus-5-6" }));
@@ -101,11 +101,11 @@ describe("going through Analytics", () => {
     on("GET", SPLIT, usageSplit([{ key: PROJECT, cost: 300, before: 190, groups: MODELS }, ...small]));
     const { user, router } = await open();
     await user.click(await screen.findByRole("button", { name: /5 more/ }));
-    await waitFor(() => expect(router.state.location.search).toMatchObject({ open: "small" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ open: "small ones" }));
     expect(await screen.findByText("$1.00")).toBeInTheDocument();
     expect(screen.queryByRole("tablist", { name: "Analytics views" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "View as list" }));
-    await waitFor(() => expect(router.state.location.search).toEqual(expect.not.objectContaining({ open: "small" })));
+    await waitFor(() => expect(router.state.location.search).toEqual(expect.not.objectContaining({ open: "small ones" })));
   });
 
   it("draws what a tile leaves out as its others, which lead nowhere", async () => {

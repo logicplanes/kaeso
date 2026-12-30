@@ -15,7 +15,6 @@ import { useOrgMoney } from "~/kaeso/org-money";
 import { PeriodPicker } from "~/kaeso/period-picker";
 import { RatesNote } from "~/kaeso/rates-note";
 import { Share } from "~/kaeso/share";
-import { saveCsv } from "~/kaeso/csv";
 import { BoardFrame } from "~/kaeso/tiles/frame";
 import { TilesHead } from "~/kaeso/tiles/head";
 import { TilesStrip } from "~/kaeso/tiles/strip";
@@ -23,6 +22,7 @@ import { Tiles, TILES_REST, type TileGroup } from "~/kaeso/tiles/tiles";
 import { projectPath } from "~/shell/pages";
 import { useProjectRights } from "~/auth/rights";
 import { useMinute } from "~/kaeso/use-minute";
+import { sayPartIsMissing } from "~/shell/late";
 import { useBar, usePhone } from "~/shell/use-phone";
 import { COUNTED, ORG_SPLITS, PATHS, PROJECT_SPLITS, SMALL, type BoardSearch, type Only } from "./address";
 import { requestsOf } from "./requests";
@@ -31,15 +31,13 @@ import { BoardFilters } from "./board-filters";
 import { details } from "./board-says";
 import { BoardTabs } from "./board-tabs";
 import { useNames } from "./names";
-import { boardCsv, SplitList, type SplitListProps } from "./split-list";
+import { SplitList, type SplitListProps } from "./split-list";
 import { MEASURES, type Measure } from "./measures";
-import { against, amount, course, daysShown, keyOf, nth, seenAt, together, tones, type SplitGroup } from "./split";
+import { against, amount, course, daysShown, keyOf, OTHERS, nth, seenAt, together, tones, type SplitGroup } from "./split";
 import { beforeName, changeText, everyName, measureName, splitName, stepNames } from "./words";
 
 // A small window's bar has room for so many tabs in whole words; the others wait behind "More".
 const TABS_IN_BAR = 3;
-// Everything the answer doesn't list, as one.
-const OTHERS = "board:others";
 
 export interface UsageBoardProps extends Sight {
   org: string;
@@ -110,6 +108,8 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
   const held = split && search.at ? split.steps.indexOf(search.at) : -1;
   // What was pointed at may be beyond a shorter answer that came meanwhile.
   const at = split && pointed !== null && pointed < split.steps.length ? pointed : held >= 0 ? held : null;
+  // A list stays as it is while the pointer crosses the bars over it: rows and columns that came and went would push it about.
+  const fixed = list ? (held >= 0 ? held : null) : at;
   const before = !!search.before && counted !== "none";
   const running = !!split && !before && split.to >= utcDay(new Date());
   const stepsOf = (g: SplitGroup) => course(before ? g.steps_before : g.steps, measure);
@@ -205,8 +205,8 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
       back={open ? { label: everyName(by), go: () => set({ open: undefined, into: undefined }) } : undefined}
     />
   );
-  // The figures are of what the head speaks of: a step, or the time before.
-  const seen = (g: SplitGroup) => seenAt(g, at, before, running);
+  // The figures are of what the board shows or the list is held at: a step, or the time before.
+  const seen = (g: SplitGroup) => seenAt(g, fixed, before, running);
   const table: SplitListProps | undefined = whole && {
     groups: parts.map(seen),
     other: left ? { group: seen(left), label: others } : undefined,
@@ -217,10 +217,10 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
     counted,
     money,
     showCost,
-    timed: list && at === null && !before && reaches && seesLog && !isLogged(partsBy),
+    timed: list && fixed === null && !before && reaches && seesLog && !isLogged(partsBy),
     reaches,
   };
-  const days = split ? daysShown(split, at, before) : { from, to };
+  const days = split ? daysShown(split, fixed, before) : { from, to };
   // Only a project has a log, so a group leads to its requests where one stands on the way.
   const requests = (key?: string): string | undefined => {
     const only: { [K in SplitBy]?: string } = { ...search.only, ...(one && { [by]: keyOf(one) }), ...(key === undefined ? {} : { [partsBy]: key }) };
@@ -250,7 +250,9 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
             ? { variant: "quiet" as const, icon: icons.download, "aria-label": t("kaeso.analytics.export", "Export") }
             : { leadingIcon: icons.download, children: t("kaeso.analytics.export", "Export") })}
           disabled={!table || !parts.length || !!far}
-          onClick={() => table && saveCsv(`kaeso-${PATHS[partsBy]}-${days.from}-${days.to}.csv`, boardCsv(table))}
+          onClick={() =>
+            table && void import("./board-csv").then((m) => m.saveBoard(`kaeso-${PATHS[partsBy]}-${days.from}-${days.to}.csv`, table), sayPartIsMissing)
+          }
         />
       )}
     </>
