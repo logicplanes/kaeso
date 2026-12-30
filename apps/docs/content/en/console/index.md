@@ -36,11 +36,7 @@ A list, such as API keys or members, is a single Tab stop. Move between its rows
 
 ## See the version and what's new
 
-**About**, the last page of the settings, is open to everyone. It names the version your install runs, which opens the release's notes, and leads to the license with the third-party notices, this documentation and the source code. **Report a problem** shows the version, how Kaeso is installed (to instance admins) and your browser: **Open GitHub** starts a report with them filled in, and **Copy details** copies them. Whether Kaeso is up to date stands in **Settings** › **Instance** › **Updates**.
-
-**Something not right?** says in one line which Kaeso you use and with which browser and system; instance admins also see how Kaeso was installed. Press the line to read all of it, with the console's own version. **Copy details** copies it for an issue, and **Report a problem** opens Kaeso's issue form on GitHub. When the console is of another version than the gateway, the page says so and asks you to reload it.
-
-The page ends with links to the documentation, the changelog, the website and the source code, and to the license, notices and security policy.
+**About**, the last page of the settings, is open to everyone. It names the version your install runs, which opens the release's notes, and leads to the license with the third-party notices, this documentation and the source code. **Report a problem** shows the version, how Kaeso is installed (to instance admins) and your browser: **Open GitHub** starts a report with them filled in, and **Copy details** copies them. Whether Kaeso is up to date stands in **Settings** › **Instance** › **Updates**. When the console is of another version than the gateway, the page says so and asks you to reload it.
 
 ## Next steps
 
