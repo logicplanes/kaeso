@@ -114,7 +114,7 @@ function Rail({ none, org, project, update, left }: RailProps) {
       foot={
         <>
           <AppSidebar.RailItem icon={icons.help} label={t("account.about.docs", "Documentation")} href={docsPage("/")} external />
-          <AccountSwitcher org={org} />
+          <AccountSwitcher />
         </>
       }
     >

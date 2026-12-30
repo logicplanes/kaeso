@@ -22,7 +22,6 @@ import { forgetRecent, pinRecent, useRecent, type RecentEntity, type RecentIcons
 import type { LeftPages, MarkedPages } from "./app-sidebar";
 import { placeOf } from "./areas";
 import { useLeftPages } from "./left-pages";
-import { useLastSettings } from "./settings-groups";
 import { sayPartIsMissing } from "./late";
 import { PagePending, RoutePending } from "./route-pending-load";
 import { byUse } from "./project-list";
@@ -120,18 +119,13 @@ export function useSignOut(): () => Promise<void> {
   };
 }
 
-export function AccountMenu({ org, onCreate }: { org: string | undefined; onCreate: () => void }) {
+export function AccountMenu({ onCreate }: { onCreate: () => void }) {
   const session = useSession();
   const memberships = useMemberships();
-  const settings = useLastSettings(org);
-
   const signOut = useSignOut();
 
   return (
     <>
-      <Menu.LinkItem icon={icons.settings} href={settings}>
-        {t("common.settings", "Settings")}
-      </Menu.LinkItem>
       {memberships.length === 0 && session.can_create_orgs && (
         <Menu.Item icon={icons.add} onClick={onCreate}>
           {t("shell.createOrg", "Create organization")}

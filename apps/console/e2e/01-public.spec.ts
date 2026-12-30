@@ -44,15 +44,7 @@ test("the setup page of a set-up install says so and leads to sign-in", async ({
 test("sign out, a wrong password, then sign in", async ({ page }) => {
   await signInWithPassword(page, OWNER.email, PASSWORD);
   await expectSignedIn(page);
-  await page.getByRole("button", { description: "Settings and sign out" }).click();
-  const rows = page.getByRole("menu").getByRole("menuitem");
-  await expect(rows.last()).toHaveText("Sign out");
-  const gaps = await rows.evaluateAll((all) => {
-    const boxes = all.map((row) => (row as unknown as { getBoundingClientRect(): { top: number; bottom: number } }).getBoundingClientRect());
-    return boxes.slice(1).map((box, i) => Math.round(box.top - (boxes[i]?.bottom ?? Number.NaN)));
-  });
-  expect(gaps.length).toBeGreaterThan(0);
-  expect(gaps, "every row of the account menu stands directly under the one before").toEqual(gaps.map(() => 0));
+  await page.getByRole("button", { description: "Sign out and more" }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in/);
   await enterEmail(page, OWNER.email);

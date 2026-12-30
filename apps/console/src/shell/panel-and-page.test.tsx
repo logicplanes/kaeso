@@ -70,10 +70,9 @@ describe("a panel that only looks over the page", () => {
     expect(window.localStorage.getItem(HIDDEN)).toBe("true");
   });
 
-  it("goes with the page from the organization's and the person's menu, and with a page of its own", async () => {
+  it("goes with the page when the keyboard leads to Settings", async () => {
     const { user, router, wrong } = await onTablet();
-    await user.click(within(nav()).getByRole("button", { name: /Ada|Grace|Account/, description: "Settings and sign out" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Settings" }));
+    await user.keyboard("gs");
     await waitFor(() => expect(over()).toBe(false));
     expect(router.state.location.pathname).toBe("/settings/account/profile");
     expect(wrong()).toBe(0);

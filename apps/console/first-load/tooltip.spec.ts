@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { ORIGIN, served, test } from "./answers";
+import { ORIGIN, served, sessionAs, test } from "./answers";
 
 const PROJECTS = "/orgs/org_northwind/projects";
 const LIMITS = "/orgs/org_northwind/projects/proj_checkout/limits";
@@ -9,7 +9,7 @@ const openTooltip = (tab: Page) => tab.locator('[role="tooltip"][data-open]');
 const rail = (tab: Page) => tab.locator("[data-sidebar-rail] button[aria-haspopup=menu]");
 
 const MENUS: { menu: string; path: string; opener: (tab: Page) => Locator; entry: string | RegExp }[] = [
-  { menu: "the account's menu", path: PROJECTS, opener: (tab) => rail(tab).last(), entry: "Settings" },
+  { menu: "the account's menu", path: PROJECTS, opener: (tab) => rail(tab).last(), entry: "Send feedback" },
   { menu: "the organizations' menu", path: PROJECTS, opener: (tab) => rail(tab).first(), entry: /Northwind Labs/ },
   { menu: "what can be created", path: LIMITS, opener: (tab) => tab.getByRole("button", { name: "Create", exact: true }), entry: /./ },
   { menu: "a row's menu", path: LIMITS, opener: (tab) => tab.getByRole("button", { name: /^Actions for the monthly spend/ }), entry: /./ },
@@ -42,6 +42,7 @@ for (const { menu, path, opener, entry } of MENUS)
       // Safari on a Mac gives a focus no ring that a page could ask about, so there the library has a way of its own.
       await tab.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "MacIntel" }));
       await served(tab, answers);
+      await sessionAs(tab, answers, () => ({ feedback: true }));
       await tab.goto(ORIGIN + path);
       const button = opener(tab);
       await expect(button).toBeVisible();
