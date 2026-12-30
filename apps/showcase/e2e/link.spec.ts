@@ -62,3 +62,36 @@ test("a name in a table shows its line under the pointer, and a page to read nex
   await card.hover();
   await expect.poll(fill).not.toBe(rest);
 });
+
+// Each kind but the page to read next, which wraps its words.
+const KINDS = ["inline", "action", "quiet", "standalone", "heading"];
+const PLACES = {
+  "a column": { outer: "", inner: "display: flex; flex-direction: column", link: "truncate" },
+  "a row": { outer: "", inner: "display: flex", link: "min-w-0 truncate" },
+  "a table's cell": { outer: "display: table", inner: "display: table-cell; width: 100%; max-width: 0", link: "block truncate" },
+};
+
+test("a link too long for its place is cut off there, whatever its kind", async ({ page }) => {
+  await open(page, "/components/link/states");
+  for (const kind of KINDS)
+    for (const [name, place] of Object.entries(PLACES)) {
+      const found = await page
+        .locator(`[data-cell="${kind}-rest"] a`)
+        .first()
+        .evaluate((node, at) => {
+          const [outer, inner, link] = [document.createElement("div"), document.createElement("div"), node.cloneNode() as HTMLElement];
+          outer.style.cssText = `width: 120px; ${at.outer}`;
+          inner.style.cssText = at.inner;
+          link.classList.add(...at.link.split(" "));
+          link.textContent = "Answers for customers who write in after closing time";
+          inner.append(link);
+          outer.append(inner);
+          document.body.append(outer);
+          const [box, room] = [link.getBoundingClientRect(), outer.getBoundingClientRect()];
+          const said = { beyond: Math.max(0, Math.round(box.right - room.right) - 2), cutOff: link.scrollWidth > link.clientWidth };
+          outer.remove();
+          return said;
+        }, place);
+      expect.soft(found, `${kind} in ${name}`).toEqual({ beyond: 0, cutOff: true });
+    }
+});

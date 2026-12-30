@@ -62,8 +62,9 @@ export const Link = forwardRef<HTMLAnchorElement, LinkProps>(function Link(
         variant !== "inline" && "tap-target",
         // The padding sits inside the negative margins: measured with it, a width limit such as a row of actions'
         // max-w-full would take the padding from the text and wrap its last word. In a column a link is as wide as its
-        // words, or an empty half of the page would lead away.
-        variant !== "card" && "box-content w-fit active:opacity-60",
+        // words, or an empty half of the page would lead away, and never wider than the column: one that is cut off
+        // stays on one line, which `w-fit` alone would make as long as all its words.
+        variant !== "card" && "box-content w-fit max-w-full active:opacity-60",
         KAESO_LINK_VARIANTS.variant[variant].classes,
         variant === "card" && isExternal && "pe-36",
         className,
