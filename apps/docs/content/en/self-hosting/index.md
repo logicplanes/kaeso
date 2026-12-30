@@ -24,7 +24,7 @@ Kaeso runs on your server as one Docker Compose project. The [quick start](../ge
 - [Health and metrics](monitoring.md): Check health, scrape Prometheus metrics and read the logs.
 - [Troubleshooting](troubleshooting.md): Find the fix for a problem you see.
 - [Several gateways](scaling.md): Run more than one gateway behind Caddy or a load balancer, and know what they share.
-- [Performance](performance.md): See how much time, CPU and memory Kaeso adds next to LiteLLM, Bifrost and Portkey on BerriAI's benchmark.
+- [Performance](performance.md): See how much time, CPU and memory Kaeso adds next to other gateways on BerriAI's benchmark.
 - [Post-quantum cryptography](post-quantum.md): See what protects an install against a quantum computer, and how to check it.
 - [What Kaeso sends home](usage-report.md): See the anonymous daily usage report field by field, how an install agrees to it, and how to turn it off.
 - [Feedback from the console](feedback.md): See what Send feedback sends, how the gateway signs it, and turn it off.

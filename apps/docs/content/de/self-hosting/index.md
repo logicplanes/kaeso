@@ -24,7 +24,7 @@ Kaeso läuft auf Ihrem Server als ein Docker-Compose-Projekt. Der [Schnellstart]
 - [Zustand und Metriken](monitoring.md): Prüfen Sie den Zustand, lesen Sie Prometheus-Metriken ab und lesen Sie die Protokolle.
 - [Fehlerbehebung](troubleshooting.md): Finden Sie die Lösung für ein Problem, das Sie sehen.
 - [Mehrere Gateways](scaling.md): Betreiben Sie mehr als ein Gateway hinter Caddy oder einem Load Balancer und wissen Sie, was sie teilen.
-- [Leistung](performance.md): Sehen Sie, wie viel Zeit, CPU und Speicher Kaeso neben LiteLLM, Bifrost und Portkey in BerriAIs Benchmark hinzufügt.
+- [Leistung](performance.md): Sehen Sie, wie viel Zeit, CPU und Speicher Kaeso neben anderen Gateways in BerriAIs Benchmark hinzufügt.
 - [Post-Quanten-Kryptografie](post-quantum.md): Sehen Sie, was eine Installation vor einem Quantencomputer schützt, und wie Sie es prüfen.
 - [Was Kaeso nach Hause sendet](usage-report.md): Sehen Sie den anonymen täglichen Nutzungsbericht Feld für Feld, wie eine Installation ihm zustimmt und wie Sie ihn ausschalten.
 - [Feedback aus der Konsole](feedback.md): Sehen Sie, was Feedback senden überträgt und wie das Gateway es signiert, und schalten Sie es aus.

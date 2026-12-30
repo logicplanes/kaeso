@@ -18,14 +18,14 @@
   <br>
 </div>
 
-<a href="https://kaeso.app/benchmarks/0.10.7">
+<a href="https://kaeso.app/benchmarks/0.12.2">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/numbers-dark.svg">
-    <img alt="53 providers behind one API, 7,957 requests per second on two shared vCPUs with request logs off, 1.6 ms added at p99 with 16 clients, MIT licensed with no paid edition" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/numbers-light.svg" width="100%">
+    <img alt="53 providers behind one API, 8,100 requests per second on two cores with request logs off, 1.3 ms added at p99 with 16 clients, MIT licensed with no paid edition" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/numbers-light.svg" width="100%">
   </picture>
 </a>
 
-<p align="center"><sub>Kaeso 0.10.7 with request logs off, against a mock provider. Not comparable with the <a href="#speed">gateway chart</a> below. <a href="https://kaeso.app/benchmarks/0.10.7">The benchmark</a>.</sub></p>
+<p align="center"><sub>Kaeso 0.12.2 with request logs off, against a mock provider. <a href="https://kaeso.app/benchmarks/0.12.2">The benchmark</a>.</sub></p>
 
 <br>
 
@@ -107,25 +107,27 @@ Models, prices and limits come from [KPMR](https://kpmr.kaeso.app), the Kaeso Pr
 
 ## Speed
 
+At full load, Kaeso 0.12.2 is level with Agentgateway 1.8.1: 8,100 and 8,073 requests a second on two CPU cores, with overlapping rounds. Agentgateway and GoModel deliver the first token sooner and need less memory, and Kaeso needs PostgreSQL and Valkey beside it.
+
 <a href="https://kaeso.app/benchmarks">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/benchmark-dark.svg">
-    <img alt="Requests per second on two cores: Kaeso 5,506; Kaeso with request logs on 4,550; Bifrost 2,223; LiteLLM Rust 700; Portkey 681; LiteLLM Python 52" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/benchmark-light.svg" width="100%">
+    <img alt="Requests per second on two cores: Kaeso 0.12.2 8,100; Agentgateway 8,073; Kaeso with request logs on 6,422; GoModel 4,828; Bifrost 2,335; LiteLLM Rust 681; Portkey 676; LiteLLM Python 89" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/benchmark-light.svg" width="100%">
   </picture>
 </a>
 
-<sub>Requests per second of Kaeso 0.10.5 and other gateways on BerriAI's <a href="https://github.com/BerriAI/ai-gateway-bench">ai-gateway-bench</a> with 64 clients, each gateway on two dedicated cores, median of three rounds, run by Kaeso's author. <a href="https://kaeso.app/benchmarks">Image digests, raw data and how to rerun it</a>. Every release is also measured against the one before it: <a href="https://github.com/logicplanes/kaeso-benchmarks">release benchmarks</a>.</sub>
+<sub>Requests per second of Kaeso 0.12.2 and other gateways on BerriAI's <a href="https://github.com/BerriAI/ai-gateway-bench">ai-gateway-bench</a> with 64 clients, each gateway on two dedicated cores, median of three rounds on 30 December 2026, run by Kaeso's author. <a href="https://kaeso.app/benchmarks/0.12.2">Every gateway's settings, image digests, raw data and how to rerun it</a>. Every release is also measured against the one before it: <a href="https://github.com/logicplanes/kaeso-benchmarks">release benchmarks</a>.</sub>
 
-With request logs off, Kaeso 0.10.7 serves 59% more requests per second than 0.10.6:
+Kaeso 0.12.2 serves 68% more requests a second than 0.8.0 with request logs off and 51% more with them on. That gain came with 0.10.7: 0.12.2 shows no speed difference from it.
 
-<a href="https://kaeso.app/benchmarks/0.10.7">
+<a href="https://kaeso.app/benchmarks/0.12.2-paired">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/versions-dark.svg">
-    <img alt="Requests per second on two shared vCPUs, request logs off: Kaeso 0.10.7 7,957; Kaeso 0.10.6 5,004; Kaeso 0.8.0 4,855" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/versions-light.svg" width="100%">
+    <img alt="Requests per second on two shared vCPUs, request logs off: Kaeso 0.12.2 7,323; Kaeso 0.10.7 7,203; Kaeso 0.8.0 4,357" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/versions-light.svg" width="100%">
   </picture>
 </a>
 
-<sub>The same benchmark, mean of 20 paired rounds. It ran on another machine, where the load had more CPUs, so its numbers don't compare with the chart above. <a href="https://kaeso.app/benchmarks/0.10.7">The run, with request logs on too</a>.</sub>
+<sub>The same benchmark, mean of 20 paired rounds. It ran on another machine, where the load had more CPUs, so its numbers don't compare with the chart above. <a href="https://kaeso.app/benchmarks/0.12.2-paired">The run, with request logs on too</a>.</sub>
 
 ## Trust
 
