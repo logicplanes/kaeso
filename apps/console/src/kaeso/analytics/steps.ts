@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import type { BoardSearch } from "./address";
+import { boardSearch, type BoardSearch } from "./address";
 
 declare module "@tanstack/react-router" {
   interface HistoryState {
@@ -11,14 +11,22 @@ declare module "@tanstack/react-router" {
 /**
  * Changes what the address of a board says. A `step` is one the browser's Back undoes. `back` undoes it from the page itself: it
  * goes back to where the step was taken from, so opening and closing leaves nothing behind. Everything else changes in place.
+ * Every change builds on the newest address, not on the one last drawn: two quick presses both count.
  */
-export function useSteps(search: BoardSearch): (next: BoardSearch, how?: "step" | "back") => void {
+export function useSteps(): (next: BoardSearch, how?: "step" | "back") => void {
   const router = useRouter();
   return (next, how) => {
-    const to = { ...search, ...next };
-    const steps = router.history.location.state.steps ?? [];
-    const behind = how === "back" ? steps.lastIndexOf(JSON.stringify(to)) : -1;
-    if (behind >= 0) router.history.go(behind - steps.length);
-    else void router.navigate({ to: ".", search: to, replace: how !== "step", state: { steps: how === "step" ? [...steps, JSON.stringify(search)] : steps } });
+    if (how === "back") {
+      const { search, state } = router.latestLocation;
+      const behind = (state.steps ?? []).lastIndexOf(JSON.stringify({ ...boardSearch(search), ...next }));
+      if (behind >= 0) return router.history.go(behind - (state.steps ?? []).length);
+    }
+    let before: BoardSearch = {};
+    void router.navigate({
+      to: ".",
+      search: (now: Record<string, unknown>) => ({ ...(before = boardSearch(now)), ...next }),
+      replace: how !== "step",
+      state: ({ steps = [] }) => ({ steps: how === "step" ? [...steps, JSON.stringify(before)] : steps }),
+    });
   };
 }
