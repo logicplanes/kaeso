@@ -394,10 +394,21 @@ impl Docker {
     }
 
     pub async fn stop(&self, id: &str, seconds: u32) -> Result<(), DockerError> {
+        self.stop_with(None, id, seconds).await
+    }
+
+    // `signal` in place of the container's own, SIGTERM.
+    pub async fn stop_with(
+        &self,
+        signal: Option<&str>,
+        id: &str,
+        seconds: u32,
+    ) -> Result<(), DockerError> {
+        let signal = signal.map_or_else(String::new, |s| format!("&signal={s}"));
         self.answered(
             Method::POST,
             "stop a container",
-            &format!("containers/{}/stop?t={seconds}", encode(id)),
+            &format!("containers/{}/stop?t={seconds}{signal}", encode(id)),
             None,
             &[StatusCode::NOT_MODIFIED],
             Duration::from_secs(u64::from(seconds)) + self.timeouts.stop_grace,

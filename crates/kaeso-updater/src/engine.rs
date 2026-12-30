@@ -34,6 +34,8 @@ const REMOVED: &str = "was removed by another command, such as `docker compose u
 const DETAIL_LINES: usize = 4;
 const KILLED: i64 = 137;
 const NEVER_STARTED: &str = "0001-01-01";
+// Tells a gateway that another one serves in its place (`kaeso_server::serve::run_until`).
+const HAND_OVER: &str = "SIGUSR1";
 
 #[derive(Clone, Debug)]
 pub struct Settings {
@@ -133,6 +135,7 @@ struct Prepared {
     manifest: Manifest,
     pulled: Vec<(Image, Value)>,
     place: Option<Place>,
+    beside: bool,
 }
 
 #[derive(Debug)]
@@ -282,11 +285,16 @@ impl Engine {
     fn step(&self, step: Step) {
         tracing::info!(step = step.as_str(), "update step");
         self.update(|s| s.job.step = step);
-        if matches!(step, Step::Switching | Step::Migrating | Step::Online)
+        if self.kaeso_is_away(step)
             && let Err(e) = self.settings.maintenance.set(step)
         {
             tracing::warn!(error = %e, "cannot write the maintenance flag");
         }
+    }
+
+    fn kaeso_is_away(&self, step: Step) -> bool {
+        matches!(step, Step::Switching | Step::Migrating | Step::Online)
+            && !self.snapshot().is_some_and(|s| s.beside)
     }
 
     async fn clear_maintenance(&self) -> Result<(), std::io::Error> {
@@ -345,7 +353,12 @@ impl Engine {
         if let Some(place) = &prepared.place {
             return self.apply(place, &prepared.from, &to).await;
         }
-        if let Err(e) = self.settings.maintenance.set(Step::Switching) {
+        if let Err(f) = self.record(|s| s.beside = prepared.beside) {
+            return self.end(JobState::Failed, Some(f)).await;
+        }
+        if !prepared.beside
+            && let Err(e) = self.settings.maintenance.set(Step::Switching)
+        {
             let f = fail(
                 Reason::StateUnwritable,
                 format!(
@@ -355,16 +368,17 @@ impl Engine {
             return self.end(JobState::Failed, Some(f)).await;
         }
         self.step(Step::Switching);
-        // Every replica of a service stops before any new one starts, so no old gateway runs
-        // against a database the new one is migrating.
+        // Unless the gateways can run side by side, every one of them stops before any new one
+        // starts, so no old gateway runs against a database the new one is migrating.
         let mut targets = Vec::new();
         for service in ORDER {
             let group = match self.current(&prepared, service).await {
                 Ok(group) => group,
                 Err(f) => return self.roll_back(f).await,
             };
+            let runs_on = prepared.beside && service == Service::Gateway;
             for target in &group {
-                if let Err(f) = self.retire(target).await {
+                if let Err(f) = self.retire(target, runs_on).await {
                     return self.roll_back(f).await;
                 }
             }
@@ -435,7 +449,10 @@ impl Engine {
             };
             for c in listed {
                 let new = |w: &&Switched| w.new_id.as_ref() == Some(&c.id);
-                if saved.switched.iter().any(|w| new(&w)) {
+                let serves_on = |w: &&Switched| {
+                    saved.beside && w.service == Service::Gateway && w.old_id == c.id
+                };
+                if saved.switched.iter().any(|w| new(&w) || serves_on(&w)) {
                     continue;
                 }
                 let runs = self.docker.inspect(&c.id).await.is_ok_and(|doc| {
@@ -825,7 +842,12 @@ impl Engine {
                 tracing::warn!(error = %e, image = %image.reference(), "cannot tag the new image");
             }
         }
+        let beside = saved.as_ref().is_some_and(|s| s.beside);
         let old: Vec<Switched> = saved.map(|s| s.switched).unwrap_or_default();
+        if beside {
+            let gateways = old.iter().filter(|w| w.service == Service::Gateway);
+            futures::future::join_all(gateways.map(|w| self.hand_over(w))).await;
+        }
         let mut left = Vec::new();
         for w in &old {
             if let Err(e) = self.remove_previous(&w.old_id).await {
@@ -857,6 +879,41 @@ impl Engine {
             Some(fail(Reason::DockerUnavailable, detail)),
         )
         .await;
+    }
+
+    // The new gateways serve, so the previous one only finishes what it has begun.
+    async fn hand_over(&self, w: &Switched) {
+        let usual = w.stop_seconds.unwrap_or(self.settings.stop_seconds);
+        let known = match self.docker.inspect(&w.old_id).await {
+            Ok(c) => clone::hands_over(&c),
+            Err(e) if e.is_missing() => return,
+            Err(e) => {
+                tracing::warn!(error = %e, container = %w.name, "cannot look at the previous gateway; it gets the usual time to stop");
+                None
+            }
+        };
+        let (signal, seconds) = match known {
+            Some(more) => (Some(HAND_OVER), usual.saturating_add(more)),
+            None => (None, usual),
+        };
+        let asked = tokio::time::Instant::now();
+        let Err(e) = self.docker.stop_with(signal, &w.old_id, seconds).await else {
+            return;
+        };
+        // The call waits as long as the gateway takes, and something in between may give up on it.
+        tracing::warn!(error = %e, container = %w.name, "cannot wait for the previous gateway in one call; looking at it instead");
+        let until = asked + Duration::from_secs(seconds.into());
+        while tokio::time::Instant::now() < until && self.runs(&w.old_id).await {
+            tokio::time::sleep(self.settings.poll).await;
+        }
+    }
+
+    // Also `true` when Docker doesn't say.
+    async fn runs(&self, id: &str) -> bool {
+        match self.docker.inspect(id).await {
+            Ok(c) => c.pointer("/State/Running").and_then(Value::as_bool) == Some(true),
+            Err(e) => !e.is_missing(),
+        }
     }
 
     async fn leave_to_a_person(&self, failure: Failure) {
@@ -1018,12 +1075,21 @@ impl Engine {
         };
         let migrates = self.migrates(&from, &manifest, running.as_deref()).await;
         self.update(|s| s.migrates = migrates);
+        // Compose, which applies a changed compose.yaml, stops what it replaces first.
+        let beside = place.is_none()
+            && !migrates
+            && self
+                .targets(&project, Service::Gateway, &manifest)
+                .await?
+                .iter()
+                .all(|t| clone::can_run_twice(&t.container));
         Ok(Prepared {
             from,
             project,
             manifest,
             pulled,
             place,
+            beside,
         })
     }
 
@@ -1262,8 +1328,9 @@ impl Engine {
         Ok(spec)
     }
 
-    // Stops the running container and frees its name; the service is away from here on.
-    async fn retire(&self, t: &Target) -> Result<(), Failure> {
+    // Stops the running container and frees its name; the service is away from here on. A gateway
+    // that `runs_on` keeps serving under its other name.
+    async fn retire(&self, t: &Target, runs_on: bool) -> Result<(), Failure> {
         let docker = |e: crate::docker::DockerError| fail(Reason::DockerUnavailable, e);
         self.spec_of(t)?;
         let stop_seconds = clone::stop_timeout(&t.container);
@@ -1277,10 +1344,12 @@ impl Engine {
                 stop_seconds,
             })
         })?;
-        self.docker
-            .stop(&t.id, stop_seconds.unwrap_or(self.settings.stop_seconds))
-            .await
-            .map_err(docker)?;
+        if !runs_on {
+            self.docker
+                .stop(&t.id, stop_seconds.unwrap_or(self.settings.stop_seconds))
+                .await
+                .map_err(docker)?;
+        }
         self.docker
             .rename(&t.id, &format!("{}{PREVIOUS_SUFFIX}", t.name))
             .await

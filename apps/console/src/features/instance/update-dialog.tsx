@@ -35,7 +35,7 @@ function Question({ version, open, onOpenChange, onStarted }: UpdateDialogProps)
       onOpenChange={onOpenChange}
       busy={start.isPending}
       title={t("instance.updates.confirmTitle", "Update to Kaeso {version}?", { version })}
-      description={t("instance.updates.confirmHint", "Kaeso is unavailable for about a minute; apps get an error that asks them to try again.")}
+      description={t("instance.updates.confirmHint", "Kaeso may be unavailable for up to a minute; apps then get an error that asks them to try again.")}
       onSubmit={() => start.mutate()}
       submitLabel={t("instance.updates.updateNow", "Update now")}
     >

@@ -1421,16 +1421,6 @@ async fn an_update_whose_state_cannot_be_saved_never_starts() {
     assert!(world.calls("").is_empty());
 }
 
-fn fresh(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("kaeso-updater-{name}-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    for sub in ["maintenance", "state"] {
-        std::fs::create_dir_all(dir.join(sub)).unwrap();
-    }
-    std::fs::write(dir.join("compose.yaml"), compose_text(FROM)).unwrap();
-    dir
-}
-
 fn interrupted(step: Step, switched: Vec<Switched>) -> Saved {
     let mut saved = Saved::new(Job {
         id: JOB.into(),

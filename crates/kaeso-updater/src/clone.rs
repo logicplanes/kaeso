@@ -3,6 +3,7 @@ use serde_json::{Map, Value, json};
 pub const IMAGE_LABEL: &str = "com.docker.compose.image";
 pub const VERSION_LABEL: &str = "org.opencontainers.image.version";
 pub const START_PERIOD_LABEL: &str = "app.kaeso.updater.start-period-was";
+pub const HANDS_OVER_LABEL: &str = "app.kaeso.hands-over";
 const NO_START_PERIOD: &str = "none";
 
 const SAME_AS_IMAGE: &[&str] = &[
@@ -77,6 +78,44 @@ pub fn stop_timeout(container: &Value) -> Option<u32> {
         .pointer("/Config/StopTimeout")
         .and_then(Value::as_u64)
         .and_then(|s| u32::try_from(s).ok())
+}
+
+// How long a gateway may take to hand over to another one, as its image says. One that says
+// nothing doesn't know the signal, and process 1 of a container ignores what it doesn't know.
+pub fn hands_over(container: &Value) -> Option<u32> {
+    container
+        .pointer("/Config/Labels")?
+        .get(HANDS_OVER_LABEL)?
+        .as_str()?
+        .parse()
+        .ok()
+}
+
+// Whether another container with the same settings can run at the same time: not with a port of
+// the host, an address of its own or somebody else's network.
+pub fn can_run_twice(container: &Value) -> bool {
+    let host = |key: &str| container.pointer(&format!("/HostConfig/{key}"));
+    let publishes = host("PortBindings")
+        .and_then(Value::as_object)
+        .is_some_and(|ports| !ports.is_empty())
+        || host("PublishAllPorts").and_then(Value::as_bool) == Some(true);
+    let borrowed = host("NetworkMode")
+        .and_then(Value::as_str)
+        .is_some_and(|mode| mode == "host" || mode.starts_with("container:"));
+    let has_address = container
+        .pointer("/NetworkSettings/Networks")
+        .and_then(Value::as_object)
+        .is_some_and(|networks| {
+            networks.values().any(|network| {
+                ["IPv4Address", "IPv6Address"].iter().any(|key| {
+                    network
+                        .pointer(&format!("/IPAMConfig/{key}"))
+                        .and_then(Value::as_str)
+                        .is_some_and(|address| !address.is_empty())
+                })
+            })
+        });
+    !publishes && !borrowed && !has_address
 }
 
 pub fn version_of(image: &Value) -> Option<&str> {
@@ -458,5 +497,43 @@ mod tests {
         );
         assert_eq!(version_of(&old_image()), Some("40.2.0"));
         assert_eq!(version_of(&json!({})), None);
+    }
+
+    #[test]
+    fn a_gateway_says_how_long_it_may_hand_over() {
+        let labelled = |value: &str| json!({ "Config": { "Labels": { HANDS_OVER_LABEL: value } } });
+        assert_eq!(hands_over(&labelled("600")), Some(600));
+        assert_eq!(hands_over(&labelled("soon")), None);
+        assert_eq!(hands_over(&json!({ "Config": { "Labels": {} } })), None);
+        assert_eq!(hands_over(&json!({ "Config": { "Labels": null } })), None);
+    }
+
+    #[test]
+    fn only_a_container_without_a_port_or_address_of_its_own_can_run_twice() {
+        let container = |host: Value, address: Value| json!({ "HostConfig": host, "NetworkSettings": { "Networks": { "kaeso_edge": { "IPAMConfig": address } } } });
+        let bridge =
+            json!({ "NetworkMode": "kaeso_edge", "PortBindings": {}, "PublishAllPorts": false });
+        assert!(can_run_twice(&container(bridge.clone(), Value::Null)));
+        assert!(can_run_twice(&container(
+            bridge.clone(),
+            json!({ "IPv4Address": "" })
+        )));
+        for address in ["IPv4Address", "IPv6Address"] {
+            assert!(!can_run_twice(&container(
+                bridge.clone(),
+                json!({ address: "192.0.2.7" })
+            )));
+        }
+        for host in [
+            json!({ "PortBindings": { "8080/tcp": [{ "HostPort": "8080" }] } }),
+            json!({ "PublishAllPorts": true }),
+            json!({ "NetworkMode": "host" }),
+            json!({ "NetworkMode": "container:proxy" }),
+        ] {
+            assert!(
+                !can_run_twice(&container(host.clone(), Value::Null)),
+                "{host}"
+            );
+        }
     }
 }

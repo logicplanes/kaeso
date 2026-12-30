@@ -71,6 +71,10 @@ pub struct Container {
     pub exit_code: Option<i64>,
     pub logs: String,
     pub cmd: Vec<String>,
+    // On a port of the host, so no other container can stand beside it.
+    pub published: bool,
+    // Runs on for as many looks at it, as a gateway with open streams does.
+    pub ends_after: Option<u32>,
 }
 
 impl Container {
@@ -110,6 +114,10 @@ pub struct Daemon {
     pub images: HashMap<String, Value>,
     pub calls: Vec<String>,
     pub stops: Vec<(String, String)>,
+    // The signals other than a container's own, with the container.
+    pub signals: Vec<(String, String)>,
+    // Something between the updater and Docker gives up on a call that takes long.
+    pub gives_up_on_signals: bool,
     pub fail_pull: bool,
     pub pulled_version: Option<String>,
     pub new_health: HashMap<String, Health>,
@@ -169,6 +177,8 @@ pub fn runner(job: &str, task: &str, code: Option<i64>) -> Container {
         exit_code: code,
         logs: format!("{task} said its last words\n"),
         cmd: Vec::new(),
+        published: false,
+        ends_after: None,
     }
 }
 
@@ -207,6 +217,16 @@ fn switched(c: &Container) -> bool {
 }
 
 impl Daemon {
+    // The Compose package's gateway: only Caddy reaches it, so another one can serve beside it.
+    pub fn behind_caddy() -> Daemon {
+        let mut d = Daemon::install();
+        for c in &mut d.containers {
+            c.published = false;
+        }
+        d
+    }
+
+    // An install whose gateway is published on a port of the host.
     pub fn install() -> Daemon {
         let mut d = Daemon::default();
         for service in [Service::Gateway, Service::Console, Service::Updater] {
@@ -252,6 +272,8 @@ impl Daemon {
                 exit_code: None,
                 logs: String::new(),
                 cmd: Vec::new(),
+                published: service == Service::Gateway,
+                ends_after: None,
             });
         }
         let mut proxy = d.container("kaeso-updater-1").unwrap().clone();
@@ -463,6 +485,10 @@ impl Daemon {
 
     fn inspect(c: &mut Container) -> Value {
         c.inspected += 1;
+        if let Some(left) = &mut c.ends_after {
+            *left = left.saturating_sub(1);
+            c.running &= *left > 0;
+        }
         let health = match c.health {
             Health::Healthy => "healthy",
             Health::Unhealthy => "unhealthy",
@@ -483,7 +509,11 @@ impl Daemon {
                 "Labels": c.labels,
                 "Healthcheck": { "Test": ["CMD", "check"] }
             },
-            "HostConfig": { "RestartPolicy": { "Name": "unless-stopped" }, "ReadonlyRootfs": true },
+            "HostConfig": {
+                "RestartPolicy": { "Name": "unless-stopped" },
+                "ReadonlyRootfs": true,
+                "PortBindings": if c.published { json!({ "8080/tcp": [{ "HostPort": "8080" }] }) } else { json!({}) },
+            },
             "NetworkSettings": { "Networks": c.networks.iter().map(|n| (n.clone(), json!({ "Aliases": [c.name, c.labels.get("com.docker.compose.service")] }))).collect::<serde_json::Map<String, Value>>() },
             "Mounts": c.mounts,
             "State": {
@@ -523,6 +553,14 @@ async fn daemon(
     if path.ends_with("/stop") {
         let seconds = q.get("t").cloned().unwrap_or_default();
         d.stops.push((path.clone(), seconds));
+        if let Some(signal) = q.get("signal") {
+            let id = path.split('/').nth(1).unwrap().to_owned();
+            d.signals.push((id.clone(), signal.clone()));
+            if d.gives_up_on_signals {
+                d.find(&id).unwrap().ends_after = Some(5);
+                return StatusCode::GATEWAY_TIMEOUT.into_response();
+            }
+        }
         if let Some(service) = d.recreated_at_stop
             && path.contains(&format!("{service}old"))
         {
@@ -622,6 +660,8 @@ async fn daemon(
                 exit_code: None,
                 logs: String::new(),
                 cmd: serde_json::from_value(spec["Cmd"].clone()).unwrap(),
+                published: false,
+                ends_after: None,
             });
             (StatusCode::CREATED, axum::Json(json!({ "Id": id }))).into_response()
         }
@@ -672,6 +712,10 @@ async fn daemon(
                 exit_code: None,
                 logs: String::new(),
                 cmd: Vec::new(),
+                published: spec["HostConfig"]["PortBindings"]
+                    .as_object()
+                    .is_some_and(|ports| !ports.is_empty()),
+                ends_after: None,
             });
             (StatusCode::CREATED, axum::Json(json!({ "Id": id }))).into_response()
         }
@@ -1040,6 +1084,16 @@ pub fn manifest_for(version: &str, compose: &[u8], shape: &Shape<'_>) -> Vec<u8>
         "compose": { "name": "compose.yaml", "sha256": hex(&Sha256::digest(compose)) },
     }))
     .unwrap()
+}
+
+pub fn fresh(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("kaeso-updater-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    for sub in ["maintenance", "state"] {
+        std::fs::create_dir_all(dir.join(sub)).unwrap();
+    }
+    std::fs::write(dir.join("compose.yaml"), compose_text(FROM)).unwrap();
+    dir
 }
 
 pub struct World {

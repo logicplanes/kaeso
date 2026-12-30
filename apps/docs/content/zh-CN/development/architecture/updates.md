@@ -125,6 +125,16 @@ Release 工作流构建 `kaeso-gateway`、`kaeso-console` 和 `kaeso-updater`，
 
 启动时，更新器最多等待 Docker 两分钟。然后它等待之前遗留的每个 compose 运行器结束，并删除它们。它会完成处于 `online` 的更新，完成新网关变为健康的更新，并回滚其他所有更新。对于应用了文件的更新，如果其 `up` 任务正常结束就完成更新；如果新网关可能已经迁移了数据库，就再次运行 `up`；否则回滚。
 
+### 网关并行运行
+
+如果该版本只更改镜像，其迁移与当前运行版本相同，并且每个网关容器都可以同时运行两份（没有发布端口，没有固定地址，也不使用主机或其他容器的网络，见 `clone.rs`），网关的切换方式就有所不同。记录中的 `beside` 会标明这一点。
+
+1. 维护标志保持关闭，因此 Caddy 继续把请求发送给网关。控制台按上述方式切换。
+2. 更新器把每个正在运行的网关重命名为 `…-previous`，然后以原名称启动其后继者。Caddy 通过网络别名 `gateway` 找到两者，连接被拒绝时使用另一个。
+3. 所有新网关都健康且 `compose.yaml` 已写入后，更新器用 `SIGUSR1` 停止之前的网关，该信号让网关进行[交接](../../self-hosting/configuration.md#kaeso_shutdown_grace)。网关镜像上的标签 `app.kaeso.hands-over` 说明交接最多需要多少秒。没有该标签的网关会收到通常的信号，时间也与平时相同。在此期间，步骤为 `online`。
+
+未能变为健康的新网关会被删除，从未停止过的旧网关则恢复原来的名称。如果更新器在中途重启，它会像平时一样完成或回滚更新。
+
 ### 手动运行的命令
 
 手动运行的 Docker Compose 会替换更新器正在切换的容器。因此 `kaeso update`、`up`、`down`、`restart` 和 `local remove` 在更改本地安装之前会先检查（`crates/kaeso-cli/src/local/updater.rs`）：
@@ -263,6 +273,7 @@ Caddy 从 `maintenance` 卷读取维护标志。标志存在时，每个请求�
 | `crates/kaeso-updater/src/compose_cli.rs` | 每个任务对接模拟程序时的 Docker Compose 命令，以及被拒绝的未固定摘要的镜像 |
 | `crates/kaeso-updater/tests/compose_cli.rs` | 最后一步替换哪些服务：只有在运行的 Caddy 不同或无法比较时才替换它 |
 | `crates/kaeso-updater/tests/engine.rs`、`server.rs` | 更新器对接模拟的 Docker API 和模拟的 compose 运行器：完整更新、应用新的 `compose.yaml`、每种拒绝、回滚、永不结束的运行器、每一步的重启、自我替换、状态文件和 API |
+| `crates/kaeso-updater/tests/beside.rs` | 两个网关并行时的切换：旧网关何时交接、有多长时间、新网关失败、多个副本以及中途重启 |
 | `scripts/release-manifest.test.mjs` | 清单、固定版本的 `compose.yaml`、修改过的 `docker-proxy` 或 `docker-filter`、`manual_since`、最新的迁移和提交 |
 | `scripts/caddy-sources.test.mjs` | Caddy 的校验和随其源代码和系统而变化，仅控制台变化时保持不变 |
 | `e2e/install` | 启用了 updater profile 的实例、代理及其允许列表、通过代理应用修改过的 `compose.yaml` 并拒绝该版本所拒绝的网关设置的 compose 运行器、被拒绝的实例目录之外的绑定挂载、被 `docker-filter` 拒绝的超出 Kaeso 服务所需的容器和使用其他网段的网络、在与代理共享的网络上替换控制台并拒绝本实例在该网络上没有的名称和网络，以及 Kaeso 不可用时 Caddy 以各种格式给出的应答 |
