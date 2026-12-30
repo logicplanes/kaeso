@@ -60,30 +60,32 @@ const isBudget = (l: SharedLimit) => l.kind.endsWith("_budget") && l.used != nul
 const spentOf = (l: SharedLimit) => (Number(l.amount) > 0 ? Number(l.used) / Number(l.amount) : 0);
 const write = (l: SharedLimit, v: number | string) => limitAmount(l.kind, v, { ...CENTS, currency: l.currency }).short;
 
-/** A day, or for a window of a day or less the time of it: the reader's own, and on paper UTC like the time it was counted. */
-const moment = (l: SharedLimit, at: number, paper: boolean) => {
+/** A day, or for a window of a day or less the time of it: the reader's own, and on paper that of the install's zone, like the time it was counted. */
+const moment = (l: SharedLimit, at: number, zone: string | undefined) => {
   const hours = l.period === "hour" || l.period === "day";
-  const when = dateFormatter(
-    { ...(hours ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" } : { day: "numeric", month: "long" }), ...(paper ? { timeZone: "UTC" } : {}) },
+  return dateFormatter(
+    {
+      ...(hours ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(zone ? { timeZoneName: "short" } : {}) } : { day: "numeric", month: "long" }),
+      ...(zone ? { timeZone: zone } : {}),
+    },
     locale(),
   )(new Date(at));
-  return hours && paper ? `${when} UTC` : when;
 };
 
 /** What becomes of a budget, in one sentence. */
-export function outlook(l: SharedLimit, now: number, paper = false): string {
+export function outlook(l: SharedLimit, now: number, zone?: string): string {
   const over = Number(l.used ?? 0) - Number(l.amount);
   if (isBudget(l) && over >= 0) {
     if (l.hard)
       return l.resets_at
-        ? t("kaeso.share.usedUpUntil", "Used up; requests stop until {when}", { when: moment(l, Date.parse(l.resets_at), paper) })
+        ? t("kaeso.share.usedUpUntil", "Used up; requests stop until {when}", { when: moment(l, Date.parse(l.resets_at), zone) })
         : t("kaeso.share.usedUp", "Used up; requests stop");
     return over > 0
       ? t("kaeso.share.over", "Over by {amount}; requests go on", { amount: write(l, over) })
       : t("kaeso.share.usedUpSoft", "Used up; requests go on");
   }
   const pace = paceOf(l, now);
-  if (pace?.until) return t("kaeso.share.lastsUntil", "Used up at this pace: {when}", { when: moment(l, pace.until, paper) });
+  if (pace?.until) return t("kaeso.share.lastsUntil", "Used up at this pace: {when}", { when: moment(l, pace.until, zone) });
   if (pace) return t("kaeso.share.forecast", "Heading for {amount} at this pace", { amount: write(l, pace.ahead.toFixed(6)) });
   return l.hard ? t("kaeso.share.hard", "Requests stop once it's used up") : t("kaeso.share.soft", "Only alerts once it's used up");
 }
@@ -115,7 +117,7 @@ export function BudgetKey({ v }: { v: SharedView }) {
 }
 
 /** A project's budgets: the one that matters most in a sentence and a tile of its own, the others beside each other. */
-export function SharedBudgets({ v, paper }: { v: SharedView; paper: boolean }) {
+export function SharedBudgets({ v, zone }: { v: SharedView; zone: string | undefined }) {
   const now = useNow(v);
   const lead = leadOf(v.limits);
   if (v.limits.length === 0)
@@ -137,7 +139,7 @@ export function SharedBudgets({ v, paper }: { v: SharedView; paper: boolean }) {
               level: lead.level,
               name: limitName(lead),
             })}
-            detail={[outlook(lead, now, paper)]}
+            detail={[outlook(lead, now, zone)]}
           />
         </div>
       )}
@@ -161,7 +163,7 @@ export function SharedBudgets({ v, paper }: { v: SharedView; paper: boolean }) {
                   )}
                 </p>
                 <Text as="p" tabular>
-                  {outlook(l, now, paper)}
+                  {outlook(l, now, zone)}
                 </Text>
               </div>
               {l.used != null && <Bar l={l} time={paceOf(l, now)?.time} />}

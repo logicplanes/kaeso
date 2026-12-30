@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DateRangePreset } from "@logicplanes/kaeso-ui";
 import { setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
-import { afterToday, afterUtcToday, DAY_PRESETS, pickedDay, pickedPeriod, periodPresets as presetsOf, pickerDate, UTC_DAY_PRESETS } from "./picked-day";
+import { afterToday, afterUtcToday, DAY_PRESETS, pickedDay, pickedPeriod, periodPresets as presetsOf, pickerDate } from "./picked-day";
 import { presetDays } from "./presets";
 
 const periodPresets = (first: string | null) => presetsOf((id) => presetDays(id, new Date(), first));
@@ -23,16 +23,8 @@ describe("day presets", () => {
     expect(preset("Last 30 days")).toEqual(["2026-09-16", "2026-10-15"]);
     expect(preset("Last 90 days")).toEqual(["2026-07-18", "2026-10-15"]);
   });
-  it("end on the UTC day for whole UTC days", () => {
-    setFormatTimeZone("Pacific/Auckland");
-    vi.useFakeTimers({ now: new Date("2026-10-14T13:30:00Z") });
-    expect(preset("Today", UTC_DAY_PRESETS)).toEqual(["2026-10-14", "2026-10-14"]);
-    expect(preset("Last 7 days", UTC_DAY_PRESETS)).toEqual(["2026-10-08", "2026-10-14"]);
-    expect(preset("Last month", UTC_DAY_PRESETS)).toEqual(["2026-09-01", "2026-09-30"]);
-  });
   it("are named in order", () => {
-    for (const presets of [DAY_PRESETS, UTC_DAY_PRESETS])
-      expect(presets.map((p) => p.label)).toEqual(["Today", "Last 7 days", "Last 30 days", "Last 90 days", "This month", "Last month"]);
+    expect(DAY_PRESETS.map((p) => p.label)).toEqual(["Today", "Last 7 days", "Last 30 days", "Last 90 days", "This month", "Last month"]);
   });
   it("disable the days after today, in the install's time zone or in UTC", () => {
     setFormatTimeZone("America/Los_Angeles");

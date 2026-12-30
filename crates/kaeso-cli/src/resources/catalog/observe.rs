@@ -122,7 +122,7 @@ fn overview_money(item: &Value, at: &str) -> String {
 
 fn today_fields() -> Vec<Col> {
     vec![
-        col(t("DAY (UTC)", "TAG (UTC)", "日期（UTC）"), "/today/day"),
+        col(t("DAY", "TAG", "日期"), "/today/day"),
         col(t("REQUESTS", "ANFRAGEN", "请求数"), "").with(|o| today_count(o, "requests")),
         col(t("ERRORS", "FEHLER", "错误数"), "").with(|o| today_count(o, "errors")),
         col(t("COST", "KOSTEN", "费用"), "").with(|o| {

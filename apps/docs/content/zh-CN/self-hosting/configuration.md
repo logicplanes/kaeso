@@ -127,6 +127,8 @@ Prometheus 指标的地址。切勿公开转发。网关镜像设置为 `0.0.0.0
 
 收到关闭信号后，进行中的请求和流还能运行多久。届时仍未结束的以 503 结束，并照常计费和记录。Compose 给网关 75 秒时间停止；调高此值时，请在 `compose.override.yaml` 中把 `gateway` 服务的 `stop_grace_period` 调高同样的幅度。在自己的平台上运行时，停止时间至少要比此值多 45 秒：过早被强制结束的网关无法记录被中断的请求花费了多少。网关如果在启动过程中收到该信号，会先完成正在运行的 PostgreSQL 迁移，然后退出。
 
+实时会话的时间与此相同。如果已有另一个网关接替服务，用 `SIGUSR1` 代替 `SIGTERM` 可让网关进行交接：它同样不再接受新请求，但尚未结束的请求、流和会话有 10 分钟时间；此设置更长时，以此设置为准。之后再收到 `SIGTERM` 时，按通常的时间计算。
+
 #### `KAESO_SERVER_HEADER_READ_TIMEOUT`
 
 `server.header_read_timeout` · 文本 · 默认值 `30s`
@@ -741,7 +743,7 @@ Platform API 请求体的上限，包括 Playground 的语音、音效、音乐�
 
 `logs.buffer_size` · 文本 · 默认值 `256MiB`
 
-等待写入 ClickHouse 的请求日志行所占内存，约可容纳 50,000 个各含 2 KB 提示词的请求。超出时丢弃最旧的行：网关日志会说明这一点，最多每分钟一次，`kaeso_log_rows_dropped_total` 会计数。
+等待写入 ClickHouse 的请求日志行所占内存，约可容纳 50,000 个各含 2 KB 提示词的请求。PostgreSQL 不可用期间结束的请求也在此等待，因为记录哪些内容由项目设置决定。超出时丢弃最旧的行：网关日志会说明这一点，最多每分钟一次，`kaeso_log_rows_dropped_total` 会计数。
 
 #### `KAESO_LOGS_FLUSH_INTERVAL`
 

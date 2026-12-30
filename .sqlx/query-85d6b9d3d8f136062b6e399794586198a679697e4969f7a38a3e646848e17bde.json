@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT project_id, (extract(epoch FROM quarter - $3) / 3600)::int AS \"hour!\", sum(requests)::bigint AS \"requests!\", sum(errors)::bigint AS \"errors!\" FROM ( SELECT project_id, date_bin('1 hour', quarter, $3) AS quarter, requests, errors FROM usage_quarter_hours WHERE org_id = $1 AND ($2::uuid IS NULL OR project_id = $2) AND quarter >= $3 AND quarter < $3 + interval '24 hours') u GROUP BY 1, 2 HAVING sum(errors) >= $4::bigint AND sum(errors) * $5::bigint >= sum(requests) ORDER BY 1, 2",
+  "query": "SELECT project_id, (extract(epoch FROM quarter - $3) / 3600)::int AS \"hour!\", sum(requests)::bigint AS \"requests!\", sum(errors)::bigint AS \"errors!\" FROM ( SELECT project_id, date_bin('1 hour', quarter, $3) AS quarter, requests, errors FROM usage_quarter_hours WHERE org_id = $1 AND ($2::uuid IS NULL OR project_id = $2) AND quarter >= $3 AND quarter < $4) u GROUP BY 1, 2 HAVING sum(errors) >= $5::bigint AND sum(errors) * $6::bigint >= sum(requests) ORDER BY 1, 2",
   "describe": {
     "columns": [
       {
@@ -38,6 +38,7 @@
         "Uuid",
         "Uuid",
         "Timestamptz",
+        "Timestamptz",
         "Int8",
         "Int8"
       ]
@@ -49,5 +50,5 @@
       null
     ]
   },
-  "hash": "f2817afe194bb1b480a4d506ea4e8434b63c5c55284f076adb67d316b354b6d4"
+  "hash": "85d6b9d3d8f136062b6e399794586198a679697e4969f7a38a3e646848e17bde"
 }

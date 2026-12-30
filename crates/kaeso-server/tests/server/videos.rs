@@ -1666,3 +1666,18 @@ async fn a_finished_video_is_billed_when_the_app_leaves_while_it_is_charged() {
     charging.let_go();
     assert_eq!(completions(&env).await.len(), 1);
 }
+
+#[tokio::test]
+async fn a_video_kaeso_cannot_keep_is_not_asked_for_again() {
+    let env = env().await;
+    sqlx::query("ALTER TABLE videos ADD CONSTRAINT full_disk CHECK (false) NOT VALID")
+        .execute(&env.app.state.pg)
+        .await
+        .unwrap();
+    let body = json!({ "model": "grok-imagine-video-1.5", "prompt": "A lake", "seconds": "8", "size": "1280x720" });
+    let r = create(&env, body).await;
+    assert!(r.status.is_server_error(), "{}", r.text());
+    assert!(r.text().contains("costs, another one"), "{}", r.text());
+    assert_eq!(r.header("x-should-retry"), Some("false"));
+    assert_eq!(r.header("retry-after"), None);
+}

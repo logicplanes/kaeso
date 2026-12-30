@@ -1706,8 +1706,8 @@ async fn alert(
             )
         };
         let url = format!("{}{open}", state.config.public_url);
-        let resets_at = alert.resets.map_or(serde_json::Value::Null, |r| {
-            r.assume_utc()
+        let resets_at = limit.resets_at(at).map_or(serde_json::Value::Null, |r| {
+            r.to_offset(time::UtcOffset::UTC)
                 .format(&time::format_description::well_known::Rfc3339)
                 .map_or(serde_json::Value::Null, serde_json::Value::from)
         });

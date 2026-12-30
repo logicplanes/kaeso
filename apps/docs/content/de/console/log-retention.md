@@ -61,7 +61,7 @@ In CSV setzt Kaeso jeden Textwert in doppelte Anführungszeichen. Ein `'` setzt 
 Der Tab **Speicher** unter **Protokollierung** zeigt, wie viele Einträge die Organisation aufbewahrt und wie viel Platz sie je Projekt belegen. **Logische Größe** zählt den Inhalt jeder Anfrage so, wie er ankam; **Auf Datenträger** zählt eine lange Nachricht, die ein Gespräch in späteren Anfragen wiederholt, einmal, so wie Kaeso sie speichert, und jede Anfrage liest sich weiterhin genau so, wie sie gesendet wurde. Er und der Tab **Löschungen** erfordern das Recht **Protokollspeicher ansehen**.
 
 1. Wählen Sie auf dem Tab **Löschungen** die Option **Protokolle löschen**.
-2. Wählen Sie ganze UTC-Tage und alle Projekte oder eines.
+2. Wählen Sie ganze Tage und alle Projekte oder eines.
 3. Geben Sie zur Bestätigung `delete` ein.
 
 Kaeso löscht die Protokolle dieser Tage endgültig und behält Nutzung und Kosten. Die Liste zeigt jede Löschung als **In Warteschlange** oder **Erledigt**, und höchstens 10 Löschungen warten zugleich. Sie listet auch die Löschungen, die eine kürzere Aufbewahrung startet, als **Kürzere Aufbewahrung der Metadaten** oder **Kürzere Aufbewahrung der Inhalte**. Eine Löschung, die fehlgeschlagen ist und erneut laufen wird, zeigt „Neuer Versuch:“ und den Fehler. Löschen erfordert das Recht **Protokolle löschen** und eine kürzliche Anmeldung.

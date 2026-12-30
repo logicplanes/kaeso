@@ -23,6 +23,8 @@ export function overview(over: { [K in keyof Overview]?: Partial<Overview[K]> | 
   const quarters = Array.from({ length: 49 }, (_, i) => usedIn(i < 48 ? 8 : 16, i === 40 ? 4 : 0));
   const day = {
     day: "2026-10-15",
+    starts_at: "2026-10-15T00:00:00Z",
+    ends_at: "2026-10-16T00:00:00Z",
     so_far: usedIn(400, 4),
     quarters,
     usual: { basis: "weekday", days: ["2026-10-08"], by_now: usedIn(360, 2), whole_day: usedIn(700, 4), quarters: Array.from({ length: 96 }, () => usedIn(7)) },
@@ -46,6 +48,7 @@ export function overview(over: { [K in keyof Overview]?: Partial<Overview[K]> | 
   const { today, month: m, needs, ...rest } = over;
   return {
     at: "2026-10-15T12:00:00Z",
+    time_zone: "UTC",
     currency: "USD",
     ...rest,
     today: today === null ? null : { ...day, ...today },

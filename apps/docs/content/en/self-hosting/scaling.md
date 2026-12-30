@@ -37,7 +37,7 @@ docker compose up -d --wait
 
 Compose starts `gateway-1`, `gateway-2` and so on, each with its own memory and process limits ([container limits](configuration.md#container-limits)). Caddy resolves `gateway` through Docker's DNS every second, sends each request to the gateway with the fewest open connections, and sends nothing to a gateway for a second after it failed. `docker compose exec gateway` reaches the first one, which is enough for `kaeso-instance setup-link` and the other commands.
 
-The updater handles every replica: it stops all of them, then starts the new ones one by one and waits for each to be healthy, so no old gateway runs against a database the new one is migrating ([the updater](upgrades.md#the-updater)).
+The updater handles every replica. For a release that leaves the databases alone, it starts the new ones beside the old ones, which hand over once the new ones serve. Otherwise it stops all of them, then starts the new ones one by one and waits for each to be healthy, so no old gateway runs against a database the new one is migrating ([the updater](upgrades.md#the-updater)).
 
 ## What it brings
 

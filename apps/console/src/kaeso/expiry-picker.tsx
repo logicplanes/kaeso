@@ -2,6 +2,7 @@ import { useState } from "react";
 import { DatePicker, Select } from "@logicplanes/kaeso-ui";
 import type { ExpiryRequest } from "~/api/generated/types";
 import { pickedDay } from "~/format/picked-day";
+import { dayStart } from "~/format/zone";
 import { t } from "~/i18n";
 
 export type Expiry = "1" | "7" | "30" | "90" | "date" | "never";
@@ -20,14 +21,13 @@ export function defaultExpiry(maxDays: number | null | undefined): Expiry {
 
 export function expiryRequest(choice: Expiry, date: Date | null): ExpiryRequest {
   if (choice === "never") return {};
-  if (choice === "date") return date ? { expires_on: pickedDay(date) } : {};
+  if (choice === "date") return date ? { expires_on: pickedDay(date), time_zone: "instance" } : {};
   return { expires_in_days: Number(choice) };
 }
 
-// A key stops at the start of the picked day in UTC, so a day whose UTC start has passed is gone
-// even where it has only begun locally, and the policy's maximum counts to that start too.
+// A key stops at the start of the picked day in the install's zone, and the policy's maximum counts to that start too.
 export function expiryDayDisabled(day: string, now: number, latest: number | null): boolean {
-  const start = Date.parse(`${day}T00:00:00Z`);
+  const start = Date.parse(dayStart(day));
   return start <= now || (latest !== null && start > latest);
 }
 
@@ -98,7 +98,7 @@ export function ExpiryPicker({
           value={date}
           onValueChange={onDateChange}
           disabledDays={(d) => expiryDayDisabled(pickedDay(d), now, latest)}
-          description={t("kaeso.expiry.dateHint", "The key stops working at the start of this day (UTC).")}
+          description={t("kaeso.expiry.dateHint", "The key stops working at the start of this day.")}
         />
       )}
     </div>

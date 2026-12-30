@@ -5,7 +5,7 @@ import type { OverviewMonth } from "~/api/generated/types";
 import { moneyIn } from "~/format/currency";
 import { overview, usedIn } from "~/test/fixtures/overview";
 import { renderUi } from "~/test/render";
-import { dialOf, type Figure } from "./dial";
+import { clockOf, dialOf, type Clock, type Figure } from "./dial";
 import { beside, BigDial, writeIn } from "./dial-art";
 import { HoursTile, type HourRow, type HoursTileProps } from "./hours-tile";
 import { MonthTile, type MonthTileProps } from "./month-tile";
@@ -24,15 +24,30 @@ afterEach(() => {
 });
 
 const TODAY = overview().today!;
+/** The clocks so many quarter hours into the day. */
+const clockAt = (now: number, today = TODAY, zone = "UTC"): Clock =>
+  clockOf(today, new Date(Date.parse(today.starts_at) + now * 15 * 60_000).toISOString(), zone);
 const heard = vi.fn();
-function Dial({ figure = "requests", now = 48, today = TODAY, hour = null }: { figure?: Figure; now?: number; today?: typeof TODAY; hour?: number | null }) {
+function Dial({
+  figure = "requests",
+  now = 48,
+  today = TODAY,
+  hour = null,
+  zone,
+}: {
+  figure?: Figure;
+  now?: number;
+  today?: typeof TODAY;
+  hour?: number | null;
+  zone?: string;
+}) {
   const [at, setAt] = useState<number | null>(hour);
   return (
     <BigDial
       x={dialOf(today, figure)}
       figure={figure}
       write={writeIn(figure, USD)}
-      now={now}
+      clock={clockAt(now, today, zone)}
       usualDay="A usual Thursday"
       hour={at}
       onHour={(h) => {
@@ -58,6 +73,23 @@ describe("so much against a usual day", () => {
 });
 
 describe("the large dial", () => {
+  it("goes round a day of 25 hours, with every one of its quarters to point at", async () => {
+    const day = {
+      ...TODAY,
+      starts_at: "2026-10-24T22:00:00Z",
+      ends_at: "2026-10-25T23:00:00Z",
+      quarters: Array.from({ length: 100 }, () => usedIn(1)),
+      usual: null,
+    };
+    await renderUi(<Dial today={day} now={99.5} zone="Europe/Berlin" />);
+    expect(slider()).toHaveAttribute("aria-valuemax", "99");
+    fireEvent.keyDown(slider(), { key: "End" });
+    expect(said()).toBe("23:45–00:00: 1");
+    fireEvent.keyDown(slider(), { key: "ArrowRight" });
+    expect(said()).toBe("00:00–00:15: 1");
+    expect(screen.getAllByRole("rowheader", { name: "02:00" })).toHaveLength(2);
+  });
+
   it("tells the quarter hour under the pointer: what was, what failed and what usually comes", async () => {
     await renderUi(<Dial />);
     vi.spyOn(slider(), "getBoundingClientRect").mockReturnValue({ x: 0, y: 0, width: 400, height: 400 } as DOMRect);
@@ -113,11 +145,11 @@ describe("the large dial", () => {
       usual: { ...TODAY.usual!, quarters: Array.from({ length: 96 }, () => usedIn(4)) },
     };
     size = { width: 452, height: 446 };
-    const { rerender } = await renderUi(<Dial today={even} now={72.3} />);
+    const { rerender } = await renderUi(<Dial today={even} now={72 + 1 / 3} />);
     const place = () => (slider().parentElement as HTMLElement).getAttribute("style");
     expect(screen.queryByText("18:05")).not.toBeInTheDocument();
     const before = place();
-    rerender(<Dial today={even} now={60.3} />);
+    rerender(<Dial today={even} now={60 + 1 / 3} />);
     expect(screen.getByText("15:05")).toBeInTheDocument();
     expect(place()).toBe(before);
   });
@@ -149,7 +181,7 @@ const Hours = (props: Partial<HoursTileProps>) => {
       all="/all"
       figure="requests"
       write={String}
-      last={2}
+      clock={clockAt(8)}
       {...props}
       rows={rows}
       hour={hour}
@@ -195,6 +227,19 @@ describe("the day hour by hour", () => {
     unmount();
     await renderUi(<Hours figure="tokens" rows={[strange]} />);
     expect(document.querySelectorAll(".today-hours [style*='k-danger']")).toHaveLength(0);
+  });
+
+  it("has 25 hours where the clocks go back, and names each by what they show", async () => {
+    const day = { ...TODAY, starts_at: "2026-10-24T22:00:00Z", ends_at: "2026-10-25T23:00:00Z" };
+    const all = row("a", 25, { hours: { requests: Array<number>(25).fill(1), errors: [], tokens: [], cost: null } });
+    await renderUi(<Hours rows={[all]} clock={clockAt(99, day, "Europe/Berlin")} />);
+    const fields = document.querySelectorAll(".today-hours > span");
+    expect(fields).toHaveLength(25);
+    fireEvent.pointerEnter(fields[3]!);
+    expect(screen.getByText("02–03")).toBeInTheDocument();
+    fireEvent.pointerEnter(fields[24]!);
+    expect(screen.getByText("23–00")).toBeInTheDocument();
+    expect(screen.getByText("12")).toHaveStyle({ left: "52%" });
   });
 
   it("knows no cost where the reader may see none", async () => {

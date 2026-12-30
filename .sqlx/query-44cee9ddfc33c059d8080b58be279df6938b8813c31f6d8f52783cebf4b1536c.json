@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT q AS \"q?\", h AS \"h?\", project_id AS \"project_id?\", model AS \"model?\", sum(requests)::bigint AS \"requests!\", sum(errors)::bigint AS \"errors!\", sum(tokens)::bigint AS \"tokens!\", sum(cost) AS \"cost!\" FROM (SELECT (extract(epoch FROM quarter - $3) / 900)::int AS q, floor(extract(epoch FROM quarter - $3) / 3600)::int AS h, CASE WHEN $2::uuid IS NULL THEN project_id END AS project_id, CASE WHEN $2::uuid IS NOT NULL THEN provider || '/' || model_id END AS model, requests, errors, cost, input_tokens + output_tokens + cache_read_tokens + cache_write_tokens AS tokens FROM usage_quarter_hours WHERE org_id = $1 AND ($2::uuid IS NULL OR project_id = $2) AND quarter >= $3 AND quarter < $3 + interval '24 hours') used GROUP BY GROUPING SETS ((q), (h, project_id, model))",
+  "query": "SELECT q AS \"q?\", h AS \"h?\", project_id AS \"project_id?\", model AS \"model?\", sum(requests)::bigint AS \"requests!\", sum(errors)::bigint AS \"errors!\", sum(tokens)::bigint AS \"tokens!\", sum(cost) AS \"cost!\" FROM (SELECT (extract(epoch FROM quarter - $3) / 900)::int AS q, floor(extract(epoch FROM quarter - $3) / 3600)::int AS h, CASE WHEN $2::uuid IS NULL THEN project_id END AS project_id, CASE WHEN $2::uuid IS NOT NULL THEN provider || '/' || model_id END AS model, requests, errors, cost, input_tokens + output_tokens + cache_read_tokens + cache_write_tokens AS tokens FROM usage_quarter_hours WHERE org_id = $1 AND ($2::uuid IS NULL OR project_id = $2) AND quarter >= $3 AND quarter < $4) used GROUP BY GROUPING SETS ((q), (h, project_id, model))",
   "describe": {
     "columns": [
       {
@@ -56,6 +56,7 @@
       "Left": [
         "Uuid",
         "Uuid",
+        "Timestamptz",
         "Timestamptz"
       ]
     },
@@ -70,5 +71,5 @@
       null
     ]
   },
-  "hash": "1294f29de69b4b264485005959d0932f22bdc7ca2bf3bf22f0dfd7989a0b6bf4"
+  "hash": "44cee9ddfc33c059d8080b58be279df6938b8813c31f6d8f52783cebf4b1536c"
 }

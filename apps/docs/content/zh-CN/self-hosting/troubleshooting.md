@@ -97,7 +97,7 @@ docker compose exec gateway kaeso-instance setup-link
 | 404 | 模型不在项目的目录中，或该密钥或其成员无权使用它 | 在**模型**中添加它，或调用目录中已有的模型；如果它已在目录中，请检查该密钥及其成员的模型访问范围 |
 | 429 | 速率限制或预算，或同一地址的未知密钥过多 | 等待 `Retry-After`，或提高消息中指明的限额 |
 | 502、504 | 无法连接服务商、服务商未及时响应，或返回的响应大于 `KAESO_BODY_LIMITS_PROVIDER_RESPONSE` | 查看服务商的状态；请求日志会显示其错误 |
-| 503 | Valkey 不可用而无法检查硬性预算，或网关正在重启 | 检查 [`/readyz`](monitoring.md#健康检查) 和 `docker compose logs valkey` |
+| 503 | PostgreSQL 不可用，Valkey 不可用而无法检查硬性预算，或网关正在重启 | 检查 [`/readyz`](monitoring.md#健康检查) 和 `docker compose logs postgres valkey` |
 
 在 OpenAI 格式中，网关自身的部分 503 错误会以 500 返回。
 

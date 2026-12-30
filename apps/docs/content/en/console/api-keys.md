@@ -13,7 +13,7 @@ Give each app and script its own API key, and limit what it may call and spend. 
 1. On a project's **API keys** page, choose **Create key**.
 2. Give the key a **Name**, such as `checkout-web`. Request logs and alerts show it. Under **For**, choose yourself or a service account of the project.
 3. **It can call**: check **Models** for apps that call models, **Platform API** for scripts that manage the project, or both. **Tools** adds the project's tools through its MCP portal. A key needs Models or Platform API.
-4. **Expires**: choose 1, 7, 30 or 90 days, **On a date**, or **Never**. A key with a date stops at the start of that day, UTC.
+4. **Expires**: choose 1, 7, 30 or 90 days, **On a date**, or **Never**. A key with a date stops at the start of that day in the instance's time zone.
 5. **Models and limits**, optional: choose the models the key may call and set [limits](limits-and-budgets.md) of its own. A model marked [Unavailable](models-and-aliases.md) is greyed out, because the provider doesn't serve it to the project's key. Without them, the key may call what its owner may, within its owner's and the project's limits.
 
 **Key created** then shows the key and a sample request that uses it. A key is `sk-kso-` followed by 48 letters and digits, and afterwards the console shows only its first and last characters.

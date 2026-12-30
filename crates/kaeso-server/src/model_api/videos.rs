@@ -27,7 +27,7 @@ use serde_json::{Value, json};
 use time::OffsetDateTime;
 use url::Url;
 
-use super::errors::{Served, error, respond};
+use super::errors::{Served, error, respond, unkept};
 use super::hooks::{Caller, GaveUp, VideoCall};
 use super::pipeline::{self, Incoming, Recording};
 use crate::http::client_ip::ClientIp;
@@ -233,11 +233,7 @@ pub(super) async fn register(
     };
     store::insert(&state.pg, &row).await.map_err(|e| {
         tracing::error!(error = %e, "cannot keep a started video job");
-        error(
-            ErrorKind::ProviderError,
-            503,
-            "Kaeso started the video but cannot keep track of it; try again shortly.",
-        )
+        unkept("Kaeso started the video but cannot keep track of it; sending the request again starts, and costs, another one.")
     })?;
     Ok(app_view(&row, None))
 }
@@ -363,7 +359,7 @@ pub(crate) fn is_expired(e: &KppError) -> bool {
 }
 
 fn unavailable() -> KppError {
-    error(ErrorKind::ProviderError, 503, UNAVAILABLE)
+    super::errors::unavailable(UNAVAILABLE)
 }
 
 /// Who asks about a video: an app with its key, which sees every video of its project, or a

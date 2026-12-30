@@ -462,9 +462,13 @@ fn load_config(source: &dyn Source) -> Result<Config> {
 }
 
 async fn run(command: Command) -> Result<()> {
-    let (stop, deaf) = match command {
-        Command::Serve => stop_signal(),
-        _ => (CancellationToken::new(), Vec::new()),
+    let Signals {
+        stop,
+        hand_over,
+        deaf,
+    } = match command {
+        Command::Serve => signals(),
+        _ => Signals::default(),
     };
     let mut config = load_config(&ProcessSource)?;
     kaeso_server::telemetry::init_logging(&config.log)?;
@@ -487,9 +491,19 @@ async fn run(command: Command) -> Result<()> {
             open_files(config.server.max_connections);
             let metrics = kaeso_server::telemetry::init_metrics()?;
             let overrides = kaeso_server::serve::Overrides::default();
-            match kaeso_server::serve::prepare_until(config, overrides, &stop).await {
+            // One that serves nobody yet has nothing to hand over.
+            let starting = CancellationToken::new();
+            let (told, either) = ((stop.clone(), hand_over.clone()), starting.clone());
+            tokio::spawn(async move {
+                tokio::select! {
+                    () = told.0.cancelled() => {}
+                    () = told.1.cancelled() => {}
+                }
+                either.cancel();
+            });
+            match kaeso_server::serve::prepare_until(config, overrides, &starting).await {
                 Ok(state) => {
-                    kaeso_server::serve::run(state, metrics, stop.cancelled_owned()).await?;
+                    kaeso_server::serve::run_until(state, metrics, stop, hand_over).await?;
                 }
                 Err(ServeError::Stopped) => {
                     tracing::info!("the gateway was told to stop while it started");
@@ -822,27 +836,37 @@ async fn healthcheck(source: &dyn Source, ready: bool) -> Result<()> {
     Ok(())
 }
 
+#[derive(Default)]
+struct Signals {
+    stop: CancellationToken,
+    // Another gateway serves beside this one, such as the next release's in an update.
+    hand_over: CancellationToken,
+    deaf: Vec<String>,
+}
+
 // Listens from the call on, not from the first poll: as process 1 of a container, the gateway
 // would lose a signal that comes while it migrates, and run on until Docker kills it.
 // The logs aren't set up yet, so what it can't listen for is given back.
-fn stop_signal() -> (CancellationToken, Vec<String>) {
+fn signals() -> Signals {
     let stop = CancellationToken::new();
+    let hand_over = CancellationToken::new();
     #[cfg_attr(not(unix), expect(unused_mut))]
     let mut deaf = Vec::new();
     #[cfg(unix)]
     {
         use tokio::signal::unix::{SignalKind, signal};
-        for (kind, name) in [
-            (SignalKind::interrupt(), "SIGINT"),
-            (SignalKind::terminate(), "SIGTERM"),
+        for (kind, name, told) in [
+            (SignalKind::interrupt(), "SIGINT", &stop),
+            (SignalKind::terminate(), "SIGTERM", &stop),
+            (SignalKind::user_defined1(), "SIGUSR1", &hand_over),
         ] {
             match signal(kind) {
                 Ok(mut signals) => {
-                    let stop = stop.clone();
+                    let told = told.clone();
                     tokio::spawn(async move {
                         if signals.recv().await.is_some() {
                             tracing::info!(signal = name, "told to stop");
-                            stop.cancel();
+                            told.cancel();
                         }
                     });
                 }
@@ -860,7 +884,11 @@ fn stop_signal() -> (CancellationToken, Vec<String>) {
             }
         });
     }
-    (stop, deaf)
+    Signals {
+        stop,
+        hand_over,
+        deaf,
+    }
 }
 
 #[cfg(test)]

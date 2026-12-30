@@ -1,4 +1,4 @@
-use time::{Date, Month, PrimitiveDateTime};
+use time::{Date, Month, OffsetDateTime, PrimitiveDateTime};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Locale {
@@ -84,6 +84,11 @@ impl Locale {
             Locale::ZhCn => format!("{} {h:02}:{m:02} {zone}", self.date(at.date())),
             Locale::En | Locale::De => format!("{}, {h:02}:{m:02} {zone}", self.date(at.date())),
         }
+    }
+
+    /// `at` as the clocks showed it at its own offset, which is that of `zone`.
+    pub fn instant(self, at: OffsetDateTime, zone: &str) -> String {
+        self.moment(PrimitiveDateTime::new(at.date(), at.time()), zone)
     }
 
     pub fn range(self, from: Date, to: Date) -> String {
@@ -346,6 +351,10 @@ mod tests {
             "7. Nov. 2026, 09:05 Europe/Berlin"
         );
         assert_eq!(Locale::ZhCn.moment(at, "UTC"), "2026年11月7日 09:05 UTC");
+        assert_eq!(
+            Locale::En.instant(at.assume_offset(time::macros::offset!(+1)), "Europe/Berlin"),
+            "7 Nov 2026, 09:05 Europe/Berlin"
+        );
     }
 
     #[test]

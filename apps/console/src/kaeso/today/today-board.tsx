@@ -10,6 +10,7 @@ import { usageSpanQuery } from "~/api/queries/usage";
 import { useProjectRights } from "~/auth/rights";
 import { useOrgRights, useRequestLogs } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
+import { dayIn } from "~/format/clock";
 import { dayFormat } from "~/format/period";
 import { t } from "~/i18n";
 import { useOrgMoney } from "~/kaeso/org-money";
@@ -19,7 +20,7 @@ import { orgPath, projectPath } from "~/shell/pages";
 import { useRoom } from "~/kaeso/tiles/drawing";
 import { useLate } from "~/shell/use-loading";
 import { BigDial, figureToday, PHONE, SmallDials, writeIn } from "./dial-art";
-import { dialOf, polar, quarterOf, QUARTERS, type Figure } from "./dial";
+import { clockOf, dialOf, polar, QUARTERS, type Figure } from "./dial";
 import { useFirst, waiting } from "./first-tile";
 import { tail } from "~/format/id-tail";
 import { HoursTile, type HourRow } from "./hours-tile";
@@ -30,6 +31,7 @@ import { NeedsTile } from "./needs-tile";
 const weekday = dayFormat({ weekday: "long" });
 // How long the board waits for the words that decide its height, in milliseconds.
 const TOO_LONG = 3000;
+const DAY = 86_400_000;
 
 interface Scope {
   org: string;
@@ -111,7 +113,7 @@ function useRows(
           mark: <ProviderBadge provider={provider} model={model} decorative />,
           href:
             own && logs
-              ? `${projectPath(org, alone)}/logs?${new URLSearchParams({ from: own.day, to: own.day, utc: "true", model: m.key }).toString()}`
+              ? `${projectPath(org, alone)}/logs?${new URLSearchParams({ from: own.day, to: own.day, model: m.key }).toString()}`
               : `${projectPath(org, alone)}/analytics?period=today${measured}`,
           so_far: m.so_far,
           hours: m.hours,
@@ -164,13 +166,15 @@ function Board({ scope, overview, never, step, hasKeys }: { scope: Scope; overvi
   const logs = useRequestLogs() && (project ? projectRights.has("logs.metadata.view") : orgRights.has("projects.view.all"));
   const [hour, setHour] = useState<number | null>(null);
   const [room, { width }] = useRoom<HTMLDivElement>();
-  const now = quarterOf(at);
-  const day = at.slice(0, 10);
-  const drawn = month && monthOf(month, showCost, now / QUARTERS, overview.currency);
+  const zone = overview.time_zone;
+  const day = today?.day ?? dayIn(zone)(Date.parse(at));
+  // The month's days are those of UTC.
+  const dayOver = (Date.parse(at) % DAY) / DAY;
+  const drawn = month && monthOf(month, showCost, dayOver, overview.currency);
   const needs = (
     <NeedsTile
       overview={overview}
-      names={{ org, project, logs, day, projectName: (id) => projects.data?.find((p) => p.id === id)?.name, providerName: providers.name }}
+      names={{ org, project, logs, day, zone, projectName: (id) => projects.data?.find((p) => p.id === id)?.name, providerName: providers.name }}
       hasKeys={hasKeys}
       budgetLasts={drawn?.budget !== undefined && drawn.end !== undefined ? drawn.end <= drawn.budget : undefined}
     />
@@ -182,6 +186,8 @@ function Board({ scope, overview, never, step, hasKeys }: { scope: Scope; overvi
   const base = project ? projectPath(org, project) : orgPath(org);
   const maySet = project ? projectRights.has("limits.manage") : orgRights.has("org.limits.manage");
   const big = dialOf(today, figure);
+  const clock = clockOf(today, at, zone);
+  const lastDay = month.days.at(-1)!.day;
   const small = (f: Figure, area: string) => ({ figure: f, area, x: dialOf(today, f), write: writeIn(f, money) });
   return (
     <div ref={room} className="today-board">
@@ -194,22 +200,22 @@ function Board({ scope, overview, never, step, hasKeys }: { scope: Scope; overvi
           x={big}
           figure={figure}
           write={writeIn(figure, money)}
-          now={now}
+          clock={clock}
           usualDay={t("kaeso.today.usualDay", "A usual {weekday}", { weekday: weekday(day) })}
           hour={hour}
           onHour={setHour}
         />
       </section>
       {step ?? needs}
-      <SmallDials dials={[small(a, "one"), small(b, "two")]} now={now} board={width} onPress={setFigure} />
+      <SmallDials dials={[small(a, "one"), small(b, "two")]} now={clock.now} board={width} onPress={setFigure} />
       <div className="today-low">
         <MonthTile
           currency={overview.currency}
           month={month}
           money={money}
           showCost={showCost}
-          dayOver={now / QUARTERS}
-          href={`${base}/analytics?from=${day.slice(0, 8)}01&to=${day}${showCost ? "" : "&metric=requests"}`}
+          dayOver={dayOver}
+          href={`${base}/analytics?from=${lastDay.slice(0, 8)}01&to=${lastDay}${showCost ? "" : "&metric=requests"}`}
           setBudget={showCost && !never && maySet ? (project ? `${base}/limits` : `/settings/orgs/${org}/limits`) : undefined}
         />
         <HoursTile
@@ -218,7 +224,7 @@ function Board({ scope, overview, never, step, hasKeys }: { scope: Scope; overvi
           {...listed}
           figure={figure}
           write={writeIn(figure, money)}
-          last={Math.floor(now / 4)}
+          clock={clock}
           hour={hour}
           onHour={setHour}
         />

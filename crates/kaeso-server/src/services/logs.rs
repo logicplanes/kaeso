@@ -27,6 +27,8 @@ use crate::services::log_parts::{self, Cuts};
 use crate::state::AppState;
 
 const WRITE_RETRY_WAIT: Duration = Duration::from_secs(2);
+// At shutdown, between two looks at rows that wait for their project's settings.
+const LAST_LOOK_WAIT: Duration = Duration::from_millis(100);
 const FULL_WARNED_EVERY: Duration = Duration::from_secs(60);
 // ClickHouse's client sets no timeouts of its own, so a stalled server would hold the writer, and
 // the batch it took, until the gateway restarts.
@@ -51,6 +53,71 @@ impl Entry {
             || !self.parts.is_empty()
             || self.call.is_some()
             || self.call_content.is_some()
+    }
+}
+
+// A finished request or tool call whose project's log settings can't be read right now. They say
+// whether it is logged and what of it, so it waits as it came until PostgreSQL answers again.
+enum Finished {
+    Request {
+        outcome: Box<Outcome>,
+        body: Option<Bytes>,
+        cuts: Cuts,
+    },
+    Call {
+        row: Box<ToolCallRow>,
+        content: Option<(String, String)>,
+    },
+}
+
+struct Undecided {
+    what: Finished,
+    size: u64,
+}
+
+struct Counted(u64);
+
+impl std::io::Write for Counted {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0 += bytes.len() as u64;
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+fn json_bytes(value: &impl serde::Serialize) -> u64 {
+    let mut counted = Counted(0);
+    // Only the count is wanted, and nothing here can fail to be written.
+    let _ = serde_json::to_writer(&mut counted, value);
+    counted.0
+}
+
+impl Finished {
+    fn size(&self) -> u64 {
+        match self {
+            Finished::Request { outcome, body, .. } => {
+                held::<Undecided>()
+                    + held::<Outcome>()
+                    + body.as_ref().map_or(0, Bytes::len) as u64
+                    + outcome
+                        .prompt
+                        .as_ref()
+                        .and_then(|p| p.variables.as_ref())
+                        .map_or(0, String::len) as u64
+                    + outcome.reply.as_ref().map_or(0, json_bytes)
+                    + outcome.media_reply.as_ref().map_or(0, json_bytes)
+                    + outcome.media_reply_logged.as_ref().map_or(0, String::len) as u64
+            }
+            Finished::Call { row, content } => {
+                let content = content.as_ref().map_or(0, |(a, r)| a.len() + r.len());
+                held::<Undecided>()
+                    + held::<ToolCallRow>()
+                    + (content + row.error_message.len()) as u64
+            }
+        }
     }
 }
 
@@ -84,6 +151,9 @@ pub struct Buffer {
     writing: tokio::sync::Mutex<()>,
     // The rows taken by writes still under way.
     in_write: AtomicUsize,
+    undecided: Mutex<VecDeque<Undecided>>,
+    // Those in `undecided` and the ones being looked at again.
+    waiting_for_settings: AtomicUsize,
     // The log entries of writes under way, by sequence number, until their insert returns or
     // they are queued again. Taking a batch, queuing it again and looking an entry up all hold
     // this lock, so a lookup sees each entry queued, here, or (once released) in ClickHouse.
@@ -260,13 +330,38 @@ impl Buffer {
         }
     }
 
+    // What waits for its project's settings goes first: the others may be written right away.
     fn trim(&self, shards: &mut [Shard<'_>], cap: u64) {
         while self.bytes.load(Ordering::Relaxed) > cap {
-            let Some(old) = oldest(shards) else { break };
-            self.uncounted(&old, Left::Dropped);
+            let undecided = self.lock_undecided().pop_front();
+            if let Some(old) = undecided {
+                self.bytes.fetch_sub(old.size, Ordering::Relaxed);
+                self.waiting_for_settings.fetch_sub(1, Ordering::SeqCst);
+            } else if let Some(old) = oldest(shards) {
+                self.uncounted(&old, Left::Dropped);
+            } else {
+                break;
+            }
             self.dropped.fetch_add(1, Ordering::Relaxed);
             metrics::counter!(crate::metrics::LOG_ROWS_DROPPED).increment(1);
         }
+    }
+
+    fn lock_undecided(&self) -> MutexGuard<'_, VecDeque<Undecided>> {
+        self.undecided
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn wait_for_settings(&self, what: Finished, cap: u64) {
+        let size = what.size();
+        self.waiting_for_settings.fetch_add(1, Ordering::SeqCst);
+        self.bytes.fetch_add(size, Ordering::Relaxed);
+        self.lock_undecided().push_back(Undecided { what, size });
+        if self.bytes.load(Ordering::Relaxed) > cap {
+            self.trim(&mut self.lock_all(), cap);
+        }
+        self.gauges(self.len());
     }
 
     fn gauges(&self, rows: usize) {
@@ -397,9 +492,15 @@ impl Buffer {
         self.len() == 0
     }
 
-    /// The rows not known to be written yet: those waiting and those of writes under way.
+    /// The rows not known to be written yet: those waiting, also for their project's settings, and
+    /// those of writes under way.
     pub fn held(&self) -> usize {
-        self.len() + self.in_write.load(Ordering::SeqCst)
+        self.len() + self.undecided() + self.in_write.load(Ordering::SeqCst)
+    }
+
+    /// The finished requests and tool calls that wait for their project's log settings.
+    pub fn undecided(&self) -> usize {
+        self.waiting_for_settings.load(Ordering::SeqCst)
     }
 
     /// Whether the last write to ClickHouse failed; readiness reports the logs degraded then.
@@ -425,6 +526,46 @@ impl Buffer {
     pub fn dropped(&self) -> u64 {
         self.dropped.load(Ordering::Relaxed)
     }
+}
+
+/// Logs what waited for its project's log settings, once they can be read again; `false` while they
+/// can't.
+pub async fn decide_waiting(state: &AppState) -> bool {
+    let waiting = state.logs.lock_undecided().len();
+    for _ in 0..waiting {
+        let Some(next) = state.logs.lock_undecided().pop_front() else {
+            break;
+        };
+        let project = match &next.what {
+            Finished::Request { outcome, .. } => outcome.caller.as_ref().map(|c| c.project_id),
+            Finished::Call { row, .. } => Some(row.project_id),
+        };
+        if let Some(project) = project
+            && settings(state, project).await.is_err()
+        {
+            state.logs.lock_undecided().push_front(next);
+            return false;
+        }
+        state.logs.bytes.fetch_sub(next.size, Ordering::Relaxed);
+        match next.what {
+            Finished::Request {
+                outcome,
+                body,
+                cuts,
+            } => {
+                if let Some((body, cuts)) = record_with(state, &outcome, body, cuts).await {
+                    wait_for_settings(state, *outcome, body, cuts);
+                }
+            }
+            Finished::Call { row, content } => record_tool_call(state, *row, content).await,
+        }
+        // Only now, as `held` must not miss it in between.
+        state
+            .logs
+            .waiting_for_settings
+            .fetch_sub(1, Ordering::SeqCst);
+    }
+    true
 }
 
 pub async fn flush_once(state: &AppState) -> Result<usize, StoreError> {
@@ -826,17 +967,40 @@ fn keep_unwritten(
 
 pub async fn flush_all(state: &AppState, timeout: Duration) -> usize {
     let deadline = tokio::time::Instant::now() + timeout;
+    let deciding = async {
+        while state.logs.undecided() > 0 {
+            if !decide_waiting(state).await || state.logs.undecided() > 0 {
+                tokio::time::sleep(LAST_LOOK_WAIT).await;
+            }
+        }
+    };
+    // Beside each other, so a PostgreSQL that is away holds up no row that can be written.
+    let (_, written) = tokio::join!(
+        tokio::time::timeout_at(deadline, deciding),
+        write_all(state, deadline)
+    );
+    written
+}
+
+async fn write_all(state: &AppState, deadline: tokio::time::Instant) -> usize {
     let mut written = 0;
     while tokio::time::Instant::now() < deadline {
         if state.logs.is_empty() {
             // The background writer may still be writing rows it took from the queues: they are
             // written or queued again once it lets go, and only then are empty queues all done.
-            let Ok(_writing) = tokio::time::timeout_at(deadline, state.logs.writing.lock()).await
+            let Ok(writing) = tokio::time::timeout_at(deadline, state.logs.writing.lock()).await
             else {
                 break;
             };
+            // In this order: a row is queued before it stops counting as undecided.
+            let decided = state.logs.undecided() == 0;
             if state.logs.is_empty() {
-                break;
+                if decided {
+                    break;
+                }
+                drop(writing);
+                let look = (tokio::time::Instant::now() + LAST_LOOK_WAIT).min(deadline);
+                tokio::time::sleep_until(look).await;
             }
             continue;
         }
@@ -858,6 +1022,20 @@ pub fn spawn_writer(state: AppState, draining: CancellationToken, stop: Cancella
     if !state.request_logs() {
         return;
     }
+    // Apart from the writer, which a PostgreSQL that hangs would hold up for all other rows.
+    let (deciding, stopped) = (state.clone(), stop.clone());
+    tokio::spawn(async move {
+        loop {
+            tokio::select! {
+                () = stopped.cancelled() => return,
+                () = tokio::time::sleep(WRITE_RETRY_WAIT) => {}
+            }
+            if deciding.logs.undecided() > 0 {
+                // To its end also when the gateway stops: what is taken out is in no queue.
+                decide_waiting(&deciding).await;
+            }
+        }
+    });
     tokio::spawn(async move {
         let (mut dropped, mut warned) = (0, None::<tokio::time::Instant>);
         loop {
@@ -1374,23 +1552,42 @@ async fn member_groups(state: &AppState, org: Uuid, user: Uuid) -> Vec<String> {
 }
 
 pub async fn record(state: &AppState, o: &Outcome) {
-    record_with(state, o, o.request_body.clone(), o.request_cuts.clone()).await;
+    let left = record_with(state, o, o.request_body.clone(), o.request_cuts.clone()).await;
+    if let Some((body, cuts)) = left {
+        wait_for_settings(state, o.clone(), body, cuts);
+    }
+}
+
+fn wait_for_settings(state: &AppState, outcome: Outcome, body: Option<Bytes>, cuts: Cuts) {
+    let what = Finished::Request {
+        outcome: Box::new(outcome),
+        // Without the rest of the buffer it was read into, which its size doesn't show.
+        body: body.map(|b| Bytes::copy_from_slice(&b)),
+        cuts,
+    };
+    let cap = state.config.logs.buffer_size.0;
+    state.logs.wait_for_settings(what, cap);
 }
 
 // The body is passed on its own so the finished request's log can take it: a body kept whole
 // becomes the logged text without a copy.
-async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>, cuts: Cuts) {
-    let Some(caller) = &o.caller else { return };
+// Gives them back when the project's log settings can't be read.
+async fn record_with(
+    state: &AppState,
+    o: &Outcome,
+    body: Option<Bytes>,
+    cuts: Cuts,
+) -> Option<(Option<Bytes>, Cuts)> {
+    let caller = o.caller.as_ref()?;
     if !state.request_logs() {
-        return;
+        return None;
     }
     let cfg = match settings(state, caller.project_id).await {
         Ok(Some(cfg)) => cfg,
-        Ok(None) => return,
+        Ok(None) => return None,
         Err(e) => {
-            metrics::counter!(crate::metrics::LOG_ROWS_DROPPED).increment(1);
-            tracing::error!(error = %e, request_id = %o.request_id, "cannot load the project's log settings; the request log is lost");
-            return;
+            tracing::warn!(error = %e, request_id = %o.request_id, "cannot load the project's log settings; the request's log waits for them");
+            return Some((body, cuts));
         }
     };
     let usage = o.usage.clone().unwrap_or_default();
@@ -1632,6 +1829,7 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>, cuts: C
         cfg.buffer_size.0,
         cfg.flush_rows as usize,
     );
+    None
 }
 
 // A tool call joins the request log's queue, written in the same batches; its content is kept
@@ -1648,9 +1846,13 @@ pub async fn record_tool_call(
         Ok(Some(cfg)) => cfg,
         Ok(None) => return,
         Err(e) => {
-            metrics::counter!(crate::metrics::LOG_ROWS_DROPPED).increment(1);
-            tracing::error!(error = %e, call = %row.id, "cannot load the project's log settings; the tool call's log is lost");
-            return;
+            tracing::warn!(error = %e, call = %row.id, "cannot load the project's log settings; the tool call's log waits for them");
+            let what = Finished::Call {
+                row: Box::new(row),
+                content,
+            };
+            let cap = state.config.logs.buffer_size.0;
+            return state.logs.wait_for_settings(what, cap);
         }
     };
     row.error_message = kaeso_core::secret::redact_tokens(&row.error_message);
@@ -1885,7 +2087,9 @@ async fn finished(
     crate::services::otel::record(state, &outcome).await;
     let body = outcome.request_body.take();
     let cuts = std::mem::take(&mut outcome.request_cuts);
-    record_with(state, &outcome, body, cuts).await;
+    if let Some((body, cuts)) = record_with(state, &outcome, body, cuts).await {
+        wait_for_settings(state, outcome, body, cuts);
+    }
 }
 
 // The entries a shorter retention keeps were written with the old one's expiry; they take the

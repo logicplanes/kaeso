@@ -13,7 +13,7 @@ Geben Sie jeder App und jedem Skript einen eigenen API-Schlüssel, und begrenzen
 1. Wählen Sie auf der Seite **API-Schlüssel** eines Projekts **Schlüssel erstellen**.
 2. Geben Sie dem Schlüssel einen **Namen**, etwa `checkout-web`. Anfrageprotokolle und Warnungen zeigen ihn. Wählen Sie unter **Für** sich selbst oder ein Dienstkonto des Projekts.
 3. **Er darf aufrufen**: Haken Sie **Modelle** für Apps an, die Modelle aufrufen, **Plattform-API** für Skripte, die das Projekt verwalten, oder beides. **Tools** fügt die Tools des Projekts über sein MCP-Portal hinzu. Ein Schlüssel braucht Modelle oder Plattform-API.
-4. **Läuft ab**: Wählen Sie 1, 7, 30 oder 90 Tage, **An einem Datum** oder **Nie**. Ein Schlüssel mit Datum endet zu Beginn dieses Tages, UTC.
+4. **Läuft ab**: Wählen Sie 1, 7, 30 oder 90 Tage, **An einem Datum** oder **Nie**. Ein Schlüssel mit Datum endet zu Beginn dieses Tages in der Zeitzone der Instanz.
 5. **Modelle und Limits**, optional: Wählen Sie die Modelle, die der Schlüssel aufrufen darf, und setzen Sie eigene [Limits](limits-and-budgets.md). Ein als [Nicht verfügbar](models-and-aliases.md) markiertes Modell ist ausgegraut, weil der Anbieter es dem Schlüssel des Projekts nicht bereitstellt. Ohne sie darf der Schlüssel aufrufen, was sein Inhaber darf, innerhalb der Limits seines Inhabers und des Projekts.
 
 **Schlüssel erstellt** zeigt dann den Schlüssel und eine Beispielanfrage damit. Ein Schlüssel besteht aus `sk-kso-` und 48 Buchstaben und Ziffern, und danach zeigt die Konsole nur noch seine ersten und letzten Zeichen.

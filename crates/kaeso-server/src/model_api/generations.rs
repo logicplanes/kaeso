@@ -29,7 +29,7 @@ use kaeso_store::pg::image_generations::{
 use kaeso_upstream::{Call, Outgoing, ResponseBody, Timeouts};
 use url::Url;
 
-use super::errors::{Served, error, respond};
+use super::errors::{Served, error, respond, unkept};
 use super::hooks::{Caller, GaveUp, GenerationCall};
 use super::pipeline::{self, Incoming, Recording};
 use crate::http::client_ip::ClientIp;
@@ -91,9 +91,7 @@ fn not_found(id: &str) -> KppError {
 }
 
 fn unavailable() -> KppError {
-    error(
-        ErrorKind::ProviderError,
-        503,
+    super::errors::unavailable(
         "Kaeso cannot read its image generations right now; try again shortly.",
     )
 }
@@ -184,14 +182,13 @@ pub(super) async fn register(
     };
     store::insert(&state.pg, &row).await.map_err(|e| {
         tracing::error!(error = %e, "cannot keep a started image generation");
-        error(
-            ErrorKind::ProviderError,
-            503,
-            "Kaeso started the image but cannot keep track of it; try again shortly.",
-        )
+        unkept("Kaeso started the image but cannot keep track of it; sending the request again starts, and costs, another one.")
     })?;
     let row = if started.status.is_done() {
-        Box::pin(settle(state, row, &started)).await?
+        // The next look at it settles it.
+        Box::pin(settle(state, row.clone(), &started))
+            .await
+            .unwrap_or(row)
     } else {
         row
     };

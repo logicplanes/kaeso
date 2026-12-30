@@ -3537,6 +3537,86 @@ mod tests {
     }
 
     #[test]
+    fn windows_go_on_without_a_gap_when_the_clocks_change() {
+        let mut l = limit(
+            Subject::Project(Uuid::nil()),
+            Kind::SpendBudget,
+            Period::Hour,
+            dec!(5),
+        );
+        l.zone = Some("Europe/Berlin".into());
+        let window = |l: &Limit, now| (l.start(now).unwrap(), l.resets_at(now).unwrap());
+
+        // The hour from 2:00 comes twice, and each has a budget of its own.
+        let (first, again) = (
+            datetime!(2026-10-25 0:30 UTC),
+            datetime!(2026-10-25 1:30 UTC),
+        );
+        assert_eq!(
+            window(&l, first),
+            (
+                datetime!(2026-10-25 0:00 UTC),
+                datetime!(2026-10-25 1:00 UTC)
+            )
+        );
+        assert_eq!(
+            window(&l, again),
+            (
+                datetime!(2026-10-25 1:00 UTC),
+                datetime!(2026-10-25 2:00 UTC)
+            )
+        );
+        assert_ne!(l.instance(first), l.instance(again));
+
+        // A day of 25 hours, the week and the month around it.
+        l.period = Period::Day;
+        assert_eq!(
+            window(&l, again),
+            (
+                datetime!(2026-10-24 22:00 UTC),
+                datetime!(2026-10-25 23:00 UTC)
+            )
+        );
+        l.period = Period::Week;
+        assert_eq!(
+            window(&l, again),
+            (
+                datetime!(2026-10-18 22:00 UTC),
+                datetime!(2026-10-25 23:00 UTC)
+            )
+        );
+        l.period = Period::Month;
+        assert_eq!(
+            window(&l, again),
+            (
+                datetime!(2026-09-30 22:00 UTC),
+                datetime!(2026-10-31 23:00 UTC)
+            )
+        );
+
+        // A reset at 2:00 on the day that has no such hour comes at 3:00, and the window before
+        // ends there.
+        l.period = Period::Day;
+        l.resets.hour = 2;
+        let reset = datetime!(2026-03-29 1:00 UTC);
+        assert_eq!(
+            window(&l, datetime!(2026-03-29 0:59 UTC)),
+            (datetime!(2026-03-28 1:00 UTC), reset)
+        );
+        assert_eq!(window(&l, reset), (reset, datetime!(2026-03-30 0:00 UTC)));
+        // The first of two hours from 2:00 resets it, the second doesn't again.
+        assert_eq!(l.start(again), Some(datetime!(2026-10-25 0:00 UTC)));
+
+        // One that rolls counts hours, whatever the clocks show.
+        l.resets = Resets::default();
+        l.rolling = Some(1);
+        assert_eq!(l.start(again), Some(datetime!(2026-10-24 2:00 UTC)));
+        l.period = Period::Hour;
+        l.rolling = Some(3);
+        assert_eq!(l.start(again), Some(datetime!(2026-10-24 23:00 UTC)));
+    }
+
+    #[test]
     fn rolling_windows_count_the_last_hours_or_days() {
         let now = datetime!(2026-03-10 07:30 UTC);
         let mut l = limit(

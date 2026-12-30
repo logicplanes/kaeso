@@ -4,6 +4,7 @@ import { ORG, OTHER_PROJECT, PROJECT, project, signedIn, user, whoAmI, withRight
 import { hoverReason, logJob, logSettings, notifications, storage, fill } from "~/test/fixtures/org";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { dayEnd, dayKey, dayStart } from "~/format/zone";
 
 const PATH = `/settings/orgs/${ORG}/logging`;
 
@@ -401,8 +402,8 @@ describe("log deletions", () => {
     await hoverReason(user, within(dialog).getByRole("button", { name: "Delete logs" }), "Choose the period");
     await user.click(within(dialog).getByRole("button", { description: /^Period/ }));
     await user.click(await screen.findByRole("option", { name: "Today" }));
-    const today = new Date().toISOString().slice(0, 10);
-    expect(await within(dialog).findByText(/whole UTC days\.$/)).toBeInTheDocument();
+    const today = dayKey(new Date());
+    expect(await within(dialog).findByText(/whole days\.$/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("combobox", { name: "Project" }));
     await user.click(await screen.findByRole("option", { name: "Checkout assistant" }));
     const typed = within(dialog).getByRole("textbox", { name: "Type delete to confirm" });
@@ -415,8 +416,7 @@ describe("log deletions", () => {
     await fill(user, typed, " delete ");
     await user.click(within(dialog).getByRole("button", { name: "Delete logs" }));
     expect(await notifications().findByText("Deletion queued; it runs in the background")).toBeInTheDocument();
-    const next = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString();
-    expect(requests("POST", "orgs/:org/logs/deletions").map((r) => r.body)).toEqual([{ from: `${today}T00:00:00Z`, to: next, project: PROJECT }]);
+    expect(requests("POST", "orgs/:org/logs/deletions").map((r) => r.body)).toEqual([{ from: dayStart(today), to: dayEnd(today), project: PROJECT }]);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Delete request logs" })).not.toBeInTheDocument());
   });
 

@@ -89,11 +89,7 @@ fn read(body: &[u8]) -> Result<Create, KppError> {
 }
 
 fn unavailable() -> KppError {
-    error(
-        ErrorKind::ProviderError,
-        503,
-        "Kaeso cannot record feedback right now. Try again shortly.",
-    )
+    super::errors::unavailable("Kaeso cannot record feedback right now. Try again shortly.")
 }
 
 fn no_request(id: RequestId, now: OffsetDateTime) -> KppError {

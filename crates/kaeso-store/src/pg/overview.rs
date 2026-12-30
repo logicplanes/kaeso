@@ -35,21 +35,30 @@ pub enum Part {
 /// The day, counted from the first of those asked for, and what it holds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DayUsed {
-    /// A quarter hour of the day, 0 to 95, over all projects.
+    /// A quarter hour of the day, counted from its first, over all projects.
     Quarter(usize, usize, Used),
     /// A project's part of the day.
     Project(usize, Uuid, Part, Used),
 }
 
-/// What `org`, or one of its projects, used on each of the UTC days that begin at `days`, by quarter
-/// hour and by project. `running` is the quarter hour of today that runs now, 0 to 95.
+/// A past day, and the quarter hour of it at the time of day it is now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PastSpan {
+    pub start: OffsetDateTime,
+    pub end: OffsetDateTime,
+    pub now: OffsetDateTime,
+}
+
+/// What `org`, or one of its projects, used on each of `days`, by quarter hour and by project.
 pub async fn days_used(
     db: impl PgExecutor<'_>,
     org: Uuid,
     projects: Option<&[Uuid]>,
-    days: &[OffsetDateTime],
-    running: i32,
+    days: &[PastSpan],
 ) -> Result<Vec<DayUsed>, StoreError> {
+    let starts: Vec<OffsetDateTime> = days.iter().map(|d| d.start).collect();
+    let ends: Vec<OffsetDateTime> = days.iter().map(|d| d.end).collect();
+    let nows: Vec<OffsetDateTime> = days.iter().map(|d| d.now).collect();
     let rows = sqlx::query!(
         "SELECT n AS \"n!\", q AS \"q?\", project_id AS \"project_id?\", part AS \"part?\", \
            sum(requests)::bigint AS \"requests!\", sum(errors)::bigint AS \"errors!\", \
@@ -57,15 +66,16 @@ pub async fn days_used(
          FROM (SELECT d.n, u.project_id, u.requests, u.errors, u.cost, \
              u.input_tokens + u.output_tokens + u.cache_read_tokens + u.cache_write_tokens AS tokens, \
              (extract(epoch FROM u.quarter - d.start) / 900)::int AS q, \
-             sign((extract(epoch FROM u.quarter - d.start) / 900)::int - $4)::int AS part \
-           FROM unnest($3::timestamptz[]) WITH ORDINALITY AS d (start, n) \
-           JOIN usage_quarter_hours u ON u.quarter >= d.start AND u.quarter < d.start + interval '24 hours' \
+             sign(extract(epoch FROM u.quarter - d.now))::int AS part \
+           FROM unnest($3::timestamptz[], $4::timestamptz[], $5::timestamptz[]) WITH ORDINALITY AS d (start, stop, now, n) \
+           JOIN usage_quarter_hours u ON u.quarter >= d.start AND u.quarter < d.stop \
            WHERE u.org_id = $1 AND ($2::uuid[] IS NULL OR u.project_id = ANY($2))) used \
          GROUP BY GROUPING SETS ((n, q), (n, project_id, part))",
         org,
         projects,
-        days,
-        running
+        &starts,
+        &ends,
+        &nows
     )
     .fetch_all(db)
     .await?;
@@ -95,8 +105,8 @@ pub async fn days_used(
         .collect())
 }
 
-/// What today holds: quarter hours, 0 to 95, over everything, and hours, 0 to 23, of each project of
-/// an organization or of each model of a project.
+/// What today holds: quarter hours over everything, and hours of each project of an organization or
+/// of each model of a project, both counted from the day's first.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TodayUsed {
     Quarter(usize, Used),
@@ -108,7 +118,7 @@ pub async fn today_used(
     db: impl PgExecutor<'_>,
     org: Uuid,
     project: Option<Uuid>,
-    midnight: OffsetDateTime,
+    (start, end): (OffsetDateTime, OffsetDateTime),
 ) -> Result<Vec<TodayUsed>, StoreError> {
     let rows = sqlx::query!(
         "SELECT q AS \"q?\", h AS \"h?\", project_id AS \"project_id?\", model AS \"model?\", \
@@ -121,11 +131,12 @@ pub async fn today_used(
              requests, errors, cost, \
              input_tokens + output_tokens + cache_read_tokens + cache_write_tokens AS tokens \
            FROM usage_quarter_hours WHERE org_id = $1 AND ($2::uuid IS NULL OR project_id = $2) \
-           AND quarter >= $3 AND quarter < $3 + interval '24 hours') used \
+           AND quarter >= $3 AND quarter < $4) used \
          GROUP BY GROUPING SETS ((q), (h, project_id, model))",
         org,
         project,
-        midnight
+        start,
+        end
     )
     .fetch_all(db)
     .await?;

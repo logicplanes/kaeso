@@ -15198,7 +15198,7 @@
           "orgs"
         ],
         "summary": "How the organization is doing right now: today against a usual day, the month's cost and what needs somebody.",
-        "description": "Everything the console's Overview needs in one answer. `today` and\n`month` need `usage.org.view`, every cost needs `costs.org.view`, and the month's `budget`\nalso `org.limits.view`; a part the caller has no right to see is `null`. `needs`\nlists what waits for somebody, as far as the caller may see it. Days are UTC. For other\nperiods and groupings use `usage`.\n\n**Right:** `org.view` on the organization in the path.",
+        "description": "Everything the console's Overview needs in one answer. `today` and\n`month` need `usage.org.view`, every cost needs `costs.org.view`, and the month's `budget`\nalso `org.limits.view`; a part the caller has no right to see is `null`. `needs`\nlists what waits for somebody, as far as the caller may see it. `today` is a day of the\ninstance's time zone; the days of `month` are UTC. For other periods and groupings use\n`usage`.\n\n**Right:** `org.view` on the organization in the path.",
         "operationId": "getOrgsOrgOverview",
         "parameters": [
           {
@@ -28433,7 +28433,7 @@
           "projects"
         ],
         "summary": "How the project is doing right now: today against a usual day, the month's cost and what needs somebody.",
-        "description": "Everything the console's Overview needs in one answer. `today` and\n`month` need `usage.view`, every cost needs `costs.view`, and the month's `budget` also\n`limits.view`; a part the caller has no right to see is `null`. `needs`\nlists what waits for somebody, as far as the caller may see it. Days are UTC. For other\nperiods and groupings use `usage`.\n\n**Right:** `project.view` on the project in the path.",
+        "description": "Everything the console's Overview needs in one answer. `today` and\n`month` need `usage.view`, every cost needs `costs.view`, and the month's `budget` also\n`limits.view`; a part the caller has no right to see is `null`. `needs`\nlists what waits for somebody, as far as the caller may see it. `today` is a day of the\ninstance's time zone; the days of `month` are UTC. For other periods and groupings use\n`usage`.\n\n**Right:** `project.view` on the project in the path.",
         "operationId": "getOrgsOrgProjectsProjectOverview",
         "parameters": [
           {
@@ -44311,7 +44311,7 @@
       },
       "ExpiryRequest": {
         "type": "object",
-        "description": "When a new key expires: `expires_in_days` (1, 7, 30 or 90), or\n`expires_on` (a date, UTC), or neither for never.",
+        "description": "When a new key expires: `expires_in_days` (1, 7, 30 or 90), or\n`expires_on` (a date), or neither for never.",
         "properties": {
           "expires_in_days": {
             "type": [
@@ -44329,8 +44329,16 @@
               "null"
             ],
             "format": "date",
-            "description": "A date; the key stops at its start (UTC).",
+            "description": "A date; the key stops at its start in `time_zone`.",
             "example": "2026-12-31"
+          },
+          "time_zone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Whose day `expires_on` is: `UTC` (default), or `instance` for the instance's time\nzone, which its name stands for too.",
+            "example": "instance"
           }
         }
       },
@@ -60429,6 +60437,7 @@
         "description": "How an organization or a project is doing right now. A part the caller has no\nright to see is `null`.",
         "required": [
           "at",
+          "time_zone",
           "currency",
           "needs"
         ],
@@ -60457,6 +60466,11 @@
           "needs": {
             "$ref": "#/components/schemas/OverviewNeeds",
             "description": "What waits for somebody, as far as the caller may see it."
+          },
+          "time_zone": {
+            "type": "string",
+            "description": "The instance's time zone, which `today` is a day of.",
+            "example": "Europe/Berlin"
           },
           "today": {
             "oneOf": [
@@ -60597,7 +60611,7 @@
       },
       "OverviewHours": {
         "type": "object",
-        "description": "What each hour of today used, from midnight (UTC) to the one that runs now.",
+        "description": "What each hour of today used, from its first to the one that runs now.",
         "required": [
           "requests",
           "errors",
@@ -61387,9 +61401,11 @@
       },
       "OverviewToday": {
         "type": "object",
-        "description": "Today, a UTC day, up to now.",
+        "description": "Today, a day of `time_zone`, up to now.",
         "required": [
           "day",
+          "starts_at",
+          "ends_at",
           "so_far",
           "quarters",
           "projects",
@@ -61411,8 +61427,13 @@
           },
           "day": {
             "type": "string",
-            "description": "The day (UTC, `YYYY-MM-DD`).",
+            "description": "The day (`YYYY-MM-DD`).",
             "example": "2026-12-28"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it ends: 24 hours later, or 23 or 25 on a day the clocks change."
           },
           "models": {
             "type": "array",
@@ -61445,11 +61466,16 @@
             "items": {
               "$ref": "#/components/schemas/OverviewUsed"
             },
-            "description": "Each quarter of an hour from midnight (UTC) to the one that runs now, also the ones\nwithout requests."
+            "description": "Each quarter of an hour from `starts_at` to the one that runs now, also the ones\nwithout requests."
           },
           "so_far": {
             "$ref": "#/components/schemas/OverviewUsed",
             "description": "The day up to now."
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the day begins."
           },
           "usual": {
             "oneOf": [
@@ -61534,7 +61560,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The days (UTC), the latest first."
+            "description": "The days, the latest first."
           },
           "quarters": {
             "type": [
@@ -61544,7 +61570,7 @@
             "items": {
               "$ref": "#/components/schemas/OverviewUsed"
             },
-            "description": "The 96 quarters of an hour of a usual day; `null` with the basis `week`, whose days\nare too different to draw as one."
+            "description": "What a usual day has at the time of each quarter of an hour of today, from `starts_at`\nto `ends_at`: 96 of them, or 92 or 100 on a day the clocks change; `null` with the basis\n`week`, whose days are too different to draw as one."
           },
           "whole_day": {
             "$ref": "#/components/schemas/OverviewUsed",
@@ -68827,6 +68853,7 @@
           "currency",
           "created_at",
           "as_of",
+          "time_zone",
           "made_with_kaeso",
           "days",
           "previous_days",
@@ -68939,6 +68966,11 @@
               "$ref": "#/components/schemas/SharedSplit"
             },
             "description": "The same splits step by step, each beside the period before; empty for a snapshot\nfrom before Kaeso kept them. A link that shows both projects and models has in each\nproject its models, and in each model its projects."
+          },
+          "time_zone": {
+            "type": "string",
+            "description": "The instance's time zone, for times on a printed page.",
+            "example": "Europe/Berlin"
           },
           "title": {
             "type": "string",

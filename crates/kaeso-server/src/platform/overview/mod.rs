@@ -5,13 +5,14 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::State;
+use kaeso_core::calendar::{Day, QUARTERS, Zone};
 use kaeso_core::id::{LimitId, OrgId, ProjectId};
 use kaeso_core::limits::{Kind, Limit, Period, Subject};
 use kaeso_core::rights::{OrgRight, ProjectRight};
 use kaeso_core::usual::{self, Basis, median};
 use kaeso_store::StoreError;
 use kaeso_store::clickhouse::logs as log;
-use kaeso_store::pg::overview::{self as store, DayUsed, Part, TodayUsed, Used};
+use kaeso_store::pg::overview::{self as store, DayUsed, Part, PastSpan, TodayUsed, Used};
 use rust_decimal::Decimal;
 use rust_decimal::prelude::ToPrimitive;
 use serde::Serialize;
@@ -22,7 +23,7 @@ use uuid::Uuid;
 use self::needs::OverviewNeeds;
 use super::access::Ctx;
 use super::error::{ApiError, ApiResult};
-use super::projects::limits::{amount_text, figure};
+use super::projects::limits::{amount_text, figure, instance_zone};
 use super::usage::USAGE_UNAVAILABLE;
 use crate::platform::params::Path;
 use crate::services::exchange_rates::{self, Money};
@@ -30,7 +31,6 @@ use crate::services::limits as engine;
 use crate::state::AppState;
 
 const QUARTER: i64 = 15 * 60;
-const QUARTERS: usize = 96;
 const MOST_ROWS: usize = 30;
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -42,6 +42,9 @@ pub struct Overview {
     #[doc = "When it was read."]
     #[serde(with = "time::serde::rfc3339")]
     pub at: OffsetDateTime,
+    #[doc = "The instance's time zone, which `today` is a day of."]
+    #[schema(example = "Europe/Berlin")]
+    pub time_zone: String,
     #[doc = "The organization's currency, which every cost is in."]
     #[schema(example = "EUR")]
     pub currency: String,
@@ -68,9 +71,7 @@ pub struct OverviewUsed {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, ToSchema)]
-#[schema(
-    description = "What each hour of today used, from midnight (UTC) to the one that runs now."
-)]
+#[schema(description = "What each hour of today used, from its first to the one that runs now.")]
 pub struct OverviewHours {
     #[doc = "Model requests of each hour."]
     pub requests: Vec<u64>,
@@ -84,14 +85,20 @@ pub struct OverviewHours {
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
-#[schema(description = "Today, a UTC day, up to now.")]
+#[schema(description = "Today, a day of `time_zone`, up to now.")]
 pub struct OverviewToday {
-    #[doc = "The day (UTC, `YYYY-MM-DD`)."]
+    #[doc = "The day (`YYYY-MM-DD`)."]
     #[schema(example = "2026-12-28")]
     pub day: String,
+    #[doc = "When the day begins."]
+    #[serde(with = "time::serde::rfc3339")]
+    pub starts_at: OffsetDateTime,
+    #[doc = "When it ends: 24 hours later, or 23 or 25 on a day the clocks change."]
+    #[serde(with = "time::serde::rfc3339")]
+    pub ends_at: OffsetDateTime,
     #[doc = "The day up to now."]
     pub so_far: OverviewUsed,
-    #[doc = "Each quarter of an hour from midnight (UTC) to the one that runs now, also the ones\n\
+    #[doc = "Each quarter of an hour from `starts_at` to the one that runs now, also the ones\n\
         without requests."]
     pub quarters: Vec<OverviewUsed>,
     #[doc = "What the day usually looks like; `null` while there are too few whole days."]
@@ -145,15 +152,16 @@ pub enum OverviewBasis {
 pub struct OverviewUsual {
     #[doc = "What the days are."]
     pub basis: OverviewBasis,
-    #[doc = "The days (UTC), the latest first."]
+    #[doc = "The days, the latest first."]
     pub days: Vec<String>,
     #[doc = "What a usual day has used by this time of day, the running quarter of an hour in\n\
         proportion."]
     pub by_now: OverviewUsed,
     #[doc = "What a usual day uses from midnight to midnight."]
     pub whole_day: OverviewUsed,
-    #[doc = "The 96 quarters of an hour of a usual day; `null` with the basis `week`, whose days\n\
-        are too different to draw as one."]
+    #[doc = "What a usual day has at the time of each quarter of an hour of today, from `starts_at`\n\
+        to `ends_at`: 96 of them, or 92 or 100 on a day the clocks change; `null` with the basis\n\
+        `week`, whose days are too different to draw as one."]
     pub quarters: Option<Vec<OverviewUsed>>,
 }
 
@@ -275,7 +283,8 @@ struct PastDay {
     before: Used,
     running: Used,
     after: Used,
-    // Of the organization or project the page is about; a project in a list has none.
+    // By what the clocks show, 0 to 95, of the organization or project the page is about; a project
+    // in a list has none.
     quarters: Vec<Used>,
 }
 
@@ -308,31 +317,81 @@ struct Scope {
     limits: bool,
 }
 
-/// Where `now` stands in its UTC day: midnight, the quarter hour that runs and how much of it is over.
-fn place(now: OffsetDateTime) -> (OffsetDateTime, usize, Decimal) {
-    let midnight = now
-        .to_offset(time::UtcOffset::UTC)
-        .replace_time(time::Time::MIDNIGHT);
-    let seconds = (now - midnight).whole_seconds();
-    let running = usize::try_from(seconds / QUARTER).unwrap_or_default();
-    let over = Decimal::from(seconds % QUARTER) / Decimal::from(QUARTER);
-    (midnight, running.min(QUARTERS - 1), over)
+/// Where `now` stands in its day of the instance's zone.
+struct Place {
+    zone: Zone,
+    now: OffsetDateTime,
+    day: Day,
+    // The quarter hour that runs, counted from the day's first.
+    running: usize,
+    // The same by what the clocks show, 0 to 95, for a usual day, and how much of it is over. An
+    // hour that comes twice counts there once: it is over while it runs again.
+    clock: usize,
+    over: Decimal,
+}
+
+impl Place {
+    fn new(zone: Zone, now: OffsetDateTime) -> Place {
+        let day = zone.day_of(now);
+        let seconds = (now - day.start).whole_seconds();
+        let running = usize::try_from(seconds / QUARTER)
+            .unwrap_or_default()
+            .min(day.quarters().saturating_sub(1));
+        let clocks = zone.clock(&day);
+        let shown = clocks.get(running).copied().unwrap_or_default();
+        let clock = clocks.iter().take(running + 1).max().copied();
+        let clock = clock.unwrap_or_default();
+        let over = if clock > shown {
+            Decimal::ONE
+        } else {
+            Decimal::from(seconds % QUARTER) / Decimal::from(QUARTER)
+        };
+        Place {
+            zone,
+            now,
+            day,
+            running,
+            clock,
+            over,
+        }
+    }
+
+    // A past day up to the time it is now.
+    fn past(&self, date: Date) -> PastSpan {
+        let day = self.zone.day(date);
+        let clocks = self.zone.clock(&day);
+        let now = clocks.iter().position(|c| *c >= self.clock);
+        PastSpan {
+            start: day.start,
+            end: day.end,
+            now: now.map_or(day.end, |i| day.quarter(i)),
+        }
+    }
+
+    // What the clocks show in each hour of `date`, 0 to 23.
+    fn hours(&self, date: Date) -> Vec<usize> {
+        let clocks = self.zone.clock(&self.zone.day(date));
+        clocks.iter().step_by(4).map(|c| c / 4).collect()
+    }
 }
 
 async fn read_past(
     pg: &sqlx::PgPool,
     org: Uuid,
     project: Option<Uuid>,
-    midnight: OffsetDateTime,
-    running: usize,
+    place: &Place,
 ) -> Result<Past, StoreError> {
-    let today = midnight.date();
-    let since = store::quarters_since(pg).await?.date();
+    let today = place.day.date;
+    let since = place.zone.date(store::quarters_since(pg).await?);
     // Quarter hours begin within a day too, so that day isn't whole either.
     let firsts: HashMap<Uuid, Date> = store::first_days(pg, org, project)
         .await?
         .into_iter()
-        .map(|(id, first)| (id, first.max(since)))
+        .map(|(id, first)| {
+            // A day of UTC reaches into two of the zone; the first request may be in either.
+            let last = first.midnight().assume_utc() + Duration::days(1) - Duration::SECOND;
+            (id, place.zone.date(last).max(since))
+        })
         .collect();
     let mut past = Past::default();
     // Most projects share their days, so each set of days is read once, for all it is for.
@@ -350,10 +409,13 @@ async fn read_past(
     }
     for ((basis, days), ids) in same {
         let of_page = whole.as_ref().is_some_and(|w| *w == (basis, days.clone()));
-        let starts: Vec<OffsetDateTime> = days.iter().map(|d| d.midnight().assume_utc()).collect();
+        let spans: Vec<PastSpan> = days.iter().map(|d| place.past(*d)).collect();
+        let clocks: Vec<Vec<usize>> = days
+            .iter()
+            .map(|d| place.zone.clock(&place.zone.day(*d)))
+            .collect();
         let only = (project.is_some() || !of_page).then_some(ids.as_slice());
-        let running = i32::try_from(running).unwrap_or_default();
-        let read = store::days_used(pg, org, only, &starts, running).await?;
+        let read = store::days_used(pg, org, only, &spans).await?;
         let empty = || PastDays {
             basis,
             days: days.iter().copied().map(PastDay::new).collect(),
@@ -368,12 +430,13 @@ async fn read_past(
         for used in read {
             match used {
                 DayUsed::Quarter(day, quarter, used) => {
+                    let clock = clocks.get(day).and_then(|c| c.get(quarter));
                     if let Some(slot) = all
                         .days
                         .get_mut(day)
-                        .and_then(|d| d.quarters.get_mut(quarter))
+                        .and_then(|d| d.quarters.get_mut(*clock?))
                     {
-                        *slot = used;
+                        slot.add(&used);
                     }
                 }
                 DayUsed::Project(day, id, part, used) => {
@@ -397,24 +460,20 @@ async fn read_past(
     Ok(past)
 }
 
-async fn past(
-    state: &AppState,
-    scope: Scope,
-    midnight: OffsetDateTime,
-    running: usize,
-) -> ApiResult<Arc<Past>> {
+async fn past(state: &AppState, scope: Scope, place: &Arc<Place>) -> ApiResult<Arc<Past>> {
     // Whole days that are over don't change, so a quarter of an hour reads them once.
     let key = (
         scope.org,
         scope.project,
-        midnight + Duration::seconds(QUARTER) * i32::try_from(running).unwrap_or_default(),
+        place.day.quarter(place.running),
+        place.zone.name().to_owned(),
     );
-    let pg = state.pg.clone();
+    let (pg, place) = (state.pg.clone(), place.clone());
     state
         .caches
         .usual_days
         .try_get_with(key, async move {
-            read_past(&pg, scope.org, scope.project, midnight, running)
+            read_past(&pg, scope.org, scope.project, &place)
                 .await
                 .map(Arc::new)
         })
@@ -559,18 +618,18 @@ async fn today(
     state: &AppState,
     scope: Scope,
     money: &Money,
-    now: OffsetDateTime,
+    place: &Arc<Place>,
 ) -> ApiResult<OverviewToday> {
-    let (midnight, running, over) = place(now);
-    let day = midnight.date();
+    let (day, running, over) = (place.day.date, place.running, place.over);
+    let whole = (place.day.start, place.day.end);
     let (read, past, answer_time) = tokio::try_join!(
         async {
-            store::today_used(&state.pg, scope.org, scope.project, midnight)
+            store::today_used(&state.pg, scope.org, scope.project, whole)
                 .await
                 .map_err(|e| ApiError::unavailable(USAGE_UNAVAILABLE, e))
         },
-        past(state, scope, midnight, running),
-        async { Ok(answer_time(state, scope, now).await) }
+        past(state, scope, place),
+        async { Ok(answer_time(state, scope, place.now).await) }
     )?;
     let shown = Shown {
         money,
@@ -606,10 +665,12 @@ async fn today(
         by_now: shown.usual(&p.days, |d| by_now(d, over)),
         whole_day: shown.usual(&p.days, whole_day),
         quarters: (p.basis == Basis::Weekday).then(|| {
-            (0..QUARTERS)
-                .map(|q| {
+            let clocks = place.zone.clock(&place.day);
+            clocks
+                .into_iter()
+                .map(|c| {
                     shown.usual(&p.days, |d| {
-                        d.quarters.get(q).map(figures).unwrap_or_default()
+                        d.quarters.get(c).map(figures).unwrap_or_default()
                     })
                 })
                 .collect()
@@ -630,6 +691,8 @@ async fn today(
     let (models, models_total) = of_models(state, &shown, day, models);
     Ok(OverviewToday {
         day: day.to_string(),
+        starts_at: place.day.start,
+        ends_at: place.day.end,
         so_far: shown.used(&so_far, day),
         quarters,
         usual,
@@ -808,10 +871,12 @@ async fn overview(
 ) -> ApiResult<Json<Overview>> {
     let money = Money::of(state, &ctx.org()?.org.currency);
     let now = ctx.now;
+    let zone = Zone::new(&instance_zone(state).await?);
+    let place = Arc::new(Place::new(zone, now));
     let (today, month, needs) = tokio::try_join!(
         async {
             if usage {
-                today(state, scope, &money, now).await.map(Some)
+                today(state, scope, &money, &place).await.map(Some)
             } else {
                 Ok(None)
             }
@@ -823,10 +888,11 @@ async fn overview(
                 Ok(None)
             }
         },
-        needs::needs(state, ctx, scope, now)
+        needs::needs(state, ctx, scope, &place)
     )?;
     Ok(Json(Overview {
         at: now,
+        time_zone: place.zone.name().to_owned(),
         currency: money.code.clone(),
         today,
         month,
@@ -841,8 +907,9 @@ async fn overview(
     description = "Everything the console's Overview needs in one answer. `today` and\n\
     `month` need `usage.org.view`, every cost needs `costs.org.view`, and the month's `budget`\n\
     also `org.limits.view`; a part the caller has no right to see is `null`. `needs`\n\
-    lists what waits for somebody, as far as the caller may see it. Days are UTC. For other\n\
-    periods and groupings use `usage`.",
+    lists what waits for somebody, as far as the caller may see it. `today` is a day of the\n\
+    instance's time zone; the days of `month` are UTC. For other periods and groupings use\n\
+    `usage`.",
     tag = "orgs",
     params(("org" = OrgId, Path)),
     responses((status = 200, body = Overview))
@@ -870,8 +937,9 @@ pub async fn org(
     description = "Everything the console's Overview needs in one answer. `today` and\n\
     `month` need `usage.view`, every cost needs `costs.view`, and the month's `budget` also\n\
     `limits.view`; a part the caller has no right to see is `null`. `needs`\n\
-    lists what waits for somebody, as far as the caller may see it. Days are UTC. For other\n\
-    periods and groupings use `usage`.",
+    lists what waits for somebody, as far as the caller may see it. `today` is a day of the\n\
+    instance's time zone; the days of `month` are UTC. For other periods and groupings use\n\
+    `usage`.",
     tag = "projects",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path)),
     responses((status = 200, body = Overview))
@@ -898,15 +966,48 @@ mod tests {
 
     use super::*;
 
+    fn at(zone: &str, now: OffsetDateTime) -> Place {
+        Place::new(Zone::new(zone), now)
+    }
+
     #[test]
     fn twenty_past_two_is_a_third_into_the_quarter_from_a_quarter_past() {
-        let (midnight, running, over) = place(datetime!(2026-12-28 14:20 UTC));
-        assert_eq!(midnight, datetime!(2026-12-28 00:00 UTC));
-        assert_eq!(running, 57);
-        assert_eq!(over.round_dp(3), Decimal::new(333, 3));
-        assert_eq!(
-            place(datetime!(2026-12-29 01:20 +2)).0,
-            datetime!(2026-12-28 00:00 UTC)
-        );
+        let place = at("UTC", datetime!(2026-12-28 14:20 UTC));
+        assert_eq!(place.day.start, datetime!(2026-12-28 00:00 UTC));
+        assert_eq!((place.running, place.clock), (57, 57));
+        assert_eq!(place.over.round_dp(3), Decimal::new(333, 3));
+    }
+
+    #[test]
+    fn half_past_midnight_is_a_new_day_in_winter_and_in_summer() {
+        for now in [
+            datetime!(2026-01-14 23:35 UTC),
+            datetime!(2026-07-14 22:35 UTC),
+        ] {
+            let place = at("Europe/Berlin", now);
+            assert_eq!((place.day.date.day(), place.running), (15, 2), "{now}");
+        }
+    }
+
+    #[test]
+    fn an_hour_that_comes_twice_is_over_the_second_time() {
+        let day = |now| at("Europe/Berlin", now);
+        // 2:20 in summer time, and an hour later in winter time.
+        let first = day(datetime!(2026-10-25 00:20 UTC));
+        assert_eq!((first.running, first.clock), (9, 9));
+        let again = day(datetime!(2026-10-25 01:20 UTC));
+        assert_eq!((again.running, again.clock), (13, 11));
+        assert_eq!(again.over, Decimal::ONE);
+        let after = day(datetime!(2026-10-25 02:20 UTC));
+        assert_eq!((after.running, after.clock), (17, 13));
+        // On the day an hour is missing, a day before stands at what the clocks show now.
+        let spring = day(datetime!(2026-03-29 01:20 UTC));
+        assert_eq!((spring.running, spring.clock), (9, 13));
+        let past = spring.past(time::macros::date!(2026 - 03 - 22));
+        assert_eq!(past.now, datetime!(2026-03-22 02:15 UTC));
+        // A day before without that hour stands where it was skipped.
+        let later = day(datetime!(2026-04-05 00:20 UTC));
+        let past = later.past(time::macros::date!(2026 - 03 - 29));
+        assert_eq!(past.now, datetime!(2026-03-29 01:00 UTC));
     }
 }

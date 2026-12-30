@@ -9,6 +9,8 @@ use utoipa::ToSchema;
 
 use super::access::{Caller, Ctx};
 use super::error::{ApiError, ApiResult};
+use super::validate::asked_zone;
+use crate::state::AppState;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -43,21 +45,26 @@ time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 #[derive(Clone, Debug, Default, Deserialize, Serialize, ToSchema)]
 #[schema(
     description = "When a new key expires: `expires_in_days` (1, 7, 30 or 90), or\n\
-    `expires_on` (a date, UTC), or neither for never."
+    `expires_on` (a date), or neither for never."
 )]
 pub struct ExpiryRequest {
     #[doc = "1, 7, 30 or 90."]
     #[schema(example = 30)]
     pub expires_in_days: Option<u32>,
-    #[doc = "A date; the key stops at its start (UTC)."]
+    #[doc = "A date; the key stops at its start in `time_zone`."]
     #[schema(value_type = Option<String>, format = Date, example = "2026-12-31")]
     #[serde(default, with = "iso_date::option")]
     pub expires_on: Option<Date>,
+    #[doc = "Whose day `expires_on` is: `UTC` (default), or `instance` for the instance's time\n\
+        zone, which its name stands for too."]
+    #[schema(example = "instance")]
+    pub time_zone: Option<String>,
 }
 
 impl ExpiryRequest {
-    pub fn resolve(
+    pub async fn resolve(
         &self,
+        state: &AppState,
         now: OffsetDateTime,
         max_days: Option<i32>,
     ) -> ApiResult<Option<OffsetDateTime>> {
@@ -76,7 +83,9 @@ impl ExpiryRequest {
         } else {
             "expires_in_days"
         };
-        expires_at(choice, now, max_days).map_err(|e| ApiError::invalid(param, e.to_string()))
+        let zone = asked_zone(state, self.time_zone.as_deref()).await?;
+        expires_at(choice, now, max_days, &zone)
+            .map_err(|e| ApiError::invalid(param, e.to_string()))
     }
 }
 

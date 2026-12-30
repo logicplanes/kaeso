@@ -3,7 +3,15 @@ import { need } from "~/test/fixtures/overview";
 import { applyLanguage } from "~/test/language";
 import { needSaid, needsTitle, type NeedNames } from "./need-words";
 
-const ORG: NeedNames = { org: "org_1", project: undefined, logs: true, day: "2026-10-15", projectName: () => "Checkout", providerName: () => "OpenAI" };
+const ORG: NeedNames = {
+  org: "org_1",
+  project: undefined,
+  logs: true,
+  day: "2026-10-15",
+  zone: "UTC",
+  projectName: () => "Checkout",
+  providerName: () => "OpenAI",
+};
 const HERE: NeedNames = { ...ORG, project: "proj_checkout" };
 const budget = {
   kind: "budget",
@@ -40,6 +48,23 @@ describe("what waits for somebody, in words", () => {
     });
   });
 
+  it("says times and days by the install's clocks", () => {
+    const since = (at: string, day: string, zone: string) =>
+      needSaid(
+        need({ kind: "provider_key", credential_id: "cred_1", name: "Support team", provider: "openai", auth_error: null, failed_today: null, since: at }),
+        {
+          ...ORG,
+          day,
+          zone,
+        },
+      ).detail;
+    // Half past midnight in Berlin, still the day before in UTC.
+    expect(since("2026-01-14T23:30:00Z", "2026-01-15", "Europe/Berlin")).toBe("since 00:30");
+    expect(since("2026-07-14T22:30:00Z", "2026-07-15", "Europe/Berlin")).toBe("since 00:30");
+    expect(since("2026-07-14T21:30:00Z", "2026-07-15", "Europe/Berlin")).toBe("since 14 July");
+    expect(needSaid(need({ ...budget, due: "2026-10-15T22:30:00Z" }), { ...ORG, zone: "Europe/Berlin" }).detail).toBe("92% of $68 used, enough until tomorrow");
+  });
+
   it("tells failures that are over from those that go on, and doesn't name a project on its own page", () => {
     const failed = {
       kind: "failures",
@@ -54,7 +79,7 @@ describe("what waits for somebody, in words", () => {
     expect(needSaid(need({ ...failed, until: null }), ORG)).toEqual({
       title: "Checkout is failing",
       detail: "64 of 141 requests, since 09:00, Provider overloaded",
-      href: "/orgs/org_1/projects/proj_checkout/logs?from=2026-10-15&to=2026-10-15&utc=true&failed=true",
+      href: "/orgs/org_1/projects/proj_checkout/logs?from=2026-10-15&to=2026-10-15&failed=true",
     });
   });
 

@@ -1103,10 +1103,10 @@ pub struct Caches {
     pub unknown_keys: Cache<String, ()>,
     pub key_blocks: Cache<String, time::OffsetDateTime>,
     pub time_zone: Cache<(), Arc<str>>,
-    /// The days before today an overview compares it with, per organization or project of it and
-    /// quarter of an hour.
+    /// The days before today an overview compares it with, per organization or project of it,
+    /// quarter of an hour and time zone.
     pub usual_days: Cache<
-        (uuid::Uuid, Option<uuid::Uuid>, time::OffsetDateTime),
+        (uuid::Uuid, Option<uuid::Uuid>, time::OffsetDateTime, String),
         Arc<crate::platform::overview::Past>,
     >,
     pub finished_videos: Cache<uuid::Uuid, Arc<kaeso_kpp::VideoJob>>,

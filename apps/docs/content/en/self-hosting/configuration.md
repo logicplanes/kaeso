@@ -127,6 +127,8 @@ Comma-separated networks of proxies whose `X-Forwarded-For` the gateway believes
 
 How long requests and streams in flight may run after a shutdown signal. Those still open then end with 503 and are charged and logged. Compose gives the gateway 75 seconds to stop; when you raise this, raise the `gateway` service's `stop_grace_period` in `compose.override.yaml` by as much. On a platform of your own, give it at least 45 seconds more than this: a gateway that is killed earlier can't record what the requests it cut off cost. A gateway that gets the signal while it starts finishes the PostgreSQL migrations it is running and exits.
 
+Realtime sessions have the same time. When another gateway already serves in its place, `SIGUSR1` instead of `SIGTERM` tells a gateway to hand over: it takes no new requests either, but open requests, streams and sessions have 10 minutes, or this setting when it is longer. A `SIGTERM` after that starts the usual time.
+
 #### `KAESO_SERVER_HEADER_READ_TIMEOUT`
 
 `server.header_read_timeout` · text · default `30s`
@@ -741,7 +743,7 @@ Largest response body the gateway reads from a provider when it doesn't stream. 
 
 `logs.buffer_size` · text · default `256MiB`
 
-Memory for request log rows that wait for ClickHouse, about 50,000 requests with 2 KB of prompt each. Beyond it, the oldest rows are dropped: the gateway's log says so, at most once a minute, and `kaeso_log_rows_dropped_total` counts them.
+Memory for request log rows that wait for ClickHouse, about 50,000 requests with 2 KB of prompt each. Requests that end while PostgreSQL is away wait there too, since a project's settings say what is logged. Beyond it, the oldest rows are dropped: the gateway's log says so, at most once a minute, and `kaeso_log_rows_dropped_total` counts them.
 
 #### `KAESO_LOGS_FLUSH_INTERVAL`
 

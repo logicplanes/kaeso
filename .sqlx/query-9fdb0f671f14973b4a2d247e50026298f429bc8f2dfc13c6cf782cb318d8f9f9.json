@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT n AS \"n!\", q AS \"q?\", project_id AS \"project_id?\", part AS \"part?\", sum(requests)::bigint AS \"requests!\", sum(errors)::bigint AS \"errors!\", sum(tokens)::bigint AS \"tokens!\", sum(cost) AS \"cost!\" FROM (SELECT d.n, u.project_id, u.requests, u.errors, u.cost, u.input_tokens + u.output_tokens + u.cache_read_tokens + u.cache_write_tokens AS tokens, (extract(epoch FROM u.quarter - d.start) / 900)::int AS q, sign((extract(epoch FROM u.quarter - d.start) / 900)::int - $4)::int AS part FROM unnest($3::timestamptz[]) WITH ORDINALITY AS d (start, n) JOIN usage_quarter_hours u ON u.quarter >= d.start AND u.quarter < d.start + interval '24 hours' WHERE u.org_id = $1 AND ($2::uuid[] IS NULL OR u.project_id = ANY($2))) used GROUP BY GROUPING SETS ((n, q), (n, project_id, part))",
+  "query": "SELECT n AS \"n!\", q AS \"q?\", project_id AS \"project_id?\", part AS \"part?\", sum(requests)::bigint AS \"requests!\", sum(errors)::bigint AS \"errors!\", sum(tokens)::bigint AS \"tokens!\", sum(cost) AS \"cost!\" FROM (SELECT d.n, u.project_id, u.requests, u.errors, u.cost, u.input_tokens + u.output_tokens + u.cache_read_tokens + u.cache_write_tokens AS tokens, (extract(epoch FROM u.quarter - d.start) / 900)::int AS q, sign(extract(epoch FROM u.quarter - d.now))::int AS part FROM unnest($3::timestamptz[], $4::timestamptz[], $5::timestamptz[]) WITH ORDINALITY AS d (start, stop, now, n) JOIN usage_quarter_hours u ON u.quarter >= d.start AND u.quarter < d.stop WHERE u.org_id = $1 AND ($2::uuid[] IS NULL OR u.project_id = ANY($2))) used GROUP BY GROUPING SETS ((n, q), (n, project_id, part))",
   "describe": {
     "columns": [
       {
@@ -62,7 +62,8 @@
         "Uuid",
         "UuidArray",
         "TimestamptzArray",
-        "Int4"
+        "TimestamptzArray",
+        "TimestamptzArray"
       ]
     },
     "nullable": [
@@ -76,5 +77,5 @@
       null
     ]
   },
-  "hash": "f57618e10baa0ed13e7f3dd4f33b8861a8197cdf20d5a5d3c3033a3ac30ca935"
+  "hash": "9fdb0f671f14973b4a2d247e50026298f429bc8f2dfc13c6cf782cb318d8f9f9"
 }

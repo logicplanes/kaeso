@@ -46,7 +46,6 @@
 }
 @utility today-hours {
   display: grid;
-  grid-template-columns: repeat(24, minmax(0, 1fr));
   gap: 2px;
 }
 @utility today-month {

@@ -77,6 +77,29 @@ const LAST_REQUEST_WAIT: Duration = Duration::from_millis(100);
 const LAST_CONNECTIONS: usize = 256;
 const LAST_CONNECTIONS_WITHIN: Duration = Duration::from_millis(100);
 
+/// How long the requests of a gateway that hands over may still run: longer than a provider's
+/// stream may be silent. Its image says so in the label `app.kaeso.hands-over`, in seconds.
+pub const HAND_OVER_GRACE: Duration = Duration::from_secs(600);
+
+// Until when open requests may run once the gateway takes no new ones.
+struct TimeLeft {
+    usual: Duration,
+    told_to_stop: CancellationToken,
+    hands_over: CancellationToken,
+}
+
+impl TimeLeft {
+    async fn over(self) {
+        if !self.told_to_stop.is_cancelled() && self.hands_over.is_cancelled() {
+            tokio::select! {
+                () = tokio::time::sleep(HAND_OVER_GRACE.max(self.usual)) => return,
+                () = self.told_to_stop.cancelled() => {}
+            }
+        }
+        tokio::time::sleep(self.usual).await;
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Connections {
     pub header_read_timeout: Duration,
@@ -344,6 +367,24 @@ pub async fn run(
     metrics: PrometheusHandle,
     signal: impl Future<Output = ()> + Send + 'static,
 ) -> Result<(), ServeError> {
+    let stop = CancellationToken::new();
+    let told = stop.clone();
+    tokio::spawn(async move {
+        signal.await;
+        told.cancel();
+    });
+    run_until(state, metrics, stop, CancellationToken::new()).await
+}
+
+/// Serves until it is told to `stop`, after which open requests have the shutdown grace, or that
+/// it `hands_over`: another gateway serves beside it, so nobody waits for this one to end, and
+/// open requests have [`HAND_OVER_GRACE`]. A `stop` after that still counts.
+pub async fn run_until(
+    state: AppState,
+    metrics: PrometheusHandle,
+    stop: CancellationToken,
+    hands_over: CancellationToken,
+) -> Result<(), ServeError> {
     let shutdown = CancellationToken::new();
     crate::services::kpmr::spawn_reloader(&state);
     spawn_clickhouse_migrations(state.clone(), shutdown.clone());
@@ -358,8 +399,9 @@ pub async fn run(
     crate::services::otel::spawn_exporter(state.clone(), shutdown.clone(), flushing.clone());
     crate::services::response_cache::spawn_memory_watch(state.clone(), shutdown.clone());
     state.caches.spawn_keep_warm(shutdown.clone());
-    crate::services::agent_protection::spawn_reload(state.clone(), shutdown.clone());
-    crate::services::running::publish::spawn(state.clone(), shutdown.clone());
+    // As long as open requests run, which may be minutes.
+    crate::services::agent_protection::spawn_reload(state.clone(), flushing.clone());
+    crate::services::running::publish::spawn(state.clone(), flushing.clone());
     crate::services::measurements::spawn_writer(state.clone(), flushing.clone());
 
     crate::services::settings_to_check::spawn_announce(state.clone(), shutdown.clone());
@@ -373,27 +415,42 @@ pub async fn run(
     let internal = bind(config.metrics_listen).await?;
     tracing::info!(listen = %config.listen, metrics = %config.metrics_listen, "Kaeso gateway is listening");
 
-    let grace = config.shutdown_grace;
+    let time_left = TimeLeft {
+        usual: config.shutdown_grace,
+        told_to_stop: stop.clone(),
+        hands_over: hands_over.clone(),
+    };
     let app = crate::app::router(state.clone());
     let metrics_app = crate::metrics::router(metrics);
     let trigger = shutdown.clone();
     let closing = state.running.closing();
     let stopping = state.clone();
+    let overdue = CancellationToken::new();
+    let time_up = overdue.clone();
     tokio::spawn(async move {
-        signal.await;
-        tracing::info!("shutting down: no new connections; waiting for in-flight requests");
+        tokio::select! {
+            biased;
+            () = stop.cancelled() => {
+                tracing::info!("shutting down: no new connections; waiting for in-flight requests");
+            }
+            () = hands_over.cancelled() => {
+                tracing::info!(at_most = ?HAND_OVER_GRACE, "handing over: no new connections; waiting for in-flight requests");
+            }
+        }
         trigger.cancel();
         closing.cancel();
         stopping.evals.close();
+        time_left.over().await;
+        time_up.cancel();
     });
     let header_read_timeout = config.server.header_read_timeout;
     let idle_timeout = config.server.idle_timeout;
     let (public, internal) = tokio::join!(
-        serve_until(
+        serve_until_time_is_up(
             public,
             app,
             shutdown.clone(),
-            grace,
+            overdue.clone().cancelled_owned(),
             Connections {
                 header_read_timeout,
                 idle_timeout,
@@ -418,6 +475,10 @@ pub async fn run(
     );
     public?;
     internal?;
+    // Realtime sessions have left their connection, so the listener didn't wait for them.
+    if !state.in_flight.end_by_themselves(&overdue).await {
+        tracing::warn!("sessions still open after the shutdown grace period; ending them");
+    }
     let open = state.in_flight.end(IN_FLIGHT_SHUTDOWN_WAIT).await;
     if open > 0 {
         tracing::error!(open, "requests could not record their outcome at shutdown");
@@ -473,6 +534,22 @@ pub async fn serve_until(
     connections: Connections,
     overdue: CancellationToken,
 ) -> Result<(), std::io::Error> {
+    let stopped = shutdown.clone();
+    let time_up = async move {
+        stopped.cancelled().await;
+        tokio::time::sleep(grace).await;
+    };
+    serve_until_time_is_up(listener, router, shutdown, time_up, connections, overdue).await
+}
+
+async fn serve_until_time_is_up(
+    listener: TcpListener,
+    router: Router,
+    shutdown: CancellationToken,
+    time_up: impl Future<Output = ()>,
+    connections: Connections,
+    overdue: CancellationToken,
+) -> Result<(), std::io::Error> {
     let kill = CancellationToken::new();
     let server = accept_until(
         listener,
@@ -486,10 +563,11 @@ pub async fn serve_until(
         result = &mut server => return flatten(result),
         () = shutdown.cancelled() => {}
     }
-    if let Ok(result) = tokio::time::timeout(grace, &mut server).await {
-        return flatten(result);
+    tokio::select! {
+        result = &mut server => return flatten(result),
+        () = time_up => {}
     }
-    tracing::warn!(grace = ?grace, "requests still open after the shutdown grace period; ending them");
+    tracing::warn!("requests still open after the shutdown grace period; ending them");
     overdue.cancel();
     if let Ok(result) = tokio::time::timeout(OVERDUE_ANSWER_WAIT, &mut server).await {
         return flatten(result);

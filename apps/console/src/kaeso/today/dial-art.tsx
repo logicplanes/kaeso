@@ -5,7 +5,7 @@ import type { Money } from "~/format/currency";
 import { joinClauses } from "~/format/labels";
 import { t } from "~/i18n";
 import { LINE, names, useRoom } from "~/kaeso/tiles/drawing";
-import { byHour, fitted, handAt, highest, outlineOf, polar, quarterUnder, QUARTERS, timeAt, timeOf, usualLine, type Dial, type Figure } from "./dial";
+import { byHour, fitted, handAt, highest, marksOf, outlineOf, polar, quarterUnder, timeAt, usualLine, type Clock, type Dial, type Figure } from "./dial";
 import { smallWords } from "./lengths";
 
 const USUAL = "var(--today-usual)";
@@ -49,8 +49,6 @@ export function beside(total: number, usually: number): string {
   const percent = formatPercent(Math.abs(ratio), 0);
   return ratio > 0 ? t("kaeso.today.more", "{percent} more than usual", { percent }) : t("kaeso.today.less", "{percent} less than usual", { percent });
 }
-
-const clockAt = (quarter: number) => `${String(Math.floor(quarter / 4) % 24).padStart(2, "0")}:${String((quarter % 4) * 15).padStart(2, "0")}`;
 
 /** Values that move to their new place from where they are. */
 function useGlide(target: readonly number[]): readonly number[] {
@@ -129,9 +127,9 @@ function Strokes({
 }
 
 /** The same day for whoever can't see the drawing: hour by hour, in words and figures. */
-function HourTable({ x, figure, write, now }: { x: Dial; figure: Figure; write: Write; now: number }) {
+function HourTable({ x, figure, write, clock }: { x: Dial; figure: Figure; write: Write; clock: Clock }) {
   const h = byHour(x);
-  const last = Math.floor(now / 4);
+  const last = Math.floor(clock.now / 4);
   const failures = figure === "requests";
   return (
     <VisuallyHidden>
@@ -148,7 +146,7 @@ function HourTable({ x, figure, write, now }: { x: Dial; figure: Figure; write: 
         <tbody>
           {h.was.map((v, i) => (
             <tr key={i}>
-              <th scope="row">{clockAt(i * 4)}</th>
+              <th scope="row">{clock.times[i * 4]}</th>
               <td>{i > last ? t("kaeso.today.toCome", "still to come") : write(v)}</td>
               {failures && <td>{i > last ? "" : formatNumber(h.bad[i]!)}</td>}
               {x.drawn && <td>{write(h.usual[i]!)}</td>}
@@ -164,8 +162,7 @@ export interface BigDialProps {
   x: Dial;
   figure: Figure;
   write: Write;
-  /** How far the day is, in quarters of an hour. */
-  now: number;
+  clock: Clock;
   /** What a usual day is called, such as "A usual Monday". */
   usualDay: string;
   /** The hour pointed at anywhere on the page. */
@@ -174,7 +171,9 @@ export interface BigDialProps {
 }
 
 /** Today as a dial of quarter hours, as large as its tile allows; pointing or the arrow keys tell one of them. */
-export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDialProps) {
+export function BigDial({ x, figure, write, clock, usualDay, hour, onHour }: BigDialProps) {
+  const { now, times } = clock;
+  const n = x.was.length;
   const [room, { width, height }] = useRoom<HTMLDivElement>();
   const [quarter, setQuarter] = useState<number | null>(null);
   const narrow = width < 500;
@@ -196,30 +195,31 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
   };
   const under = (e: PointerEvent<SVGSVGElement>) => {
     const box = e.currentTarget.getBoundingClientRect();
-    point(quarterUnder(e.clientX - box.x - box.width / 2, e.clientY - box.y - box.height / 2, inner, center) ?? null);
+    point(quarterUnder(e.clientX - box.x - box.width / 2, e.clientY - box.y - box.height / 2, inner, center, n) ?? null);
   };
   const onKeyDown = (e: KeyboardEvent) => {
     const step = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
-    if (step) point(((quarter ?? last) + step + QUARTERS) % QUARTERS);
+    if (step) point(((quarter ?? last) + step + n) % n);
     else if (e.key === "Home") point(0);
-    else if (e.key === "End") point(QUARTERS - 1);
+    else if (e.key === "End") point(n - 1);
     else if (e.key === "Escape" && quarter !== null) point(null);
     else return;
     e.preventDefault();
   };
   const beyond = handAt(x, now, hole);
-  const time = timeAt(beyond, now);
+  const time = timeAt(beyond, now, n);
   // The dial's size and place are the day's, not the hour's: where the time has no room beside the hand, it isn't written.
   const [near, line] = [left + center + time.x * center, top + center + time.y * center];
-  const far = near + (now > QUARTERS / 2 ? -TIME : TIME);
+  const far = near + (now > n / 2 ? -TIME : TIME);
   const atHand = Math.min(near, far) > -SPARE && Math.max(near, far) < w + SPARE && line > 0 && line < h && !taken(Math.min(near, far), line - 8);
   // Then the hand ends before the tile does, and before the usual day's name.
   let end = beyond * center;
   const free = ([px, py]: readonly [number, number]) =>
     Math.abs(left + px - w / 2) < w / 2 + 5 && Math.abs(top + py - h / 2) < h / 2 + 5 && ![-8, 8].some((off) => taken(left + px, top + py + off));
-  while (!atHand && end > inner && !free(polar(center, end, now))) end--;
-  const [hand, foot] = [polar(center, end, now), polar(center, end - 20, now)];
+  while (!atHand && end > inner && !free(polar(center, end, now, n))) end--;
+  const [hand, foot] = [polar(center, end, now, n), polar(center, end - 20, now, n)];
   const coming = quarter !== null && quarter > last;
+  const span = quarter === null ? "" : `${times[quarter]}–${times[quarter + 1]}`;
   const usual = quarter === null ? 0 : x.usual[quarter]!;
   const shown = quarter === null ? x.total : coming ? usual : x.was[quarter]!;
   const failed = quarter === null || coming ? 0 : x.bad[quarter]!;
@@ -246,9 +246,9 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
             tabIndex={0}
             aria-label={figureToday(figure)}
             aria-valuemin={0}
-            aria-valuemax={QUARTERS - 1}
+            aria-valuemax={n - 1}
             aria-valuenow={quarter ?? last}
-            aria-valuetext={quarter === null ? joinClauses(write(x.total), against) : `${clockAt(quarter)}–${clockAt(quarter + 1)}: ${write(shown)}`}
+            aria-valuetext={quarter === null ? joinClauses(write(x.total), against) : `${span}: ${write(shown)}`}
             onPointerDown={under}
             onPointerMove={under}
             onPointerLeave={() => point(null)}
@@ -280,20 +280,20 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
               <text
                 x={center + time.x * center}
                 y={center + time.y * center + 4.5}
-                textAnchor={now > QUARTERS / 2 ? "end" : "start"}
+                textAnchor={now > n / 2 ? "end" : "start"}
                 fontSize={13}
                 fontWeight={500}
                 fill="var(--k-text)"
                 className="tabular"
               >
-                {timeOf(now)}
+                {clock.time}
               </text>
             )}
-            {[0, 6, 12, 18].map((h) => {
-              const [px, py] = polar(center, inner - (narrow && inner < 90 ? 12 : 16), h, 24);
+            {marksOf(clock).map(({ at, hour }) => {
+              const [px, py] = polar(center, inner - (narrow && inner < 90 ? 12 : 16), at, n);
               return (
-                <text key={h} x={px} y={py + 4} textAnchor="middle" fontSize={12} fill="var(--k-text-secondary)" className="tabular">
-                  {String(h).padStart(2, "0")}
+                <text key={at} x={px} y={py + 4} textAnchor="middle" fontSize={12} fill="var(--k-text-secondary)" className="tabular">
+                  {hour}
                 </text>
               );
             })}
@@ -306,13 +306,13 @@ export function BigDial({ x, figure, write, now, usualDay, hour, onHour }: BigDi
               >
                 {write(shown)}
               </div>
-              <div className="mt-6 text-body text-fg">{quarter === null ? figureToday(figure) : `${clockAt(quarter)}–${clockAt(quarter + 1)}`}</div>
+              <div className="mt-6 text-body text-fg">{quarter === null ? figureToday(figure) : span}</div>
               <div className={names("text-fg-secondary tabular", inner < 90 ? "text-small" : "text-body")}>{says}</div>
             </div>
           </div>
         </div>
       )}
-      <HourTable x={x} figure={figure} write={write} now={now} />
+      <HourTable x={x} figure={figure} write={write} clock={clock} />
       {x.drawn && width > 0 && (
         <span
           className={names(

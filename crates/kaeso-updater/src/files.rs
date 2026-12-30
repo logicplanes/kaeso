@@ -91,6 +91,9 @@ pub struct Saved {
     pub migrates: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub applying: Option<Applying>,
+    // The previous gateways serve on until the new ones do, so requests go through all the time.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub beside: bool,
 }
 
 fn migrates_unless_known() -> bool {
@@ -106,6 +109,7 @@ impl Saved {
             images: Vec::new(),
             migrates: true,
             applying: None,
+            beside: false,
         }
     }
 }
@@ -210,6 +214,7 @@ mod tests {
             }],
             migrates: false,
             applying: Some(Applying::Starting),
+            beside: true,
         };
         state.save(&saved).unwrap();
         let text = std::fs::read_to_string(d.join(STATE_FILE)).unwrap();
@@ -232,6 +237,7 @@ mod tests {
             loaded.migrates,
             "an older state assumes the database migrates"
         );
+        assert!(!loaded.beside);
         assert_eq!(loaded.switched.first().unwrap().phase, Phase::Stopping);
         assert_eq!(loaded.switched.first().unwrap().stop_seconds, None);
         assert_eq!(loaded.applying, None);

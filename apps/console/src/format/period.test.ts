@@ -37,7 +37,7 @@ describe.each(ZONES)("in $tz", ({ tz, offset }) => {
     const picked = new Date(2027, 0, 1);
     expect(pickedDay(picked)).toBe("2027-01-01");
     expect(utcDay(picked)).toBe(offset < 0 ? "2026-12-31" : "2027-01-01");
-    expect(expiryRequest("date", picked)).toEqual({ expires_on: "2027-01-01" });
+    expect(expiryRequest("date", picked)).toEqual({ expires_on: "2027-01-01", time_zone: "instance" });
   });
 
   it("shows the day in the address, where UTC midnight would show another west of UTC", () => {
