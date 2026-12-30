@@ -6,6 +6,8 @@ order: 3
 
 Der [Schnellstart](../get-started/quick-start.md) installiert das neueste Release mit einem Befehl auf einem Server. Diese Seite zeigt jeden Schritt dieses Befehls, was Sie anders machen können, und die Befehle, die Sie auf einer Installation ausführen.
 
+Nur der Befehl? [`kaeso`](../cli/install.md) lässt sich allein auf jedem Computer installieren, ohne Server und ohne Docker, und arbeitet mit jedem Kaeso, das Sie erreichen.
+
 ## Das Installationsskript
 
 Der Schnellstart führt das Installationsskript mit Ihrer Domain aus:

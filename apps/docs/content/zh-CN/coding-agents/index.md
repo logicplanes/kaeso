@@ -13,6 +13,8 @@ order: 2
 kaeso setup --instance kaeso.example.com
 ```
 
+`kaeso` 命令在您的电脑上运行，[用一行命令即可安装](../cli/install.md)，无需服务器和 Docker。
+
 每个工具使用一种 API 格式，Kaeso 会针对您选择的模型进行转换：
 
 | 工具 | 使用的格式 | 基础 URL |

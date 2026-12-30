@@ -13,7 +13,7 @@ kaeso setup --instance kaeso.example.com --org org_01jx7n4t2b8k5m3c9q6w0d1f4h --
 
 ## Voraussetzungen
 
-- Der Befehl `kaeso` ([Befehl installieren](install.md)).
+- Der Befehl `kaeso` auf diesem Computer. Er wird [mit einer Zeile installiert](install.md), ohne Server und ohne Docker.
 - Die Rechte, im Projekt eigene Schlüssel anzulegen und Anfragen zu senden (`keys.own.create` und `api.request`), auch in der Anmeldung, die Sie für `kaeso login` freigeben.
 - Eines der Tools: Claude Code, Codex, OpenCode oder Gemini CLI.
 

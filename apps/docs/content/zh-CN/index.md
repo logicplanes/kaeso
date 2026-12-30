@@ -54,6 +54,8 @@ console.log(response.output_text);
 - [调用模型](get-started/calling-models.md)：在代码中用 OpenAI、Anthropic 或 Google Gen AI 的 SDK 调用任意模型。
 - [运维](self-hosting/index.md)：在生产环境中运行 Kaeso，包括登录、备份、升级和监控。
 
+是否已有 Kaeso 在为您运行，例如在团队的服务器上？那么您的电脑上只需要 [`kaeso` 命令](cli/install.md)。它用一行命令即可安装，无需服务器和 Docker。
+
 ## Kaeso 为您做什么
 
 - **一个 API 对接所有服务商。** 每个对话模型都能以 OpenAI、Anthropic 和 Gemini 的格式应答，因此 OpenAI SDK 也能调用 Claude（[格式转换](concepts/format-translation.md)）。

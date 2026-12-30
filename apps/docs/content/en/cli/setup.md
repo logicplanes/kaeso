@@ -13,7 +13,7 @@ kaeso setup --instance kaeso.example.com --org org_01jx7n4t2b8k5m3c9q6w0d1f4h --
 
 ## Before you begin
 
-- The `kaeso` command ([install the command](install.md)).
+- The `kaeso` command on this computer. It [installs with one line](install.md), without a server or Docker.
 - The rights to create your own keys and to send requests in the project (`keys.own.create` and `api.request`), also in the sign-in you approve for `kaeso login`.
 - One of the tools: Claude Code, Codex, OpenCode or Gemini CLI.
 

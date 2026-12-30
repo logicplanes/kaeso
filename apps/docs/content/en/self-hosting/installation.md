@@ -6,6 +6,8 @@ order: 3
 
 The [quick start](../get-started/quick-start.md) installs the newest release on a server with one command. This page shows each step that command takes, what you might do differently, and the commands you run on an install.
 
+Only the command? [`kaeso`](../cli/install.md) installs by itself on any computer, without a server or Docker, and works with every Kaeso you can reach.
+
 ## The installer
 
 The quick start runs the installer with your domain:
