@@ -67,33 +67,37 @@
     if (page === "playground") ask(`${inProject}/playground/models`);
     // Whoever may not see usage is led from both to another page.
     if (!page || page === "analytics")
-      knowing(mine, ({ rights }) => {
+      knowing(mine, ({ rights }, zone) => {
         const may = (right) => rights.some((held) => held.right === right);
         if (!may("usage.view")) return;
-        if (page) askUsage(inProject, "by=model&then=member", may("costs.view"));
+        if (page) askUsage(inProject, "by=model&then=member", may("costs.view"), zone);
         else ask(`${inProject}/overview`);
       });
   } else if (page === "providers") {
     for (const list of ["credentials", "custom-providers"]) ask(`${at}/${list}`);
   } else if (page === "analytics") {
-    knowing(session, ({ memberships }) => {
+    knowing(session, ({ memberships }, zone) => {
       const may = (right) => memberships.some((m) => m.org_id === org && m.rights.includes(right));
-      if (may("usage.org.view")) askUsage(at, "by=project&then=model", may("costs.org.view"));
+      if (may("usage.org.view")) askUsage(at, "by=project&then=model", may("costs.org.view"), zone);
     });
   }
 
   /** Goes on with the rights an answer names, which the console still gets whole; not once these answers are nobody's any more. */
   function knowing(answer, go) {
     answer
-      .then((response) => response.ok && response.clone().json())
-      .then((body) => body && globalThis.kaesoEarly === early && go(body))
+      .then(async (response) => {
+        const body = response.ok && (await response.clone().json());
+        if (body && globalThis.kaesoEarly === early) go(body, response.headers.get("kaeso-time-zone"));
+      })
       .catch(() => {});
   }
 
   /** What Analytics shows at an address that says nothing more: the last 30 days by the first split, as askOf() in kaeso/analytics/ask.ts has it. */
-  function askUsage(of, groups, costs) {
+  function askUsage(of, groups, costs, zone) {
     if (part || location.search) return;
-    const day = (back) => new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
-    ask(`${of}/usage/split?from=${day(29)}&to=${day(0)}&step=day&${groups}&then_top=8&top=20&top_by=${costs ? "cost" : "requests"}`);
+    // Days are the install's, whose zone every answer names; the day before one is counted on the calendar.
+    const today = new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: zone ?? "UTC" }).format(Date.now());
+    const day = (back) => new Date(Date.parse(today) - back * 86_400_000).toISOString().slice(0, 10);
+    ask(`${of}/usage/split?from=${day(29)}&to=${day(0)}&step=day&${groups}&then_top=8&top=20&top_by=${costs ? "cost" : "requests"}&time_zone=instance`);
   }
 })();

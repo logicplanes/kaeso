@@ -456,6 +456,7 @@ pub async fn update(
     }
     if after.timezone != before.timezone {
         state.caches.time_zone.invalidate_all();
+        crate::jobs::start_now(&state, "usage_days");
     }
     Ok(Json(view(
         &state,

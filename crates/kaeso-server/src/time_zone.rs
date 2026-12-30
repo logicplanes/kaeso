@@ -1,5 +1,11 @@
+use std::sync::Arc;
+
 use jiff::tz::TimeZone;
+use kaeso_core::calendar::Zone;
+use kaeso_store::StoreError;
 use time::{OffsetDateTime, PrimitiveDateTime, UtcOffset};
+
+use crate::state::AppState;
 
 pub fn parse(name: &str) -> Option<TimeZone> {
     let name = name.trim();
@@ -11,6 +17,20 @@ pub fn parse(name: &str) -> Option<TimeZone> {
 
 pub fn or_utc(name: &str) -> TimeZone {
     parse(name).unwrap_or(TimeZone::UTC)
+}
+
+/// The instance's time zone, as every answer names it: a gateway remembers it for a short while.
+pub async fn of_instance(state: &AppState) -> Result<Zone, Arc<StoreError>> {
+    let name = state
+        .caches
+        .time_zone
+        .try_get_with((), async {
+            kaeso_store::pg::instance::time_zone(&state.pg)
+                .await
+                .map(|z| Arc::<str>::from(z.as_str()))
+        })
+        .await?;
+    Ok(Zone::new(&name))
 }
 
 /// The wall-clock time `at` reads in `zone`.

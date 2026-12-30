@@ -368,8 +368,7 @@ pub async fn requests(
         &state.pg,
         org,
         Some(project),
-        to - Duration::days(days - 1),
-        to,
+        (usage::Days::Utc, to - Duration::days(days - 1), to),
         GroupBy::Provider,
         &Filter {
             model: Some(UsageModel {

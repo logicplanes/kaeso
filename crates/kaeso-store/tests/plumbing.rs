@@ -66,6 +66,7 @@ async fn provider_columns_accept_exactly_the_provider_id_rule() {
             "project_prices",
             "provider_credentials",
             "usage_daily",
+            "usage_zone_days",
             "videos"
         ]
     );

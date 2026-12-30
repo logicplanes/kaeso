@@ -12,7 +12,8 @@ import { useApiMutation } from "~/auth/mutation";
 import { useProjectRights } from "~/auth/rights";
 import { useRequestLogs } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
-import { dayLabel, daysBetween, fullDayLabel, utcDay } from "~/format/period";
+import { dayLabel, daysBetween, fullDayLabel } from "~/format/period";
+import { dayKey } from "~/format/zone";
 import { t } from "~/i18n";
 import { usePhone } from "~/shell/use-phone";
 import { common } from "~/i18n/common";
@@ -245,7 +246,7 @@ function RetiringBody({
   const r = m.replacement;
   const usage = m.usage;
   // A day without a call has no entry of its own, and the calls stopping is what one looks for here.
-  const days = usage?.daily[0] ? daysBetween(usage.daily[0].day, utcDay(new Date())) : [];
+  const days = usage?.daily[0] ? daysBetween(usage.daily[0].day, dayKey(new Date())) : [];
   const movable = !!r && (r.listed || !!r.catalogue_model_id) && m.aliases.length > 0;
   const moveBlocked = movable
     ? undefined

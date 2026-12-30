@@ -14,7 +14,7 @@ export const projectUsageQuery = (org: string, project: string, from: string, to
     queryFn: async (): Promise<UsageRow[]> =>
       data(
         await api.GET("/platform/v1/orgs/{org}/projects/{project}/usage", {
-          params: { path: { org, project }, query: { from, to, group_by: groupBy, ...only } },
+          params: { path: { org, project }, query: { from, to, time_zone: "instance", group_by: groupBy, ...only } },
         }),
       ).data,
   });
@@ -26,7 +26,7 @@ export const orgUsageQuery = (org: string, from: string, to: string, groupBy: Gr
     queryFn: async (): Promise<UsageRow[]> =>
       data(
         await api.GET("/platform/v1/orgs/{org}/usage", {
-          params: { path: { org }, query: { from, to, group_by: groupBy, ...(project ? { project } : {}) } },
+          params: { path: { org }, query: { from, to, time_zone: "instance", group_by: groupBy, ...(project ? { project } : {}) } },
         }),
       ).data,
   });
@@ -37,8 +37,8 @@ export const usageSpanQuery = (org: string, project?: string) =>
     staleTime: fresh.moving,
     queryFn: async (): Promise<UsageSpan> =>
       project
-        ? data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/usage/span", { params: { path: { org, project } } }))
-        : data(await api.GET("/platform/v1/orgs/{org}/usage/span", { params: { path: { org } } })),
+        ? data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/usage/span", { params: { path: { org, project }, query: { time_zone: "instance" } } }))
+        : data(await api.GET("/platform/v1/orgs/{org}/usage/span", { params: { path: { org }, query: { time_zone: "instance" } } })),
   });
 
 export type TimelineStep = "minute" | "hour";

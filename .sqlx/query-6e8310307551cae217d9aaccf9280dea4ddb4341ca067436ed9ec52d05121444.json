@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM usage_zone_days WHERE ctid = ANY(ARRAY(SELECT ctid FROM usage_zone_days WHERE run <> ALL(ARRAY(SELECT run FROM usage_zone_runs)) AND ($1::date IS NULL OR day >= $1) LIMIT $2))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Date",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6e8310307551cae217d9aaccf9280dea4ddb4341ca067436ed9ec52d05121444"
+}

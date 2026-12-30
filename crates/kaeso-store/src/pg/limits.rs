@@ -8,6 +8,7 @@ use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::StoreError;
+use crate::pg::zone_days;
 
 #[derive(Clone, Debug)]
 pub struct LimitRow {
@@ -611,10 +612,25 @@ pub async fn add_usage(pool: &sqlx::PgPool, rows: &[UsageRow]) -> Result<(), Sto
         return Ok(());
     }
     let mut tx = pool.begin().await?;
-    add_daily(&mut tx, &merged(rows, |r| (r.day, None))).await?;
-    add_quarters(&mut tx, &merged(rows, |r| (r.day, Some(quarter_of(r))))).await?;
+    let runs = zone_days::held(&mut tx).await?;
+    add_rows(&mut tx, &runs, rows).await?;
     tx.commit().await?;
     Ok(())
+}
+
+async fn add_rows(
+    db: &mut PgConnection,
+    runs: &[zone_days::Run],
+    rows: &[UsageRow],
+) -> Result<(), StoreError> {
+    add_daily(db, Days::Utc, &merged(rows, |r| (r.day, None))).await?;
+    for run in runs {
+        let (run, in_zone) = zone_days::in_run(run, rows);
+        if !in_zone.is_empty() {
+            add_daily(db, Days::Zone(run), &merged(&in_zone, |r| (r.day, None))).await?;
+        }
+    }
+    add_quarters(db, &merged(rows, |r| (r.day, Some(quarter_of(r))))).await
 }
 
 /// How long the ids of usage writes are kept: a write sent again within this time adds nothing.
@@ -645,11 +661,11 @@ pub async fn add_usage_once(
         tx.rollback().await?;
         return Ok(false);
     }
+    let runs = zone_days::held(&mut tx).await?;
     if !rows.is_empty() {
-        add_daily(&mut tx, &merged(rows, |r| (r.day, None))).await?;
-        add_quarters(&mut tx, &merged(rows, |r| (r.day, Some(quarter_of(r))))).await?;
+        add_rows(&mut tx, &runs, rows).await?;
     }
-    crate::pg::usage::add_tool_usage(&mut *tx, tools).await?;
+    crate::pg::usage::add_tools(&mut tx, &runs, at, tools).await?;
     tx.commit().await?;
     Ok(true)
 }
@@ -793,7 +809,14 @@ pub async fn prune_quarters(
     Ok(quarters + alerts)
 }
 
-async fn add_daily(db: &mut PgConnection, rows: &[UsageRow]) -> Result<(), StoreError> {
+// Whose days rows are added to.
+#[derive(Clone, Copy)]
+enum Days {
+    Utc,
+    Zone(i32),
+}
+
+async fn add_daily(db: &mut PgConnection, days: Days, rows: &[UsageRow]) -> Result<(), StoreError> {
     macro_rules! col {
         ($f:ident) => {
             rows.iter().map(|r| r.$f.clone()).collect::<Vec<_>>()
@@ -804,17 +827,18 @@ async fn add_daily(db: &mut PgConnection, rows: &[UsageRow]) -> Result<(), Store
             rows.iter().map(|r| r.media.$f).collect::<Vec<_>>()
         };
     }
-    sqlx::query!(
-        "INSERT INTO usage_daily AS u (day, org_id, project_id, user_id, service_account_id, api_key_id, \
+    macro_rules! add {
+        ($into:literal, $from:literal, $row:literal $(, $run:expr)?) => {
+            sqlx::query!(
+                $into + "day, org_id, project_id, user_id, service_account_id, api_key_id, \
            catalogue_model_id, model_id, provider, ingress_dialect, egress_dialect, requests, errors, input_tokens, \
            output_tokens, cache_read_tokens, cache_write_tokens, reasoning_tokens, cost, unpriced, images, characters, \
-           audio_ms, videos, video_ms, credential_id, source_id) \
-         SELECT * FROM unnest($1::date[], $2::uuid[], $3::uuid[], $4::uuid[], $5::uuid[], $6::uuid[], $7::uuid[], \
+           audio_ms, videos, video_ms, credential_id, source_id) " + $from + "unnest($1::date[], $2::uuid[], $3::uuid[], $4::uuid[], $5::uuid[], $6::uuid[], $7::uuid[], \
            $8::text[], $9::text[], $10::text[], $11::text[], $12::bigint[], $13::bigint[], $14::bigint[], $15::bigint[], \
            $16::bigint[], $17::bigint[], $18::bigint[], $19::numeric[], $20::bigint[], $21::bigint[], $22::bigint[], \
-           $23::bigint[], $24::bigint[], $25::bigint[], $26::uuid[], $27::uuid[]) \
+           $23::bigint[], $24::bigint[], $25::bigint[], $26::uuid[], $27::uuid[]) AS r \
          ON CONFLICT (project_id, day, api_key_id, user_id, service_account_id, provider, model_id, ingress_dialect, \
-           egress_dialect, credential_id, source_id) DO UPDATE SET \
+           egress_dialect, credential_id, source_id" + $row + ") DO UPDATE SET \
            requests = u.requests + excluded.requests, errors = u.errors + excluded.errors, \
            input_tokens = u.input_tokens + excluded.input_tokens, \
            output_tokens = u.output_tokens + excluded.output_tokens, \
@@ -852,9 +876,21 @@ async fn add_daily(db: &mut PgConnection, rows: &[UsageRow]) -> Result<(), Store
         &media!(video_ms),
         &col!(credential_id) as &[Option<Uuid>],
         &col!(source_id) as &[Option<Uuid>]
-    )
-    .execute(&mut *db)
-    .await?;
+                $(, $run)?
+            )
+            .execute(&mut *db)
+            .await?
+        };
+    }
+    match days {
+        Days::Utc => add!("INSERT INTO usage_daily AS u (", "SELECT r.* FROM ", ""),
+        Days::Zone(run) => add!(
+            "INSERT INTO usage_zone_days AS u (run, ",
+            "SELECT $28::integer, r.* FROM ",
+            ", run",
+            run
+        ),
+    };
     Ok(())
 }
 

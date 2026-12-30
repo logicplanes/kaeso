@@ -252,7 +252,8 @@ async fn usage_of(
     if models.is_empty() {
         return Ok(Vec::new());
     }
-    let today = service::today(state);
+    let zone = kaeso_store::pg::zone_days::counted(&state.pg).await?.zone;
+    let today = zone.date(state.clock.now());
     let from = today - Duration::days(CALLERS_DAYS - 1);
     let counted: Vec<Counted> = models
         .iter()

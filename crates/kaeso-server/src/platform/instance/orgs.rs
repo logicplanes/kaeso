@@ -525,7 +525,8 @@ pub async fn usage(
 ) -> ApiResult<Json<InstanceOrgUsage>> {
     use kaeso_store::pg::usage as store;
     let o = org(&state, &id).await?;
-    let to = ctx.now.date();
+    let zone = kaeso_store::pg::zone_days::counted(&state.pg).await?.zone;
+    let to = zone.date(ctx.now);
     let unavailable = |e: kaeso_store::StoreError| {
         ApiError::unavailable(crate::platform::usage::USAGE_UNAVAILABLE, e)
     };
@@ -533,8 +534,7 @@ pub async fn usage(
         &state.pg,
         o.id,
         None,
-        to - time::Duration::days(29),
-        to,
+        (store::Days::Local, to - time::Duration::days(29), to),
         store::GroupBy::Project,
         &store::Filter::default(),
     )

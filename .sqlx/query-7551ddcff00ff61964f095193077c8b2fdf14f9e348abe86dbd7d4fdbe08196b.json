@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE usage_zone_runs SET counted_from = $2 WHERE run = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7551ddcff00ff61964f095193077c8b2fdf14f9e348abe86dbd7d4fdbe08196b"
+}

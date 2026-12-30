@@ -195,7 +195,6 @@
   "logs.stop.toolUse": "工具调用",
   "logs.streamPill": "流式",
   "logs.timeRange": "时间范围",
-  "logs.utcDays": "UTC 日期",
   "logs.volume.failed": "失败",
   "logs.volume.failedShare": "{count} 个失败 · {share}",
   "logs.volume.requests": "{count, plural, other {{formatted} 个请求}}",

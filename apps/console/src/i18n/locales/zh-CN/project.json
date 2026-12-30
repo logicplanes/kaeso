@@ -152,7 +152,7 @@
   "project.settings.wholeDays": "请输入整数天数，至少为 1。",
   "project.sources.activity": "活动",
   "project.sources.activityChart": "每天的请求和工具调用",
-  "project.sources.activityHint": "每天上报的内容（UTC）；重复和被拒绝的记录不会写入日志。",
+  "project.sources.activityHint": "每天上报的内容；重复和被拒绝的记录不会写入日志。",
   "project.sources.activitySum": "忽略了 {duplicates, plural, other {# 条重复}}，拒绝了 {refused, plural, other {# 条}}。",
   "project.sources.add": "添加来源",
   "project.sources.added": "已添加来源 {name}",

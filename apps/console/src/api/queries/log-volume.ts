@@ -26,7 +26,7 @@ export interface LogVolume {
   errors: number;
 }
 
-const COUNTED = ["range", "from", "to", "utc", "key", "member", "model", "provider", "source_id", "failed"];
+const COUNTED = ["range", "from", "to", "key", "member", "model", "provider", "source_id", "failed"];
 
 /** The filters the counts take, or null when the list is narrowed by one they can't follow, so the two never disagree. */
 export function volumeFilter(f: LogFilters) {
@@ -95,7 +95,7 @@ export const logVolumeQuery = (org: string, project: string, filters: LogFilters
         }),
       );
       // Buckets start on the clock, as the counts do: at midnight and every four hours after it, on the hour, or on an even minute.
-      const buckets = (size > HOUR && !filters.utc ? zoneSpans(from, to, size) : evenSpans(from, to, size)).map((span): VolumeBucket => ({
+      const buckets = (size > HOUR ? zoneSpans(from, to, size) : evenSpans(from, to, size)).map((span): VolumeBucket => ({
         ...span,
         requests: 0,
         errors: 0,

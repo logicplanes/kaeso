@@ -153,6 +153,7 @@ pub async fn setup(
     tx.commit().await?;
     if timezone.is_some() {
         state.caches.time_zone.invalidate_all();
+        crate::jobs::start_now(&state, "usage_days");
     }
 
     let row = users::get(&state.pg, user.uuid())

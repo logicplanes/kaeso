@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (SELECT 1 FROM (SELECT project_id, server_id, sum(calls) AS calls FROM tool_usage_daily WHERE day >= $1 GROUP BY 1, 2) u LEFT JOIN (SELECT project_id, server_id, sum(calls) AS calls FROM tool_usage_zone_days GROUP BY 1, 2) s USING (project_id, server_id) WHERE u.calls > coalesce(s.calls, 0)) AS \"missing!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "missing!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Date"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "38c3a351a94916524730b25e3adea85caf0c69c82fae602d4a339fd7107d0fe0"
+}

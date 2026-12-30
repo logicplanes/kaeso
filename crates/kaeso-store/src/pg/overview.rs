@@ -4,6 +4,7 @@ use time::{Date, OffsetDateTime};
 use uuid::Uuid;
 
 use crate::StoreError;
+use crate::pg::usage::Days;
 
 /// What a stretch of a day used.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -170,16 +171,16 @@ pub async fn first_days(
 ) -> Result<Vec<(Uuid, Date)>, StoreError> {
     // A project's first row by the index on project and day; the smallest day of all rows would
     // read every row the organization ever wrote.
-    let rows = sqlx::query!(
-        "SELECT p.id, u.day FROM projects p CROSS JOIN LATERAL \
-           (SELECT day FROM usage_daily WHERE project_id = p.id ORDER BY day LIMIT 1) u \
-         WHERE p.org_id = $1 AND ($2::uuid IS NULL OR p.id = $2)",
-        org,
-        project
-    )
-    .fetch_all(db)
-    .await?;
-    Ok(rows.into_iter().map(|r| (r.id, r.day)).collect())
+    let sql = format!(
+        "SELECT p.id, u.day FROM projects p CROSS JOIN LATERAL (SELECT {} AS day) u \
+         WHERE p.org_id = $1 AND ($2::uuid IS NULL OR p.id = $2) AND u.day IS NOT NULL",
+        Days::Local.edge("project_id = p.id", false)
+    );
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .bind(org)
+        .bind(project)
+        .fetch_all(db)
+        .await?)
 }
 
 /// The first day `org`, or one of its projects, used anything.
@@ -187,27 +188,19 @@ pub async fn first_day(
     db: impl PgExecutor<'_>,
     org: Uuid,
     project: Option<Uuid>,
+    days: Days,
 ) -> Result<Option<Date>, StoreError> {
-    let first = match project {
-        None => {
-            sqlx::query_scalar!(
-                "SELECT day FROM usage_daily WHERE org_id = $1 ORDER BY day LIMIT 1",
-                org
-            )
-            .fetch_optional(db)
-            .await?
-        }
-        Some(project) => {
-            sqlx::query_scalar!(
-                "SELECT day FROM usage_daily WHERE org_id = $1 AND project_id = $2 ORDER BY day LIMIT 1",
-                org,
-                project
-            )
-            .fetch_optional(db)
-            .await?
-        }
+    let of = if project.is_some() {
+        "org_id = $1 AND project_id = $2"
+    } else {
+        "org_id = $1"
     };
-    Ok(first)
+    let sql = format!("SELECT {}", days.edge(of, false));
+    let mut query = sqlx::query_scalar(sqlx::AssertSqlSafe(sql)).bind(org);
+    if let Some(project) = project {
+        query = query.bind(project);
+    }
+    Ok(query.fetch_one(db).await?)
 }
 
 /// When quarter hours began to be kept; days before have none.
@@ -236,7 +229,7 @@ pub async fn days_from(
 ) -> Result<Vec<DaySum>, StoreError> {
     Ok(sqlx::query_as!(
         DaySum,
-        "SELECT day, sum(requests)::bigint AS \"requests!\", sum(cost) AS \"cost!\" FROM usage_daily \
+        "SELECT day AS \"day!\", sum(requests)::bigint AS \"requests!\", sum(cost) AS \"cost!\" FROM usage_local_days \
          WHERE org_id = $1 AND ($2::uuid IS NULL OR project_id = $2) AND day >= $3 GROUP BY day ORDER BY day",
         org,
         project,

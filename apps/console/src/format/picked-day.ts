@@ -1,7 +1,7 @@
 import type { DateRangePreset } from "@logicplanes/kaeso-ui";
 import { formatISODate, parseISODate } from "@logicplanes/kaeso-ui/format";
 import { t } from "~/i18n";
-import { PERIODS, shiftDay, utcDay, type PeriodId } from "./period";
+import { PERIODS, shiftDay, type PeriodId } from "./period";
 import { dayKey } from "./zone";
 
 function periodName(id: PeriodId): string {
@@ -31,8 +31,6 @@ export function pickerDate(day: string): Date {
 }
 
 export const afterToday = (d: Date, now = new Date()) => pickedDay(d) > dayKey(now);
-
-export const afterUtcToday = (d: Date, now = new Date()) => pickedDay(d) > utcDay(now);
 
 const days = (from: string, to: string) => ({ from: pickerDate(from), to: pickerDate(to) });
 

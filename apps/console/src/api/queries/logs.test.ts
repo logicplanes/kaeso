@@ -26,20 +26,15 @@ describe("request log filters", () => {
 describe("the request log's window", () => {
   afterEach(() => setFormatTimeZone(undefined));
 
-  it("reads days in the install's time zone, and Analytics' links as UTC days", () => {
+  it("reads days in the install's time zone", () => {
     setFormatTimeZone("America/Los_Angeles");
     expect(logsParams({ from: "2026-10-12", to: "2026-10-12" })).toMatchObject({
       from: "2026-10-12T07:00:00.000Z",
       to: "2026-10-13T07:00:00.000Z",
     });
-    expect(logsParams({ from: "2026-10-12", to: "2026-10-13", utc: true, failed: true })).toEqual({
-      from: "2026-10-12T00:00:00.000Z",
-      to: "2026-10-14T00:00:00.000Z",
-      failed: true,
-    });
-    expect(toolCallParams({ from: "2026-10-12", to: "2026-10-12", utc: true })).toMatchObject({
-      from: "2026-10-12T00:00:00.000Z",
-      to: "2026-10-13T00:00:00.000Z",
+    expect(toolCallParams({ from: "2026-10-12", to: "2026-10-12" })).toMatchObject({
+      from: "2026-10-12T07:00:00.000Z",
+      to: "2026-10-13T07:00:00.000Z",
     });
   });
 });

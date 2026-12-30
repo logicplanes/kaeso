@@ -1,6 +1,8 @@
 import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { ReactNode } from "react";
 import type { SharedGroup, SharedPart, SharedRow, SharedView, UsageSplitPart } from "~/api/generated/types";
+import { dayIn } from "~/format/zone";
+import type { CountedDays } from "~/kaeso/analytics/other-days";
 import type { Money } from "~/format/currency";
 import { daysBetween, shiftDay } from "~/format/period";
 import { locale, t } from "~/i18n";
@@ -30,6 +32,8 @@ export interface Cut {
 
 /** The whole period, step by step and beside the one before. */
 export interface Whole {
+  /** Whose days they are, where they are counted by a split. */
+  days?: CountedDays;
   total: SplitGroup;
   counted: Split["before_counted"];
   step: Split["step"];
@@ -127,16 +131,15 @@ export function groupLabel(by: string, g: Pick<Group, "key" | "name" | "number" 
   return rowLabel(by, { key: g.key, name: g.name, number: g.number } as SharedRow);
 }
 
-const DAY = 86_400_000;
-
 /** What was used in all, from any split; without one from the days alone, beside as many days before them. */
 export function wholeOf(v: SharedView): Whole {
   const split = PARTS.map((by) => splitBy(v, by)).find((s) => s !== undefined);
   if (split) {
     const names = stepNames(split, split.steps);
-    const running = !split.compared_until || Date.parse(split.compared_until) < Date.parse(split.to) + DAY;
+    const running = !split.compared_until || dayIn(split.time_zone)(split.compared_until) <= split.to;
     const last = split.steps.length - 1;
     return {
+      days: split,
       total: split.total,
       counted: split.before_counted,
       step: split.step,
@@ -153,10 +156,10 @@ export function wholeOf(v: SharedView): Whole {
   const at = (rows: SharedRow[], d: string) => sumOf(rows.find((r) => r.key === d));
   const now = days.map((d) => at(v.days, d));
   const before = days.map((d) => at(v.previous_days, shiftDay(d, -days.length)));
-  const running = countedAt(v).slice(0, 10) <= v.to;
+  const running = dayIn(v.time_zone)(countedAt(v)) <= v.to;
   const over = running ? days.length - 1 : days.length;
   const counted = v.previous_days.length > 0 && over > 0;
-  const names = stepNames({ step: "day" }, days);
+  const names = stepNames({ step: "day", time_zone: v.time_zone }, days);
   return {
     total: {
       ...partOf({} as SharedRow),

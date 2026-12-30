@@ -1,4 +1,5 @@
 import type { UsageSplit as Split, UsageSplitGroup, UsageSplitPart, UsageSplitSteps as SplitSteps, UsageSplitSum as SplitSum } from "~/api/generated/types";
+import { dayIn } from "~/format/zone";
 import { daysBetween, shiftDay } from "~/format/period";
 import { totalTokens } from "~/kaeso/tokens";
 import type { Measure } from "./measures";
@@ -111,13 +112,15 @@ export function seenAt(group: SplitGroup, at: number | null, before: boolean, ru
 export function daysShown(split: Split, at: number | null, before: boolean): { from: string; to: string } {
   const steps = before ? split.steps_before : split.steps;
   const [first, last] = before ? [split.before_from, split.before_to] : [split.from, split.to];
+  // Hours are moments, days are written as such.
+  const dayOf = (step: string | undefined) => (step && split.step === "hour" ? dayIn(split.time_zone)(step) : step);
   if (at === null) {
     if (!before || !split.compared_until || split.step === "hour") return { from: first, to: last };
-    const left = daysBetween(split.compared_until.slice(0, 10), split.to).length;
+    const left = daysBetween(dayIn(split.time_zone)(split.compared_until), split.to).length;
     return { from: first, to: shiftDay(last, -left) };
   }
-  const start = steps[at]?.slice(0, 10) ?? first;
-  const next = steps[at + 1]?.slice(0, 10);
+  const start = dayOf(steps[at]) ?? first;
+  const next = dayOf(steps[at + 1]);
   const to = split.step === "hour" || split.step === "day" ? start : next ? shiftDay(next, -1) : last;
   return { from: start < first ? first : start, to: to > last ? last : to };
 }

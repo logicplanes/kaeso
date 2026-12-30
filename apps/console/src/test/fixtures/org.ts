@@ -249,6 +249,7 @@ export function usageRow(key: string, overrides: Partial<UsageRow> = {}): UsageR
     unpriced: 0,
     media: { images: 0, characters: 0, audio_ms: 0, videos: 0, video_ms: 0 },
     currency: "USD",
+    time_zone: "UTC",
     ...overrides,
     converted_cost: overrides.converted_cost !== undefined ? overrides.converted_cost : (overrides.cost ?? null),
   };

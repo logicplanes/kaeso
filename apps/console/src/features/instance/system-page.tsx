@@ -184,6 +184,15 @@ export function InstanceSystemPage() {
             description={t("instance.storageHint", "The whole install; each organization shows its own on its Logging page.")}
           >
             <SettingsGroup>
+              {s.usage_days && (
+                <SettingsRow
+                  title={t("instance.usageDays", "Usage by day")}
+                  description={t("instance.usageDaysHint", "Counting in {zone}; pages still show the old days.", {
+                    zone: s.usage_days.time_zone.replaceAll("_", " "),
+                  })}
+                  value={t("instance.usageDaysDone", "{days} of {of} days", { days: s.usage_days.days, of: s.usage_days.of })}
+                />
+              )}
               <SettingsRow title={SERVICE.postgres} value={size(s.storage.postgres_bytes)} />
               {!logsOff && (
                 <>

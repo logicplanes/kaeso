@@ -922,7 +922,7 @@ function LogsBody({
   above: ReactNode;
   table: TableProps;
 }) {
-  const watching = live && runningMatch(filters, formatISODate(new Date(), { utc: !!filters.utc }));
+  const watching = live && runningMatch(filters, formatISODate(new Date()));
   const running = useRunningRows({ org, project, filters, enabled: watching });
   const ran = useMemo(() => [...running.rows, ...running.landed], [running.rows, running.landed]);
   const { held, fresh, showHeld } = useNewRunning(ran, freshLogged, scroller);

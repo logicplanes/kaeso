@@ -71,6 +71,7 @@ pub mod usage_report;
 pub mod users;
 pub mod videos;
 pub mod webhooks;
+pub mod zone_days;
 
 pub use pool::{PING_WAIT, Tcp, connect, disk_full_ago};
 pub(crate) use reason::PASSWORD_REFUSED;
@@ -82,6 +83,8 @@ pub mod locks {
     pub const SETUP: i64 = 0x6b61_6573_6f00_0002;
     pub const KPMR: i64 = 0x6b61_6573_6f00_0003;
     pub const UPDATE_CHECK: i64 = 0x6b61_6573_6f00_0004;
+    /// Held by every write of usage, shared, and alone while a day of `usage_zone_days` is counted.
+    pub const USAGE_ZONE: i64 = 0x6b61_6573_6f00_0005;
     pub const JOBS_BASE: i64 = 0x6b61_6573_6f00_1000;
 }
 

@@ -1,14 +1,29 @@
 import { formatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { shiftDay } from "./period";
 
+/** A moment, as the API writes it or as a number. */
+type Moment = string | number | Date;
+
+const writer = (zone: string | undefined, language: string, options: Intl.DateTimeFormatOptions) => {
+  const format = new Intl.DateTimeFormat(language, { ...options, timeZone: zone });
+  return (at: Moment): string => format.format(new Date(at));
+};
+
+/** Writes a moment as the clocks of a zone show it, such as 14:20. */
+export const timeIn = (zone: string) => writer(zone, "en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** The day a moment is in a zone, such as 2026-12-30; without one, on the clocks of this computer. */
+export const dayIn = (zone: string | undefined) => writer(zone, "en-CA", { year: "numeric", month: "2-digit", day: "2-digit" });
+
 export function inZone(): { timeZone?: string } {
   const timeZone = formatTimeZone();
   return timeZone ? { timeZone } : {};
 }
 
-export function dayKey(d: Date): string {
-  return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", ...inZone() }).format(d);
-}
+export const dayKey = (d: Date): string => dayIn(formatTimeZone())(d);
+
+/** Today, in the install's zone. */
+export const today = (now = new Date()): string => dayKey(now);
 
 export function yearOf(d: Date): string {
   return dayKey(d).slice(0, 4);

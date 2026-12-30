@@ -41,7 +41,7 @@ export const usageSplitQuery = (org: string, project: string | undefined, { only
       return same && had?.by === ask.by && (!ask.then || had.then === ask.then) ? before : undefined;
     },
     queryFn: async (): Promise<UsageSplit> => {
-      const query = { ...ask, ...only };
+      const query = { ...ask, ...only, time_zone: "instance" };
       return project
         ? data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/usage/split", { params: { path: { org, project }, query } }))
         : data(await api.GET("/platform/v1/orgs/{org}/usage/split", { params: { path: { org }, query } }));

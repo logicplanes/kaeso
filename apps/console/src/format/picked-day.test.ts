@@ -1,7 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { DateRangePreset } from "@logicplanes/kaeso-ui";
 import { setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
-import { afterToday, afterUtcToday, DAY_PRESETS, pickedDay, pickedPeriod, periodPresets as presetsOf, pickerDate } from "./picked-day";
+import { afterToday, DAY_PRESETS, pickedDay, pickedPeriod, periodPresets as presetsOf, pickerDate } from "./picked-day";
 import { presetDays } from "./presets";
 
 const periodPresets = (first: string | null) => presetsOf((id) => presetDays(id, new Date(), first));
@@ -26,13 +26,11 @@ describe("day presets", () => {
   it("are named in order", () => {
     expect(DAY_PRESETS.map((p) => p.label)).toEqual(["Today", "Last 7 days", "Last 30 days", "Last 90 days", "This month", "Last month"]);
   });
-  it("disable the days after today, in the install's time zone or in UTC", () => {
+  it("disable the days after today, in the install's time zone", () => {
     setFormatTimeZone("America/Los_Angeles");
     const now = new Date("2026-10-14T03:30:00Z");
     expect(afterToday(new Date(2026, 9, 13), now)).toBe(false);
     expect(afterToday(new Date(2026, 9, 14), now)).toBe(true);
-    expect(afterUtcToday(new Date(2026, 9, 14), now)).toBe(false);
-    expect(afterUtcToday(new Date(2026, 9, 15), now)).toBe(true);
   });
 });
 
@@ -51,9 +49,11 @@ describe("period presets", () => {
     if (original === undefined) delete process.env.TZ;
     else process.env.TZ = original;
   });
-  it.each(ZONES)("are the API's days in %s", (tz) => {
+  it.each(ZONES)("are the install's days, also for a browser in %s", (tz) => {
     process.env.TZ = tz;
-    vi.useFakeTimers({ now: new Date("2026-10-14T03:30:00Z") });
+    setFormatTimeZone("Asia/Tokyo");
+    onTestFinished(() => setFormatTimeZone(undefined));
+    vi.useFakeTimers({ now: new Date("2026-10-13T15:30:00Z") });
     const presets = periodPresets("2026-08-15");
     const days = (label: string) => {
       const r = presets.find((p) => p.label === label)?.range();

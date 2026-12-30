@@ -1,15 +1,15 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT day, sum(requests)::bigint AS \"requests!\", sum(cost) AS \"cost!\" FROM usage_daily WHERE org_id = $1 AND ($2::uuid IS NULL OR project_id = $2) AND day >= $3 GROUP BY day ORDER BY day",
+  "query": "SELECT day AS \"day!\", sum(requests)::bigint AS \"requests!\", sum(cost) AS \"cost!\" FROM usage_local_days WHERE org_id = $1 AND ($2::uuid IS NULL OR project_id = $2) AND day >= $3 GROUP BY day ORDER BY day",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "day",
+        "name": "day!",
         "type_info": "Date",
         "origin": {
           "Table": {
-            "table": "usage_daily",
+            "table": "usage_local_days",
             "name": "day"
           }
         }
@@ -35,10 +35,10 @@
       ]
     },
     "nullable": [
-      false,
+      true,
       null,
       null
     ]
   },
-  "hash": "85a13aaa843811a8d1e1362e7bdc28c3fdb2f3a0ddf48e4b7218cdb9a9bc916f"
+  "hash": "7c8d932e530d2e2b6ba0e493da1863ffce71910db558665263369e1796cb750e"
 }

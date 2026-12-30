@@ -482,7 +482,7 @@
   "project.settings.wholeDays": "Enter whole days, at least 1.",
   "project.sources.activity": "Activity",
   "project.sources.activityChart": "Requests and tool calls a day",
-  "project.sources.activityHint": "What it reported each day, UTC; duplicates and refusals aren't logged.",
+  "project.sources.activityHint": "What it reported each day; duplicates and refusals aren't logged.",
   "project.sources.activitySum": "{duplicates, plural, one {# duplicate} other {# duplicates}} left out, {refused, plural, one {# refused} other {# refused}}.",
   "project.sources.add": "Add source",
   "project.sources.added": "Source {name} added",

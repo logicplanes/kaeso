@@ -3,7 +3,8 @@ import { Skeleton, Sparkline, Text } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import { projectUsageQuery } from "~/api/queries/usage";
 import { useProjectRights } from "~/auth/rights";
-import { shiftDay, utcDay } from "~/format/period";
+import { shiftDay } from "~/format/period";
+import { dayKey } from "~/format/zone";
 import { resolvePeriod } from "~/format/presets";
 import { t } from "~/i18n";
 import { useBelowDesktop, useBelowWide, usePhone } from "~/shell/use-phone";
@@ -29,7 +30,7 @@ export function useRowUsage(org: string, project: string, by: "key" | "model", i
   const money = useOrgMoney(org);
   const { from, to } = resolvePeriod({});
   const usage = useQuery({ ...projectUsageQuery(org, project, from, to, by), enabled: seen, meta: { quiet: true } });
-  const today = utcDay(new Date());
+  const today = dayKey(new Date());
   const start = shiftDay(today, -(TREND_DAYS - 1));
   const used = new Set(usage.data?.filter((r) => r.requests > 0).map((r) => r.key));
   const drawn = trended ? ids.filter((id) => used.has(id)).slice(0, TRENDS) : [];

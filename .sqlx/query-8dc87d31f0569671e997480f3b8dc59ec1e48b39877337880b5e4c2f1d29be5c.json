@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO tool_usage_zone_days AS u (day, org_id, project_id, server_id, calls, errors) SELECT * FROM UNNEST($1::date[], $2::uuid[], $3::uuid[], $4::uuid[], $5::bigint[], $6::bigint[]) ON CONFLICT (project_id, day, server_id) DO UPDATE SET calls = u.calls + EXCLUDED.calls, errors = u.errors + EXCLUDED.errors",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "DateArray",
+        "UuidArray",
+        "UuidArray",
+        "UuidArray",
+        "Int8Array",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8dc87d31f0569671e997480f3b8dc59ec1e48b39877337880b5e4c2f1d29be5c"
+}

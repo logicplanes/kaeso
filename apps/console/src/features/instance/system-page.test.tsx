@@ -23,6 +23,15 @@ describe("instance system page", () => {
     expect(screen.getByText("2.0 MB")).toBeInTheDocument();
     expect(screen.getByText("10.0 MB")).toBeInTheDocument();
     expect(screen.getByText("48,210")).toBeInTheDocument();
+    expect(screen.queryByText("Usage by day")).not.toBeInTheDocument();
+  });
+
+  it("says how far usage is counted by day of a new time zone", async () => {
+    signedIn();
+    on("GET", "instance/system", system({ usage_days: { time_zone: "America/New_York", days: 12, of: 96 } }));
+    await renderApp(PATH);
+    expect(await screen.findByText("12 of 96 days")).toBeInTheDocument();
+    expect(screen.getByText(/^Counting in America\/New York;/)).toBeInTheDocument();
   });
 
   it("says when a service is down and requests were dropped", async () => {

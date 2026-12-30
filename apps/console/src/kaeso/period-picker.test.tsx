@@ -41,7 +41,7 @@ describe("PeriodPicker", () => {
     await waitFor(() => expect(onChange).toHaveBeenCalledWith({ period: undefined, from: "2026-10-02", to: "2026-10-05" }));
   });
 
-  describe("ends on the UTC day, which usage counts by, whatever the install's time zone", () => {
+  describe("ends on the install's day, which usage counts by, whatever day it is in UTC", () => {
     afterEach(() => vi.useRealTimers());
 
     async function pickUntil(zone: string, now: string, last: string) {
@@ -54,15 +54,15 @@ describe("PeriodPicker", () => {
       return view;
     }
 
-    it("refuses the install's today when that UTC day hasn't started", async () => {
-      const { dialog, onChange } = await pickUntil("Asia/Tokyo", "2026-10-14T20:00:00Z", "2026-10-15");
-      expect(within(dialog).getByRole("alert")).toHaveTextContent("This date can't be chosen. Choose another date.");
-      expect(onChange).not.toHaveBeenCalledWith(expect.objectContaining({ to: "2026-10-15" }));
+    it("offers the install's today while UTC is still on the day before", async () => {
+      const { onChange } = await pickUntil("Asia/Tokyo", "2026-10-14T20:00:00Z", "2026-10-15");
+      await waitFor(() => expect(onChange).toHaveBeenCalledWith({ period: undefined, from: "2026-10-01", to: "2026-10-15" }));
     });
 
-    it("offers today's UTC day while the install's clock is still on the day before", async () => {
-      const { onChange } = await pickUntil("America/Los_Angeles", "2026-10-15T03:00:00Z", "2026-10-15");
-      await waitFor(() => expect(onChange).toHaveBeenCalledWith({ period: undefined, from: "2026-10-01", to: "2026-10-15" }));
+    it("refuses a day that has only begun in UTC", async () => {
+      const { dialog, onChange } = await pickUntil("America/Los_Angeles", "2026-10-15T03:00:00Z", "2026-10-15");
+      expect(within(dialog).getByRole("alert")).toHaveTextContent("This date can't be chosen. Choose another date.");
+      expect(onChange).not.toHaveBeenCalledWith(expect.objectContaining({ to: "2026-10-15" }));
     });
   });
 });

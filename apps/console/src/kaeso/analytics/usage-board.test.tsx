@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ALL_ORG_RIGHTS, ORG, PROJECT, signedIn, withRights, without } from "~/test/fixtures";
+import { ALL_ORG_RIGHTS, ORG, PROJECT, signedIn, whoAmI, withRights, without } from "~/test/fixtures";
+import { stepNames } from "./words";
 import { queryClient } from "~/query";
 import { atFixtureTime } from "~/test/clock";
 import { projectData, projectPath } from "~/test/fixtures/project";
@@ -46,6 +47,44 @@ describe("Analytics", () => {
     expect(screen.getByText(/35% more than/)).toHaveTextContent("35% more than a week earlier");
     expect(screen.getByText(/per request/)).toHaveTextContent("$0.28 per request");
     expect(asked()[0]).toMatchObject({ by: "project", then: "model", top_by: "cost", step: "day", from: "2026-10-06", to: "2026-10-08" });
+  });
+
+  it("asks for the install's days, and begins a new one at its midnight in winter and in summer", async () => {
+    signedIn({ session: whoAmI({ timezone: "Europe/Berlin" }) });
+    for (const [now, day] of [
+      ["2026-01-14T23:30:00Z", "2026-01-15"],
+      ["2026-07-14T22:30:00Z", "2026-07-15"],
+    ] as const) {
+      vi.setSystemTime(new Date(now));
+      const { unmount } = await renderApp(`/orgs/${ORG}/analytics?period=today`);
+      await waitFor(() => expect(asked().at(-1)).toMatchObject({ from: day, to: day, step: "hour", time_zone: "instance" }));
+      unmount();
+    }
+  });
+
+  it("names hours by the install's clocks, also the one that comes twice", async () => {
+    const steps = ["2026-10-24T23:00:00Z", "2026-10-25T00:00:00Z", "2026-10-25T01:00:00Z"];
+    const day = { step: "hour" as const, time_zone: "Europe/Berlin", from: "2026-10-25", to: "2026-10-25", steps, steps_before: steps };
+    on("GET", ORG_SPLIT, usageSplit([{ key: PROJECT, cost: 30, requests: 100 }], day));
+    await renderApp(`/orgs/${ORG}/analytics?from=2026-10-25&to=2026-10-25&view=list&at=${steps[2]}`);
+    expect(await screen.findByText("25 Oct 2026, 02:00")).toBeInTheDocument();
+    expect(stepNames(day, steps).map((s) => s.label)).toEqual(["01:00", "02:00", "02:00"]);
+  });
+
+  it("says once until when days are those of UTC, only where the period reaches back to them", async () => {
+    const since = { time_zone: "Europe/Berlin", time_zone_since: "2026-10-07", time_zone_before: "UTC" };
+    on("GET", ORG_SPLIT, { ...PROJECTS, ...since });
+    const { unmount } = await org();
+    expect(await screen.findByText("Days until 6 Oct 2026 are UTC days")).toBeInTheDocument();
+    unmount();
+    on("GET", ORG_SPLIT, { ...PROJECTS, ...since, time_zone_before: "America/New_York" });
+    const other = await org("/models");
+    expect(await screen.findByText("Days until 6 Oct 2026 are days in America/New York")).toBeInTheDocument();
+    other.unmount();
+    on("GET", ORG_SPLIT, { ...PROJECTS, ...since, time_zone_since: "2026-10-06" });
+    await org("/providers");
+    await screen.findByText("$42.00");
+    expect(screen.queryByText(/^Days until/)).not.toBeInTheDocument();
   });
 
   it("says that it is too early to compare while nothing of the period is over, not that there was nothing before", async () => {

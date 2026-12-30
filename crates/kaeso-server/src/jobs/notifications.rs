@@ -210,8 +210,7 @@ async fn converted_costs(
         &state.pg,
         org,
         project,
-        from,
-        to,
+        (usage::Days::Local, from, to),
         usage::GroupBy::Project,
         &usage::Filter::default(),
     )
@@ -250,8 +249,7 @@ async fn cost_report(
         &state.pg,
         org,
         None,
-        from,
-        to,
+        (usage::Days::Local, from, to),
         usage::GroupBy::Project,
         &usage::Filter::default(),
     )
@@ -353,8 +351,7 @@ async fn weekly_summary(
             &state.pg,
             p.org_id,
             Some(p.project_id),
-            from,
-            to,
+            (usage::Days::Local, from, to),
             usage::GroupBy::Model,
             &usage::Filter::default(),
         )
@@ -363,8 +360,7 @@ async fn weekly_summary(
             &state.pg,
             p.org_id,
             Some(p.project_id),
-            from,
-            to,
+            (usage::Days::Local, from, to),
             usage::GroupBy::Project,
             &usage::Filter::default(),
         )

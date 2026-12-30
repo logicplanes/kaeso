@@ -962,6 +962,9 @@ mod tests {
         SharedSplit {
             by: "project".into(),
             step: UsageStep::Day,
+            time_zone: "UTC".into(),
+            time_zone_since: None,
+            time_zone_before: None,
             from: "2026-11-29".into(),
             to: "2026-12-28".into(),
             before_from: "2026-10-25".into(),

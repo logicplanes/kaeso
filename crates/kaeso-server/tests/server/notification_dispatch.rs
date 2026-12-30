@@ -468,7 +468,7 @@ async fn a_failed_cost_report_run_is_retried_and_each_org_reports_once() {
     app.clock.set(first.with_time(time!(8:31)).assume_utc());
 
     // The first run fails for every organization, as when PostgreSQL refuses the usage query.
-    sqlx::query("ALTER TABLE usage_daily RENAME TO usage_daily_away")
+    sqlx::query("ALTER VIEW usage_local_days RENAME TO usage_local_days_away")
         .execute(&app.state.pg)
         .await
         .unwrap();
@@ -481,7 +481,7 @@ async fn a_failed_cost_report_run_is_retried_and_each_org_reports_once() {
         .unwrap_err()
         .to_string();
     assert!(failed.contains("0 cost reports, 2 failed"), "{failed}");
-    sqlx::query("ALTER TABLE usage_daily_away RENAME TO usage_daily")
+    sqlx::query("ALTER VIEW usage_local_days_away RENAME TO usage_local_days")
         .execute(&app.state.pg)
         .await
         .unwrap();

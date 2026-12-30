@@ -1,11 +1,13 @@
 use axum::Json;
 use axum::extract::State;
+use kaeso_core::calendar::Zone;
 use kaeso_core::cost::cost_from_raw;
 use kaeso_core::id::{ApiKeyId, OrgId, ProjectId, ServiceAccountId, SourceId, UserId};
 use kaeso_core::rights::{OrgRight, ProjectRight};
 use kaeso_kpp::DialectId;
 use kaeso_store::clickhouse::logs::{self as ch_logs, TimelineGroup};
 use kaeso_store::pg::usage::{self as store, GroupBy, UsageGroup};
+use kaeso_store::pg::zone_days::{Counted, counted};
 use serde::{Deserialize, Serialize};
 use time::Date;
 use utoipa::{IntoParams, ToSchema};
@@ -14,6 +16,7 @@ use uuid::Uuid;
 use super::access::Ctx;
 use super::error::{ApiError, ApiResult};
 use super::pagination::List;
+use super::validate::asked_zone;
 use crate::platform::params::{Path, Query};
 use crate::services::exchange_rates::{Money, amount_text};
 use crate::state::AppState;
@@ -23,11 +26,14 @@ pub(crate) const USAGE_UNAVAILABLE: &str = "Usage is unavailable right now; try 
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct UsageQuery {
-    #[doc = "First day (UTC, `YYYY-MM-DD`); default 30 days ago."]
+    #[doc = "First day (`YYYY-MM-DD`, of `time_zone`); default 30 days ago."]
     pub from: Option<String>,
-    #[doc = "Last day (UTC, inclusive); default today. By `day`, at most 400 days\n\
+    #[doc = "Last day (inclusive); default today. By `day`, at most 400 days\n\
         after `from`; other groupings take any period."]
     pub to: Option<String>,
+    #[doc = "Whose days: `UTC` (default) or the `instance`'s."]
+    #[param(example = "instance")]
+    pub time_zone: Option<String>,
     #[doc = "`day` (default), `week` (Monday to Sunday, named by its Monday),\n\
         `month` (named by its first day), `model`, `provider`, `key`, `member`,\n\
         `route`, `billed_to` (the provider key that paid, `none` for requests no\n\
@@ -53,19 +59,16 @@ pub struct UsageFilter {
     #[doc = "Only this key: a key id, `playground` for the requests members made\n\
         in the console's Playground, or `source:<id>` for a source's requests."]
     pub key: Option<String>,
-    #[doc = "Only this member: `user:<id>` or `service_account:<id>`, as grouping by\n\
-        `member` names them."]
+    #[doc = "Only this member: `user:<id>` or `service_account:<id>`."]
     pub member: Option<String>,
-    #[doc = "Only this route, `<app format>:<provider format>:<provider>` as\n\
-        grouping by `route` names it, such as\n\
+    #[doc = "Only this route, `<app format>:<provider format>:<provider>`, such as\n\
         `openai_responses:anthropic_messages:anthropic`."]
     #[serde(default, deserialize_with = "crate::platform::params::text")]
     pub route: Option<String>,
-    #[doc = "Only the requests this provider key paid for, as grouping by `billed_to`\n\
-        names it: a provider key id, or `none`."]
+    #[doc = "Only what this provider key paid for: its id, or `none`."]
     pub billed_to: Option<String>,
-    #[doc = "Only the requests this source reported, as grouping by `source` names it: a\n\
-        source id, or `gateway` for the gateway's own requests."]
+    #[doc = "Only what this source reported: its id, or `gateway` for the gateway's own\n\
+        requests."]
     pub source: Option<String>,
 }
 
@@ -222,6 +225,9 @@ pub struct UsageRow {
     #[doc = "The organization's currency, which `converted_cost` is in."]
     #[schema(example = "EUR")]
     pub currency: String,
+    #[doc = "Whose days: `UTC` also while the instance's are being counted."]
+    #[schema(example = "UTC")]
+    pub time_zone: String,
     #[doc = "Tool calls through the project's MCP portals, refusals included. Counted by\n\
         day and project, so 0 when grouped or filtered by model, provider, key,\n\
         member or route."]
@@ -412,7 +418,8 @@ async fn usage(
     q: &UsageQuery,
     f: &UsageFilter,
 ) -> ApiResult<Json<List<UsageRow>>> {
-    let today = ctx.now.date();
+    let zone = asked_days(state, q.time_zone.as_deref()).await?;
+    let today = zone.zone.date(ctx.now);
     let to = parse_day("to", q.to.as_deref(), today)?;
     let from = parse_day("from", q.from.as_deref(), today - time::Duration::days(30))?;
     if from > to {
@@ -441,6 +448,7 @@ async fn usage(
             project: scope.project,
             costs: scope.costs,
         },
+        &zone,
         (from, to),
         group,
         &filter,
@@ -466,15 +474,17 @@ pub(crate) async fn rows(
         project,
         costs,
     }: UsageOf,
+    zone: &Counted,
     (from, to): (Date, Date),
     group: GroupBy,
     filter: &store::Filter,
     money: &Money,
 ) -> ApiResult<Vec<UsageRow>> {
-    let rows = store::usage(&state.pg, org, project, from, to, group, filter)
+    let days = (zone.days(), from, to);
+    let rows = store::usage(&state.pg, org, project, days, group, filter)
         .await
         .map_err(|e| ApiError::unavailable(USAGE_UNAVAILABLE, e))?;
-    let tools = store::tool_usage(&state.pg, org, project, from, to, group, filter)
+    let tools = store::tool_usage(&state.pg, org, project, days, group, filter)
         .await
         .map_err(|e| ApiError::unavailable(USAGE_UNAVAILABLE, e))?;
     let ids = ids_of(group);
@@ -500,6 +510,7 @@ pub(crate) async fn rows(
                 cost: costs.then(|| r.cost.normalize().to_string()),
                 converted_cost: None,
                 currency: money.code.clone(),
+                time_zone: zone.zone.name().to_owned(),
                 tool_calls: 0,
                 tool_call_errors: 0,
                 unpriced: count(r.media.unpriced),
@@ -523,6 +534,7 @@ pub(crate) async fn rows(
             cost: costs.then(|| "0".to_owned()),
             converted_cost: None,
             currency: money.code.clone(),
+            time_zone: zone.zone.name().to_owned(),
             tool_calls: 0,
             tool_call_errors: 0,
             unpriced: 0,
@@ -536,7 +548,7 @@ pub(crate) async fn rows(
             row.converted_cost.clone_from(&row.cost);
         }
     } else if costs {
-        let by_day = store::costs_by_day(&state.pg, org, project, from, to, group, filter)
+        let by_day = store::costs_by_day(&state.pg, org, project, days, group, filter)
             .await
             .map_err(|e| ApiError::unavailable(USAGE_UNAVAILABLE, e))?;
         let mut sums: std::collections::BTreeMap<String, rust_decimal::Decimal> =
@@ -558,7 +570,7 @@ pub(crate) async fn rows(
     summary = "The org's usage by day, week, month, model, provider, key, member, route or project.",
     description = "Requests (refusals included), errors, tokens, cost and MCP tool calls\n\
     across the org's projects, from daily totals that reach back to the first\n\
-    request (`usage/span`) and never expire; days are UTC. One row per group of\n\
+    request (`usage/span`) and never expire; days are `time_zone`'s. One row per group of\n\
     `group_by`, sorted by `key`; groups without usage are left out. Every filter\n\
     takes a `key` as its grouping returns it, so filters and groupings combine:\n\
     `group_by=day&model=openai/gpt-5&key=key_…` is the daily usage of one model\n\
@@ -588,7 +600,7 @@ pub async fn org(
     summary = "The project's usage by day, week, month, model, provider, key, member or route.",
     description = "Requests (refusals included), errors, tokens, cost and MCP tool calls\n\
     of the project, from daily totals that reach back to the first request\n\
-    (`usage/span`) and never expire; days are UTC. One row per group of\n\
+    (`usage/span`) and never expire; days are `time_zone`'s. One row per group of\n\
     `group_by`, sorted by `key`; groups without usage are left out. Every filter\n\
     takes a `key` as its grouping returns it, so filters and groupings combine:\n\
     `group_by=day&model=openai/gpt-5&key=key_…` is the daily usage of one model\n\
@@ -633,20 +645,49 @@ pub(super) fn project_scope(ctx: &Ctx) -> ApiResult<Scope> {
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(description = "The days with usage.")]
 pub struct UsageSpan {
-    #[doc = "The first day with usage (UTC, `YYYY-MM-DD`); `null` before the first\n\
+    #[doc = "The first day with usage (`YYYY-MM-DD`); `null` before the first\n\
         request. \"All time\" starts here."]
     pub first_day: Option<String>,
-    #[doc = "The last day with usage (UTC); `null` before the first request."]
+    #[doc = "The last day with usage; `null` before the first request."]
     pub last_day: Option<String>,
+    #[doc = "Whose days, as in `usage`."]
+    #[schema(example = "UTC")]
+    pub time_zone: String,
+    #[doc = "The first day counted in `time_zone`; `null` when all are."]
+    pub time_zone_since: Option<String>,
 }
 
-async fn span(state: &AppState, org: Uuid, project: Option<Uuid>) -> ApiResult<Json<UsageSpan>> {
-    let span = store::span(&state.pg, org, project)
+#[derive(Debug, Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct SpanQuery {
+    #[doc = "Whose days: `UTC` (default) or the `instance`'s."]
+    #[param(example = "instance")]
+    pub time_zone: Option<String>,
+}
+
+/// The days usage is asked for by. While the instance's own aren't all counted, those of UTC.
+pub(super) async fn asked_days(state: &AppState, time_zone: Option<&str>) -> ApiResult<Counted> {
+    if asked_zone(state, time_zone).await? == Zone::default() {
+        return Ok(Counted::default());
+    }
+    Ok(counted(&state.pg).await?)
+}
+
+async fn span(
+    state: &AppState,
+    org: Uuid,
+    project: Option<Uuid>,
+    q: &SpanQuery,
+) -> ApiResult<Json<UsageSpan>> {
+    let zone = asked_days(state, q.time_zone.as_deref()).await?;
+    let span = store::span(&state.pg, org, project, zone.days())
         .await
         .map_err(|e| ApiError::unavailable(USAGE_UNAVAILABLE, e))?;
     Ok(Json(UsageSpan {
         first_day: span.map(|(first, _)| first.to_string()),
         last_day: span.map(|(_, last)| last.to_string()),
+        time_zone: zone.zone.name().to_owned(),
+        time_zone_since: zone.whole_since.map(|d| d.to_string()),
     }))
 }
 
@@ -655,16 +696,17 @@ async fn span(state: &AppState, org: Uuid, project: Option<Uuid>) -> ApiResult<J
     path = "/orgs/{org}/usage/span",
     summary = "The first and last day with usage across the org's projects.",
     tag = "orgs",
-    params(("org" = OrgId, Path)),
+    params(("org" = OrgId, Path), SpanQuery),
     responses((status = 200, body = UsageSpan))
 )]
 pub async fn org_span(
     State(state): State<AppState>,
     ctx: Ctx,
     Path(_o): Path<String>,
+    Query(q): Query<SpanQuery>,
 ) -> ApiResult<Json<UsageSpan>> {
     let scope = ctx.org()?;
-    span(&state, scope.org.id, None).await
+    span(&state, scope.org.id, None, &q).await
 }
 
 #[utoipa::path(
@@ -672,16 +714,17 @@ pub async fn org_span(
     path = "/orgs/{org}/projects/{project}/usage/span",
     summary = "The first and last day with usage in the project.",
     tag = "projects",
-    params(("org" = OrgId, Path), ("project" = ProjectId, Path)),
+    params(("org" = OrgId, Path), ("project" = ProjectId, Path), SpanQuery),
     responses((status = 200, body = UsageSpan))
 )]
 pub async fn project_span(
     State(state): State<AppState>,
     ctx: Ctx,
     Path(_p): Path<(String, String)>,
+    Query(q): Query<SpanQuery>,
 ) -> ApiResult<Json<UsageSpan>> {
     let scope = ctx.project()?;
-    span(&state, scope.project.org_id, Some(scope.project.id)).await
+    span(&state, scope.project.org_id, Some(scope.project.id), &q).await
 }
 
 const MINUTE_SPAN: time::Duration = time::Duration::days(2);

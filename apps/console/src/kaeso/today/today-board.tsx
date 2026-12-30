@@ -10,7 +10,7 @@ import { usageSpanQuery } from "~/api/queries/usage";
 import { useProjectRights } from "~/auth/rights";
 import { useOrgRights, useRequestLogs } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
-import { dayIn } from "~/format/clock";
+import { dayIn } from "~/format/zone";
 import { dayFormat } from "~/format/period";
 import { t } from "~/i18n";
 import { useOrgMoney } from "~/kaeso/org-money";
@@ -31,7 +31,6 @@ import { NeedsTile } from "./needs-tile";
 const weekday = dayFormat({ weekday: "long" });
 // How long the board waits for the words that decide its height, in milliseconds.
 const TOO_LONG = 3000;
-const DAY = 86_400_000;
 
 interface Scope {
   org: string;
@@ -167,9 +166,9 @@ function Board({ scope, overview, never, step, hasKeys }: { scope: Scope; overvi
   const [hour, setHour] = useState<number | null>(null);
   const [room, { width }] = useRoom<HTMLDivElement>();
   const zone = overview.time_zone;
-  const day = today?.day ?? dayIn(zone)(Date.parse(at));
-  // The month's days are those of UTC.
-  const dayOver = (Date.parse(at) % DAY) / DAY;
+  const day = today?.day ?? dayIn(zone)(at);
+  const clock = today && clockOf(today, at, zone);
+  const dayOver = clock ? clock.now / (clock.times.length - 1) : 0;
   const drawn = month && monthOf(month, showCost, dayOver, overview.currency);
   const needs = (
     <NeedsTile
@@ -180,14 +179,12 @@ function Board({ scope, overview, never, step, hasKeys }: { scope: Scope; overvi
     />
   );
   // Without the right to see usage only what waits for somebody is left to say.
-  if (!today || !month) return <div className="flex flex-1 flex-col">{needs}</div>;
+  if (!today || !month || !clock) return <div className="flex flex-1 flex-col">{needs}</div>;
   const figures: Figure[] = showCost ? ["requests", "cost", "errors"] : ["requests", "tokens", "errors"];
   const [a = "cost", b = "errors"] = figures.filter((f) => f !== figure);
   const base = project ? projectPath(org, project) : orgPath(org);
   const maySet = project ? projectRights.has("limits.manage") : orgRights.has("org.limits.manage");
   const big = dialOf(today, figure);
-  const clock = clockOf(today, at, zone);
-  const lastDay = month.days.at(-1)!.day;
   const small = (f: Figure, area: string) => ({ figure: f, area, x: dialOf(today, f), write: writeIn(f, money) });
   return (
     <div ref={room} className="today-board">
@@ -215,7 +212,7 @@ function Board({ scope, overview, never, step, hasKeys }: { scope: Scope; overvi
           money={money}
           showCost={showCost}
           dayOver={dayOver}
-          href={`${base}/analytics?from=${lastDay.slice(0, 8)}01&to=${lastDay}${showCost ? "" : "&metric=requests"}`}
+          href={`${base}/analytics?from=${day.slice(0, 8)}01&to=${day}${showCost ? "" : "&metric=requests"}`}
           setBudget={showCost && !never && maySet ? (project ? `${base}/limits` : `/settings/orgs/${org}/limits`) : undefined}
         />
         <HoursTile

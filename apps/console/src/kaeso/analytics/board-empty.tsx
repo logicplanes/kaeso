@@ -1,6 +1,6 @@
 import { Button, Empty } from "@logicplanes/kaeso-ui";
 import { LOG_REACH, type SplitBy } from "~/api/queries/usage-split";
-import { utcDay } from "~/format/period";
+import { today } from "~/format/zone";
 import { t } from "~/i18n";
 import type { BoardSearch } from "./address";
 import type { Measure } from "./measures";
@@ -47,7 +47,7 @@ export function BoardEmpty({ far, measure, nothing, before, whole, from, to, fir
     );
   if (nothing) {
     // Another period shows more only where a day this one leaves out had usage.
-    const longer = !!first && (first < from || to < utcDay(new Date()));
+    const longer = !!first && (first < from || to < today());
     return (
       <Empty
         title={t("kaeso.analytics.nothing", "Nothing in this period")}

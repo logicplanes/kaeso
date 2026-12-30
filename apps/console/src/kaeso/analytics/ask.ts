@@ -3,8 +3,9 @@ import { usageSpanQuery } from "~/api/queries/usage";
 import { LOG_REACH, LOGGED, usageSplitQuery, type CountedBy, type LoggedBy, type SplitAsk, type SplitBy } from "~/api/queries/usage-split";
 import { loadedProjectRights } from "~/auth/rights";
 import { loadedOrgRights, sessionQuery } from "~/auth/session";
-import { daysBetween, shiftDay, utcDay } from "~/format/period";
+import { daysBetween, shiftDay } from "~/format/period";
 import { resolvePeriod } from "~/format/presets";
+import { today } from "~/format/zone";
 import { COUNTED, ORG_SPLITS, PROJECT_SPLITS, SMALL, usualOf, type BoardSearch } from "./address";
 import { intoOf } from "./into";
 import type { Measure } from "./measures";
@@ -59,7 +60,7 @@ export function askOf(asked: SplitBy, search: BoardSearch, project: string | und
   const open = list && search.open === SMALL ? undefined : search.open;
   const alone = list && open && COUNTED.includes(by as CountedBy) ? { [by]: open } : undefined;
   const hours =
-    from >= shiftDay(utcDay(new Date()), -HOURS_REACH) &&
+    from >= shiftDay(today(), -HOURS_REACH) &&
     ![by, ...(list && !open ? [] : [into]), ...Object.keys(search.only ?? {})].some((x) => BY_DAY.includes(x as SplitBy));
   const ask: SplitAsk = {
     from,

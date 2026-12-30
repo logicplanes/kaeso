@@ -1,3 +1,4 @@
+import type { UsageSplit } from "~/api/generated/types";
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -7,7 +8,8 @@ import { usageSpanQuery } from "~/api/queries/usage";
 import { usageSplitQuery, type CountedBy, type SplitBy } from "~/api/queries/usage-split";
 import { LoadFailed } from "~/features/org/load-failed";
 import { moneyIn } from "~/format/currency";
-import { fullDayLabel, utcDay } from "~/format/period";
+import { fullDayLabel } from "~/format/period";
+import { dayIn, today } from "~/format/zone";
 import { presetDays } from "~/format/presets";
 import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
@@ -42,6 +44,7 @@ import { beforeName, changeText, everyName, measureName, splitName, stepNames } 
 const TABS_IN_BAR = 3;
 // Rarely shown, so its code and words come only then.
 const BoardEmpty = lazyReady(() => import("./board-empty").then((m) => m.BoardEmpty));
+const OtherDays = lazyReady(() => import("./other-days").then((m) => m.OtherDays));
 
 export interface UsageBoardProps extends Sight {
   org: string;
@@ -67,6 +70,9 @@ const inAddress = ({ before: _, ...rest }: BoardSearch): Record<string, string> 
       .map(([k, v]) => [k, typeof v === "object" ? JSON.stringify(v) : String(v)]),
   );
 
+/** The day it was counted from, in the zone its days are of. */
+const countedFrom = ({ counted_since, time_zone }: UsageSplit): string | undefined => (counted_since ? dayIn(time_zone)(counted_since) : undefined);
+
 /** Usage as a board: what it is split by as tiles, each cut into what it is made of, over the period step by step. */
 export function UsageBoard({ org, project, by: asked, search, tools, header, ...sight }: UsageBoardProps) {
   const { showCost, seesLog } = sight;
@@ -89,10 +95,10 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
   const offered = (x: SplitBy) => offers(x, sight);
   const list = search.view === "list";
   const ready = period !== "all" || !span.isPending;
-  const moving = ask.to >= utcDay(new Date()) && { refetchInterval: 60_000 };
+  const moving = ask.to >= today() && { refetchInterval: 60_000 };
   const asIs = useQuery({ ...usageSplitQuery(org, project, ask), ...moving, enabled: ready });
   // Hours are kept only since a later version of Kaeso; a day from before is still known as a whole.
-  const noHours = asIs.data?.step === "hour" && !!asIs.data.counted_since && asIs.data.counted_since.slice(0, 10) > ask.from;
+  const noHours = asIs.data?.step === "hour" && (countedFrom(asIs.data) ?? "") > ask.from;
   const byDay = useQuery({ ...usageSplitQuery(org, project, { ...ask, step: "day" }), enabled: noHours });
   const answer = noHours ? byDay : asIs;
   const split = answer.data;
@@ -115,7 +121,7 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
   // A list stays as it is while the pointer crosses the bars over it: rows and columns that came and went would push it about.
   const fixed = list ? (held >= 0 ? held : null) : at;
   const before = !!search.before && counted !== "none";
-  const running = !!split && !before && split.to >= utcDay(new Date());
+  const running = !!split && !before && split.to >= today();
   const stepsOf = (g: SplitGroup) => course(before ? g.steps_before : g.steps, measure);
   const value = (g: SplitGroup) => (at !== null ? nth(stepsOf(g), at) : amount(before ? g.before : g.sum, measure));
   const change = (g: SplitGroup): string | undefined => {
@@ -233,7 +239,7 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
     // A project that is gone has no log to open.
     const filters = where && (project || nameOf("project", where).mark) ? requestsOf(only) : undefined;
     if (!where || !filters) return undefined;
-    return `${projectPath(org, where)}/logs?${new URLSearchParams({ ...days, utc: "true", ...filters, ...(measure === "errors" ? { failed: "true" } : {}) }).toString()}`;
+    return `${projectPath(org, where)}/logs?${new URLSearchParams({ ...days, ...filters, ...(measure === "errors" ? { failed: "true" } : {}) }).toString()}`;
   };
   const all = one?.key ? requests() : undefined;
   const actions = (
@@ -337,8 +343,8 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
       }));
 
   // A log that is kept for less than the period sums up less than the period.
-  const since =
-    split?.counted_since && [by, into].some(isLogged) && split.counted_since.slice(0, 10) > split.from ? split.counted_since.slice(0, 10) : undefined;
+  const start = split && countedFrom(split);
+  const since = start && [by, into].some(isLogged) && start > split.from ? start : undefined;
   const failed = answer.isError && !split;
   // Of what the page speaks of: this period, or the time before.
   const spoken = before ? whole?.before : whole?.sum;
@@ -407,6 +413,17 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
           <Text as="p" variant="small" tone="secondary">
             {t("kaeso.analytics.logSince", "Since {date}, as far back as the request log goes", { date: fullDayLabel(since) })}
           </Text>
+        )}
+        {!nothing && split?.time_zone_since && split.from < split.time_zone_since && (
+          <Late
+            fallback={
+              <Text as="p" variant="small">
+                &nbsp;
+              </Text>
+            }
+          >
+            <OtherDays {...split} />
+          </Late>
         )}
       </BoardFrame>
     </>

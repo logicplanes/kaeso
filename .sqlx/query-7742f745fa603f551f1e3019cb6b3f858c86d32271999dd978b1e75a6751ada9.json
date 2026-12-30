@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO usage_zone_gaps (run, day, requests, cost) VALUES ($1, $2, $3, $4) ON CONFLICT (run, day) DO UPDATE SET requests = excluded.requests, cost = excluded.cost",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Date",
+        "Int8",
+        "Numeric"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7742f745fa603f551f1e3019cb6b3f858c86d32271999dd978b1e75a6751ada9"
+}

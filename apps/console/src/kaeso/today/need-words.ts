@@ -3,7 +3,7 @@ import type { OverviewNeed } from "~/api/generated/types";
 import { moneyIn } from "~/format/currency";
 import { wholeMoney } from "./whole-money";
 import { errorKindLabel, joinClauses } from "~/format/labels";
-import { timeIn, dayIn } from "~/format/clock";
+import { timeIn, dayIn } from "~/format/zone";
 import { dayFormat } from "~/format/period";
 import { t } from "~/i18n";
 import { orgPath, projectPath } from "~/shell/pages";
@@ -38,14 +38,14 @@ function whenTo(
   { day: today, zone }: NeedNames,
   say: { today: (time: string) => string; tomorrow: () => string; later: (day: string) => string },
 ): string {
-  const day = dayIn(zone)(Date.parse(at));
+  const day = dayIn(zone)(at);
   const days = daysFrom(today, day);
-  return days < 1 ? say.today(timeIn(zone)(Date.parse(at))) : days === 1 ? say.tomorrow() : say.later(days < 7 ? weekday(day) : dayAndMonth(day));
+  return days < 1 ? say.today(timeIn(zone)(at)) : days === 1 ? say.tomorrow() : say.later(days < 7 ? weekday(day) : dayAndMonth(day));
 }
 /** A moment that was: its time where it was today. */
 function momentOf(at: string, { day: today, zone }: NeedNames): string {
-  const day = dayIn(zone)(Date.parse(at));
-  return day === today ? timeIn(zone)(Date.parse(at)) : dayAndMonth(day);
+  const day = dayIn(zone)(at);
+  return day === today ? timeIn(zone)(at) : dayAndMonth(day);
 }
 
 /** What one thing that waits for somebody is, how bad, and where it is seen to; each says only what the gateway knows. */

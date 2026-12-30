@@ -43,6 +43,9 @@ pub struct SystemView {
     pub log_buffer: LogBufferView,
     #[doc = "The model data from KPMR, the Kaeso Provider & Model Registry."]
     pub model_data: ModelDataView,
+    #[doc = "Usage by day of the instance's time zone, while it is being counted; until then days\n\
+        are those of UTC or of the zone before. `null` when it is."]
+    pub usage_days: Option<UsageDaysView>,
     #[doc = "Settings of the gateway or its stores that are likely a mistake, and what the\n\
         gateway knows to be wrong with its server or its stores."]
     pub settings_to_check: Vec<SettingToCheck>,
@@ -69,6 +72,18 @@ pub struct ModelDataView {
     pub last_attempt_at: Option<OffsetDateTime>,
     #[doc = "Why the last attempt failed, if it did."]
     pub last_error: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[schema(description = "How far usage is counted by day of a time zone.")]
+pub struct UsageDaysView {
+    #[doc = "The zone."]
+    #[schema(example = "Europe/Berlin")]
+    pub time_zone: String,
+    #[doc = "How many days are counted."]
+    pub days: i64,
+    #[doc = "How many there are to count: those whose hours Kaeso still has."]
+    pub of: i64,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -131,6 +146,16 @@ pub async fn get(State(state): State<AppState>) -> ApiResult<Json<SystemView>> {
             last_attempt_at: sync.as_ref().and_then(|r| r.last_attempt_at),
             last_error: sync.and_then(|r| r.last_error),
         },
+        usage_days: kaeso_store::pg::zone_days::progress(&state.pg, state.clock.now())
+            .await
+            .inspect_err(|e| tracing::warn!(error = %e, "cannot read how far usage is counted"))
+            .ok()
+            .flatten()
+            .map(|p| UsageDaysView {
+                time_zone: p.zone,
+                days: p.days,
+                of: p.of,
+            }),
         settings_to_check: settings_to_check::all(&state, &health).await,
     }))
 }

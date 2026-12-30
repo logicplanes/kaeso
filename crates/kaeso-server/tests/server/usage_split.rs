@@ -6,6 +6,7 @@ use crate::overview::{NOW, Used, add, env, get, row};
 use axum::http::{Method, StatusCode};
 use common::uuid;
 use common::v1::Env;
+use kaeso_core::clock::Clock;
 use kaeso_store::pg::usage::{ToolUsageRow, add_tool_usage};
 use serde_json::{Value, json};
 use time::macros::datetime;
@@ -95,7 +96,9 @@ async fn each_group_has_its_days_the_days_before_and_its_change() {
         calls(d, "2026-12-18", 8),
         calls(d, "2026-12-20", 100),
     ];
-    add_tool_usage(&env.app.state.pg, &rows).await.unwrap();
+    add_tool_usage(&env.app.state.pg, env.app.clock.now(), &rows)
+        .await
+        .unwrap();
 
     let s = split(&env, "by=project&from=2026-12-23&to=2026-12-25&top=2").await;
     assert_eq!(s["step"], "day");
@@ -697,7 +700,9 @@ async fn a_project_that_only_called_tools_has_a_row_where_there_is_room() {
             errors: 0,
         })
         .collect();
-    add_tool_usage(&env.app.state.pg, &calls).await.unwrap();
+    add_tool_usage(&env.app.state.pg, env.app.clock.now(), &calls)
+        .await
+        .unwrap();
     for (top, listed, other) in [(7, 3, Value::Null), (1, 1, json!(14))] {
         let s = split(
             &env,

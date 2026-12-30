@@ -9,7 +9,8 @@ import { useOrgRights } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ScopeTabs, type Scope } from "~/kaeso/scope-tabs";
-import { shiftDay, utcDay } from "~/format/period";
+import { shiftDay } from "~/format/period";
+import { dayKey } from "~/format/zone";
 import { resolvePeriod } from "~/format/presets";
 import { OrgHeader } from "~/shell/org-header";
 import { projectPath } from "~/shell/pages";
@@ -73,7 +74,7 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
   // Beside a sidebar on a narrower window the trend would cut the requests and the names short.
   const showsTrend = !useBelowDesktop();
   const money = useOrgMoney(org);
-  const today = utcDay(new Date());
+  const today = dayKey(new Date());
   const trendFrom = shiftDay(today, -(TREND_DAYS - 1));
   const trends = useQueries({
     queries: list.slice(0, TRENDS).map((p) => ({ ...orgUsageQuery(org, trendFrom, today, "day", p.id), enabled: seesUsage && showsTrend, retry: false })),

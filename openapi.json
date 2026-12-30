@@ -34227,7 +34227,7 @@
           "projects"
         ],
         "summary": "The project's usage by day, week, month, model, provider, key, member or route.",
-        "description": "Requests (refusals included), errors, tokens, cost and MCP tool calls\nof the project, from daily totals that reach back to the first request\n(`usage/span`) and never expire; days are UTC. One row per group of\n`group_by`, sorted by `key`; groups without usage are left out. Every filter\ntakes a `key` as its grouping returns it, so filters and groupings combine:\n`group_by=day&model=openai/gpt-5&key=key_…` is the daily usage of one model\nthrough one key. `cost` is in USD, `converted_cost` in the org's `currency`;\nboth are `null` without `costs.view`. For\nminutes, hours, latency or error kinds use `usage/timeline`; for single\nrequests, `logs`.\n\n**Right:** `usage.view` on the project in the path.",
+        "description": "Requests (refusals included), errors, tokens, cost and MCP tool calls\nof the project, from daily totals that reach back to the first request\n(`usage/span`) and never expire; days are `time_zone`'s. One row per group of\n`group_by`, sorted by `key`; groups without usage are left out. Every filter\ntakes a `key` as its grouping returns it, so filters and groupings combine:\n`group_by=day&model=openai/gpt-5&key=key_…` is the daily usage of one model\nthrough one key. `cost` is in USD, `converted_cost` in the org's `currency`;\nboth are `null` without `costs.view`. For\nminutes, hours, latency or error kinds use `usage/timeline`; for single\nrequests, `logs`.\n\n**Right:** `usage.view` on the project in the path.",
         "operationId": "getOrgsOrgProjectsProjectUsage",
         "parameters": [
           {
@@ -34249,7 +34249,7 @@
           {
             "name": "from",
             "in": "query",
-            "description": "First day (UTC, `YYYY-MM-DD`); default 30 days ago.",
+            "description": "First day (`YYYY-MM-DD`, of `time_zone`); default 30 days ago.",
             "required": false,
             "schema": {
               "type": "string"
@@ -34258,11 +34258,21 @@
           {
             "name": "to",
             "in": "query",
-            "description": "Last day (UTC, inclusive); default today. By `day`, at most 400 days\nafter `from`; other groupings take any period.",
+            "description": "Last day (inclusive); default today. By `day`, at most 400 days\nafter `from`; other groupings take any period.",
             "required": false,
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "time_zone",
+            "in": "query",
+            "description": "Whose days: `UTC` (default) or the `instance`'s.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "instance"
           },
           {
             "name": "group_by",
@@ -34303,7 +34313,7 @@
           {
             "name": "member",
             "in": "query",
-            "description": "Only this member: `user:<id>` or `service_account:<id>`, as grouping by\n`member` names them.",
+            "description": "Only this member: `user:<id>` or `service_account:<id>`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -34312,7 +34322,7 @@
           {
             "name": "route",
             "in": "query",
-            "description": "Only this route, `<app format>:<provider format>:<provider>` as\ngrouping by `route` names it, such as\n`openai_responses:anthropic_messages:anthropic`.",
+            "description": "Only this route, `<app format>:<provider format>:<provider>`, such as\n`openai_responses:anthropic_messages:anthropic`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -34321,7 +34331,7 @@
           {
             "name": "billed_to",
             "in": "query",
-            "description": "Only the requests this provider key paid for, as grouping by `billed_to`\nnames it: a provider key id, or `none`.",
+            "description": "Only what this provider key paid for: its id, or `none`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -34330,7 +34340,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only the requests this source reported, as grouping by `source` names it: a\nsource id, or `gateway` for the gateway's own requests.",
+            "description": "Only what this source reported: its id, or `gateway` for the gateway's own\nrequests.",
             "required": false,
             "schema": {
               "type": "string"
@@ -34571,6 +34581,16 @@
             "schema": {
               "$ref": "#/components/schemas/ProjectId"
             }
+          },
+          {
+            "name": "time_zone",
+            "in": "query",
+            "description": "Whose days: `UTC` (default) or the `instance`'s.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "instance"
           }
         ],
         "responses": {
@@ -34660,7 +34680,7 @@
           {
             "name": "from",
             "in": "query",
-            "description": "First day (UTC, `YYYY-MM-DD`); default 29 days before `to`.",
+            "description": "First day (`YYYY-MM-DD`, of `time_zone`); default 29 days before `to`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -34669,16 +34689,26 @@
           {
             "name": "to",
             "in": "query",
-            "description": "Last day (UTC, inclusive), today at the latest; default today.",
+            "description": "Last day (inclusive), today at the latest; default today.",
             "required": false,
             "schema": {
               "type": "string"
             }
           },
           {
+            "name": "time_zone",
+            "in": "query",
+            "description": "Whose days, weeks, months and hours: `UTC` (default), or `instance` for the instance's\ntime zone, which its name stands for too.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "instance"
+          },
+          {
             "name": "step",
             "in": "query",
-            "description": "What a step covers: `day` (default, `from` and `to` at most 400 days apart), `week`\n(Monday to Sunday) or `month`, both as far back as you like, or `hour` (at most 7 days, of\nthe last 95). All are UTC.",
+            "description": "What a step covers: `day` (default, `from` and `to` at most 400 days apart), `week`\n(Monday to Sunday) or `month`, both as far back as you like, or `hour` (at most 7 days, of\nthe last 95).",
             "required": false,
             "schema": {
               "type": "string"
@@ -34767,7 +34797,7 @@
           {
             "name": "member",
             "in": "query",
-            "description": "Only this member: `user:<id>` or `service_account:<id>`, as grouping by\n`member` names them.",
+            "description": "Only this member: `user:<id>` or `service_account:<id>`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -34776,7 +34806,7 @@
           {
             "name": "route",
             "in": "query",
-            "description": "Only this route, `<app format>:<provider format>:<provider>` as\ngrouping by `route` names it, such as\n`openai_responses:anthropic_messages:anthropic`.",
+            "description": "Only this route, `<app format>:<provider format>:<provider>`, such as\n`openai_responses:anthropic_messages:anthropic`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -34785,7 +34815,7 @@
           {
             "name": "billed_to",
             "in": "query",
-            "description": "Only the requests this provider key paid for, as grouping by `billed_to`\nnames it: a provider key id, or `none`.",
+            "description": "Only what this provider key paid for: its id, or `none`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -34794,7 +34824,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only the requests this source reported, as grouping by `source` names it: a\nsource id, or `gateway` for the gateway's own requests.",
+            "description": "Only what this source reported: its id, or `gateway` for the gateway's own\nrequests.",
             "required": false,
             "schema": {
               "type": "string"
@@ -34962,7 +34992,7 @@
           {
             "name": "member",
             "in": "query",
-            "description": "Only this member: `user:<id>` or `service_account:<id>`, as grouping by\n`member` names them.",
+            "description": "Only this member: `user:<id>` or `service_account:<id>`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -34971,7 +35001,7 @@
           {
             "name": "route",
             "in": "query",
-            "description": "Only this route, `<app format>:<provider format>:<provider>` as\ngrouping by `route` names it, such as\n`openai_responses:anthropic_messages:anthropic`.",
+            "description": "Only this route, `<app format>:<provider format>:<provider>`, such as\n`openai_responses:anthropic_messages:anthropic`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -34980,7 +35010,7 @@
           {
             "name": "billed_to",
             "in": "query",
-            "description": "Only the requests this provider key paid for, as grouping by `billed_to`\nnames it: a provider key id, or `none`.",
+            "description": "Only what this provider key paid for: its id, or `none`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -34989,7 +35019,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only the requests this source reported, as grouping by `source` names it: a\nsource id, or `gateway` for the gateway's own requests.",
+            "description": "Only what this source reported: its id, or `gateway` for the gateway's own\nrequests.",
             "required": false,
             "schema": {
               "type": "string"
@@ -37954,7 +37984,7 @@
           "orgs"
         ],
         "summary": "The org's usage by day, week, month, model, provider, key, member, route or project.",
-        "description": "Requests (refusals included), errors, tokens, cost and MCP tool calls\nacross the org's projects, from daily totals that reach back to the first\nrequest (`usage/span`) and never expire; days are UTC. One row per group of\n`group_by`, sorted by `key`; groups without usage are left out. Every filter\ntakes a `key` as its grouping returns it, so filters and groupings combine:\n`group_by=day&model=openai/gpt-5&key=key_…` is the daily usage of one model\nthrough one key. `cost` is in USD, `converted_cost` in the org's `currency`;\nboth are `null` without `costs.org.view`. For\nminutes, hours, latency or error kinds use `usage/timeline`; for single\nrequests, a project's `logs`.\n\n**Right:** `usage.org.view` on the organization in the path.",
+        "description": "Requests (refusals included), errors, tokens, cost and MCP tool calls\nacross the org's projects, from daily totals that reach back to the first\nrequest (`usage/span`) and never expire; days are `time_zone`'s. One row per group of\n`group_by`, sorted by `key`; groups without usage are left out. Every filter\ntakes a `key` as its grouping returns it, so filters and groupings combine:\n`group_by=day&model=openai/gpt-5&key=key_…` is the daily usage of one model\nthrough one key. `cost` is in USD, `converted_cost` in the org's `currency`;\nboth are `null` without `costs.org.view`. For\nminutes, hours, latency or error kinds use `usage/timeline`; for single\nrequests, a project's `logs`.\n\n**Right:** `usage.org.view` on the organization in the path.",
         "operationId": "getOrgsOrgUsage",
         "parameters": [
           {
@@ -37968,7 +37998,7 @@
           {
             "name": "from",
             "in": "query",
-            "description": "First day (UTC, `YYYY-MM-DD`); default 30 days ago.",
+            "description": "First day (`YYYY-MM-DD`, of `time_zone`); default 30 days ago.",
             "required": false,
             "schema": {
               "type": "string"
@@ -37977,11 +38007,21 @@
           {
             "name": "to",
             "in": "query",
-            "description": "Last day (UTC, inclusive); default today. By `day`, at most 400 days\nafter `from`; other groupings take any period.",
+            "description": "Last day (inclusive); default today. By `day`, at most 400 days\nafter `from`; other groupings take any period.",
             "required": false,
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "time_zone",
+            "in": "query",
+            "description": "Whose days: `UTC` (default) or the `instance`'s.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "instance"
           },
           {
             "name": "group_by",
@@ -38022,7 +38062,7 @@
           {
             "name": "member",
             "in": "query",
-            "description": "Only this member: `user:<id>` or `service_account:<id>`, as grouping by\n`member` names them.",
+            "description": "Only this member: `user:<id>` or `service_account:<id>`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -38031,7 +38071,7 @@
           {
             "name": "route",
             "in": "query",
-            "description": "Only this route, `<app format>:<provider format>:<provider>` as\ngrouping by `route` names it, such as\n`openai_responses:anthropic_messages:anthropic`.",
+            "description": "Only this route, `<app format>:<provider format>:<provider>`, such as\n`openai_responses:anthropic_messages:anthropic`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -38040,7 +38080,7 @@
           {
             "name": "billed_to",
             "in": "query",
-            "description": "Only the requests this provider key paid for, as grouping by `billed_to`\nnames it: a provider key id, or `none`.",
+            "description": "Only what this provider key paid for: its id, or `none`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -38049,7 +38089,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only the requests this source reported, as grouping by `source` names it: a\nsource id, or `gateway` for the gateway's own requests.",
+            "description": "Only what this source reported: its id, or `gateway` for the gateway's own\nrequests.",
             "required": false,
             "schema": {
               "type": "string"
@@ -38130,6 +38170,16 @@
             "schema": {
               "$ref": "#/components/schemas/OrgId"
             }
+          },
+          {
+            "name": "time_zone",
+            "in": "query",
+            "description": "Whose days: `UTC` (default) or the `instance`'s.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "instance"
           }
         ],
         "responses": {
@@ -38211,7 +38261,7 @@
           {
             "name": "from",
             "in": "query",
-            "description": "First day (UTC, `YYYY-MM-DD`); default 29 days before `to`.",
+            "description": "First day (`YYYY-MM-DD`, of `time_zone`); default 29 days before `to`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -38220,16 +38270,26 @@
           {
             "name": "to",
             "in": "query",
-            "description": "Last day (UTC, inclusive), today at the latest; default today.",
+            "description": "Last day (inclusive), today at the latest; default today.",
             "required": false,
             "schema": {
               "type": "string"
             }
           },
           {
+            "name": "time_zone",
+            "in": "query",
+            "description": "Whose days, weeks, months and hours: `UTC` (default), or `instance` for the instance's\ntime zone, which its name stands for too.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "instance"
+          },
+          {
             "name": "step",
             "in": "query",
-            "description": "What a step covers: `day` (default, `from` and `to` at most 400 days apart), `week`\n(Monday to Sunday) or `month`, both as far back as you like, or `hour` (at most 7 days, of\nthe last 95). All are UTC.",
+            "description": "What a step covers: `day` (default, `from` and `to` at most 400 days apart), `week`\n(Monday to Sunday) or `month`, both as far back as you like, or `hour` (at most 7 days, of\nthe last 95).",
             "required": false,
             "schema": {
               "type": "string"
@@ -38318,7 +38378,7 @@
           {
             "name": "member",
             "in": "query",
-            "description": "Only this member: `user:<id>` or `service_account:<id>`, as grouping by\n`member` names them.",
+            "description": "Only this member: `user:<id>` or `service_account:<id>`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -38327,7 +38387,7 @@
           {
             "name": "route",
             "in": "query",
-            "description": "Only this route, `<app format>:<provider format>:<provider>` as\ngrouping by `route` names it, such as\n`openai_responses:anthropic_messages:anthropic`.",
+            "description": "Only this route, `<app format>:<provider format>:<provider>`, such as\n`openai_responses:anthropic_messages:anthropic`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -38336,7 +38396,7 @@
           {
             "name": "billed_to",
             "in": "query",
-            "description": "Only the requests this provider key paid for, as grouping by `billed_to`\nnames it: a provider key id, or `none`.",
+            "description": "Only what this provider key paid for: its id, or `none`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -38345,7 +38405,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only the requests this source reported, as grouping by `source` names it: a\nsource id, or `gateway` for the gateway's own requests.",
+            "description": "Only what this source reported: its id, or `gateway` for the gateway's own\nrequests.",
             "required": false,
             "schema": {
               "type": "string"
@@ -38514,7 +38574,7 @@
           {
             "name": "member",
             "in": "query",
-            "description": "Only this member: `user:<id>` or `service_account:<id>`, as grouping by\n`member` names them.",
+            "description": "Only this member: `user:<id>` or `service_account:<id>`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -38523,7 +38583,7 @@
           {
             "name": "route",
             "in": "query",
-            "description": "Only this route, `<app format>:<provider format>:<provider>` as\ngrouping by `route` names it, such as\n`openai_responses:anthropic_messages:anthropic`.",
+            "description": "Only this route, `<app format>:<provider format>:<provider>`, such as\n`openai_responses:anthropic_messages:anthropic`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -38532,7 +38592,7 @@
           {
             "name": "billed_to",
             "in": "query",
-            "description": "Only the requests this provider key paid for, as grouping by `billed_to`\nnames it: a provider key id, or `none`.",
+            "description": "Only what this provider key paid for: its id, or `none`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -38541,7 +38601,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only the requests this source reported, as grouping by `source` names it: a\nsource id, or `gateway` for the gateway's own requests.",
+            "description": "Only what this source reported: its id, or `gateway` for the gateway's own\nrequests.",
             "required": false,
             "schema": {
               "type": "string"
@@ -55269,7 +55329,7 @@
                     "null"
                   ],
                   "format": "date",
-                  "description": "The first day of a snapshot (UTC)."
+                  "description": "The first day of a snapshot."
                 },
                 "hide_keys": {
                   "type": "boolean",
@@ -55354,7 +55414,7 @@
                     "null"
                   ],
                   "format": "date",
-                  "description": "The last day of a snapshot (UTC)."
+                  "description": "The last day of a snapshot."
                 },
                 "views": {
                   "type": "integer",
@@ -55846,6 +55906,7 @@
                 "cache_write_tokens",
                 "reasoning_tokens",
                 "currency",
+                "time_zone",
                 "tool_calls",
                 "tool_call_errors",
                 "unpriced",
@@ -55937,6 +55998,11 @@
                   "format": "int64",
                   "description": "Model requests of the group, made with a key, from the Playground or\nreported by a source: every one, the gateway's own refusals (limits,\nunknown models, capability checks) included.",
                   "minimum": 0
+                },
+                "time_zone": {
+                  "type": "string",
+                  "description": "Whose days: `UTC` also while the instance's are being counted.",
+                  "example": "UTC"
                 },
                 "tool_call_errors": {
                   "type": "integer",
@@ -68154,7 +68220,7 @@
               "null"
             ],
             "format": "date",
-            "description": "The first day of a snapshot (UTC)."
+            "description": "The first day of a snapshot."
           },
           "hide_keys": {
             "type": [
@@ -68259,7 +68325,7 @@
               "null"
             ],
             "format": "date",
-            "description": "The last day of a snapshot (UTC), at most 400 days after `from`."
+            "description": "The last day of a snapshot, at most 400 days after `from`."
           }
         },
         "additionalProperties": false
@@ -68323,7 +68389,7 @@
               "null"
             ],
             "format": "date",
-            "description": "The first day of a snapshot (UTC)."
+            "description": "The first day of a snapshot."
           },
           "hide_keys": {
             "type": [
@@ -68397,7 +68463,7 @@
               "null"
             ],
             "format": "date",
-            "description": "The last day of a snapshot (UTC), at most 400 days after `from`."
+            "description": "The last day of a snapshot, at most 400 days after `from`."
           }
         },
         "additionalProperties": false
@@ -68468,7 +68534,7 @@
               "null"
             ],
             "format": "date",
-            "description": "The first day of a snapshot (UTC)."
+            "description": "The first day of a snapshot."
           },
           "hide_keys": {
             "type": "boolean",
@@ -68553,7 +68619,7 @@
               "null"
             ],
             "format": "date",
-            "description": "The last day of a snapshot (UTC)."
+            "description": "The last day of a snapshot."
           },
           "views": {
             "type": "integer",
@@ -68723,6 +68789,7 @@
         "required": [
           "by",
           "step",
+          "time_zone",
           "from",
           "to",
           "before_from",
@@ -68780,7 +68847,7 @@
           },
           "from": {
             "type": "string",
-            "description": "The period's first day (UTC)."
+            "description": "The period's first day."
           },
           "groups": {
             "type": "array",
@@ -68827,6 +68894,25 @@
               "type": "string"
             },
             "description": "When each step of the period before begins."
+          },
+          "time_zone": {
+            "type": "string",
+            "description": "The time zone it is counted in: the instance's, or `UTC` in a snapshot from before days\nfollowed it.",
+            "example": "Europe/Berlin"
+          },
+          "time_zone_before": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The zone of the days before `time_zone_since`; `null` with it."
+          },
+          "time_zone_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first day counted in `time_zone`, when there is usage from before, whose days are those\nof UTC or of the zone the instance had; otherwise `null`."
           },
           "to": {
             "type": "string",
@@ -68907,7 +68993,7 @@
           "from": {
             "type": "string",
             "format": "date",
-            "description": "The first day shown (UTC)."
+            "description": "The first day shown."
           },
           "kind": {
             "type": "string",
@@ -68980,7 +69066,7 @@
           "to": {
             "type": "string",
             "format": "date",
-            "description": "The last day shown (UTC)."
+            "description": "The last day shown."
           },
           "unpriced": {
             "type": [
@@ -69228,7 +69314,7 @@
       },
       "SourceDay": {
         "type": "object",
-        "description": "What a source reported on one day, UTC.",
+        "description": "What a source reported on one day of the instance's time zone.",
         "required": [
           "day",
           "requests",
@@ -70017,6 +70103,17 @@
           "storage": {
             "$ref": "#/components/schemas/InstanceStorageView",
             "description": "Storage."
+          },
+          "usage_days": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/UsageDaysView",
+                "description": "Usage by day of the instance's time zone, while it is being counted; until then days\nare those of UTC or of the zone before. `null` when it is."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "valkey": {
             "type": "string",
@@ -71645,6 +71742,32 @@
           "none"
         ]
       },
+      "UsageDaysView": {
+        "type": "object",
+        "description": "How far usage is counted by day of a time zone.",
+        "required": [
+          "time_zone",
+          "days",
+          "of"
+        ],
+        "properties": {
+          "days": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many days are counted."
+          },
+          "of": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many there are to count: those whose hours Kaeso still has."
+          },
+          "time_zone": {
+            "type": "string",
+            "description": "The zone.",
+            "example": "Europe/Berlin"
+          }
+        }
+      },
       "UsageMedia": {
         "type": "object",
         "description": "What a usage group's media requests made or heard.",
@@ -71854,6 +71977,7 @@
           "cache_write_tokens",
           "reasoning_tokens",
           "currency",
+          "time_zone",
           "tool_calls",
           "tool_call_errors",
           "unpriced",
@@ -71946,6 +72070,11 @@
             "description": "Model requests of the group, made with a key, from the Playground or\nreported by a source: every one, the gateway's own refusals (limits,\nunknown models, capability checks) included.",
             "minimum": 0
           },
+          "time_zone": {
+            "type": "string",
+            "description": "Whose days: `UTC` also while the instance's are being counted.",
+            "example": "UTC"
+          },
           "tool_call_errors": {
             "type": "integer",
             "format": "int64",
@@ -71969,20 +72098,35 @@
       "UsageSpan": {
         "type": "object",
         "description": "The days with usage.",
+        "required": [
+          "time_zone"
+        ],
         "properties": {
           "first_day": {
             "type": [
               "string",
               "null"
             ],
-            "description": "The first day with usage (UTC, `YYYY-MM-DD`); `null` before the first\nrequest. \"All time\" starts here."
+            "description": "The first day with usage (`YYYY-MM-DD`); `null` before the first\nrequest. \"All time\" starts here."
           },
           "last_day": {
             "type": [
               "string",
               "null"
             ],
-            "description": "The last day with usage (UTC); `null` before the first request."
+            "description": "The last day with usage; `null` before the first request."
+          },
+          "time_zone": {
+            "type": "string",
+            "description": "Whose days, as in `usage`.",
+            "example": "UTC"
+          },
+          "time_zone_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first day counted in `time_zone`; `null` when all are."
           }
         }
       },
@@ -71991,6 +72135,7 @@
         "description": "The usage of a period and of the one before it, split into groups.",
         "required": [
           "step",
+          "time_zone",
           "from",
           "to",
           "before_from",
@@ -72047,7 +72192,7 @@
           },
           "from": {
             "type": "string",
-            "description": "The period's first day (UTC).",
+            "description": "The period's first day.",
             "example": "2026-01-01"
           },
           "groups": {
@@ -72103,6 +72248,26 @@
               "2025-01-01",
               "2025-02-01"
             ]
+          },
+          "time_zone": {
+            "type": "string",
+            "description": "The time zone it is counted in: the one asked for, or `UTC` while the instance's own\ndays are being counted, for some minutes after an update or a change of its zone.",
+            "example": "Europe/Berlin"
+          },
+          "time_zone_before": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The zone of the days before `time_zone_since`; `null` with it.",
+            "example": "UTC"
+          },
+          "time_zone_since": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The first day counted in `time_zone`, when there is usage from before: days until then\nare those of UTC, or of the zone the instance had. `null` when every day is one of\n`time_zone`."
           },
           "to": {
             "type": "string",
@@ -72450,7 +72615,7 @@
       },
       "UsageStep": {
         "type": "string",
-        "description": "What a step covers, in UTC.",
+        "description": "What a step covers.",
         "enum": [
           "hour",
           "day",
