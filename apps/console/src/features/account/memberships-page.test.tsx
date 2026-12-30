@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { ORG, OTHER_PROJECT, PROJECT, membership, myMembership, myProject, signedIn, whoAmI } from "~/test/fixtures";
 import { apiError, noContent, on, requests } from "~/test/network";
-import { hoverReason, notifications } from "~/test/fixtures/org";
+import { notifications } from "~/test/fixtures/org";
 import { renderApp } from "~/test/render";
 import { atFixtureTime } from "~/test/clock";
 
@@ -123,11 +123,16 @@ describe("memberships", () => {
     const { user } = await renderApp(PATH);
     await screen.findByRole("heading", { name: "Contoso" });
     const [northwind, contoso] = screen.getAllByRole("button", { name: "Leave organization" });
-    await waitFor(() => expect(northwind).toHaveAttribute("aria-disabled", "true"));
-    await hoverReason(user, northwind as HTMLElement, "You're its only owner; make someone else an owner first.");
+    expect(northwind).toBeDisabled();
+    expect(
+      within(screen.getByRole("group", { name: "Emails about Northwind Labs" })).getByText("You're its only owner; make someone else an owner first."),
+    ).toBeVisible();
     await user.click(northwind as HTMLElement);
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(contoso).toBeEnabled();
+    expect(
+      within(screen.getByRole("group", { name: "Emails about Contoso" })).getByText("You lose its projects, and your keys there are archived."),
+    ).toBeVisible();
   });
 
   it("closes the confirmation without leaving", async () => {

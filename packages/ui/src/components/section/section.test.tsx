@@ -43,7 +43,7 @@ describe("Section", () => {
     );
     const heading = () => screen.getByRole("heading", { name: "Models" });
     expect(heading().parentElement).toHaveClass("min-h-24");
-    expect(heading().closest("header"), "the actions stand on the title's line, not on the description's").toHaveClass("items-start");
+    expect(heading().closest("header"), "the actions stand in the middle of the title and its description").toHaveClass("items-center");
     expect(screen.getByRole("button", { name: "Edit" }).parentElement, "the button's 32px count as the line's 24").toHaveClass("-my-4", "min-h-32");
     rerender(
       <Section title="Models">
@@ -109,7 +109,7 @@ describe("Section's rule", () => {
 });
 
 describe("Section on a settings page", () => {
-  it("heads its rows from above, with the actions on the heading's line and the description under both", () => {
+  it("heads its rows from above, with the actions beside the heading and its description, in the middle of both", () => {
     render(
       <Section spacing="settings" title="Guardrails" description="Checks on this project's requests." actions={<button type="button">Choose</button>}>
         <p>rows</p>
@@ -117,10 +117,12 @@ describe("Section on a settings page", () => {
     );
     const heading = screen.getByRole("heading", { level: 2, name: "Guardrails" });
     const action = screen.getByRole("button", { name: "Choose" });
-    const line = heading.parentElement!;
-    expect(line).toContainElement(action);
-    expect(line).not.toContainElement(screen.getByText("Checks on this project's requests."));
     const header = heading.closest("header")!;
+    const [text, end] = [...header.children];
+    expect(header).toHaveClass("items-center");
+    expect(text).toContainElement(heading);
+    expect(text).toContainElement(screen.getByText("Checks on this project's requests."));
+    expect(end).toContainElement(action);
     expect(header.nextElementSibling).toBe(screen.getByText("rows"));
     expect(header.className).not.toMatch(/rule/);
   });

@@ -9,7 +9,7 @@ export const KAESO_SECTION_VARIANTS = {
     default: { classes: "mt-40 first:mt-0", description: "40px between sections (default)" },
     settings: {
       classes: "mt-40 first:mt-32",
-      description: "A section of a settings page: 40px between sections, and its actions stay on the heading's line on a phone too",
+      description: "A section of a settings page: 40px between sections, and its actions stay beside the heading on a phone too",
     },
     none: { classes: "", description: "No outer spacing: in a sheet, whose column puts 32px between its parts" },
   },
