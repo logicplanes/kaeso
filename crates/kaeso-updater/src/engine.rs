@@ -1123,7 +1123,7 @@ impl Engine {
         self.update(|s| s.migrates = migrates);
         // Compose, which applies a changed compose.yaml, stops what it replaces first.
         let beside = place.is_none()
-            && !migrates
+            && (!migrates || manifest.runs_beside(&from))
             && self
                 .targets(&project, Service::Gateway, &manifest)
                 .await?
@@ -1729,16 +1729,23 @@ impl Engine {
             let kept: Vec<String> = saved
                 .switched
                 .iter()
+                .filter(|s| !saved.beside || s.service == Service::Gateway)
                 .map(|s| format!("{}{PREVIOUS_SUFFIX}", s.name))
                 .collect();
+            let done = match (saved.beside, saved.switched.len() > 1) {
+                (true, _) => {
+                    "it was left in place, and the previous one serves on until it restarts:"
+                }
+                (false, true) => {
+                    "the new console and gateway were left in place and the previous ones stay stopped as"
+                }
+                (false, false) => {
+                    "the new gateway was left in place and the previous ones stay stopped as"
+                }
+            };
             let detail = format!(
-                "{}; the new gateway may have migrated the database, so the new {} left in place and the previous ones stay stopped as {}",
+                "{}; the new gateway may have migrated the database, so {done} {}",
                 failure.detail,
-                if saved.switched.len() > 1 {
-                    "console and gateway were"
-                } else {
-                    "gateway was"
-                },
                 kept.join(" and ")
             );
             tracing::warn!(gateway = %w.name, "the update needs a person");

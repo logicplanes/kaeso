@@ -93,7 +93,8 @@ Release 工作流构建 `kaeso-gateway`、`kaeso-console` 和 `kaeso-updater`，
   "migrations": {
     "postgres": "20261017140001_updates",
     "clickhouse": "0002_usage_rollups"
-  }
+  },
+  "runs_beside": "1.3.2"
 }
 ```
 
@@ -104,8 +105,9 @@ Release 工作流构建 `kaeso-gateway`、`kaeso-console` 和 `kaeso-updater`，
 | `updater_protocol` | 该版本需要的更新器协议。自更新器能应用 `compose.yaml` 并替换自身起，每个版本都为 2 |
 | `manual_since` | 截至本版本最新的 `manual: true` 版本，从上一个版本的 `release.json` 继承 |
 | `migrations` | 该版本最新的 PostgreSQL 和 ClickHouse 迁移 |
+| `runs_beside` | 在本版本迁移后的数据库上，其网关[能与本版本网关并行服务](#网关并行运行)的最早版本。如果上一个版本做不到，或无法确定，则省略。不认识该字段的更新器会忽略它 |
 
-`kaeso_update::manifest` 解析该文件，拒绝其他 schema，并检查每个名称、摘要、迁移、`manual_since` 和提交。
+`kaeso_update::manifest` 解析该文件，拒绝其他 schema，并检查每个名称、摘要、迁移、`manual_since`、`runs_beside` 和提交。
 
 ## 更新器
 
@@ -127,13 +129,17 @@ Release 工作流构建 `kaeso-gateway`、`kaeso-console` 和 `kaeso-updater`，
 
 ### 网关并行运行
 
-如果该版本只更改镜像，其迁移与当前运行版本相同，并且每个网关容器都可以同时运行两份（没有发布端口，没有固定地址，也不使用主机或其他容器的网络，见 `clone.rs`），网关的切换方式就有所不同。记录中的 `beside` 会标明这一点。
+如果该版本只更改镜像，其迁移与当前运行版本相同或其 `runs_beside` 涵盖当前版本，并且每个网关容器都可以同时运行两份（没有发布端口，没有固定地址，也不使用主机或其他容器的网络，见 `clone.rs`），网关的切换方式就有所不同。记录中的 `beside` 会标明这一点。
 
 1. 维护标志保持关闭，因此 Caddy 继续把请求发送给网关。控制台按上述方式切换。
 2. 更新器把每个正在运行的网关重命名为 `…-previous`，然后以原名称启动其后继者。Caddy 通过网络别名 `gateway` 找到两者，连接被拒绝时使用另一个。
 3. 所有新网关都健康且 `compose.yaml` 已写入后，更新器用 `SIGUSR1` 停止之前的网关，该信号让网关进行[交接](../../self-hosting/configuration.md#kaeso_shutdown_grace)。网关镜像上的标签 `app.kaeso.hands-over` 说明交接最多需要多少秒。没有该标签的网关会收到通常的信号，时间也与平时相同。在此期间，步骤为 `online`。
 
-未能变为健康的新网关会被删除，从未停止过的旧网关则恢复原来的名称。如果更新器在中途重启，它会像平时一样完成或回滚更新。
+未能变为健康的新网关会被删除，从未停止过的旧网关则恢复原来的名称。如果新网关可能已经迁移了数据库，两者都会保留，更新以 `needs_attention` 结束：旧网关继续服务，但无法再次启动。如果更新器在中途重启，它会像平时一样完成或回滚更新。
+
+只能运行一次的任务（例如报告、webhook 和清理）不会在两个网关中同时运行：每个任务都会获取一个 PostgreSQL 咨询锁，其编号在所有版本中都相同（`crates/kaeso-server/src/jobs/mod.rs`）。
+
+`runs_beside` 由发布工作流确定（`scripts/side-by-side.mjs`）。它从最新的开始，依次为最近三个版本启动该版本自己的 Compose 包并使用它，然后在运行中的网关旁启动新网关。在持续的请求下，它通过每个网关进行更改，并在两个网关上检查结果：创建并归档的密钥、受邀后被移除的成员、日志记录的内容、护栏、别名，以及两者共用的预算。迁移前开始的流必须完整结束，任何请求都不得失败，项目用量必须把每个请求恰好计入一次。遇到第一个失败的版本即停止，运行摘要会说明原因。失败不会中止发布。
 
 ### 手动运行的命令
 
@@ -275,6 +281,7 @@ Caddy 从 `maintenance` 卷读取维护标志。标志存在时，每个请求�
 | `crates/kaeso-updater/tests/engine.rs`、`server.rs` | 更新器对接模拟的 Docker API 和模拟的 compose 运行器：完整更新、应用新的 `compose.yaml`、每种拒绝、回滚、永不结束的运行器、每一步的重启、自我替换、状态文件和 API |
 | `crates/kaeso-updater/tests/beside.rs` | 两个网关并行时的切换：旧网关何时交接、有多长时间、新网关失败、多个副本以及中途重启 |
 | `scripts/release-manifest.test.mjs` | 清单、固定版本的 `compose.yaml`、修改过的 `docker-proxy` 或 `docker-filter`、`manual_since`、最新的迁移和提交 |
+| `scripts/side-by-side.test.mjs` | 部分版本失败后 `runs_beside` 指明哪个版本；脚本本身需要 Docker，在发布工作流中运行 |
 | `scripts/caddy-sources.test.mjs` | Caddy 的校验和随其源代码和系统而变化，仅控制台变化时保持不变 |
 | `e2e/install` | 启用了 updater profile 的实例、代理及其允许列表、通过代理应用修改过的 `compose.yaml` 并拒绝该版本所拒绝的网关设置的 compose 运行器、被拒绝的实例目录之外的绑定挂载、被 `docker-filter` 拒绝的超出 Kaeso 服务所需的容器和使用其他网段的网络、在与代理共享的网络上替换控制台并拒绝本实例在该网络上没有的名称和网络，以及 Kaeso 不可用时 Caddy 以各种格式给出的应答 |
 | `apps/console` | 各种状态下的更新页面，以及三种语言的更新中页面 |

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
-import { BY_HAND, previousManifest, sincePublished } from "./published-releases.mjs";
+import { BY_HAND, previousManifest, sincePublished, versionsBefore } from "./published-releases.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const workflow = parse(readFileSync(join(root, ".github/workflows/release.yml"), "utf8"));
@@ -73,7 +73,7 @@ else process.exit(1);
   const annotate = tagging.slice(from, tagging.indexOf("\n", tagging.indexOf("git tag --annotate")));
   return {
     /** Tags a version as the Tag job does, writes its release.json as its job does, and publishes it unless it is withdrawn. */
-    release(version, { proxy = "a", manual = false, withdrawn = false } = {}) {
+    release(version, { proxy = "a", manual = false, withdrawn = false, beside = "" } = {}) {
       writeFileSync(join(repo, "deploy/compose.yaml"), compose(version, proxy));
       git("add", ".");
       git("commit", "--quiet", "--message", `Change something for ${version}`);
@@ -81,19 +81,33 @@ else process.exit(1);
         spawnSync("bash", ["-c", script], {
           cwd: repo,
           encoding: "utf8",
-          env: { ...env, VERSION: version, MANUAL: String(manual), GITHUB_SHA: git("rev-parse", "HEAD") },
+          env: { ...env, VERSION: version, MANUAL: String(manual), RUNS_BESIDE: beside, GITHUB_SHA: git("rev-parse", "HEAD") },
         });
       assert.equal(run(annotate).status, 0);
       const written = run(step("release-manifest", "scripts/release-manifest.mjs"));
       if (written.status !== 0) return { error: written.stderr };
       const manifest = JSON.parse(readFileSync(join(temp, "manifest/release.json"), "utf8"));
       if (!withdrawn) writeFileSync(join(dir, "releases", `v${version}`), JSON.stringify(manifest));
-      return { manual: manifest.manual, since: manifest.manual_since };
+      return { manual: manifest.manual, since: manifest.manual_since, ...(manifest.runs_beside && { beside: manifest.runs_beside }) };
     },
     summary: () => readFileSync(join(dir, "summary"), "utf8"),
     git,
   };
 }
+
+test("release.json names the oldest release seen to run beside it, or says nothing", (t) => {
+  const { release } = repository(t);
+  assert.deepEqual(release("1.0.0"), { manual: false, since: null });
+  assert.deepEqual(release("1.1.0", { beside: "1.0.0" }), { manual: false, since: null, beside: "1.0.0" });
+  assert.match(release("1.2.0", { beside: "the last" }).error, /the last is not a version/);
+});
+
+test("the releases tried beside a new one are the newest that people could install", () => {
+  const git = () => "v1.3.0\nv1.2.0\nv1.1.0\nv1.0.1\nv1.0.0\n";
+  const gh = () => ["v1.3.0", "v1.1.0", "v1.0.1", "v1.0.0"].map((tag) => JSON.stringify({ tag, prerelease: false, assets: ["release.json"] })).join("\n");
+  assert.deepEqual(versionsBefore({ version: "1.3.0", repository: "a/b", count: 2, git, gh }), ["1.1.0", "1.0.1"]);
+  assert.deepEqual(versionsBefore({ version: "1.4.0", repository: "a/b", count: 9, git, gh }), ["1.3.0", "1.1.0", "1.0.1", "1.0.0"]);
+});
 
 test("a release after a withdrawn one without steps by hand needs none, and names the last that did", (t) => {
   const { release } = repository(t);

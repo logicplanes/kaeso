@@ -132,24 +132,61 @@ async fn every_new_replica_serves_before_an_old_one_hands_over() {
     assert_eq!(daemon.signals.len(), 2);
 }
 
-#[tokio::test]
-async fn a_release_that_migrates_stops_the_old_gateway_first() {
+fn migrating(runs_beside: Option<&str>) -> Releases {
     let mut releases = Releases::standard();
-    let migrating = Shape {
+    let shape = Shape {
         postgres: "20261101000000_next",
+        runs_beside,
         ..Shape::default()
     };
-    releases.add(TO, &migrating);
-    let dir = fresh("beside-migrates");
+    releases.add(TO, &shape);
+    releases
+}
+
+#[tokio::test]
+async fn a_release_that_migrates_stops_the_old_gateway_first_unless_that_one_runs_beside_it() {
+    let cases = [
+        (None, false),
+        (Some("40.2.1-rc.1"), false),
+        (Some(FROM), true),
+        (Some("40.1.9"), true),
+    ];
+    for (runs_beside, beside) in cases {
+        let dir = fresh(&format!("beside-migrates-{runs_beside:?}"));
+        let mut daemon = behind_caddy(Some("600"));
+        let turned_away = watched(&mut daemon, &dir);
+        let releases = migrating(runs_beside);
+        let world = World::with(dir, daemon, releases, Verifier::default()).await;
+        let job = update(&world).await;
+        assert_eq!(job.state, JobState::Succeeded, "{runs_beside:?}: {job:?}");
+        whole(&world);
+        assert_eq!(*turned_away.lock().unwrap(), [!beside, !beside]);
+        let daemon = world.daemon.lock().unwrap();
+        let ran = usize::from(beside);
+        assert_eq!(
+            (daemon.beside.clone(), daemon.signals.len()),
+            (vec![ran], ran)
+        );
+    }
+}
+
+#[tokio::test]
+async fn an_old_gateway_serves_on_when_the_new_one_migrated_and_failed() {
     let mut daemon = behind_caddy(Some("600"));
-    let turned_away = watched(&mut daemon, &dir);
-    let world = World::with(dir, daemon, releases, Verifier::default()).await;
+    daemon
+        .new_health
+        .insert("gateway".into(), Health::Unhealthy);
+    let dir = fresh("beside-migrated-unhealthy");
+    let world = World::with(dir, daemon, migrating(Some(FROM)), Verifier::default()).await;
     let job = update(&world).await;
-    assert_eq!(job.state, JobState::Succeeded, "{job:?}");
-    whole(&world);
-    assert_eq!(*turned_away.lock().unwrap(), [true, true]);
-    let daemon = world.daemon.lock().unwrap();
-    assert_eq!((daemon.beside.clone(), daemon.signals.len()), (vec![0], 0));
+    assert_eq!(job.state, JobState::NeedsAttention, "{job:?}");
+    assert_eq!(job.reason, Some(Reason::Migrated));
+    let detail = job.detail.unwrap();
+    let says = "the previous one serves on until it restarts: kaeso-gateway-1-previous";
+    assert!(detail.ends_with(says), "{detail}");
+    assert_eq!(world.running("kaeso-gateway-1-previous").id, old("gateway"));
+    assert_eq!(stops_of(&world, &old("gateway")), Vec::<String>::new());
+    assert!(!world.maintenance());
 }
 
 #[tokio::test]
