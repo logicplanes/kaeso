@@ -1037,6 +1037,8 @@ jobs:
     needs: [validate, manifest]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # Without an answer the release goes on, and an update to it stops the old gateway first when it migrates.
+    continue-on-error: true
     permissions:
       contents: read
     env:
@@ -1058,11 +1060,8 @@ jobs:
         with:
           name: published-gateway
           path: ${{ runner.temp }}/published
-      # Without an answer the release goes on, and an update to it stops the old gateway first when it migrates.
       - id: try
         name: Run the gateways of the last three releases beside this one's
-        continue-on-error: true
-        timeout-minutes: 35
         run: |
           set -euo pipefail
           releases="$(node scripts/published-releases.mjs before "$VERSION" "$GITHUB_REPOSITORY" 3)"

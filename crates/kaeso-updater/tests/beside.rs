@@ -182,8 +182,10 @@ async fn an_old_gateway_serves_on_when_the_new_one_migrated_and_failed() {
     assert_eq!(job.state, JobState::NeedsAttention, "{job:?}");
     assert_eq!(job.reason, Some(Reason::Migrated));
     let detail = job.detail.unwrap();
-    let says = "the previous one serves on until it restarts: kaeso-gateway-1-previous";
+    let says = "the previous ones are kaeso-console-1-previous and kaeso-gateway-1-previous";
     assert!(detail.ends_with(says), "{detail}");
+    let new = world.container("kaeso-gateway-1").unwrap();
+    assert!(!new.running, "it would get a part of the requests");
     assert_eq!(world.running("kaeso-gateway-1-previous").id, old("gateway"));
     assert_eq!(stops_of(&world, &old("gateway")), Vec::<String>::new());
     assert!(!world.maintenance());
