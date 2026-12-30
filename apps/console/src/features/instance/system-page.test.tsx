@@ -93,6 +93,7 @@ describe("instance system page", () => {
       system({
         settings_to_check: [
           wrong("postgres_disk_full", "KAESO_POSTGRES_URL"),
+          wrong("valkey_full", "KAESO_VALKEY_URL", "98"),
           wrong("clickhouse_disk_full", "KAESO_CLICKHOUSE_URL"),
           wrong("clickhouse_password_refused", "KAESO_CLICKHOUSE_URL"),
           wrong("clock_wrong", "clock", "600"),
@@ -102,9 +103,10 @@ describe("instance system page", () => {
     await renderApp(PATH);
     const heading = await screen.findByRole("heading", { name: "What to check", level: 2 });
     const section = within(heading.closest("section") ?? document.body);
-    expect(section.getAllByText("Problem")).toHaveLength(4);
+    expect(section.getAllByText("Problem")).toHaveLength(5);
     for (const [title, words] of [
       ["PostgreSQL", "Its disk was full within the last 10 minutes."],
+      ["Valkey", "98% of its memory is in use."],
       ["ClickHouse", "Its disk is full, so request logs wait in the gateway's memory"],
       ["KAESO_CLICKHOUSE_URL", "ClickHouse refuses this user or password"],
       ["Server clock", "The clock of the gateway's server is 10 min fast."],

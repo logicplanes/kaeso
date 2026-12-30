@@ -76,6 +76,7 @@ Claude Code 或 Codex 等智能体通过 [MCP 服务器](../api/mcp.md)代表其
 | --- | --- |
 | 服务器时钟 | 与 Kaeso 获取模型数据和版本信息的服务器相比，本服务器的时钟偏差超过一分钟。这时身份验证器应用的验证码和单点登录可能失败，日志和用量中的时间也不正确。请开启服务器的时间同步 (NTP) |
 | PostgreSQL | PostgreSQL 的磁盘在过去 10 分钟内写满过，因此无法保存新条目。请腾出空间或扩大磁盘 |
+| Valkey | Valkey 的 `maxmemory` 已使用至少 95%。写满后，Kaeso 会拒绝受硬预算约束的请求，其他限额也不再生效（[数据库](../self-hosting/configuration.md#数据库)）。请为它分配更多内存；在 Compose 包中调高 `VALKEY_MAXMEMORY` |
 | ClickHouse | ClickHouse 的磁盘已满，因此请求日志在网关内存中等待。请腾出空间或扩大磁盘 |
 | `KAESO_CLICKHOUSE_URL` | ClickHouse 拒绝该用户或密码，因此不会写入请求日志 |
 | `KAESO_TRUSTED_PROXIES` | 私有网络中的某个地址代他人转发请求，但未列出，因此[允许的网络](api-keys.md#允许的网络)和按地址的限额看到的是它，而不是调用方。如果它是您的代理，请添加其确切地址（[使用自己的反向代理](../self-hosting/domains-and-tls.md#使用自己的反向代理)）；如果不是，请保持列表不变。或者列表涵盖所有地址，调用方可以任意指定 Kaeso 看到的地址 |

@@ -76,6 +76,7 @@ When something is wrong with the gateway's server or stores, or a setting is lik
 | --- | --- |
 | Server clock | The server's clock is more than a minute off, compared with the servers Kaeso asks for model data and releases. Codes from authenticator apps and single sign-on can then fail, and times in logs and usage are wrong. Turn on the server's time synchronization (NTP) |
 | PostgreSQL | PostgreSQL's disk was full within the last 10 minutes, so new entries can't be saved. Make room or enlarge the disk |
+| Valkey | At least 95% of Valkey's `maxmemory` is in use. When it is full, Kaeso refuses requests under a hard budget, and other limits don't hold ([databases](../self-hosting/configuration.md#databases)). Give it more memory; in the Compose package, raise `VALKEY_MAXMEMORY` |
 | ClickHouse | ClickHouse's disk is full, so request logs wait in the gateway's memory. Make room or enlarge the disk |
 | `KAESO_CLICKHOUSE_URL` | ClickHouse refuses the user or the password, so no request logs are written |
 | `KAESO_TRUSTED_PROXIES` | An address on a private network passes requests on for others and isn't listed, so [allowed networks](api-keys.md#allowed-networks) and limits per address see it instead of the caller. If it is your proxy, add its exact address ([your own reverse proxy](../self-hosting/domains-and-tls.md#use-your-own-reverse-proxy)); if not, leave the list as it is. Or the list holds every address, so a caller can choose the address Kaeso sees |

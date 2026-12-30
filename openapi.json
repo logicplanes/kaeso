@@ -67602,6 +67602,7 @@
           "sign_in_links_not_sent",
           "clock_wrong",
           "postgres_disk_full",
+          "valkey_full",
           "clickhouse_disk_full",
           "clickhouse_password_refused"
         ]
@@ -67619,7 +67620,7 @@
               "string",
               "null"
             ],
-            "description": "What the gateway found: an address, a network, a host, Valkey's eviction policy, a number of connections, or for `clock_wrong` how many seconds the clock is fast, negative when it is slow."
+            "description": "What the gateway found: an address, a network, a host, Valkey's eviction policy or the percent of its `maxmemory` in use, a number of connections, or for `clock_wrong` how many seconds the clock is fast, negative when it is slow."
           },
           "limit": {
             "type": [

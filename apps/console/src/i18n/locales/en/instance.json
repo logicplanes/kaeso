@@ -68,6 +68,7 @@
   "instance.check.title": "What to check",
   "instance.check.tooFewPostgresConnections": "The gateways may open {needed} connections, but PostgreSQL takes {limit}. Lower the pool size or raise max_connections.",
   "instance.check.valkeyEvictsKeys": "With its policy {value}, a full Valkey drops keys, and limits and budgets then start again from zero. Set its maxmemory-policy to noeviction.",
+  "instance.check.valkeyFull": "{percent} of its memory is in use. When it is full, Kaeso refuses requests under a hard budget, and other limits don't hold. Give Valkey more memory; in the Compose package, raise VALKEY_MAXMEMORY.",
   "instance.check.wrong": "Problem",
   "instance.chooseUser": "Choose a user",
   "instance.clearFilters": "Clear filters",
