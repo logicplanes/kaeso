@@ -110,6 +110,7 @@ async fn serve_call(
     pipeline::serve(
         state,
         Incoming {
+            http1: parts.version < axum::http::Version::HTTP_2,
             ingress,
             kind,
             headers: parts.headers,

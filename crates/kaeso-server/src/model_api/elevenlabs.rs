@@ -55,6 +55,7 @@ pub(super) async fn generate(
     pipeline::serve(
         state,
         Incoming {
+            http1: false,
             ingress: D,
             kind,
             headers: parts.headers,

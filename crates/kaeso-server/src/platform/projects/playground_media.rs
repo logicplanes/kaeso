@@ -368,6 +368,7 @@ async fn send_as(
 ) -> ApiResult<Response> {
     let caller = member(ctx)?;
     let incoming = Incoming {
+        http1: false,
         ingress: call.ingress,
         kind: call.kind,
         headers: passed(ctx, headers),

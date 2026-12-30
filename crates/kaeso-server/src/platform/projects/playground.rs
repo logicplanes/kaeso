@@ -279,6 +279,7 @@ pub async fn responses(
         None => None,
     };
     let incoming = Incoming {
+        http1: false,
         ingress: DialectId::OpenAiResponses,
         kind: RequestKind::Generate,
         headers,

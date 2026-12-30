@@ -434,6 +434,7 @@ async fn video_request(
     pipeline::serve(
         state.clone(),
         Incoming {
+            http1: false,
             ingress: D,
             kind: RequestKind::Video,
             headers: parts.headers,

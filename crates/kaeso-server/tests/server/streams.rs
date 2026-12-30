@@ -416,8 +416,10 @@ async fn requests_open_at_shutdown_answer_and_are_recorded() {
             "claude-haiku-4-5",
             "Hi [mock:fixture=thinking-long-tool-loop] [mock:slow=200]",
         ));
+        // Holds the reply without asking for more, as only a connection over HTTP/2 does.
         let req = Request::builder()
             .uri("/v1/chat/completions")
+            .version(axum::http::Version::HTTP_2)
             .method("POST")
             .header("authorization", format!("Bearer {}", env.key))
             .header("content-type", "application/json")
@@ -916,8 +918,10 @@ async fn a_stream_its_app_stopped_reading_is_recorded_as_a_shutdown_when_kaeso_r
             "Hi [mock:gen=8] [mock:tps=400000] [mock:endless] [mock:delta=4096] [mock:tag={tag}]"
         ),
     ));
+    // Holds the reply without asking for more, as only a connection over HTTP/2 does.
     let req = Request::builder()
         .uri("/v1/chat/completions")
+        .version(axum::http::Version::HTTP_2)
         .method("POST")
         .header("authorization", format!("Bearer {}", env.key))
         .header("content-type", "application/json")

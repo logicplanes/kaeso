@@ -72,6 +72,9 @@ const GUESS_FLOOR: usize = 1024 * 1024;
 
 #[derive(Debug)]
 pub struct Incoming {
+    /// Whether the connection asks for the rest of a reply right after its first bytes. HTTP/2 only
+    /// asks once the app has room for more.
+    pub http1: bool,
     pub ingress: DialectId,
     pub kind: RequestKind,
     pub headers: HeaderMap,
@@ -134,6 +137,8 @@ pub(super) struct Recording {
     // A response the provider keeps for the project, recorded once the request succeeded.
     pub(super) kept: Option<crate::services::stored_responses::Kept>,
     logging: Option<LoggedEarly>,
+    // A stream's first bytes can go ahead of the task that goes on with it.
+    first_ahead: bool,
     // Moves into a stream's pump, so a stream counts until it ends.
     serving: Option<crate::metrics::Serving>,
     // How long the current step may take, from its first try: its retries share it.
@@ -770,6 +775,7 @@ async fn serve_attached(
     let started = Instant::now();
     let cut = state.in_flight.cut();
     let mut rec = Recording {
+        first_ahead: inc.http1,
         cut: cut.clone(),
         in_session: None,
         state: state.clone(),
@@ -4310,8 +4316,9 @@ async fn attempt(
                 }
             };
             let mut resp = early_head.unwrap_or_else(|| head(rec));
-            *resp.body_mut() = set_up.body();
+            let body = set_up.body();
             let task_rec = Recording {
+                first_ahead: rec.first_ahead,
                 state: rec.state.clone(),
                 sink: rec.sink.clone(),
                 outcome: rec.outcome.take(),
@@ -4356,8 +4363,8 @@ async fn attempt(
             };
             // Audio has no room for an error once it has begun, so its status waits for the
             // provider's first bytes; event streams answer at once and carry errors as events.
-            if is_sse {
-                stream::start(parts, task_rec).await;
+            let rest = if is_sse {
+                stream::start(parts, task_rec).await
             } else {
                 let (binary, wait) = parts.set_up.binary();
                 let parts = stream::Parts {
@@ -4370,6 +4377,12 @@ async fn attempt(
                     failure.served = served.clone();
                     return Ok(Done::Refused(failure));
                 }
+                None
+            };
+            // Dropping what isn't passed on starts it here.
+            let rest = rest.filter(|_| rec.first_ahead);
+            if let Some(body) = body {
+                *resp.body_mut() = body.then(rest);
             }
             Ok(Done::Streaming(resp))
         }

@@ -20,8 +20,8 @@ use tower::ServiceExt;
 #[global_allocator]
 static ALLOC: PeakAlloc = PeakAlloc;
 
-// Room for the event itself, read and written, and the task that goes on with the stream.
-const MOST: usize = 4 * 1024;
+// Room for the event itself, read and written.
+const MOST: usize = 1024;
 
 // How long the provider takes from accepting a request to its first event.
 const FIRST_EVENT_AFTER: Duration = Duration::from_millis(60);
@@ -94,49 +94,63 @@ async fn a_streamed_reply_is_set_up_before_its_first_event_comes() {
         "/orgs/{}/projects/{}/logs/settings",
         env.owner.org_id, env.project
     );
-    let r = env
-        .app
-        .call(
-            Method::PATCH,
-            &settings,
-            Some(json!({ "content_logging": false })),
-            Some(&env.owner.cookie),
-        )
-        .await;
-    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
-    // Work beside the request, such as a cache that loads for the first time, only ever adds.
-    let (mut least, mut told) = (usize::MAX, f64::MAX);
-    for _ in 0..5 {
-        let mut reply = Box::pin(
-            env.app
-                .router
-                .clone()
-                .oneshot(request(&env, "/v1/messages")),
+    for (name, path, content) in [
+        ("passed on as it comes", "/v1/messages", false),
+        ("read for the log", "/v1/messages", true),
+        ("in another format", "/v1/chat/completions", false),
+    ] {
+        let r = env
+            .app
+            .call(
+                Method::PATCH,
+                &settings,
+                Some(json!({ "content_logging": content })),
+                Some(&env.owner.cookie),
+            )
+            .await;
+        assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+        // Work beside the request, such as a cache that loads for the first time, only ever adds.
+        let (mut least, mut tasks_more, mut told) = (usize::MAX, usize::MAX, f64::MAX);
+        for _ in 0..5 {
+            let mut reply = Box::pin(env.app.router.clone().oneshot(request(&env, path)));
+            let early = tokio::time::timeout(FIRST_EVENT_AFTER, &mut reply).await;
+            assert!(
+                early.is_err(),
+                "{name}: the reply waits for the first output"
+            );
+            let tasks = tokio::runtime::Handle::current().metrics();
+            let running = tasks.num_alive_tasks();
+            let before = ALLOC.current_usage();
+            ALLOC.reset_peak_usage();
+            say.send(FIRST).unwrap();
+            let reply = reply.await.unwrap();
+            assert_eq!(reply.status(), StatusCode::OK);
+            told = told.min(server_timing(&reply));
+            let mut body = reply.into_body();
+            let first = body.frame().await.unwrap().unwrap();
+            least = least.min(ALLOC.peak_usage().saturating_sub(before));
+            assert!(first.is_data());
+            tasks_more = tasks_more.min(tasks.num_alive_tasks().saturating_sub(running));
+            say.send(REST).unwrap();
+            body.collect().await.unwrap();
+            env.app.state.in_flight.settled().await;
+        }
+        // Reading an event takes more room than all that used to be set up after it.
+        if path == "/v1/messages" && !content {
+            assert!(
+                least <= MOST,
+                "{least} bytes between the first event and the first bytes to the app"
+            );
+        }
+        assert_eq!(
+            tasks_more, 0,
+            "{name}: the first bytes wait for no other task to start"
         );
-        let early = tokio::time::timeout(FIRST_EVENT_AFTER, &mut reply).await;
-        assert!(early.is_err(), "the reply waits for the first output");
-        let before = ALLOC.current_usage();
-        ALLOC.reset_peak_usage();
-        say.send(FIRST).unwrap();
-        let reply = reply.await.unwrap();
-        assert_eq!(reply.status(), StatusCode::OK);
-        told = told.min(server_timing(&reply));
-        let mut body = reply.into_body();
-        let first = body.frame().await.unwrap().unwrap();
-        least = least.min(ALLOC.peak_usage().saturating_sub(before));
-        assert!(first.is_data());
-        say.send(REST).unwrap();
-        body.collect().await.unwrap();
-        env.app.state.in_flight.settled().await;
+        assert!(
+            told < FIRST_EVENT_AFTER.as_secs_f64() * 1000.0,
+            "{name}: the provider's time ends when it accepts the request, as in the log, not with its first event: {told} ms"
+        );
     }
-    assert!(
-        least <= MOST,
-        "{least} bytes between the first event and the first bytes to the app"
-    );
-    assert!(
-        told < FIRST_EVENT_AFTER.as_secs_f64() * 1000.0,
-        "the provider's time ends when it accepts the request, as in the log, not with its first event: {told} ms"
-    );
     // What was set up for a reply that never came changes nothing in how it ends.
     for (path, ends) in [
         ("/v1/messages", "event: error"),

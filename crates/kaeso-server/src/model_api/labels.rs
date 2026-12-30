@@ -223,6 +223,7 @@ async fn ask(
         );
     }
     let incoming = Incoming {
+        http1: false,
         ingress: DialectId::OpenAiDecisions,
         kind: RequestKind::Decide,
         headers,

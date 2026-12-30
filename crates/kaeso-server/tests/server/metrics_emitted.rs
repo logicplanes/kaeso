@@ -90,8 +90,10 @@ async fn model_requests_are_measured() {
         "Hi [mock:fixture=thinking-long-tool-loop] [mock:slow=10]",
     );
     stalled["stream"] = serde_json::json!(true);
+    // Holds the reply without asking for more, as only a connection over HTTP/2 does.
     let req = axum::http::Request::builder()
         .uri("/v1/messages")
+        .version(axum::http::Version::HTTP_2)
         .method("POST")
         .header("x-api-key", &env.key)
         .header("anthropic-version", "2023-06-01")
