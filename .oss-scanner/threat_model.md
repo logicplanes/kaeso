@@ -113,6 +113,8 @@ The console's unit tests run with `pnpm --filter kaeso-console test`, and the UI
 
 ## How we rate severity
 
+These levels say how soon we fix a finding; a published advisory takes its level from its CVSS score, so the two can differ.
+
 Critical:
 
 - Remote code execution in the gateway, the console's Caddy, or the updater.

@@ -93,7 +93,7 @@ Outbound, the gateway calls URLs chosen by organization admins (custom providers
 
 ## Severity
 
-Rate findings with "How we rate severity" in `.oss-scanner/threat_model.md`. A finding that needs a non-default setting is rated with that setting on.
+Rate findings with "How we rate severity" in `.oss-scanner/threat_model.md`. A finding that needs a non-default setting is rated with that setting on. These levels say how soon we fix a finding; a published advisory takes its level from its CVSS score, so the two can differ.
 
 ## Out of scope and accepted risk
 

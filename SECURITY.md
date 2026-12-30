@@ -8,7 +8,7 @@
 | A pre-release of the next version, such as an `-rc`                        | Yes, until that version is released |
 | Every older release                                                        | No; update to the latest release    |
 
-Fixes ship in a new release: a patch release of the latest version, or, for a pre-release, the next pre-release or the release itself. The advisory names the release that fixes it. The console's **Updates** page and the updater show and install new releases ([upgrades](https://docs.kaeso.app/self-hosting/upgrades)). Please make sure the problem still occurs with the latest release, or on `dev`, before reporting it.
+Fixes ship in a new release: a patch release of the latest version, or, for a pre-release, the next pre-release or the release itself. An advisory names the release that fixes the problem. The console's **Updates** page and the updater show and install new releases ([upgrades](https://docs.kaeso.app/self-hosting/upgrades)). Please make sure the problem still occurs with the latest release, or on `dev`, before reporting it.
 
 ## Reporting a vulnerability
 
@@ -29,7 +29,17 @@ Please include:
 
 - An acknowledgement within three working days.
 - An assessment and, if the report is confirmed, a plan for the fix within ten working days.
-- A fix in a new release, followed by a published security advisory that credits the reporter unless they prefer otherwise. We agree on a disclosure date with you.
+- A fix in a new release. A problem that [meets the bar for an advisory](#when-we-publish-an-advisory) gets one, published once the fix is out, on a date we agree on with you; any other is named in the changelog. We credit you either way, unless you prefer otherwise.
+
+## When we publish an advisory
+
+We publish a security advisory when a released version lets someone get what they shouldn't: another's data, a right or a sign-in they don't hold, spending past a hard budget on purpose, or an outage they cause for others. A small problem of that kind counts too.
+
+Everything else is fixed as security hardening and named in the changelog: for example a problem that was never in a release, a second safeguard behind one that holds, or something only an install's own admins can see.
+
+- One advisory covers one root cause, even when it shows in several places.
+- Each one names the affected versions and the version that fixes it, and has a CVSS score, which gives its level.
+- We publish what we find ourselves, too. Most advisories so far come from our own reviews, so their number says how closely we look, not how many reports came in from outside.
 
 ## Scope
 
