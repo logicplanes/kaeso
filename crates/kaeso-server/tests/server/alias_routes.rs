@@ -1307,6 +1307,61 @@ async fn a_stream_that_fails_before_any_output_falls_back_and_one_after_output_d
     assert!(r.text().contains("\"error\""), "{}", r.text());
 }
 
+// The reply is set up while the provider still works on it, for an attempt that may yet fail.
+#[tokio::test]
+async fn a_step_that_fails_before_any_output_leaves_nothing_in_the_answer_or_the_log() {
+    let env = env().await;
+    let claude = model_id(&env, "claude-haiku-4-5").await;
+    let gpt = model_id(&env, "gpt-4o").await;
+    alias(&env, "sturdy", with_fallback(&claude, model_step(&gpt))).await;
+    let names = |a: &Answer| -> BTreeSet<String> {
+        a.headers
+            .iter()
+            .filter(|(k, _)| k.as_str() != "kaeso-route")
+            .map(|(k, v)| match k.as_str() {
+                "server-timing" | "x-request-id" | "request-id" | "kaeso-request-id" => {
+                    k.to_string()
+                }
+                _ => format!("{k}: {}", v.to_str().unwrap()),
+            })
+            .collect()
+    };
+    for app in APPS {
+        for failing in ["stream:error-overloaded-at-start", "overloaded"] {
+            let what = format!("{app:?} {failing}");
+            let alone = ask(&env, app, "gpt-4o", "Hi", true).await;
+            let direct = env.outcomes().await.pop().unwrap();
+            let text = format!("Hi [mock:fail=claude-haiku-4-5 {failing}]");
+            let fallen = ask(&env, app, "sturdy", &text, true).await;
+            assert_eq!(fallen.status, StatusCode::OK, "{what}: {}", fallen.text());
+            assert_eq!(names(&fallen), names(&alone), "{what}");
+            assert!(
+                !fallen.text().contains("claude"),
+                "{what}: {}",
+                fallen.text()
+            );
+            let o = env.outcomes().await.pop().unwrap();
+            assert_eq!(o.fallbacks.len(), 1, "{what}");
+            assert_eq!(o.model_id, direct.model_id, "{what}");
+            assert_eq!(o.provider, direct.provider, "{what}");
+            assert_eq!(o.egress, direct.egress, "{what}");
+            assert_eq!(o.credential_id, direct.credential_id, "{what}");
+            assert_eq!(o.prices, direct.prices, "{what}");
+            assert_eq!(
+                o.usage.as_ref().map(|u| u.output_tokens),
+                direct.usage.as_ref().map(|u| u.output_tokens),
+                "{what}"
+            );
+            assert_eq!(o.usage_estimated, direct.usage_estimated, "{what}");
+            let progress = |o: &kaeso_server::model_api::hooks::Outcome| {
+                o.stream_progress.as_ref().map(|p| (p.events, p.bytes))
+            };
+            assert_eq!(progress(&o), progress(&direct), "{what}");
+            env.app.clock.advance(time::Duration::seconds(31));
+        }
+    }
+}
+
 #[tokio::test]
 async fn a_responses_stream_that_ends_on_an_error_event_before_any_output_falls_back() {
     let env = env().await;
