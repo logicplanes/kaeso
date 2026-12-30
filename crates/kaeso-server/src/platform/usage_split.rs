@@ -1008,7 +1008,14 @@ async fn of_totals(
 ) -> Result<OfTotals, StoreError> {
     // An hour of the first day can be one of the day before in UTC.
     let first = read.first().date();
-    let last = read.now.end.date();
+    // The last day that is read. By hour the end is an instant in it; otherwise it is the midnight
+    // after it.
+    let end = read.now.end.date();
+    let last = if read.step == Step::Hour {
+        end
+    } else {
+        end.saturating_sub(days(1))
+    };
     let rates: Option<Vec<(Date, Decimal)>> = (!money.is_usd()).then(|| {
         std::iter::successors(Some(first), |d| d.next_day())
             .take_while(|d| *d <= last)
@@ -1029,11 +1036,7 @@ async fn of_totals(
             if read.step == Step::Hour {
                 return Ok(Vec::new());
             }
-            let days = (
-                read.days,
-                read.now.from.date(),
-                last.saturating_sub(days(1)),
-            );
+            let days = (read.days, read.now.from.date(), last);
             store::split_media(pg, org, project, days, (split.by, split.then), filter).await
         }
     )
