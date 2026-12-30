@@ -38,6 +38,11 @@ final class WindowTitleLineTests: XCTestCase {
         CGFloat(Double(harness.string("String(parseFloat(document.documentElement.style.getPropertyValue('--k-shell-leading')))")) ?? .nan)
     }
 
+    // A slide goes on while the test reads the page, however long that takes; held, it is where it is at that moment.
+    private func holdSlides(at time: Int) {
+        harness.evaluate("document.getAnimations().forEach((a) => { a.pause(); a.currentTime = \(time); })")
+    }
+
     private static let settings = """
     <div class="settings-column"><header><h1>Members</h1></header><div style="height: 3000px">Everybody in the organization</div></div>
     """
@@ -275,20 +280,22 @@ final class WindowTitleLineTests: XCTestCase {
         press(true)
         settle { sliding() }
         XCTAssertTrue(sliding())
-        XCTAssertEqual(box(of: "[data-sidebar-follows]").minX, Card.rail)
-        XCTAssertEqual(line(), still)
-        XCTAssertEqual(text(), shown, accuracy: 1)
         let starts = "JSON.stringify([...new Set(document.getAnimations().map((a) => a.startTime))])"
         settle { !harness.string(starts).contains("null") }
         XCTAssertFalse(harness.string(starts).contains(","), "in the panel's own frame: \(harness.string(starts))")
+        holdSlides(at: 0)
+        XCTAssertEqual(box(of: "[data-sidebar-follows]").minX, Card.rail)
+        XCTAssertEqual(line(), still)
+        XCTAssertEqual(text(), shown, accuracy: 1)
 
         // Pressed again on its way, both turn back where they are.
-        harness.evaluate("document.getAnimations().forEach((a) => (a.currentTime = 24000))")
+        holdSlides(at: 24000)
         let turn = (text(), panel())
         XCTAssertEqual(turn.0, shown - 0.4 * 248, accuracy: 1)
         XCTAssertEqual(turn.0 - shown, turn.1 - Card.rail, accuracy: 1, "the page's text goes with the panel")
         press(true)
         settle { harness.string("String(document.querySelector('[data-panel-hidden]') === null)") == "true" }
+        holdSlides(at: 0)
         XCTAssertEqual(text(), turn.0, accuracy: 1)
         XCTAssertEqual(panel(), turn.1, accuracy: 1)
         press(true)
@@ -300,6 +307,7 @@ final class WindowTitleLineTests: XCTestCase {
         XCTAssertEqual(line(), still)
         press(true)
         settle { sliding() }
+        holdSlides(at: 0)
         XCTAssertEqual(text(), shown - 248, accuracy: 1)
         XCTAssertEqual(line(), still)
         harness.evaluate(arrive)
@@ -329,6 +337,7 @@ final class WindowTitleLineTests: XCTestCase {
             harness.evaluate(ShellScript.toggleSidebarEvent(byPointer: true))
             settle { sliding() }
             XCTAssertTrue(sliding())
+            holdSlides(at: 0)
             XCTAssertEqual(text(), start, accuracy: 1)
             XCTAssertEqual(name(), still)
             for edge in ["left + 2", "right - 2"] {

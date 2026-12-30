@@ -27,9 +27,10 @@ const say = (line) => {
   console.log(line);
   appendFileSync(join(out, "log.txt"), `${new Date().toISOString()} ${line}\n`);
 };
-const powershell = (script) =>
+const powershell = (script, timeout) =>
   execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `$ErrorActionPreference = "Stop"; ${script}`], {
     encoding: "utf8",
+    timeout,
   }).trim();
 
 async function until(what, holds, seconds = 30) {
@@ -71,6 +72,25 @@ const colorInTheMiddle = () =>
     $middle = New-Object System.Drawing.Point ([int]($area.Width / 2)), ([int]($area.Height / 2))
     [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($middle, [System.Drawing.Point]::Empty, $image.Size)
     $image.GetPixel(0, 0).Name`).toUpperCase();
+
+// Fails with what Docker says when it isn't running.
+const docker = () => execFileSync("docker", ["info"], { encoding: "utf8", stdio: "pipe", timeout: 15_000 });
+
+// The runner's Docker is a service, and now and then it isn't running when the job comes here.
+async function startDocker() {
+  try {
+    docker();
+    return say("ok: Docker runs");
+  } catch (error) {
+    say(`Docker isn't running, so its service starts: ${error.message.trim()}`);
+  }
+  try {
+    powershell("Start-Service docker", 60_000);
+    await until("Docker runs", docker, 120);
+  } catch (error) {
+    throw new Error(`Docker isn't running on this runner and didn't start, which says nothing about the app: ${error.message}`, { cause: error });
+  }
+}
 
 const commands = () => Number(powershell(`@(Get-CimInstance Win32_Process -Filter "Name='kaeso.exe'" | Where-Object ExecutablePath -eq '${command}').Count`));
 const notifications = () =>
@@ -169,6 +189,7 @@ try {
   await until("the installer brings the app and its command", () => existsSync(app) && own(), 60);
 
   // The runner's own Docker runs only Windows containers.
+  await startDocker();
   const wrong = await open();
   await until("the set-up begins with the app's own command", () => wrong.ui.press("Set up"));
   await until("it says what is wrong with this Docker", () => wrong.ui.shows("Docker runs Windows containers"), 60);
