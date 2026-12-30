@@ -1,16 +1,22 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, CodeBlock, sdkSnippets } from "@logicplanes/kaeso-ui";
+import { Button, Skeleton } from "@logicplanes/kaeso-ui";
 import type { CatalogueModelView } from "~/api/generated/types";
 import { orgCredentialsQuery } from "~/api/queries/credentials";
 import { allKeysQuery } from "~/api/queries/keys";
 import { catalogueQuery } from "~/api/queries/models";
 import { orgProjectsQuery } from "~/api/queries/projects";
-import { useModelApiOrigin } from "~/auth/addresses";
 import { useProjectRights } from "~/auth/rights";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
+import { Late } from "~/shell/late";
+import { lazyReady } from "~/shell/lazy-ready";
+import { Missing } from "~/shell/missing";
 import { orgPath, projectPath } from "~/shell/pages";
+
+// Its code comes only where somebody may see it: most who open an overview are long past their first request.
+const FirstExample = lazyReady(() => import("./first-example").then((m) => m.FirstExample));
+let exampleCame = false;
 
 function Step({
   title,
@@ -41,14 +47,7 @@ function Step({
   );
 }
 
-/** The model a first request asks: the first that answers in text, which is what the example sends. */
-const firstModel = (models: readonly CatalogueModelView[]): string =>
-  (models.find((m) => m.effective.output_modalities?.includes("text")) ?? models[0]!).model_id;
-
 function FirstRequest({ models, playground }: { models: readonly CatalogueModelView[]; playground: string | undefined }) {
-  const baseUrl = useModelApiOrigin();
-  const model = firstModel(models);
-  const command = sdkSnippets({ baseUrl, model }).find((s) => s.lang === "bash");
   return (
     <Step
       title={t("project.home.firstRequest", "Send the first request")}
@@ -56,7 +55,9 @@ function FirstRequest({ models, playground }: { models: readonly CatalogueModelV
       action={t("project.home.firstRequestAction", "Open playground")}
       href={playground}
     >
-      <CodeBlock className="max-w-full" lang="bash" code={command?.code} wrap="phone" />
+      <Late quiet fallback={<Skeleton className="h-120 w-full" />} failed={(again) => <Missing size="sm" again={again} />}>
+        <FirstExample models={models} />
+      </Late>
     </Step>
   );
 }
@@ -72,14 +73,20 @@ export const waiting = (...asked: { isLoading: boolean; failureCount: number }[]
 
 const CODE_TYPE = '400 14px "Geist Mono Variable"';
 
-/** Whether the typeface of the example is there, which breaks its lines elsewhere than the device's own; asked for while one `asks`. */
-function useCodeType(asks: boolean): boolean {
-  const [there, setThere] = useState(() => !("fonts" in document) || document.fonts.check(CODE_TYPE));
+const hasCodeType = () => !("fonts" in document) || document.fonts.check(CODE_TYPE);
+
+/**
+ * Whether the example can stand as it stays: its code is in, and its typeface, which breaks its lines elsewhere than the
+ * device's own. Both are asked for while one `asks`.
+ */
+function useExample(asks: boolean): boolean {
+  const [there, setThere] = useState(() => exampleCame && hasCodeType());
   useEffect(() => {
     if (!asks || there) return;
     let here = true;
     const done = () => here && setThere(true);
-    document.fonts.load(CODE_TYPE).then(done, done);
+    const code = FirstExample.preload().then(() => void (exampleCame = true));
+    void Promise.allSettled([code, hasCodeType() || document.fonts.load(CODE_TYPE)]).then(done);
     return () => {
       here = false;
     };
@@ -92,7 +99,7 @@ function useProjectFirst(org: string, project: string, rests: boolean, never: bo
   const rights = useProjectRights(org, project);
   const models = useQuery({ ...catalogueQuery(org, project), enabled: rests && rights.has("models.view") });
   const keys = useQuery({ ...allKeysQuery(org, project), enabled: rests && rights.has("keys.all.view") });
-  const typed = useCodeType(rests);
+  const example = useExample(rests);
   const base = projectPath(org, project);
   const step = () => {
     if (models.data?.length === 0 && rights.has("models.manage"))
@@ -116,7 +123,7 @@ function useProjectFirst(org: string, project: string, rests: boolean, never: bo
       ) : null;
     return never ? <FirstRequest models={models.data} playground={rights.has("playground.use") ? `${base}/playground` : undefined} /> : null;
   };
-  return { step: rests ? step() : null, waits: rests && (waiting(models, keys) || (never && !typed && !!models.data?.length && !!keys.data?.length)) };
+  return { step: rests ? step() : null, waits: rests && (waiting(models, keys) || (never && !example && !!models.data?.length && !!keys.data?.length)) };
 }
 
 /** The same for an organization: a provider key, a project, then that project to go on in. */
