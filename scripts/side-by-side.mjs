@@ -1,21 +1,25 @@
 // Whether the gateways of earlier releases serve beside a release's own, on the databases it has migrated, as they do
 // while an update hands over from one to the other.
 //
-//   node scripts/side-by-side.mjs --image <gateway image> --releases <newest first, comma-separated> --out <file>
+//   node scripts/side-by-side.mjs --image <gateway image> --console <console image> --releases <newest first, comma-separated> --out <file>
 //
 // For each earlier release it starts that release's own Compose package, uses it, starts the new gateway beside the
 // running one, which migrates the databases, and then checks both ways that what is changed through one gateway holds at
-// the other. It stops at the first release that fails. The file gets `{ "runs_beside": <the oldest that passed, or null>,
-// "releases": [{ "release", "problems" }] }`. Needs Docker with Compose, and the ports of nothing.
+// the other. It stops at the first release that fails. An update switches the console first, so before that it opens the new
+// console's pages with the earlier gateway alone behind them; what fails there is written down and decides nothing, as requests
+// matter more than a page. The file gets `{ "runs_beside": <the oldest that passed, or null>, "releases": [{ "release", "problems",
+// "console" }] }`. Needs Docker with Compose, a Chromium for Playwright, and the ports of nothing.
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { brokenPages, pagesOf, startBrowser } from "./side-by-side/pages.mjs";
 
 const PROJECT = "kaeso-side-by-side";
 const NEW = `${PROJECT}-new`;
+const CONSOLE = `${PROJECT}-console`;
 const ORIGIN = "https://kaeso.example.com";
 const PASSWORD = "correct horse battery staple 7";
 const FILTERED = "swordfish";
@@ -67,9 +71,9 @@ function logsOf(container) {
 
 const lastOf = (container) => logsOf(container).trim().split("\n").slice(-20).join("\n");
 
-function addressOf(container) {
+function addressOf(container, port = 8080) {
   const networks = JSON.parse(docker("inspect", container, "--format", "{{json .NetworkSettings.Networks}}"));
-  return `http://${networks[`${PROJECT}_provider`].IPAddress}:8080`;
+  return `http://${networks[`${PROJECT}_provider`].IPAddress}:${port}`;
 }
 
 /** A gateway, and somebody who is signed in to it: the session holds at the other gateway too. */
@@ -285,6 +289,25 @@ function keepAsking(gateway, { key, models }) {
   };
 }
 
+/** The new console's pages that the old gateway's answers break. */
+async function pagesHold(gateway, install, image) {
+  docker("run", "--detach", "--name", CONSOLE, "--network", `${PROJECT}_provider`, image);
+  const files = addressOf(CONSOLE, 3000);
+  const answers = async (address) => (await fetch(address).catch(() => null))?.status ?? 0;
+  await until(() => answers(`${files}/healthz`), 200, { within: 60_000 });
+  // Overview draws a day only where there is one, and usage is written by and by.
+  const { owner, at, key, models } = install;
+  for (let i = 0; i < 5; i += 1) await gateway.message(key, models[0].name);
+  const counted = async () => (await gateway.ask(owner, "GET", `${at}/usage`)).data.some((row) => row.requests > 0);
+  await until(counted, true, { within: 60_000, every: 1_000 });
+  const chromium = await startBrowser();
+  try {
+    return await brokenPages(chromium, { origin: ORIGIN, files, gateway: gateway.address, cookie: owner.cookie, pages: pagesOf(install) });
+  } finally {
+    await chromium.close();
+  }
+}
+
 const override = (provider, folder) => `services:
   gateway:
     environment:
@@ -339,14 +362,15 @@ async function download(release, folder) {
   return /ghcr\.io\/logicplanes\/kaeso-gateway:\S+/.exec(text)[0];
 }
 
-async function beside(release, image) {
+async function beside(release, image, consoleImage) {
   const folder = mkdtempSync(join(tmpdir(), "side-by-side-"));
   mkdirSync(folder, { recursive: true });
   const gatewayImage = await download(release, folder);
   const compose = composeOf(release, folder);
   const { problems, check } = findings();
+  const pages = [];
   const clear = () => {
-    spawnSync("docker", ["rm", "--force", NEW]);
+    spawnSync("docker", ["rm", "--force", NEW, CONSOLE]);
     compose("down", "--volumes", "--remove-orphans", "--timeout", "5");
   };
   try {
@@ -360,6 +384,7 @@ async function beside(release, image) {
     }
     const old = new Gateway("old", `${PROJECT}-gateway-1`);
     const install = { ...(await furnish(old)), provider: addressOf(`${PROJECT}-provider-1`) };
+    pages.push(...(await pagesHold(old, install, consoleImage).catch((error) => [`its pages weren't opened: ${error.message}`])));
     const stopAsking = keepAsking(old, install);
     const stream = old.message(install.key, install.models[0].name, `${STREAM_SECONDS} parts`, { stream: true });
     // Taken care of below; until then a failure isn't an unhandled one.
@@ -393,7 +418,7 @@ async function beside(release, image) {
     clear();
     rmSync(folder, { recursive: true, force: true });
   }
-  return problems;
+  return { problems, console: pages };
 }
 
 function options(argv) {
@@ -403,15 +428,21 @@ function options(argv) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { image, releases, out } = options(process.argv.slice(2));
-  if (!image || releases === undefined || !out) {
-    console.error("usage: node scripts/side-by-side.mjs --image <gateway image> --releases <newest first, comma-separated> --out <file>");
+  const { image, console: consoleImage, releases, out } = options(process.argv.slice(2));
+  if (!image || !consoleImage || releases === undefined || !out) {
+    console.error(
+      "usage: node scripts/side-by-side.mjs --image <gateway image> --console <console image> --releases <newest first, comma-separated> --out <file>",
+    );
     process.exit(2);
   }
   const tried = [];
   for (const release of releases.split(",").filter(Boolean)) {
-    const problems = await beside(release, image).catch((error) => [error.stderr?.toString().trim() || error.message]);
-    tried.push({ release, problems });
+    const { problems, console: pages } = await beside(release, image, consoleImage).catch((error) => ({
+      problems: [error.stderr?.toString().trim() || error.message],
+      console: [],
+    }));
+    tried.push({ release, problems, console: pages });
+    if (pages.length) console.log(`The new console doesn't work with ${release}'s gateway:\n${pages.map((p) => `- ${p}`).join("\n")}`);
     console.log(problems.length ? `${release} can't serve beside it:\n${problems.map((p) => `- ${p}`).join("\n")}` : `${release} serves beside it.`);
     if (problems.length) break;
   }
