@@ -1776,6 +1776,8 @@ fn input_of(received: &kaeso_testkit::mock_provider::Received) -> Vec<Value> {
 
 #[tokio::test]
 async fn a_codex_session_with_agents_moves_from_the_plan_to_grok_and_back() {
+    // The encrypted message's `id`, as a call on the plan.
+    const ENCRYPTED: &str = "call_amsg_019a0e5b-7c05-7000-8000-000000000001";
     let p = plan().await;
     let cookie = Some(p.owner.cookie.as_str());
     for (path, body) in [
@@ -1838,13 +1840,22 @@ async fn a_codex_session_with_agents_moves_from_the_plan_to_grok_and_back() {
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     let theirs = |items: Vec<Value>| -> Vec<Value> {
         let agents = |i: &Value| {
-            i["type"] == "agent_message" || i.to_string().contains("Sender: /root/prices")
+            i["type"] == "agent_message"
+                || i["call_id"] == ENCRYPTED
+                || i.to_string().contains("Sender: /root/prices")
         };
         items.into_iter().filter(|i| !agents(i)).collect()
     };
     let original = body["input"].as_array().unwrap().clone();
+    let on_the_plan = input_of(p.sent().last().unwrap());
+    let carried = on_the_plan.iter().filter(|i| i["call_id"] == ENCRYPTED);
     assert_eq!(
-        theirs(input_of(p.sent().last().unwrap())),
+        carried.map(|i| i["type"].clone()).collect::<Vec<_>>(),
+        ["function_call", "function_call_output"],
+        "the plan gets the encrypted message as a call"
+    );
+    assert_eq!(
+        theirs(on_the_plan),
         theirs(original.clone()),
         "the plan gets everything but the agents' messages as Codex sent it"
     );
