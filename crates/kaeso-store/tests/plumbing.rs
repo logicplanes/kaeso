@@ -573,21 +573,21 @@ async fn a_lock_given_up_is_free_while_others_stay_on_its_connection() {
     let s = TestServices::start().await;
     let (mut admin, database) = database_of(&s).await;
     let id = kaeso_store::pg::locks::JOBS_BASE + 70;
-    let held = async |n: i64| {
-        let entered = std::sync::Arc::new(tokio::sync::Notify::new());
-        let (pg, signal) = (s.pg.clone(), entered.clone());
-        let job = tokio::spawn(async move {
+    let entered = std::sync::Arc::new(tokio::sync::Notify::new());
+    let held = |n: i64| {
+        let (pg, entered) = (s.pg.clone(), entered.clone());
+        tokio::spawn(async move {
             kaeso_store::pg::with_advisory_lock(&pg, id + n, || {
-                signal.notify_one();
+                entered.notify_one();
                 std::future::pending::<Result<(), StoreError>>()
             })
             .await
-        });
-        entered.notified().await;
-        job
+        })
     };
-    let given_up = held(0).await;
-    let stays = held(1).await;
+    let given_up = held(0);
+    entered.notified().await;
+    let stays = held(1);
+    entered.notified().await;
     given_up.abort();
     given_up.await.unwrap_err();
     // Another session, as another gateway has.
