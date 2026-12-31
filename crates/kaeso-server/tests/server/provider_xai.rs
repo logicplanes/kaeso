@@ -1,3 +1,5 @@
+#![allow(clippy::unwrap_used, clippy::indexing_slicing)]
+
 use crate::common;
 
 use axum::http::{Method, StatusCode};
