@@ -128,6 +128,7 @@ pub struct Failure {
     pub message: String,
     pub hint: Option<String>,
     pub request_id: Option<String>,
+    pub param: Option<String>,
     pub reason: Option<Reason>,
     pub details: Value,
 }
@@ -141,6 +142,7 @@ impl Failure {
             message: message.into(),
             hint: None,
             request_id: None,
+            param: None,
             reason: None,
             details: Value::Null,
         }

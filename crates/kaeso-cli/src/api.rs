@@ -1,3 +1,4 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use jiff::tz::TimeZone;
@@ -14,9 +15,11 @@ use crate::error::{Code, Failure, Outcome};
 use crate::i18n::{Lang, lang, tr};
 use crate::instances::Instance;
 use crate::oauth;
+use crate::output::Out;
 
 pub const TOKEN_VAR: &str = "KAESO_TOKEN";
 pub const PROBE_PATH: &str = "platform/v1/auth/methods";
+const ZONE_FIELD: &str = "time_zone";
 const API_BASE: &str = "platform/v1/";
 const TIMEOUT: Duration = Duration::from_secs(30);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -198,6 +201,7 @@ struct ErrorBody {
     kind: String,
     message: String,
     right: Option<String>,
+    param: Option<String>,
 }
 
 fn sign_in_hint(instance: &Instance) -> String {
@@ -248,6 +252,8 @@ pub struct Api {
     instance: Instance,
     vault: Vault,
     bearer: Bearer,
+    // Learned from its refusal, so it is asked and told once.
+    knows_utc_only: AtomicBool,
 }
 
 impl Api {
@@ -257,6 +263,7 @@ impl Api {
             instance,
             vault,
             bearer: Bearer::Stored,
+            knows_utc_only: AtomicBool::new(false),
         }
     }
 
@@ -271,6 +278,7 @@ impl Api {
             instance,
             vault,
             bearer,
+            knows_utc_only: AtomicBool::new(false),
         }
     }
 
@@ -374,10 +382,13 @@ impl Api {
     }
 
     /// `ends`, what `--expires` says, with whose day it is when it names one. An instance in UTC
-    /// needs no word for that, nor would one from before it knew it.
+    /// needs no word for that.
     pub async fn dated(&self, ends: &mut Map<String, Value>) -> Outcome<()> {
-        if ends.contains_key("expires_on") && self.zone().await? != TimeZone::UTC {
-            ends.insert("time_zone".to_owned(), "instance".into());
+        if ends.contains_key("expires_on")
+            && !self.knows_utc_only.load(Ordering::Relaxed)
+            && self.zone().await? != TimeZone::UTC
+        {
+            ends.insert(ZONE_FIELD.to_owned(), "instance".into());
         }
         Ok(())
     }
@@ -442,6 +453,39 @@ impl Api {
             .map_err(|e| unreachable(&self.instance.url, &e))?;
         let content: &[u8] = if bytes.is_empty() { b"null" } else { &bytes };
         serde_json::from_slice(content).map_err(|_| self.unreadable())
+    }
+
+    /// As [`Api::send`], for a request that may make a key. An instance from before [`Api::dated`]
+    /// refuses its word and has made nothing: it is asked again without it.
+    pub async fn send_dated<T: DeserializeOwned>(
+        &self,
+        out: &Out,
+        method: Method,
+        path: &str,
+        query: &[(&str, String)],
+        body: Option<&Value>,
+    ) -> Outcome<T> {
+        let sent = self.send(method.clone(), path, query, body).await;
+        let refused = matches!(&sent, Err(e) if e.param.as_deref() == Some(ZONE_FIELD));
+        let Some(Value::Object(fields)) = body.filter(|b| refused && b.get("expires_on").is_some())
+        else {
+            return sent;
+        };
+        let mut fields = fields.clone();
+        fields.remove(ZONE_FIELD);
+        let made = self
+            .send(method, path, query, Some(&Value::Object(fields)))
+            .await?;
+        self.knows_utc_only.store(true, Ordering::Relaxed);
+        let host = self.instance.host();
+        let message = tr!(
+            "{host} is an older version that knows days of UTC only, so a key ends when its day starts in UTC, not in the instance's time zone.",
+            "{host} ist eine ältere Version, die nur UTC-Tage kennt; ein Schlüssel endet daher mit dem Beginn seines Tages in UTC, nicht in der Zeitzone der Instanz.",
+            "{host} 的版本较旧，只识别 UTC 日期，因此密钥在所选日期按 UTC 开始时失效，而不是按实例时区。"
+        );
+        out.note(None, &message, None, &Value::Null);
+        out.event(&serde_json::json!({ "event": "note", "message": message }));
+        Ok(made)
     }
 
     pub fn unreadable(&self) -> Failure {
@@ -548,6 +592,7 @@ impl Api {
         };
         Failure {
             hint,
+            param: error.and_then(|e| e.param),
             ..Failure::new(code, message)
         }
     }
