@@ -23,6 +23,7 @@ use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
+use super::valkey::ValkeyCounters;
 use crate::state::AppState;
 
 /// The channel the gateways ask each other on. A release that doesn't know it isn't counted among
@@ -149,12 +150,12 @@ impl Drop for Asked<'_> {
 }
 
 /// Marks `counters`, which are missing, and has the other gateways write what they hold.
-pub(super) async fn hear(state: &AppState, counters: Vec<String>) -> Heard {
-    question_for(state, counters).await
+pub(super) async fn hear(from: &ValkeyCounters, counters: Vec<String>) -> Heard {
+    question_for(from, counters).await
 }
 
-fn question_for(state: &AppState, counters: Vec<String>) -> Question {
-    let mut rounds = lock(&state.others.rounds);
+fn question_for(from: &ValkeyCounters, counters: Vec<String>) -> Question {
+    let mut rounds = lock(&from.others.rounds);
     // The question that is out marks them too, so its answer is as good for this caller.
     if let Some(out) = &rounds.out
         && counters.iter().all(|c| out.counters.contains(c))
@@ -162,9 +163,9 @@ fn question_for(state: &AppState, counters: Vec<String>) -> Question {
         return out.question.clone();
     }
     let next = rounds.next.get_or_insert_with(|| {
-        let state = state.clone();
+        let from = from.clone();
         // On its own task, so a request that is dropped doesn't end a question others share.
-        let put = tokio::spawn(async move { put_next(&state).await });
+        let put = tokio::spawn(async move { put_next(&from).await });
         Round {
             counters: HashSet::new(),
             question: put
@@ -186,8 +187,8 @@ impl Drop for Out<'_> {
     }
 }
 
-async fn put_next(state: &AppState) -> Heard {
-    let others = &state.others;
+async fn put_next(from: &ValkeyCounters) -> Heard {
+    let others = &from.others;
     let _turn = others.turn.lock().await;
     let counters: Vec<String> = {
         let mut rounds = lock(&others.rounds);
@@ -197,25 +198,26 @@ async fn put_next(state: &AppState) -> Heard {
     };
     let _out = Out(others);
     for some in counters.chunks(MARKED_AT_ONCE) {
-        if let Err(e) = super::mark(state, some).await {
+        if let Err(e) = from.mark(some).await {
             tracing::warn!(error = %e, "cannot mark the budgets that are being rebuilt");
             return Heard::unknown();
         }
     }
-    put(state).await
+    put(from).await
 }
 
 // Asks, and waits for the answers for `PATIENCE` at most.
-async fn put(state: &AppState) -> Heard {
-    let others = &state.others;
+async fn put(from: &ValkeyCounters) -> Heard {
+    let others = &from.others;
     let nonce = Uuid::now_v7();
     let (tx, mut rx) = mpsc::unbounded_channel();
     lock(&others.asks).insert(nonce, tx);
     let _asked = Asked(others, nonce);
     let began = Instant::now();
     let message = format!("ask:{}:{nonce}", others.me);
-    let asking = state.valkey.ask(CHANNEL, &message);
-    let (heard, unaware) = match tokio::time::timeout(super::VALKEY_DEADLINE, asking).await {
+    let asking = from.valkey.ask(CHANNEL, &message);
+    let (heard, unaware) = match tokio::time::timeout(super::valkey::VALKEY_DEADLINE, asking).await
+    {
         Ok(Ok((heard, all))) => (
             heard.saturating_sub(usize::from(others.is_listening())),
             all.saturating_sub(heard),
@@ -316,11 +318,11 @@ const RAISED_AT_ONCE: usize = 4;
 /// Compares a counter that was built without an answer of every gateway once more, when those have
 /// written. One worker goes through all that wait, so a day's first minutes don't end in thousands
 /// of comparisons at one moment.
-pub(super) fn raise_later(state: &AppState, project: Uuid, limit: &Limit, at: OffsetDateTime) {
+pub(super) fn raise_later(from: &ValkeyCounters, project: Uuid, limit: &Limit, at: OffsetDateTime) {
     enqueue(
-        state,
+        from,
         Raise {
-            due: tokio::time::Instant::now() + super::RAISED_AFTER,
+            due: tokio::time::Instant::now() + super::valkey::RAISED_AFTER,
             project,
             limit: limit.clone(),
             at,
@@ -329,18 +331,18 @@ pub(super) fn raise_later(state: &AppState, project: Uuid, limit: &Limit, at: Of
     );
 }
 
-fn enqueue(state: &AppState, raise: Raise) {
-    let mut raises = lock(&state.others.raises);
+fn enqueue(from: &ValkeyCounters, raise: Raise) {
+    let mut raises = lock(&from.others.raises);
     raises.waiting.push_back(raise);
     if raises.worker.as_ref().is_none_or(JoinHandle::is_finished) {
-        raises.worker = Some(tokio::spawn(raise_all(state.clone())));
+        raises.worker = Some(tokio::spawn(raise_all(from.clone())));
     }
 }
 
-async fn raise_all(state: AppState) {
+async fn raise_all(from: ValkeyCounters) {
     loop {
         let next = {
-            let mut raises = lock(&state.others.raises);
+            let mut raises = lock(&from.others.raises);
             let Some(first) = raises.waiting.front() else {
                 raises.worker = None;
                 return;
@@ -350,14 +352,14 @@ async fn raise_all(state: AppState) {
         tokio::time::sleep_until(next).await;
         let now = tokio::time::Instant::now();
         let due: Vec<Raise> = {
-            let waiting = &mut lock(&state.others.raises).waiting;
+            let waiting = &mut lock(&from.others.raises).waiting;
             let n = waiting.iter().take_while(|r| r.due <= now).count();
             waiting.drain(..n.min(RAISED_AT_ONCE)).collect()
         };
         let raised = due.into_iter().map(|r| {
-            let state = &state;
+            let from = &from;
             async move {
-                let done = super::raise(state, r.project, &r.limit, r.at).await;
+                let done = from.raise(r.project, &r.limit, r.at).await;
                 (r, done.err())
             }
         });
@@ -365,9 +367,9 @@ async fn raise_all(state: AppState) {
             let Some(e) = failed else { continue };
             if raise.tries < RAISE_TRIES {
                 enqueue(
-                    &state,
+                    &from,
                     Raise {
-                        due: now + super::RAISED_AFTER,
+                        due: now + super::valkey::RAISED_AFTER,
                         tries: raise.tries + 1,
                         ..raise
                     },
