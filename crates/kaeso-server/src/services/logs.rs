@@ -21,10 +21,11 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::model_api::hooks::{Outcome, Sink};
+use crate::reads::PgReads;
 use crate::services::feedback::Scored;
 use crate::services::log_media::{self, Keep};
 use crate::services::log_parts::{self, Cuts};
-use crate::state::AppState;
+use crate::state::{AppState, CoreState};
 
 const WRITE_RETRY_WAIT: Duration = Duration::from_secs(2);
 // At shutdown, between two looks at rows that wait for their project's settings.
@@ -1082,18 +1083,27 @@ pub fn spawn_writer(state: AppState, draining: CancellationToken, stop: Cancella
     });
 }
 
-async fn settings(state: &AppState, project: Uuid) -> Result<Option<LogSettings>, StoreError> {
-    let pg = state.pg.clone();
-    let found = state
-        .caches
-        .log_settings
-        .get_or_refresh(&project.to_string(), move || async move {
-            log_jobs::settings(&pg, project)
-                .await
-                .map(|s| s.map(Cached::from))
-        })
-        .await?;
-    Ok(found.map(|c| (*c).into()))
+async fn settings(state: &CoreState, project: Uuid) -> Result<Option<LogSettings>, StoreError> {
+    state.reads.log_settings(project).await
+}
+
+impl PgReads {
+    pub(crate) async fn read_log_settings(
+        &self,
+        project: Uuid,
+    ) -> Result<Option<LogSettings>, StoreError> {
+        let pg = self.pg.clone();
+        let found = self
+            .caches
+            .log_settings
+            .get_or_refresh(&project.to_string(), move || async move {
+                log_jobs::settings(&pg, project)
+                    .await
+                    .map(|s| s.map(Cached::from))
+            })
+            .await?;
+        Ok(found.map(|c| (*c).into()))
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -1102,7 +1112,7 @@ pub struct Kept {
     pub media: bool,
 }
 
-pub async fn keeps(state: &AppState, project: Uuid) -> Kept {
+pub async fn keeps(state: &CoreState, project: Uuid) -> Kept {
     if !state.request_logs() {
         return Kept::default();
     }
@@ -1122,7 +1132,7 @@ pub async fn keeps(state: &AppState, project: Uuid) -> Kept {
     }
 }
 
-pub async fn keeps_content(state: &AppState, project: Uuid) -> bool {
+pub async fn keeps_content(state: &CoreState, project: Uuid) -> bool {
     keeps(state, project).await.content
 }
 

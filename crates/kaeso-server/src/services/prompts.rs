@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use axum::http::HeaderMap;
 use kaeso_core::id::PromptId;
 use kaeso_core::prompts::{self as core, BadValues, Pick, Template, Unfilled, Values};
@@ -8,7 +10,8 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::model_api::errors::{self, error};
-use crate::state::AppState;
+use crate::reads::PgReads;
+use crate::state::{AppState, CoreState};
 
 pub const PROMPT_HEADER: &str = "kaeso-prompt";
 pub const VARIABLES_HEADER: &str = "kaeso-prompt-variables";
@@ -47,42 +50,11 @@ pub async fn forget(state: &AppState, project: Uuid, id: Uuid, name: &str) {
 }
 
 async fn head(
-    state: &AppState,
+    state: &CoreState,
     project: Uuid,
     name_or_id: &str,
 ) -> Result<Option<Head>, StoreError> {
-    let by_id = name_or_id.parse::<PromptId>().ok().map(|id| id.uuid());
-    let name = name_or_id.to_owned();
-    let pg = state.pg.clone();
-    let found = state
-        .caches
-        .prompt_heads
-        .get_or_refresh(&head_key(project, name_or_id), move || async move {
-            let mut db = pg.acquire().await?;
-            let id = match by_id {
-                Some(id) => Some(id),
-                None => store::id_by_name(&mut *db, project, &name).await?,
-            };
-            let Some(id) = id else { return Ok(None) };
-            let Some(p) = store::get(&mut *db, project, id).await? else {
-                return Ok(None);
-            };
-            if p.archived_at.is_some() {
-                return Ok(None);
-            }
-            let labels = serde_json::from_value::<Vec<Labelled>>(p.labels)
-                .unwrap_or_default()
-                .into_iter()
-                .map(|l| (l.label, l.version))
-                .collect();
-            Ok::<_, StoreError>(Some(Head {
-                id: p.id,
-                name: p.name,
-                latest: p.latest,
-                labels,
-            }))
-        })
-        .await?;
+    let found = state.reads.prompt_head(project, name_or_id).await?;
     Ok(found.map(|h| (*h).clone()))
 }
 
@@ -92,22 +64,69 @@ struct Labelled {
     version: i32,
 }
 
-/// A version's template; versions never change, so its entry is never invalidated.
 async fn template(
-    state: &AppState,
+    state: &CoreState,
     prompt: Uuid,
     version: i32,
 ) -> Result<Option<Template>, StoreError> {
-    let pg = state.pg.clone();
-    let found = state
-        .caches
-        .prompt_versions
-        .get_or_refresh(&format!("{prompt}:{version}"), move || async move {
-            let v = store::version(&pg, prompt, version).await?;
-            Ok::<_, StoreError>(v.map(|v| stored_template(&v)))
-        })
-        .await?;
+    let found = state.reads.prompt_version(prompt, version).await?;
     Ok(found.map(|t| (*t).clone()))
+}
+
+impl PgReads {
+    pub(crate) async fn read_prompt_head(
+        &self,
+        project: Uuid,
+        name_or_id: &str,
+    ) -> Result<Option<Arc<Head>>, StoreError> {
+        let by_id = name_or_id.parse::<PromptId>().ok().map(|id| id.uuid());
+        let name = name_or_id.to_owned();
+        let pg = self.pg.clone();
+        self.caches
+            .prompt_heads
+            .get_or_refresh(&head_key(project, name_or_id), move || async move {
+                let mut db = pg.acquire().await?;
+                let id = match by_id {
+                    Some(id) => Some(id),
+                    None => store::id_by_name(&mut *db, project, &name).await?,
+                };
+                let Some(id) = id else { return Ok(None) };
+                let Some(p) = store::get(&mut *db, project, id).await? else {
+                    return Ok(None);
+                };
+                if p.archived_at.is_some() {
+                    return Ok(None);
+                }
+                let labels = serde_json::from_value::<Vec<Labelled>>(p.labels)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|l| (l.label, l.version))
+                    .collect();
+                Ok::<_, StoreError>(Some(Head {
+                    id: p.id,
+                    name: p.name,
+                    latest: p.latest,
+                    labels,
+                }))
+            })
+            .await
+    }
+
+    // Versions never change, so their entries are never invalidated.
+    pub(crate) async fn read_prompt_version(
+        &self,
+        prompt: Uuid,
+        version: i32,
+    ) -> Result<Option<Arc<Template>>, StoreError> {
+        let pg = self.pg.clone();
+        self.caches
+            .prompt_versions
+            .get_or_refresh(&format!("{prompt}:{version}"), move || async move {
+                let v = store::version(&pg, prompt, version).await?;
+                Ok::<_, StoreError>(v.map(|v| stored_template(&v)))
+            })
+            .await
+    }
 }
 
 fn production_of(labels: &[(String, i32)]) -> Option<i32> {
@@ -143,7 +162,7 @@ pub async fn in_production(
 
 /// One prompt's `production` version by the prompt's name.
 pub async fn production(
-    state: &AppState,
+    state: &CoreState,
     project: Uuid,
     name: &str,
 ) -> Result<Option<Template>, StoreError> {
@@ -271,7 +290,7 @@ fn ours(reference: &kaeso_codecs::openai_responses::PromptReference) -> bool {
 /// `kaeso-prompt` header names, or an OpenAI Responses `prompt` that names one of the project's.
 /// Any other Responses `prompt` goes on to the provider as written.
 pub async fn apply(
-    state: &AppState,
+    state: &CoreState,
     project: Uuid,
     ingress: DialectId,
     headers: &HeaderMap,
@@ -358,7 +377,7 @@ pub async fn apply(
 }
 
 async fn found(
-    state: &AppState,
+    state: &CoreState,
     project: Uuid,
     name_or_id: &str,
 ) -> Result<Option<Head>, KppError> {

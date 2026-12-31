@@ -9,7 +9,8 @@ use rust_decimal::Decimal;
 use time::Date;
 use url::Url;
 
-use crate::state::AppState;
+use crate::reads::PgReads;
+use crate::state::{AppState, CoreState};
 use crate::telemetry::{shown, unsent};
 
 pub const DAILY: &str = "eurofxref-daily.xml";
@@ -56,7 +57,7 @@ impl Rates {
 }
 
 // Never waits: a request goes on with the rates it has while stale ones are read again.
-pub fn book(state: &AppState) -> Arc<RateBook> {
+pub fn book(state: &CoreState) -> Arc<RateBook> {
     let rates = &state.exchange_rates;
     if rates.stale()
         && !rates.reloading.swap(true, Ordering::AcqRel)
@@ -80,8 +81,8 @@ pub fn book(state: &AppState) -> Arc<RateBook> {
         .clone()
 }
 
-pub async fn load(state: &AppState) -> Result<Arc<RateBook>, StoreError> {
-    let book = RateBook::new(store::all(&state.pg).await?);
+pub async fn load(state: &CoreState) -> Result<Arc<RateBook>, StoreError> {
+    let book = state.reads.exchange_rates().await?;
     state.exchange_rates.set(book);
     Ok(state
         .exchange_rates
@@ -89,6 +90,12 @@ pub async fn load(state: &AppState) -> Result<Arc<RateBook>, StoreError> {
         .read()
         .unwrap_or_else(PoisonError::into_inner)
         .clone())
+}
+
+impl PgReads {
+    pub(crate) async fn read_exchange_rates(&self) -> Result<RateBook, StoreError> {
+        Ok(RateBook::new(store::all(&self.pg).await?))
+    }
 }
 
 pub async fn due(state: &AppState) -> Result<bool, StoreError> {
@@ -173,7 +180,7 @@ async fn fetch(base: &Url, file: &str) -> Result<String, String> {
     String::from_utf8(bytes).map_err(|_| format!("{address} sent no text"))
 }
 
-pub fn known(state: &AppState, code: &str) -> bool {
+pub fn known(state: &CoreState, code: &str) -> bool {
     code == currency::USD || book(state).latest(code).is_some()
 }
 
@@ -188,7 +195,7 @@ pub struct Money {
 }
 
 impl Money {
-    pub fn of(state: &AppState, code: &str) -> Money {
+    pub fn of(state: &CoreState, code: &str) -> Money {
         Money {
             book: book(state),
             code: code.to_owned(),

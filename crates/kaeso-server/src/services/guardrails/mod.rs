@@ -25,6 +25,7 @@ use uuid::Uuid;
 
 use self::contract::{Asked, Said, Verdict};
 use crate::model_api::errors::{error, unavailable};
+use crate::reads::PgReads;
 use crate::state::{AppState, CoreState};
 
 /// The guardrails a request passed, in the order they ran: `kaeso-guardrails`.
@@ -225,7 +226,7 @@ fn key_of(secret: &[u8]) -> Result<SecretBox<Vec<u8>>, CryptoError> {
 }
 
 pub fn opened(
-    state: &CoreState,
+    keyring: &kaeso_crypto::KeyRing,
     row: &GuardrailRow,
     sealed: Option<store::SealedSecret>,
 ) -> Result<Guardrail, LoadError> {
@@ -237,7 +238,7 @@ pub fn opened(
         }
         (None, Some(url), Some(sealed)) => {
             let secret = kaeso_crypto::open(
-                &state.keyring,
+                keyring,
                 &kaeso_crypto::Sealed {
                     ciphertext: sealed.ciphertext,
                     nonce: sealed.nonce,
@@ -284,21 +285,27 @@ pub async fn reachability(
 }
 
 /// The guardrails of a project, from the cache.
-pub async fn of_project(state: &AppState, project: Uuid) -> Result<Arc<Armed>, LoadError> {
-    let st = state.clone();
-    let found = state
-        .caches
-        .guardrails
-        .get_or_refresh(&project.to_string(), "all", move || async move {
-            let rows = store::armed_for_project(&st.pg, project).await?;
-            let armed = rows
-                .into_iter()
-                .map(|a| opened(&st, &a.row, a.secret))
-                .collect::<Result<Vec<_>, LoadError>>()?;
-            Ok::<_, LoadError>(Some(Armed(armed)))
-        })
-        .await?;
-    Ok(found.unwrap_or_default())
+pub async fn of_project(state: &CoreState, project: Uuid) -> Result<Arc<Armed>, LoadError> {
+    state.reads.guardrails(project).await
+}
+
+impl PgReads {
+    pub(crate) async fn read_guardrails(&self, project: Uuid) -> Result<Arc<Armed>, LoadError> {
+        let reads = self.clone();
+        let found = self
+            .caches
+            .guardrails
+            .get_or_refresh(&project.to_string(), "all", move || async move {
+                let rows = store::armed_for_project(&reads.pg, project).await?;
+                let armed = rows
+                    .into_iter()
+                    .map(|a| opened(&reads.keyring, &a.row, a.secret))
+                    .collect::<Result<Vec<_>, LoadError>>()?;
+                Ok::<_, LoadError>(Some(Armed(armed)))
+            })
+            .await?;
+        Ok(found.unwrap_or_default())
+    }
 }
 
 pub async fn forget(state: &AppState, projects: impl IntoIterator<Item = Uuid>) {
