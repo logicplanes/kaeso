@@ -2553,5 +2553,7 @@
   "for news, whose foot holds the way out": "für Neuigkeiten; der Weg hinaus steht im Fuß",
   "A large picture above the title, to the dialog's edges, 16:9, with what it shows for people who can't see it. It scrolls with the title and the text, and there is no close circle on it: the foot holds the way out.": "Ein großes Bild über dem Titel, bis an die Ränder des Dialogs, 16:9, mit einer Beschreibung für Menschen, die es nicht sehen. Es scrollt mit dem Titel und dem Text, und darauf liegt kein Schließen-Kreis: Der Weg hinaus steht im Fuß.",
   "Where a picture alone in its paragraph is loaded from, by the address the text gives it; without an answer it stays a link. For a text whose pictures the page itself serves. Keep the function the same between renders.": "Woher ein Bild geladen wird, das allein in seinem Absatz steht, nach der Adresse im Text; ohne Antwort bleibt es ein Link. Für einen Text, dessen Bilder die Seite selbst ausliefert. Die Funktion soll zwischen den Renderings dieselbe bleiben.",
-  "What it holds is a text to read: its body has the focus, so the keys scroll it, and Enter presses no button by itself.": "Es enthält einen Text zum Lesen: Der Fokus liegt auf dem Text, sodass die Tasten ihn scrollen und Enter von sich aus keinen Button drückt."
+  "What it holds is a text to read: its body has the focus, so the keys scroll it, and Enter presses no button by itself.": "Es enthält einen Text zum Lesen: Der Fokus liegt auf dem Text, sodass die Tasten ihn scrollen und Enter von sich aus keinen Button drückt.",
+  "A terminal, or a command for one": "Ein Terminal oder ein Befehl dafür",
+  "Starting an install, in the app for Windows and Linux": "Eine Installation starten, in der App für Windows und Linux"
 }

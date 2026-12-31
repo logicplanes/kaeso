@@ -312,7 +312,10 @@ export async function compare(sides, ts) {
 
   // ---- values as they run: names of variants, tokens, icons
   const place = (name, at) => (at && !at.startsWith("[") ? `${name}.${at}` : `${name}${at}`);
+  /** An icon: its shapes, each a tag with attributes. Its name is what an app uses, so new lines are a look, not something gone. */
+  const isDrawing = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => Array.isArray(x) && typeof x[0] === "string" && x[1]?.constructor === Object);
   const flat = (v, path = "", out = new Map(), depth = 0) => {
+    if (isDrawing(v)) return out.set(path, JSON.stringify(v));
     // A list of plain values: which ones it has matters, not where each stands.
     if (Array.isArray(v) && v.every((x) => typeof x !== "object")) {
       for (const x of v) out.set(`${path}[${JSON.stringify(x)}]`, "there");
