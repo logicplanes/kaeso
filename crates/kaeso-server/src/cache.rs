@@ -49,6 +49,11 @@ const REFUSED_TOKEN_TTL: Duration = Duration::from_secs(600);
 
 const FLIGHT_IDLE: Duration = Duration::from_secs(60);
 
+// How long callers wait for another's load of the same entry before one of them loads it as well,
+// since a load whose server vanished in the middle of a statement may never end. Shorter than
+// `WARM_EVERY`, so the next look finds the entry free.
+const LANDS_WITHIN: Duration = Duration::from_secs(4);
+
 // An entry is only asked for within its own quarter of an hour.
 const USUAL_DAYS_TTL: Duration = Duration::from_secs(15 * 60);
 const USUAL_DAYS_BYTES: u64 = 16 * 1024 * 1024;
@@ -89,8 +94,9 @@ impl Subscription {
     }
 }
 
+// Each lane says whether its last flight was given back before it landed.
 #[derive(Clone)]
-pub struct Flights(Cache<String, Arc<Mutex<()>>>);
+pub struct Flights(Cache<String, Arc<Mutex<bool>>>);
 
 impl std::fmt::Debug for Flights {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -99,11 +105,26 @@ impl std::fmt::Debug for Flights {
 }
 
 pub struct Flight {
-    _guard: OwnedMutexGuard<()>,
+    lane: OwnedMutexGuard<bool>,
     waited: bool,
+    takes_over: bool,
 }
 
 impl Flight {
+    fn on(mut lane: OwnedMutexGuard<bool>, waited: bool) -> Flight {
+        let takes_over = std::mem::take(&mut *lane);
+        Flight {
+            lane,
+            waited,
+            takes_over,
+        }
+    }
+
+    // Its load goes on, and whoever waited longest loads as well.
+    fn give_back(mut self) {
+        *self.lane = true;
+    }
+
     /// Whether another flight had to land first.
     pub fn waited(&self) -> bool {
         self.waited
@@ -120,9 +141,9 @@ impl Flights {
         )
     }
 
-    async fn lane(&self, key: &str) -> Arc<Mutex<()>> {
+    async fn lane(&self, key: &str) -> Arc<Mutex<bool>> {
         self.0
-            .get_with_by_ref(key, async { Arc::new(Mutex::new(())) })
+            .get_with_by_ref(key, async { Arc::new(Mutex::new(false)) })
             .await
     }
 
@@ -135,16 +156,28 @@ impl Flights {
     pub async fn board(&self, key: &str) -> Flight {
         let lane = self.lane(key).await;
         match lane.clone().try_lock_owned() {
-            Ok(guard) => Flight {
-                _guard: guard,
-                waited: false,
-            },
-            Err(_) => Flight {
-                _guard: lane.lock_owned().await,
-                waited: true,
-            },
+            Ok(guard) => Flight::on(guard, false),
+            Err(_) => Flight::on(lane.lock_owned().await, true),
         }
     }
+
+    // `None` while another flight is under way.
+    async fn try_board(&self, key: &str) -> Option<Flight> {
+        let lane = self.lane(key).await.try_lock_owned().ok()?;
+        Some(Flight::on(lane, false))
+    }
+}
+
+// Waits for `load`, and gives its flight back when it takes longer than others are to wait.
+async fn landing<T>(flight: &mut Option<Flight>, load: impl Future<Output = T>) -> T {
+    tokio::pin!(load);
+    if let Ok(loaded) = tokio::time::timeout(LANDS_WITHIN, &mut load).await {
+        return loaded;
+    }
+    if let Some(flight) = flight.take() {
+        flight.give_back();
+    }
+    load.await
 }
 
 type Reload<V> = Arc<dyn Fn() -> BoxFuture<'static, Result<Option<V>, String>> + Send + Sync>;
@@ -460,10 +493,10 @@ where
         warm: Arc<Warm<V>>,
         reload: Reload<V>,
     ) -> usize {
-        let Ok(guard) = self.flights.lane(&key).await.try_lock_owned() else {
+        let Some(flight) = self.flights.try_board(&key).await else {
             return 0;
         };
-        self.reload(key, seen, || reload(), guard, warm).await;
+        self.reload(key, seen, || reload(), flight, warm).await;
         1
     }
 
@@ -481,11 +514,11 @@ where
     {
         if seen.subscribed
             && h.until.saturating_duration_since(Instant::now()) <= self.fresh_enough()
-            && let Ok(guard) = self.flights.lane(key).await.try_lock_owned()
+            && let Some(flight) = self.flights.try_board(key).await
         {
             let cache = self.clone();
             let (key, warm) = (key.to_owned(), h.warm.clone());
-            tokio::spawn(async move { cache.reload(key, seen, load, guard, warm).await });
+            tokio::spawn(async move { cache.reload(key, seen, load, flight, warm).await });
         }
     }
 
@@ -505,7 +538,8 @@ where
             if let Some(h) = self.held(key, self.subscription.seen()).await {
                 return Ok(Some(h.value));
             }
-            flight = None;
+            // Everyone tries again after a load that failed, but only one while another goes on.
+            flight = flight.filter(|f| f.takes_over);
         }
         let dropped = self.dropped.load(Ordering::Acquire);
         let mut version = None;
@@ -520,7 +554,7 @@ where
                 None => {}
             }
         }
-        let Some(value) = load().await? else {
+        let Some(value) = landing(&mut flight, load()).await? else {
             return Ok(None);
         };
         let value = Arc::new(value);
@@ -545,7 +579,7 @@ where
         key: String,
         seen: Seen,
         load: F,
-        guard: OwnedMutexGuard<()>,
+        flight: Flight,
         warm: Arc<Warm<V>>,
     ) where
         F: FnOnce() -> Fut,
@@ -559,14 +593,15 @@ where
                 if self.dropped.load(Ordering::Acquire) == dropped {
                     self.keep(&key, Arc::new(value), seen, left, warm).await;
                 }
-                drop(guard);
+                drop(flight);
                 return;
             }
             Some(Shared::Missing(version)) => Some(version),
             Some(Shared::Found(..)) => self.version(&key).await,
             None => None,
         };
-        let loaded = load().await;
+        let mut flight = Some(flight);
+        let loaded = landing(&mut flight, load()).await;
         let undisturbed =
             self.subscription.still(seen) && self.dropped.load(Ordering::Acquire) == dropped;
         match loaded {
@@ -587,7 +622,7 @@ where
                 tracing::debug!(cache = self.name, error = %e, "cannot refresh a cache entry ahead of time; it expires as usual");
             }
         }
-        drop(guard);
+        drop(flight);
     }
 
     async fn remember(&self, key: &str, value: Arc<V>, seen: Seen, left: Duration) {
@@ -868,10 +903,10 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
         if let Some(l) = self.loaded(&key, seen).await {
             l.warm.reload_with(&load);
             if l.at.elapsed() >= self.refresh_after
-                && let Ok(guard) = self.flights.lane(&key).await.try_lock_owned()
+                && let Some(flight) = self.flights.try_board(&key).await
             {
                 let cache = self.clone();
-                tokio::spawn(async move { cache.reload(key, seen, load, guard, l.warm).await });
+                tokio::spawn(async move { cache.reload(key, seen, load, flight, l.warm).await });
             }
             return Ok(Some(l.value));
         }
@@ -892,7 +927,7 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
         key: String,
         seen: Seen,
         load: F,
-        guard: OwnedMutexGuard<()>,
+        flight: Flight,
         warm: Arc<Warm<V>>,
     ) where
         F: FnOnce() -> Fut,
@@ -900,7 +935,8 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
         E: std::fmt::Display,
     {
         let dropped = self.dropped.load(Ordering::Acquire);
-        let loaded = load().await;
+        let mut flight = Some(flight);
+        let loaded = landing(&mut flight, load()).await;
         let undisturbed =
             self.subscription.still(seen) && self.dropped.load(Ordering::Acquire) == dropped;
         match loaded {
@@ -911,7 +947,7 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
                 tracing::debug!(cache = self.name, error = %e, "cannot refresh a cache entry ahead of time; it expires as usual");
             }
         }
-        drop(guard);
+        drop(flight);
     }
 
     // Loads again, before they run out, the entries `kept_warm_for` says callers may still want.
@@ -959,10 +995,10 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
         warm: Arc<Warm<V>>,
         reload: Reload<V>,
     ) -> usize {
-        let Ok(guard) = self.flights.lane(&key).await.try_lock_owned() else {
+        let Some(flight) = self.flights.try_board(&key).await else {
             return 0;
         };
-        self.reload(key, seen, || reload(), guard, warm).await;
+        self.reload(key, seen, || reload(), flight, warm).await;
         1
     }
 
@@ -997,10 +1033,11 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
             if let Some(v) = self.held(&key, self.subscription.seen()).await {
                 return Ok(Some(v));
             }
-            flight = None;
+            // Everyone tries again after a load that failed, but only one while another goes on.
+            flight = flight.filter(|f| f.takes_over);
         }
         let dropped = self.dropped.load(Ordering::Acquire);
-        let Some(value) = load().await? else {
+        let Some(value) = landing(&mut flight, load()).await? else {
             return Ok(None);
         };
         let value = Arc::new(value);
@@ -1806,6 +1843,97 @@ mod tests {
 
     async fn current(cache: &MemoryCache<String>) -> Option<Arc<String>> {
         cache.held("org:p:openai", cache.subscription.seen()).await
+    }
+
+    // Answers with how many times it was called; the second call never comes back.
+    fn losing_the_second(
+        loads: &Arc<AtomicUsize>,
+    ) -> impl FnOnce() -> BoxFuture<'static, Result<Option<String>, String>>
+    + Clone
+    + Send
+    + Sync
+    + 'static {
+        let loads = loads.clone();
+        move || {
+            async move {
+                let n = loads.fetch_add(1, Ordering::SeqCst) + 1;
+                if n == 2 {
+                    futures::future::pending::<()>().await;
+                }
+                Ok(Some(format!("v{n}")))
+            }
+            .boxed()
+        }
+    }
+
+    async fn soon<T>(answer: impl Future<Output = T>) -> T {
+        tokio::time::timeout(LANDS_WITHIN * 100, answer)
+            .await
+            .unwrap_or_else(|_| panic!("it waits for a load that never comes back"))
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_refresh_that_never_comes_back_holds_no_request_up_for_good() {
+        let subscription = Arc::new(Subscription::default());
+        subscription.set(true);
+        let is = |n: usize| Ok(Some(Arc::new(format!("v{n}"))));
+
+        let memory = memory_cache(&subscription);
+        let loads = Arc::new(AtomicUsize::new(0));
+        let ask = || memory.get_or_refresh("org", "p:openai", losing_the_second(&loads));
+        assert_eq!(ask().await, is(1));
+        assert_eq!(ask().await, is(1), "its refresh is the one that is lost");
+        memory.memory.invalidate("org:p:openai").await;
+        assert_eq!(soon(ask()).await, is(3));
+        assert_eq!(ask().await, is(3), "the entry is kept as ever");
+
+        let mut tiered = cache(&subscription);
+        tiered.refresh_after = Duration::ZERO;
+        let loads = Arc::new(AtomicUsize::new(0));
+        let ask = || tiered.get_or_refresh("k", losing_the_second(&loads));
+        assert_eq!(ask().await, is(1));
+        assert_eq!(ask().await, is(1), "its refresh is the one that is lost");
+        tiered.memory.invalidate("k").await;
+        assert_eq!(soon(ask()).await, is(3));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_request_whose_load_never_comes_back_holds_no_other_up_for_good() {
+        let subscription = Arc::new(Subscription::default());
+        let lost = || futures::future::pending::<Result<Option<String>, String>>();
+        let loads = || futures::future::ready(Ok::<_, String>(Some("v".to_owned())));
+        let loaded = Ok(Some(Arc::new("v".to_owned())));
+
+        let memory = memory_cache(&subscription);
+        tokio::select! {
+            biased;
+            _ = memory.get_or_load("org", "p:openai", lost) => panic!("it never ends"),
+            found = soon(memory.get_or_load("org", "p:openai", loads)) => assert_eq!(found, loaded),
+        }
+
+        let tiered = cache(&subscription);
+        tokio::select! {
+            biased;
+            _ = tiered.get_or_load("k", lost) => panic!("it never ends"),
+            found = soon(tiered.get_or_load("k", loads)) => assert_eq!(found, loaded),
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_slow_load_is_not_repeated_by_everyone_who_waits_for_it() {
+        let subscription = Arc::new(Subscription::default());
+        subscription.set(true);
+        let cache = memory_cache(&subscription);
+        let loads = AtomicUsize::new(0);
+        let slow = || async {
+            loads.fetch_add(1, Ordering::SeqCst);
+            tokio::time::sleep(LANDS_WITHIN * 3 / 2).await;
+            Ok::<_, String>(Some("v".to_owned()))
+        };
+        let asked = (0..32).map(|_| cache.get_or_load("org", "p:openai", slow));
+        let all = futures::future::join_all(asked).await;
+        assert!(all.iter().all(|found| matches!(found, Ok(Some(_)))));
+        assert_eq!(loads.load(Ordering::SeqCst), 2, "one of them took over");
     }
 
     #[tokio::test]
