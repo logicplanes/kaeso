@@ -555,6 +555,12 @@ export const client = new OpenAI({ baseURL: "https://kaeso.example.com/v1" });
 
 站点自身的文字，例如**在 GitHub 上编辑**或搜索，位于 `apps/docs/src/i18n/messages/en.ts`、`de.ts` 和 `zh-CN.ts` 中，并带有类型，缺少翻译会导致类型检查失败。
 
+## README 中的图形
+
+`.github/assets` 中的标志、图表和部署按钮都是成对的 SVG 文件，一个用于浅色页面，一个用于深色页面。GitHub 根据设备的主题或在 GitHub 上设置的模式选择文件。如果有人为白天选择了深色主题，或者切换主题后没有重新加载页面，GitHub 就会选错。因此每个文件还带有一个 `<style>`，当所在页面使用另一种主题时，它会用另一个文件的颜色来绘制。
+
+重新绘制时，请让两个文件除颜色外保持一致，并保留 `<style>` 及其替换的每一种颜色。如果一对文件不匹配，`node --test scripts/readme-pictures.test.mjs` 会失败。更改按钮后，请在 `packages/ui/brand-assets.json` 中填入新的 SHA-256 哈希值。
+
 ## README 中的录屏
 
 README 顶部有一段控制台的短录屏，分浅色和深色两个版本：`.github/assets/demo-light.gif` 和 `.github/assets/demo-dark.gif`，GitHub 会按读者的主题显示对应的一个。`apps/console/scripts/demo.mjs` 用 Playwright 在开发栈及其种子组织上录制这两个版本，画面里只有模拟服务商、它的占位密钥和种子数据里虚构的人员。画面从头到尾保持不变，是一个显示完整控制台的窗口：

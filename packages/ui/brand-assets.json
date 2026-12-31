@@ -4730,11 +4730,11 @@
       "files": [
         {
           "file": ".github/assets/badges/launch-on-aws-light.svg",
-          "sha256": "789c175e11fcb2e9fbdedb0b4fb23554d122678cd0c5d715a50a157050a9ba40"
+          "sha256": "fd0245ff920b47b934ca8310b86716f5e4ecac5e005478200a49d24a8a82c052"
         },
         {
           "file": ".github/assets/badges/launch-on-aws-dark.svg",
-          "sha256": "adcb472c23ff9b5be8bdc290d3e76c9879013685a4616acc297a9f94622a703e"
+          "sha256": "0e14a426ac527759fe7c1e85472fc675d569cac3a6afce0af6aceff8659e4bb3"
         }
       ],
       "basis": "Kaeso's own drawing."
@@ -4748,11 +4748,11 @@
       "files": [
         {
           "file": ".github/assets/badges/deploy-to-azure-light.svg",
-          "sha256": "a3958faee62665b25dc4096eba8178b8b9f36fe3c29383cedd32107d2eec35b9"
+          "sha256": "48d0ea54b1ccc737fedefb04c8fe4eb307809969bfd41a9fb1bf922faf6dc6b5"
         },
         {
           "file": ".github/assets/badges/deploy-to-azure-dark.svg",
-          "sha256": "184e79ed4f750944d0cde1b8831e517edb116a4e6ef1964055d5d025a8144e01"
+          "sha256": "2af748f5927d9efd38b8de24cfefc2f267c7051cc1a46db4e542d7fdd03e2643"
         }
       ],
       "basis": "Kaeso's own drawing."
@@ -4766,11 +4766,11 @@
       "files": [
         {
           "file": ".github/assets/badges/open-in-cloud-shell-light.svg",
-          "sha256": "d81f8005d298e14274a1df87718e924416defd4e2bcd95545b855be689998bdf"
+          "sha256": "d62d20c08db12b43ccd35d98a1e5d302b83081786ffb6b307bca695ae067d083"
         },
         {
           "file": ".github/assets/badges/open-in-cloud-shell-dark.svg",
-          "sha256": "8b15cd1085b1537dd4dc0318a716703b20e3e7fe3b585f516e60f16bb63797f6"
+          "sha256": "af9339d1d5ffe1934f1e610d6b23a427274ecb797292cc1fd57476d1e6110526"
         }
       ],
       "basis": "Kaeso's own drawing."
@@ -4784,11 +4784,11 @@
       "files": [
         {
           "file": ".github/assets/badges/deploy-to-digitalocean-light.svg",
-          "sha256": "88608fd1751917a3f155c350e805b3f934fd2b5b74374257dd77ea883e349b1e"
+          "sha256": "9df76b42d5bf4bba14ce6337ab4873d648ed9da090bf2ca8b3bc3fd4ba0034c3"
         },
         {
           "file": ".github/assets/badges/deploy-to-digitalocean-dark.svg",
-          "sha256": "5003d46c4d739217c516473125fc07b521ae4b654eafd970055e195299b35c58"
+          "sha256": "f13cd1cab4d2ed228d2750ffccbb0579312c19853bbb6580d0d67af8d9fd8c28"
         }
       ],
       "basis": "Kaeso's own drawing."
@@ -4802,11 +4802,11 @@
       "files": [
         {
           "file": ".github/assets/badges/install-on-kubernetes-light.svg",
-          "sha256": "5a773584c6ccdc2919cdc23fad3d53608aaf6640ed49a17c5b123b0c637af2a9"
+          "sha256": "6305e1019e2fdb3faa94929e9438413cae4904712be03363cdc88cccd6b8b992"
         },
         {
           "file": ".github/assets/badges/install-on-kubernetes-dark.svg",
-          "sha256": "5b7f7573c87b06c2a0899ea1b6cc525959e53d17a3f40d8661160bfe6fc49d79"
+          "sha256": "4349275992221ef5fbbe856c0e4140f564f057f08d7281572210b3d69790100d"
         }
       ],
       "basis": "Kaeso's own drawing."
@@ -4820,11 +4820,11 @@
       "files": [
         {
           "file": ".github/assets/badges/deploy-to-render-light.svg",
-          "sha256": "b2a3fd73eb376167b3e54fdf9848f1107283f9f5413e04bf7e9668fca823c801"
+          "sha256": "7e88398acbc0311bc5c836685722bed53724683d304089e5fde90a501aafd3ef"
         },
         {
           "file": ".github/assets/badges/deploy-to-render-dark.svg",
-          "sha256": "4782bdf4094d7303d2497948898362ecde00b8b514f480479580a8d81488eb19"
+          "sha256": "6ba68e16a482c409460979466ca44af5e53ad8d7f20730f078dde72994cc518a"
         }
       ],
       "basis": "Kaeso's own drawing."
