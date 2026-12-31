@@ -15,7 +15,7 @@ A Codex thread that started on a GPT model, or that called a freeform tool, hold
 | --- | --- |
 | `custom_tool_call` (a freeform tool, such as Codex's `apply_patch`) | `Block::ToolCall` named as the tool (`<namespace>__<name>` with a `namespace`), its `input` text as the argument `input` |
 | `custom_tool_call_output` | `Block::ToolResult`, read like a `function_call_output` |
-| `local_shell_call` | `Block::ToolCall` named `local_shell`, its `action` object as the arguments |
+| `local_shell_call` | `Block::ToolCall` named `local_shell`, its `action` object as the arguments; without a `call_id` its `id` stands for it |
 | `local_shell_call_output` | `Block::ToolResult` for the call its `id` names; Codex sends a `function_call_output` instead |
 
 A converted call joins the assistant turn next to it, and a converted result the user turn next to it, as `function_call` and `function_call_output` items do. Parallel calls stay one turn, and their results follow it directly, as Chat Completions requires.
@@ -28,6 +28,7 @@ For models whose entry in Codex's catalogue sets `use_responses_lite`, such as t
 
 - **Without `tools`.** The items' tools become the request's tools and are treated like tools sent in `tools`: [namespaces](cross-format.md#tool-namespaces) are flattened, [freeform tools](cross-format.md#freeform-tools) become functions, and a hosted web search follows the provider's rules. A tool in `functions` keeps its bare name, because Codex expects calls to it without a namespace. Calls come back under Codex's names, whole and streamed. `kaeso-adapted` names each item, such as `additional tools at_…`.
 - **With `tools`, from Codex.** The thread has moved to another model: `tools` lists every tool Codex runs now, an empty list included, and an item with the namespace `functions` is the former model's list. The items are left out, and `kaeso-left-out` names them as `additional_tools`. Earlier calls to their tools stay in the conversation ([Codex tool history](#tool-history)).
+- **With `tools` that hold at most a web search, from Codex.** Codex's built-in Bedrock and Google providers keep the current list in the conversation, so the items' tools count as without `tools`. The thread has moved to another model only if a `developer` message comes before the first item, or one with `<model_switch>` after the last.
 - **With `tools`, from another app.** The items' tools join those in `tools`, and `kaeso-adapted` names each item.
 - **One tool for each name.** The request's own definition is used before an item's, and a later item's before an earlier one's. The request's own tools come first, then the items' in the order of the conversation, so a growing conversation keeps its beginning in the prompt cache.
 
@@ -41,7 +42,12 @@ When Codex runs subagents, the agents write to each other with `agent_message` i
 - **Text.** The message's `input_text` and `output_text` parts, and its `encrypted_content` parts, which Codex fills with the task's plain text. Codex's own header (`Message Type: …`, `Sender: …`) stays at the start; without one, the text starts with `Message from <author> to <recipient>:`.
 - **Left out.** The item's `id`, which only OpenAI can resolve. Each message is named in the reply's `kaeso-adapted` header, such as `agent message amsg_…`.
 
-An `encrypted_content` that is ciphertext, one unbroken run of base64, can be read only at OpenAI, so it is `Unsupported` everywhere else, as is a part of another type. OpenAI encrypts what a GPT model writes into the parameters Codex marks `encrypted: true`, the `message` of `spawn_agent`, `send_message` and `followup_task`.
+OpenAI encrypts what a GPT model writes into the parameters Codex marks `encrypted: true`, the `message` of `spawn_agent`, `send_message` and `followup_task`. Such an `encrypted_content`, one unbroken run of base64, can be read only at OpenAI. Everywhere else:
+
+- **A task the agent still has to do or is working on** is `Unsupported`, because the model would work without knowing its task. The error names the ways out. A task (`NEW_TASK`) is over once a new user message or task follows what a model made of it.
+- **Any other encrypted message**, such as a finished task or a `MESSAGE` from a subagent, keeps Codex's header, and a note stands for its text: that only OpenAI's models can read it. `kaeso-left-out` names the message.
+
+A part of another type is `Unsupported`.
 
 An OpenAI API key gets the items as sent. The route of a ChatGPT plan refuses them, so for a provider key that is a ChatGPT account each becomes items that route takes, in the same place:
 
@@ -49,7 +55,7 @@ An OpenAI API key gets the items as sent. The route of a ChatGPT plan refuses th
 - **Ciphertext** stays encrypted. OpenAI also reads it in the arguments of a call to one of Codex's `collaboration` tools, so it goes as the `message` of a `send_message` call with a `call_id` made from the item's `id`, followed by the call's output, `Delivered.`, and a `user` message with Codex's header that points to the call. A message the agent wrote itself is the call and its output only.
 - **The same bytes on every turn.** Nothing in the converted items depends on the time or the request, so the prompt cache keeps the conversation's beginning.
 
-Fixtures: `openai_responses/providers/xai/requests/codex-multi-agent.json` (a subagent's first request) and `codex-multi-agent-root.json` (the root agent's later turn), and with ciphertext `openai_responses/requests/codex-subagent-encrypted-task.json` and `codex-root-agent-messages.json`.
+Fixtures: `openai_responses/providers/xai/requests/codex-multi-agent.json` (a subagent's first request) and `codex-multi-agent-root.json` (the root agent's later turn), and with ciphertext `openai_responses/requests/codex-subagent-encrypted-task.json`, `codex-root-agent-messages.json` and `codex-subagent-model-switch.json`.
 
 ## Text from outside
 
@@ -60,4 +66,30 @@ Codex writes text it doesn't trust, such as a thread's goal (`goal_objective`), 
 - **Reports of a running script.** A script that Codex's `exec` runs can report while it works, with a further `custom_tool_call_output` for a call that has its result, named `exec`. Other providers take one result for each call, so a report is a message as well, `<external_exec>…</external_exec>`.
 - **Left out.** The item's `id`, `namespace` and other fields that describe it. Each item is named in `kaeso-adapted`, such as `tool output fco_…`.
 
-An output with `encrypted_content`, such as a memory hook's, can be read only at OpenAI and is `Unsupported` everywhere else. Fixtures: `codex-goal.json`, `codex-goal-between-results.json`, `codex-tool-output-parts.json` and `codex-hook-encrypted.json` in `openai_responses/requests`.
+MCP servers and hooks can write an output only OpenAI's models read, an `encrypted_content` part. For every other provider a note stands in the part's place, here and in the results of calls, and `kaeso-left-out` names the output. Fixtures: `codex-encrypted-results.json`, `codex-goal.json`, `codex-goal-between-results.json`, `codex-tool-output-parts.json` and `codex-hook-encrypted.json` in `openai_responses/requests`.
+
+## Tool search
+
+With many tools, such as those of several MCP servers, Codex lists only some and adds OpenAI's `tool_search` tool with `execution: "client"`: Codex searches the rest itself and returns what it finds in a `tool_search_output` item. OpenAI gets all of it as sent. Every other provider, in every format, gets it as an ordinary tool:
+
+- **The tool** becomes a function named `tool_search` with its own description and parameters. `kaeso-adapted` names it by its path, such as `tools[3]`.
+- **The search in the conversation** becomes a call and its result, which lists the names of the tools found.
+- **The tools found** join the request's tools by the rules for [`additional_tools` items](#tools-in-the-conversation), each name once. Without a `tool_search` tool in the request they stay out, because `tools` then lists every tool Codex runs.
+- **Replies.** A call of `tool_search` comes back as a `tool_search_call` item with an object as its `arguments` and an `id` starting with `tsc_`. A stream sends the item whole once the call is complete.
+
+A provider without tool search can't load tools later. It gets function tools with `defer_loading: true` at once, without the field, which `kaeso-left-out` names. A `tool_search` that OpenAI runs itself is left out with its calls and outputs. A function tool that is also named `tool_search` is `Unsupported` beside Codex's. Fixture: `openai_responses/requests/codex-tool-search.json`.
+
+## Compacted conversations and generated images
+
+OpenAI replaces the start of a long conversation with a `compaction` or `context_compaction` item (`compaction_summary` in older versions of Codex), and leaves a generated image as an `image_generation_call`. OpenAI gets these items as sent, and so do custom providers, which can be a proxy in front of OpenAI (`ResponsesProfile::openai_items`). Every other provider, in every format, gets this in their place:
+
+- **An encrypted summary**, which only OpenAI can read, becomes a `user` message that says that an earlier part of the conversation is missing. `kaeso-left-out` names the item's type. SpaceX gets its own summaries back.
+- **A readable summary** becomes a `user` message with its text, named in `kaeso-adapted`, such as `compaction cmp_…`.
+- **An item without a summary** is left out.
+- **A generated image** becomes a line of the assistant's with its description, `[Generated an image: …]`, without the image. SpaceX gets the item as sent.
+
+A `compaction_trigger` asks the provider for such a summary. Codex sends it when its provider is named `OpenAI` or has `remote_compaction = "v2"`. Only OpenAI can answer it, so it is `Unsupported` everywhere else, with a message that names the setting to change. Fixture: `openai_responses/requests/codex-compacted.json`.
+
+## One tool call at a time
+
+Codex sends `parallel_tool_calls: false` for every model its catalogue doesn't list. Gemini, Amazon Bedrock and the Chat Completions providers whose profile refuses the field have no such setting. A request in the Responses format therefore gets a sentence at the end of the system prompt that asks for one call at a time, and `kaeso-adapted` names `parallel_tool_calls`. A request without tools goes without the field, and `kaeso-left-out` names it. From an app in another format, `false` stays `Unsupported` there, because the provider can't promise it.

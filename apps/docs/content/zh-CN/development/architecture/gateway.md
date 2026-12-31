@@ -61,6 +61,7 @@ Platform API 请求通过会话 Cookie、具有平台访问权限的 API 密钥�
 | `kaeso-crypto` | 信封加密（AES-256-GCM）、主密钥环、密码、TOTP、自动脱敏的机密类型，Kaeso 所建每个连接的 TLS 设置（优先使用混合后量子密钥交换），以及对 KPMR 目录和版本的 Ed25519 与 ML-DSA-87 签名的验证 |
 | `kaeso-mail` | SMTP 发送和每一封邮件，支持三种语言（[邮件](emails.md)） |
 | `kaeso-update` | 不含 I/O 的更新逻辑：版本清单、更新策略、更新器协议，以及早期版本接受而新版本会拒绝的网关设置（[更新](updates.md)） |
+| `kaeso-file` | 不含 I/O 的配置文件处理：`kaeso.toml` 包含网关提供的全部内容；该 crate 读取并检查它，指出每个错误所在的行和列，并将其转换为 `kaeso-core` 的类型。网关目前还不读取这种文件 |
 | `kaeso-mcp` | 不含 I/O 的 MCP 消息处理：原样保留每个成员的 JSON-RPC 信封、协议版本、请求元数据、请求头检查、错误码，以及工具在 Kaeso 之外使用的名称 |
 | `kaeso-updater` | 可选的更新器，Kaeso 中唯一与 Docker 通信的部分（[更新](updates.md)） |
 | `kaeso-testkit` | 仅用于测试：开发和测试数据库、基于 KPP fixture 构建的模拟服务商，以及模拟身份提供商 |
@@ -152,13 +153,13 @@ cargo xtask kpmr
 | `media_jobs` | 1 分钟 | 向服务商询问尚未计费的已启动视频和图片生成，为已结束的计费，并续期仍在运行的任务在硬性预算中占用的金额（[视频](../../api/videos.md#费用和日志)） |
 | `notifications` | 1 分钟 | 在实例时区早上 8:31 发送等待中的摘要、每月成本报告和每周摘要（[邮件](emails.md#通知)） |
 | `mcp_sync` | 1 分钟 | 同步 `mcp_servers.sync_interval` 已过的每个 MCP 服务器的工具 |
-| `update_check` | 1 分钟 | 到期时检查新版本，并启动自动更新（[更新](updates.md)） |
+| `update_check` | 1 分钟 | 到期时检查新版本，并启动自动更新（[更新](updates.md)）；随后读取 Kaeso 维护者发布的公告 |
 | `batches` | 5 分钟 | 向服务商询问未完成的批处理并记录其用量 |
 | `kpmr_sync` | 1 分钟 | 到期时获取模型数据（[模型数据](#模型数据)） |
 | `exchange_rates` | 5 分钟 | 在上次成功获取 6 小时后、或上次失败 15 分钟后获取欧洲央行的参考汇率（[货币](../../concepts/currencies.md)） |
 | `model_lines` | 10 分钟 | 按各自的策略把每个项目的模型系列移到服务商最新的模型 |
 | `org_deletion` | 10 分钟 | 删除到期应删除的组织 |
-| `cleanup` | 1 小时 | 删除过期的会话、令牌和邀请、旧的智能体活动和 Webhook 投递，以及 30 天前的用量写入 ID 和已存储响应的记录，移除由早期版本归档的密钥所遗留的限额，并撤销未使用的智能体 |
+| `cleanup` | 1 小时 | 删除过期的会话、令牌和邀请、旧的智能体活动和 Webhook 投递、已结束的公告，以及 30 天前的用量写入 ID 和已存储响应的记录，移除由早期版本归档的密钥所遗留的限额，并撤销未使用的智能体 |
 | `key_expiry_warnings` | 1 小时 | 在 API 密钥或平台密钥到期前 7 天和 1 天发送邮件 |
 | `model_lifecycle` | 1 小时 | 发送模型停用的公告和警告，并在停用当天迁移到替代模型或添加替代模型（[模型生命周期](../../concepts/model-lifecycle.md)） |
 

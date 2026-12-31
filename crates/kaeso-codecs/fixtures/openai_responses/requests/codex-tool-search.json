@@ -1,0 +1,205 @@
+{
+  "model": "kimi-k3.1-pro",
+  "instructions": "You are Codex, a coding agent. You and the user share a workspace.",
+  "input": [
+    {
+      "type": "message",
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "The workspace is /workspace/notes."
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Send Ada the word count of notes.txt."
+        }
+      ]
+    },
+    {
+      "type": "tool_search_call",
+      "id": "tsc_search1",
+      "call_id": "call_search1",
+      "status": "completed",
+      "execution": "client",
+      "arguments": {
+        "query": "send mail"
+      }
+    },
+    {
+      "type": "tool_search_output",
+      "call_id": "call_search1",
+      "status": "completed",
+      "execution": "client",
+      "tools": [
+        {
+          "type": "namespace",
+          "name": "mcp__example_mail",
+          "description": "Reads and sends mail.",
+          "tools": [
+            {
+              "type": "function",
+              "name": "send_mail",
+              "description": "Sends a mail.",
+              "strict": false,
+              "defer_loading": true,
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "to": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "to",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "type": "function",
+              "name": "list_mail",
+              "description": "Lists the newest mail.",
+              "strict": false,
+              "defer_loading": true,
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "id": "fc_1",
+      "call_id": "call_count",
+      "name": "exec_command",
+      "arguments": "{\"cmd\":\"wc -w notes.txt\"}"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_count",
+      "output": "120 notes.txt"
+    },
+    {
+      "type": "function_call",
+      "id": "fc_2",
+      "call_id": "call_mail",
+      "namespace": "mcp__example_mail",
+      "name": "send_mail",
+      "arguments": "{\"to\":\"ada@example.com\",\"text\":\"notes.txt has 120 words.\"}"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_mail",
+      "output": "Sent."
+    },
+    {
+      "type": "tool_search_call",
+      "id": "tsc_search2",
+      "call_id": "call_search2",
+      "status": "completed",
+      "execution": "client",
+      "arguments": {
+        "query": "play music"
+      }
+    },
+    {
+      "type": "tool_search_output",
+      "call_id": "call_search2",
+      "status": "completed",
+      "execution": "client",
+      "tools": []
+    },
+    {
+      "type": "message",
+      "id": "msg_1",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "Ada has the count. I found no tool that plays music."
+        }
+      ],
+      "phase": "final_answer"
+    },
+    {
+      "type": "message",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Then add a task to thank her."
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "name": "exec_command",
+      "description": "Runs a command and returns its output.",
+      "strict": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "cmd": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cmd"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "type": "tool_search",
+      "execution": "client",
+      "description": "# Tool discovery\n\nSearches over deferred tool metadata and exposes matching tools for the next model call.\n\nYou have access to tools from the following sources:\n- Example Mail: Reads and sends mail.\n- Example Tasks",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of tools to return. Defaults to 8."
+          },
+          "query": {
+            "type": "string",
+            "description": "Search query for deferred tools."
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "tool_choice": "auto",
+  "parallel_tool_calls": true,
+  "reasoning": {
+    "effort": "high",
+    "summary": "auto"
+  },
+  "store": false,
+  "stream": true,
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "prompt_cache_key": "019a0e5e-0000-7000-8000-000000000000"
+}

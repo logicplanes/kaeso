@@ -1,4 +1,5 @@
 pub mod agents;
+pub mod announcements;
 pub mod kaeso_feedback;
 pub mod orgs;
 pub mod settings;
@@ -65,6 +66,8 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(i(InstanceSystemView), routes!(updates::job)))
         .routes(s.route(i(InstanceSystemView), routes!(usage_report::get)))
         .routes(s.route(a, routes!(usage_report::set)))
+        .routes(s.route(i(InstanceSystemView), routes!(announcements::get)))
+        .routes(s.route(a, routes!(announcements::set)))
         .routes(s.route(i(InstanceSystemView), routes!(kaeso_feedback::get)))
         .routes(s.route(a, routes!(kaeso_feedback::set)))
         .routes(s.route(i(InstanceAuditLogView), routes!(audit_list)))

@@ -9,7 +9,7 @@ OpenAI 以外的服务商使用 [OpenAI Responses](openai-responses.md) 时各�
 
 提供 Responses 的其他服务商（OpenAI 以外）会录制到 `fixtures/openai_responses/providers/<id>/`（[fixture](fixtures.md)）。它们的额外字段遵循 [OpenAI Responses](openai-responses.md) 的规则；本页列出每个服务商增加的内容。
 
-`PROVIDERS` 中的每个服务商都在其 `responses` 字段中指定一个 `kaeso_codecs::openai_responses::ResponsesProfile`，网关通过 `EgressCtx::with_responses_profile` 把它交给编码器。默认的 `ResponsesProfile::OPENAI` 按应用写出的样子发送请求。`ResponsesProfile::compatible(name)` 在 `tool_namespaces: false`（参见[工具命名空间](cross-format.md#工具命名空间)）、`custom_tools: false`（参见[自由格式工具](cross-format.md#自由格式工具)）和 `stores_responses: false` 上不同，因为目前只知道 OpenAI 会为 `previous_response_id` 保留回复；自定义服务商使用 `compatible`，因为只有 OpenAI 记载了命名空间和自由格式工具。
+`PROVIDERS` 中的每个服务商都在其 `responses` 字段中指定一个 `kaeso_codecs::openai_responses::ResponsesProfile`，网关通过 `EgressCtx::with_responses_profile` 把它交给编码器。默认的 `ResponsesProfile::OPENAI` 按应用写出的样子发送请求。`ResponsesProfile::compatible(name)` 在 `tool_namespaces: false`（参见[工具命名空间](cross-format.md#工具命名空间)）、`custom_tools: false`（参见[自由格式工具](cross-format.md#自由格式工具)）和 `stores_responses: false` 上不同，因为目前只知道 OpenAI 会为 `previous_response_id` 保留回复；自定义服务商使用 `compatible`，因为只有 OpenAI 记载了命名空间和自由格式工具，并带有 `openai_items()`。
 
 | 设置 | 编码器的行为 |
 |---|---|
@@ -18,6 +18,7 @@ OpenAI 以外的服务商使用 [OpenAI Responses](openai-responses.md) 时各�
 | `tool_schema_root(root)` | 把服务商不接受的函数工具根部联合合并为一个对象 schema；`ToolSchemaRoot::ObjectUnions` 保留由内联对象组成的联合（[联合类型的工具 schema](cross-format.md#联合类型的工具-schema)）。 |
 | `without_openai_encrypted_reasoning()` | 省略应用发回的、带 OpenAI 的 `encrypted_content` 的推理项。它是一个 Fernet 令牌（[Fernet 规范](https://github.com/fernet/spec/blob/master/Spec.md)），因此以 `gAAAAA` 开头，`fixtures/openai_responses/` 中 OpenAI 的每份录制都是如此。 |
 | `without_hosted_tools()` | 与 Chat Completions 一样省略托管的 `web_search`（[省略的工具](cross-format.md#省略的工具)），并在发送前拒绝其他任何托管工具，例如 `file_search`。用于会默默忽略它们的服务商。 |
+| `openai_items()` | 按应用写出的样子发送 `compaction`、`context_compaction`、`compaction_trigger` 和 `image_generation_call` item。用于自定义服务商，因为它可能是代理后面的 OpenAI；其他服务商收到的是一条消息（[压缩过的对话与生成的图片](codex.md#压缩过的对话与生成的图片)）。 |
 | `loose_tools(prefixes)` | 对 ID 以其中之一开头的模型，以 `strict: false` 发送函数工具，并在 `kaeso-adapted` 中逐一列出。用于拒绝严格工具的模型。 |
 
 ## SpaceX
@@ -34,7 +35,7 @@ OpenAI 以外的服务商使用 [OpenAI Responses](openai-responses.md) 时各�
 | 根部联合的分支并非都是内联对象、或根部带有 `allOf` 的工具参数（请求） | 一个对象 schema（`tool_schema_root(ToolSchemaRoot::ObjectUnions)`） | SpaceX 会以 `invalid_client_tool_schema` 拒绝它们（[联合类型的工具 schema](cross-format.md#联合类型的工具-schema)）。 |
 | 发回的 `reasoning` 项上的 `content: null`（请求） | 省略（`without_null_reasoning_content()`） | Codex 以这种方式发回之前的推理项。带着这个 `null` 时，SpaceX 无法读取该项的 `encrypted_content`（`Could not decode the compaction blob`）。 |
 | `usage.num_sources_used`、`num_server_side_tools_used`、`server_side_tool_usage_details`、`cost_in_usd_ticks`、`context_details` | 用量的 `raw` | Responses 应用会收到它们；Token 数按 OpenAI 的类型化字段处理。 |
-| 输入 item 类型（请求） | 仅 `XAI_INPUT_ITEMS`（`xai_input_items()`） | SpaceX 以 422 拒绝其他类型，并列出它接受的类型（`errors/recorded-codex-agent-message.json`）；它也接受该列表遗漏的 `custom_tool_call_output`（`responses/recorded-codex-gpt-history.json`）。`additional_tools` item 变为请求的工具或被省略（[对话中的 Codex 工具](codex.md#对话中的工具)）。Codex 的 `agent_message` 和没有 `call_id` 的 `function_call_output` 变为消息，`custom_tool_call`、`local_shell_call` 及其输出变为函数调用及其输出（参见 [Codex 工具历史](codex.md#工具历史)）；其他类型在发送前即为 `Unsupported`。 |
+| 输入 item 类型（请求） | 仅 `XAI_INPUT_ITEMS`（`xai_input_items()`） | SpaceX 以 422 拒绝其他类型，并列出它接受的类型（`errors/recorded-codex-agent-message.json`）；它也接受该列表遗漏的 `custom_tool_call_output`（`responses/recorded-codex-gpt-history.json`）。`additional_tools` item 变为请求的工具或被省略（[对话中的 Codex 工具](codex.md#对话中的工具)）。Codex 的 `agent_message` 和没有 `call_id` 的 `function_call_output` 变为消息，`custom_tool_call`、`local_shell_call` 及其输出变为函数调用及其输出（参见 [Codex 工具历史](codex.md#工具历史)），[Codex 工具搜索](codex.md#工具搜索)的 item 也是如此。由 OpenAI 加密的 `compaction` item 变为一条消息（[压缩过的对话与生成的图片](codex.md#压缩过的对话与生成的图片)）；其他类型在发送前即为 `Unsupported`。 |
 | 没有工具的请求中的 `tool_choice`（请求） | 省略 | SpaceX 拒绝它（`A tool_choice was set on the request but no tools were specified`），Codex 的辅助调用会这样发送（[省略的工具](cross-format.md#省略的工具)）。 |
 | `presence_penalty`（请求） | extras | SpaceX 会忽略它，并回显 `0.0`。 |
 | `max_output_tokens`（请求） | `sampling.max_output_tokens` | SpaceX 只把它用于可见输出，不用于推理 token（Responses 参考），与 [Chat Completions](openai-chat-model-makers.md#spacex) 相同。 |

@@ -159,7 +159,7 @@ How long the gateway waits for a whole request body, however steadily its parts 
 
 `server.max_connections` · integer · default `4096`
 
-Connections the gateway serves at once, from apps or a proxy in front. Further ones wait in the operating system's queue until one closes. The default matches Linux's default listen queue, `net.core.somaxconn`. Each open stream also holds a connection to its provider, so at startup the gateway raises its open-file limit as far as the system allows and warns when it stays below twice this number plus 256. `kaeso_connections_open` against `kaeso_connections_max` shows how close a gateway is to it ([metrics](monitoring.md#metrics)).
+Connections the gateway serves at once, from apps or a proxy in front. Up to 4,096 more wait in the operating system's queue until one closes, fewer where `net.core.somaxconn` is lower, as by default before Linux 5.4. To an app that waits, it looks like a slow answer. Beyond them, connecting itself takes seconds, as the client's system tries again. Each open stream also holds a connection to its provider, so at startup the gateway raises its open-file limit as far as the system allows and warns when it stays below twice this number plus 4,352. `kaeso_connections_open` against `kaeso_connections_max` shows how close a gateway is to it ([metrics](monitoring.md#metrics)).
 
 On a loopback `http` address, such as `http://localhost:8080`, the session cookie goes without `Secure` and the `__Host-` prefix, so the console works over plain HTTP on your computer.
 
@@ -450,6 +450,12 @@ How Kaeso was installed: `compose`, with the installer or Docker Compose, or `he
 `usage_report` · bool
 
 The anonymous [usage report](usage-report.md), once a day after a release check. Unset, nothing is sent until an instance admin agrees in the console; `on` sends it without asking, for installs nobody signs in to; `off` never sends it and doesn't ask. With `updates.check` off, it isn't sent either.
+
+#### `KAESO_ANNOUNCEMENTS`
+
+`announcements` · bool · default `true`
+
+Show each person once, when they open the console, what Kaeso's maintainers announce. The gateway fetches announcements after a release check from the server the release list comes from, checks that Kaeso signed them, and serves their pictures itself, so a browser asks nobody else. Nothing is sent back: nobody learns who saw one. Off fetches none; so does `updates.check` being off. Instance admins also turn them off in the console.
 
 #### `KAESO_FEEDBACK`
 

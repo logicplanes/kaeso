@@ -61,6 +61,7 @@ Eine Anfrage an die Platform API authentifiziert sich mit einem Sitzungscookie, 
 | `kaeso-crypto` | Envelope-Verschlüsselung (AES-256-GCM), der Schlüsselring der Hauptschlüssel, Passwörter, TOTP, die schwärzenden Typen für Geheimnisse die TLS-Einstellungen jeder Verbindung, die Kaeso öffnet, mit hybridem Post-Quanten-Schlüsselaustausch zuerst, und die Prüfung der Ed25519- und ML-DSA-87-Signaturen von KPMR-Katalog und Releases |
 | `kaeso-mail` | Der SMTP-Versand und jede E-Mail, in drei Sprachen ([E-Mails](emails.md)) |
 | `kaeso-update` | Updates ohne I/O: das Release-Manifest, die Update-Richtlinie, das Protokoll des Updaters und die Gateway-Einstellungen, die ein Release ablehnt, obwohl ein früheres sie annahm ([Updates](updates.md)) |
+| `kaeso-file` | Eine Konfigurationsdatei mit allem, was ein Gateway bereitstellt, `kaeso.toml`, ohne I/O: liest und prüft sie, nennt jeden Fehler mit Zeile und Spalte und macht daraus die Typen von `kaeso-core`. Das Gateway liest eine solche Datei noch nicht |
 | `kaeso-mcp` | MCP-Nachrichten ohne I/O: der JSON-RPC-Umschlag, der jedes Mitglied so behält, wie es geschrieben wurde, Protokollversionen, Anfrage-Metadaten, Header-Prüfungen, Fehlercodes und die Namen, die Tools außerhalb von Kaeso tragen |
 | `kaeso-updater` | Der optionale Updater, der einzige Teil von Kaeso, der mit Docker spricht ([Updates](updates.md)) |
 | `kaeso-testkit` | Nur für Tests: Datenbanken für Entwicklung und Tests, der aus den Fixtures von KPP gebaute Mock-Anbieter und ein Mock-Identitätsanbieter |
@@ -152,13 +153,13 @@ Jedes Gateway führt die Jobs in `crates/kaeso-server/src/jobs/mod.rs` aus, jede
 | `media_jobs` | 1 Minute | Fragt die Anbieter nach gestarteten Videos und Bilderzeugungen, die noch niemand abgerechnet hat, rechnet die beendeten ab und verlängert, was die laufenden von harten Budgets halten ([Videos](../../api/videos.md#kosten-und-logs)) |
 | `notifications` | 1 Minute | Sendet um 8:31 Uhr in der Zeitzone der Installation die wartenden Zusammenfassungen, die monatlichen Kostenberichte und die Wochenübersichten ([E-Mails](emails.md#benachrichtigungen)) |
 | `mcp_sync` | 1 Minute | Gleicht die Tools jedes MCP-Servers ab, dessen `mcp_servers.sync_interval` verstrichen ist |
-| `update_check` | 1 Minute | Sucht nach Releases, wenn eine Prüfung fällig ist, und startet ein automatisches Update ([Updates](updates.md)) |
+| `update_check` | 1 Minute | Sucht nach Releases, wenn eine Prüfung fällig ist, und startet ein automatisches Update ([Updates](updates.md)); liest danach, was die Entwickler von Kaeso ankündigen |
 | `batches` | 5 Minuten | Fragt die Anbieter nach offenen Batches und bucht ihre Nutzung |
 | `kpmr_sync` | 1 Minute | Holt die Modelldaten, wenn sie fällig sind ([Modelldaten](#modelldaten)) |
 | `exchange_rates` | 5 Minuten | Holt die Referenzkurse der EZB 6 Stunden nach dem letzten erfolgreichen Abruf oder 15 Minuten nach einem fehlgeschlagenen ([Währungen](../../concepts/currencies.md)) |
 | `model_lines` | 10 Minuten | Stellt die Modelllinien jedes Projekts nach ihrer Richtlinie auf das neueste Modell des Anbieters um |
 | `org_deletion` | 10 Minuten | Löscht die Organisationen, deren Löschung fällig ist |
-| `cleanup` | 1 Stunde | Löscht abgelaufene Sitzungen, Tokens und Einladungen, alte Aktivität von Agenten und Webhook-Zustellungen sowie nach 30 Tagen die IDs von Schreibvorgängen der Nutzung und die Einträge zu gespeicherten Antworten, entfernt Limits, die von einer früheren Version archivierte Schlüssel hinterlassen haben, und widerruft ungenutzte Agenten |
+| `cleanup` | 1 Stunde | Löscht abgelaufene Sitzungen, Tokens und Einladungen, alte Aktivität von Agenten und Webhook-Zustellungen, abgelaufene Ankündigungen sowie nach 30 Tagen die IDs von Schreibvorgängen der Nutzung und die Einträge zu gespeicherten Antworten, entfernt Limits, die von einer früheren Version archivierte Schlüssel hinterlassen haben, und widerruft ungenutzte Agenten |
 | `key_expiry_warnings` | 1 Stunde | Sendet 7 Tage und 1 Tag vor dem Ablauf eines API-Schlüssels oder Plattform-Schlüssels eine E-Mail |
 | `model_lifecycle` | 1 Stunde | Sendet Ankündigungen und Warnungen zur Abschaltung von Modellen und stellt am Tag der Abschaltung auf den Ersatz um oder fügt ihn hinzu ([Modell-Lebenszyklus](../../concepts/model-lifecycle.md)) |
 

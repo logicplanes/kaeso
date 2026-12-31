@@ -20,7 +20,7 @@ use kaeso_store::clickhouse::ClickHouse;
 use kaeso_store::pg::{self, instance};
 use kaeso_store::valkey::Valkey;
 use metrics_exporter_prometheus::PrometheusHandle;
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpSocket};
 use tokio::sync::Semaphore;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
@@ -72,9 +72,12 @@ const OVERDUE_ANSWER_WAIT: Duration = Duration::from_secs(1);
 const METRICS_MAX_CONNECTIONS: usize = 64;
 // How long a stopping gateway leaves an unused connection open for a request that is on its way.
 const LAST_REQUEST_WAIT: Duration = Duration::from_millis(100);
-// How many connections a stopping gateway takes that still wait: twice the 128 the kernel queues for a
-// listener of the runtime, so all that waited at the signal are among them. And for how long.
-const LAST_CONNECTIONS: usize = 256;
+/// How many connections of apps may wait to be taken. The kernel drops the handshake of one that
+/// doesn't fit, and its client tries again after 1, 3 and 7 seconds. Linux lets no more wait than
+/// `net.core.somaxconn`, 4,096 unless somebody changed it, and macOS no more than 128.
+pub const WAITING_CONNECTIONS: u32 = if cfg!(target_os = "linux") { 4096 } else { 128 };
+const METRICS_WAITING_CONNECTIONS: u32 = 128;
+// How long a stopping gateway goes on taking connections beyond those that can have waited.
 const LAST_CONNECTIONS_WITHIN: Duration = Duration::from_millis(100);
 
 /// How long the requests of a gateway that hands over may still run: longer than a provider's
@@ -414,8 +417,8 @@ pub async fn run_until(
     crate::services::updates::report_available(&state).await;
 
     let config = &state.config;
-    let public = bind(config.listen).await?;
-    let internal = bind(config.metrics_listen).await?;
+    let public = bind(config.listen, WAITING_CONNECTIONS)?;
+    let internal = bind(config.metrics_listen, METRICS_WAITING_CONNECTIONS)?;
     tracing::info!(listen = %config.listen, metrics = %config.metrics_listen, "Kaeso gateway is listening");
 
     let time_left = TimeLeft {
@@ -523,10 +526,21 @@ pub async fn run_until(
     Ok(())
 }
 
-async fn bind(addr: SocketAddr) -> Result<TcpListener, ServeError> {
-    TcpListener::bind(addr)
-        .await
-        .map_err(|error| ServeError::Bind { addr, error })
+fn bind(addr: SocketAddr, waiting: u32) -> Result<TcpListener, ServeError> {
+    listen(addr, waiting).map_err(|error| ServeError::Bind { addr, error })
+}
+
+// `TcpListener::bind`, which lets 128 connections wait, but for that number.
+fn listen(addr: SocketAddr, waiting: u32) -> std::io::Result<TcpListener> {
+    let socket = match addr {
+        SocketAddr::V4(_) => TcpSocket::new_v4()?,
+        SocketAddr::V6(_) => TcpSocket::new_v6()?,
+    };
+    // On Windows it would let another program take the port over.
+    #[cfg(not(windows))]
+    socket.set_reuseaddr(true)?;
+    socket.bind(addr)?;
+    socket.listen(waiting)
 }
 
 pub async fn serve_until(
@@ -634,7 +648,8 @@ async fn accept_until(
     }
     let serve = {
         let (shutdown, kill) = (shutdown.clone(), kill.clone());
-        move |(stream, peer): (tokio::net::TcpStream, SocketAddr)| {
+        move |(stream, peer): (tokio::net::TcpStream, SocketAddr),
+              first_request_within: Duration| {
             if let Err(e) = stream.set_nodelay(true) {
                 tracing::debug!(error = %e, "cannot turn off Nagle's algorithm on a connection");
             }
@@ -644,7 +659,7 @@ async fn accept_until(
                 (stream, peer),
                 router.clone(),
                 shutdown.clone(),
-                header_read_timeout,
+                first_request_within,
                 idle.clone(),
                 kill.clone(),
             )
@@ -688,30 +703,49 @@ async fn accept_until(
                 continue;
             }
         };
-        connections.spawn(connection_task(serve(connection), open(), slot));
+        let served = serve(connection, header_read_timeout);
+        connections.spawn(connection_task(served, open(), slot));
     }
     // The kernel resets what still waits when the listener closes, and a proxy that had a connection
     // doesn't send its request to another gateway: this one may have begun with it.
-    let last_request = tokio::time::Instant::now() + LAST_REQUEST_WAIT;
-    let taken = take_the_last(listener, LAST_CONNECTIONS, |(stream, peer)| {
+    let stopped = tokio::time::Instant::now();
+    let mut last = Vec::new();
+    if let Err(e) = take_the_last(listener, WAITING_CONNECTIONS as usize, &mut last) {
+        tracing::warn!(error = %e, "cannot take the connections that waited as the gateway stopped");
+    }
+    for (stream, peer) in last {
+        // Asked of the kernel, as the runtime hears of thousands in turns.
+        let has_asked = !matches!(stream.peek(&mut [0; 1]), Err(e) if e.kind() == std::io::ErrorKind::WouldBlock);
+        let stream = match tokio::net::TcpStream::from_std(stream) {
+            Ok(stream) => stream,
+            Err(e) => {
+                tracing::warn!(error = %e, "cannot serve a connection that waited as the gateway stopped");
+                continue;
+            }
+        };
         let (serve, slots, kill) = (serve.clone(), slots.clone(), kill.clone());
         let open = open();
         connections.spawn(async move {
             let _open = open;
             // One that says nothing takes no place from those that ask.
-            let asks = tokio::time::timeout_at(last_request, stream.readable()).await;
-            if !matches!(asks, Ok(Ok(()))) {
+            let asks = if has_asked {
+                stream.readable().await.is_ok()
+            } else {
+                let asks = tokio::time::timeout(LAST_REQUEST_WAIT, stream.readable()).await;
+                matches!(asks, Ok(Ok(())))
+            };
+            if !asks {
                 return;
             }
             let _slot = tokio::select! {
                 slot = slots.acquire_owned() => slot,
                 () = kill.cancelled() => return,
             };
-            serve((stream, peer)).await;
+            // Together they have the time one has for its first request, so that many that never finish
+            // it can't hold the stop up round after round.
+            let left = header_read_timeout.saturating_sub(stopped.elapsed());
+            serve((stream, peer), left).await;
         });
-    });
-    if let Err(e) = taken {
-        tracing::warn!(error = %e, "cannot take the connections that waited as the gateway stopped");
     }
     connections.close();
     connections.wait().await;
@@ -719,28 +753,36 @@ async fn accept_until(
 }
 
 // Takes the connections that wait, straight from the kernel, as the runtime may not have heard of all
-// of them yet, and closes the listener at the first moment none does, or once it took as many as could
-// have waited: a flood must neither hold the stop nor use up the gateway's files. What is still lost is
-// a connection whose handshake is under way as the listener closes: only the kernel could refuse it
-// before the client has it.
+// of them yet, and closes the listener at the first moment none does. Linux lets no others in meanwhile.
+// Elsewhere a flood could go on, which must neither hold the stop nor use up the gateway's files: so it
+// takes at most twice as many as can have waited, and those beyond them only for a moment. What is still
+// lost is a connection whose handshake is under way as the listener closes: only the kernel could refuse
+// it before the client has it.
 fn take_the_last(
     listener: TcpListener,
-    most: usize,
-    mut serve: impl FnMut((tokio::net::TcpStream, SocketAddr)),
+    can_wait: usize,
+    taken: &mut Vec<(std::net::TcpStream, SocketAddr)>,
 ) -> std::io::Result<()> {
     let listener = listener.into_std()?;
+    #[cfg(target_os = "linux")]
+    {
+        if let Err(e) = socket2::SockRef::from(&listener).listen(0) {
+            tracing::debug!(error = %e, "cannot stop the kernel from letting connections in");
+        }
+    }
     let until = std::time::Instant::now() + LAST_CONNECTIONS_WITHIN;
-    for _ in 0..most {
+    for _ in 0..can_wait.saturating_mul(2) {
         match listener.accept() {
             Ok((stream, peer)) => {
                 stream.set_nonblocking(true)?;
-                serve((tokio::net::TcpStream::from_std(stream)?, peer));
+                taken.push((stream, peer));
             }
             Err(e) if is_connection_error(&e) => {}
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => return Ok(()),
             Err(e) => return Err(e),
         }
-        if std::time::Instant::now() >= until {
+        // The kernel lets one more wait than it was asked to.
+        if taken.len() > can_wait && std::time::Instant::now() >= until {
             break;
         }
     }
@@ -917,19 +959,122 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_stopping_gateway_takes_no_more_connections_than_could_have_waited() {
-        let listener = bind(SocketAddr::from(([127, 0, 0, 1], 0))).await.unwrap();
+    async fn a_stopping_gateway_takes_no_flood_of_connections() {
+        let listener = bind(SocketAddr::from(([127, 0, 0, 1], 0)), WAITING_CONNECTIONS).unwrap();
         let addr = listener.local_addr().unwrap();
         let waiting: Vec<_> = (0..5)
             .map(|_| std::net::TcpStream::connect(addr).unwrap())
             .collect();
         let mut taken = Vec::new();
-        take_the_last(listener, 3, |(_, peer)| taken.push(peer)).unwrap();
+        take_the_last(listener, 2, &mut taken).unwrap();
+        let taken: Vec<_> = taken.into_iter().map(|(_, peer)| peer).collect();
         let first: Vec<_> = waiting.iter().map(|c| c.local_addr().unwrap()).collect();
-        assert_eq!(taken, first[..3]);
+        assert_eq!(taken, first[..4], "twice as many as can wait");
         assert!(
             std::net::TcpStream::connect(addr).is_err(),
             "the listener is closed"
         );
+    }
+
+    // Both ends of every connection are files of this process, and many systems start one with 1,024.
+    #[cfg(target_os = "linux")]
+    fn allow_many_files() {
+        use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
+        let maximum = getrlimit(Resource::Nofile).maximum;
+        let current = maximum;
+        setrlimit(Resource::Nofile, Rlimit { current, maximum }).unwrap();
+    }
+
+    // As many clients as were connected at their first try, each with its request sent, while the gateway
+    // takes nobody. One the kernel had no room for would try again after a second.
+    #[cfg(target_os = "linux")]
+    fn a_thousand_wait_at(addr: SocketAddr) -> Vec<std::net::TcpStream> {
+        use std::io::Write;
+        let room = std::fs::read_to_string("/proc/sys/net/core/somaxconn").unwrap();
+        let room: u32 = room.trim().parse().unwrap();
+        assert!(
+            room >= 1_000,
+            "net.core.somaxconn is {room} here; the test needs 1,000"
+        );
+        allow_many_files();
+        (0..1_000)
+            .map(|i| {
+                let at_once = Duration::from_millis(900);
+                let mut client = std::net::TcpStream::connect_timeout(&addr, at_once)
+                    .unwrap_or_else(|e| panic!("connection {i} has to try again: {e}"));
+                client
+                    .set_read_timeout(Some(Duration::from_secs(30)))
+                    .unwrap();
+                client
+                    .write_all(b"GET / HTTP/1.1\r\nhost: kaeso.test\r\nconnection: close\r\n\r\n")
+                    .unwrap();
+                client
+            })
+            .collect()
+    }
+
+    #[cfg(target_os = "linux")]
+    async fn all_are_answered(clients: Vec<std::net::TcpStream>) {
+        use std::io::Read;
+        tokio::task::spawn_blocking(move || {
+            for (i, mut client) in clients.into_iter().enumerate() {
+                let mut answer = String::new();
+                client
+                    .read_to_string(&mut answer)
+                    .unwrap_or_else(|e| panic!("connection {i}: {e}"));
+                assert!(answer.starts_with("HTTP/1.1 200 OK"), "{i}: {answer:?}");
+            }
+        })
+        .await
+        .unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    fn serving(
+        listener: TcpListener,
+        max: usize,
+        shutdown: &CancellationToken,
+    ) -> tokio::task::JoinHandle<std::io::Result<()>> {
+        let router = Router::new().route("/", axum::routing::get(|| async { "hi" }));
+        let connections = Connections {
+            header_read_timeout: Duration::from_secs(30),
+            idle_timeout: Duration::from_secs(600),
+            max,
+            metered: false,
+        };
+        let grace = Duration::from_secs(30);
+        let overdue = CancellationToken::new();
+        tokio::spawn(serve_until(
+            listener,
+            router,
+            shutdown.clone(),
+            grace,
+            connections,
+            overdue,
+        ))
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_thousand_connections_at_once_wait_for_their_turn_without_a_retry() {
+        let listener = bind(SocketAddr::from(([127, 0, 0, 1], 0)), WAITING_CONNECTIONS).unwrap();
+        let clients = a_thousand_wait_at(listener.local_addr().unwrap());
+        let shutdown = CancellationToken::new();
+        let server = serving(listener, 100, &shutdown);
+        all_are_answered(clients).await;
+        shutdown.cancel();
+        server.await.unwrap().unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_stopping_gateway_answers_all_of_a_long_queue() {
+        let listener = bind(SocketAddr::from(([127, 0, 0, 1], 0)), WAITING_CONNECTIONS).unwrap();
+        let clients = a_thousand_wait_at(listener.local_addr().unwrap());
+        let shutdown = CancellationToken::new();
+        shutdown.cancel();
+        let server = serving(listener, 4_096, &shutdown);
+        all_are_answered(clients).await;
+        server.await.unwrap().unwrap();
     }
 }

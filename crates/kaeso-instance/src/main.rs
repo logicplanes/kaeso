@@ -413,13 +413,15 @@ fn runtime() -> Result<tokio::runtime::Runtime> {
         .context("cannot start the async runtime")
 }
 
-// Each open stream holds two sockets, one to the app and one to the provider, and Rust keeps
-// the soft open-file limit it was started with, often 1,024 in a container.
+// Each open stream holds two sockets, one to the app and one to the provider, and a stopping gateway
+// takes all that still wait for it. Rust keeps the soft open-file limit it was started with, often 1,024
+// in a container.
 #[cfg(unix)]
 fn open_files(max_connections: usize) {
     let wanted = u64::try_from(max_connections)
         .unwrap_or(u64::MAX)
         .saturating_mul(2)
+        .saturating_add(u64::from(kaeso_server::serve::WAITING_CONNECTIONS))
         .saturating_add(256);
     let now = raise_open_files();
     if now < wanted {

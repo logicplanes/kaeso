@@ -101,12 +101,16 @@ const CLOCK_TOLERATED: time::Duration = time::Duration::days(1);
 // How soon such a job asks again whether the clock is right.
 const CLOCK_RETRY: Duration = Duration::from_secs(300);
 
-// Why `job` must not run now. PostgreSQL often runs on the same server, so its clock alone proves
-// nothing.
+// Why `job` must not run now.
 async fn doubt(state: &AppState, job: &str) -> Option<Doubt> {
     if !BY_DATE.contains(&job) {
         return None;
     }
+    clock_doubt(state).await
+}
+
+// PostgreSQL often runs on the same server, so its clock alone proves nothing.
+async fn clock_doubt(state: &AppState) -> Option<Doubt> {
     if let Ok(theirs) = kaeso_store::pg::now(&state.pg).await {
         let off = state.clock.now() - theirs;
         if off.abs() > CLOCK_TOLERATED {

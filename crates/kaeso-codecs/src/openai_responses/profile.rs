@@ -35,6 +35,9 @@ pub struct ResponsesProfile {
     /// Otherwise a web search is left out, as for Chat Completions, and any other hosted tool is
     /// refused.
     pub hosted_tools: bool,
+    /// Whether the provider may read what OpenAI makes itself in a conversation: the summary of a
+    /// compacted one and generated images. Otherwise a message says what stood there.
+    pub openai_items: bool,
     /// The starts of the ids of models that refuse function tools with `strict: true`; their
     /// tools go without it.
     pub loose_tools: &'static [&'static str],
@@ -112,12 +115,14 @@ impl ResponsesProfile {
         tool_choice_without_tools: true,
         stores_responses: true,
         hosted_tools: true,
+        openai_items: true,
         loose_tools: &[],
     };
 
     /// Another provider's Responses API: as OpenAI's, but without tool namespaces, freeform
-    /// tools, Codex's agent messages, function outputs without a call and `tool_choice` in a
-    /// request without tools, which only OpenAI takes.
+    /// tools, tool search, Codex's agent messages, function outputs without a call, compacted
+    /// conversations, generated images and `tool_choice` in a request without tools, which only
+    /// OpenAI takes.
     pub const fn compatible(provider: &'static str) -> Self {
         ResponsesProfile {
             provider,
@@ -126,6 +131,7 @@ impl ResponsesProfile {
             input_items: InputItems::WithoutAgentMessages,
             tool_choice_without_tools: false,
             stores_responses: false,
+            openai_items: false,
             ..ResponsesProfile::OPENAI
         }
     }
@@ -134,6 +140,14 @@ impl ResponsesProfile {
     #[must_use]
     pub const fn xai_input_items(mut self) -> Self {
         self.input_items = InputItems::Only(XAI_INPUT_ITEMS);
+        self
+    }
+
+    /// The provider may be OpenAI at an address of its own, such as a proxy's
+    /// ([`ResponsesProfile::openai_items`]).
+    #[must_use]
+    pub const fn openai_items(mut self) -> Self {
+        self.openai_items = true;
         self
     }
 

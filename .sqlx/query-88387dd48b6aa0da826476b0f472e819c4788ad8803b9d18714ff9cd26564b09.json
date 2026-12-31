@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO announcements AS a (id, ends_at, withdrawn) VALUES ($1, $2, true) ON CONFLICT (id) DO UPDATE SET withdrawn = true, ends_at = GREATEST(a.ends_at, $2), starts_at = NULL, from_version = NULL, picture = NULL, words = NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "88387dd48b6aa0da826476b0f472e819c4788ad8803b9d18714ff9cd26564b09"
+}

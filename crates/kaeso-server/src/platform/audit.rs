@@ -77,6 +77,7 @@ actions! {
         GuardrailUpdate = "guardrail.update",
         InstanceAdminSsoUpdate = "instance.admin_sso_update",
         InstanceAgentsPolicy = "instance.agents_policy",
+        InstanceAnnouncements = "instance.announcements",
         InstanceFeedback = "instance.feedback",
         InstanceFeedbackSent = "instance.feedback_sent",
         InstanceInvite = "instance.invite",

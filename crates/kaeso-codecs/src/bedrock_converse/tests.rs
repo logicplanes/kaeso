@@ -754,6 +754,22 @@ fn documents_tool_result_media_and_cache_lifetimes_take_converse_shapes() {
 }
 
 #[test]
+fn claudes_web_search_is_left_out_and_named() {
+    let req = anthropic(json!({"model": "m", "max_tokens": 5,
+        "tools": [{"type": "web_search_20250305", "name": "web_search"}],
+        "messages": [{"role": "user", "content": "x"}]}));
+    let mut c = ctx(false);
+    let e = BedrockConverse::encode_request(&req, &mut c).unwrap();
+    let body: Value = serde_json::from_slice(&e.body).unwrap();
+    assert!(body.get("toolConfig").is_none(), "{body}");
+    assert!(
+        c.left_out.iter().any(|l| l == "tools[0]"),
+        "{:?}",
+        c.left_out
+    );
+}
+
+#[test]
 fn more_of_what_converse_cant_carry_is_refused() {
     let cases = [
         (
@@ -791,12 +807,6 @@ fn more_of_what_converse_cant_carry_is_refused() {
                 "tools": [{"name": "t", "input_schema": {"type": "object"}, "cache_control": {"type": "ephemeral", "ttl": "2h"}}],
                 "messages": [{"role": "user", "content": "x"}]})),
             "cache time `2h`",
-        ),
-        (
-            anthropic(json!({"model": "m", "max_tokens": 5,
-                "tools": [{"type": "web_search_20250305", "name": "web_search"}],
-                "messages": [{"role": "user", "content": "x"}]})),
-            "web_search_20250305 tool",
         ),
         (
             chat(

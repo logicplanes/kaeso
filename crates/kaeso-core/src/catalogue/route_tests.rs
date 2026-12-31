@@ -240,6 +240,50 @@ fn validation_names_the_field_that_is_wrong() {
 }
 
 #[test]
+fn a_route_names_the_problem_of_each_step_in_order() {
+    let known = |id_: CatalogueModelId| {
+        if id_ == id(9) {
+            Known::Missing
+        } else {
+            Known::Model
+        }
+    };
+    let step = route(json!({
+        "type": "split", "by": "header",
+        "branches": [
+            { "weight": 50, "step": { "type": "model", "model": m(9), "retries": 4 } },
+            { "weight": 50, "step": {
+                "type": "model", "model": m(1), "timeout_seconds": 0,
+                "fallback": { "type": "model", "model": m(9) }
+            } }
+        ]
+    }));
+    let found: Vec<String> = step.problems(&known).into_iter().map(|p| p.param).collect();
+    assert_eq!(
+        found,
+        [
+            "route.header",
+            "route.branches.0.step.model",
+            "route.branches.1.step.timeout_seconds",
+            "route.branches.1.step.fallback.model",
+        ]
+    );
+    assert_eq!(step.validate(&known).unwrap_err().param, "route.header");
+    let flat = Step::Best(BestStep {
+        by: BestBy::Cost,
+        branches: (0..8)
+            .map(|_| BestBranch {
+                step: best("cost", &[1, 2, 3, 4, 5, 6, 7, 8]),
+            })
+            .collect(),
+        fallback: None,
+        fall_back_on: default_fall_back_on(),
+    });
+    let found = flat.problems(&known);
+    assert_eq!(found.len(), 1, "the size is said once: {found:?}");
+}
+
+#[test]
 fn a_route_is_capped_in_size_and_depth() {
     let mut chain = Step::model(id(1));
     for _ in 0..11 {
@@ -669,7 +713,7 @@ fn features_come_from_what_the_request_uses() {
 
 #[test]
 fn tools_a_conversation_brings_along_are_a_feature_while_the_model_is_offered_them() {
-    let of = |tools: Option<serde_json::Value>| {
+    let of = |tools: Option<serde_json::Value>, instructions: Option<&str>| {
         let mut body = serde_json::json!({
             "model": "fast",
             "input": [
@@ -682,6 +726,9 @@ fn tools_a_conversation_brings_along_are_a_feature_while_the_model_is_offered_th
         if let Some(tools) = tools {
             body["tools"] = tools;
         }
+        if let Some(instructions) = instructions {
+            body["instructions"] = instructions.into();
+        }
         let request = kaeso_codecs::dispatch::decode_request(
             kaeso_kpp::DialectId::OpenAiResponses,
             kaeso_kpp::RequestKind::Generate,
@@ -691,9 +738,11 @@ fn tools_a_conversation_brings_along_are_a_feature_while_the_model_is_offered_th
         .unwrap();
         features_of(&request)
     };
-    assert_eq!(of(None), BTreeSet::from([Feature::Tools]));
+    let none = || Some(serde_json::json!([]));
+    assert_eq!(of(None, None), BTreeSet::from([Feature::Tools]));
+    assert_eq!(of(none(), None), BTreeSet::from([Feature::Tools]));
     assert!(
-        of(Some(serde_json::json!([]))).is_empty(),
+        of(none(), Some("You are a coding agent.")).is_empty(),
         "the former model's tools"
     );
 }

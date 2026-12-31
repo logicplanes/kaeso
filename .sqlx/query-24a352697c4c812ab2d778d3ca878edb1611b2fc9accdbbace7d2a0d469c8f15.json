@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO announcement_seen (user_id, announcement_id) SELECT $1, id FROM announcements WHERE id = $2 ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "24a352697c4c812ab2d778d3ca878edb1611b2fc9accdbbace7d2a0d469c8f15"
+}

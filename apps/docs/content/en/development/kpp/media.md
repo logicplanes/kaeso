@@ -20,6 +20,8 @@ Audio, video and images reach a model in different shapes in each API format, an
 
 A provider file id works only with the provider that issued it ([files](cross-format.md#files)). Gemini's `videoMetadata` (clip and frame rate) and `mediaResolution` stay extras of their part: only Gemini has them, and clipping changes what the model sees, so other formats refuse them. No transcoding happens: a media type the target has no name for, such as `audio/webm` for Chat Completions, is `Unsupported`.
 
+A Responses request's `input_audio` part goes to OpenAI and other Responses providers as sent. For another format, base64 data in its `audio_url` becomes an audio block, which the table above covers. A recording uploaded to OpenAI (`file_id`) or sent as a link is `Unsupported` there.
+
 The gateway also refuses audio and video for a model whose catalogue entry doesn't list `audio` or `video` among its inputs, as it does for images and PDFs: `` The model `gpt-4o` does not accept audio. ``
 
 ## Audio and image replies

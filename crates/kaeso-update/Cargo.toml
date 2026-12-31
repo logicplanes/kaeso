@@ -1,6 +1,6 @@
 [package]
 name = "kaeso-update"
-description = "Kaeso updates without I/O: the release manifest, the update policy, the updater's protocol and the gateway settings a release refuses, shared by the gateway and the updater."
+description = "Kaeso updates without I/O: the release manifest, announcements, the update policy, the updater's protocol and the gateway settings a release refuses, shared by the gateway and the updater."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -17,6 +17,7 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 time.workspace = true
+url.workspace = true
 
 [dev-dependencies]
 aws-lc-rs.workspace = true

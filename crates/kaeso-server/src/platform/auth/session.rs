@@ -128,6 +128,9 @@ pub struct WhoAmI {
         on unless the install, its instance admins, the usage report or update\n\
         checks turn it off."]
     pub feedback: bool,
+    #[doc = "Whether Kaeso's maintainers announce something this user hasn't seen\n\
+        (`me/announcements`): the console shows it once, when it is opened."]
+    pub announcements: bool,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -210,6 +213,7 @@ pub async fn current(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<
         && policy_gap(session, managed, Area::Instance { admin_sso }).is_none();
     let usage_report_notice =
         can_administer_instance && crate::services::usage_report::asks(&state).await?;
+    let announcements = crate::services::announcements::any_unseen(&state, session.user_id).await?;
     Ok(Json(WhoAmI {
         org_deletion: OrgDeletionPolicy {
             allowed: instance.org_deletion,
@@ -242,6 +246,7 @@ pub async fn current(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<
         legal: super::methods::LegalLinksView::of(&state),
         usage_report_notice,
         feedback: crate::services::kaeso_feedback::offered(&state).await?,
+        announcements,
     }))
 }
 

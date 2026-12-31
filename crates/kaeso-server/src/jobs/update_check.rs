@@ -11,15 +11,18 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
         None => String::new(),
     };
     let mut reported = "";
+    let mut reached = false;
     let checked = if updates::due(&state).await? {
         let before = newest(&state).await?;
         match updates::check(&state, Trigger::Schedule).await? {
             Checked::Unchanged => {
+                reached = true;
                 reported = report(&state).await?;
                 worked |= !reported.is_empty();
                 "releases unchanged"
             }
             Checked::Changed => {
+                reached = true;
                 reported = report(&state).await?;
                 if let Some(version) = newest(&state).await?
                     // Not an older one, which is the newest again once a release is withdrawn.
@@ -54,6 +57,10 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
             | Auto::BrokeBefore(_)
             | Auto::CheckFailed
     );
+    // Last, so no update waits for it, and by a clock that is right: it decides which have ended.
+    if reached && super::clock_doubt(&state).await.is_none() {
+        crate::services::announcements::refresh(&state).await;
+    }
     let summary = match auto {
         Auto::Off => format!("{job}{checked}{reported}"),
         auto => format!("{job}{checked}{reported}; {}", auto.summary()),

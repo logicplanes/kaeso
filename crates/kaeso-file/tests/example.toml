@@ -1,0 +1,85 @@
+store = "file"
+listen = "127.0.0.1:8080"
+metrics_listen = "127.0.0.1:9100"
+
+[log]
+level = "info"
+
+[custom_providers]
+allowed_networks = "10.0.0.0/8"
+
+[gateway]
+limits_time_zone = "Europe/Berlin"
+retries = 1
+
+[gateway.provider_keys.anthropic]
+provider = "anthropic"
+secret = { env = "ANTHROPIC_API_KEY" }
+
+[gateway.provider_keys.openai]
+provider = "openai"
+secret = { file = "/run/secrets/openai" }
+
+[gateway.provider_keys.openai-second]
+provider = "openai"
+secret = { env = "OPENAI_API_KEY_2" }
+priority = 2
+
+[gateway.custom_providers.house-llm]
+name = "House LLM"
+base_url = "http://llm.example.com:8000/v1"
+auth = "none"
+generation = "openai_chat"
+
+[gateway.models.haiku]
+provider = "anthropic"
+model_id = "claude-haiku-4-5"
+
+[gateway.models.mini]
+provider = "openai"
+model_id = "gpt-5.4-mini"
+
+[gateway.models.house]
+provider = "house-llm"
+model_id = "llama"
+
+[gateway.models.house.overrides]
+input_modalities = ["text"]
+output_modalities = ["text"]
+context_limit = 128000
+output_limit = 8192
+input_price = "0"
+output_price = "0"
+
+[gateway.aliases.fast]
+route = { type = "model", model = "haiku", fall_back_on = ["unavailable", "limited"], fallback = { type = "model", model = "mini" } }
+
+[gateway.keys.shop]
+hash = "sha256:5f1c0a7de3b94c2286f0a1b5c9d47e6385fa20bc71d8e94f063ac5b7128ed934"
+models = ["haiku", "mini", "house"]
+allowed_networks = ["10.0.0.0/8"]
+
+[gateway.keys.night-job]
+hash = "sha256:a9026b4f18cd7e3590ab6cf2de81473950bfa6e7c2d43f8816097b5ecda0f412"
+expires_on = 2027-06-30
+
+[[gateway.limits]]
+kind = "spend_budget"
+period = "month"
+amount = "200"
+
+[[gateway.limits]]
+key = "shop"
+kind = "request_rate"
+period = "minute"
+amount = 600
+
+[[gateway.limits]]
+key = "night-job"
+kind = "token_budget"
+period = "day"
+amount = 2_000_000
+
+[gateway.request_log]
+to = "/var/log/kaeso/requests.jsonl"
+metadata_retention_days = 14

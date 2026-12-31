@@ -1745,6 +1745,122 @@
         "x-kaeso-access": "public"
       }
     },
+    "/platform/v1/instance/announcements": {
+      "get": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Whether this install shows what Kaeso's maintainers announce.",
+        "description": "**Right:** `instance.system.view`. Instance admins hold every instance right with a console session that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins; an agent of an instance admin needs it granted.",
+        "operationId": "getInstanceAnnouncements",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceAnnouncementsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:instance.system.view"
+      },
+      "patch": {
+        "tags": [
+          "instance"
+        ],
+        "summary": "Turns announcements from Kaeso's maintainers on or off for everyone.",
+        "description": "**Access:** a console session of an instance admin that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins (`instance/settings/admin-sso`) while it manages the account. Agents can't use it.",
+        "operationId": "patchInstanceAnnouncements",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstanceAnnouncementsChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstanceAnnouncementsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "instance_admin"
+      }
+    },
     "/platform/v1/instance/audit-log": {
       "get": {
         "tags": [
@@ -5852,6 +5968,184 @@
           },
           "413": {
             "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "session"
+      }
+    },
+    "/platform/v1/me/announcements": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "What Kaeso's maintainers announce that the signed-in user hasn't seen.",
+        "description": "Announcements come from the server the release list comes from, are signed by a key of their own that the gateway checks, and are kept by the gateway, pictures included. Nobody is told who saw one.\n\n**Access:** a signed-in console session; no right is needed. Agents can't use it.",
+        "operationId": "getMeAnnouncements",
+        "parameters": [
+          {
+            "name": "locale",
+            "in": "query",
+            "description": "The language to answer in; the user's own when it is left out, and English when that is `auto`.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/UserLocale"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnouncementsView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "session"
+      }
+    },
+    "/platform/v1/me/announcements/pictures/{hash}": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "A picture of an announcement, by its hash.",
+        "description": "**Access:** a signed-in console session; no right is needed. Agents can't use it.",
+        "operationId": "getMeAnnouncementsPicturesHash",
+        "parameters": [
+          {
+            "name": "hash",
+            "in": "path",
+            "description": "The picture's SHA-256, from the announcement.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image",
+            "content": {
+              "image/webp": {}
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "session"
+      }
+    },
+    "/platform/v1/me/announcements/{id}/seen": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Records that the signed-in user saw an announcement, on all their devices.",
+        "description": "**Access:** a signed-in console session; no right is needed. Agents can't use it.",
+        "operationId": "postMeAnnouncementsIdSeen",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The announcement.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Seen; also when there is no such announcement any more."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -40634,6 +40928,93 @@
         },
         "additionalProperties": false
       },
+      "AnnouncementButton": {
+        "type": "object",
+        "description": "The one button of an announcement beside Close.",
+        "required": [
+          "label",
+          "url"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "What stands on it.",
+            "example": "Tell us what you need"
+          },
+          "url": {
+            "type": "string",
+            "description": "Where it leads, an `https` address.",
+            "example": "https://kaeso.app/survey"
+          }
+        }
+      },
+      "AnnouncementView": {
+        "type": "object",
+        "description": "Something Kaeso's maintainers announce, in one language.",
+        "required": [
+          "id",
+          "title",
+          "text"
+        ],
+        "properties": {
+          "button": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AnnouncementButton",
+                "description": "Its button; `null` when it has none."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Its id.",
+            "example": "3f1c2b7e-5a44-4c1d-9a6e-0b8f2d7c9e10"
+          },
+          "picture": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The SHA-256 of the large picture above the title; `null` when it has none."
+          },
+          "picture_description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What that picture shows, for people who can't see it."
+          },
+          "text": {
+            "type": "string",
+            "description": "The text, in Markdown without HTML; every link is `https`. A picture stands between empty lines as `![description](picture:<sha256>)` and is read at `me/announcements/pictures/{hash}`."
+          },
+          "title": {
+            "type": "string",
+            "description": "The title.",
+            "example": "A good start into 2027"
+          }
+        }
+      },
+      "AnnouncementsView": {
+        "type": "object",
+        "description": "What Kaeso's maintainers announce and the signed-in user hasn't seen.",
+        "required": [
+          "announcements"
+        ],
+        "properties": {
+          "announcements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AnnouncementView"
+            },
+            "description": "Newest first. Each is shown until it is marked as seen or its last day has passed; an account younger than an announcement never gets it."
+          }
+        }
+      },
       "AnotherFormat": {
         "type": "object",
         "description": "A format a custom provider generates in besides its `generation` one, for the\ncatalogue models that name it as their `egress_dialect`.",
@@ -47305,6 +47686,46 @@
           }
         },
         "additionalProperties": false
+      },
+      "InstanceAnnouncementsChange": {
+        "type": "object",
+        "description": "Whether this install shows announcements.",
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "On shows each person an announcement once; off fetches and shows none."
+          }
+        },
+        "additionalProperties": false
+      },
+      "InstanceAnnouncementsView": {
+        "type": "object",
+        "description": "Whether this install shows what Kaeso's maintainers announce.",
+        "required": [
+          "enabled",
+          "shown"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "The instance admins' switch."
+          },
+          "shown": {
+            "type": "boolean",
+            "description": "Whether people are shown announcements: the switch is on and nothing else stops them."
+          },
+          "stopped_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What stops them whatever the switch says: `config`, `demo`, `update_checks` or `release_server`; `null` when nothing does.",
+            "example": null
+          }
+        }
       },
       "InstanceFeedbackChange": {
         "type": "object",
@@ -73205,9 +73626,14 @@
           "demo",
           "legal",
           "usage_report_notice",
-          "feedback"
+          "feedback",
+          "announcements"
         ],
         "properties": {
+          "announcements": {
+            "type": "boolean",
+            "description": "Whether Kaeso's maintainers announce something this user hasn't seen\n(`me/announcements`): the console shows it once, when it is opened."
+          },
           "api_url": {
             "type": [
               "string",

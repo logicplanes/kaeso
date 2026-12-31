@@ -118,7 +118,7 @@ An OpenAI Responses `namespace` tool groups function tools under a name. Codex g
 - **Calls in the conversation.** A `function_call` with `namespace` gets the same name, and its `namespace` is removed.
 - **Replies.** A Responses reply or stream maps a call named like a flattened tool back to `name` and `namespace`. The names come from the app's request (`EncodeCtx::request`), so a call the app didn't namespace keeps its name.
 - **Name limits.** A flattened name that breaks the target's tool-name rules is then rewritten like any other tool name and mapped back.
-- **Refused.** A namespace with keys other than `type`, `name`, `description` and `tools`, a tool in it that is neither a function nor a [freeform tool](#freeform-tools), a field on such a tool that only Responses knows, such as `defer_loading`, and a flattened name that another tool already has.
+- **Refused.** A namespace with keys other than `type`, `name`, `description` and `tools`, a tool in it that is neither a function nor a [freeform tool](#freeform-tools), a field on such a tool that only Responses knows, and a flattened name that another tool already has.
 
 `ResponsesProfile::tool_namespaces` says whether a Responses target takes namespaces; only `ResponsesProfile::OPENAI` does. `EgressCtx::with_tool_namespaces` overrides it for one request.
 
@@ -131,7 +131,7 @@ An OpenAI Responses `custom` tool takes free text instead of JSON arguments, in 
 - **Choices.** `tool_choice: {type: "custom", name}` forces the function of that name.
 - **Calls in the conversation.** A `custom_tool_call` becomes a call with the argument `input`, for Responses providers a `function_call` item ([Codex tool history](codex.md#tool-history)).
 - **Replies.** A Responses reply or stream turns a call of such a function back into a `custom_tool_call` item with the `input` text and an `id` starting with `ctc_`. A stream sends the input whole once the call is complete: one `response.custom_tool_call_input.delta`, then `.done`. Arguments without a single `input` string become the input as written.
-- **Refused.** A custom tool with keys other than `type`, `name`, `description` and `format`, such as `defer_loading`, and a custom `tool_choice` with keys other than `type` and `name`.
+- **Refused.** A custom tool with keys other than `type`, `name`, `description` and `format`, and a custom `tool_choice` with keys other than `type` and `name`.
 
 Each tool is named in the reply's `kaeso-adapted` header by its path, such as `tools[1]` or, in a namespace, `tools[0].tools[1]`. `ResponsesProfile::custom_tools` says whether a Responses target takes freeform tools; only `ResponsesProfile::OPENAI` does. The item and event shapes follow `ResponseCustomToolCall` and `ResponseCustomToolCallInputDeltaEvent` in the OpenAI SDKs. Fixture: `openai_responses/requests/codex-freeform-apply-patch.json`.
 
@@ -233,6 +233,7 @@ A message can say nothing: `null` or `""` as its content, an empty text part, or
 
 - **`[]` from Chat Completions.** On an assistant message it is no content, as `null` is. On any other message it is one empty text block, as `""` is. Chat providers get `null` or `""` instead, since OpenAI refuses `[]`. A provider whose profile has `with_empty_content_arrays()` gets `[]` back.
 - **A message with nothing in it.** An assistant message without content, tool calls, a legacy `function_call`, a refusal, audio or replayed reasoning is refused as for `null` ("Message N has no content.").
+- **A turn with only reasoning.** A model's turn that holds nothing but reasoning the target can't take back, as Codex keeps after an interrupted turn, is left out. Chat providers such as Moonshot refuse the empty message it would leave.
 - **Empty text.** Anthropic, Bedrock and Gemini get none where they refuse it, and no message left empty by that ([Anthropic](anthropic-messages.md#requests-from-other-dialects), [Bedrock](bedrock-converse.md#request), [Gemini](gemini.md#requests-from-other-dialects)).
 
 ## Usage

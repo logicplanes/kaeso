@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT a.from_version AS \"from_version!\"\n           FROM announcements a JOIN users u ON u.id = $1\n           WHERE a.listed AND NOT a.withdrawn AND a.starts_at <= $2 AND a.ends_at > $2\n             AND u.created_at < a.starts_at\n             AND NOT EXISTS (SELECT 1 FROM announcement_seen s\n                             WHERE s.user_id = u.id AND s.announcement_id = a.id)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "from_version!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "announcements",
+            "name": "from_version"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "d29c3ba05cd259ccd0242acbc2ec7dfee6e455a57ad222d7ecbc95448807835e"
+}

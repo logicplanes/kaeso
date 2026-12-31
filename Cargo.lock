@@ -2974,6 +2974,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "kaeso-file"
+version = "0.12.4"
+dependencies = [
+ "ipnet",
+ "kaeso-core",
+ "kaeso-crypto",
+ "kaeso-kpp",
+ "proptest",
+ "rust_decimal",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "time",
+ "toml",
+ "uuid",
+]
+
+[[package]]
 name = "kaeso-instance"
 version = "0.12.4"
 dependencies = [
@@ -3112,6 +3130,7 @@ dependencies = [
  "reqwest",
  "resvg",
  "rust_decimal",
+ "rustix",
  "ruzstd",
  "secrecy",
  "semver",
@@ -3230,6 +3249,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "time",
+ "url",
 ]
 
 [[package]]
@@ -6964,6 +6984,7 @@ dependencies = [
  "js-sys",
  "rand 0.10.5",
  "serde_core",
+ "sha1_smol",
  "wasm-bindgen",
 ]
 

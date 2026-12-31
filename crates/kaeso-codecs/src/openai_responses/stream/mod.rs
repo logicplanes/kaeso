@@ -265,7 +265,7 @@ impl Engine {
                 id,
                 name,
                 ..
-            } if !self.namespaces.is_freeform(name) => Some((id, *output_index, self.seq)),
+            } if !self.namespaces.sent_whole(name) => Some((id, *output_index, self.seq)),
             _ => None,
         }
     }
@@ -358,11 +358,7 @@ impl Engine {
                     BlockHeader::ToolCall(h) => {
                         self.close_idle_message(em, "@close")?;
                         let oi = self.take_output();
-                        let prefix = if self.namespaces.is_freeform(&h.name) {
-                            "ctc"
-                        } else {
-                            "fc"
-                        };
+                        let prefix = self.namespaces.id_prefix(&h.name);
                         let id = generated_id(prefix, &self.response_id, oi);
                         let item = self.namespaces.call_item(
                             &h.id,
@@ -843,6 +839,12 @@ impl Engine {
                             .with("output_index", int(output_index))
                             .with("input", Node::str(&input)),
                     )?;
+                    let item =
+                        self.namespaces
+                            .call_item(&call_id, &name, &args, Some((&id, status)));
+                    return self.item_done(em, prefix, output_index, item);
+                }
+                if self.namespaces.is_search(&name) {
                     let item =
                         self.namespaces
                             .call_item(&call_id, &name, &args, Some((&id, status)));

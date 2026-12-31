@@ -398,14 +398,17 @@ pub fn decode_response(
 ) -> Result<Reply, KppError> {
     let mut reply = dispatch!(dialect, decode_response(status, headers, body, ctx))??;
     if let (Some(family), Reply::Generate(r)) = (&ctx.family, &mut reply) {
-        let origin = ctx.origin(dialect);
-        for b in &mut r.blocks {
-            if let kaeso_kpp::Block::Reasoning(rb) = b {
-                stamp(rb.origin.as_mut(), &mut rb.opaque, &origin, family);
-            }
-        }
+        stamp_reply(r, &ctx.origin(dialect), family);
     }
     Ok(reply)
+}
+
+fn stamp_reply(reply: &mut kaeso_kpp::Response, decoded: &kaeso_kpp::Origin, family: &str) {
+    for b in &mut reply.blocks {
+        if let kaeso_kpp::Block::Reasoning(rb) = b {
+            stamp(rb.origin.as_mut(), &mut rb.opaque, decoded, family);
+        }
+    }
 }
 
 /// A stream decoder that puts the model's family ([`EgressCtx::family`]) on the reasoning in
@@ -488,6 +491,12 @@ impl StreamDecoder for Stamped {
         let events = self.inner.flush();
         self.stamped(events)
     }
+
+    fn whole(&mut self) -> Option<kaeso_kpp::Response> {
+        let mut reply = self.inner.whole()?;
+        stamp_reply(&mut reply, &self.origin, &self.family);
+        Some(reply)
+    }
 }
 
 pub fn decode_error(
@@ -521,6 +530,14 @@ pub fn read_own_errors(err: &mut KppError, status: u16, body: &[u8], ctx: &Egres
     }
     if ctx.chat_profile.reply.orcarouter_errors {
         crate::orcarouter::read_error(err, body);
+    }
+}
+
+/// Takes the records of a stream's events out of a reply they were gathered into: they name places
+/// in those events, which a whole reply doesn't have.
+pub fn forget_events(dialect: DialectId, reply: &mut kaeso_kpp::Response) {
+    if dialect == DialectId::OpenAiResponses {
+        crate::openai_responses::forget_events(reply);
     }
 }
 

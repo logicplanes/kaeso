@@ -14,6 +14,8 @@ mod prompt;
 pub(crate) mod replay;
 mod request;
 pub(crate) mod response;
+pub(crate) mod search;
+pub(crate) mod server_items;
 pub(crate) mod stored;
 pub(crate) mod stream;
 pub(crate) mod wire;
@@ -45,6 +47,8 @@ pub use stored::{
     StoredState, has_item_reference, has_kept_reference, has_message_reference,
     has_reasoning_reference, message_reference, reasoning_reference, reference, stored_state,
 };
+
+pub(crate) use response::forget_events;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
