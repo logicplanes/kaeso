@@ -413,7 +413,7 @@ Venice 的 Responses API 处于测试阶段，未被使用：Responses 和 Messa
 | `max_completion_tokens`、`max_tokens` | `max_output_tokens` | 两者都计入思考和回答。 |
 | `choices[].flag`、`ban_round`、`search_results`、`delta_tag` | extras | 千帆的安全标记和联网搜索来源；对 Chat 应用可往返。 |
 | `web_search`、`penalty_score`、`enable_thinking`、`thinking_budget`、`metadata` | extras | 按 Chat 应用写入的原样发送。 |
-| `logprobs`、`top_logprobs`、`logit_bias`、`store`、`service_tier`、`prompt_cache_key`、`prompt_cache_retention`、`verbosity`、`modalities`、`audio`、`prediction`、`web_search_options`、`functions`、`function_call` | 拒绝 | 不在参考文档中，且千帆没有说明是否拒绝未声明的字段。 |
+| `logprobs`、`top_logprobs`、`logit_bias`、`store`、`service_tier`、`prompt_cache_key`、`prompt_cache_retention`、`verbosity`、`modalities`、`audio`、`prediction`、`web_search_options`、`functions`、`function_call` | 拒绝 | 不在参考文档中，且千帆没有说明是否拒绝未声明的字段。Responses 应用的 `prompt_cache_key` 会被省略（`without_cache_key()`）。 |
 | OpenAI 格式的错误，带千帆的 `code`；BCE 网关错误为 `{"requestId", "code", "message"}` | `KppError` | `tokens_too_long` 和 `characters_too_long` 为上下文过长，`account_overdue` 为计费错误，`model_offline` 为未找到。错误的密钥在聊天时得到 401 `invalid_iam_token`，在模型列表上得到 429 `OverRateLimit`（`errors/recorded-*`）。 |
 | `GET /models`，带千帆的 `status`、`pricing`、`features` 和 `endpoints` | `ModelList` | 需要密钥；不完整，已部署的服务不在其中（`models/list-doc`）。 |
 

@@ -8,7 +8,7 @@ use kaeso_kpp::{
 use rust_decimal_macros::dec;
 use uuid::Uuid;
 
-use super::capability::{effort_levels, model_info, prepare};
+use super::capability::{EffortAt, effort_at, effort_levels, model_info, prepare, refuse_effort};
 use super::resolve::{
     Access, AccessLevel, Alias, Catalogue, ResolveError, Resolved, UnreadableAlias, Via, spelling,
 };
@@ -1494,6 +1494,9 @@ fn a_model_that_lists_the_default_effort_takes_it_and_reasons_at_it_for_any_othe
             "{asked}"
         );
     }
+    let codex = serde_json::json!({"model": "m", "input": "Hi", "reasoning": {"effort": "high"}});
+    let (sent, _) = sent_to(&codex, DialectId::OpenAiResponses, &qwen).unwrap();
+    assert_eq!(sent["reasoning_effort"], "default");
 }
 
 #[test]
@@ -1741,7 +1744,7 @@ fn codexs_persistent_mode_goes_to_every_model_without_an_effort_and_by_name() {
                     assert_eq!((named(&plan), named(&expected)), (1, 0), "{name}");
                     assert_eq!(plan.adapted, expected.adapted, "{name}");
                 }
-                if !levels.is_empty() {
+                if e.fields.efforts.iter().flatten().next().is_some() {
                     *with_levels.entry(e.dialect.to_string()).or_insert(0) += 1;
                 }
             }
@@ -2101,6 +2104,281 @@ fn an_effort_or_adaptive_thinking_a_model_cannot_take_is_left_out() {
         check(with_budget(16_384, ReasoningMode::Enabled), A, &command_a).unwrap_err(),
         "The model `command-a-03-2025` does not support reasoning."
     );
+}
+
+// The request as the gateway sends it to the model's provider, and what it leaves out before.
+fn sent_to(
+    body: &serde_json::Value,
+    ingress: DialectId,
+    e: &Effective,
+) -> Result<(serde_json::Value, Vec<String>), String> {
+    let body = serde_json::to_vec(body).unwrap();
+    let mut req = Request::Generate(decoded(ingress, &body));
+    let mut plan = prepare(&mut req, ingress, e).map_err(|e| e.message)?;
+    let p = &e.provider;
+    let mut ctx = kaeso_codecs::EgressCtx::new(&req)
+        .with_provider(p.id())
+        .with_chat_profile(p.chat())
+        .with_responses_profile(p.responses())
+        .with_messages_profile(p.messages())
+        .with_gemini_profile(p.gemini());
+    if let Some(root) = p.api_root_for(e.dialect) {
+        ctx = ctx.with_api_root(root);
+    }
+    // The project and the region come from the key.
+    if (p.id(), e.dialect) == ("gemini-agent-platform", DialectId::AnthropicMessages) {
+        ctx = ctx.with_base_path("/v1/projects/p/locations/global/publishers/anthropic/models");
+    }
+    let sent =
+        kaeso_codecs::dispatch::encode_request(e.dialect, &req, &mut ctx).map_err(|e| e.message)?;
+    plan.left_out.append(&mut ctx.left_out);
+    let sent = serde_json::from_slice(&sent.body).unwrap();
+    Ok((sent, plan.left_out))
+}
+
+fn bedrock_models_with_levels_over_converse() -> Vec<Effective> {
+    let snapshot = snapshot();
+    let bedrock = snapshot.providers.get("amazon-bedrock").unwrap();
+    let models: Vec<Effective> = bedrock
+        .models
+        .keys()
+        .map(|id| entry("amazon-bedrock", id))
+        .filter_map(|e| effective(&e, &snapshot, &OrgProviders::default()))
+        .filter(|e| e.dialect == DialectId::BedrockConverse)
+        .filter(|e| e.fields.efforts.as_ref().is_some_and(|l| !l.is_empty()))
+        .collect();
+    assert!(models.len() > 5, "{}", models.len());
+    models
+}
+
+#[test]
+fn an_effort_is_left_out_for_every_model_that_answers_through_converse() {
+    use DialectId::{AnthropicMessages as A, OpenAiChat as C, OpenAiResponses as R};
+    let codex = |effort: &str| serde_json::json!({"model": "m", "input": "Hi", "reasoning": {"effort": effort, "summary": "auto"}});
+    let chat = |effort: &str| serde_json::json!({"model": "m", "messages": [{"role": "user", "content": "Hi"}], "reasoning_effort": effort});
+    let claude = |fields: serde_json::Value| {
+        let mut body = serde_json::json!({"model": "m", "max_tokens": 4000, "messages": [{"role": "user", "content": "Hi"}]});
+        body.as_object_mut()
+            .unwrap()
+            .extend(fields.as_object().unwrap().clone());
+        body
+    };
+    for e in bedrock_models_with_levels_over_converse() {
+        let name = &e.model_id;
+        let features = model_info(name, &e).features.unwrap();
+        assert!(features.contains(&kaeso_kpp::ModelFeature::Reasoning));
+        assert!(
+            !features.contains(&kaeso_kpp::ModelFeature::ReasoningEffort),
+            "{name} lists no effort on `/v1/models`"
+        );
+        let effort = claude(serde_json::json!({"output_config": {"effort": "high"}}));
+        for (body, ingress, field) in [
+            (codex("high"), R, "reasoning.effort"),
+            (codex("xhigh"), R, "reasoning.effort"),
+            (chat("low"), C, "reasoning_effort"),
+            (effort, A, "output_config.effort"),
+        ] {
+            let (sent, left_out) = sent_to(&body, ingress, &e).unwrap();
+            assert_eq!(left_out, [field], "{name}");
+            assert!(
+                sent.get("additionalModelRequestFields").is_none(),
+                "{name}: {sent}"
+            );
+        }
+        // They think only when a request asks them to, so nothing is left out of one that doesn't.
+        let off = claude(serde_json::json!({"thinking": {"type": "disabled"}}));
+        for (body, ingress) in [(codex("none"), R), (chat("none"), C), (off, A)] {
+            let (_, left_out) = sent_to(&body, ingress, &e).unwrap();
+            assert!(left_out.is_empty(), "{name}: {left_out:?}");
+        }
+        let budget = serde_json::json!({"thinking": {"type": "enabled", "budget_tokens": 2048}});
+        let refused = sent_to(&claude(budget), A, &e).unwrap_err();
+        assert!(refused.contains("reasoning settings"), "{name}: {refused}");
+    }
+}
+
+#[test]
+fn a_step_refuses_an_effort_converse_cant_take_when_a_later_one_takes_it() {
+    use DialectId::{AnthropicMessages as A, OpenAiChat as C, OpenAiResponses as R};
+    let asked = |ingress: DialectId, body: serde_json::Value| {
+        decoded(ingress, &serde_json::to_vec(&body).unwrap())
+    };
+    let codex = |effort: &str| {
+        asked(
+            R,
+            serde_json::json!({"model": "m", "input": "Hi", "reasoning": {"effort": effort}}),
+        )
+    };
+    let chat = serde_json::json!({"model": "m", "messages": [{"role": "user", "content": "Hi"}], "reasoning_effort": "low"});
+    let claude = serde_json::json!({
+        "model": "m", "max_tokens": 4000, "messages": [{"role": "user", "content": "Hi"}],
+        "output_config": {"effort": "high"},
+    });
+    for e in bedrock_models_with_levels_over_converse() {
+        let name = &e.model_id;
+        assert_eq!(effort_at(&e, R), EffortAt::Unwritten, "{name}");
+        for (g, ingress, param) in [
+            (codex("high"), R, "reasoning.effort"),
+            (asked(C, chat.clone()), C, "reasoning_effort"),
+            (asked(A, claude.clone()), A, "output_config.effort"),
+        ] {
+            for mut req in [
+                Request::Generate(g.clone()),
+                Request::CountTokens(g.clone()),
+            ] {
+                let refused = refuse_effort(&mut req, ingress, &e).unwrap_err();
+                assert_eq!(refused.param, Some(param), "{name}");
+                assert!(refused.message.contains(name), "{}", refused.message);
+            }
+        }
+        let mut raised = codex_thread("none", &["high"]);
+        let refused = refuse_effort(&mut raised, R, &e).unwrap_err();
+        assert!(refused.message.contains("`high`"), "{}", refused.message);
+        for mut req in [
+            Request::Generate(codex("none")),
+            Request::Generate(user(vec![Block::text("hi")])),
+            codex_thread("high", &["none"]),
+        ] {
+            refuse_effort(&mut req, R, &e).unwrap();
+        }
+        // No model takes Codex's persistent mode, so no later one is worth the way.
+        for (first, later) in [("disabled", None), ("high", Some("disabled"))] {
+            let later: Vec<&str> = later.into_iter().collect();
+            let mut req = codex_thread(first, &later);
+            refuse_effort(&mut req, R, &e).unwrap();
+            let plan = prepare(&mut req, R, &e).unwrap();
+            assert_eq!(changes_and_effort(&req), (0, ""), "{name}");
+            assert_eq!(plan.left_out, ["reasoning.effort"], "{name}");
+        }
+        let mut raised = codex_thread("disabled", &["high"]);
+        refuse_effort(&mut raised, R, &e).unwrap_err();
+    }
+    // One of them behind another provider's format takes it, and a model without levels goes without.
+    let sonnet = eff(&entry("amazon-bedrock", "us.anthropic.claude-sonnet-5"));
+    let nova = eff(&entry("amazon-bedrock", "amazon.nova-pro-v1:0"));
+    assert_eq!(effort_at(&sonnet, R), EffortAt::Taken);
+    assert_eq!(effort_at(&nova, R), EffortAt::LeftOut);
+    for e in [&sonnet, &nova] {
+        refuse_effort(&mut Request::Generate(codex("high")), R, e).unwrap();
+    }
+    let body = serde_json::json!({"model": "m", "input": "Hi", "reasoning": {"effort": "high"}});
+    let (sent, left_out) = sent_to(&body, R, &sonnet).unwrap();
+    assert_eq!(sent["output_config"]["effort"], "high");
+    assert!(left_out.is_empty(), "{left_out:?}");
+}
+
+// What Codex sends to every model, with the settings a person can add, by the names Kaeso gives them
+// when it leaves one out.
+fn codex_request(without: Option<&str>) -> serde_json::Value {
+    let mut body = serde_json::json!({
+        "model": "m", "input": "Hi", "stream": true, "store": false,
+        "include": ["reasoning.encrypted_content"],
+        "reasoning": {"effort": "high", "summary": "auto"}, "text": {"verbosity": "low"},
+        "service_tier": "priority", "prompt_cache_key": "a-thread",
+        "prompt_cache_options": {"ttl": "30m"},
+        "access_programs": {"program": "example"}, "request_country": "DE",
+    });
+    if let Some(setting) = without {
+        let (at, key) = match setting.split_once('.') {
+            Some((object, key)) => (&mut body[object], key),
+            None => (&mut body, setting),
+        };
+        at.as_object_mut().unwrap().remove(key).unwrap();
+    }
+    body
+}
+
+#[test]
+fn every_model_kaeso_calls_takes_the_settings_codex_sends_or_goes_without_them_by_name() {
+    use DialectId::{
+        AnthropicMessages as A, BedrockConverse as B, Gemini as G, OpenAiChat as C,
+        OpenAiResponses as R,
+    };
+    const EFFORT: &str = "reasoning.effort";
+    let settings = [
+        EFFORT,
+        "text.verbosity",
+        "service_tier",
+        "prompt_cache_key",
+        "prompt_cache_options",
+        "access_programs",
+        "request_country",
+    ];
+    let snapshot = snapshot();
+    // For each format, the models it reaches, and those of them that get the effort.
+    let mut counts = std::collections::BTreeMap::new();
+    let mut wrong = Vec::new();
+    for p in provider::PROVIDERS {
+        let listed = snapshot.providers.get(p.id).into_iter();
+        for (id, model) in listed.flat_map(|p| &p.models) {
+            let e = effective(&entry(p.id, id), &snapshot, &OrgProviders::default()).unwrap();
+            let writes_text = model
+                .outputs()
+                .is_some_and(|o| o.iter().any(|kind| kind == "text"));
+            let generates = model.kind.as_deref() == Some("generation");
+            // Codex sets no output limit, which the Messages API wants, and KPMR knows none.
+            let no_limit = e.dialect == A && e.fields.output_limit.is_none();
+            if !generates || !writes_text || no_limit || ![R, C, A, G, B].contains(&e.dialect) {
+                continue;
+            }
+            let name = format!("{} {}", p.id, e.model_id);
+            let sent = sent_to(&codex_request(None), R, &e);
+            // OpenAI gets its own settings or a refusal, never a request without them.
+            if (p.id, e.dialect) == ("openai", C) {
+                let why = sent.unwrap_err();
+                assert!(settings.iter().any(|s| why.contains(s)), "{name}: {why}");
+                continue;
+            }
+            let (sent, left_out) = match sent {
+                Ok(sent) => sent,
+                Err(why) => {
+                    wrong.push(format!("{name}: {why}"));
+                    continue;
+                }
+            };
+            for setting in settings {
+                // A setting the model doesn't get makes no difference to what is sent.
+                let (without, _) = sent_to(&codex_request(Some(setting)), R, &e).unwrap();
+                let gone = without == sent;
+                // Formats without a cache key drop it without a word, as they do other cache hints.
+                let hint = setting == "prompt_cache_key" && [A, G, B].contains(&e.dialect);
+                let named = left_out.iter().any(|l| l == setting);
+                if (hint && !gone) || named != (gone && !hint) {
+                    wrong.push(format!("{name}: {setting}, gone: {gone}, named: {named}"));
+                }
+            }
+            let gets_effort = !left_out.iter().any(|l| l == EFFORT);
+            let lists_levels = e.fields.reasoning == Some(true)
+                && e.fields.efforts.as_ref().is_some_and(|l| !l.is_empty());
+            if lists_levels && gets_effort == (e.dialect == B) {
+                wrong.push(format!("{name}: gets its effort: {gets_effort}"));
+            }
+            let said = effort_at(&e, R);
+            if (said == EffortAt::Taken) != gets_effort
+                || (said == EffortAt::Unwritten) != (lists_levels && e.dialect == B)
+            {
+                wrong.push(format!("{name}: {said:?}, gets its effort: {gets_effort}"));
+            }
+            let count = counts.entry(e.dialect.to_string()).or_insert((0, 0));
+            count.0 += 1;
+            count.1 += usize::from(gets_effort);
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    // About half of what the catalogue holds today, so that a format that falls out is noticed.
+    for (dialect, models, with_effort) in [
+        (R, 70, 50),
+        (C, 1400, 700),
+        (A, 90, 70),
+        (G, 24, 15),
+        (B, 33, 0),
+    ] {
+        let count = counts.get(&dialect.to_string()).copied().unwrap_or((0, 0));
+        assert!(
+            count.0 >= models && count.1 >= with_effort,
+            "{dialect}: {count:?} of at least {models} and {with_effort}"
+        );
+    }
 }
 
 #[test]

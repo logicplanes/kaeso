@@ -4,6 +4,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use bytes::Bytes;
+use kaeso_core::catalogue::capability::{EffortAt, effort_at};
 use kaeso_core::catalogue::resolve::Alias;
 use kaeso_core::catalogue::route::{self, Step};
 use kaeso_core::id::{AliasId, CatalogueModelId, OrgId, ProjectId};
@@ -569,6 +570,9 @@ pub struct PlaygroundModel {
     pub reasoning: bool,
     #[doc = "The reasoning efforts it supports; empty when not listed."]
     pub efforts: Vec<String>,
+    #[doc = "Whether a request can ask it for a reasoning effort, whatever `efforts`\n\
+        lists."]
+    pub takes_effort: bool,
     #[doc = "Whether it accepts `temperature`."]
     pub temperature: bool,
     #[doc = "Accepted inputs, e.g. `text`, `image`."]
@@ -714,6 +718,7 @@ pub async fn models(
                 .collect(),
             reasoning: f.reasoning.unwrap_or(false),
             efforts: f.efforts.clone().unwrap_or_default(),
+            takes_effort: effort_at(&eff, DialectId::OpenAiResponses) == EffortAt::Taken,
             temperature: f.temperature.unwrap_or(true),
             input_modalities: f.input_modalities.clone().unwrap_or_default(),
             context_limit: f.context_limit,

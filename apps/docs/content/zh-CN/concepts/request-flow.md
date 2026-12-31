@@ -70,7 +70,7 @@ Kaeso 在项目目录中查找模型名称：先作为别名，再作为 `provid
 - 向生成模型请求嵌入向量，或向嵌入模型请求文本；
 - 向生成模型请求决策，或向纯决策模型请求文本（[决策 API](../api/decisions.md#拒绝的内容)）。
 
-没有推理强度等级的模型则不会收到推理强度，不支持推理的模型不会收到自适应思考，只接受默认温度的模型不会收到温度。Claude Opus 4.7 及更新的模型也不会收到 `top_p` 和 `top_k`。回复的 `kaeso-left-out` 响应头会注明 Kaeso 省略的内容。模型未列出的推理强度会变为它所列出的最近等级，对不支持自适应思考的 Claude 模型使用的自适应思考会变为带预算的 `enabled` 思考，而发给 Claude Opus 4.7 及更新模型的思考预算会变为自适应思考；回复的 `kaeso-adapted` 响应头会注明这些改动（[没有推理强度等级的模型](../development/kpp/reasoning.md#没有推理强度等级的模型)）。
+没有推理强度等级的模型，以及 Amazon Bedrock 上通过 Converse 回答的模型，则不会收到推理强度，不支持推理的模型不会收到自适应思考，只接受默认温度的模型不会收到温度。Claude Opus 4.7 及更新的模型也不会收到 `top_p` 和 `top_k`。回复的 `kaeso-left-out` 响应头会注明 Kaeso 省略的内容。在别名路由中，若之后有模型接受 Kaeso 无法通过 Converse 发送的推理强度，请求会改为转到后面的步骤（[回退](alias-routes.md#回退)）。模型未列出的推理强度会变为它所列出的最近等级，对不支持自适应思考的 Claude 模型使用的自适应思考会变为带预算的 `enabled` 思考，而发给 Claude Opus 4.7 及更新模型的思考预算会变为自适应思考；回复的 `kaeso-adapted` 响应头会注明这些改动（[没有推理强度等级的模型](../development/kpp/reasoning.md#没有推理强度等级的模型)）。
 
 以 OpenAI 格式发往 Claude 模型的请求不需要设置输出上限，Kaeso 会发送该模型自身的最大值。缺少 `max_tokens` 的 Messages 请求会得到 400，与 Anthropic 的做法相同。来自其他格式、要求的输出超过模型能写出的上限的请求，会改为使用模型的最大值，回复的 `kaeso-adapted` 响应头会注明该字段，例如 `max_tokens`。例如，Claude Code 会向每个它不认识的模型请求 32,000 个 Token。
 
