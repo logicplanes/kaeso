@@ -4742,7 +4742,7 @@ enum Next {
 // says.
 fn provider_failed(
     account: Option<kaeso_core::provider::AccountSignIn>,
-    provider: &kaeso_core::provider::Provider,
+    provider: &kaeso_core::providers::ProviderRef,
     err: KppError,
 ) -> (Stage, KppError) {
     if let Some(limited) = super::accounts::plan_limit(account, &err) {
