@@ -947,6 +947,7 @@ struct Place {
 struct Seen {
     steps: usize,
     classify: usize,
+    problems: Vec<RouteError>,
 }
 
 pub fn valid_header_name(name: &str) -> bool {
@@ -974,13 +975,22 @@ impl Step {
     }
 
     pub fn validate(&self, known: &dyn Fn(CatalogueModelId) -> Known) -> Result<(), RouteError> {
+        match self.problems(known).into_iter().next() {
+            Some(first) => Err(first),
+            None => Ok(()),
+        }
+    }
+
+    /// Everything `validate` refuses, each step's first problem, in the order of the route.
+    pub fn problems(&self, known: &dyn Fn(CatalogueModelId) -> Known) -> Vec<RouteError> {
         let mut seen = Seen::default();
         let first = Place {
             depth: 1,
             before_models: true,
             classified: 0,
         };
-        self.check("route", first, &mut seen, known)
+        self.check("route", first, &mut seen, known);
+        seen.problems
     }
 
     fn check(
@@ -989,13 +999,22 @@ impl Step {
         at: Place,
         seen: &mut Seen,
         known: &dyn Fn(CatalogueModelId) -> Known,
-    ) -> Result<(), RouteError> {
+    ) {
         seen.steps += 1;
         if seen.steps > MAX_STEPS {
-            return Err(refuse(path, "", "A route has at most 32 steps."));
+            if seen.steps == MAX_STEPS + 1 {
+                seen.problems
+                    .push(refuse(path, "", "A route has at most 32 steps."));
+            }
+            return;
         }
         if at.depth > MAX_DEPTH {
-            return Err(refuse(path, "", "A route is at most 12 steps deep."));
+            seen.problems
+                .push(refuse(path, "", "A route is at most 12 steps deep."));
+            return;
+        }
+        if let Err(problem) = self.check_own(path, at, seen, known) {
+            seen.problems.push(problem);
         }
         let below = Place {
             depth: at.depth + 1,
@@ -1005,6 +1024,59 @@ impl Step {
             before_models: false,
             ..below
         };
+        match self {
+            Step::Model(m) => {
+                if let Some(f) = &m.fallback {
+                    f.check(&format!("{path}.fallback"), after_a_model, seen, known);
+                }
+            }
+            Step::Condition(c) => {
+                c.then.check(&format!("{path}.then"), below, seen, known);
+                c.otherwise
+                    .check(&format!("{path}.else"), below, seen, known);
+            }
+            Step::Split(s) => {
+                for (i, b) in s.branches.iter().enumerate() {
+                    b.step
+                        .check(&format!("{path}.branches.{i}.step"), below, seen, known);
+                }
+            }
+            Step::Best(b) => {
+                for (i, branch) in b.branches.iter().enumerate() {
+                    branch.step.check(
+                        &format!("{path}.branches.{i}.step"),
+                        after_a_model,
+                        seen,
+                        known,
+                    );
+                }
+                if let Some(f) = &b.fallback {
+                    f.check(&format!("{path}.fallback"), after_a_model, seen, known);
+                }
+            }
+            Step::Classify(c) => {
+                let inside = Place {
+                    classified: at.classified + 1,
+                    ..below
+                };
+                for (i, b) in c.branches.iter().enumerate() {
+                    b.step
+                        .check(&format!("{path}.branches.{i}.step"), inside, seen, known);
+                }
+                c.otherwise
+                    .check(&format!("{path}.else"), inside, seen, known);
+            }
+        }
+    }
+
+    // The step alone, without the steps below it.
+    fn check_own(
+        &self,
+        path: &str,
+        at: Place,
+        seen: &mut Seen,
+        known: &dyn Fn(CatalogueModelId) -> Known,
+    ) -> Result<(), RouteError> {
         match self {
             Step::Model(m) => {
                 if known(m.model) == Known::Missing {
@@ -1030,15 +1102,12 @@ impl Step {
                         "A step tries its model again at most 3 times.",
                     ));
                 }
-                if let Some(f) = &m.fallback {
-                    if m.fall_back_on.is_empty() {
-                        return Err(refuse(
-                            path,
-                            "fall_back_on",
-                            "Choose when this step falls back, or remove its fallback.",
-                        ));
-                    }
-                    f.check(&format!("{path}.fallback"), after_a_model, seen, known)?;
+                if m.fallback.is_some() && m.fall_back_on.is_empty() {
+                    return Err(refuse(
+                        path,
+                        "fall_back_on",
+                        "Choose when this step falls back, or remove its fallback.",
+                    ));
                 }
                 Ok(())
             }
@@ -1049,9 +1118,7 @@ impl Step {
                 for (i, r) in c.rules.iter().enumerate() {
                     r.check(&format!("{path}.rules.{i}"))?;
                 }
-                c.then.check(&format!("{path}.then"), below, seen, known)?;
-                c.otherwise
-                    .check(&format!("{path}.else"), below, seen, known)
+                Ok(())
             }
             Step::Split(s) => {
                 match (s.by, s.header.as_deref()) {
@@ -1088,10 +1155,6 @@ impl Step {
                         "A split's weights add up to 100 percent.",
                     ));
                 }
-                for (i, b) in s.branches.iter().enumerate() {
-                    b.step
-                        .check(&format!("{path}.branches.{i}.step"), below, seen, known)?;
-                }
                 Ok(())
             }
             Step::Best(b) => {
@@ -1108,17 +1171,6 @@ impl Step {
                         "fall_back_on",
                         "Choose when this step moves on to its next branch.",
                     ));
-                }
-                for (i, branch) in b.branches.iter().enumerate() {
-                    branch.step.check(
-                        &format!("{path}.branches.{i}.step"),
-                        after_a_model,
-                        seen,
-                        known,
-                    )?;
-                }
-                if let Some(f) = &b.fallback {
-                    f.check(&format!("{path}.fallback"), after_a_model, seen, known)?;
                 }
                 Ok(())
             }
@@ -1141,17 +1193,7 @@ impl Step {
                         "A request passes at most 2 classify steps; nest them less deeply.",
                     ));
                 }
-                c.check_fields(path, known)?;
-                let inside = Place {
-                    classified: at.classified + 1,
-                    ..below
-                };
-                for (i, b) in c.branches.iter().enumerate() {
-                    b.step
-                        .check(&format!("{path}.branches.{i}.step"), inside, seen, known)?;
-                }
-                c.otherwise
-                    .check(&format!("{path}.else"), inside, seen, known)
+                c.check_fields(path, known)
             }
         }
     }

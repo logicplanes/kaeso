@@ -17,6 +17,7 @@ kaeso-kpp = { path = "crates/kaeso-kpp", version = "0.12.4" }
 kaeso-codecs = { path = "crates/kaeso-codecs", version = "0.12.4" }
 kaeso-core = { path = "crates/kaeso-core" }
 kaeso-crypto = { path = "crates/kaeso-crypto" }
+kaeso-file = { path = "crates/kaeso-file" }
 kaeso-instances = { path = "crates/kaeso-instances" }
 kaeso-mail = { path = "crates/kaeso-mail" }
 kaeso-mcp = { path = "crates/kaeso-mcp" }
