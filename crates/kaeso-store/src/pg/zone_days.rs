@@ -593,7 +593,8 @@ const BY_DAY: [&str; 7] = [
 // Each row of `usage_daily` is cut where a day of the zone begins, as its quarter hours say. They
 // don't know the formats, the provider key that paid, media or what had no price: rows that differ
 // only by those share what a stretch used by their size, and such counts follow the requests.
-// Rounding what has been given out so far, not each share, keeps every sum as it was.
+// Rounding what has been given out so far, not each share, keeps every sum as it was. Where the rows
+// themselves have none of it, as when each cost less than a table keeps, the first gets all.
 async fn count(db: &mut PgConnection, run: &Run, day: Date) -> Result<(), StoreError> {
     let (from, to) = run.span(day);
     let last = to
@@ -649,7 +650,8 @@ async fn count(db: &mut PgConnection, run: &Run, day: Date) -> Result<(), StoreE
         .map(|(c, places)| {
             format!(
                 "coalesce(round(p_{c} * sum({c}) OVER beside / nullif(sum({c}) OVER alike, 0), {places}) \
-                 - round(p_{c} * (sum({c}) OVER beside - {c}) / nullif(sum({c}) OVER alike, 0), {places}), 0) AS {c}"
+                 - round(p_{c} * (sum({c}) OVER beside - {c}) / nullif(sum({c}) OVER alike, 0), {places}), \
+                 CASE WHEN row_number() OVER beside = 1 THEN p_{c} ELSE 0 END) AS {c}"
             )
         })
         .chain(BY_DAY.iter().map(|c| {
