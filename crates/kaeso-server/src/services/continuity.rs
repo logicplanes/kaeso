@@ -11,7 +11,7 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::cache::hex;
-use crate::state::AppState;
+use crate::state::{AppState, CoreState};
 
 const MAX_LOOKUPS: usize = 512;
 
@@ -37,7 +37,7 @@ fn count(outcome: &'static str, n: usize) {
     }
 }
 
-pub fn enabled(state: &AppState) -> bool {
+pub fn enabled(state: &CoreState) -> bool {
     !state.config.continuity.reasoning_ttl.is_zero()
 }
 
@@ -68,7 +68,7 @@ impl Carry {
 /// Gemini app served in another format, and for an OpenAI Responses app that didn't send
 /// `store: false`, which promises to send the reply's items back itself.
 pub fn carry(
-    state: &AppState,
+    state: &CoreState,
     key_id: Option<Uuid>,
     (ingress, egress): (DialectId, DialectId),
     req: &Request,
@@ -281,7 +281,7 @@ async fn lookup(state: &AppState, key_id: Uuid, mut ids: Vec<String>) -> Vec<Car
 }
 
 fn open(
-    state: &AppState,
+    state: &CoreState,
     key_id: Uuid,
     tool_call_id: &str,
     mut fields: HashMap<String, Vec<u8>>,

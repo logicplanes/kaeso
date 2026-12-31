@@ -25,7 +25,7 @@ use uuid::Uuid;
 
 use self::contract::{Asked, Said, Verdict};
 use crate::model_api::errors::{error, unavailable};
-use crate::state::AppState;
+use crate::state::{AppState, CoreState};
 
 /// The guardrails a request passed, in the order they ran: `kaeso-guardrails`.
 pub const HEADER: &str = "kaeso-guardrails";
@@ -206,7 +206,7 @@ pub fn new_secret() -> SecretString {
 }
 
 pub fn seal(
-    state: &AppState,
+    state: &CoreState,
     id: Uuid,
     secret: &SecretString,
 ) -> Result<kaeso_crypto::Sealed, CryptoError> {
@@ -225,7 +225,7 @@ fn key_of(secret: &[u8]) -> Result<SecretBox<Vec<u8>>, CryptoError> {
 }
 
 pub fn opened(
-    state: &AppState,
+    state: &CoreState,
     row: &GuardrailRow,
     sealed: Option<store::SealedSecret>,
 ) -> Result<Guardrail, LoadError> {
@@ -267,7 +267,7 @@ pub fn opened(
 
 /// Whether a guardrail's address is one this install lets Kaeso reach.
 pub async fn reachability(
-    state: &AppState,
+    state: &CoreState,
     url: &Url,
 ) -> crate::services::custom_providers::Reachability {
     use crate::services::custom_providers::Reachability;
@@ -347,7 +347,7 @@ pub enum Answer {
     },
 }
 
-pub async fn ask(state: &AppState, g: &Guardrail, event_id: &str, body: Bytes) -> Answer {
+pub async fn ask(state: &CoreState, g: &Guardrail, event_id: &str, body: Bytes) -> Answer {
     let Checker::Http { url, key } = &g.checker else {
         return Answer::Failed {
             failure: Failure::Invalid,

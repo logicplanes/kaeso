@@ -4,7 +4,7 @@ use axum::extract::{MatchedPath, Request, State};
 use axum::middleware::Next;
 use axum::response::Response;
 
-use crate::state::AppState;
+use crate::state::{AppState, CoreState};
 
 const CUSTOM_MODEL: &str = "custom";
 
@@ -22,7 +22,7 @@ fn surface(path: &str) -> &'static str {
     }
 }
 
-fn model_label(state: &AppState, provider: &str, model: String) -> String {
+fn model_label(state: &CoreState, provider: &str, model: String) -> String {
     let listed = state
         .kpmr
         .current()

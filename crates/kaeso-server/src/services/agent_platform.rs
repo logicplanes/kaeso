@@ -10,7 +10,7 @@ use url::Url;
 use crate::model_api::errors::error;
 use crate::services::credentials::Resolved;
 use crate::services::google_auth::{self, TokenError};
-use crate::state::AppState;
+use crate::state::{AppState, CoreState};
 
 #[derive(Clone)]
 pub struct Egress {
@@ -88,7 +88,7 @@ impl EgressError {
 // A base URL the operator set (such as a Private Service Connect endpoint) serves every
 // location as it is; otherwise each location has its own host (the platform's
 // "Deployments and endpoints" page).
-fn base(state: &AppState, provider: &ProviderRef, location: &str) -> Result<Url, EgressError> {
+fn base(state: &CoreState, provider: &ProviderRef, location: &str) -> Result<Url, EgressError> {
     let configured = crate::model_api::pipeline::base_url(state, provider);
     let default = provider.built_in().map(|p| p.default_base_url);
     match configured {
@@ -107,7 +107,7 @@ fn base(state: &AppState, provider: &ProviderRef, location: &str) -> Result<Url,
 }
 
 pub async fn egress(
-    state: &AppState,
+    state: &CoreState,
     provider: &ProviderRef,
     credential: &Resolved,
     dialect: DialectId,

@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::model_api::errors::error;
 use crate::model_api::hooks::{Caller, Outcome};
-use crate::state::AppState;
+use crate::state::{AppState, CoreState};
 
 /// The further models `named` at `provider` that a request's caller may use.
 #[derive(Debug, Default)]
@@ -170,7 +170,7 @@ fn called<'o>(o: &'o Outcome, said: &str) -> Option<&'o MayAnswer> {
 /// a further model the request names, which it then counts and costs as, or one a router or the
 /// provider's own fallback chose. Whether the request counts as another model now.
 pub fn answered_by(
-    state: &AppState,
+    state: &CoreState,
     o: &mut Outcome,
     provider: &str,
     model: String,
@@ -203,7 +203,7 @@ pub fn answered_by(
 
 /// Reads from a request's reply which of the models it names answered it, unless its provider said
 /// so before. Whether the request counts as another model now.
-pub fn note_answering(state: &AppState, o: &mut Outcome) -> bool {
+pub fn note_answering(state: &CoreState, o: &mut Outcome) -> bool {
     if o.may_answer.is_empty() || o.chosen_model.is_some() {
         return false;
     }

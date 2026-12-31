@@ -7,7 +7,7 @@ use kaeso_store::StoreError;
 use kaeso_store::pg::catalogue::{self, ProjectModels};
 use uuid::Uuid;
 
-use crate::state::AppState;
+use crate::state::{AppState, CoreState};
 
 /// How many projects' models are read at a time where an answer covers an organization, so that
 /// those of a large one aren't all held at once.
@@ -86,7 +86,7 @@ pub fn effective(
 /// What a request costs at `model`, which answered it in place of the router or the model it was
 /// sent to: KPMR's prices of that model, at the `share` of them the project pays.
 pub fn prices_of(
-    state: &AppState,
+    state: &CoreState,
     provider: &str,
     model: &str,
     share: Option<rust_decimal::Decimal>,

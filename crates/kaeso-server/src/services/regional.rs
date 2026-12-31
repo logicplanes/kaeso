@@ -10,7 +10,7 @@ use url::Url;
 
 use crate::model_api::errors::error;
 use crate::services::credentials::Resolved;
-use crate::state::AppState;
+use crate::state::CoreState;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Egress {
@@ -41,7 +41,7 @@ pub fn regional(provider: &ProviderRef) -> Option<Regional> {
 /// whether the model's catalogue entry names its egress dialect; one that names none is served
 /// only through the provider's own API.
 pub fn egress(
-    state: &AppState,
+    state: &CoreState,
     provider: &ProviderRef,
     credential: &Resolved,
     dialect: DialectId,
@@ -86,7 +86,7 @@ pub fn egress(
 // A base URL the operator set, such as a VPC endpoint, serves every region as it is; otherwise
 // each region has its own host.
 fn base(
-    state: &AppState,
+    state: &CoreState,
     provider: &ProviderRef,
     regional: Regional,
     region: &str,

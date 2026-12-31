@@ -14,7 +14,7 @@ use time::OffsetDateTime;
 use url::Url;
 use uuid::Uuid;
 
-use crate::state::AppState;
+use crate::state::CoreState;
 
 // google-auth signs assertions for an hour, the longest the token endpoint accepts
 // (https://developers.google.com/identity/protocols/oauth2/service-account#authorizingrequests).
@@ -159,7 +159,7 @@ impl GoogleTokens {
 // One exchange per credential at a time: the requests that arrive while it runs wait on the
 // slot's lock and take the token it stored instead of signing assertions of their own.
 pub async fn access_token(
-    state: &AppState,
+    state: &CoreState,
     credential: Uuid,
     revision: i64,
     account: &ServiceAccount,
@@ -182,7 +182,7 @@ pub async fn access_token(
 }
 
 async fn exchange(
-    state: &AppState,
+    state: &CoreState,
     account: &ServiceAccount,
     now: OffsetDateTime,
 ) -> Result<Granted, TokenError> {

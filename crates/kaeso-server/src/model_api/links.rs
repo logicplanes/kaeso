@@ -6,7 +6,7 @@ use kaeso_upstream::{Call, Outgoing, ResponseBody, Timeouts};
 use url::Url;
 
 use super::errors::error;
-use crate::state::AppState;
+use crate::state::CoreState;
 
 /// The provider's result links Kaeso fetches before answering: the images an app asked to get
 /// as bytes from a provider that answers with links only, and a whole speech reply's audio.
@@ -73,7 +73,7 @@ impl Fetch {
     /// Replaces the reply's links with the files they point at.
     pub(super) async fn resolve(
         &self,
-        state: &AppState,
+        state: &CoreState,
         audio_format: Option<&AudioFormat>,
         reply: &mut Reply,
     ) -> Result<(), KppError> {
@@ -188,7 +188,7 @@ impl Fetch {
     // following no redirect, and bounded by the provider response limit and the request timeout.
     async fn get(
         &self,
-        state: &AppState,
+        state: &CoreState,
         link: String,
     ) -> Result<(Option<String>, Bytes), KppError> {
         let (origin, path) = self.target(&link)?;
