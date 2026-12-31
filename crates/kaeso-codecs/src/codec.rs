@@ -945,7 +945,8 @@ mod tests {
 
     #[test]
     fn a_coding_tools_session_headers_stay_with_kaeso() {
-        // No provider needs them, so the request log keeps them and the provider never sees them.
+        // The request log keeps them, and a provider never sees them as an app sent them: the gateway
+        // makes what a ChatGPT account needs of them itself.
         for (dialect, _) in FORWARDED_HEADERS {
             for name in [
                 "x-claude-code-session-id",

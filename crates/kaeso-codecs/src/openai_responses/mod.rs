@@ -1,3 +1,4 @@
+mod answer;
 pub(crate) mod assembly;
 pub(crate) mod carried;
 pub(crate) mod error;
@@ -39,10 +40,12 @@ pub const RESPONSES_PATH: &str = "/v1/responses";
 
 pub const INPUT_TOKENS_PATH: &str = "/v1/responses/input_tokens";
 
+pub use answer::AnswerFilter;
 pub use carried::{offers_carried_tools, sent_tools};
 pub use plan::{for_chatgpt_plan, without_store};
 pub use profile::{InputItems, ReasoningReplay, ResponsesProfile, WebSearchTool, XAI_INPUT_ITEMS};
 pub use prompt::{PromptReference, prompt_reference, without_prompt};
+pub use request::prompt_cache_key;
 pub use stored::{
     StoredState, has_item_reference, has_kept_reference, has_message_reference,
     has_reasoning_reference, message_reference, reasoning_reference, reference, stored_state,

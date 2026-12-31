@@ -762,19 +762,19 @@ async fn usage_is_written_as_soon_as_shutdown_begins_and_while_requests_drain() 
     stop.cancel();
 }
 
-struct SpoolDir(std::path::PathBuf);
+pub(crate) struct SpoolDir(std::path::PathBuf);
 
 impl SpoolDir {
-    fn new() -> SpoolDir {
+    pub(crate) fn new() -> SpoolDir {
         SpoolDir(std::env::temp_dir().join(format!("kaeso-usage-spool-{}", Uuid::now_v7())))
     }
 
-    fn path(&self) -> &str {
+    pub(crate) fn path(&self) -> &str {
         self.0.to_str().unwrap()
     }
 
     // The usage files in the spool and the journal folders in it.
-    fn files(&self) -> Vec<std::path::PathBuf> {
+    pub(crate) fn files(&self) -> Vec<std::path::PathBuf> {
         let mut files = Vec::new();
         let mut dirs = vec![self.0.clone()];
         while let Some(dir) = dirs.pop() {

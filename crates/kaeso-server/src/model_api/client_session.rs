@@ -375,6 +375,12 @@ fn codex_user_agent(headers: &HeaderMap) -> Option<&str> {
     })
 }
 
+/// The `session-id` Codex sends, by which its provider finds the conversation's cached input.
+pub(super) fn codex_session(headers: &HeaderMap) -> Option<String> {
+    codex_user_agent(headers)?;
+    header(headers, &CODEX_SESSION).and_then(id)
+}
+
 // Codex shows a gateway's own refusal from 0.178 on (openai/codex#66999); earlier ones read the
 // same error as a ChatGPT plan's limit.
 const CODEX_SHOWS_GATEWAY_REFUSALS: (u64, u64) = (0, 178);

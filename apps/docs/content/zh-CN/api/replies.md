@@ -86,6 +86,10 @@ Kaeso 因模型没有对应项而省略的内容，按请求中的名称列出�
 
 重试也无法通过的拒绝（例如预算已用完）以 `usage_limit_reached`（代码 `spend_limit_reached`）发给 Codex 0.178 及更高版本，这样 Codex 显示 Kaeso 的消息，而不是它自己的。Kaeso 通过 User-Agent 识别 Codex。其他应用收到 OpenAI 的 `insufficient_quota`。Gemini 没有这类响应头。发送条件与 `kaeso-limits` 相同。
 
+#### `x-codex-turn-state`
+
+OpenAI 为通过 [ChatGPT 账户](../console/provider-keys.md#使用-chatgpt-账户登录)发送的请求给出的轮次状态，由 Kaeso 密封。应用在同一轮次的后续请求中原样发回它（Codex 就是这样做的），有助于 OpenAI 找到该轮次已缓存的输入。它只对同一个 Kaeso 密钥和同一个账户有效；此请求头中的其他任何内容都会被省略。仅出现在 OpenAI Responses 格式的回复中。
+
 #### `kaeso-cache`
 
 [响应缓存](../console/response-cache.md)应答时为 `hit`，请求发往服务商时为 `miss`，请求无法缓存或应用发送了 `Cache-Control: no-store` 时为 `bypass`。只出现在开启缓存的项目中。

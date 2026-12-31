@@ -93,3 +93,14 @@ A `compaction_trigger` asks the provider for such a summary. Codex sends it when
 ## One tool call at a time
 
 Codex sends `parallel_tool_calls: false` for every model its catalogue doesn't list. Gemini, Amazon Bedrock and the Chat Completions providers whose profile refuses the field have no such setting. A request in the Responses format therefore gets a sentence at the end of the system prompt that asks for one call at a time, and `kaeso-adapted` names `parallel_tool_calls`. A request without tools goes without the field, and `kaeso-left-out` names it. From an app in another format, `false` stays `Unsupported` there, because the provider can't promise it.
+
+## Prompt cache on a ChatGPT account
+
+OpenAI's route for a ChatGPT account keeps a conversation on its prompt cache by two headers that Codex sends, not by `prompt_cache_key` ([openai/codex#44862](https://github.com/openai/codex/pull/44862)). The gateway sends both only for a ChatGPT account:
+
+- `session-id`: a UUID derived with the install's key from the caller, the project, the provider key and what names the conversation. That is Codex's own `session-id`, else the request's `prompt_cache_key` (`openai_responses::prompt_cache_key`), else the client session of any other app. The same conversation keeps its value when the account's token is renewed and when the gateway restarts, and a replaced key gets another.
+- `x-codex-turn-state`: what a reply of the route hands out. A Responses app gets it sealed for the same caller, project and provider key. The gateway opens it when the app sends it back, and leaves out anything that doesn't open. A state that would be longer than 2 KiB sealed isn't handed out, because proxies before Kaeso limit the headers of a reply.
+
+The caller is who the Kaeso key belongs to, a member or a service account. An app that serves many people with one key is one caller, so equal ids of its people name one conversation.
+
+The route names the session it went by as the reply's `prompt_cache_key`, and an error can quote either value. The gateway takes both out as the answer comes in (`openai_responses::AnswerFilter`), before a guardrail, the response cache, the request log, a trace or the app gets it. It doesn't recognize a quoted turn state that is written with JSON escapes or has fewer than 16 characters. In the field stands the `prompt_cache_key` the app sent, or the field is left out when it sent none, in streams and whole replies alike. In a stream it looks at every event except those that end in `.delta`, such as `response.output_text.delta`: they carry the output in pieces and pass as they came.

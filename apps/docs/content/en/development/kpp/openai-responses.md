@@ -373,6 +373,7 @@ For Codex 0.178 and later, which its user agent names with its version, a refusa
 - It sets `stream: true` and `store: false`.
 - It drops form `input`, so `input` is an array. When a leading item has the role `system`, it also drops forms `system_items` and `instructions`, so leading system text is `instructions`; leading `developer` items, as Codex sends them, keep their shape and ids. Any other system message loses its `role` override and is written as a `developer` message, because the route refuses `system` items.
 - It turns Codex's `agent_message` items into messages and calls the route takes, and returns their names for `kaeso-adapted` ([Codex agent messages](codex.md#agent-messages)).
+- The gateway sends the two headers by which the route finds a conversation's prompt cache ([Prompt cache on a ChatGPT account](codex.md#prompt-cache-on-a-chatgpt-account)).
 
 The route also refuses audio, `image_generation_call` and `configuration_update` items, and `encrypted_content` in a tool's output (`subscription_sharing_unsupported_capability`). The gateway then asks the project's next key, or the alias's next step, without holding the account back; without one, the app gets OpenAI's error.
 

@@ -119,6 +119,8 @@ model_catalog_json = "/home/you/.codex/kaeso-models.json"
 
 Codex 在 `session-id` 中指明会话，在 `thread-id` 中指明每个子智能体的线程，并在 `x-codex-turn-metadata` 中指明用户的轮次、智能体名称和请求类型。它的轮次会在请求日志中显示为用户提示词（[跟踪会话](../console/request-logs.md#跟踪会话)）。
 
+当服务商密钥是 [ChatGPT 账户](../console/provider-keys.md#使用-chatgpt-账户登录)时，OpenAI 通过会话找到对话中已缓存的输入。Kaeso 会发送一个由 Codex 的 `session-id` 派生的会话值，并传递 OpenAI 用来把同一轮次的请求保持在一起的 `x-codex-turn-state`。Codex 收到的是密封后的值，它只对同一个 Kaeso 密钥和同一个账户有效。无需任何设置。
+
 同一份元数据还会按 `origin` 远程仓库指明 Codex 所在的仓库，因此 Kaeso 无需任何设置即可记录。Codex 不发送分支。
 
 ## 预算提醒

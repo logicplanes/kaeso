@@ -33,6 +33,7 @@ use time::OffsetDateTime;
 use url::Url;
 use uuid::Uuid;
 
+use super::affinity::{self, Affinity};
 use super::auth;
 use super::client_session;
 use super::errors::{
@@ -3063,6 +3064,7 @@ async fn attempt(
         adapted: Vec::new(),
         route: Vec::new(),
         upstream_request_id: None,
+        turn_state: None,
         lifecycle: lifecycle_headers(state, entry),
     };
     // `fail(stage)` is made for every step that may fail; only a failure takes a copy of `served`.
@@ -3803,6 +3805,18 @@ async fn attempt(
         crate::off_thread::let_go(request_bytes, req);
         None
     };
+    // After the response cache, which answers equal requests of different conversations.
+    let affinity = chatgpt.and_then(|_| Affinity::of(sh.continuity_id, caller, credential.key()));
+    let answer = chatgpt.map(|_| {
+        affinity::add_headers(
+            affinity.as_ref(),
+            &state.keyring,
+            headers,
+            rec.outcome().client_session.as_deref(),
+            &app_req,
+            &mut encoded.headers,
+        )
+    });
     let kept = retained(1 + u64::from(sent_req.is_some()));
     let sent_bytes = encoded.body.len();
     let sent = u64::try_from(sent_bytes).unwrap_or(u64::MAX);
@@ -3963,7 +3977,7 @@ async fn attempt(
     } else {
         sending.await
     };
-    let resp = sent.map_err(|e| {
+    let mut resp = sent.map_err(|e| {
         count_upstream_error(transport_kind(&e), provider);
         // A provider that is only slow has the request and may still work on it.
         if !matches!(e, UpstreamError::Timeout(of) if of != "connect") {
@@ -3978,6 +3992,9 @@ async fn attempt(
             ..fail(Stage::Upstream)(upstream_error_from(&e, &eff.provider))
         }
     })?;
+    if let Some(answer) = answer {
+        affinity::clear(answer, &mut resp);
+    }
     if let Some(held) = &mut rec.held {
         held.keep(kept);
     }
@@ -4017,6 +4034,9 @@ async fn attempt(
     // Replies and errors from here on carry the provider's id for its support.
     let served = Served {
         upstream_request_id: rec.outcome().upstream_request_id.clone(),
+        turn_state: affinity
+            .filter(|_| ingress == DialectId::OpenAiResponses)
+            .and_then(|a| a.sealed_state(&state.keyring, &resp.headers)),
         ..served.clone()
     };
     let fail = |stage: Stage| {
@@ -4389,10 +4409,12 @@ async fn attempt(
                                 ..fail(Stage::Upstream)(upstream_error(&e))
                             }
                         })?;
-                        if buf.len() + chunk.len() > MAX_ERROR_BODY {
+                        // The beginning says what went wrong, also of a body that is one line.
+                        let room = MAX_ERROR_BODY.saturating_sub(buf.len());
+                        buf.extend_from_slice(chunk.get(..room).unwrap_or(&chunk));
+                        if chunk.len() > room {
                             break;
                         }
-                        buf.extend_from_slice(&chunk);
                     }
                     Bytes::from(buf)
                 }

@@ -362,9 +362,24 @@ pub async fn call_app(
     anthropic: bool,
     body: Option<Value>,
 ) -> Answer {
+    call_app_as(app, path, auth, anthropic, &[], body).await
+}
+
+/// As [`call_app`], with the headers an app sends of its own.
+pub async fn call_app_as(
+    app: &App,
+    path: &str,
+    auth: Option<&str>,
+    anthropic: bool,
+    headers: &[(&str, &str)],
+    body: Option<Value>,
+) -> Answer {
     let mut req = Request::builder()
         .uri(path)
         .method(if body.is_some() { "POST" } else { "GET" });
+    for (name, value) in headers {
+        req = req.header(*name, *value);
+    }
     if let Some(k) = auth {
         req = if anthropic {
             req.header("x-api-key", k)

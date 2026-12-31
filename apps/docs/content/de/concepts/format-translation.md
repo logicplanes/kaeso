@@ -96,6 +96,7 @@ Kaeso hält das Prompt-Caching am Laufen, wenn eine Anfrage das Format wechselt:
 - Claude cacht nur, worum eine Anfrage bittet, und Apps in den Formaten von OpenAI, etwa Codex, bitten nie darum. Kaeso bittet für sie: nach den Tools, nach dem System-Prompt und am Ende der Unterhaltung. Jeder Zug liest die früheren Züge dann zum Cache-Preis aus Claudes Cache, statt sie noch einmal voll zu bezahlen. Eine App, die ihre eigenen Cache-Punkte setzt, behält genau diese.
 - Bittet die App OpenAI, ihren Cache länger als fünf Minuten zu halten, mit `prompt_cache_retention` oder `prompt_cache_options`, hält Claude ihn eine Stunde.
 - Der `prompt_cache_key` einer App geht mit, wenn eine Chat-Completions-Anfrage an ein Responses-Modell geht oder umgekehrt, sodass der Anbieter die Sitzung weiter zum selben Cache schickt.
+- Ein [ChatGPT-Konto](../console/provider-keys.md#mit-einem-chatgpt-konto-anmelden) findet zwischengespeicherte Eingaben über eine Sitzung, nicht über `prompt_cache_key`. Kaeso sendet ihm für jede Unterhaltung eine, abgeleitet aus der Sitzung von Codex, sonst aus dem `prompt_cache_key` der App, sonst aus der Sitzung, die die App nennt, etwa Claude Code.
 
 ## Was Kaeso weglässt
 

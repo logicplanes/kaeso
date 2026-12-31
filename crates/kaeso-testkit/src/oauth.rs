@@ -54,8 +54,17 @@ pub enum Reply {
     UsageLimitAfterLargeStart,
     /// The limit after the reply's first words.
     UsageLimitAfterOutput,
-    /// The text among events of the stream alone: `response.queued` and `response.metadata`.
+    /// The text among events an app may not know: `response.queued` with the response, and
+    /// `response.metadata` with the turn state among its headers.
     TextAmongOtherEvents,
+    /// An error that quotes the request's `session-id` and `x-codex-turn-state`: the plan's limit,
+    /// one of the request as the answer, at the start of a stream, and after its first words.
+    LimitQuotesHeaders,
+    QuotesHeaders,
+    /// As `QuotesHeaders`, in a single line longer than Kaeso reads of an error.
+    QuotesHeadersAtLength,
+    QuotesHeadersInStream,
+    QuotesHeadersAfterOutput,
     ModelNotFound,
     Trickle,
     ToolCall,
@@ -131,6 +140,7 @@ struct Inner {
     received: Mutex<Vec<Received>>,
     fault: Mutex<Fault>,
     reply: Mutex<Reply>,
+    turn_state: Mutex<Option<String>>,
     refresh_wait: Mutex<i64>,
     hold: Mutex<Option<Hold>>,
     endless: Arc<AtomicUsize>,
@@ -167,6 +177,7 @@ impl MockOAuth {
             received: Mutex::default(),
             fault: Mutex::default(),
             reply: Mutex::default(),
+            turn_state: Mutex::default(),
             refresh_wait: Mutex::new(0),
             hold: Mutex::default(),
             endless: Arc::new(AtomicUsize::new(0)),
@@ -195,6 +206,11 @@ impl MockOAuth {
 
     pub fn reply_with(&self, reply: Reply) {
         *locked(&self.inner.reply) = reply;
+    }
+
+    /// The `x-codex-turn-state` its replies hand out from now on.
+    pub fn hand_out_turn_state(&self, state: &str) {
+        *locked(&self.inner.turn_state) = Some(state.to_owned());
     }
 
     pub fn refresh_not_before(&self, seconds: i64) {
@@ -548,14 +564,6 @@ fn refused_by_the_plan(body: &[u8]) -> Option<&'static str> {
         .then_some(REFUSED_PART)
 }
 
-const OTHER_EVENTS: &str = concat!(
-    "event: response.queued\n",
-    r#"data: {"type":"response.queued","response":{"id":"resp_mock","status":"queued","output":[]}}"#,
-    "\n\nevent: response.metadata\n",
-    r#"data: {"type":"response.metadata","headers":{"openai-model":"gpt-6.2-sol"},"metadata":{}}"#,
-    "\n\n"
-);
-
 const FAILED_STREAM: &str = concat!(
     "event: response.created\n",
     r#"data: {"type":"response.created","sequence_number":0,"response":{"id":"resp_mock","object":"response","created_at":1791720589,"status":"in_progress","error":null,"model":"gpt-6.1-sol","output":[],"usage":null}}"#,
@@ -575,6 +583,50 @@ fn failed_after_large_start() -> String {
     format!(
         "{created}\n\n{in_progress}\n\nevent: response.metadata\ndata: {{\"type\":\"response.metadata\",\"sequence_number\":2,\"response_id\":\"resp_mock\"}}\n\n{failed}"
     )
+}
+
+// `reply` with the request's headers in the text of its error.
+fn quoting(headers: &HeaderMap, reply: &str) -> String {
+    let sent = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
+    let message = format!(
+        "No session {} with turn state {}.",
+        sent("session-id").unwrap_or("none"),
+        sent("x-codex-turn-state").unwrap_or("none")
+    );
+    reply.replace(
+        "You have reached the usage limit of your ChatGPT plan.",
+        &message,
+    )
+}
+
+fn refusing(headers: &HeaderMap, reply: &str) -> String {
+    quoting(headers, reply)
+        .replace("subscription_sharing_usage_limit_exceeded", "invalid_value")
+        .replace("usage_limit_reached", "invalid_request_error")
+}
+
+// This route names the session it went by as the reply's `prompt_cache_key`.
+fn naming(headers: &HeaderMap, stream: &str) -> String {
+    match headers.get("session-id").and_then(|v| v.to_str().ok()) {
+        Some(session) => stream.replace(
+            "\"response\":{",
+            &format!("\"response\":{{\"prompt_cache_key\":\"{session}\","),
+        ),
+        None => stream.to_owned(),
+    }
+}
+
+fn among_other_events(state: Option<&str>, stream: &str) -> String {
+    let queued = r#"event: response.queued
+data: {"type":"response.queued","response":{"id":"resp_mock","status":"queued","output":[]}}
+
+"#;
+    let metadata = format!(
+        "event: response.metadata\ndata: {{\"type\":\"response.metadata\",\"headers\":{{\"openai-model\":\"gpt-6.2-sol\",\"x-codex-turn-state\":\"{}\"}}}}\n\n",
+        state.unwrap_or_default()
+    );
+    let item = "event: response.output_item.added";
+    stream.replacen(item, &format!("{queued}{metadata}{item}"), 1)
 }
 
 fn failed_after_output() -> String {
@@ -693,8 +745,12 @@ async fn api(
         }
         (Method::POST, "/v1/responses") => {
             let stream = |body: String| {
-                Response::builder()
-                    .header(header::CONTENT_TYPE, "text/event-stream")
+                let reply = Response::builder().header(header::CONTENT_TYPE, "text/event-stream");
+                let reply = match locked(&inner.turn_state).as_deref() {
+                    Some(state) => reply.header("x-codex-turn-state", state),
+                    None => reply,
+                };
+                reply
                     .body(Body::from(body))
                     .unwrap_or_default()
             };
@@ -706,7 +762,8 @@ async fn api(
                 )
                     .into_response();
             }
-            match *locked(&inner.reply) {
+            let reply = locked(&inner.reply);
+            match *reply {
                 Reply::ToolCall => {
                     let path = kpp_fixtures().join("openai_responses/streams/plan-function-call-stream.sse");
                     stream(std::fs::read_to_string(path).expect("the plan's tool call stream fixture"))
@@ -715,15 +772,15 @@ async fn api(
                     let path = kpp_fixtures().join("openai_responses/streams/recorded-web-search-stream.sse");
                     stream(std::fs::read_to_string(path).expect("the web search stream fixture"))
                 }
-                Reply::Text => {
-                    let path = kpp_fixtures().join("openai_responses/streams/text-basic-stream.sse");
-                    stream(std::fs::read_to_string(path).expect("the text stream fixture"))
-                }
-                Reply::TextAmongOtherEvents => {
+                Reply::Text | Reply::TextAmongOtherEvents => {
                     let path = kpp_fixtures().join("openai_responses/streams/text-basic-stream.sse");
                     let text = std::fs::read_to_string(path).expect("the text stream fixture");
-                    let item = "event: response.output_item.added";
-                    stream(text.replacen(item, &format!("{OTHER_EVENTS}{item}"), 1))
+                    let text = if matches!(*reply, Reply::Text) {
+                        text
+                    } else {
+                        among_other_events(locked(&inner.turn_state).as_deref(), &text)
+                    };
+                    stream(naming(&headers, &text))
                 }
                 Reply::UsageLimit => (
                     StatusCode::TOO_MANY_REQUESTS,
@@ -732,6 +789,26 @@ async fn api(
                 )
                     .into_response(),
                 Reply::UsageLimitInStream => stream(FAILED_STREAM.to_owned()),
+                Reply::LimitQuotesHeaders => (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    [(header::CONTENT_TYPE, "application/json")],
+                    quoting(&headers, USAGE_LIMIT),
+                )
+                    .into_response(),
+                Reply::QuotesHeaders => (
+                    StatusCode::BAD_REQUEST,
+                    [(header::CONTENT_TYPE, "application/json")],
+                    refusing(&headers, USAGE_LIMIT),
+                )
+                    .into_response(),
+                Reply::QuotesHeadersAtLength => (
+                    StatusCode::BAD_REQUEST,
+                    [(header::CONTENT_TYPE, "application/json")],
+                    refusing(&headers, USAGE_LIMIT) + &" ".repeat(2 << 20),
+                )
+                    .into_response(),
+                Reply::QuotesHeadersInStream => stream(refusing(&headers, FAILED_STREAM)),
+                Reply::QuotesHeadersAfterOutput => stream(refusing(&headers, &failed_after_output())),
                 Reply::UsageLimitAfterLargeStart => stream(failed_after_large_start()),
                 Reply::UsageLimitAfterOutput => stream(failed_after_output()),
                 Reply::Trickle => trickle(),
