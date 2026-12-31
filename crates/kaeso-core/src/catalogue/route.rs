@@ -2055,7 +2055,7 @@ pub struct Facts<'a> {
 pub fn features_of(request: &Request) -> BTreeSet<Feature> {
     let mut out = BTreeSet::new();
     if let Request::Generate(g) | Request::CountTokens(g) = request {
-        let caps = g.required_capabilities();
+        let caps = super::capability::needs(g);
         for (on, feature) in [
             (caps.images, Feature::Images),
             (caps.pdf, Feature::Pdfs),

@@ -23,6 +23,36 @@ const PROVIDERS: &str = "providers";
 // tests/tool_result_media.rs.
 const CHANGED_TURNS: &[(&str, DialectId, &str)] = &[
     (
+        "codex-additional-tools",
+        DialectId::AnthropicMessages,
+        "additional tools leave the conversation and custom calls become tool calls",
+    ),
+    (
+        "codex-additional-tools",
+        DialectId::OpenAiChat,
+        "additional tools leave the conversation and custom calls become tool calls",
+    ),
+    (
+        "codex-additional-tools",
+        DialectId::Gemini,
+        "additional tools leave the conversation and custom calls become tool calls",
+    ),
+    (
+        "codex-additional-tools-model-switch",
+        DialectId::AnthropicMessages,
+        "additional tools leave the conversation and custom calls become tool calls",
+    ),
+    (
+        "codex-additional-tools-model-switch",
+        DialectId::OpenAiChat,
+        "additional tools leave the conversation and custom calls become tool calls",
+    ),
+    (
+        "codex-additional-tools-model-switch",
+        DialectId::Gemini,
+        "additional tools leave the conversation and custom calls become tool calls",
+    ),
+    (
         "codex-model-switch",
         DialectId::AnthropicMessages,
         "custom and local shell calls become tool calls",

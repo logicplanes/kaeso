@@ -9,7 +9,7 @@ Eine App kann ein API-Format sprechen, während der Anbieter ein anderes spricht
 | Daten aus einem anderen Format | In einer Anfrage | In einer Antwort |
 | --- | --- | --- |
 | Extras-Felder | `Unsupported`, außer sie stehen auf der [Allowlist](#extras), sind [neutral](sampling.md#neutrale-werte) oder der [Name eines Teilnehmers](openai-chat.md#namen-von-teilnehmern) einer Chat-Nachricht | Weggelassen |
-| Unbekannte Blöcke, Tools und Tool-Auswahlen | `Unsupported`, außer [Tool-Namespaces](#tool-namespaces), [Tool-Suche](#tool-suche), [gehosteter Websuche](hosted-web-search.md) und dem [Tool-Verlauf von Codex](#tool-verlauf-von-codex) | Unbekannte Blöcke weggelassen, außer Websuchen |
+| Unbekannte Blöcke, Tools und Tool-Auswahlen | `Unsupported`, außer [Tool-Namespaces](#tool-namespaces), [Tool-Suche](#tool-suche), [gehosteter Websuche](hosted-web-search.md) und dem [Tool-Verlauf von Codex](codex.md#tool-verlauf) | Unbekannte Blöcke weggelassen, außer Websuchen |
 | Zitate | `Unsupported` | Weggelassen |
 | Datei-IDs eines Anbieters | `Unsupported`, außer der Zielanbieter hat sie ausgegeben | — |
 | Lesbares Reasoning | Weggelassen; der [Reasoning-Blob](reasoning.md#reasoning-blobs) stellt es beim Ursprung wieder her | In der Reasoning-Form der App gezeigt, wo sie eine hat |
@@ -118,7 +118,7 @@ Ein `namespace`-Tool von OpenAI Responses fasst Funktions-Tools unter einem Name
 - **Aufrufe im Gespräch.** Ein `function_call` mit `namespace` bekommt denselben Namen, und sein `namespace` wird entfernt.
 - **Antworten.** Eine Responses-Antwort oder ein Stream übersetzt einen Aufruf, der wie ein umbenanntes Tool heißt, zurück in `name` und `namespace`. Die Namen stammen aus der Anfrage der App (`EncodeCtx::request`), daher behält ein Aufruf ohne Namespace in der App seinen Namen.
 - **Namensgrenzen.** Verletzt ein umbenanntes Tool die Regeln des Ziels für Tool-Namen, wird es danach wie jeder andere Tool-Name umgeschrieben und zurückübersetzt.
-- **Abgelehnt.** Ein Namespace mit anderen Schlüsseln als `type`, `name`, `description` und `tools`, ein Tool darin, das keine Funktion ist, ein Feld an einem solchen Tool, das nur Responses kennt, etwa `defer_loading`, und ein umbenannter Name, den schon ein anderes Tool trägt.
+- **Abgelehnt.** Ein Namespace mit anderen Schlüsseln als `type`, `name`, `description` und `tools`, ein Tool darin, das weder eine Funktion noch ein [Freiform-Tool](#freiform-tools) ist, ein Feld an einem solchen Tool, das nur Responses kennt, etwa `defer_loading`, und ein umbenannter Name, den schon ein anderes Tool trägt.
 
 `ResponsesProfile::tool_namespaces` sagt, ob ein Responses-Ziel Namespaces annimmt; nur `ResponsesProfile::OPENAI` tut das. `EgressCtx::with_tool_namespaces` überschreibt es für eine Anfrage.
 
@@ -127,12 +127,13 @@ Ein `namespace`-Tool von OpenAI Responses fasst Funktions-Tools unter einem Name
 Ein `custom`-Tool von OpenAI Responses nimmt freien Text statt JSON-Argumenten an, in einem optionalen `format`: einer `grammar` in Lark oder als regulärer Ausdruck, oder `text`. Codex sendet sein Tool `apply_patch` so, wenn sein Modellkatalog `apply_patch_tool_type: "freeform"` angibt. OpenAI bekommt diese Tools unverändert. Jedes andere Ziel bekommt stattdessen ein Funktions-Tool: Anthropic, Chat Completions, Gemini, Amazon Bedrock und Responses-Anbieter wie SpaceX, das `custom` mit 422 beantwortet.
 
 - **Tools.** Die Funktion behält den Namen des Tools und nimmt ein String-Argument an, `input`. Ihre Beschreibung ist die des Tools, dann ein Satz, der den ganzen Text in `input` verlangt, dann die Grammatik, damit das Modell die Syntax weiter kennt. Der Anbieter erzwingt die Grammatik nicht.
+- **In einem Namespace.** Codex gruppiert auch Freiform-Tools in [Namespaces](#tool-namespaces). Ein solches Tool wird zu einer Funktion namens `<namespace>__<name>`, ein Aufruf im Gespräch erhält denselben Namen, und der `custom_tool_call` einer Antwort trägt den eigenen `name` des Tools und seinen `namespace`.
 - **Auswahl.** `tool_choice: {type: "custom", name}` erzwingt die Funktion dieses Namens.
-- **Aufrufe im Gespräch.** Ein `custom_tool_call` wird zu einem Aufruf mit dem Argument `input`, für Responses-Anbieter zu einem `function_call`-Item ([Tool-Verlauf von Codex](#tool-verlauf-von-codex)).
+- **Aufrufe im Gespräch.** Ein `custom_tool_call` wird zu einem Aufruf mit dem Argument `input`, für Responses-Anbieter zu einem `function_call`-Item ([Tool-Verlauf von Codex](codex.md#tool-verlauf)).
 - **Antworten.** Eine Responses-Antwort oder ein Stream macht aus dem Aufruf einer solchen Funktion wieder ein `custom_tool_call`-Item mit dem Text aus `input` und einer `id`, die mit `ctc_` beginnt. Ein Stream sendet die Eingabe ganz, sobald der Aufruf vollständig ist: ein `response.custom_tool_call_input.delta`, dann `.done`. Argumente ohne genau einen String `input` werden so, wie sie geschrieben sind, zur Eingabe.
 - **Abgelehnt.** Ein `custom`-Tool mit anderen Schlüsseln als `type`, `name`, `description` und `format`, etwa `defer_loading`, und ein `custom`-`tool_choice` mit anderen Schlüsseln als `type` und `name`.
 
-Jedes Tool steht mit seinem Pfad, etwa `tools[1]`, im Header `kaeso-adapted` der Antwort. `ResponsesProfile::custom_tools` sagt, ob ein Responses-Ziel Freiform-Tools annimmt; nur `ResponsesProfile::OPENAI` tut das. Item und Events folgen `ResponseCustomToolCall` und `ResponseCustomToolCallInputDeltaEvent` in den SDKs von OpenAI. Fixture: `openai_responses/requests/codex-freeform-apply-patch.json`.
+Jedes Tool steht mit seinem Pfad, etwa `tools[1]` oder in einem Namespace `tools[0].tools[1]`, im Header `kaeso-adapted` der Antwort. `ResponsesProfile::custom_tools` sagt, ob ein Responses-Ziel Freiform-Tools annimmt; nur `ResponsesProfile::OPENAI` tut das. Item und Events folgen `ResponseCustomToolCall` und `ResponseCustomToolCallInputDeltaEvent` in den SDKs von OpenAI. Fixture: `openai_responses/requests/codex-freeform-apply-patch.json`.
 
 ## Tool-Schemas mit Union-Wurzel
 
@@ -214,41 +215,6 @@ Streams senden eine Suche, sobald ihr Item fertig ist: den Start von `server_too
 
 `server_tool_use`-Blöcke namens `web_search` und ihre `web_search_tool_result`-Blöcke werden verworfen, wenn eine App sie an ein anderes Format sendet, zusammen mit den `web_search_result_location`-Zitaten, die auf sie verweisen, so wie `web_search_call`-Items für Anthropic. Die Antwort, die sie nutzte, bleibt. Claude bekommt seine eigenen Blöcke unverändert zurück; Blöcke mit Kaesos `srvtoolu_kaeso_`-IDs werden auch für Claude verworfen, weil Claude ein Ergebnis ohne seinen verschlüsselten Inhalt nicht erneut abspielen kann. Jeder verworfene Block wird in `kaeso-left-out` mit Typ und ID genannt, etwa `server_tool_use srvtoolu_01…`, und verworfene Zitate mit ihrem Block, etwa `messages[1].blocks[2].citations`.
 
-## Tool-Verlauf von Codex
-
-Ein Codex-Thread, der auf einem GPT-Modell begann oder ein Freiform-Tool aufrief, enthält Items, die nur OpenAI Responses kennt. Läuft der Thread in einem anderen Format weiter, werden sie zu gewöhnlichen Tool-Aufrufen und -Ergebnissen, sodass das Modell den Verlauf behält; andere Responses-Anbieter bekommen einige davon ebenso, wie unter der Tabelle beschrieben:
-
-| Responses-Item | KPP |
-| --- | --- |
-| `custom_tool_call` (ein Freiform-Tool wie `apply_patch` von Codex) | `Block::ToolCall` mit dem Namen des Tools (`<namespace>__<name>` bei einem `namespace`), sein `input`-Text als Argument `input` |
-| `custom_tool_call_output` | `Block::ToolResult`, gelesen wie ein `function_call_output` |
-| `local_shell_call` | `Block::ToolCall` namens `local_shell`, sein `action`-Objekt als Argumente |
-| `local_shell_call_output` | `Block::ToolResult` für den Aufruf, den seine `id` nennt; Codex sendet stattdessen ein `function_call_output` |
-
-Ein umgewandelter Aufruf wird Teil der Assistentenrunde daneben und ein umgewandeltes Ergebnis Teil der Benutzerrunde daneben, wie bei `function_call`- und `function_call_output`-Items. Parallele Aufrufe bleiben eine Runde, und ihre Ergebnisse folgen direkt darauf, wie Chat Completions es verlangt.
-
-OpenAI bekommt die Items wie gesendet. Responses-Anbieter ohne Freiform-Tools, etwa SpaceX, bekommen `custom_tool_call` und `custom_tool_call_output` an derselben Stelle als `function_call`- und `function_call_output`-Items, die das Funktions-Tool aufrufen, zu dem das Freiform-Tool wurde; `id` und `status` der Items beschreiben die Custom-Items und fallen weg. SpaceX lehnt einen `custom_tool_call` ohne `id` mit einem 422 ab, und Kaeso sendet seine eigenen `ctc_kaeso_…`-IDs nie (`openai_responses/providers/xai/requests/codex-freeform-after-apply-patch.json`). `local_shell_call` und `local_shell_call_output` bekommt SpaceX wie oben als Tool-Aufrufe und Ergebnisse, weil es stattdessen `shell_call`-Items annimmt. Die Reasoning-Items von GPT fallen für SpaceX weg, weil SpaceX OpenAIs `encrypted_content` nicht entschlüsseln kann und die Anfrage ablehnen würde ([SpaceX](openai-responses-providers.md#spacex)). Ein Item, das nicht die Form oben hat, bleibt ein unbekannter Block und wird wie einer abgelehnt.
-
-## Agentennachrichten von Codex
-
-Wenn Codex Subagenten startet, schreiben sich die Agenten mit `agent_message`-Input-Items: die Aufgabe des Root-Agenten an einen Subagenten (`NEW_TASK`) und die Antworten jedes Agenten, mit einem Pfad als `author` und `recipient`. Nur OpenAI liest sie. Jeder andere Anbieter erhält sie in jedem Format als Nachrichten:
-
-- **Rolle.** Eine empfangene Nachricht wird eine `user`-Nachricht. Eine, an deren Autor eine spätere gerichtet ist, ist die eigene des Agenten und wird eine `assistant`-Nachricht.
-- **Text.** Die `input_text`- und `output_text`-Teile der Nachricht und ihre `encrypted_content`-Teile, in die Codex den Klartext der Aufgabe schreibt. Der eigene Kopf von Codex (`Message Type: …`, `Sender: …`) bleibt am Anfang; ohne ihn beginnt der Text mit `Message from <author> to <recipient>:`.
-- **Weggelassen.** Die `id` des Items, die nur OpenAI auflösen kann. Jede Nachricht wird im Header `kaeso-adapted` der Antwort genannt.
-
-Ein `encrypted_content`, das Chiffretext ist (eine ununterbrochene Base64-Folge), kann nur OpenAI lesen; überall sonst ist es `Unsupported`, ebenso ein Teil anderen Typs. Für ein ChatGPT-Abo siehe [Nutzung eines ChatGPT-Abos](openai-responses.md#nutzung-eines-chatgpt-abos). Fixtures: `openai_responses/providers/xai/requests/codex-multi-agent.json` und `codex-multi-agent-root.json`.
-
-## Text von außen in Codex
-
-Codex schreibt Text, dem es nicht vertraut, etwa das Ziel eines Threads (`goal_objective`), einen genehmigten Plan, eine Nachricht aus einem anderen Thread oder die Ausgabe eines Hooks, als `function_call_output`, das keinen Aufruf beantwortet: mit `name` und `namespace`, aber ohne `call_id`. Die Responses-API von OpenAI nimmt das Item an und erhält es wie gesendet. SpaceX lehnt es mit einem 422 ab, das API-Dokument von Azure verlangt `call_id`, und kein anderes Format kennt ein solches Ergebnis. Jeder andere Anbieter erhält es deshalb als `user`-Nachricht:
-
-- **Text.** `<external_goal_objective>…</external_goal_objective>`, so wie Codex selbst es für Modelle ohne diese Items schreibt; der Text bleibt damit als Text von außen gekennzeichnet. Ohne brauchbaren Namen heißt das Tag `external_untrusted_content`. Eine Ausgabe in Teilen behält sie zwischen den Tags, auch Bilder.
-- **Stelle.** Dort, wo das Item stand. Zwischen einem Aufruf und seinem Ergebnis rückt es hinter das letzte offene Ergebnis, weil Anbieter Ergebnisse direkt nach ihren Aufrufen erwarten. Eine Nachricht, die der Agent erhalten hat, rückt genauso; eine selbst geschriebene steht vor den Aufrufen, damit die Unterhaltung weiter mit deren Ergebnissen endet.
-- **Weggelassen.** `id`, `namespace` und andere Felder, die das Item beschreiben. Jedes Item steht in `kaeso-adapted`, etwa `tool output fco_…`.
-
-Eine Ausgabe mit `encrypted_content`, etwa die eines Memory-Hooks, kann nur OpenAI lesen; überall sonst ist sie `Unsupported`. Fixtures: `codex-goal.json`, `codex-goal-between-results.json`, `codex-tool-output-parts.json` und `codex-hook-encrypted.json` in `openai_responses/requests`.
-
 ## Strikte Tools
 
 Ein Funktions-Tool aus Chat Completions, Anthropic oder Gemini ist nicht strikt, außer es sagt es, während Responses für ein Tool ohne `strict` den Strict-Modus versucht, der jedes Argument zur Pflicht macht ([Function Calling](https://developers.openai.com/api/docs/guides/function-calling#strict-mode)). Der Responses-Encoder sendet ein Tool aus einem anderen Dialekt ohne `strict` daher mit `strict: false`, sodass das Modell optionale Argumente weglassen kann.
@@ -258,7 +224,7 @@ Ein Funktions-Tool aus Chat Completions, Anthropic oder Gemini ist nicht strikt,
 Die Argumente eines Tool-Aufrufs sind in jedem Format ein JSON-Objekt. Chat Completions und Responses übertragen sie als String, sodass ein Aufruf mit Text ankommen kann, der keines ist. Kaeso behandelt solchen Text auf jedem Weg gleich:
 
 - **Leere Argumente.** Ein Aufruf eines Tools ohne Parameter, etwa `get_goal` von Codex, hat `{}` als Argumente. Claude streamt einen solchen Aufruf ohne Argumenttext, daher bekommen Chat-Completions- und Responses-Apps dafür `"{}"`, wenn der Block endet, denn `arguments` enthält die Argumente des Aufrufs als JSON (`ChatCompletionMessageToolCall`, `FunctionToolCall`). Leere `arguments`, die eine App zurückschickt, werden als `{}` gelesen; ein Anbieter im eigenen Format der App bekommt sie so zurück, wie sie gesendet wurden. Fixtures: `anthropic_messages/streams/tools-no-input.sse`, `openai_responses/requests/codex-desktop-blank-arguments.json`.
-- **Andere Werte im Gespräch, für Anthropic.** `tool_use.input` muss ein Objekt sein, und Anthropic lehnt die ganze Anfrage ab, wenn eines im Verlauf keines ist. Ein Aufruf aus einem anderen Format, dessen Argumente etwas anderes sind, wird deshalb zu einem Objekt: Text, der kein JSON ist, etwa von einem Ausgabelimit abgeschnittene Argumente, wird zu `{"input": "<der Text>"}`, wie die [Eingabe eines Freiform-Tools](#tool-verlauf-von-codex); ein Array, eine Zahl oder ein Wahrheitswert wird zu `{"input": <der Wert>}`; und `null` wird zu `{}`. Das Modell sieht, was es geschrieben hat, und das Tool-Ergebnis danach. Jeder solche Aufruf wird in `kaeso-adapted` als `tool call` mit seiner ID genannt, etwa `tool call call_abc`. Anbieter von Chat Completions und Responses bekommen die Argumente wie gesendet. Ein eigenes `tool_use` einer Anthropic-App mit einem `input`, das kein Objekt ist, bleibt `Unsupported`.
+- **Andere Werte im Gespräch, für Anthropic.** `tool_use.input` muss ein Objekt sein, und Anthropic lehnt die ganze Anfrage ab, wenn eines im Verlauf keines ist. Ein Aufruf aus einem anderen Format, dessen Argumente etwas anderes sind, wird deshalb zu einem Objekt: Text, der kein JSON ist, etwa von einem Ausgabelimit abgeschnittene Argumente, wird zu `{"input": "<der Text>"}`, wie die [Eingabe eines Freiform-Tools](codex.md#tool-verlauf); ein Array, eine Zahl oder ein Wahrheitswert wird zu `{"input": <der Wert>}`; und `null` wird zu `{}`. Das Modell sieht, was es geschrieben hat, und das Tool-Ergebnis danach. Jeder solche Aufruf wird in `kaeso-adapted` als `tool call` mit seiner ID genannt, etwa `tool call call_abc`. Anbieter von Chat Completions und Responses bekommen die Argumente wie gesendet. Ein eigenes `tool_use` einer Anthropic-App mit einem `input`, das kein Objekt ist, bleibt `Unsupported`.
 - **Antworten.** Eine Antwort an eine Anthropic-App mit einem Tool-Aufruf, dessen Argumente kein Objekt sind, wird abgelehnt, weil die App das Tool mit Argumenten ausführen würde, die das Modell nie geschrieben hat ([Antworten bei Anthropic](anthropic-messages.md#antworten)).
 
 ## Leerer Inhalt

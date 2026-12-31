@@ -9,7 +9,7 @@ order: 2
 | 来自其他格式的数据 | 在请求中 | 在回复中 |
 | --- | --- | --- |
 | extras 字段 | `Unsupported`，除非在[允许列表](#extras)中、为[中性值](sampling.md#中性值)或是 Chat 消息的[参与者名称](openai-chat.md#参与者名称) | 省略 |
-| 未知块、工具和工具选择 | `Unsupported`，[工具命名空间](#工具命名空间)、[工具搜索](#工具搜索)、[托管网页搜索](hosted-web-search.md)和 [Codex 工具历史](#codex-工具历史)除外 | 省略未知块，网页搜索除外 |
+| 未知块、工具和工具选择 | `Unsupported`，[工具命名空间](#工具命名空间)、[工具搜索](#工具搜索)、[托管网页搜索](hosted-web-search.md)和 [Codex 工具历史](codex.md#工具历史)除外 | 省略未知块，网页搜索除外 |
 | 引用 | `Unsupported` | 省略 |
 | 服务商文件 ID | `Unsupported`，除非由目标服务商签发 | — |
 | 可读推理 | 丢弃；[推理数据块](reasoning.md#推理数据块)会在其来源处恢复它 | 应用有推理形态时，以该形态展示 |
@@ -118,7 +118,7 @@ OpenAI Responses 的 `namespace` 工具把多个函数工具归在一个名称�
 - **对话中的调用。** 带 `namespace` 的 `function_call` 得到同样的名称，其 `namespace` 被移除。
 - **回复。** Responses 回复或流会把名称与展开后的工具相同的调用映射回 `name` 和 `namespace`。这些名称取自应用的请求（`EncodeCtx::request`），因此应用未放进命名空间的调用保留其名称。
 - **名称限制。** 展开后的名称如果不符合目标的工具名称规则，会像其他工具名称一样再被改写，并映射回来。
-- **拒绝。** 含有 `type`、`name`、`description` 和 `tools` 以外键的命名空间、其中不是函数的工具、这类工具上只有 Responses 认识的字段（例如 `defer_loading`），以及已被其他工具占用的展开名称。
+- **拒绝。** 含有 `type`、`name`、`description` 和 `tools` 以外键的命名空间、其中既不是函数也不是[自由格式工具](#自由格式工具)的工具、这类工具上只有 Responses 认识的字段（例如 `defer_loading`），以及已被其他工具占用的展开名称。
 
 `ResponsesProfile::tool_namespaces` 表示 Responses 目标是否接受命名空间；只有 `ResponsesProfile::OPENAI` 接受。`EgressCtx::with_tool_namespaces` 可为单个请求覆盖该设置。
 
@@ -127,12 +127,13 @@ OpenAI Responses 的 `namespace` 工具把多个函数工具归在一个名称�
 OpenAI Responses 的 `custom` 工具接受自由文本而不是 JSON 参数，可带一个 `format`：Lark 或正则表达式的 `grammar`，或 `text`。当 Codex 的模型目录写明 `apply_patch_tool_type: "freeform"` 时，Codex 就这样发送它的 `apply_patch` 工具。OpenAI 原样收到这些工具。其他所有目标改为收到一个函数工具：Anthropic、Chat Completions、Gemini、Amazon Bedrock，以及 SpaceX 等 Responses 服务商（SpaceX 对 `custom` 返回 422）。
 
 - **工具。** 函数保留工具的名称，只接受一个字符串参数 `input`。它的描述先是工具自己的描述，然后是一句要求把全部文本放进 `input` 的话，最后是语法，让模型仍然知道格式。服务商不会强制执行该语法。
+- **在命名空间中。** Codex 也会把自由格式工具归入[命名空间](#工具命名空间)。这类工具变为名为 `<namespace>__<name>` 的函数，对话中对它的调用使用相同的名称，回复中的 `custom_tool_call` 则带有工具自己的 `name` 及其 `namespace`。
 - **选择。** `tool_choice: {type: "custom", name}` 强制使用同名的函数。
-- **对话中的调用。** `custom_tool_call` 变为带参数 `input` 的调用，发给 Responses 服务商时为 `function_call` 项（参见 [Codex 工具历史](#codex-工具历史)）。
+- **对话中的调用。** `custom_tool_call` 变为带参数 `input` 的调用，发给 Responses 服务商时为 `function_call` 项（参见 [Codex 工具历史](codex.md#工具历史)）。
 - **回复。** Responses 回复或流会把对这种函数的调用变回 `custom_tool_call` 项，带有 `input` 文本和以 `ctc_` 开头的 `id`。调用完整后，流一次性发送整个输入：一个 `response.custom_tool_call_input.delta`，然后是 `.done`。参数中没有唯一一个字符串 `input` 时，按原样作为输入。
 - **拒绝。** 除 `type`、`name`、`description` 和 `format` 之外还有其他键（例如 `defer_loading`）的 `custom` 工具，以及除 `type` 和 `name` 之外还有其他键的 `custom` `tool_choice`。
 
-每个工具都以其路径（例如 `tools[1]`）记在回复的 `kaeso-adapted` 标头中。`ResponsesProfile::custom_tools` 表示 Responses 目标是否接受自由格式工具；只有 `ResponsesProfile::OPENAI` 接受。项和事件的结构遵循 OpenAI SDK 中的 `ResponseCustomToolCall` 和 `ResponseCustomToolCallInputDeltaEvent`。Fixture：`openai_responses/requests/codex-freeform-apply-patch.json`。
+每个工具都以其路径（例如 `tools[1]`，在命名空间中则为 `tools[0].tools[1]`）记在回复的 `kaeso-adapted` 标头中。`ResponsesProfile::custom_tools` 表示 Responses 目标是否接受自由格式工具；只有 `ResponsesProfile::OPENAI` 接受。项和事件的结构遵循 OpenAI SDK 中的 `ResponseCustomToolCall` 和 `ResponseCustomToolCallInputDeltaEvent`。Fixture：`openai_responses/requests/codex-freeform-apply-patch.json`。
 
 ## 联合类型的工具 schema
 
@@ -214,41 +215,6 @@ Responses 模型的搜索会像 Claude 的搜索一样到达 Anthropic 应用。
 
 应用把名为 `web_search` 的 `server_tool_use` 块及其 `web_search_tool_result` 块发往其他格式时，这些块会被丢弃，指向它们的 `web_search_result_location` 引用也一并丢弃，就像发往 Anthropic 时的 `web_search_call` 项一样。使用了它们的回答仍会保留。Claude 原样收回自己的块；带有 Kaeso `srvtoolu_kaeso_` ID 的块对 Claude 也会被丢弃，因为 Claude 无法在没有加密内容的情况下重放结果。每个被丢弃的块都会在 `kaeso-left-out` 中按类型和 ID 注明，例如 `server_tool_use srvtoolu_01…`；被丢弃的引用按所在块注明，例如 `messages[1].blocks[2].citations`。
 
-## Codex 工具历史
-
-在 GPT 模型上开始或调用过自由格式工具的 Codex 线程包含只有 OpenAI Responses 才有的项。线程在其他格式上继续时，这些项变为普通的工具调用和结果，因此模型保留历史；其他 Responses 服务商也会这样收到其中一部分，见表格下方：
-
-| Responses 项 | KPP |
-| --- | --- |
-| `custom_tool_call`（自由格式工具，例如 Codex 的 `apply_patch`） | 以该工具命名的 `Block::ToolCall`（带 `namespace` 时为 `<namespace>__<name>`），其 `input` 文本作为参数 `input` |
-| `custom_tool_call_output` | `Block::ToolResult`，按 `function_call_output` 的方式读取 |
-| `local_shell_call` | 名为 `local_shell` 的 `Block::ToolCall`，其 `action` 对象作为参数 |
-| `local_shell_call_output` | 对应其 `id` 所指调用的 `Block::ToolResult`；Codex 改为发送 `function_call_output` |
-
-转换后的调用并入相邻的助手轮次，转换后的结果并入相邻的用户轮次，与 `function_call` 和 `function_call_output` 项相同。并行调用仍是一个轮次，其结果紧随其后，这是 Chat Completions 的要求。
-
-OpenAI 原样收到这些项。没有自由格式工具的 Responses 服务商（如 SpaceX）在原位置收到 `function_call` 和 `function_call_output` 项，代替 `custom_tool_call` 和 `custom_tool_call_output`，调用由自由格式工具变成的函数工具；这些项的 `id` 和 `status` 描述的是自定义项，因此省略。SpaceX 以 422 拒绝没有 `id` 的 `custom_tool_call`，而 Kaeso 从不发送自己的 `ctc_kaeso_…` ID（`openai_responses/providers/xai/requests/codex-freeform-after-apply-patch.json`）。SpaceX 接受的是 `shell_call` 项，因此 `local_shell_call` 和 `local_shell_call_output` 按上文作为工具调用和结果发给它。发给 SpaceX 时会省略 GPT 的推理项，因为 SpaceX 无法解密 OpenAI 的 `encrypted_content`，会拒绝该请求（参见 [SpaceX](openai-responses-providers.md#spacex)）。不符合上述形状的项仍是未知块，并像未知块一样被拒绝。
-
-## Codex 智能体消息
-
-Codex 运行子智能体时，智能体之间用 `agent_message` 输入 item 通信：根智能体交给子智能体的任务（`NEW_TASK`），以及各智能体的回复，带有 `author` 和 `recipient` 路径。只有 OpenAI 能读取它们。其他所有服务商在每种格式下都把它们作为消息收到：
-
-- **角色。** 收到的消息成为 `user` 消息；若后面有消息发给其作者，则是智能体自己写的，成为 `assistant` 消息。
-- **文本。** 消息的 `input_text` 和 `output_text` 部分，以及 Codex 写入任务明文的 `encrypted_content` 部分。Codex 自己的头部（`Message Type: …`、`Sender: …`）保留在开头；没有头部时，文本以 `Message from <author> to <recipient>:` 开头。
-- **省略。** item 的 `id`，只有 OpenAI 能解析。每条消息都在回复的 `kaeso-adapted` 头部中列出。
-
-若 `encrypted_content` 是密文（一段连续的 base64），只有 OpenAI 能读取，因此在其他地方都是 `Unsupported`，其他类型的部分同样如此。ChatGPT 套餐见 [ChatGPT 套餐用量](openai-responses.md#chatgpt-套餐用量)。Fixtures：`openai_responses/providers/xai/requests/codex-multi-agent.json` 和 `codex-multi-agent-root.json`。
-
-## Codex 的外部文本
-
-Codex 把它不信任的文本（例如线程的目标 `goal_objective`、已批准的计划、来自另一个线程的消息或钩子的输出）写成不回应任何调用的 `function_call_output`：带有 `name` 和 `namespace`，但没有 `call_id`。OpenAI 的 Responses API 接受该 item，并原样收到它。SpaceX 以 422 拒绝，Azure 的 API 文档要求 `call_id`，其他格式也没有这样的结果，因此其他所有服务商都把它作为一条 `user` 消息收到：
-
-- **文本。** `<external_goal_objective>…</external_goal_objective>`，与 Codex 自己为不支持这类 item 的模型所写的相同，因此文本仍标明来自外部。没有可用名称时，标签为 `external_untrusted_content`。由多个部分组成的输出在标签之间保留各部分，包括图像。
-- **位置。** item 原来的位置。如果位于调用与其结果之间，则移到最后一个待返回的结果之后，因为服务商要求结果紧跟调用。智能体收到的消息同样移动；它自己写的消息则放在调用之前，使对话仍以结果结尾。
-- **省略。** `id`、`namespace` 以及描述该 item 的其他字段。每个 item 都列在 `kaeso-adapted` 中，例如 `tool output fco_…`。
-
-带有 `encrypted_content` 的输出（例如记忆钩子的输出）只有 OpenAI 能读取，在其他服务商处均为 `Unsupported`。Fixture：`openai_responses/requests` 中的 `codex-goal*.json`、`codex-tool-output-parts.json` 和 `codex-hook-encrypted.json`。
-
 ## 严格模式工具
 
 来自 Chat Completions、Anthropic 或 Gemini 的函数工具，除非另有说明，都不是严格模式；而 Responses 会对未设 `strict` 的工具尝试严格模式，使每个参数都变为必填（[function calling](https://developers.openai.com/api/docs/guides/function-calling#strict-mode)）。因此，Responses 编码器把来自其他方言、未设 `strict` 的工具以 `strict: false` 发送，让模型可以省略可选参数。
@@ -258,7 +224,7 @@ Codex 把它不信任的文本（例如线程的目标 `goal_objective`、已批
 在每种格式中，工具调用的参数都是一个 JSON 对象。Chat Completions 和 Responses 以字符串传递参数，因此调用到达时携带的文本可能不是对象。Kaeso 在每条路径上都以相同方式处理这类文本：
 
 - **空白参数。** 调用没有参数的工具（例如 Codex 的 `get_goal`）时，参数为 `{}`。Claude 流式传输这类调用时不带参数文本，因此 Chat Completions 和 Responses 应用会在该块结束时收到 `"{}"`，因为 `arguments` 以 JSON 形式保存调用的参数（`ChatCompletionMessageToolCall`、`FunctionToolCall`）。应用发回的空白 `arguments` 读取为 `{}`；与应用格式相同的服务商按原样收到它们。Fixture：`anthropic_messages/streams/tools-no-input.sse`、`openai_responses/requests/codex-desktop-blank-arguments.json`。
-- **对话中的其他值（发往 Anthropic 时）。** `tool_use.input` 必须是对象，只要历史中有一个不是，Anthropic 就会拒绝整个请求。因此，来自其他格式、参数为其他值的调用会变为对象：不是 JSON 的文本（例如被输出上限截断的参数）变为 `{"input": "<该文本>"}`，与[自由格式工具的输入](#codex-工具历史)相同；数组、数字或布尔值变为 `{"input": <该值>}`；`null` 变为 `{}`。模型能看到它写下的内容以及随后的工具结果。每个这样的调用都会在 `kaeso-adapted` 中以 `tool call` 加其 ID 注明，例如 `tool call call_abc`。Chat Completions 和 Responses 的服务商按原样收到参数。Anthropic 应用自己的 `tool_use` 若 `input` 不是对象，仍为 `Unsupported`。
+- **对话中的其他值（发往 Anthropic 时）。** `tool_use.input` 必须是对象，只要历史中有一个不是，Anthropic 就会拒绝整个请求。因此，来自其他格式、参数为其他值的调用会变为对象：不是 JSON 的文本（例如被输出上限截断的参数）变为 `{"input": "<该文本>"}`，与[自由格式工具的输入](codex.md#工具历史)相同；数组、数字或布尔值变为 `{"input": <该值>}`；`null` 变为 `{}`。模型能看到它写下的内容以及随后的工具结果。每个这样的调用都会在 `kaeso-adapted` 中以 `tool call` 加其 ID 注明，例如 `tool call call_abc`。Chat Completions 和 Responses 的服务商按原样收到参数。Anthropic 应用自己的 `tool_use` 若 `input` 不是对象，仍为 `Unsupported`。
 - **回复。** 发给 Anthropic 应用的回复中，若工具调用的参数不是对象，会被拒绝，因为应用会用模型从未写过的参数运行工具（[Anthropic 回复](anthropic-messages.md#回复)）。
 
 ## 空内容

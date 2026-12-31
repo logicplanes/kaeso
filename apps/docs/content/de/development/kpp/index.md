@@ -289,6 +289,7 @@ Verändert ein Pull Request die Ausgabe über Dialekte hinweg, prüfen Sie den S
 - [Aufbau der Codecs](codec-design.md): Erfahren Sie, wie Typen, Streams und Wire-Structs jede Übersetzung verlustfrei halten.
 - [Formatwechsel](cross-format.md): Schlagen Sie nach, was mit Daten geschieht, die von einem API-Format in ein anderes wechseln, und warum.
 - [Reasoning über Formate hinweg](reasoning.md): Schlagen Sie nach, wie Reasoning, seine Einstellungen und seine Signaturen zwischen den Formaten wechseln.
+- [Codex-Gespräche über Formate hinweg](codex.md): Schlagen Sie nach, was andere Anbieter von den Tools und Aufrufen eines Codex-Gesprächs bekommen.
 - [Sampling über Formate hinweg](sampling.md): Schlagen Sie nach, welche Sampling-Einstellungen jedes Format annimmt und welche Werte Kaeso weglässt.
 - [Medien über Formate hinweg](media.md): Schlagen Sie nach, wie Audio, Video und Bilder zwischen den Formaten wechseln, in Anfragen, Antworten und Tool-Ergebnissen.
 - [Entscheidungen über Formate hinweg](decisions-across-formats.md): Schlagen Sie nach, wie Entscheidungsanfragen und Antworten zwischen den Entscheidungsformaten wechseln.

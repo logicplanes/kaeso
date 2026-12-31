@@ -5,6 +5,7 @@ use serde::Deserialize;
 use serde_json::value::RawValue;
 
 use super::DIALECT;
+use super::freeform::{CUSTOM, as_function, is_custom};
 use super::node::Node;
 use super::parts::function_call_item;
 use super::request::decode_tool;
@@ -45,7 +46,14 @@ fn namespace_tool(item: &RawItem) -> Option<NamespaceTool> {
 const REMOVE: &str =
     "Remove it, or send the request to a model served through its original format.";
 
-fn flatten_tool(item: &RawItem, path: &str, target: DialectId) -> Result<Vec<ToolDef>, KppError> {
+// The namespace's tools as function tools with flat names. The names of those that were freeform
+// tools go to `freeform`.
+fn flatten_tool(
+    item: &RawItem,
+    path: &str,
+    target: DialectId,
+    freeform: &mut Vec<String>,
+) -> Result<Vec<ToolDef>, KppError> {
     let refuse = |feature: String, at: &str| foreign(feature, &item.origin, target, at, REMOVE);
     let unknown = entries_of(item.raw.as_raw())
         .unwrap_or_default()
@@ -61,8 +69,13 @@ fn flatten_tool(item: &RawItem, path: &str, target: DialectId) -> Result<Vec<Too
     let mut out = Vec::with_capacity(ns.tools.len());
     for (j, raw) in ns.tools.iter().enumerate() {
         let at = format!("{path}.tools[{j}]");
+        let mut custom = false;
         let mut f = match decode_tool(raw, &item.origin) {
             ToolDef::Function(f) => f,
+            ToolDef::Unknown(tool) if is_custom(&tool) => {
+                custom = true;
+                as_function(&tool, &at, target)?
+            }
             _ => {
                 let ty = type_tag(raw).ok().flatten();
                 let ty = ty.as_deref().unwrap_or("unknown");
@@ -78,14 +91,28 @@ fn flatten_tool(item: &RawItem, path: &str, target: DialectId) -> Result<Vec<Too
             (Some(group), None) => Some(group.to_owned()),
             (None, own) => own,
         };
+        if custom {
+            freeform.push(f.name.clone());
+        }
         out.push(ToolDef::Function(f));
     }
     Ok(out)
 }
 
+/// Where the app defined the tool sent as `sent_name`.
 pub(crate) fn app_path(r: &GenerateRequest, sent_name: &str) -> Option<String> {
+    own_path(r, sent_name).or_else(|| {
+        super::carried::carries_tools(r).then(|| format!("input.additional_tools.{sent_name}"))
+    })
+}
+
+/// As [`app_path`], for a tool in the request's own `tools`.
+pub(super) fn own_path(r: &GenerateRequest, sent_name: &str) -> Option<String> {
     r.tools.iter().enumerate().find_map(|(i, tool)| match tool {
         ToolDef::Function(f) if f.name == sent_name => Some(format!("tools[{i}]")),
+        ToolDef::Unknown(item) if is_custom(item) => serde_json::from_str::<Named>(item.raw.get())
+            .is_ok_and(|own| own.name == sent_name)
+            .then(|| format!("tools[{i}]")),
         ToolDef::Unknown(item) => {
             let ns = namespace_tool(item)?;
             ns.tools.iter().enumerate().find_map(|(j, child)| {
@@ -125,10 +152,11 @@ pub(crate) fn flatten(d: &mut Draft<'_>, target: DialectId) -> Result<(), KppErr
     }
     let mut tools = Vec::with_capacity(r.tools.len());
     let mut flattened = HashSet::new();
+    let mut freeform = Vec::new();
     for (i, tool) in r.tools.iter().enumerate() {
         match tool {
             ToolDef::Unknown(item) if is_namespace(item) => {
-                for t in flatten_tool(item, &format!("tools[{i}]"), target)? {
+                for t in flatten_tool(item, &format!("tools[{i}]"), target, &mut freeform)? {
                     if let ToolDef::Function(f) = &t {
                         flattened.insert(f.name.clone());
                     }
@@ -167,7 +195,22 @@ pub(crate) fn flatten(d: &mut Draft<'_>, target: DialectId) -> Result<(), KppErr
             }
         }
     }
+    // Tools an `additional_tools` item brought along are named with their item.
+    let adapted: Vec<String> = freeform
+        .iter()
+        .filter_map(|name| own_path(d.original(), name))
+        .collect();
+    for path in adapted {
+        d.adapt(path);
+    }
     Ok(())
+}
+
+fn generate(req: Option<&Request>) -> Option<&GenerateRequest> {
+    match req {
+        Some(Request::Generate(r) | Request::CountTokens(r)) => Some(r),
+        _ => None,
+    }
 }
 
 /// The app's names for the tool calls a reply carries: flattened namespace tools, and freeform
@@ -186,25 +229,38 @@ impl Namespaces {
     }
 
     pub(crate) fn of(req: Option<&Request>) -> Namespaces {
-        let Some(Request::Generate(r) | Request::CountTokens(r)) = req else {
-            return Namespaces::default();
-        };
+        // An item that can't be read was refused before the request went out.
+        generate(req).map_or_else(Namespaces::default, |r| match super::carried::offered(r) {
+            Ok(tools) => Namespaces::among(&tools),
+            Err(_) => Namespaces::among(&r.tools),
+        })
+    }
+
+    /// The names in a request to a provider that reads `additional_tools` items itself and calls
+    /// their tools by the app's names.
+    pub(crate) fn without_carried(req: Option<&Request>) -> Namespaces {
+        generate(req).map_or_else(Namespaces::default, |r| Namespaces::among(&r.tools))
+    }
+
+    fn among(tools: &[ToolDef]) -> Namespaces {
         let mut flat = Vec::new();
-        for t in &r.tools {
+        let mut freeform = super::freeform::names(tools);
+        for t in tools {
             let ToolDef::Unknown(item) = t else { continue };
             let Some(ns) = namespace_tool(item) else {
                 continue;
             };
             for child in &ns.tools {
                 if let Ok(c) = serde_json::from_str::<Named>(child.get()) {
-                    flat.push((flat_name(&ns.name, &c.name), ns.name.clone(), c.name));
+                    let sent = flat_name(&ns.name, &c.name);
+                    if type_tag(child).ok().flatten().as_deref() == Some(CUSTOM) {
+                        freeform.push(sent.clone());
+                    }
+                    flat.push((sent, ns.name.clone(), c.name));
                 }
             }
         }
-        Namespaces {
-            flat,
-            freeform: super::freeform::names(r),
-        }
+        Namespaces { flat, freeform }
     }
 
     pub(crate) fn split(&self, name: &str) -> Option<(&str, &str)> {
@@ -226,18 +282,19 @@ impl Namespaces {
         arguments: &str,
         id_status: Option<(&str, &str)>,
     ) -> Node {
-        if self.is_freeform(name) {
-            return custom_call_item(
-                call_id,
-                name,
-                &super::freeform::input_of(arguments),
-                id_status.map(|(id, _)| id),
-            );
-        }
-        match self.split(name) {
-            Some((ns, own)) => function_call_item(call_id, own, arguments, id_status)
-                .with(NAMESPACE, Node::str(ns)),
-            None => function_call_item(call_id, name, arguments, id_status),
+        let (namespace, own) = match self.split(name) {
+            Some((ns, own)) => (Some(ns), own),
+            None => (None, name),
+        };
+        let item = if self.is_freeform(name) {
+            let input = super::freeform::input_of(arguments);
+            custom_call_item(call_id, own, &input, id_status.map(|(id, _)| id))
+        } else {
+            function_call_item(call_id, own, arguments, id_status)
+        };
+        match namespace {
+            Some(ns) => item.with(NAMESPACE, Node::str(ns)),
+            None => item,
         }
     }
 }

@@ -133,7 +133,7 @@ Budgets and `disabled` are converted ([effort and budget](reasoning.md#effort-an
 - an OpenAI Responses `text.verbosity`, unless the provider profile takes `verbosity` ([conditional entries](cross-format.md#conditional-entries));
 - `top_k`, which Chat doesn't have, unless the provider profile takes it (`with_top_k()`); named in `kaeso-left-out` ([top K](sampling.md#top-k)).
 
-OpenAI Responses `custom_tool_call` and `local_shell_call` items and their outputs become tool calls and `tool` messages ([Codex tool history](cross-format.md#codex-tool-history)).
+OpenAI Responses `custom_tool_call` and `local_shell_call` items and their outputs become tool calls and `tool` messages ([Codex tool history](codex.md#tool-history)).
 
 A body the codec can't read is `InvalidRequest` naming the field and what it must be, with `param` set, never a parser position: `` The request body is not a valid OpenAI Chat Completions request: `max_completion_tokens` must be an integer from 0 to 4294967295. ``
 

@@ -70,7 +70,10 @@ fn converted(item: &RawItem) -> Result<Option<Block>, KppError> {
             Err(_) => None,
         },
         Some("custom_tool_call_output") => {
-            decode_function_call_output(raw, &item.origin).map(Block::ToolResult)
+            decode_function_call_output(raw, &item.origin).map(|mut result| {
+                result.extras.fields.shift_remove(TOOL_NAME);
+                Block::ToolResult(result)
+            })
         }
         Some("local_shell_call") => item.raw.parse::<ShellCall>().ok().map(|c| {
             Block::ToolCall(ToolCallBlock::new(
@@ -162,10 +165,14 @@ fn as_function_call(item: &RawItem) -> Result<Option<Block>, KppError> {
     Ok(Some(Block::ToolCall(call)))
 }
 
+// Codex names the tool on some outputs of a freeform call; the call names it as well.
+const TOOL_NAME: &str = "name";
+
 // A converted output is a `function_call_output`; the type and id it was read with name the
 // custom item.
 fn as_function_call_output(item: &RawItem) -> Option<Block> {
     let mut result = decode_function_call_output(item.raw.as_raw(), &item.origin)?;
+    result.extras.fields.shift_remove(TOOL_NAME);
     for map in [SET, CANON] {
         if let Some(Value::Object(m)) = result.extras.form.get_mut(map) {
             m.remove("type");
@@ -484,6 +491,46 @@ fn standalone_output(m: &Message) -> Option<&RawItem> {
     standalone.then_some(item)
 }
 
+#[derive(Deserialize)]
+struct CustomOutput {
+    call_id: String,
+    #[serde(default)]
+    name: Option<String>,
+}
+
+// What a script reports while Codex's `exec` still runs it: further `custom_tool_call_output`
+// items for a call that has its output, each with the tool's name. OpenAI takes them; the others
+// take one result for each call. The output without a name is the call's own.
+// https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/tools/code_mode/delegate.rs
+fn reports(messages: &[Message]) -> HashSet<usize> {
+    let mut answers: HashMap<String, (usize, bool)> = HashMap::new();
+    let mut named = Vec::new();
+    for (i, m) in messages.iter().enumerate() {
+        let [Block::Unknown(item)] = m.blocks.as_slice() else {
+            continue;
+        };
+        if item_type(item).as_deref() != Some("custom_tool_call_output") {
+            continue;
+        }
+        let Ok(output) = item.raw.parse::<CustomOutput>() else {
+            continue;
+        };
+        let has_name = output.name.is_some();
+        if has_name {
+            named.push((i, output.call_id.clone()));
+        }
+        let answer = answers.entry(output.call_id).or_insert((i, has_name));
+        if answer.1 && !has_name {
+            *answer = (i, false);
+        }
+    }
+    named
+        .into_iter()
+        .filter(|(i, call)| answers.get(call).is_some_and(|(at, _)| at != i))
+        .map(|(i, _)| i)
+        .collect()
+}
+
 const MAX_TAG_CHARS: usize = 128;
 
 // A tag's name as Codex makes one, `untrusted_content` for a name without a character it takes.
@@ -530,15 +577,23 @@ fn outside_blocks(o: StandaloneOutput<'_>, origin: &Origin) -> Result<Vec<Block>
 
 fn standalone_outputs(messages: &[Message]) -> Result<Vec<Converted>, KppError> {
     let mut converted = Vec::new();
+    let reports = reports(messages);
     for (i, m) in messages.iter().enumerate() {
-        let Some(item) = standalone_output(m) else {
-            continue;
+        let (item, what) = match m.blocks.as_slice() {
+            [Block::Unknown(item)] if reports.contains(&i) => (
+                item,
+                "A further `custom_tool_call_output` input item of a call",
+            ),
+            _ => match standalone_output(m) {
+                Some(item) => (
+                    item,
+                    "A `function_call_output` input item without a `call_id`",
+                ),
+                None => continue,
+            },
         };
         let output: StandaloneOutput<'_> = serde_json::from_str(item.raw.get()).map_err(|e| {
-            KppError::invalid_request(format!(
-                "A `function_call_output` input item without a `call_id` can't be read: {e}."
-            ))
-            .with_param("input")
+            KppError::invalid_request(format!("{what} can't be read: {e}.")).with_param("input")
         })?;
         let id = output.id.clone().unwrap_or_else(|| format!("at {i}"));
         let blocks = outside_blocks(output, &item.origin)?;
@@ -594,6 +649,32 @@ fn continues(prev: &Message, next: &Message) -> bool {
         && !next.extras.form.contains_key(EMPTY_AT)
         && (next.extras.is_empty()
             || (prev.extras.is_empty() && !prev.blocks.iter().any(is_content)))
+}
+
+fn rejoin(prev: &mut Message, next: Message) {
+    prev.blocks.extend(next.blocks);
+    if prev.extras.is_empty() {
+        prev.extras = next.extras;
+    }
+}
+
+/// The conversation without the items `leaves` names, as the decoder would have read it without
+/// them.
+pub(super) fn without(messages: Vec<Message>, leaves: impl Fn(&Message) -> bool) -> Vec<Message> {
+    let mut out: Vec<Message> = Vec::with_capacity(messages.len());
+    let mut parted = false;
+    for m in messages {
+        if leaves(&m) {
+            parted = true;
+            continue;
+        }
+        match out.last_mut() {
+            Some(prev) if parted && continues(prev, &m) => rejoin(prev, m),
+            _ => out.push(m),
+        }
+        parted = false;
+    }
+    out
 }
 
 // What stands in a user's message after its last result: what the user says next.
@@ -673,12 +754,7 @@ impl Placing {
             .then(|| after_results(&mut m))
             .flatten();
         match self.out.last_mut() {
-            Some(prev) if self.parted && continues(prev, &m) => {
-                prev.blocks.extend(m.blocks);
-                if prev.extras.is_empty() {
-                    prev.extras = m.extras;
-                }
-            }
+            Some(prev) if self.parted && continues(prev, &m) => rejoin(prev, m),
             _ => self.out.push(m),
         }
         self.parted = false;
@@ -716,8 +792,8 @@ fn place(messages: Vec<Message>, converted: Vec<Converted>) -> Vec<Message> {
     placing.out
 }
 
-/// Turns the input items only OpenAI reads, Codex's `agent_message` and a `function_call_output`
-/// that answers no call, into messages for every other provider.
+/// Turns the input items only OpenAI reads, Codex's `agent_message`, a `function_call_output`
+/// that answers no call and what a running script reports, into messages for every other provider.
 pub(crate) fn openai_items_as_messages(d: &mut Draft<'_>, provider: &str) -> Result<(), KppError> {
     let messages = &d.get().messages;
     let mut converted = agent_messages(messages, provider)?;

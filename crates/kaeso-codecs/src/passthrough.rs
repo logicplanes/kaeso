@@ -11,6 +11,8 @@ use crate::cost::Pricer;
 use crate::keepalive;
 use crate::openai_chat::profile::ReplyReasoning;
 use crate::openai_chat::response::{ReasoningOutput, chat_reasoning_output};
+use crate::openai_responses::InputItems;
+use crate::openai_responses::namespaces::Namespaces;
 use crate::sse::{DEFAULT_MAX_FRAME_BYTES, SseError};
 use crate::wire::{Short, type_tag, without_position};
 
@@ -111,9 +113,12 @@ pub fn for_stream(
             if crate::openai_responses::response::excludes_reasoning(encode.request.as_deref()) {
                 return None;
             }
-            if crate::openai_responses::namespaces::Namespaces::of(encode.request.as_deref())
-                .renames_calls(egress.responses_profile.custom_tools)
-            {
+            let profile = &egress.responses_profile;
+            let names = match profile.input_items {
+                InputItems::AsSent => Namespaces::without_carried(encode.request.as_deref()),
+                _ => Namespaces::of(encode.request.as_deref()),
+            };
+            if names.renames_calls(profile.custom_tools) {
                 return None;
             }
             let mut pass = ResponsesPassthrough::new(egress);

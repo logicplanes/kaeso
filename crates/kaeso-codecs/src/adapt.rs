@@ -12,7 +12,9 @@ use crate::cross::{
     is_chat_bookkeeping,
 };
 use crate::openai_chat::ChatProfile;
-use crate::openai_responses::{InputItems, ReasoningReplay, freeform, history, namespaces, replay};
+use crate::openai_responses::{
+    InputItems, ReasoningReplay, carried, freeform, history, namespaces, replay,
+};
 use crate::wire::VERBATIM_FORM_KEY;
 use crate::{
     inline_tools, neutral, output_schema, strict_tools, tool_patterns, tool_roots, tool_search,
@@ -143,6 +145,10 @@ pub(crate) fn for_target<'a>(
     };
     let profile = ctx.responses_profile;
     let mut draft = Draft::new(r);
+    // First, so that every later step finds these tools where it looks for a request's tools.
+    if !carried::reads_items(target, &profile) {
+        carried::join(&mut draft)?;
+    }
     if target != DialectId::Gemini {
         crate::gemini::declarations::for_foreign(&mut draft);
         crate::gemini::schema::for_foreign(&mut draft);
@@ -207,18 +213,15 @@ pub(crate) fn for_target<'a>(
             if profile.reasoning_replay == ReasoningReplay::WithoutNullContent {
                 replay::without_null_reasoning_content(&mut draft);
             }
+            // Before the freeform calls, whose outputs tell what a running script reports.
+            if !matches!(profile.input_items, InputItems::AsSent) {
+                history::openai_items_as_messages(&mut draft, profile.provider)?;
+            }
             if !profile.custom_tools {
                 history::custom_calls_as_function_calls(&mut draft)?;
             }
-            match profile.input_items {
-                InputItems::AsSent => {}
-                InputItems::WithoutAgentMessages => {
-                    history::openai_items_as_messages(&mut draft, profile.provider)?;
-                }
-                InputItems::Only(allowed) => {
-                    history::openai_items_as_messages(&mut draft, profile.provider)?;
-                    history::only_items(&mut draft, allowed, profile.provider)?;
-                }
+            if let InputItems::Only(allowed) = profile.input_items {
+                history::only_items(&mut draft, allowed, profile.provider)?;
             }
             if !profile.custom_tools {
                 freeform::as_functions(&mut draft, target)?;

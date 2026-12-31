@@ -6,6 +6,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::DIALECT;
+use super::namespaces::own_path;
 use crate::adapt::Draft;
 use crate::cross::foreign;
 use crate::wire::{entries_of, type_tag};
@@ -41,14 +42,14 @@ struct CustomChoice {
     name: String,
 }
 
-fn is_custom(item: &RawItem) -> bool {
+pub(super) fn is_custom(item: &RawItem) -> bool {
     item.origin.is(DIALECT) && type_tag(item.raw.as_raw()).ok().flatten().as_deref() == Some(CUSTOM)
 }
 
-/// The names of the freeform tools an OpenAI Responses request declares, such as Codex's
+/// The names of the freeform tools among an OpenAI Responses request's `tools`, such as Codex's
 /// `apply_patch`.
-pub(crate) fn names(r: &GenerateRequest) -> Vec<String> {
-    r.tools
+pub(crate) fn names(tools: &[ToolDef]) -> Vec<String> {
+    tools
         .iter()
         .filter_map(|t| match t {
             ToolDef::Unknown(item) if is_custom(item) => {
@@ -108,7 +109,11 @@ fn parameters() -> Result<RawJson, KppError> {
     .map_err(|e| KppError::invalid_request(format!("A custom tool cannot be sent: {e}.")))
 }
 
-fn as_function(item: &RawItem, path: &str, target: DialectId) -> Result<ToolDef, KppError> {
+pub(super) fn as_function(
+    item: &RawItem,
+    path: &str,
+    target: DialectId,
+) -> Result<FunctionTool, KppError> {
     let refuse = |feature: String, at: &str| foreign(feature, &item.origin, target, at, REMOVE);
     let unknown = entries_of(item.raw.as_raw())
         .unwrap_or_default()
@@ -122,7 +127,7 @@ fn as_function(item: &RawItem, path: &str, target: DialectId) -> Result<ToolDef,
     let mut f = FunctionTool::new(tool.name.clone(), Some(parameters()?));
     f.description = Some(description(&tool));
     f.extras = Extras::new(item.origin.clone());
-    Ok(ToolDef::Function(f))
+    Ok(f)
 }
 
 /// Sends the request's freeform tools as function tools with one string argument, `input`,
@@ -138,9 +143,10 @@ pub(crate) fn as_functions(d: &mut Draft<'_>, target: DialectId) -> Result<(), K
     for (i, tool) in r.tools.iter().enumerate() {
         match tool {
             ToolDef::Unknown(item) if is_custom(item) => {
-                let path = format!("tools[{i}]");
-                tools.push(as_function(item, &path, target)?);
-                adapted.push(path);
+                let f = as_function(item, &format!("tools[{i}]"), target)?;
+                // Tools an `additional_tools` item brought along are named with their item.
+                adapted.extend(own_path(d.original(), &f.name));
+                tools.push(ToolDef::Function(f));
             }
             other => tools.push(other.clone()),
         }

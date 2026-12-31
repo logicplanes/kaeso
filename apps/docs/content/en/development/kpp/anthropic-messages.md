@@ -152,7 +152,7 @@ What `encode_request` writes for a KPP request that did not come from Anthropic 
 | `Request::CountTokens` output and reasoning settings that `check()` would refuse for generation (a schema that lists no keys, effort `minimal`, …) | left out, not refused | Only what changes the counted input is refused. |
 | `Request::Embed` | `Unsupported` | |
 | OpenAI Responses `web_search` tool | `{type: web_search_20250305, name: web_search}` | With `allowed_domains` and `user_location` where set; left out with `external_web_access: false`; Responses `web_search_call` items in the conversation are dropped ([hosted web search](hosted-web-search.md), [search replies](cross-format.md#tools-left-out)). |
-| OpenAI Responses `custom_tool_call`, `local_shell_call` and their outputs | `tool_use` and `tool_result` blocks | [Codex tool history](cross-format.md#codex-tool-history). |
+| OpenAI Responses `custom_tool_call`, `local_shell_call` and their outputs | `tool_use` and `tool_result` blocks | [Codex tool history](codex.md#tool-history). |
 | OpenAI Responses `text.verbosity` | left out | No equivalent; named in `kaeso-left-out` ([conditional entries](cross-format.md#conditional-entries)). |
 | OpenAI Responses `namespace` tools | one function tool per tool in the namespace, named `<namespace>__<name>` | [Tool namespaces](cross-format.md#tool-namespaces). |
 | tool parameters with `oneOf`, `anyOf` or `allOf` at the root, from any dialect | one object schema, its variants listed at the end of the tool's description; named in `kaeso-adapted` | Anthropic refuses these keywords at the root of `input_schema` ([union tool schemas](cross-format.md#union-tool-schemas)). |

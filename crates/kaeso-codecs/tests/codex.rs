@@ -1610,6 +1610,10 @@ fn turns(target: DialectId, sent: &Value) -> Vec<String> {
                 out.push("result".to_owned());
                 continue;
             }
+            Some("reasoning") => {
+                out.push("reasoning".to_owned());
+                continue;
+            }
             _ => {}
         }
         let role = m["role"].as_str().unwrap();
@@ -1734,6 +1738,102 @@ fn a_goal_between_calls_and_their_results_follows_the_last_result() {
                 1,
                 "{name}: parallel calls stay one turn: {turns:#?}"
             );
+        }
+    }
+}
+
+// `notify(…)` in a script of Codex's `exec` adds a further output with the tool's name to a call
+// that has its result, at once or some calls later.
+#[test]
+fn what_a_running_script_reports_is_a_message_and_no_second_result() {
+    let output = |fields: Value| {
+        let mut item = json!({"type": "custom_tool_call_output", "call_id": "call_js1"});
+        item.as_object_mut()
+            .unwrap()
+            .extend(fields.as_object().unwrap().clone());
+        item
+    };
+    let exec = json!({"type": "custom_tool_call", "id": "ctc_1", "call_id": "call_js1", "name": "exec", "input": "notify('Half.')"});
+    let own = output(json!({"output": "Script running with cell ID 5"}));
+    let report = |text: &str| output(json!({"name": "exec", "output": text}));
+    let next = json!({"role": "user", "content": "Go on."});
+    for input in [
+        vec![
+            exec.clone(),
+            own.clone(),
+            report("Half."),
+            call_item("call_wait1"),
+            result_item("call_wait1"),
+            report("Done."),
+            next.clone(),
+        ],
+        vec![
+            exec.clone(),
+            report("Half."),
+            own.clone(),
+            call_item("call_wait1"),
+            report("Done."),
+            result_item("call_wait1"),
+            next.clone(),
+        ],
+    ] {
+        let req = conversation(input);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let turns = turns(target, &sent);
+            let flat = turns.join("\n");
+            assert_eq!(flat.matches("result").count(), 2, "{name}: {turns:#?}");
+            let (half, done) = (
+                flat.find("<external_exec>Half.</external_exec>").unwrap(),
+                flat.find("<external_exec>Done.</external_exec>").unwrap(),
+            );
+            assert!(
+                flat.find("result").unwrap() < half
+                    && half < flat.rfind("call").unwrap()
+                    && flat.rfind("result").unwrap() < done
+                    && done < flat.find("Go on.").unwrap(),
+                "{name}: {turns:#?}"
+            );
+            assert_eq!(
+                ctx.adapted
+                    .iter()
+                    .filter(|a| a.starts_with("tool output at"))
+                    .count(),
+                2,
+                "{name}: {:?}",
+                ctx.adapted
+            );
+        }
+        let mut ctx = EgressCtx::new(&req);
+        let sent = send(R, &req, &mut ctx).unwrap();
+        assert_eq!(
+            sent.to_string().matches("\"call_js1\"").count(),
+            4,
+            "OpenAI gets every output: {sent}"
+        );
+    }
+}
+
+#[test]
+fn a_freeform_output_that_names_its_tool_answers_the_call() {
+    let req = conversation(vec![
+        json!({"type": "custom_tool_call", "call_id": "call_js1", "name": "exec", "input": "text(1)"}),
+        json!({"type": "custom_tool_call_output", "call_id": "call_js1", "name": "exec", "output": "1"}),
+        json!({"role": "user", "content": "Go on."}),
+    ]);
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let flat = turns(target, &sent).join("\n");
+        assert_eq!(flat.matches("result").count(), 1, "{name}: {flat}");
+        assert!(!flat.contains("external_"), "{name}: {flat}");
+        if target == R {
+            let output = sent["input"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|i| i["type"] == "function_call_output")
+                .unwrap();
+            assert!(output.get("name").is_none(), "{name}: {output}");
         }
     }
 }
@@ -2673,4 +2773,639 @@ fn a_converted_call_keeps_its_namespace_and_fields_kaeso_does_not_know() {
             "output": [{"type": "input_text", "text": "Success."}],
         })
     );
+}
+
+const CARRIED: &str = "codex-additional-tools";
+const SWITCHED: &str = "codex-additional-tools-model-switch";
+const FIRST_ITEM: &str = "additional tools at_019a0e5d-7d01-7000-8000-000000000001";
+const LATER_ITEM: &str = "additional tools at_019a0e5d-7d09-7000-8000-000000000009";
+
+// Codex sends `parallel_tool_calls: false` with these models, which Gemini refuses.
+fn brought_along() -> Value {
+    let mut body = codex_without_reasoning(CARRIED);
+    body.as_object_mut().unwrap().remove("parallel_tool_calls");
+    body
+}
+
+fn additional_tools(tools: Value) -> Value {
+    json!({ "type": "additional_tools", "role": "developer", "tools": tools })
+}
+
+fn named_function(name: &str, description: &str) -> Value {
+    json!({ "type": "function", "name": name, "description": description, "parameters": { "type": "object", "properties": {} } })
+}
+
+fn descriptions(target: DialectId, sent: &Value) -> Vec<(String, String)> {
+    names_sent(target, sent)
+        .into_iter()
+        .enumerate()
+        .map(|(i, name)| {
+            let (description, _) = function_tool(target, sent, i);
+            (name, description.as_str().unwrap_or_default().to_owned())
+        })
+        .collect()
+}
+
+// The names of the tools a provider got, each once.
+fn offered(name: &str, target: DialectId, sent: &Value) -> Vec<String> {
+    assert!(
+        !sent.to_string().contains("additional_tools"),
+        "{name}: {sent}"
+    );
+    let names = if target == B {
+        sent["toolConfig"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t["toolSpec"]["name"].as_str().unwrap().to_owned())
+            .collect()
+    } else {
+        names_sent(target, sent)
+    };
+    let once: std::collections::HashSet<&String> = names.iter().collect();
+    assert_eq!(once.len(), names.len(), "{name}: {names:?}");
+    names
+}
+
+#[test]
+fn a_thread_that_brings_its_tools_along_has_them_at_every_provider() {
+    let req = decode(&brought_along());
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(
+            offered(name, target, &sent),
+            [
+                "exec",
+                "wait",
+                "collaboration__spawn_agent",
+                "clock__sleep",
+                "clock__now"
+            ],
+            "{name}"
+        );
+        assert!(
+            !sent.to_string().contains("Pause execution for a number"),
+            "{name}: the later item replaces the tool: {sent}"
+        );
+        assert!(
+            sent.to_string().contains("The sleep ends early when"),
+            "{name}: {sent}"
+        );
+        let turns = turns(target, &sent);
+        let count = |what: &str| -> usize { turns.iter().map(|t| t.matches(what).count()).sum() };
+        assert_eq!(
+            (count("call"), count("result")),
+            (3, 3),
+            "{name}: {turns:#?}"
+        );
+        assert!(
+            turns.last().unwrap().ends_with("And how many words?"),
+            "{name}: {turns:#?}"
+        );
+        assert_eq!(ctx.adapted[..2], [FIRST_ITEM, LATER_ITEM], "{name}");
+        assert!(
+            !ctx.adapted.iter().any(|a| a.starts_with("tools[")),
+            "{name}: the request has no `tools`: {:?}",
+            ctx.adapted
+        );
+        assert!(
+            !ctx.left_out.iter().any(|l| l == "additional_tools"),
+            "{name}"
+        );
+        let again = send(target, &req, &mut ctx.clone()).unwrap();
+        assert_eq!(
+            again.to_string(),
+            sent.to_string(),
+            "{name}: the prompt cache"
+        );
+    }
+}
+
+#[test]
+fn after_a_model_switch_codex_offers_only_the_tools_it_sends_now() {
+    let body = codex_without_reasoning(SWITCHED);
+    for tools in [body["tools"].clone(), json!([])] {
+        let mut body = body.clone();
+        body["tools"] = tools.clone();
+        let req = decode(&body);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+            if tools == json!([]) {
+                assert!(
+                    !sent.to_string().contains("additional_tools"),
+                    "{name}: {sent}"
+                );
+                assert!(!sent.to_string().contains("spawn_agent"), "{name}: {sent}");
+            } else {
+                assert_eq!(
+                    offered(name, target, &sent),
+                    ["exec", "wait", "clock__sleep"],
+                    "{name}"
+                );
+            }
+            assert_eq!(
+                ctx.left_out
+                    .iter()
+                    .filter(|l| *l == "additional_tools")
+                    .count(),
+                1,
+                "{name}: {:?}",
+                ctx.left_out
+            );
+            assert!(
+                !ctx.adapted
+                    .iter()
+                    .any(|a| a.starts_with("additional tools")),
+                "{name}: {:?}",
+                ctx.adapted
+            );
+            let turns = turns(target, &sent);
+            let calls: usize = turns.iter().map(|t| t.matches("call").count()).sum();
+            assert_eq!(calls, 3, "{name}: {turns:#?}");
+        }
+    }
+}
+
+#[test]
+fn openai_gets_additional_tools_as_sent() {
+    for name in [CARRIED, SWITCHED] {
+        let body = codex(name);
+        let req = decode(&body);
+        let mut ctx = openai(&req);
+        let sent = send(R, &req, &mut ctx).unwrap();
+        assert_eq!(sent["input"], body["input"], "{name}");
+        assert_eq!(sent.get("tools"), body.get("tools"), "{name}");
+        assert!(ctx.adapted.is_empty() && ctx.left_out.is_empty(), "{name}");
+    }
+}
+
+// A reply with one call for each name and its arguments, whole and as a stream.
+fn replies(target: DialectId, calls: &[(&str, Value)]) -> (Vec<u8>, Vec<u8>) {
+    let each = |f: &dyn Fn(usize, &str, &Value) -> Value| -> Vec<Value> {
+        let calls = calls.iter().enumerate();
+        calls.map(|(i, (name, args))| f(i, name, args)).collect()
+    };
+    let sse = |events: Vec<Value>| -> Vec<u8> {
+        events
+            .iter()
+            .map(|e| match e["type"].as_str() {
+                Some(ty) => format!("event: {ty}\ndata: {e}\n\n"),
+                None => format!("data: {e}\n\n"),
+            })
+            .collect::<String>()
+            .into_bytes()
+    };
+    let (whole, stream) = match target {
+        A => {
+            let content = each(
+                &|i, name, args| json!({ "type": "tool_use", "id": format!("call_{i}"), "name": name, "input": args }),
+            );
+            let message = |content: Value, stop: Value| json!({ "id": "msg_1", "type": "message", "role": "assistant", "model": "m", "content": content, "stop_reason": stop, "stop_sequence": null, "usage": { "input_tokens": 10, "output_tokens": 5 } });
+            let mut events = vec![
+                json!({ "type": "message_start", "message": message(json!([]), Value::Null) }),
+            ];
+            for (i, (name, args)) in calls.iter().enumerate() {
+                events.extend([
+                    json!({ "type": "content_block_start", "index": i, "content_block": { "type": "tool_use", "id": format!("call_{i}"), "name": name, "input": {} } }),
+                    json!({ "type": "content_block_delta", "index": i, "delta": { "type": "input_json_delta", "partial_json": args.to_string() } }),
+                    json!({ "type": "content_block_stop", "index": i }),
+                ]);
+            }
+            events.extend([
+                json!({ "type": "message_delta", "delta": { "stop_reason": "tool_use", "stop_sequence": null }, "usage": { "output_tokens": 5 } }),
+                json!({ "type": "message_stop" }),
+            ]);
+            (message(json!(content), json!("tool_use")), sse(events))
+        }
+        C => {
+            let list = each(
+                &|i, name, args| json!({ "index": i, "id": format!("call_{i}"), "type": "function", "function": { "name": name, "arguments": args.to_string() } }),
+            );
+            let chunk = |delta: Value, finish: Value| json!({ "id": "chatcmpl-1", "object": "chat.completion.chunk", "created": 1, "model": "m", "choices": [{ "index": 0, "delta": delta, "finish_reason": finish }] });
+            let events = vec![
+                chunk(
+                    json!({ "role": "assistant", "tool_calls": list }),
+                    Value::Null,
+                ),
+                chunk(json!({}), json!("tool_calls")),
+            ];
+            let whole = json!({ "id": "chatcmpl-1", "object": "chat.completion", "created": 1, "model": "m", "choices": [{ "index": 0, "finish_reason": "tool_calls", "message": { "role": "assistant", "content": null, "tool_calls": list } }], "usage": { "prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15 } });
+            (whole, [sse(events), b"data: [DONE]\n\n".to_vec()].concat())
+        }
+        G => {
+            let parts = each(
+                &|i, name, args| json!({ "functionCall": { "id": format!("call_{i}"), "name": name, "args": args } }),
+            );
+            let whole = json!({ "responseId": "r1", "modelVersion": "m", "candidates": [{ "index": 0, "finishReason": "STOP", "content": { "role": "model", "parts": parts } }], "usageMetadata": { "promptTokenCount": 10, "candidatesTokenCount": 5, "totalTokenCount": 15 } });
+            let stream = sse(vec![whole.clone()]);
+            (whole, stream)
+        }
+        B => {
+            let content = each(
+                &|i, name, args| json!({ "toolUse": { "toolUseId": format!("call_{i}"), "name": name, "input": args } }),
+            );
+            let whole = json!({ "output": { "message": { "role": "assistant", "content": content } }, "stopReason": "tool_use", "usage": { "inputTokens": 10, "outputTokens": 5, "totalTokens": 15 } });
+            let mut events =
+                vec![json!({ "event": "messageStart", "data": { "role": "assistant" } })];
+            for (i, (name, args)) in calls.iter().enumerate() {
+                events.extend([
+                    json!({ "event": "contentBlockStart", "data": { "contentBlockIndex": i, "start": { "toolUse": { "toolUseId": format!("call_{i}"), "name": name } } } }),
+                    json!({ "event": "contentBlockDelta", "data": { "contentBlockIndex": i, "delta": { "toolUse": { "input": args.to_string() } } } }),
+                    json!({ "event": "contentBlockStop", "data": { "contentBlockIndex": i } }),
+                ]);
+            }
+            events.extend([
+                json!({ "event": "messageStop", "data": { "stopReason": "tool_use" } }),
+                json!({ "event": "metadata", "data": { "usage": whole["usage"] } }),
+            ]);
+            let events = serde_json::to_vec(&events).unwrap();
+            let stream = kaeso_codecs::bedrock_converse::eventstream::from_fixture(&events);
+            (whole, stream.unwrap())
+        }
+        _ => {
+            let output = each(
+                &|i, name, args| json!({ "type": "function_call", "id": format!("fc_{i}"), "call_id": format!("call_{i}"), "name": name, "arguments": args.to_string(), "status": "completed" }),
+            );
+            let response = |output: Value, status: &str| json!({ "id": "resp_1", "object": "response", "created_at": 1, "model": "m", "status": status, "output": output, "usage": { "input_tokens": 10, "output_tokens": 5, "total_tokens": 15 } });
+            let mut events = vec![
+                json!({ "type": "response.created", "response": response(json!([]), "in_progress") }),
+            ];
+            for (i, item) in output.iter().enumerate() {
+                let mut open = item.clone();
+                open["arguments"] = json!("");
+                open["status"] = json!("in_progress");
+                let id = &item["id"];
+                events.extend([
+                    json!({ "type": "response.output_item.added", "output_index": i, "item": open }),
+                    json!({ "type": "response.function_call_arguments.delta", "output_index": i, "item_id": id, "delta": item["arguments"] }),
+                    json!({ "type": "response.function_call_arguments.done", "output_index": i, "item_id": id, "arguments": item["arguments"] }),
+                    json!({ "type": "response.output_item.done", "output_index": i, "item": item }),
+                ]);
+            }
+            let whole = response(json!(output), "completed");
+            events.push(json!({ "type": "response.completed", "response": whole }));
+            for (n, e) in events.iter_mut().enumerate() {
+                e["sequence_number"] = json!(n);
+            }
+            (whole, sse(events))
+        }
+    };
+    (serde_json::to_vec(&whole).unwrap(), stream)
+}
+
+// What Codex gets when a provider calls the tools it was offered as `calls`.
+fn assert_calls_come_back(app: &Request, calls: &[(&str, Value)], want: &[Value]) {
+    let app = Arc::new(app.clone());
+    for (name, target, mut ctx) in everywhere_but_openai(&app) {
+        let sent = send(target, &app, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let tools = offered(name, target, &sent);
+        for (tool, _) in calls {
+            assert!(
+                tools.iter().any(|t| t == tool),
+                "{name}: {tool} in {tools:?}"
+            );
+        }
+        if target == R {
+            let encode = EncodeCtx::for_request(Arc::clone(&app));
+            assert!(
+                kaeso_codecs::passthrough::for_stream(R, &ctx, &encode).is_none(),
+                "{name}: the calls need Codex's names"
+            );
+        }
+        let (whole, stream) = replies(target, calls);
+        let call_ids_aside = |items: &[Value]| -> Vec<Value> {
+            custom_calls(items)
+                .into_iter()
+                .map(|mut c| {
+                    assert!(c["call_id"].is_string(), "{name}: {c}");
+                    c.as_object_mut().unwrap().remove("call_id");
+                    c
+                })
+                .collect()
+        };
+        let items = reply_items(target, &whole, &app, &ctx);
+        assert_eq!(
+            call_ids_aside(items.as_array().unwrap()),
+            want,
+            "{name}, whole"
+        );
+        let events = stream_events(target, &stream, &app, &ctx);
+        assert_eq!(call_ids_aside(&done_items(&events)), want, "{name}, stream");
+    }
+}
+
+const SCRIPT: &str = "text(\"hi\")";
+
+fn called(name: &str, namespace: Option<&str>, freeform: bool) -> Value {
+    let mut call = if freeform {
+        json!({ "type": "custom_tool_call", "name": name, "input": SCRIPT })
+    } else {
+        json!({ "type": "function_call", "name": name, "arguments": "{\"duration_ms\":5}", "status": "completed" })
+    };
+    if let Some(ns) = namespace {
+        call["namespace"] = json!(ns);
+    }
+    call
+}
+
+#[test]
+fn calls_to_tools_a_thread_brought_along_come_back_under_codexs_names() {
+    let sleep = json!({ "duration_ms": 5 });
+    for body in [brought_along(), codex_without_reasoning(SWITCHED)] {
+        assert_calls_come_back(
+            &decode(&body),
+            &[
+                ("exec", json!({ "input": SCRIPT })),
+                ("clock__sleep", sleep.clone()),
+            ],
+            &[
+                called("exec", None, true),
+                called("sleep", Some("clock"), false),
+            ],
+        );
+    }
+}
+
+fn freeform_in_a_namespace() -> Value {
+    json!({
+        "type": "namespace",
+        "name": "repl",
+        "description": "A JavaScript session.",
+        "tools": [
+            { "type": "custom", "name": "js", "description": "Runs a script.", "format": { "type": "grammar", "syntax": "lark", "definition": "start: /[\\s\\S]+/" } },
+            named_function("reset", "Starts over."),
+        ],
+    })
+}
+
+fn repl_thread() -> Vec<Value> {
+    vec![
+        user_turn("Say hi."),
+        json!({ "type": "custom_tool_call", "id": "ctc_0786b1", "status": "completed", "call_id": "call_js1", "namespace": "repl", "name": "js", "input": SCRIPT }),
+        json!({ "type": "custom_tool_call_output", "id": "ctco_1", "call_id": "call_js1", "output": [{ "type": "input_text", "text": "hi" }] }),
+        json!({ "type": "function_call", "id": "fc_0786b1", "status": "completed", "call_id": "call_reset1", "namespace": "repl", "name": "reset", "arguments": "{}" }),
+        json!({ "type": "function_call_output", "call_id": "call_reset1", "output": "Done." }),
+        user_turn("Again."),
+    ]
+}
+
+#[test]
+fn a_freeform_tool_in_a_namespace_reaches_every_provider_and_its_calls_come_back() {
+    let mut in_item = repl_thread();
+    in_item.insert(0, additional_tools(json!([freeform_in_a_namespace()])));
+    let in_tools =
+        json!({ "model": "m", "input": repl_thread(), "tools": [freeform_in_a_namespace()] });
+    let in_item = json!({ "model": "m", "input": in_item });
+    for (body, adapted) in [
+        (&in_tools, "tools[0].tools[0]"),
+        (&in_item, "additional tools at 0"),
+    ] {
+        let req = decode(body);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert_eq!(
+                offered(name, target, &sent),
+                ["repl__js", "repl__reset"],
+                "{name}"
+            );
+            if target != B {
+                let (description, schema) = function_tool(target, &sent, 0);
+                let description = description.as_str().unwrap();
+                assert!(
+                    description.starts_with("A JavaScript session.\n\nRuns a script.\n\n")
+                        && description.ends_with("Lark grammar:\n\nstart: /[\\s\\S]+/"),
+                    "{name}: {description}"
+                );
+                assert_eq!(schema["required"], json!(["input"]), "{name}: {schema}");
+            }
+            let text = sent.to_string();
+            // Each as a tool and as the call the conversation holds, and Gemini also names the
+            // tool in its result.
+            let times = if target == G { 3 } else { 2 };
+            for tool in ["\"repl__js\"", "\"repl__reset\""] {
+                assert_eq!(text.matches(tool).count(), times, "{name}: {sent}");
+            }
+            assert!(
+                !text.contains("namespace") && !text.contains("custom"),
+                "{name}: {sent}"
+            );
+            assert_eq!(ctx.adapted, [adapted], "{name}");
+        }
+        assert_calls_come_back(
+            &req,
+            &[("repl__js", json!({ "input": SCRIPT }))],
+            &[called("js", Some("repl"), true)],
+        );
+        let (sent, _) = sent_with(R, &req, openai(&req));
+        assert_eq!(sent["input"], body["input"], "OpenAI");
+        assert_eq!(sent.get("tools"), body.get("tools"), "OpenAI");
+    }
+}
+
+#[test]
+fn a_tool_in_a_namespace_that_no_other_provider_has_is_still_refused() {
+    let refused = |tool: Value| {
+        let req = decode(
+            &json!({ "model": "m", "input": "Hi", "tools": [{ "type": "namespace", "name": "repl", "tools": [tool] }] }),
+        );
+        let e = send(C, &req, &mut mistral(&req)).unwrap_err();
+        (e.param.clone().unwrap_or_default(), e.message)
+    };
+    let (param, message) = refused(json!({ "type": "local_shell" }));
+    assert_eq!(param, "tools[0].tools[0]");
+    assert!(
+        message.contains("local_shell tool in a namespace"),
+        "{message}"
+    );
+    let (param, _) = refused(json!({ "type": "custom", "name": "js", "defer_loading": true }));
+    assert_eq!(param, "tools[0].tools[0].defer_loading");
+}
+
+#[test]
+fn a_codex_thread_moves_from_gpt_to_grok_and_back() {
+    // GPT's thread, as Codex keeps it, on Grok: its catalogue entry has no `use_responses_lite`.
+    let mut body = codex_without_reasoning(SWITCHED);
+    body["model"] = json!("grok-4.7");
+    let app = Arc::new(decode(&body));
+    let mut ctx = xai(&app);
+    let sent = send(R, &app, &mut ctx).unwrap();
+    for (ty, _) in items(&sent) {
+        assert!(
+            kaeso_codecs::openai_responses::XAI_INPUT_ITEMS.contains(&ty.as_str()),
+            "SpaceX gets a `{ty}` item: {sent}"
+        );
+    }
+    assert!(
+        !sent.to_string().contains("gAAAA"),
+        "OpenAI's reasoning: {sent}"
+    );
+    assert_eq!(
+        offered("SpaceX", R, &sent),
+        ["exec", "wait", "clock__sleep"]
+    );
+    let script = "text(await tools.exec_command({cmd: \"wc -w notes.txt\"}))";
+    let stream = xai_apply_patch_stream(script).replace("apply_patch", "exec");
+    let done = done_items(&stream_events(R, stream.as_bytes(), &app, &ctx));
+    let call = custom_call(&done);
+    assert_eq!(
+        (&call["name"], &call["input"]),
+        (&json!("exec"), &json!(script))
+    );
+
+    // Back on GPT: the same items, Grok's turn after them, and no `tools`.
+    let mut back = codex(CARRIED);
+    back["input"] = body["input"].clone();
+    for item in done {
+        input_push(&mut back, item);
+    }
+    input_push(&mut back, patch_output(&call, 1));
+    input_push(&mut back, user_turn("Thanks. Anything left?"));
+    let req = decode(&back);
+    let mut ctx = openai(&req);
+    let sent = send(R, &req, &mut ctx).unwrap();
+    assert!(sent.get("tools").is_none(), "{sent}");
+    let before = body["input"].as_array().unwrap();
+    assert_eq!(
+        sent["input"].as_array().unwrap()[..before.len()],
+        before[..]
+    );
+    let replayed = sent["input"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|i| i["call_id"] == call["call_id"])
+        .unwrap();
+    assert_eq!(replayed["type"], "custom_tool_call");
+    assert!(replayed.get("id").is_none(), "Kaeso's own id: {replayed}");
+    assert!(ctx.adapted.is_empty() && ctx.left_out.is_empty());
+}
+
+#[test]
+fn an_apps_additional_tools_join_the_tools_it_sends() {
+    let body = json!({
+        "model": "m",
+        "tools": [named_function("search", "the request's own"), { "type": "namespace", "name": "files", "tools": [named_function("read", "the request's own")] }],
+        "input": [
+            { "role": "user", "content": "Hi" },
+            additional_tools(json!([
+                named_function("search", "an item's"),
+                named_function("add", "the first item's"),
+                { "type": "namespace", "name": "files", "description": "Files.", "x_kept": true, "tools": [named_function("read", "an item's"), named_function("write", "an item's")] },
+                { "type": "namespace", "name": "gone", "tools": [named_function("old", "the first item's")] },
+            ])),
+            { "role": "assistant", "content": "Hello." },
+            { "type": "additional_tools", "id": "at_2", "role": "developer", "tools": [named_function("add", "the second item's"), { "type": "namespace", "name": "gone", "tools": [named_function("old", "the second item's")] }] },
+            { "role": "user", "content": "Go on" },
+        ],
+    });
+    let req = decode(&body);
+    let e = send(C, &req, &mut mistral(&req)).unwrap_err();
+    assert!(e.message.contains("x_kept"), "a field nobody knows: {e}");
+
+    let mut body = body;
+    body["input"][1]["tools"][2]
+        .as_object_mut()
+        .unwrap()
+        .remove("x_kept");
+    let req = decode(&body);
+    for (target, mut ctx) in [
+        (C, mistral(&req)),
+        (A, EgressCtx::new(&req)),
+        (R, xai(&req)),
+    ] {
+        let sent = send(target, &req, &mut ctx).unwrap();
+        let pair = |name: &str, description: &str| (name.to_owned(), description.to_owned());
+        assert_eq!(
+            descriptions(target, &sent),
+            [
+                pair("search", "the request's own"),
+                pair("files__read", "the request's own"),
+                pair("files__write", "Files.\n\nan item's"),
+                pair("add", "the second item's"),
+                pair("gone__old", "the second item's"),
+            ],
+            "{target}"
+        );
+        assert_eq!(
+            ctx.adapted,
+            ["additional tools at 1", "additional tools at_2"],
+            "{target}"
+        );
+    }
+}
+
+#[test]
+fn a_default_namespaces_description_goes_on_its_first_tool() {
+    let described = |tool: Value| {
+        let req = decode(&json!({
+            "model": "m",
+            "input": [
+                additional_tools(json!([{ "type": "namespace", "name": "functions", "description": "Codex's tools.", "tools": [tool, named_function("wait", "Waits.")] }])),
+                { "role": "user", "content": "Hi" },
+            ],
+        }));
+        let sent = send(C, &req, &mut mistral(&req)).unwrap();
+        descriptions(C, &sent)
+    };
+    let tools = described(named_function("run", "Runs."));
+    assert_eq!(tools[0].1, "Codex's tools.\n\nRuns.");
+    assert_eq!(tools[1].1, "Waits.");
+    let tools = described(json!({ "type": "custom", "name": "exec" }));
+    assert_eq!(tools[0].0, "exec");
+    assert!(
+        tools[0]
+            .1
+            .starts_with("Codex's tools.\n\nThis tool takes free text"),
+        "{tools:?}"
+    );
+}
+
+#[test]
+fn a_web_search_an_item_brings_along_is_treated_as_one_in_tools() {
+    let req = decode(&json!({
+        "model": "m",
+        "input": [
+            additional_tools(json!([{ "type": "web_search", "external_web_access": true }, named_function("wait", "Waits.")])),
+            { "role": "user", "content": "Hi" },
+        ],
+    }));
+    let (sent, _) = sent_with(A, &req, EgressCtx::new(&req));
+    assert_eq!(names_sent(A, &sent), ["web_search", "wait"]);
+    let (sent, left_out) = sent_with(C, &req, mistral(&req));
+    assert_eq!(names_sent(C, &sent), ["wait"]);
+    assert_eq!(left_out.len(), 1, "{left_out:?}");
+}
+
+#[test]
+fn only_the_requests_own_freeform_tools_are_named_by_their_path() {
+    let freeform = |name: &str| json!({ "type": "custom", "name": name });
+    let req = decode(&json!({
+        "model": "m",
+        "tools": [{ "type": "web_search" }, freeform("mine")],
+        "input": [
+            additional_tools(json!([freeform("theirs")])),
+            { "role": "user", "content": "Hi" },
+        ],
+    }));
+    let mut ctx = mistral(&req);
+    let sent = send(C, &req, &mut ctx).unwrap();
+    assert_eq!(names_sent(C, &sent), ["mine", "theirs"]);
+    assert_eq!(ctx.adapted, ["additional tools at 0", "tools[1]"]);
+}
+
+#[test]
+fn additional_tools_that_cannot_be_read_are_refused_off_openai() {
+    let body = json!({ "model": "m", "input": [{ "type": "additional_tools", "tools": "all" }, { "role": "user", "content": "Hi" }] });
+    let req = decode(&body);
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let e = send(target, &req, &mut ctx).unwrap_err();
+        assert!(
+            e.message
+                .contains("`additional_tools` input item can't be read"),
+            "{name}: {e}"
+        );
+        assert_eq!(e.param.as_deref(), Some("input"), "{name}");
+    }
+    let (sent, _) = sent_with(R, &req, openai(&req));
+    assert_eq!(sent["input"], body["input"]);
 }

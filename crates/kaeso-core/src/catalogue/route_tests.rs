@@ -668,6 +668,37 @@ fn features_come_from_what_the_request_uses() {
 }
 
 #[test]
+fn tools_a_conversation_brings_along_are_a_feature_while_the_model_is_offered_them() {
+    let of = |tools: Option<serde_json::Value>| {
+        let mut body = serde_json::json!({
+            "model": "fast",
+            "input": [
+                { "type": "additional_tools", "role": "developer", "tools": [
+                    { "type": "namespace", "name": "functions", "description": "", "tools": [{ "type": "custom", "name": "exec" }] },
+                ] },
+                { "role": "user", "content": "Hi" },
+            ],
+        });
+        if let Some(tools) = tools {
+            body["tools"] = tools;
+        }
+        let request = kaeso_codecs::dispatch::decode_request(
+            kaeso_kpp::DialectId::OpenAiResponses,
+            kaeso_kpp::RequestKind::Generate,
+            &serde_json::to_vec(&body).unwrap(),
+            &kaeso_codecs::HeaderList::new(),
+        )
+        .unwrap();
+        features_of(&request)
+    };
+    assert_eq!(of(None), BTreeSet::from([Feature::Tools]));
+    assert!(
+        of(Some(serde_json::json!([]))).is_empty(),
+        "the former model's tools"
+    );
+}
+
+#[test]
 fn every_step_that_calls_a_model_is_found_and_pointed_at_another() {
     let mut step = route(json!({
         "type": "split", "by": "request", "branches": [

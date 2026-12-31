@@ -1,5 +1,5 @@
 use kaeso_codecs::cross::{HOSTED_SEARCH_TYPES, leaves_out_tool};
-use kaeso_codecs::openai_responses::{ResponsesProfile, WebSearchTool};
+use kaeso_codecs::openai_responses::{ResponsesProfile, WebSearchTool, sent_tools};
 use kaeso_kpp::{DialectId, Extras, GenerateRequest, RawJson, Request, ToolDef};
 use serde_json::Value;
 
@@ -105,7 +105,7 @@ pub fn provider_run(
         return Ok(ProviderRun::default());
     };
     let mut run = ProviderRun::default();
-    for tool in &g.tools {
+    for tool in sent_tools(g, egress, &responses).iter() {
         match provider_tool(tool, g, egress, responses, prices) {
             Tool::Client => {}
             Tool::Searches(n) => run.searches = run.searches.saturating_add(n),
@@ -139,7 +139,8 @@ pub fn cap_searches(
     let Request::Generate(g) = request else {
         return None;
     };
-    let runs_builtin = g.tools.iter().any(|t| match t {
+    let tools = sent_tools(g, egress, &responses);
+    let runs_builtin = tools.iter().any(|t| match t {
         ToolDef::Unknown(item) => item
             .raw
             .to_value()
@@ -148,8 +149,7 @@ pub fn cap_searches(
             .is_some_and(|ty| BUILTIN_CLIENT_TOOLS.contains(&ty.as_str())),
         _ => false,
     });
-    let uncapped: Vec<(usize, &'static str)> = g
-        .tools
+    let uncapped: Vec<(usize, &'static str)> = tools
         .iter()
         .enumerate()
         .filter_map(
@@ -1058,6 +1058,39 @@ mod tests {
             None,
             "max_tool_calls would also cap the shell the app runs"
         );
+    }
+
+    #[test]
+    fn a_web_search_the_conversation_brings_along_costs_what_it_costs_in_tools() {
+        let r = DialectId::OpenAiResponses;
+        let body = fixture("openai_responses/requests/web-search.json");
+        let mut brought = body.clone();
+        let tools = brought.as_object_mut().unwrap().remove("tools").unwrap();
+        brought["input"] = json!([
+            { "type": "additional_tools", "role": "developer", "tools": tools },
+            { "role": "user", "content": "Search." },
+        ]);
+        let a = DialectId::AnthropicMessages;
+        for prices in [search_priced(), Fields::default()] {
+            assert_eq!(
+                run_of(r, a, &brought, &prices),
+                run_of(r, a, &body, &prices)
+            );
+        }
+        assert_ne!(
+            run_of(r, a, &brought, &search_priced()),
+            Ok(ProviderRun::default())
+        );
+        for mut body in [brought, body] {
+            body.as_object_mut().unwrap().remove("max_tool_calls");
+            assert_eq!(capped(r, a, &body, 5).0, None, "Claude's search has no cap");
+            let mut request = decoded(r, &body, &[]);
+            let other = ResponsesProfile::compatible("Example");
+            assert_eq!(
+                cap_searches(&mut request, r, other, &search_priced(), 5),
+                Some("max_tool_calls")
+            );
+        }
     }
 
     #[test]

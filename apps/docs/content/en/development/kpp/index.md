@@ -289,6 +289,7 @@ When a change alters cross-dialect output, review the snapshot diff: run `INSTA_
 - [Codec design](codec-design.md): Learn how the types, streams and wire structs keep every translation lossless.
 - [Crossing formats](cross-format.md): Look up what happens to data that moves from one API format to another, and why.
 - [Reasoning across formats](reasoning.md): Look up how reasoning, its settings and its signatures move between the formats.
+- [Codex conversations across formats](codex.md): Look up what other providers get of the tools and calls a Codex conversation holds.
 - [Sampling across formats](sampling.md): Look up which sampling settings each format takes, and which values Kaeso leaves out.
 - [Media across formats](media.md): Look up how audio, video and images move between the formats, in requests, replies and tool results.
 - [Decisions across formats](decisions-across-formats.md): Look up how decision requests and answers move between the decision formats.

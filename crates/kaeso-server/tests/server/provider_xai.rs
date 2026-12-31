@@ -273,6 +273,98 @@ async fn codex_works_on_a_goal_with_grok() {
     );
 }
 
+fn codex_thread(name: &str, model: &str) -> Value {
+    let path = format!(
+        "{}/../kaeso-codecs/fixtures/openai_responses/requests/{name}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let mut body: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    body["model"] = json!(model);
+    body["stream"] = json!(false);
+    if model == "gpt-4o" {
+        for field in ["reasoning", "text"] {
+            body.as_object_mut().unwrap().remove(field);
+        }
+    }
+    body
+}
+
+fn tool_names(sent: &Value) -> Vec<&str> {
+    sent["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| {
+            t["name"]
+                .as_str()
+                .or_else(|| t["function"]["name"].as_str())
+                .unwrap()
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn a_codex_thread_that_began_on_gpt_goes_on_elsewhere_and_comes_back() {
+    let env = env().await;
+    let path = "/v1/responses";
+    let brought = "codex-additional-tools";
+    let switched = "codex-additional-tools-model-switch";
+
+    let on_gpt = async |env: &Env| {
+        let body = codex_thread(brought, "gpt-4o");
+        let r = call(env, path, Some(&env.key), false, Some(body.clone())).await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        assert_eq!(r.header("kaeso-adapted"), None);
+        assert_eq!(r.header("kaeso-left-out"), None);
+        let (_, _, sent) = sent(env).unwrap();
+        assert_eq!(sent["input"], body["input"]);
+        assert!(sent.get("tools").is_none(), "{sent}");
+    };
+    on_gpt(&env).await;
+
+    for (model, at) in [
+        ("grok-4.3", "/responses"),
+        ("grok-4.20-0309-non-reasoning", "/chat/completions"),
+        ("claude-haiku-4-5", "/messages"),
+    ] {
+        for (thread, tools, header, item) in [
+            (
+                brought,
+                &[
+                    "exec",
+                    "wait",
+                    "collaboration__spawn_agent",
+                    "clock__sleep",
+                    "clock__now",
+                ][..],
+                "kaeso-adapted",
+                "additional tools at_019a0e5d-7d01-7000-8000-000000000001",
+            ),
+            (
+                switched,
+                &["exec", "wait", "clock__sleep"][..],
+                "kaeso-left-out",
+                "additional_tools",
+            ),
+        ] {
+            let body = codex_thread(thread, model);
+            let r = call(&env, path, Some(&env.key), false, Some(body)).await;
+            assert_eq!(r.status, StatusCode::OK, "{model}: {}", r.text());
+            let named = r.header(header).unwrap_or_default();
+            assert!(named.contains(item), "{model}: {header}: {named}");
+            let (sent_to, _, sent) = sent(&env).unwrap();
+            assert!(sent_to.ends_with(at), "{model}: {sent_to}");
+            assert_eq!(tool_names(&sent), tools, "{model}");
+            let text = sent.to_string();
+            assert!(!text.contains("additional_tools"), "{model}: {sent}");
+            assert!(text.contains("wc -l notes.txt"), "{model}: {sent}");
+            assert!(text.contains("And how many words?"), "{model}: {sent}");
+        }
+    }
+
+    on_gpt(&env).await;
+}
+
 #[tokio::test]
 async fn an_anthropic_app_gets_xai_tool_calls_and_streams_in_its_own_format() {
     let env = env().await;

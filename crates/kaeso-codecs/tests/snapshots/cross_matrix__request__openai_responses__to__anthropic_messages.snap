@@ -3,6 +3,501 @@ source: crates/kaeso-codecs/tests/cross_matrix.rs
 expression: outcomes
 ---
 {
+  "codex-additional-tools": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "How many lines does notes.txt have?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "I'll count the lines.",
+              "type": "text"
+            },
+            {
+              "id": "call_exec1",
+              "input": {
+                "input": "text(await tools.exec_command({cmd: \"wc -l notes.txt\"}))"
+              },
+              "name": "exec",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "Script completed\nOutput:\n",
+                  "type": "text"
+                },
+                {
+                  "text": "Script running with cell ID 5",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_exec1",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_wait1",
+              "input": {
+                "cell_id": "5",
+                "yield_time_ms": 1000
+              },
+              "name": "wait",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "Script completed\nOutput:\n",
+                  "type": "text"
+                },
+                {
+                  "text": "12 notes.txt",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_wait1",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_sleep1",
+              "input": {
+                "duration_ms": 50
+              },
+              "name": "clock__sleep",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "Slept.",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_sleep1",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "notes.txt has 12 lines.",
+              "type": "text"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "text": "The tools in the clock namespace have changed.",
+              "type": "text"
+            },
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "And how many words?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "output_config": {
+        "effort": "low"
+      },
+      "stream": true,
+      "system": [
+        {
+          "text": "You are Codex, an agent based on GPT-6. You and the user share a workspace.",
+          "type": "text"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "<permissions instructions>\nFilesystem sandboxing defines which files can be read or written.\n</permissions instructions>",
+          "type": "text"
+        }
+      ],
+      "thinking": {
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "disable_parallel_tool_use": true,
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "description": "Run JavaScript code to orchestrate tool calls.\n\nThis tool takes free text: put the whole text in `input`, as the tool reads it. The text follows this Lark grammar:\n\nstart: SOURCE\nSOURCE: /[\\s\\S]+/",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "input": {
+                "description": "The tool's whole input text.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "input"
+            ],
+            "type": "object"
+          },
+          "name": "exec"
+        },
+        {
+          "description": "Waits on a yielded `exec` cell and returns new output or completion.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "cell_id": {
+                "type": "string"
+              },
+              "yield_time_ms": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "cell_id"
+            ],
+            "type": "object"
+          },
+          "name": "wait",
+          "strict": false
+        },
+        {
+          "description": "Tools for working with other agents.\n\nStarts an agent on a task of its own.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "task_name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "task_name",
+              "message"
+            ],
+            "type": "object"
+          },
+          "name": "collaboration__spawn_agent",
+          "strict": false
+        },
+        {
+          "description": "Tools for reading and waiting on time.\n\nPause execution. The sleep ends early when a message arrives.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "duration_ms": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "duration_ms"
+            ],
+            "type": "object"
+          },
+          "name": "clock__sleep",
+          "strict": false
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "The current time.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "name": "clock__now",
+          "strict": false
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "codex-additional-tools-model-switch": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "How many lines does notes.txt have?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "I'll count the lines.",
+              "type": "text"
+            },
+            {
+              "id": "call_exec1",
+              "input": {
+                "input": "text(await tools.exec_command({cmd: \"wc -l notes.txt\"}))"
+              },
+              "name": "exec",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "Script completed\nOutput:\n",
+                  "type": "text"
+                },
+                {
+                  "text": "Script running with cell ID 5",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_exec1",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_wait1",
+              "input": {
+                "cell_id": "5",
+                "yield_time_ms": 1000
+              },
+              "name": "wait",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "Script completed\nOutput:\n",
+                  "type": "text"
+                },
+                {
+                  "text": "12 notes.txt",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_wait1",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_sleep1",
+              "input": {
+                "duration_ms": 50
+              },
+              "name": "clock__sleep",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "Slept.",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_sleep1",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "notes.txt has 12 lines.",
+              "type": "text"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "text": "The tools in the clock namespace have changed.",
+              "type": "text"
+            },
+            {
+              "text": "<model_switch>\nThe user was previously using a different model. Please continue the conversation according to the following instructions.\n</model_switch>",
+              "type": "text"
+            },
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "And how many words?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "kimi-k3.1-pro",
+      "output_config": {
+        "effort": "high"
+      },
+      "stream": true,
+      "system": [
+        {
+          "text": "You are Codex, a coding agent. You and the user share a workspace.",
+          "type": "text"
+        },
+        {
+          "text": "You are Codex, an agent based on GPT-6. You and the user share a workspace.",
+          "type": "text"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "<permissions instructions>\nFilesystem sandboxing defines which files can be read or written.\n</permissions instructions>",
+          "type": "text"
+        }
+      ],
+      "thinking": {
+        "display": "summarized",
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "disable_parallel_tool_use": false,
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "description": "Run JavaScript code to orchestrate tool calls.\n\nThis tool takes free text: put the whole text in `input`, as the tool reads it. The text follows this Lark grammar:\n\nstart: SOURCE\nSOURCE: /[\\s\\S]+/",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "input": {
+                "description": "The tool's whole input text.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "input"
+            ],
+            "type": "object"
+          },
+          "name": "exec"
+        },
+        {
+          "description": "Waits on a yielded `exec` cell and returns new output or completion.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "cell_id": {
+                "type": "string"
+              },
+              "yield_time_ms": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "cell_id"
+            ],
+            "type": "object"
+          },
+          "name": "wait",
+          "strict": false
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Tools for reading and waiting on time.\n\nPause execution. The sleep ends early when a message arrives.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "duration_ms": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "duration_ms"
+            ],
+            "type": "object"
+          },
+          "name": "clock__sleep",
+          "strict": false
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
   "codex-desktop-blank-arguments": {
     "body": {
       "max_tokens": 4096,

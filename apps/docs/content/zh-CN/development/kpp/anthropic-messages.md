@@ -152,7 +152,7 @@ Schema `CreateMessageParams` 和 `CountMessageTokensParams`。
 | `check()` 在生成请求中会拒绝的 `Request::CountTokens` 输出和推理设置（没有列出任何键的 schema、推理强度 `minimal` 等） | 省略，不拒绝 | 只拒绝会改变所计数输入的内容。 |
 | `Request::Embed` | `Unsupported` | |
 | OpenAI Responses 的 `web_search` 工具 | `{type: web_search_20250305, name: web_search}` | 设置了 `allowed_domains` 和 `user_location` 时一并写入；带 `external_web_access: false` 时省略；对话中 Responses 的 `web_search_call` 项会被丢弃（参见[托管网页搜索](hosted-web-search.md)、[搜索的回复](cross-format.md#省略的工具)）。 |
-| OpenAI Responses 的 `custom_tool_call`、`local_shell_call` 及其输出 | `tool_use` 和 `tool_result` 块 | [Codex 工具历史](cross-format.md#codex-工具历史)。 |
+| OpenAI Responses 的 `custom_tool_call`、`local_shell_call` 及其输出 | `tool_use` 和 `tool_result` 块 | [Codex 工具历史](codex.md#工具历史)。 |
 | OpenAI Responses 的 `text.verbosity` | 省略 | 没有对应字段；在 `kaeso-left-out` 中注明（参见[条件条目](cross-format.md#条件条目)）。 |
 | OpenAI Responses 的 `namespace` 工具 | 命名空间中的每个工具一个函数工具，名为 `<namespace>__<name>` | [工具命名空间](cross-format.md#工具命名空间)。 |
 | 根部带有 `oneOf`、`anyOf` 或 `allOf` 的工具参数，来自任何方言 | 一个对象 schema，其变体列在工具描述的末尾；在 `kaeso-adapted` 中注明 | Anthropic 拒绝 `input_schema` 根部的这些关键字（[联合类型的工具 schema](cross-format.md#联合类型的工具-schema)）。 |
