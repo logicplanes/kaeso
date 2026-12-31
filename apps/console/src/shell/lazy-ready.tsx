@@ -5,7 +5,7 @@ import { fetched } from "./route-file";
 // Long enough for a failure to be drawn: a part that is new again before that would be fetched without end.
 const DRAWN_WITHIN = 1_000;
 
-type ReadyComponent<P> = ComponentType<P> & { preload: () => Promise<void> };
+type ReadyComponent<P> = ComponentType<P> & { preload: () => Promise<void>; load: () => Promise<unknown> };
 
 /**
  * A part split from its page that draws in the page's own frame once `preload` has brought its code. A plain `lazy` part
@@ -52,5 +52,5 @@ export function lazyReady<P extends object>(load: () => Promise<ComponentType<P>
   }
   // Quiet, as `onPress` is: whoever leaves while it loads, or never opens the part, misses nothing, and the part itself says it is missing.
   const done = () => undefined;
-  return Object.assign(Ready, { preload: () => get().then(done, done) });
+  return Object.assign(Ready, { preload: () => get().then(done, done), load: get });
 }

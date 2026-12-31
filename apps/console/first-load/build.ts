@@ -49,7 +49,7 @@ export const pageFiles = `/assets/${readdirSync(join(dist, "assets")).find((name
 lazyFiles.add(pageFiles);
 
 /** The frames the console shows while a page loads, each with the file its code is in. */
-export const frames = ["src/router.tsx", "src/shell/route-pending.tsx"].flatMap((source) =>
+export const frames = ["src/shell/route-pending-load.ts"].flatMap((source) =>
   [...readFileSync(join(root, source), "utf8").matchAll(/lazyPending\(\(\) => import\("(\.[^"]+)"\)/g)].map(([, path = ""]) => {
     const key = `${join(source, "..", path)}.tsx`;
     const chunk = manifest[key];

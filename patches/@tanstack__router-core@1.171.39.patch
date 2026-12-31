@@ -1,5 +1,5 @@
 diff --git a/dist/cjs/load-client.cjs b/dist/cjs/load-client.cjs
-index 3b7293e1882e59cabcc32e3ff45b33c020700d97..eb3e535843d5e4298f9e4e83862d9f9b73bd687e 100644
+index 3b7293e1882e59cabcc32e3ff45b33c020700d97..4f7a4f1ada8cc3bb10f63bc29681b071744b3cc4 100644
 --- a/dist/cjs/load-client.cjs
 +++ b/dist/cjs/load-client.cjs
 @@ -691,12 +691,13 @@ function offerPending(router, tx) {
@@ -27,8 +27,20 @@ index 3b7293e1882e59cabcc32e3ff45b33c020700d97..eb3e535843d5e4298f9e4e83862d9f9b
  			void 0,
  			presentedPending || void 0,
  			component
+@@ -736,6 +737,11 @@ function offerPending(router, tx) {
+ 			}
+ 			session[2] = 0;
+ 		}
++		const until = painted < 0 && router._committed.length && component.until?.();
++		if (until) {
++			until.then(() => offerPending(router, tx), () => {});
++			return;
++		}
+ 		const offered = matches.map((match) => ({
+ 			...match,
+ 			_flight: void 0
 diff --git a/dist/esm/load-client.js b/dist/esm/load-client.js
-index ba5ba0ddea627cdb937fa704ef742e984b667b34..8795adc098e8942836df6a9aa6c43b54ff50b7e3 100644
+index ba5ba0ddea627cdb937fa704ef742e984b667b34..c8a12622ba63f5ed6ff75830f9be64d737aeb51d 100644
 --- a/dist/esm/load-client.js
 +++ b/dist/esm/load-client.js
 @@ -691,12 +691,13 @@ function offerPending(router, tx) {
@@ -56,3 +68,15 @@ index ba5ba0ddea627cdb937fa704ef742e984b667b34..8795adc098e8942836df6a9aa6c43b54
  			void 0,
  			presentedPending || void 0,
  			component
+@@ -736,6 +737,11 @@ function offerPending(router, tx) {
+ 			}
+ 			session[2] = 0;
+ 		}
++		const until = painted < 0 && router._committed.length && component.until?.();
++		if (until) {
++			until.then(() => offerPending(router, tx), () => {});
++			return;
++		}
+ 		const offered = matches.map((match) => ({
+ 			...match,
+ 			_flight: void 0
