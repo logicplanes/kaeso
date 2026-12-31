@@ -172,7 +172,7 @@ export function HoursTile({ title, phone, rows, total, all, waits, figure, write
         {width > 0 && more > 0 && (
           <RouterLink
             href={all}
-            className={names(pressed, "grid h-36 shrink-0 items-center gap-x-16 text-body text-fg-secondary")}
+            className={names(pressed, phone ? "h-44" : "h-36", "grid shrink-0 items-center gap-x-16 text-body text-fg-secondary")}
             style={columns ?? { gridTemplateColumns: "1fr auto" }}
           >
             <span className="flex items-center gap-8">
