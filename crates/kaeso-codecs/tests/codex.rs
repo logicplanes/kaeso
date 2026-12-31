@@ -1333,6 +1333,7 @@ fn what_a_codex_agent_received_is_a_user_message_also_after_an_answer() {
         ],
     ] {
         let mut body = xai_request("codex-multi-agent-root");
+        body["max_output_tokens"] = json!(4096);
         let input = body["input"].as_array_mut().unwrap();
         input.truncate(5);
         input.extend(received.iter().cloned());
@@ -1781,6 +1782,7 @@ fn a_message_another_agent_sends_between_a_call_and_its_result_follows_the_resul
     }
 }
 
+// As Codex 0.165 kept it: the root agent's message to a subagent, and later the subagent's answer.
 #[test]
 fn an_agents_own_message_between_its_call_and_the_result_goes_before_the_call() {
     for custom in [false, true] {
@@ -1798,6 +1800,7 @@ fn an_agents_own_message_between_its_call_and_the_result_goes_before_the_call() 
             agent_item("/root", "/root/check", "NEW_TASK"),
             goal_item(),
             result,
+            agent_item("/root/check", "/root", "ANSWER"),
         ]);
         for (name, target, mut ctx) in everywhere_but_openai(&req) {
             let sent = send(target, &req, &mut ctx).unwrap();
@@ -1811,7 +1814,9 @@ fn an_agents_own_message_between_its_call_and_the_result_goes_before_the_call() 
             );
             let own = &turns[at(&turns, "NEW_TASK")];
             assert!(!own.starts_with("user"), "{name}: {turns:#?}");
-            assert!(turns[turns.len() - 1].contains(GOAL), "{name}: {turns:#?}");
+            assert!(flat.find(GOAL) < flat.find("ANSWER"), "{name}: {turns:#?}");
+            let answer = &turns[at(&turns, "ANSWER")];
+            assert!(!answer.starts_with("assistant"), "{name}: {turns:#?}");
         }
     }
 }

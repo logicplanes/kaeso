@@ -1514,6 +1514,16 @@ expression: outcomes
     },
     "path": "/v1/chat/completions"
   },
+  "codex-root-agent-messages": {
+    "message": "This Codex agent message is encrypted, and only OpenAI can read it; OpenAI can't. Run this session's subagents on an OpenAI model.",
+    "param": "input",
+    "unsupported": "encrypted agent message"
+  },
+  "codex-subagent-encrypted-task": {
+    "message": "This Codex agent message is encrypted, and only OpenAI can read it; OpenAI can't. Run this session's subagents on an OpenAI model.",
+    "param": "input",
+    "unsupported": "encrypted agent message"
+  },
   "codex-tool-output-parts": {
     "body": {
       "messages": [

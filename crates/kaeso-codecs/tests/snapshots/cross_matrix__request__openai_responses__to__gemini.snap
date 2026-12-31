@@ -1703,6 +1703,16 @@ expression: outcomes
     },
     "path": "/v1beta/models/claude-sonnet-5-5:streamGenerateContent?alt=sse"
   },
+  "codex-root-agent-messages": {
+    "message": "This Codex agent message is encrypted, and only OpenAI can read it; Gemini can't. Run this session's subagents on an OpenAI model.",
+    "param": "input",
+    "unsupported": "encrypted agent message"
+  },
+  "codex-subagent-encrypted-task": {
+    "message": "This Codex agent message is encrypted, and only OpenAI can read it; Gemini can't. Run this session's subagents on an OpenAI model.",
+    "param": "input",
+    "unsupported": "encrypted agent message"
+  },
   "codex-tool-output-parts": {
     "body": {
       "contents": [
