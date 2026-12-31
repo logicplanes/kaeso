@@ -376,7 +376,7 @@ For Codex 0.178 and later, which its user agent names with its version, a refusa
 
 The route also refuses audio, `image_generation_call` and `configuration_update` items, and `encrypted_content` in a tool's output (`subscription_sharing_unsupported_capability`). The gateway then asks the project's next key, or the alias's next step, without holding the account back; without one, the app gets OpenAI's error.
 
-Because the route only streams, the gateway gathers its stream into one reply when the app's request doesn't stream. An item KPP doesn't model, such as `web_search_call`, is then the item that `response.output_item.done` sent (`dispatch::finished_item`). The `response.*` events that report an item's progress by its `item_id`, such as `response.web_search_call.searching`, stay out of the reply, because the finished item carries what they say (`dispatch::reports_item_progress`).
+Because the route only streams, the gateway gathers its stream into one reply when the app's request doesn't stream: the `response` of the last event, with the items `response.output_item.done` sent as its `output` (`StreamDecoder::whole`). When Kaeso ends the stream itself, at the app's `max_output_tokens`, the reply is put together from the events so far, and an item KPP doesn't model, such as `web_search_call`, is the finished item there too (`dispatch::finished_item`). Events of the stream alone, such as `response.queued` and `response.web_search_call.searching`, stay out of both.
 
 ## Providers that use this format
 

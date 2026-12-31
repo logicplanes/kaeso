@@ -376,7 +376,7 @@ Für Codex ab 0.178, das sein User-Agent mit Version nennt, ist eine Ablehnung v
 
 Die Route lehnt auch Audio, die Items `image_generation_call` und `configuration_update` und `encrypted_content` in der Ausgabe eines Tools ab (`subscription_sharing_unsupported_capability`). Das Gateway fragt dann den nächsten Schlüssel des Projekts oder den nächsten Schritt des Alias, ohne das Konto zurückzuhalten; gibt es keinen, bekommt die App den Fehler von OpenAI.
 
-Weil die Route nur streamt, fasst das Gateway ihren Stream zu einer Antwort zusammen, wenn die Anfrage der App nicht streamt. Ein Item, das KPP nicht abbildet, etwa `web_search_call`, ist dann das Item, das `response.output_item.done` gesendet hat (`dispatch::finished_item`). Die `response.*`-Events, die über ihre `item_id` den Fortschritt eines Items melden, etwa `response.web_search_call.searching`, bleiben aus der Antwort heraus, weil das fertige Item enthält, was sie melden (`dispatch::reports_item_progress`).
+Weil die Route nur streamt, fasst das Gateway ihren Stream zu einer Antwort zusammen, wenn die Anfrage der App nicht streamt: der `response` aus dem letzten Event, mit den Items aus `response.output_item.done` als `output` (`StreamDecoder::whole`). Beendet Kaeso den Stream selbst, weil `max_output_tokens` der App erreicht ist, entsteht die Antwort aus den Events bis dahin, und ein Item, das KPP nicht abbildet, etwa `web_search_call`, ist auch dort das fertige Item (`dispatch::finished_item`). Events, die nur zum Stream gehören, etwa `response.queued` und `response.web_search_call.searching`, bleiben in beiden Fällen heraus.
 
 ## Anbieter mit diesem Format
 

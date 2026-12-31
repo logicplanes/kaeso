@@ -1,9 +1,9 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use kaeso_kpp::{
     Block, BlockDelta, BlockHeader, BlockStart, BlockStop, Citation, Delta, Extras, KppError,
     Opaque, OpaqueKind, Origin, RawItem, RawJson, ReasoningHeader, ResponseDelta, ResponseStart,
-    ResponseStop, StreamEvent, SummaryDelta, ToolCallHeader,
+    ResponseStop, StreamEvent, SummaryDelta, ToolCallHeader, Usage,
 };
 use serde_json::Value;
 use serde_json::value::RawValue;
@@ -16,7 +16,9 @@ use crate::openai_responses::namespaces::Namespaces;
 use crate::openai_responses::node::{Node, entries_of, members_of};
 use crate::openai_responses::overrides::{Key, Overrides, form_set_insert, string_key};
 use crate::openai_responses::parts::{TextKind, decode_part};
-use crate::openai_responses::response::{NATIVE, decode_usage, failed_error, stop_for};
+use crate::openai_responses::response::{
+    NATIVE, decode_object, decode_usage, failed_error, stop_for,
+};
 use crate::openai_responses::wire;
 use crate::sse::{SseEvent, SseItem, SseParser};
 use crate::wire::type_tag;
@@ -51,6 +53,59 @@ impl Frame {
             .find(|(k, _)| k == key)
             .map(|(_, v)| v)
     }
+}
+
+// What a stream that becomes one reply says of it as a whole.
+#[derive(Default)]
+struct Whole {
+    // By their `output_index`, `None` until the item is finished.
+    items: BTreeMap<i64, Option<Box<RawValue>>>,
+    response: Option<Box<RawValue>>,
+    // As the last event counts it, so that a reply costs the same with and without a stream.
+    usage: Option<Usage>,
+}
+
+impl Whole {
+    fn read(&mut self, f: &Frame) {
+        match (f.ty.as_str(), f.int("output_index")) {
+            ("response.output_item.added" | "response.content_part.added", Some(at)) => {
+                self.items.entry(at).or_default();
+            }
+            ("response.output_item.done", Some(at)) => {
+                self.items.insert(at, f.raw("item").map(ToOwned::to_owned));
+            }
+            ("response.completed" | "response.incomplete", _) => {
+                self.response = f.raw("response").map(ToOwned::to_owned);
+            }
+            _ => {}
+        }
+    }
+
+    // The last event's response. A ChatGPT account's route leaves the output out of it, which is
+    // then the items the stream finished; `None` when it didn't finish all it began.
+    fn body(self) -> Option<Box<str>> {
+        let response = self.response?;
+        let has_output = entries_of(&response)?
+            .iter()
+            .any(|(k, items)| k == "output" && !is_empty_list(items));
+        if has_output {
+            return Some(response.into());
+        }
+        let items: Vec<Node> = self
+            .items
+            .into_values()
+            .map(|item| item.map(|i| Node::raw_value(&i)))
+            .collect::<Option<_>>()?;
+        let mut response = Node::raw_value(&response);
+        response.insert("output", Node::Arr(items));
+        serde_json::to_string(&response).ok().map(Into::into)
+    }
+}
+
+// Anything that isn't a list holds no items either.
+fn is_empty_list(raw: &RawValue) -> bool {
+    let items = raw.get().strip_prefix('[');
+    items.is_none_or(|items| items.trim_start().starts_with(']'))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,6 +146,7 @@ pub(crate) struct Decoder {
     terminated: bool,
     called: bool,
     inert: bool,
+    whole: Option<Box<Whole>>,
 }
 
 impl Decoder {
@@ -115,6 +171,7 @@ impl Decoder {
             terminated: false,
             called: false,
             inert: false,
+            whole: ctx.gathered.then(Box::default),
         }
     }
 
@@ -483,6 +540,9 @@ impl Decoder {
     }
 
     fn frame(&mut self, f: Frame, out: &mut Vec<StreamEvent>) {
+        if let Some(whole) = self.whole.as_mut() {
+            whole.read(&f);
+        }
         if let Some((err, first)) = self.held_error.take() {
             let mut frames = vec![first];
             let mut err = err;
@@ -964,6 +1024,9 @@ impl Decoder {
                     }
                     crate::cost::note_tier(u, w.service_tier.map(RawValue::get));
                 }
+                if let Some(whole) = self.whole.as_mut() {
+                    whole.usage.clone_from(&usage);
+                }
                 let mut d = ResponseDelta::new(Some(stop), usage);
                 d.extras = Extras::new(self.origin.clone());
                 let mut s = ResponseStop::new();
@@ -1183,6 +1246,20 @@ fn matches(canon: &Node, f: &Frame) -> bool {
 }
 
 impl StreamDecoder for Decoder {
+    fn whole(&mut self) -> Option<kaeso_kpp::Response> {
+        let mut whole = self.whole.take()?;
+        let usage = whole.usage.take();
+        let mut reply = decode_object(whole.body()?.as_bytes(), &self.origin).ok()?;
+        reply.usage = usage.unwrap_or_default();
+        for b in &mut reply.blocks {
+            if let Block::ToolCall(c) = b {
+                c.id = self.naming.original_id(&c.id).to_owned();
+                c.name = self.naming.original_name(&c.name).to_owned();
+            }
+        }
+        Some(reply)
+    }
+
     fn feed(&mut self, bytes: &[u8]) -> Vec<StreamEvent> {
         let mut out = Vec::new();
         if self.inert {

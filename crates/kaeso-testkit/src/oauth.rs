@@ -54,6 +54,8 @@ pub enum Reply {
     UsageLimitAfterLargeStart,
     /// The limit after the reply's first words.
     UsageLimitAfterOutput,
+    /// The text among events of the stream alone: `response.queued` and `response.metadata`.
+    TextAmongOtherEvents,
     ModelNotFound,
     Trickle,
     ToolCall,
@@ -546,6 +548,14 @@ fn refused_by_the_plan(body: &[u8]) -> Option<&'static str> {
         .then_some(REFUSED_PART)
 }
 
+const OTHER_EVENTS: &str = concat!(
+    "event: response.queued\n",
+    r#"data: {"type":"response.queued","response":{"id":"resp_mock","status":"queued","output":[]}}"#,
+    "\n\nevent: response.metadata\n",
+    r#"data: {"type":"response.metadata","headers":{"openai-model":"gpt-6.2-sol"},"metadata":{}}"#,
+    "\n\n"
+);
+
 const FAILED_STREAM: &str = concat!(
     "event: response.created\n",
     r#"data: {"type":"response.created","sequence_number":0,"response":{"id":"resp_mock","object":"response","created_at":1791720589,"status":"in_progress","error":null,"model":"gpt-6.1-sol","output":[],"usage":null}}"#,
@@ -708,6 +718,12 @@ async fn api(
                 Reply::Text => {
                     let path = kpp_fixtures().join("openai_responses/streams/text-basic-stream.sse");
                     stream(std::fs::read_to_string(path).expect("the text stream fixture"))
+                }
+                Reply::TextAmongOtherEvents => {
+                    let path = kpp_fixtures().join("openai_responses/streams/text-basic-stream.sse");
+                    let text = std::fs::read_to_string(path).expect("the text stream fixture");
+                    let item = "event: response.output_item.added";
+                    stream(text.replacen(item, &format!("{OTHER_EVENTS}{item}"), 1))
                 }
                 Reply::UsageLimit => (
                     StatusCode::TOO_MANY_REQUESTS,

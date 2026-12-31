@@ -550,6 +550,47 @@ async fn a_web_search_without_a_stream_answers_with_the_items_openai_would_send(
 }
 
 #[tokio::test]
+async fn a_reply_without_a_stream_is_the_response_openai_ends_its_stream_with() {
+    let p = plan().await;
+    for (reply, stream) in [
+        (Reply::Text, "text-basic-stream"),
+        (Reply::TextAmongOtherEvents, "text-basic-stream"),
+        (Reply::ToolCall, "plan-function-call-stream"),
+    ] {
+        let path = kaeso_testkit::mock_provider::kpp_fixtures()
+            .join(format!("openai_responses/streams/{stream}.sse"));
+        let events = sse(&std::fs::read_to_string(path).unwrap());
+        let mut want = events.last().unwrap()["response"].clone();
+        // The plan's own streams end without the output, which their items hold.
+        assert_eq!(want["output"] == json!([]), stream.starts_with("plan-"));
+        if want["output"] == json!([]) {
+            want["output"] = events
+                .iter()
+                .filter(|e| e["type"] == "response.output_item.done")
+                .map(|e| e["item"].clone())
+                .collect();
+        }
+        assert_eq!(want["output"].as_array().unwrap().len(), 1);
+
+        p.oauth.reply_with(reply);
+        let hi = json!({ "model": "openai/gpt-6.2-sol", "input": "Hi" });
+        let r = p.call("/v1/responses", false, hi).await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        let got = r.json();
+        for field in ["id", "created_at", "instructions", "status", "output"] {
+            assert_eq!(got[field], want[field], "{stream}, {field}: {got}");
+        }
+        assert_eq!(got["response"], Value::Null, "{got}");
+        if stream.starts_with("plan-") {
+            let call = &got["output"][0];
+            assert!(call["id"].as_str().unwrap().starts_with("fc_"), "{call}");
+            assert!(call["call_id"].as_str().unwrap().starts_with("call_"));
+        }
+    }
+    p.services.cleanup().await;
+}
+
+#[tokio::test]
 async fn explicit_defaults_and_later_system_items_never_reach_the_plan_route() {
     let p = plan().await;
     let r = p

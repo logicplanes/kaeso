@@ -970,10 +970,10 @@ pub(super) async fn gather(
     max: usize,
     mut cap: Option<OutputCap>,
 ) -> Result<(Reply, Tally), Gathered> {
-    let mut asm = Assembler::new(dialect);
+    let mut asm = Assembler::new(dialect).without_events();
     let mut tally = Tally::new();
     let mut read = 0usize;
-    loop {
+    let ended_here = loop {
         let (events, last) = match chunks.next().await {
             Some(Ok(bytes)) => {
                 read = read.saturating_add(bytes.len());
@@ -997,16 +997,26 @@ pub(super) async fn gather(
             }
         }
         if last || capped {
-            break;
+            break capped;
         }
-    }
+    };
     let assembled = asm.finish();
     if let Some(mut err) = assembled.error {
         super::pipeline::redact_key_fragments(&mut err);
         return Err(Gathered::Provider(err));
     }
     match assembled.response {
-        Some(response) if assembled.complete => Ok((Reply::Generate(response), tally)),
+        Some(response) if assembled.complete => {
+            // A long reply is read again as a whole, on another thread like any other.
+            let whole = if ended_here {
+                None
+            } else {
+                super::pipeline::off_thread(read, move || decoder.whole())
+                    .await
+                    .map_err(Gathered::Broken)?
+            };
+            Ok((Reply::Generate(whole.unwrap_or(response)), tally))
+        }
         _ => Err(Gathered::Broken(
             KppError::provider("The provider's stream ended before the reply was complete.")
                 .with_status(502),
@@ -2471,6 +2481,46 @@ mod tests {
         let path = kaeso_testkit::mock_provider::kpp_fixtures()
             .join(format!("openai_responses/streams/{name}.sse"));
         std::fs::read(path).unwrap()
+    }
+
+    // The reply an app without a stream reads, from a stream that comes in one piece.
+    async fn gathered(name: &str, cap: Option<OutputCap>) -> serde_json::Value {
+        let dialect = DialectId::OpenAiResponses;
+        let mut ctx = kaeso_codecs::EgressCtx::for_kind(
+            RequestKind::Generate,
+            kaeso_kpp::StreamMode::on(false),
+        );
+        ctx.gathered = true;
+        let decoder = kaeso_codecs::dispatch::stream_decoder(dialect, &ctx).unwrap();
+        let sent = vec![Bytes::from(responses_stream(name))];
+        let chunks = kaeso_upstream::ByteStream::replay(sent);
+        let Ok((reply, _)) = gather(chunks, decoder, dialect, usize::MAX, cap).await else {
+            panic!("{name} gives no reply");
+        };
+        let ctx = kaeso_codecs::EncodeCtx::new(RequestKind::Generate, kaeso_kpp::StreamMode::Off);
+        let body = kaeso_codecs::dispatch::encode_response(dialect, &reply, &ctx).unwrap();
+        serde_json::from_slice(&body).unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_gathered_reply_kaeso_ends_is_its_own_though_the_providers_end_came_with_it() {
+        let text = |reply: &serde_json::Value| {
+            let text = reply["output"][0]["content"][0]["text"].as_str();
+            text.unwrap().to_owned()
+        };
+        let whole = gathered("text-basic-stream", None).await;
+        assert_eq!(whole["status"], "completed");
+        assert_eq!(whole["created_at"], 1_741_290_958);
+
+        let cut = gathered("text-basic-stream", Some(OutputCap::new(3))).await;
+        assert_eq!(cut["status"], "incomplete", "{cut}");
+        assert_eq!(cut["incomplete_details"]["reason"], "max_output_tokens");
+        let (all, begun) = (text(&whole), text(&cut));
+        assert!(!begun.is_empty() && begun.len() < all.len(), "{cut}");
+        assert!(all.starts_with(&begun), "{cut}");
+        assert_ne!(cut["created_at"], whole["created_at"]);
+        // What the stream's events said of the response.
+        assert_eq!(cut.get("response"), None, "{cut}");
     }
 
     async fn peek_at(bytes: &[u8]) -> (Option<KppError>, Vec<u8>) {

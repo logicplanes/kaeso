@@ -82,3 +82,4 @@ mod requests;
 mod sealed;
 mod stream_edges;
 mod streams;
+mod whole;
