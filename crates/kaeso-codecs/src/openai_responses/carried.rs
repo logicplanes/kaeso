@@ -1,7 +1,9 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 
-use kaeso_kpp::{Block, DialectId, GenerateRequest, KppError, Message, RawItem, RawJson, ToolDef};
+use kaeso_kpp::{
+    Block, DialectId, GenerateRequest, KppError, Message, RawItem, RawJson, Role, ToolDef,
+};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
@@ -12,12 +14,18 @@ use super::profile::{InputItems, ResponsesProfile};
 use super::request::decode_tool;
 use super::search;
 use crate::adapt::Draft;
+use crate::cross::HOSTED_SEARCH_TYPES;
 use crate::wire::{entries_of, type_tag};
 
 const ADDITIONAL_TOOLS: &str = "additional_tools";
 
-/// Set on a request that sends `tools`, an empty list too, beside `additional_tools` items.
+/// Set on a request that sends `tools` beside `additional_tools` items, as [`sends_own_tools`] says.
 pub(super) const OWN_TOOLS: &str = "own_tools";
+
+// How Codex tells a model that another one led the conversation so far. It writes this only where
+// it sends every tool in `tools`:
+// https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/context/world_state/model.rs
+const MODEL_SWITCH: &str = "<model_switch>";
 
 // Codex's name for the tools outside any namespace. OpenAI returns a call to one of them without
 // a namespace, and the conversation holds it so.
@@ -69,6 +77,38 @@ fn carried(m: &Message) -> Option<&RawItem> {
 /// Whether the conversation has `additional_tools` items.
 pub(crate) fn carries_tools(r: &GenerateRequest) -> bool {
     r.messages.iter().any(|m| carried(m).is_some())
+}
+
+/// Whether the request's `tools`, an empty list too, can be all the tools its app runs now. For its
+/// built-in Bedrock and Google providers Codex keeps that list in the conversation and sends at
+/// most a web search beside it. In a thread that moved to another model, Codex's instructions come
+/// before the former model's list, or a note on the switch after it.
+pub(super) fn sends_own_tools(r: &GenerateRequest) -> bool {
+    let mut lists = r.messages.iter().enumerate();
+    let Some((first, _)) = lists.find(|(_, m)| carried(m).is_some()) else {
+        return false;
+    };
+    let last = lists
+        .rfind(|(_, m)| carried(m).is_some())
+        .map_or(first, |(i, _)| i);
+    let by_app = |t: &ToolDef| match t {
+        ToolDef::Unknown(item) => type_tag(item.raw.as_raw())
+            .ok()
+            .flatten()
+            .is_none_or(|ty| !HOSTED_SEARCH_TYPES.contains(&ty.as_str())),
+        _ => true,
+    };
+    let instructs = |m: &Message| m.role == Role::System;
+    let switches = |m: &Message| {
+        instructs(m)
+            && m.blocks
+                .iter()
+                .any(|b| matches!(b, Block::Text(t) if t.text.starts_with(MODEL_SWITCH)))
+    };
+    r.tools.iter().any(by_app)
+        || !r.system.is_empty()
+        || r.messages.iter().take(first).any(instructs)
+        || r.messages.iter().skip(last).any(switches)
 }
 
 /// Where a tool that is not in the request's own `tools` came from.
@@ -232,7 +272,7 @@ fn still_offered(item: &RawItem, taken: &mut HashSet<String>) -> Result<Vec<Tool
 // Codex sends its tools either in `tools` or, for some models, all of them in an item, which it
 // keeps in the conversation: with both, the thread has moved to another model, `tools` is all that
 // Codex runs now, and an item with its default namespace is the former model's list. Other apps
-// add tools to those in `tools`.
+// add tools to those in `tools`. [`sends_own_tools`] has the exception.
 fn replaced(r: &GenerateRequest, items: &[&RawItem]) -> Result<bool, KppError> {
     if !r.extras.form_flag(DIALECT, OWN_TOOLS) {
         return Ok(false);

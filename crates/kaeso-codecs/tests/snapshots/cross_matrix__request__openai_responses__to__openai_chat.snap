@@ -1278,6 +1278,156 @@ expression: outcomes
     },
     "path": "/v1/chat/completions"
   },
+  "codex-encrypted-results": {
+    "body": {
+      "messages": [
+        {
+          "content": "You are Codex, a coding agent. You and the user share a workspace.",
+          "role": "system"
+        },
+        {
+          "content": "When does the shop open?",
+          "role": "user"
+        },
+        {
+          "content": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\"day\":\"Monday\"}",
+                "name": "mcp__example_shop__hours"
+              },
+              "id": "call_hours",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": [
+            {
+              "text": "Opening hours of the shop:",
+              "type": "text"
+            },
+            {
+              "text": "[This output is encrypted, and only OpenAI's models can read it, so you don't have it. Go on without it, and say so if you need it.]",
+              "type": "text"
+            }
+          ],
+          "role": "tool",
+          "tool_call_id": "call_hours"
+        },
+        {
+          "content": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\"input\":\"image(await tools.notes())\"}",
+                "name": "exec"
+              },
+              "id": "call_script",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": [
+            {
+              "text": "[This output is encrypted, and only OpenAI's models can read it, so you don't have it. Go on without it, and say so if you need it.]",
+              "type": "text"
+            },
+            {
+              "text": "Script completed",
+              "type": "text"
+            }
+          ],
+          "role": "tool",
+          "tool_call_id": "call_script"
+        },
+        {
+          "content": "It opens at nine.",
+          "role": "assistant"
+        },
+        {
+          "content": "And on Sunday?",
+          "role": "user"
+        }
+      ],
+      "model": "kimi-k3.1-pro",
+      "parallel_tool_calls": true,
+      "prompt_cache_key": "019a0e61-7d00-7000-8000-000000000000",
+      "reasoning_effort": "high",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "function": {
+            "description": "Runs a command.",
+            "name": "exec_command",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "cmd": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "cmd"
+              ],
+              "type": "object"
+            },
+            "strict": false
+          },
+          "type": "function"
+        },
+        {
+          "function": {
+            "description": "Runs a script.\n\nThis tool takes free text: put the whole text in `input`, as the tool reads it.",
+            "name": "exec",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "input": {
+                  "description": "The tool's whole input text.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "input"
+              ],
+              "type": "object"
+            }
+          },
+          "type": "function"
+        },
+        {
+          "function": {
+            "description": "The shop.\n\nThe opening hours.",
+            "name": "mcp__example_shop__hours",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "day": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "day"
+              ],
+              "type": "object"
+            },
+            "strict": false
+          },
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/chat/completions"
+  },
   "codex-freeform-apply-patch": {
     "body": {
       "messages": [
@@ -1643,9 +1793,59 @@ expression: outcomes
     "path": "/v1/chat/completions"
   },
   "codex-hook-encrypted": {
-    "message": "This conversation holds an encrypted Codex hook output, which only OpenAI's Responses API can read. Continue it on an OpenAI model, or start a new one without that hook.",
-    "param": "input",
-    "unsupported": "encrypted tool output"
+    "body": {
+      "messages": [
+        {
+          "content": "You are a coding agent running in the Codex CLI.",
+          "role": "system"
+        },
+        {
+          "content": "<external_session_memory>[This output is encrypted, and only OpenAI's models can read it, so you don't have it. Go on without it, and say so if you need it.]</external_session_memory>",
+          "role": "user"
+        },
+        {
+          "content": "Go on where we stopped.",
+          "role": "user"
+        }
+      ],
+      "model": "grok-4.7",
+      "parallel_tool_calls": true,
+      "prompt_cache_key": "00000000-0000-7000-8000-000000000000",
+      "reasoning_effort": "low",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "function": {
+            "description": "Runs a command in a PTY, returning output or a session ID for ongoing interaction.",
+            "name": "exec_command",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "cmd": {
+                  "description": "Shell command to execute.",
+                  "type": "string"
+                },
+                "workdir": {
+                  "description": "Working directory for the command. Defaults to the turn cwd.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "cmd"
+              ],
+              "type": "object"
+            },
+            "strict": false
+          },
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/chat/completions"
   },
   "codex-model-switch": {
     "body": {
@@ -2001,14 +2201,249 @@ expression: outcomes
     "path": "/v1/chat/completions"
   },
   "codex-root-agent-messages": {
-    "message": "This Codex agent message is encrypted, and only OpenAI can read it; Chat Completions can't. Run this session's subagents on an OpenAI model.",
+    "body": {
+      "messages": [
+        {
+          "content": "<multi_agent_role>You are `/root`, an agent in a team of agents.</multi_agent_role>",
+          "role": "system"
+        },
+        {
+          "content": "<environment_context>\n  <cwd>/work/shop</cwd>\n</environment_context>",
+          "role": "user"
+        },
+        {
+          "content": "Check the prices and the stock list.",
+          "role": "user"
+        },
+        {
+          "content": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\"task_name\": \"prices\", \"message\": \"gAAAAABskbHp5Ferpadryox08pIQdDhdZHX2MkcUCFSf2EveD20YBWNYOR9c6LMIim39xJSN_zje5VNj1iCi81K0jyfJCpZnRcy0sDPnfEKKLITdtSWRRJfB-YXsd3ujbTTgb_16nTheXwB1u1aJRt3oZWmlWwJJjRfeRgfF5d1IEHiKlK==\"}",
+                "name": "collaboration__spawn_agent"
+              },
+              "id": "call_spawn_prices",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": "{\"task_name\": \"/root/prices\"}",
+          "role": "tool",
+          "tool_call_id": "call_spawn_prices"
+        },
+        {
+          "content": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\"task_name\": \"stock\", \"message\": \"gAAAAAB-v9wgM1nsXSXVJU_4J2KLaG2OIOsxjrPXsL_OTrbLB8FfZR7DhuWepIvQJnegjDpEG45QapzaG5mPZsOPzSiDNVDk1JM1K75QBPVPCdPe3QJuLcLzwJRbiqcLpgIy6tGsoqlXEtRlaHTltMttQEn6tU4QjZaQBKQPvNr4tH3h09ijSbjw2qgtMRwXWBj2OD==\"}",
+                "name": "collaboration__spawn_agent"
+              },
+              "id": "call_spawn_stock",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": "{\"task_name\": \"/root/stock\"}",
+          "role": "tool",
+          "tool_call_id": "call_spawn_stock"
+        },
+        {
+          "content": "Message Type: MESSAGE\nTask name: /root\nSender: /root/prices\nPayload:\n[This message from /root/prices is encrypted, and only OpenAI's models can read it, so you don't have its text. If you need it and the turns that follow don't show what it was about, ask /root/prices to put it into its final answer, which isn't encrypted.]",
+          "role": "user"
+        },
+        {
+          "content": "Message Type: FINAL_ANSWER\nTask name: /root\nSender: /root/prices\nPayload:\nTwo of the 40 prices have no currency.",
+          "role": "user"
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "parallel_tool_calls": true,
+      "prompt_cache_key": "019a0e5b-7c00-7000-8000-000000000000",
+      "reasoning_effort": "high",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "function": {
+            "description": "Run JavaScript code to orchestrate tool calls.\n\nThis tool takes free text: put the whole text in `input`, as the tool reads it.",
+            "name": "exec",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "input": {
+                  "description": "The tool's whole input text.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "input"
+              ],
+              "type": "object"
+            }
+          },
+          "type": "function"
+        },
+        {
+          "function": {
+            "description": "Tools for spawning and managing sub-agents.\n\nSend a message to an existing agent.",
+            "name": "collaboration__send_message",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "Message text to queue on the target agent.",
+                  "encrypted": true,
+                  "type": "string"
+                },
+                "target": {
+                  "description": "Relative or canonical task name to message (from spawn_agent).",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target",
+                "message"
+              ],
+              "type": "object"
+            },
+            "strict": false
+          },
+          "type": "function"
+        },
+        {
+          "function": {
+            "description": "Spawns an agent to work on the specified task.",
+            "name": "collaboration__spawn_agent",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "message": {
+                  "description": "Initial plain-text task for the new agent.",
+                  "encrypted": true,
+                  "type": "string"
+                },
+                "task_name": {
+                  "description": "Task name for the new agent. Use lowercase letters, digits, and underscores.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "task_name",
+                "message"
+              ],
+              "type": "object"
+            },
+            "strict": false
+          },
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/chat/completions"
+  },
+  "codex-subagent-encrypted-task": {
+    "message": "OpenAI encrypted this subagent's task, and only OpenAI's models can read it; Chat Completions can't. Start the subagent on an OpenAI model. Or set `non_code_mode_only = false` under `[features.multi_agent_v2]` in Codex's `config.toml` and start a new thread, so that GPT models write tasks in plain text.",
     "param": "input",
     "unsupported": "encrypted agent message"
   },
-  "codex-subagent-encrypted-task": {
-    "message": "This Codex agent message is encrypted, and only OpenAI can read it; Chat Completions can't. Run this session's subagents on an OpenAI model.",
-    "param": "input",
-    "unsupported": "encrypted agent message"
+  "codex-subagent-model-switch": {
+    "body": {
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "You are Codex, a coding agent. You and the user share a workspace.",
+              "type": "text"
+            },
+            {
+              "text": "<multi_agent_role>You are `/root/prices`, an agent in a team of agents.</multi_agent_role>",
+              "type": "text"
+            }
+          ],
+          "role": "system"
+        },
+        {
+          "content": "<environment_context>\n  <cwd>/work/shop</cwd>\n</environment_context>",
+          "role": "user"
+        },
+        {
+          "content": "Message Type: NEW_TASK\nTask name: /root/prices\nSender: /root\nPayload:\n[This task from /root is encrypted, and only OpenAI's models can read it, so you don't have its text. An OpenAI model has already worked on it, and the turns that follow show what came of it.]",
+          "role": "user"
+        },
+        {
+          "content": "I'll read the price list.",
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\"cmd\":\"cat prices.csv\"}",
+                "name": "exec_command"
+              },
+              "id": "call_prices",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": "lamp,40\nchair,",
+          "role": "tool",
+          "tool_call_id": "call_prices"
+        },
+        {
+          "content": "Message Type: MESSAGE\nTask name: /root/prices\nSender: /root\nPayload:\n[This message from /root is encrypted, and only OpenAI's models can read it, so you don't have its text. If you need it and the turns that follow don't show what it was about, say so in your answer.]",
+          "role": "user"
+        },
+        {
+          "content": "The chair has no price.",
+          "role": "assistant"
+        },
+        {
+          "content": "Which currency are the others in?",
+          "role": "user"
+        }
+      ],
+      "model": "kimi-k3.1-pro",
+      "parallel_tool_calls": true,
+      "prompt_cache_key": "019a0e60-7d00-7000-8000-000000000000",
+      "reasoning_effort": "high",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "function": {
+            "description": "Runs a command.",
+            "name": "exec_command",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "cmd": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "cmd"
+              ],
+              "type": "object"
+            },
+            "strict": false
+          },
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/chat/completions"
   },
   "codex-tool-output-parts": {
     "body": {

@@ -291,14 +291,23 @@ impl AgentMessage {
 
     // What stands for a text that OpenAI encrypted.
     fn unreadable(&self) -> String {
-        let (author, _) = self.between();
+        let (author, recipient) = self.between();
         if self.is_task() {
             format!(
                 "[This task from {author} is encrypted, and only OpenAI's models can read it, so you don't have its text. An OpenAI model has already worked on it, and the turns that follow show what came of it.]"
             )
         } else {
+            // A subagent's final answer to the agent that started it is never encrypted.
+            let subagent = author
+                .strip_prefix(recipient)
+                .is_some_and(|path| path.starts_with('/'));
+            let ask = if subagent {
+                format!("ask {author} to put it into its final answer, which isn't encrypted")
+            } else {
+                "say so in your answer".to_owned()
+            };
             format!(
-                "[This message from {author} is encrypted, and only OpenAI's models can read it, so you don't have its text. If you need it and the turns that follow don't show what it was about, ask {author} to put it into its final answer, which isn't encrypted.]"
+                "[This message from {author} is encrypted, and only OpenAI's models can read it, so you don't have its text. If you need it and the turns that follow don't show what it was about, {ask}.]"
             )
         }
     }

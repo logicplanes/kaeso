@@ -2121,7 +2121,7 @@ fn an_encrypted_hook_output_leaves_a_note_off_openai() {
         assert!(turns.contains("Go on where we stopped."), "{name}: {turns}");
         assert!(!sent.to_string().contains("gAAAAAB"), "{name}: {sent}");
         assert!(
-            ctx.left_out.iter().any(|l| l == "tool output at 1"),
+            ctx.left_out.iter().any(|l| l == "tool output at 0"),
             "{name}: {:?}",
             ctx.left_out
         );
@@ -2200,6 +2200,9 @@ fn an_encrypted_task_is_refused_off_openai_until_its_turn_is_over() {
     let whole = codex_without_reasoning("codex-subagent-model-switch");
     let items = whole["input"].as_array().unwrap().clone();
     let (task, answered) = (3, items.len() - 1);
+    let ciphertext = items[2]["content"][1]["encrypted_content"]
+        .as_str()
+        .unwrap();
     let with = |input: Vec<Value>| {
         let mut body = whole.clone();
         body["input"] = json!(input);
@@ -2243,9 +2246,17 @@ fn an_encrypted_task_is_refused_off_openai_until_its_turn_is_over() {
             let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
             let turns = turns(target, &sent).join("\n");
             assert!(turns.contains(note), "{name}: {turns}");
-            assert!(!sent.to_string().contains("gAAAAAB"), "{name}: {sent}");
+            assert!(!sent.to_string().contains(ciphertext), "{name}: {sent}");
         }
     }
+    // The agent that gave the task sends no final answer to ask for.
+    let req = with(items.clone());
+    let sent = send(C, &req, &mut EgressCtx::new(&req)).unwrap();
+    let message = "Sender: /root\\nPayload:\\n[This message from /root is encrypted";
+    let text = sent.to_string();
+    assert!(text.contains(message), "{text}");
+    assert!(text.contains("say so in your answer.]"), "{text}");
+    assert!(!text.contains("final answer"), "{text}");
 }
 
 #[test]
@@ -3094,6 +3105,78 @@ fn after_a_model_switch_codex_offers_only_the_tools_it_sends_now() {
             let calls: usize = turns.iter().map(|t| t.matches("call").count()).sum();
             assert_eq!(calls, 3, "{name}: {turns:#?}");
         }
+    }
+}
+
+// For its built-in Bedrock and Google providers Codex keeps its tools in the conversation and sends
+// at most a web search in `tools`.
+#[test]
+fn a_list_in_the_conversation_counts_beside_no_tools_or_only_a_search() {
+    let current = |body: &Value| {
+        let req = decode(body);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert_eq!(
+                offered(name, target, &sent),
+                [
+                    "exec",
+                    "wait",
+                    "collaboration__spawn_agent",
+                    "clock__sleep",
+                    "clock__now"
+                ],
+                "{name}"
+            );
+            assert_eq!(ctx.adapted[..2], [FIRST_ITEM, LATER_ITEM], "{name}");
+        }
+    };
+    let former = |body: &Value| {
+        let req = decode(body);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert!(!sent.to_string().contains("spawn_agent"), "{name}: {sent}");
+            assert!(
+                ctx.left_out.iter().any(|l| l == "additional_tools"),
+                "{name}: {:?}",
+                ctx.left_out
+            );
+        }
+    };
+    let developer = |text: &str| json!({ "type": "message", "role": "developer", "content": [{ "type": "input_text", "text": text }] });
+    let with = |body: &Value, at: usize, item: Value| {
+        let mut body = body.clone();
+        body["input"].as_array_mut().unwrap().insert(at, item);
+        body
+    };
+    let mut body = brought_along();
+    body["tools"] = json!([]);
+    let end = body["input"].as_array().unwrap().len() - 1;
+    current(&body);
+    // Codex puts the messages it keeps before the list when it compacts the conversation.
+    current(&with(&body, 0, user_turn("Read notes.txt.")));
+    // A switch before the last list is over: the thread is back where its tools are in the list.
+    let switch = developer("<model_switch>\nThe user was previously using a different model.");
+    current(&with(&body, 4, switch.clone()));
+
+    // A thread that moved to a model with no other tools, and Codex's own compaction of one.
+    former(&with(&body, 0, developer("You are a coding agent.")));
+    former(&with(&body, end, switch.clone()));
+
+    body["tools"] = json!([{ "type": "web_search" }]);
+    let searches = |body: &Value| {
+        let req = decode(body);
+        let sent = send(A, &req, &mut EgressCtx::new(&req)).unwrap();
+        names_sent(A, &sent)
+    };
+    let all = searches(&body);
+    for name in ["web_search", "exec", "collaboration__spawn_agent"] {
+        assert!(all.iter().any(|n| n == name), "{name}: {all:?}");
+    }
+    for moved in [
+        with(&body, 0, developer("You are a coding agent.")),
+        with(&body, end, switch),
+    ] {
+        assert_eq!(searches(&moved), ["web_search"]);
     }
 }
 

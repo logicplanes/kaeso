@@ -28,6 +28,7 @@ OpenAI 原样收到这些项。没有自由格式工具的 Responses 服务商�
 
 - **没有 `tools`。** item 中的工具成为请求的工具，处理方式与在 `tools` 中发送的工具相同：[命名空间](cross-format.md#工具命名空间)被展开，[自由格式工具](cross-format.md#自由格式工具)变为函数，托管的网页搜索遵循服务商的规则。`functions` 中的工具保留不带前缀的名称，因为 Codex 期望对它们的调用不带命名空间。无论是完整回复还是流式回复，调用都以 Codex 的名称返回。`kaeso-adapted` 列出每个 item，例如 `additional tools at_…`。
 - **有 `tools`，来自 Codex。** 线程已切换到另一个模型：`tools` 列出 Codex 现在运行的所有工具（也可能是空列表），带有命名空间 `functions` 的 item 则是之前模型的工具列表。这些 item 会被省略，`kaeso-left-out` 以 `additional_tools` 列出它们。之前对其中工具的调用仍保留在对话中（[Codex 工具历史](#工具历史)）。
+- **`tools` 中最多只有网页搜索，来自 Codex。** Codex 内置的 Bedrock 和 Google 服务商把当前列表保留在对话中，因此 item 中的工具与没有 `tools` 时一样有效。只有当第一个 item 之前有 `developer` 消息，或最后一个 item 之后有带 `<model_switch>` 的消息时，线程才算切换到了另一个模型。
 - **有 `tools`，来自其他应用。** item 中的工具加入 `tools` 中的工具，`kaeso-adapted` 列出每个 item。
 - **每个名称只有一个工具。** 请求自己的定义优先于 item 的定义，较晚的 item 优先于较早的 item。请求自己的工具在前，随后按对话顺序排列 item 中的工具，因此不断增长的对话其开头仍能命中提示缓存。
 
