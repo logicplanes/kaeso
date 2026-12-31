@@ -28,10 +28,12 @@ export function lazyReady<P extends object>(load: () => Promise<ComponentType<P>
         throw error;
       },
     ));
+  // Whoever asks while an older try is still failing, as after a lost connection came back, has a try of their own after it.
+  const own = () => (loading ? get().catch(get) : get());
   let Lazy: LazyExoticComponent<ComponentType<P>>;
   const renew = () => {
     Lazy = lazy(() =>
-      get().then(
+      own().then(
         (component) => ({ default: component }),
         (error: Error) => {
           partLost(error, part);

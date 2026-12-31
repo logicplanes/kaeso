@@ -80,6 +80,18 @@ describe("a part split from its page", () => {
     expect(logged).not.toHaveBeenCalled();
   });
 
+  it("has a try of its own for whoever asks while an older one still fails", async () => {
+    let fail = () => {};
+    let loads = 0;
+    const older = new Promise<never>((_, reject) => (fail = () => reject(new Error("offline"))));
+    const Ready = lazyReady(() => (++loads <= 2 ? older : Promise.resolve(Banner)));
+    void Ready.preload();
+    render(page(<Ready title="Kaeso 40.4.2" />));
+    fail();
+    expect(await screen.findByText("Kaeso 40.4.2")).toBeInTheDocument();
+    expect(loads).toBe(3);
+  });
+
   it("tries again later after its code failed to load twice", async () => {
     let loads = 0;
     const Ready = lazyReady(() => (++loads <= 2 ? Promise.reject(new Error("offline")) : Promise.resolve(Banner)));
