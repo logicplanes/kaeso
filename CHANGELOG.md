@@ -4,6 +4,80 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.12.3] - 2026-12-31
+
+This release makes many self-hosted updates non-disruptive: eligible gateways hand over to a healthy replacement, and unchanged Caddy containers stay running. Recent usage reporting across the console and `kaeso` command now follows the install's time zone, while PostgreSQL outages produce consistent retry guidance, buffer request logs and avoid inviting duplicate paid jobs. Codex receives stream failures it can display, and the gateway also reduces per-request and journaling work.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.12.2...v0.12.3](https://github.com/logicplanes/kaeso/compare/v0.12.2...v0.12.3)
+
+### Changed
+
+#### Gateway
+
+- Analytics, Overview's month and shared pages now count hours, days, weeks and months in the install's time zone, including 23- and 25-hour days; provider-key failures, source activity, retiring-model usage and the MCP usage tool follow the same days. Days older than three months remain UTC, and after an update or zone change all pages keep showing UTC days until background recounting finishes, with progress on Instance › System. An install in UTC stores nothing extra, and `usage_daily` remains unchanged. ([#2458](https://github.com/logicplanes/kaeso/pull/2458))
+- Streams prepare the app channel, log assembly, format encoder and response headers as soon as the provider accepts a request, rather than after its first event, so the first token can arrive sooner. `message_start` still waits for the first output so retries and fallbacks remain invisible, and `Server-Timing` values keep their previous meaning. ([#2462](https://github.com/logicplanes/kaeso/pull/2462))
+- A busy gateway now combines usage for the same key and model and writes one journal line every 50 milliseconds instead of one line per request. Write and split-part ids stay stable across 0.12.2 and this version, and the journal format, crash recovery and 50-millisecond loss bound are unchanged. ([#2464](https://github.com/logicplanes/kaeso/pull/2464))
+- Per-request gateway work is lower: five route layers are now one, in the same order, and the request-log media scan avoids repeated string and base64 work. Security and response headers, web-app rules, body time limits, and exactly what media is omitted or retained in logs are unchanged. ([#2466](https://github.com/logicplanes/kaeso/pull/2466), [#2472](https://github.com/logicplanes/kaeso/pull/2472))
+
+#### Console
+
+- The account menu no longer duplicates Settings; the sidebar gear, search and `g s` still open it, while Send feedback, Switch and Sign out remain. Screen readers now describe the menu button as "Sign out and more". ([#2443](https://github.com/logicplanes/kaeso/pull/2443))
+- Settings › Agents now links to the installation documentation beneath the `kaeso login` line, so people without the command can find how to get it. ([#2445](https://github.com/logicplanes/kaeso/pull/2445))
+- Settings › About is now a single page that fits the window, with the version and release notes, license, documentation and source links. Report a problem shows the version, installation method for instance admins and browser before opening a prefilled report or copying the details; release changes and update status remain on Updates. ([#2446](https://github.com/logicplanes/kaeso/pull/2446))
+
+#### CLI
+
+- In the `kaeso` command, `today`, `yesterday` and explicit dates now follow the install's time zone for usage, request and audit time ranges, and key expiry, including days with skipped midnight or 23 hours. With earlier instance versions, usage and key expiry keep UTC days, and an instance on UTC is queried as before. ([#2459](https://github.com/logicplanes/kaeso/pull/2459))
+
+#### Documentation
+
+- The `README` recording now tours the whole console at a steadier pace with larger text and provider logos, in light and dark versions; older `README` files that reference the same assets show it too. Contributor tooling can regenerate both recordings from the sample stack. ([#2439](https://github.com/logicplanes/kaeso/pull/2439))
+- The `README` and Performance page now publish the 0.12.2 benchmark against seven other gateways, including Agentgateway and GoModel, with settings and earlier runs linked. They report Kaeso level with Agentgateway at full load and explicitly cover where other gateways deliver first tokens sooner or use less memory, plus comparisons with 0.10.7 and 0.8.0. ([#2448](https://github.com/logicplanes/kaeso/pull/2448))
+- The Platform API reference and Overview MCP tool now describe `month` as days in the instance's time zone rather than UTC. The Chinese shared-usage wording and the account term in the Chinese problem-report dialog were also corrected; no behavior changes. ([#2468](https://github.com/logicplanes/kaeso/pull/2468))
+
+#### Self-hosting
+
+- A stop now gives Realtime sessions the same `KAESO_SHUTDOWN_GRACE` period as open requests instead of ending them with the last HTTP request. A gateway sent `SIGUSR1` stops taking new connections and lets open requests, streams and Realtime sessions finish for up to 10 minutes; nothing sends that signal automatically yet, and `SIGTERM` still starts the usual shutdown. ([#2453](https://github.com/logicplanes/kaeso/pull/2453))
+- Updates that change neither the databases nor `compose.yaml` now start the new gateway beside the old one, which finishes open requests, streams and Realtime sessions for up to 10 minutes once the new gateway is healthy. Database migrations can use the same path when the signed `runs_beside` result covers the running version; otherwise, and for published ports or fixed addresses, the old gateway still stops first. The console remains briefly unavailable, and the new behavior takes effect from the second update with this updater. ([#2454](https://github.com/logicplanes/kaeso/pull/2454), [#2455](https://github.com/logicplanes/kaeso/pull/2455))
+
+### Fixed
+
+#### Gateway
+
+- During a PostgreSQL outage, OpenAI, Gemini, Cohere and ElevenLabs formats now return 503 with `Retry-After: 5`, while Anthropic and System One return 529 with the same header, across request-related reads. If a provider has already started a video, image or batch that Kaeso cannot record, the response now carries `x-should-retry: false` and warns that retrying starts and costs another job; completed images and batches are still returned and recorded at the next look. No previously refused request is admitted. ([#2449](https://github.com/logicplanes/kaeso/pull/2449))
+- A request-log row for a request that ends while PostgreSQL is unavailable now waits and is written after it returns, rather than being dropped immediately. Rows wait within the existing `KAESO_LOGS_BUFFER_SIZE` memory buffer while project logging settings are re-read every 2 seconds, so content is never written under guessed settings; when the buffer is full, these waiting rows are dropped first, and shutdown writes what it can. ([#2450](https://github.com/logicplanes/kaeso/pull/2450))
+- Instance › System and the gateway startup log now warn when Valkey has a memory limit and uses at least 95% of it, explaining that a full Valkey makes hard-budget requests fail with 503, or 529 in the Anthropic format, and other limits stop holding. `/readyz` deliberately remains unchanged so a load balancer does not remove every gateway sharing that Valkey; an evicting policy is still named first. ([#2451](https://github.com/logicplanes/kaeso/pull/2451))
+- Overview's today, key end dates, whole-day log deletion and `kaeso usage today` now follow the install's time zone, including 23- and 25-hour days, and budget emails use the budget's own zone. Provider-key webhook timestamps are now true instants rather than zone-local times marked as UTC. The Platform API adds zone and day bounds to `overview`, `time_zone` to shared-page responses, and optional `time_zone` to new-key `expires_on`, whose default remains UTC. ([#2456](https://github.com/logicplanes/kaeso/pull/2456))
+- A usage journal whose last line was truncated by a kill or power loss now loses only that unconfirmed line, rather than up to ten seconds of safely written usage. A failed append caused by a full disk is rolled back so the next line cannot begin inside it; a damaged line with later lines after it still leaves the file preserved and reported as damaged. ([#2461](https://github.com/logicplanes/kaeso/pull/2461))
+- Recounting usage by install-zone days now preserves exact provider-key, format and media costs even below nine decimal places, so rounding no longer causes needless daily recounts or turns per-key totals into shares. Usage written by an older gateway while a day is being rechecked is included by the next minute's run instead of being left missing after its final write. UTC days, budgets, limits and request logs remain unchanged. ([#2473](https://github.com/logicplanes/kaeso/pull/2473), [#2475](https://github.com/logicplanes/kaeso/pull/2475))
+
+#### KPP
+
+- When a provider refuses an OpenAI Responses request after its stream begins, Kaeso now inspects up to 4 MiB before the first output, up from 64 KiB, and follows `error` with `response.failed`, so Codex can show the failure instead of sending five more requests. Codex terminal and desktop user agents are recognized for limit responses and request-log sessions; retryable overloads and broken connections can still reconnect. Chat Completions, Anthropic and Gemini streams are unchanged; healthy Responses streams start as before, except that pre-output events over 64 KiB now send `response.created` with the first output. ([#2477](https://github.com/logicplanes/kaeso/pull/2477))
+
+#### Console
+
+- Back in Analytics now closes the open tile, held day or list change before leaving the page, and changing the measure immediately after opening a project no longer closes it. First-day charts scale to small usage, empty days have no misleading line, and empty Overview and Analytics states give accurate guidance; requests that no key paid for are labelled "No provider key". Updates also names the install's time zone when it differs from the reader's, and the phone layout keeps navigation at the page edge. ([#2437](https://github.com/logicplanes/kaeso/pull/2437), [#2457](https://github.com/logicplanes/kaeso/pull/2457))
+- Settings pages now share a consistent first line, card spacing and meaningful headings, with section actions aligned on computers and still wrapping on phones. Empty pages use one card that explains what belongs there and supplies the add action, filters use a consistent layout, and Security and project Settings no longer flash blank while loading. "Checked" timestamps on Updates and About no longer appear in the future when the server clock is ahead. ([#2447](https://github.com/logicplanes/kaeso/pull/2447))
+- Analytics now holds a pressed hour in zones offset by 30 or 45 minutes. Where clocks skip midnight, the affected day begins at its actual first moment rather than 23:00 the previous day, correcting the request log, day-based prices, key expiry and log deletion there; every other zone and day stays as before. ([#2470](https://github.com/logicplanes/kaeso/pull/2470))
+- On phones, Overview's "more projects" or "more models" link is now 44 px high instead of 36 px, making it finger-sized like the equivalent Analytics link. Desktop remains 36 px. ([#2474](https://github.com/logicplanes/kaeso/pull/2474))
+
+#### UI library
+
+- Leaving an organization is now a clearly labelled final row on its Memberships card, explaining what leaving means or, for the only owner, why it is not yet possible; confirmation and the endpoint are unchanged. In the shared section header, actions are now vertically centered beside a heading and description, including Edit rules, Change price and Edit overrides, while narrow phone layouts still place them below. ([#2444](https://github.com/logicplanes/kaeso/pull/2444))
+- Table rows, sorting headings and selection checkboxes now keep their elements when a table redraws, so a press still counts if new data arrives between button-down and button-up. Columns that provide their own components behave as before. ([#2471](https://github.com/logicplanes/kaeso/pull/2471))
+
+#### Self-hosting
+
+- An update that changes neither Caddy nor `compose.yaml` now leaves Caddy running after "Updated", keeping Kaeso reachable and open streams intact. A missing or different `app.kaeso.caddy` label, or an unhealthy Caddy, still replaces it; the first update to a release with this change also replaces it because the running container has no label. ([#2442](https://github.com/logicplanes/kaeso/pull/2442))
+- Release tooling only: the arm64 build used to record the gateway profile links again by placing linker stubs more frequently, and builds now report how much of the architecture's branch range the code uses. Released gateway flags, linker and runtime behavior are unchanged. ([#2467](https://github.com/logicplanes/kaeso/pull/2467))
+
+### Security
+
+- The test tools now use `ws` 8.23.4, closing two advisories involving fragmented messages that block the event loop and compressed messages that continue decompressing beyond the size limit. It is only a development dependency of the test browser and sample-data tooling, never ships with Kaeso, and changes nothing in use. ([#2476](https://github.com/logicplanes/kaeso/pull/2476))
+
 ## [0.12.2] - 2026-12-30
 
 ### Changed
@@ -3321,7 +3395,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.2...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.3...HEAD
+[0.12.3]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.3
 [0.12.2]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.2
 [0.12.1]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.1
 [0.12.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.0
