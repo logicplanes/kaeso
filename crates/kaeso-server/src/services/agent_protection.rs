@@ -16,35 +16,45 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::model_api::hooks::{Caller, Outcome, Source};
+use crate::reads::PgReads;
 use crate::services::limits::member_of;
-use crate::state::AppState;
+use crate::state::{AppState, CoreState};
 
 const VALKEY_DEADLINE: Duration = Duration::from_secs(2);
 
 /// The project's protection of its agent sessions; every rule off when it has none, or when it
 /// can't be read, since the rules only brake what a project's limits already allow.
-pub async fn of(state: &AppState, project: Uuid) -> Arc<Protection> {
-    let pg = state.pg.clone();
-    let found = state
-        .caches
-        .agent_protection
-        .get_or_refresh(&project.to_string(), move || async move {
-            let row = kaeso_store::pg::agent_protection::of_project(&pg, project).await?;
-            Ok::<_, kaeso_store::StoreError>(Some(row.map_or(Protection::OFF, |v| {
-                serde_json::from_value(v).unwrap_or_else(|e| {
-                    tracing::warn!(error = %e, %project, "a project's agent protection can't be read; its rules are off");
-                    Protection::OFF
-                })
-            })))
-        })
-        .await;
-    match found {
-        Ok(Some(p)) => p,
-        Ok(None) => Arc::new(Protection::OFF),
-        Err(e) => {
+pub async fn of(state: &CoreState, project: Uuid) -> Arc<Protection> {
+    state
+        .reads
+        .agent_protection(project)
+        .await
+        .unwrap_or_else(|e| {
             tracing::warn!(error = %e, "cannot read a project's agent protection; its rules are off for now");
             Arc::new(Protection::OFF)
-        }
+        })
+}
+
+impl PgReads {
+    pub(crate) async fn read_agent_protection(
+        &self,
+        project: Uuid,
+    ) -> Result<Arc<Protection>, kaeso_store::StoreError> {
+        let pg = self.pg.clone();
+        let found = self
+            .caches
+            .agent_protection
+            .get_or_refresh(&project.to_string(), move || async move {
+                let row = kaeso_store::pg::agent_protection::of_project(&pg, project).await?;
+                Ok::<_, kaeso_store::StoreError>(Some(row.map_or(Protection::OFF, |v| {
+                    serde_json::from_value(v).unwrap_or_else(|e| {
+                        tracing::warn!(error = %e, %project, "a project's agent protection can't be read; its rules are off");
+                        Protection::OFF
+                    })
+                })))
+            })
+            .await?;
+        Ok(found.unwrap_or_else(|| Arc::new(Protection::OFF)))
     }
 }
 

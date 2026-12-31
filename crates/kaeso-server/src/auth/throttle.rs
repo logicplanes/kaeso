@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use kaeso_store::valkey::Valkey;
+
 use crate::state::AppState;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,10 +140,8 @@ pub const AGENT_REVOCATIONS_PER_IP: Throttle = Throttle {
     on_outage: Outage::Allow,
 };
 
-fn key(state: &AppState, t: Throttle, subject: &str) -> String {
-    state
-        .valkey
-        .key(&format!("thr:{}:{}", t.name, subject.to_lowercase()))
+fn key(valkey: &Valkey, t: Throttle, subject: &str) -> String {
+    valkey.key(&format!("thr:{}:{}", t.name, subject.to_lowercase()))
 }
 
 fn outage(t: Throttle, e: &redis::RedisError) -> Result<(), Refusal> {
@@ -159,9 +159,13 @@ fn outage(t: Throttle, e: &redis::RedisError) -> Result<(), Refusal> {
 }
 
 pub async fn hit(state: &AppState, t: Throttle, subject: &str) -> Result<(), Refusal> {
-    let key = key(state, t, subject);
+    hit_on(&state.valkey, t, subject).await
+}
+
+pub(super) async fn hit_on(valkey: &Valkey, t: Throttle, subject: &str) -> Result<(), Refusal> {
+    let key = key(valkey, t, subject);
     let window = t.window.as_secs().max(1);
-    let mut conn = state.valkey.conn();
+    let mut conn = valkey.conn();
     let result: Result<(i64, i64), _> = redis::pipe()
         .atomic()
         .cmd("SET")
@@ -187,7 +191,7 @@ pub async fn hit(state: &AppState, t: Throttle, subject: &str) -> Result<(), Ref
 }
 
 pub async fn release(state: &AppState, t: Throttle, subject: &str) {
-    let key = key(state, t, subject);
+    let key = key(&state.valkey, t, subject);
     let mut conn = state.valkey.conn();
     let result: Result<i64, _> = redis::Script::new(
         "if redis.call('EXISTS', KEYS[1]) == 1 and tonumber(redis.call('GET', KEYS[1])) > 0 then return redis.call('DECR', KEYS[1]) end return 0",
@@ -201,7 +205,7 @@ pub async fn release(state: &AppState, t: Throttle, subject: &str) {
 }
 
 pub async fn clear(state: &AppState, t: Throttle, subject: &str) {
-    let key = key(state, t, subject);
+    let key = key(&state.valkey, t, subject);
     let mut conn = state.valkey.conn();
     let _: Result<i64, _> = redis::cmd("DEL").arg(key).query_async(&mut conn).await;
 }

@@ -7,13 +7,15 @@ use axum::http::{HeaderMap, HeaderValue, header};
 use kaeso_codecs::EncodedRequest;
 use kaeso_crypto::{MacKey, Sealed};
 use kaeso_kpp::{DialectId, Reply, RequestKind, Usage};
+use kaeso_store::StoreError;
 use kaeso_store::pg::response_cache::{self as store, CacheSettings};
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::cache::hex;
-use crate::state::AppState;
+use crate::reads::PgReads;
+use crate::state::{AppState, CoreState};
 
 pub const HEADER: &str = "kaeso-cache";
 
@@ -169,7 +171,7 @@ pub struct Active {
 }
 
 /// Whether the organization allows and the project turned on responses kept at providers.
-pub async fn stores_responses(state: &AppState, project: Uuid) -> bool {
+pub async fn stores_responses(state: &CoreState, project: Uuid) -> bool {
     settings_of(state, project).await.stores_responses()
 }
 
@@ -212,27 +214,34 @@ impl Settings {
     }
 }
 
-pub async fn settings_of(state: &AppState, project: Uuid) -> Settings {
+pub async fn settings_of(state: &CoreState, project: Uuid) -> Settings {
     Settings(settings(state, project).await)
 }
 
-async fn settings(state: &AppState, project: Uuid) -> Option<Arc<Cached>> {
-    let pg = state.pg.clone();
-    let found = state
-        .caches
-        .response_cache
-        .get_or_refresh(&project.to_string(), move || async move {
-            store::settings(&pg, project)
-                .await
-                .map(|s| s.map(Cached::from))
-        })
-        .await;
-    match found {
+async fn settings(state: &CoreState, project: Uuid) -> Option<Arc<Cached>> {
+    match state.reads.response_settings(project).await {
         Ok(c) => c,
         Err(e) => {
             tracing::warn!(error = %e, "cannot load the project's response settings; the request skips the cache and keeps no response");
             None
         }
+    }
+}
+
+impl PgReads {
+    pub(crate) async fn read_response_settings(
+        &self,
+        project: Uuid,
+    ) -> Result<Option<Arc<Cached>>, StoreError> {
+        let pg = self.pg.clone();
+        self.caches
+            .response_cache
+            .get_or_refresh(&project.to_string(), move || async move {
+                store::settings(&pg, project)
+                    .await
+                    .map(|s| s.map(Cached::from))
+            })
+            .await
     }
 }
 

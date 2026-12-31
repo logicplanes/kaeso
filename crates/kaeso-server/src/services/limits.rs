@@ -17,9 +17,10 @@ use uuid::Uuid;
 use crate::model_api::hooks::{
     Admission, Caller, Counts, Left, Limits, Refusal, Reservation, Serving,
 };
+use crate::reads::PgReads;
 use crate::services::exchange_rates as rates;
 use crate::services::usage;
-use crate::state::AppState;
+use crate::state::{AppState, CoreState};
 
 mod flights;
 pub mod others;
@@ -957,38 +958,69 @@ pub fn member_of(c: &Caller) -> Option<Subject> {
 }
 
 pub async fn project_limits(
-    state: &AppState,
+    state: &CoreState,
     project: Uuid,
 ) -> Result<Arc<Vec<Limit>>, StoreError> {
-    let pg = state.pg.clone();
-    let found = state
-        .caches
-        .project_limits
-        .get_or_refresh(&project.to_string(), move || async move {
-            let rows = store::list(&pg, project).await?;
-            rows.iter()
-                .map(store::LimitRow::limit)
-                .collect::<Result<Vec<_>, _>>()
-                .map(Some)
-        })
-        .await?;
-    Ok(found.unwrap_or_default())
+    state.reads.project_limits(project).await
 }
 
-pub async fn org_limits(state: &AppState, org: Uuid) -> Result<Arc<Vec<Limit>>, StoreError> {
-    let pg = state.pg.clone();
-    let found = state
-        .caches
-        .org_limits
-        .get_or_refresh(&org.to_string(), move || async move {
-            let rows = store::list_of_org(&pg, org).await?;
-            rows.iter()
-                .map(store::LimitRow::limit)
-                .collect::<Result<Vec<_>, _>>()
-                .map(Some)
-        })
-        .await?;
-    Ok(found.unwrap_or_default())
+pub async fn org_limits(state: &CoreState, org: Uuid) -> Result<Arc<Vec<Limit>>, StoreError> {
+    state.reads.org_limits(org).await
+}
+
+impl PgReads {
+    pub(crate) async fn read_project_limits(
+        &self,
+        project: Uuid,
+    ) -> Result<Arc<Vec<Limit>>, StoreError> {
+        let pg = self.pg.clone();
+        let found = self
+            .caches
+            .project_limits
+            .get_or_refresh(&project.to_string(), move || async move {
+                let rows = store::list(&pg, project).await?;
+                rows.iter()
+                    .map(store::LimitRow::limit)
+                    .collect::<Result<Vec<_>, _>>()
+                    .map(Some)
+            })
+            .await?;
+        Ok(found.unwrap_or_default())
+    }
+
+    pub(crate) async fn read_org_limits(&self, org: Uuid) -> Result<Arc<Vec<Limit>>, StoreError> {
+        let pg = self.pg.clone();
+        let found = self
+            .caches
+            .org_limits
+            .get_or_refresh(&org.to_string(), move || async move {
+                let rows = store::list_of_org(&pg, org).await?;
+                rows.iter()
+                    .map(store::LimitRow::limit)
+                    .collect::<Result<Vec<_>, _>>()
+                    .map(Some)
+            })
+            .await?;
+        Ok(found.unwrap_or_default())
+    }
+
+    pub(crate) async fn read_member_groups(
+        &self,
+        org: Uuid,
+        user: Uuid,
+    ) -> Result<Arc<Vec<Uuid>>, StoreError> {
+        let pg = self.pg.clone();
+        let found = self
+            .caches
+            .member_group_ids
+            .get_or_refresh(&format!("{org}:{user}"), move || async move {
+                kaeso_store::pg::groups::ids_of_user(&pg, org, user)
+                    .await
+                    .map(Some)
+            })
+            .await?;
+        Ok(found.unwrap_or_default())
+    }
 }
 
 /// The limits a project's requests may count against: the project's own and its
@@ -1122,7 +1154,7 @@ pub fn session_of(
 /// The limits a request of `user` in `project` may count against. A group's limits bind to the
 /// member here; the groups are read only when the organization has a group's limit.
 pub async fn limits_for(
-    state: &AppState,
+    state: &CoreState,
     org: Uuid,
     project: Uuid,
     user: Option<Uuid>,
@@ -1152,7 +1184,7 @@ pub async fn limits_for(
 }
 
 /// The limits a request starts under, kept with it for when they can't be read at its end.
-pub async fn known_to(state: &AppState, caller: &Caller) -> Option<Arc<Applying>> {
+pub async fn known_to(state: &CoreState, caller: &Caller) -> Option<Arc<Applying>> {
     limits_for(state, caller.org_id, caller.project_id, caller.user_id)
         .await
         .ok()
@@ -1161,21 +1193,11 @@ pub async fn known_to(state: &AppState, caller: &Caller) -> Option<Arc<Applying>
 
 /// The groups `user` is in, in `org`, as group limits read them.
 pub async fn member_groups(
-    state: &AppState,
+    state: &CoreState,
     org: Uuid,
     user: Uuid,
 ) -> Result<Arc<Vec<Uuid>>, StoreError> {
-    let pg = state.pg.clone();
-    let found = state
-        .caches
-        .member_group_ids
-        .get_or_refresh(&format!("{org}:{user}"), move || async move {
-            kaeso_store::pg::groups::ids_of_user(&pg, org, user)
-                .await
-                .map(Some)
-        })
-        .await?;
-    Ok(found.unwrap_or_default())
+    state.reads.member_groups(org, user).await
 }
 
 /// Forgets the groups of people whose groups changed.

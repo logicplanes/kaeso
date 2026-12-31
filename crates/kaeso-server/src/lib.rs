@@ -14,6 +14,7 @@ pub mod model_api;
 mod off_thread;
 pub mod platform;
 pub mod portal;
+pub mod reads;
 pub mod scim;
 pub mod serve;
 pub mod services;

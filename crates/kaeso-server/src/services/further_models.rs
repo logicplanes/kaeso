@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::model_api::errors::error;
 use crate::model_api::hooks::{Caller, Outcome};
-use crate::state::{AppState, CoreState};
+use crate::state::CoreState;
 
 /// The further models `named` at `provider` that a request's caller may use.
 #[derive(Debug, Default)]
@@ -103,7 +103,7 @@ pub struct Named {
 /// The further models `named` by a request to `entry`; the first one `caller` may not use is
 /// refused.
 pub fn effective(
-    state: &AppState,
+    state: &CoreState,
     models: &ProjectModels,
     caller: &Caller,
     entry: &Entry,

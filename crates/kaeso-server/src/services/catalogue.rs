@@ -7,6 +7,7 @@ use kaeso_store::StoreError;
 use kaeso_store::pg::catalogue::{self, ProjectModels};
 use uuid::Uuid;
 
+use crate::reads::PgReads;
 use crate::state::{AppState, CoreState};
 
 /// How many projects' models are read at a time where an answer covers an organization, so that
@@ -14,26 +15,35 @@ use crate::state::{AppState, CoreState};
 pub const PROJECTS_AT_ONCE: usize = 100;
 
 pub async fn project_models(
-    state: &AppState,
+    state: &CoreState,
     project: Uuid,
 ) -> Result<Arc<ProjectModels>, StoreError> {
-    let pg = state.pg.clone();
-    let now = state.clock.now();
-    let found = state
-        .caches
-        .project_models
-        .get_or_refresh(&project.to_string(), move || async move {
-            let mut conn = pg.acquire().await?;
-            catalogue::project_models(&mut conn, project, now)
-                .await
-                .map(Some)
-        })
-        .await?;
-    Ok(found.unwrap_or_default())
+    state.reads.models(project).await
+}
+
+impl PgReads {
+    pub(crate) async fn read_models(
+        &self,
+        project: Uuid,
+    ) -> Result<Arc<ProjectModels>, StoreError> {
+        let pg = self.pg.clone();
+        let now = self.clock.now();
+        let found = self
+            .caches
+            .project_models
+            .get_or_refresh(&project.to_string(), move || async move {
+                let mut conn = pg.acquire().await?;
+                catalogue::project_models(&mut conn, project, now)
+                    .await
+                    .map(Some)
+            })
+            .await?;
+        Ok(found.unwrap_or_default())
+    }
 }
 
 pub async fn project_models_for(
-    state: &AppState,
+    state: &CoreState,
     project: Uuid,
     key: Option<Uuid>,
     service_account: Option<Uuid>,
@@ -42,8 +52,7 @@ pub async fn project_models_for(
     if models.knows(key, service_account) {
         return Ok(models);
     }
-    forget(state, project).await;
-    project_models(state, project).await
+    state.reads.models_now(project).await
 }
 
 pub async fn forget(state: &AppState, project: Uuid) {
@@ -57,7 +66,7 @@ pub async fn forget(state: &AppState, project: Uuid) {
 /// The values a request to `entry` uses now, its prices those the project pays: the project's
 /// own price, else KPMR's. Every cost Kaeso works out starts here.
 pub fn effective(
-    state: &AppState,
+    state: &CoreState,
     entry: &core::Entry,
     providers: &OrgProviders,
 ) -> Option<Effective> {

@@ -12,16 +12,20 @@ use sqlx::PgPool;
 
 use crate::cache::Caches;
 use crate::config::Config;
+use crate::reads::{PgParts, PgReads, Reads};
 
 /// What the request path needs of a gateway whatever its keys, limits and settings come from:
-/// nothing in it reaches PostgreSQL, Valkey or ClickHouse. A function that takes it can't either.
+/// PostgreSQL, Valkey and ClickHouse are out of its reach but for what [`Reads`] answers. A
+/// function that takes it can't reach them either.
 #[derive(Clone, Debug)]
 pub struct CoreState(Arc<Core>);
 
 #[derive(Debug)]
 pub struct Core {
     pub config: Config,
-    pub keyring: KeyRing,
+    pub reads: Arc<dyn Reads>,
+    request_logs: bool,
+    pub keyring: Arc<KeyRing>,
     pub clock: SharedClock,
     pub server_clock: crate::services::server_clock::ServerClock,
     pub response_cache: crate::services::response_cache::Shared,
@@ -57,6 +61,7 @@ pub struct AppState(Arc<Inner>);
 #[derive(Debug)]
 pub struct Inner {
     core: CoreState,
+    pub(crate) pg_reads: PgReads,
     pub pg: PgPool,
     pub clickhouse: Option<ClickHouse>,
     pub valkey: Valkey,
@@ -131,9 +136,20 @@ impl AppState {
                 .ok()
         });
         let started_at = p.clock.now();
+        let keyring = Arc::new(p.keyring);
+        let pg_reads = PgReads::new(PgParts {
+            pg: p.pg.clone(),
+            valkey: p.valkey.clone(),
+            caches: caches.clone(),
+            keyring: keyring.clone(),
+            clock: p.clock.clone(),
+            key_failures: p.config.key_failures,
+        });
         let core = Core {
             config: p.config,
-            keyring: p.keyring,
+            reads: Arc::new(pg_reads.clone()),
+            request_logs: p.clickhouse.is_some(),
+            keyring,
             server_clock: crate::services::server_clock::ServerClock::new(p.clock.clone()),
             clock: p.clock,
             response_cache,
@@ -177,6 +193,7 @@ impl AppState {
         };
         AppState(Arc::new(Inner {
             core: CoreState(Arc::new(core)),
+            pg_reads,
             pg: p.pg,
             clickhouse: p.clickhouse,
             valkey: p.valkey,
@@ -220,10 +237,6 @@ impl AppState {
         }))
     }
 
-    pub fn request_logs(&self) -> bool {
-        self.0.clickhouse.is_some()
-    }
-
     pub fn clickhouse_migrated(&self) -> bool {
         self.0.clickhouse_migrated.load(Ordering::Acquire)
     }
@@ -241,6 +254,10 @@ impl AppState {
 }
 
 impl CoreState {
+    pub fn request_logs(&self) -> bool {
+        self.0.request_logs
+    }
+
     /// Notes, and says once in the log, that an address passes requests on without being a
     /// trusted proxy. On the internet anyone may write the header, so only a private one counts.
     pub(crate) fn note_proxy(&self, address: IpAddr) {

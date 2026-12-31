@@ -776,7 +776,7 @@ pub async fn test(
         ));
     }
     let sealed = store::sealed(&state.pg, org, row.id).await?;
-    let armed = service::opened(&state, &row, sealed).map_err(ApiError::internal)?;
+    let armed = service::opened(&state.keyring, &row, sealed).map_err(ApiError::internal)?;
     if let service::Checker::Rules(scanner) = &armed.checker {
         return Ok(Json(rules_test(scanner, req.messages)));
     }

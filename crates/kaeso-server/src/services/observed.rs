@@ -24,7 +24,8 @@ use uuid::Uuid;
 
 use crate::model_api::client_session::ClientSession;
 use crate::model_api::hooks::{Caller, Source as Origin};
-use crate::state::AppState;
+use crate::reads::PgReads;
+use crate::state::{AppState, CoreState};
 
 /// How long Kaeso remembers a record it logged, so an exporter that sends it again isn't counted
 /// twice; older records are refused, as they could no longer be told apart from duplicates.
@@ -509,22 +510,28 @@ fn unix_ms(t: OffsetDateTime) -> i64 {
 // Whether an organization has an active source: most have none, and their requests then cost no
 // Valkey write. A reply's end waits for this, so it stays known while the organization sends
 // requests.
-async fn has_sources(state: &AppState, org: Uuid) -> bool {
-    let (pg, group) = (state.pg.clone(), org.to_string());
-    let sources = &state.caches.with_sources;
-    let active = sources
-        .get_or_refresh(&group, "", move || async move {
-            kaeso_store::pg::sources::any_active(&pg, org)
-                .await
-                .map(Some)
-        })
-        .await;
-    match active {
-        Ok(active) => active.is_some_and(|a| *a),
-        Err(e) => {
-            tracing::debug!(error = %e, "cannot tell whether an organization has sources");
-            sources.assume(&group, "", false).await;
-            false
+async fn has_sources(state: &CoreState, org: Uuid) -> bool {
+    state.reads.has_sources(org).await
+}
+
+impl PgReads {
+    pub(crate) async fn read_has_sources(&self, org: Uuid) -> bool {
+        let (pg, group) = (self.pg.clone(), org.to_string());
+        let sources = &self.caches.with_sources;
+        let active = sources
+            .get_or_refresh(&group, "", move || async move {
+                kaeso_store::pg::sources::any_active(&pg, org)
+                    .await
+                    .map(Some)
+            })
+            .await;
+        match active {
+            Ok(active) => active.is_some_and(|a| *a),
+            Err(e) => {
+                tracing::debug!(error = %e, "cannot tell whether an organization has sources");
+                sources.assume(&group, "", false).await;
+                false
+            }
         }
     }
 }

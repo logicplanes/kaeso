@@ -4,6 +4,7 @@ use std::time::Duration;
 use time::OffsetDateTime;
 
 use super::throttle::{self, Outage, Refusal, Throttle};
+use crate::reads::PgReads;
 use crate::state::AppState;
 
 const NAME: &str = "key_ip";
@@ -28,27 +29,31 @@ impl Throttled {
 
 #[derive(Clone, Debug)]
 pub struct Gate {
-    state: AppState,
+    reads: PgReads,
     subject: String,
 }
 
 impl Gate {
     pub fn new(state: &AppState, client: Option<IpAddr>) -> Option<Gate> {
-        (state.config.key_failures.per_address > 0).then(|| Gate {
-            state: state.clone(),
+        Gate::before(&state.pg_reads, client)
+    }
+
+    pub(crate) fn before(reads: &PgReads, client: Option<IpAddr>) -> Option<Gate> {
+        (reads.key_failures.per_address > 0).then(|| Gate {
+            reads: reads.clone(),
             subject: subject(client),
         })
     }
 
     pub async fn check(&self) -> Result<(), Throttled> {
-        match self.state.caches.key_blocks.get(&self.subject).await {
-            Some(until) => remaining(until, self.state.clock.now()).map_or(Ok(()), Err),
+        match self.reads.caches.key_blocks.get(&self.subject).await {
+            Some(until) => remaining(until, self.reads.clock.now()).map_or(Ok(()), Err),
             None => Ok(()),
         }
     }
 
     pub async fn failed(&self) -> Result<(), Throttled> {
-        let cfg = self.state.config.key_failures;
+        let cfg = self.reads.key_failures;
         let t = Throttle {
             name: NAME,
             limit: cfg.per_address,
@@ -56,12 +61,12 @@ impl Gate {
             on_outage: Outage::Allow,
         };
         let Err(Refusal::Limited { retry_after }) =
-            throttle::hit(&self.state, t, &self.subject).await
+            throttle::hit_on(&self.reads.valkey, t, &self.subject).await
         else {
             return Ok(());
         };
-        let blocks = &self.state.caches.key_blocks;
-        let now = self.state.clock.now();
+        let blocks = &self.reads.caches.key_blocks;
+        let now = self.reads.clock.now();
         let known = blocks
             .get(&self.subject)
             .await

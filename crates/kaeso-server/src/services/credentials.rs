@@ -11,8 +11,9 @@ use secrecy::{ExposeSecret, SecretString};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use crate::reads::PgReads;
 use crate::services::provider_accounts::{AccountError, Tokens, renew_before};
-use crate::state::AppState;
+use crate::state::{AppState, CoreState};
 
 pub const SIGNED_OUT: &str = "signed_out";
 pub const NO_API_ACCESS: &str = "no_api_access";
@@ -574,40 +575,53 @@ async fn renew_locked(
 }
 
 async fn cached(
-    state: &AppState,
+    state: &CoreState,
     org: OrgId,
     project: ProjectId,
     provider: &str,
     member: Option<Uuid>,
 ) -> Result<std::sync::Arc<Resolved>, ResolveError> {
-    let st = state.clone();
-    let rest = match member {
-        Some(id) => format!("{}:{provider}:{id}", project.uuid()),
-        None => format!("{}:{provider}", project.uuid()),
-    };
-    let name = provider.to_owned();
-    let found = state
-        .caches
-        .credentials
-        .get_or_refresh(&org.uuid().to_string(), &rest, move || async move {
-            let (org, project) = (org.uuid(), project.uuid());
-            let row = match member {
-                Some(id) => credentials::resolve_member(&st.pg, org, project, &name, id).await?,
-                None => credentials::resolve(&st.pg, org, project, &name).await?,
-            };
-            let Some(row) = row else {
-                return Ok::<_, ResolveError>(None);
-            };
-            let mut resolved = open(&st.keyring, org, &row)?;
-            if member.is_none() {
-                resolved.pool = credentials::pool(&st.pg, org, project, &name).await?;
-            }
-            Ok(Some(resolved))
+    state.reads.credential(org, project, provider, member).await
+}
+
+impl PgReads {
+    pub(crate) async fn read_credential(
+        &self,
+        org: OrgId,
+        project: ProjectId,
+        provider: &str,
+        member: Option<Uuid>,
+    ) -> Result<std::sync::Arc<Resolved>, ResolveError> {
+        let reads = self.clone();
+        let rest = match member {
+            Some(id) => format!("{}:{provider}:{id}", project.uuid()),
+            None => format!("{}:{provider}", project.uuid()),
+        };
+        let name = provider.to_owned();
+        let found = self
+            .caches
+            .credentials
+            .get_or_refresh(&org.uuid().to_string(), &rest, move || async move {
+                let (org, project) = (org.uuid(), project.uuid());
+                let pg = &reads.pg;
+                let row = match member {
+                    Some(id) => credentials::resolve_member(pg, org, project, &name, id).await?,
+                    None => credentials::resolve(pg, org, project, &name).await?,
+                };
+                let Some(row) = row else {
+                    return Ok::<_, ResolveError>(None);
+                };
+                let mut resolved = open(&reads.keyring, org, &row)?;
+                if member.is_none() {
+                    resolved.pool = credentials::pool(pg, org, project, &name).await?;
+                }
+                Ok(Some(resolved))
+            })
+            .await?;
+        found.ok_or_else(|| ResolveError::Missing {
+            provider: provider.to_owned(),
         })
-        .await?;
-    found.ok_or_else(|| ResolveError::Missing {
-        provider: provider.to_owned(),
-    })
+    }
 }
 
 fn plain(keyring: &kaeso_crypto::KeyRing, row: &SealedRow) -> Result<String, CryptoError> {

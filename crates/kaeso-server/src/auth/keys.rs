@@ -14,6 +14,7 @@ use time::OffsetDateTime;
 
 use super::key_failures::{Gate, Throttled};
 use crate::cache::{TieredCache, hex};
+use crate::reads::PgReads;
 use crate::state::AppState;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -227,16 +228,7 @@ pub async fn authenticate(
     let now = state.clock.now();
     match kind {
         KeyKind::Project => {
-            let found = find(
-                state,
-                &state.caches.api_keys,
-                "key",
-                &hash,
-                client,
-                |k| &k.secret_hash,
-                |mut conn, hash| async move { keys::auth_by_hash(&mut *conn, &hash).await },
-            )
-            .await?;
+            let found = state.reads.project_key(&hash, client).await?;
             let Some(key) = found else {
                 return Ok(Err(Refusal::Invalid));
             };
@@ -250,16 +242,7 @@ pub async fn authenticate(
             Ok(Ok(KeyCaller::Project(key)))
         }
         KeyKind::OrgPlatform => {
-            let found = find(
-                state,
-                &state.caches.org_keys,
-                "opk",
-                &hash,
-                client,
-                |k| &k.secret_hash,
-                |mut conn, hash| async move { keys::org_auth_by_hash(&mut *conn, &hash).await },
-            )
-            .await?;
+            let found = state.reads.org_key(&hash, client).await?;
             let Some(key) = found else {
                 return Ok(Err(Refusal::Invalid));
             };
@@ -275,8 +258,44 @@ pub async fn authenticate(
     }
 }
 
+impl PgReads {
+    pub(crate) async fn read_project_key(
+        &self,
+        hash: &[u8],
+        client: Option<IpAddr>,
+    ) -> Result<Option<Arc<KeyAuth>>, LookupError> {
+        find(
+            self,
+            &self.caches.api_keys,
+            "key",
+            hash,
+            client,
+            |k| &k.secret_hash,
+            |mut conn, hash| async move { keys::auth_by_hash(&mut *conn, &hash).await },
+        )
+        .await
+    }
+
+    pub(crate) async fn read_org_key(
+        &self,
+        hash: &[u8],
+        client: Option<IpAddr>,
+    ) -> Result<Option<Arc<OrgKeyAuth>>, LookupError> {
+        find(
+            self,
+            &self.caches.org_keys,
+            "opk",
+            hash,
+            client,
+            |k| &k.secret_hash,
+            |mut conn, hash| async move { keys::org_auth_by_hash(&mut *conn, &hash).await },
+        )
+        .await
+    }
+}
+
 async fn find<V, F, Fut>(
-    state: &AppState,
+    reads: &PgReads,
     cache: &TieredCache<V>,
     name: &str,
     hash: &[u8],
@@ -291,7 +310,7 @@ where
 {
     let id = hex(hash);
     let matches = |v: &Arc<V>| secret::hashes_equal(hash_of(v), hash);
-    let (pg, owned) = (state.pg.clone(), hash.to_vec());
+    let (pg, owned) = (reads.pg.clone(), hash.to_vec());
     let refresh = move || async move {
         let conn = pg.acquire().await.map_err(StoreError::from)?;
         load(conn, owned).await
@@ -304,14 +323,14 @@ where
         return Ok(Some(v));
     }
     let unknown = format!("{name}:{id}");
-    if state.caches.unknown_keys.contains_key(&unknown) {
+    if reads.caches.unknown_keys.contains_key(&unknown) {
         return Ok(None);
     }
-    let gate = Gate::new(state, client);
+    let gate = Gate::before(reads, client);
     if let Some(g) = &gate {
         g.check().await?;
     }
-    let pg = state.pg.clone();
+    let pg = reads.pg.clone();
     let owned = hash.to_vec();
     let waiting = gate.clone();
     let found = cache
@@ -328,7 +347,7 @@ where
         cache.keep_warm_with(&id, &refresh).await;
     }
     if found.is_none() {
-        state.caches.unknown_keys.insert(unknown, ()).await;
+        reads.caches.unknown_keys.insert(unknown, ()).await;
         if let Some(g) = &gate {
             g.failed().await?;
         }
