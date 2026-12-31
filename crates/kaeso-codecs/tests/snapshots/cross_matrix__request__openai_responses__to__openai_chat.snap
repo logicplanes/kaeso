@@ -410,6 +410,85 @@ expression: outcomes
     },
     "path": "/v1/chat/completions"
   },
+  "codex-compacted": {
+    "body": {
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "You are Codex, a coding agent. You and the user share a workspace.",
+              "type": "text"
+            },
+            {
+              "text": "The workspace is /workspace/notes.",
+              "type": "text"
+            }
+          ],
+          "role": "system"
+        },
+        {
+          "content": "Count the words in notes.txt.",
+          "role": "user"
+        },
+        {
+          "content": "[An earlier part of this conversation was replaced by a summary that is encrypted, and only OpenAI's models can read it, so you don't have what was said there. If you need it, look at the files again or ask the user.]",
+          "role": "user"
+        },
+        {
+          "content": "Draw a kite for the title page.",
+          "role": "user"
+        },
+        {
+          "content": "[Generated an image: A red kite over a hill]",
+          "role": "assistant"
+        },
+        {
+          "content": "The kite is on the title page.",
+          "role": "assistant"
+        },
+        {
+          "content": "Make it blue.",
+          "role": "user"
+        },
+        {
+          "content": "No, keep it red. How many words are there?",
+          "role": "user"
+        }
+      ],
+      "model": "kimi-k3.1-pro",
+      "parallel_tool_calls": false,
+      "prompt_cache_key": "019a0e5f-0000-7000-8000-000000000000",
+      "reasoning_effort": "high",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "function": {
+            "description": "Runs a command and returns its output.",
+            "name": "exec_command",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "cmd": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "cmd"
+              ],
+              "type": "object"
+            },
+            "strict": false
+          },
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/chat/completions"
+  },
   "codex-desktop-blank-arguments": {
     "body": {
       "messages": [
@@ -1922,12 +2001,12 @@ expression: outcomes
     "path": "/v1/chat/completions"
   },
   "codex-root-agent-messages": {
-    "message": "This Codex agent message is encrypted, and only OpenAI can read it; OpenAI can't. Run this session's subagents on an OpenAI model.",
+    "message": "This Codex agent message is encrypted, and only OpenAI can read it; Chat Completions can't. Run this session's subagents on an OpenAI model.",
     "param": "input",
     "unsupported": "encrypted agent message"
   },
   "codex-subagent-encrypted-task": {
-    "message": "This Codex agent message is encrypted, and only OpenAI can read it; OpenAI can't. Run this session's subagents on an OpenAI model.",
+    "message": "This Codex agent message is encrypted, and only OpenAI can read it; Chat Completions can't. Run this session's subagents on an OpenAI model.",
     "param": "input",
     "unsupported": "encrypted agent message"
   },
@@ -1991,6 +2070,207 @@ expression: outcomes
               "required": [
                 "cmd"
               ],
+              "type": "object"
+            },
+            "strict": false
+          },
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/chat/completions"
+  },
+  "codex-tool-search": {
+    "body": {
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "You are Codex, a coding agent. You and the user share a workspace.",
+              "type": "text"
+            },
+            {
+              "text": "The workspace is /workspace/notes.",
+              "type": "text"
+            }
+          ],
+          "role": "system"
+        },
+        {
+          "content": "Send Ada the word count of notes.txt.",
+          "role": "user"
+        },
+        {
+          "content": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\n        \"query\": \"send mail\"\n      }",
+                "name": "tool_search"
+              },
+              "id": "call_search1",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": "The search found these tools:\n- mcp__example_mail__send_mail\n- mcp__example_mail__list_mail",
+          "role": "tool",
+          "tool_call_id": "call_search1"
+        },
+        {
+          "content": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\"cmd\":\"wc -w notes.txt\"}",
+                "name": "exec_command"
+              },
+              "id": "call_count",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": "120 notes.txt",
+          "role": "tool",
+          "tool_call_id": "call_count"
+        },
+        {
+          "content": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\"to\":\"ada@example.com\",\"text\":\"notes.txt has 120 words.\"}",
+                "name": "mcp__example_mail__send_mail"
+              },
+              "id": "call_mail",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": "Sent.",
+          "role": "tool",
+          "tool_call_id": "call_mail"
+        },
+        {
+          "content": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\n        \"query\": \"play music\"\n      }",
+                "name": "tool_search"
+              },
+              "id": "call_search2",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": "The search found no tools.",
+          "role": "tool",
+          "tool_call_id": "call_search2"
+        },
+        {
+          "content": "Ada has the count. I found no tool that plays music.",
+          "role": "assistant"
+        },
+        {
+          "content": "Then add a task to thank her.",
+          "role": "user"
+        }
+      ],
+      "model": "kimi-k3.1-pro",
+      "parallel_tool_calls": true,
+      "prompt_cache_key": "019a0e5e-0000-7000-8000-000000000000",
+      "reasoning_effort": "high",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "function": {
+            "description": "Runs a command and returns its output.",
+            "name": "exec_command",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "cmd": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "cmd"
+              ],
+              "type": "object"
+            },
+            "strict": false
+          },
+          "type": "function"
+        },
+        {
+          "function": {
+            "description": "# Tool discovery\n\nSearches over deferred tool metadata and exposes matching tools for the next model call.\n\nYou have access to tools from the following sources:\n- Example Mail: Reads and sends mail.\n- Example Tasks",
+            "name": "tool_search",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "limit": {
+                  "description": "Maximum number of tools to return. Defaults to 8.",
+                  "type": "number"
+                },
+                "query": {
+                  "description": "Search query for deferred tools.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "query"
+              ],
+              "type": "object"
+            }
+          },
+          "type": "function"
+        },
+        {
+          "function": {
+            "description": "Reads and sends mail.\n\nSends a mail.",
+            "name": "mcp__example_mail__send_mail",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "to",
+                "text"
+              ],
+              "type": "object"
+            },
+            "strict": false
+          },
+          "type": "function"
+        },
+        {
+          "function": {
+            "description": "Lists the newest mail.",
+            "name": "mcp__example_mail__list_mail",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {},
+              "required": [],
               "type": "object"
             },
             "strict": false

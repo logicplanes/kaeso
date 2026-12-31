@@ -795,7 +795,7 @@ impl ProviderRef {
             ProviderRef::BuiltIn(p) => p.responses,
             ProviderRef::Custom(c) => match c.server {
                 Some(s) => s.server().responses,
-                None => ResponsesProfile::compatible("OpenAI"),
+                None => ResponsesProfile::compatible("OpenAI").openai_items(),
             },
         }
     }
@@ -1163,7 +1163,10 @@ mod tests {
         assert_eq!(r.count_tokens(), Some(DialectId::AnthropicMessages));
         assert_eq!(r.auth(), Some(AuthStyle::XApiKey));
         assert_eq!(r.chat(), ChatProfile::OPENAI.without_verbosity());
-        assert_eq!(r.responses(), ResponsesProfile::compatible("OpenAI"));
+        assert_eq!(
+            r.responses(),
+            ResponsesProfile::compatible("OpenAI").openai_items()
+        );
         assert!(r.account().is_none() && !r.refuses_key("Incorrect API key provided"));
         assert_eq!(r.metric_label(), "custom");
     }

@@ -42,6 +42,20 @@ Codex sendet bei jedem Zug Teile, die nur OpenAI kennt. Kaeso übersetzt sie fü
 > [!NOTE]
 > Kaeso speichert keine Antworten zwischen Zügen. Eine Anfrage, die den Anbieter bittet, eine Antwort zu speichern oder fortzusetzen (`store: true`, `previous_response_id`), lehnt Kaeso mit einem Fehler ab, der das sagt. Ein Projekt kann stattdessen [beim Anbieter gespeicherte Antworten](../console/organizations-and-projects.md#gespeicherte-antworten) erlauben.
 
+## Das Modell in einem Thread wechseln
+
+Sie können das Modell mitten in einem Thread wechseln, von GPT zu Kimi, Claude oder Grok und zurück. Zwei Dinge bleiben bei den Modellen von OpenAI, weil OpenAI sie verschlüsselt:
+
+- **Eine Zusammenfassung von OpenAI.** Hat Codex einen Thread bei OpenAI selbst zusammenfassen lassen, erfährt ein anderes Modell, dass ein früherer Teil fehlt. Soll der Thread woanders weitergehen, wechseln Sie zuerst das Modell und lassen ihn dann zusammenfassen. So schreibt das neue Modell eine Zusammenfassung, die jedes Modell lesen kann.
+- **Die Nachrichten eines GPT-Modells an seine Subagenten.** Lassen Sie auch die Subagenten eines solchen Threads auf GPT-Modellen laufen.
+
+Lehnt Kaeso eine Anfrage mit `compaction_trigger` ab, hält Codex Ihren Anbieter wegen seines `name` oder einer Einstellung für OpenAI. Lassen Sie das Modell die Zusammenfassungen schreiben:
+
+```toml
+[model_providers.kaeso.capabilities]
+remote_compaction = "unsupported"
+```
+
 ## Anderen Modellen das Bearbeitungstool geben
 
 Codex kennt nur seinen eigenen Katalog von OpenAI-Modellen. Für jedes andere Modell warnt es, dass die Metadaten des Modells fehlen, und lässt `apply_patch` weg, sein Tool zum Bearbeiten. Das Modell bearbeitet Dateien dann über Shell-Befehle.

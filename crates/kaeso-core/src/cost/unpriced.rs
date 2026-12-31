@@ -301,7 +301,10 @@ fn provider_tool(
     if !item.origin.is(egress) && !mapped_search {
         return Tool::Client;
     }
-    if client_tool(ty) {
+    // Codex searches its tools itself.
+    let searches_itself = ty == "tool_search"
+        && raw.as_ref().and_then(|v| v.get("execution")) == Some(&Value::from("client"));
+    if client_tool(ty) || searches_itself {
         return Tool::Client;
     }
     let unpriced =
@@ -541,9 +544,16 @@ mod tests {
                 { "type": "function", "name": "f", "parameters": { "type": "object" } },
                 { "type": "custom", "name": "apply_patch" },
                 { "type": "local_shell" },
+                { "type": "tool_search", "execution": "client", "parameters": { "type": "object" } },
             ],
         });
         assert_eq!(of(r, client), None);
+        let hosted = json!({
+            "model": "gpt-5.5",
+            "input": "Hi",
+            "tools": [{ "type": "tool_search" }],
+        });
+        assert_eq!(of(r, hosted), found("tools", "tool_search"));
 
         let c = DialectId::OpenAiChat;
         assert_eq!(

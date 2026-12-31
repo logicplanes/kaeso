@@ -42,6 +42,20 @@ Codex sends OpenAI-only parts with every turn. Kaeso translates them for other m
 > [!NOTE]
 > Kaeso stores no responses between turns. It refuses a request that asks the provider to store or continue a response (`store: true`, `previous_response_id`), and the error says so. A project can allow [responses stored at the provider](../console/organizations-and-projects.md#stored-responses) instead.
 
+## Switch models in a thread
+
+You can change the model in the middle of a thread, from GPT to Kimi, Claude or Grok and back. Two things stay with OpenAI's models, because OpenAI encrypts them:
+
+- **A summary made by OpenAI.** When Codex compacts a thread at OpenAI itself, another model is told that an earlier part is missing. If the thread should go on elsewhere, switch the model first and then compact it, so that the new model writes a summary every model can read.
+- **A GPT model's messages to its subagents.** Run the subagents of such a thread on GPT models too.
+
+If Kaeso refuses a request with `compaction_trigger`, Codex takes your provider for OpenAI, by its `name` or a setting. Let Codex have the model write the summaries:
+
+```toml
+[model_providers.kaeso.capabilities]
+remote_compaction = "unsupported"
+```
+
 ## Give other models the editing tool
 
 Codex knows its own catalog of OpenAI models only. For any other model it warns that the model's metadata is missing and leaves out `apply_patch`, its editing tool, so the model edits files through shell commands.

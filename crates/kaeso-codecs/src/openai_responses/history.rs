@@ -13,7 +13,10 @@ use super::input::{EMPTY_AT, RAW_ITEM};
 use super::namespaces::flat_name;
 use super::overrides::{CANON, SET};
 use super::parts::{TextKind, decode_function_call_output, decode_parts, is_content};
+use super::search;
+use super::server_items::{self, Reads};
 use crate::adapt::Draft;
+use crate::cross::reasoning_replayable;
 use crate::wire::{StringOr, entries_of, field_of, type_tag};
 
 pub(crate) const LOCAL_SHELL: &str = "local_shell";
@@ -29,7 +32,10 @@ struct CustomCall {
 
 #[derive(Deserialize)]
 struct ShellCall {
-    call_id: String,
+    #[serde(default)]
+    call_id: Option<String>,
+    #[serde(default)]
+    id: Option<String>,
     action: Box<RawValue>,
 }
 
@@ -48,6 +54,8 @@ fn is_convertible(item: &RawItem) -> bool {
                     | "custom_tool_call_output"
                     | "local_shell_call"
                     | "local_shell_call_output"
+                    | search::CALL
+                    | search::OUTPUT
             )
         })
 }
@@ -75,18 +83,21 @@ fn converted(item: &RawItem) -> Result<Option<Block>, KppError> {
                 Block::ToolResult(result)
             })
         }
-        Some("local_shell_call") => item.raw.parse::<ShellCall>().ok().map(|c| {
-            Block::ToolCall(ToolCallBlock::new(
-                c.call_id,
+        // Codex answers a call without a `call_id` under the item's `id`.
+        Some("local_shell_call") => item.raw.parse::<ShellCall>().ok().and_then(|c| {
+            Some(Block::ToolCall(ToolCallBlock::new(
+                c.call_id.or(c.id)?,
                 LOCAL_SHELL,
                 RawJson::from(c.action.as_ref()),
-            ))
+            )))
         }),
         Some("local_shell_call_output") => item
             .raw
             .parse::<ShellOutput>()
             .ok()
             .map(|o| Block::ToolResult(ToolResultBlock::new(o.id, vec![Block::text(o.output)]))),
+        Some(search::CALL) => search::call(item),
+        Some(search::OUTPUT) => search::output(item),
         _ => None,
     })
 }
@@ -138,7 +149,7 @@ pub(crate) fn as_function_calls(d: &mut Draft<'_>) -> Result<(), KppError> {
 fn is_custom_item(item: &RawItem) -> bool {
     matches!(
         item_type(item).as_deref(),
-        Some("custom_tool_call" | "custom_tool_call_output")
+        Some("custom_tool_call" | "custom_tool_call_output" | search::CALL | search::OUTPUT)
     )
 }
 
@@ -189,6 +200,7 @@ fn as_function_call_output(item: &RawItem) -> Option<Block> {
 /// `custom_tool_call` and `custom_tool_call_output` items become `function_call` and
 /// `function_call_output` items, so the conversation calls the function the request declares.
 /// Each item stays where it was, and replies turn the calls back into `custom_tool_call` items.
+/// The items of an app's tool search go the same way ([`super::search`]).
 pub(crate) fn custom_calls_as_function_calls(d: &mut Draft<'_>) -> Result<(), KppError> {
     let any = d.get().messages.iter().any(|m| {
         m.blocks
@@ -207,6 +219,8 @@ pub(crate) fn custom_calls_as_function_calls(d: &mut Draft<'_>) -> Result<(), Kp
             let converted = match item_type(item).as_deref() {
                 Some("custom_tool_call") => as_function_call(item)?,
                 Some("custom_tool_call_output") => as_function_call_output(item),
+                Some(search::CALL) => search::call(item),
+                Some(search::OUTPUT) => search::output(item),
                 _ => None,
             };
             if let Some(b) = converted {
@@ -288,7 +302,7 @@ fn agent_message(m: &Message) -> Option<&RawItem> {
 
 // Codex writes the task's own text into `encrypted_content`. Real ciphertext is one unbroken
 // run of base64, which no model could read anywhere but at OpenAI.
-fn looks_encrypted(s: &str) -> bool {
+pub(super) fn looks_encrypted(s: &str) -> bool {
     s.len() >= 64
         && s.bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=' | b'-' | b'_'))
@@ -341,7 +355,20 @@ fn agent_text(
     Ok(text)
 }
 
-type Converted = (usize, Message, String);
+/// What an item only OpenAI reads becomes for another provider.
+pub(super) struct Converted {
+    /// Where its message stands in the conversation.
+    pub(super) at: usize,
+    /// `None` where nothing takes its place.
+    pub(super) message: Option<Message>,
+    pub(super) note: Note,
+}
+
+/// The header that tells the app about it.
+pub(super) enum Note {
+    Adapted(String),
+    LeftOut(String),
+}
 
 // The conversation's agent messages with the role each one gets. Codex keeps the messages an agent
 // received, and a forked subagent also those its parent received before the fork, so they are user
@@ -371,11 +398,11 @@ fn agent_messages(messages: &[Message], provider: &str) -> Result<Vec<Converted>
         .into_iter()
         .map(|(i, message, role)| {
             let text = agent_text(&message, provider, |_| Err(only_openai_reads(provider)))?;
-            Ok((
-                i,
-                Message::new(role, vec![Block::text(text)]),
-                message.adapted(i),
-            ))
+            Ok(Converted {
+                at: i,
+                message: Some(Message::new(role, vec![Block::text(text)])),
+                note: Note::Adapted(message.adapted(i)),
+            })
         })
         .collect()
 }
@@ -597,11 +624,11 @@ fn standalone_outputs(messages: &[Message]) -> Result<Vec<Converted>, KppError> 
         })?;
         let id = output.id.clone().unwrap_or_else(|| format!("at {i}"));
         let blocks = outside_blocks(output, &item.origin)?;
-        converted.push((
-            i,
-            Message::new(Role::User, blocks),
-            format!("tool output {id}"),
-        ));
+        converted.push(Converted {
+            at: i,
+            message: Some(Message::new(Role::User, blocks)),
+            note: Note::Adapted(format!("tool output {id}")),
+        });
     }
     Ok(converted)
 }
@@ -627,7 +654,7 @@ fn link(block: &Block) -> Option<Link> {
             let ty = item_type(item)?;
             let ids = item.raw.parse::<ItemIds>().ok()?;
             if ty.ends_with("_call") {
-                ids.call_id.map(Link::Call)
+                ids.call_id.or(ids.id).map(Link::Call)
             } else if ty.ends_with("_output") {
                 ids.call_id.or(ids.id).map(Link::Result)
             } else {
@@ -783,8 +810,12 @@ fn place(messages: Vec<Message>, converted: Vec<Converted>) -> Vec<Message> {
     let mut converted = converted.into_iter().peekable();
     let mut placing = Placing::default();
     for (i, m) in messages.into_iter().enumerate() {
-        match converted.next_if(|(at, _, _)| *at == i) {
-            Some((_, message, _)) => placing.converted(message),
+        match converted.next_if(|c| c.at == i) {
+            Some(Converted {
+                message: Some(message),
+                ..
+            }) => placing.converted(message),
+            Some(_) => placing.parted = true,
             None => placing.sent(m, |id| answered.get(id).is_some_and(|at| *at > i)),
         }
     }
@@ -792,23 +823,52 @@ fn place(messages: Vec<Message>, converted: Vec<Converted>) -> Vec<Message> {
     placing.out
 }
 
-/// Turns the input items only OpenAI reads, Codex's `agent_message`, a `function_call_output`
-/// that answers no call and what a running script reports, into messages for every other provider.
-pub(crate) fn openai_items_as_messages(d: &mut Draft<'_>, provider: &str) -> Result<(), KppError> {
+/// Turns the input items only OpenAI reads into messages for every other provider: Codex's
+/// `agent_message`, a `function_call_output` that answers no call, what a running script
+/// reports, and what OpenAI makes itself and `reads` doesn't name ([`super::server_items`]).
+pub(crate) fn openai_items_as_messages(
+    d: &mut Draft<'_>,
+    provider: &str,
+    reads: Reads,
+) -> Result<(), KppError> {
     let messages = &d.get().messages;
     let mut converted = agent_messages(messages, provider)?;
     converted.extend(standalone_outputs(messages)?);
+    converted.extend(server_items::converted(messages, provider, reads)?);
     if converted.is_empty() {
         return Ok(());
     }
-    converted.sort_by_key(|(at, _, _)| *at);
-    let names: Vec<String> = converted.iter().map(|(_, _, name)| name.clone()).collect();
+    converted.sort_by_key(|c| c.at);
+    let mut notes = Vec::with_capacity(converted.len());
+    for c in &mut converted {
+        notes.push(std::mem::replace(&mut c.note, Note::Adapted(String::new())));
+    }
     let r = d.edit();
     r.messages = place(std::mem::take(&mut r.messages), converted);
-    for name in names {
-        d.adapt(name);
+    for note in notes {
+        match note {
+            Note::Adapted(name) => d.adapt(name),
+            Note::LeftOut(name) => d.leave_out(name),
+        }
     }
     Ok(())
+}
+
+/// Leaves out the turns of a model that hold only its reasoning, where `target` can't take that
+/// reasoning back: nothing would be left of them but an empty message, which providers such as
+/// Kimi refuse.
+pub(crate) fn without_unsaid_turns(d: &mut Draft<'_>, target: &Origin) {
+    let unsaid = |m: &Message| {
+        m.role == Role::Assistant
+            && !m.extras.is_from(target.dialect)
+            && !m.blocks.is_empty()
+            && m.blocks
+                .iter()
+                .all(|b| matches!(b, Block::Reasoning(r) if !reasoning_replayable(r, target)))
+    };
+    if d.get().messages.iter().any(unsaid) {
+        d.edit().messages.retain(|m| !unsaid(m));
+    }
 }
 
 /// Keeps a request to a provider that takes only `allowed` input item types within them:

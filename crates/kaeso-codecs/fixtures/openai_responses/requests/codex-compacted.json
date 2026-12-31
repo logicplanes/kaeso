@@ -1,0 +1,118 @@
+{
+  "model": "kimi-k3.1-pro",
+  "instructions": "You are Codex, a coding agent. You and the user share a workspace.",
+  "input": [
+    {
+      "type": "message",
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "The workspace is /workspace/notes."
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Count the words in notes.txt."
+        }
+      ]
+    },
+    {
+      "type": "compaction",
+      "id": "cmp_1",
+      "encrypted_content": "gAAAAABrNZ21RXhhbXBsZUNpcGhlcnRleHRXaXRob3V0QVNwYWNlRXhhbXBsZUNpcGhlcnRleHRXaXRob3V0QVNwYWNl"
+    },
+    {
+      "type": "message",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Draw a kite for the title page."
+        }
+      ]
+    },
+    {
+      "type": "image_generation_call",
+      "id": "ig_1",
+      "status": "completed",
+      "revised_prompt": "A red kite over a hill",
+      "result": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    },
+    {
+      "type": "message",
+      "id": "msg_2",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "The kite is on the title page."
+        }
+      ],
+      "phase": "final_answer"
+    },
+    {
+      "type": "message",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Make it blue."
+        }
+      ]
+    },
+    {
+      "type": "reasoning",
+      "id": "rs_1",
+      "summary": [],
+      "encrypted_content": "gAAAAABrNZ21RXhhbXBsZUNpcGhlcnRleHRXaXRob3V0QVNwYWNlRXhhbXBsZUNpcGhlcnRleHRXaXRob3V0QVNwYWNl"
+    },
+    {
+      "type": "message",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "No, keep it red. How many words are there?"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "name": "exec_command",
+      "description": "Runs a command and returns its output.",
+      "strict": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "cmd": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cmd"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "tool_choice": "auto",
+  "parallel_tool_calls": false,
+  "reasoning": {
+    "effort": "high",
+    "summary": "auto"
+  },
+  "store": false,
+  "stream": true,
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "prompt_cache_key": "019a0e5f-0000-7000-8000-000000000000"
+}

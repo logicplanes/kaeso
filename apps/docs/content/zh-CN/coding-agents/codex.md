@@ -42,6 +42,20 @@ Codex 每一轮都会发送只有 OpenAI 认识的部分。Kaeso 会为其他模
 > [!NOTE]
 > Kaeso 不会在轮次之间保存响应。如果请求要求服务商保存或延续某个响应（`store: true`、`previous_response_id`），Kaeso 会拒绝它，并在错误中说明原因。项目也可以改为允许[在服务商处存储回复](../console/organizations-and-projects.md#存储的回复)。
 
+## 在线程中切换模型
+
+您可以在线程中途切换模型，从 GPT 换到 Kimi、Claude 或 Grok，再换回来。有两样内容只属于 OpenAI 的模型，因为 OpenAI 对它们加密：
+
+- **由 OpenAI 生成的摘要。** 如果 Codex 直接在 OpenAI 处压缩了线程，其他模型只会得知较早的部分缺失。如果线程要在别处继续，请先切换模型，再压缩线程，这样新模型写出的摘要所有模型都能读取。
+- **GPT 模型发给其子智能体的消息。** 请让这类线程的子智能体也使用 GPT 模型。
+
+如果 Kaeso 拒绝了带 `compaction_trigger` 的请求，说明 Codex 因 `name` 或某项设置把您的服务商当成了 OpenAI。请让模型来写摘要：
+
+```toml
+[model_providers.kaeso.capabilities]
+remote_compaction = "unsupported"
+```
+
 ## 让其他模型使用编辑工具
 
 Codex 只认识它自己目录中的 OpenAI 模型。对其他任何模型，它都会提示缺少该模型的元数据，并省略它的编辑工具 `apply_patch`，模型只能通过 shell 命令编辑文件。

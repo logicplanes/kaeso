@@ -20,6 +20,8 @@ order: 3
 
 服务商的文件 ID 只能用于签发它的服务商（[文件](cross-format.md#文件)）。Gemini 的 `videoMetadata`（剪辑和帧率）和 `mediaResolution` 保留为所在 part 的 extras：只有 Gemini 有这些字段，而剪辑会改变模型看到的内容，因此其他格式会拒绝它们。网关不做转码：目标没有对应名称的媒体类型，例如 Chat Completions 的 `audio/webm`，为 `Unsupported`。
 
+Responses 请求的 `input_audio` part 原样发往 OpenAI 和其他 Responses 服务商。发往其他格式时，`audio_url` 中的 base64 数据变为音频块，适用上表。上传到 OpenAI 的录音（`file_id`）或以链接发送的录音在那里为 `Unsupported`。
+
 对于目录条目的输入中没有 `audio` 或 `video` 的模型，网关也会拒绝音频和视频，与图像和 PDF 的处理相同：`` The model `gpt-4o` does not accept audio. ``
 
 ## 音频和图像回复

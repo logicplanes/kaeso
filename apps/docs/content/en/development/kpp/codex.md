@@ -15,7 +15,7 @@ A Codex thread that started on a GPT model, or that called a freeform tool, hold
 | --- | --- |
 | `custom_tool_call` (a freeform tool, such as Codex's `apply_patch`) | `Block::ToolCall` named as the tool (`<namespace>__<name>` with a `namespace`), its `input` text as the argument `input` |
 | `custom_tool_call_output` | `Block::ToolResult`, read like a `function_call_output` |
-| `local_shell_call` | `Block::ToolCall` named `local_shell`, its `action` object as the arguments |
+| `local_shell_call` | `Block::ToolCall` named `local_shell`, its `action` object as the arguments; without a `call_id` its `id` stands for it |
 | `local_shell_call_output` | `Block::ToolResult` for the call its `id` names; Codex sends a `function_call_output` instead |
 
 A converted call joins the assistant turn next to it, and a converted result the user turn next to it, as `function_call` and `function_call_output` items do. Parallel calls stay one turn, and their results follow it directly, as Chat Completions requires.
@@ -61,3 +61,29 @@ Codex writes text it doesn't trust, such as a thread's goal (`goal_objective`), 
 - **Left out.** The item's `id`, `namespace` and other fields that describe it. Each item is named in `kaeso-adapted`, such as `tool output fco_…`.
 
 An output with `encrypted_content`, such as a memory hook's, can be read only at OpenAI and is `Unsupported` everywhere else. Fixtures: `codex-goal.json`, `codex-goal-between-results.json`, `codex-tool-output-parts.json` and `codex-hook-encrypted.json` in `openai_responses/requests`.
+
+## Tool search
+
+With many tools, such as those of several MCP servers, Codex lists only some and adds OpenAI's `tool_search` tool with `execution: "client"`: Codex searches the rest itself and returns what it finds in a `tool_search_output` item. OpenAI gets all of it as sent. Every other provider, in every format, gets it as an ordinary tool:
+
+- **The tool** becomes a function named `tool_search` with its own description and parameters. `kaeso-adapted` names it by its path, such as `tools[3]`.
+- **The search in the conversation** becomes a call and its result, which lists the names of the tools found.
+- **The tools found** join the request's tools by the rules for [`additional_tools` items](#tools-in-the-conversation), each name once. Without a `tool_search` tool in the request they stay out, because `tools` then lists every tool Codex runs.
+- **Replies.** A call of `tool_search` comes back as a `tool_search_call` item with an object as its `arguments` and an `id` starting with `tsc_`. A stream sends the item whole once the call is complete.
+
+A provider without tool search can't load tools later. It gets function tools with `defer_loading: true` at once, without the field, which `kaeso-left-out` names. A `tool_search` that OpenAI runs itself is left out with its calls and outputs. A function tool that is also named `tool_search` is `Unsupported` beside Codex's. Fixture: `openai_responses/requests/codex-tool-search.json`.
+
+## Compacted conversations and generated images
+
+OpenAI replaces the start of a long conversation with a `compaction` or `context_compaction` item (`compaction_summary` in older versions of Codex), and leaves a generated image as an `image_generation_call`. OpenAI gets these items as sent, and so do custom providers, which can be a proxy in front of OpenAI (`ResponsesProfile::openai_items`). Every other provider, in every format, gets this in their place:
+
+- **An encrypted summary**, which only OpenAI can read, becomes a `user` message that says that an earlier part of the conversation is missing. `kaeso-left-out` names the item's type. SpaceX gets its own summaries back.
+- **A readable summary** becomes a `user` message with its text, named in `kaeso-adapted`, such as `compaction cmp_…`.
+- **An item without a summary** is left out.
+- **A generated image** becomes a line of the assistant's with its description, `[Generated an image: …]`, without the image. SpaceX gets the item as sent.
+
+A `compaction_trigger` asks the provider for such a summary. Codex sends it when its provider is named `OpenAI` or has `remote_compaction = "v2"`. Only OpenAI can answer it, so it is `Unsupported` everywhere else, with a message that names the setting to change. Fixture: `openai_responses/requests/codex-compacted.json`.
+
+## One tool call at a time
+
+Codex sends `parallel_tool_calls: false` for every model its catalogue doesn't list. Gemini, Amazon Bedrock and the Chat Completions providers whose profile refuses the field have no such setting. A request in the Responses format therefore gets a sentence at the end of the system prompt that asks for one call at a time, and `kaeso-adapted` names `parallel_tool_calls`. A request without tools goes without the field, and `kaeso-left-out` names it. From an app in another format, `false` stays `Unsupported` there, because the provider can't promise it.

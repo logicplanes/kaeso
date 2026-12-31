@@ -4,9 +4,237 @@ expression: outcomes
 ---
 {
   "codex-additional-tools": {
-    "message": "`parallel_tool_calls: false` is not supported by Gemini API. Gemini can't be told to call one function at a time; remove `parallel_tool_calls`.",
-    "param": "parallel_tool_calls",
-    "unsupported": "`parallel_tool_calls: false`"
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "How many lines does notes.txt have?"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "I'll count the lines."
+            },
+            {
+              "functionCall": {
+                "args": {
+                  "input": "text(await tools.exec_command({cmd: \"wc -l notes.txt\"}))"
+                },
+                "id": "call_exec1",
+                "name": "exec"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_exec1",
+                "name": "exec",
+                "response": {
+                  "output": "Script completed\nOutput:\nScript running with cell ID 5"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "cell_id": "5",
+                  "yield_time_ms": 1000
+                },
+                "id": "call_wait1",
+                "name": "wait"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_wait1",
+                "name": "wait",
+                "response": {
+                  "output": "Script completed\nOutput:\n12 notes.txt"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "duration_ms": 50
+                },
+                "id": "call_sleep1",
+                "name": "clock__sleep"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_sleep1",
+                "name": "clock__sleep",
+                "response": {
+                  "output": "Slept."
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "notes.txt has 12 lines."
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "text": "The tools in the clock namespace have changed."
+            },
+            {
+              "text": "And how many words?"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "thinkingConfig": {
+          "thinkingLevel": "LOW"
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "Call at most one tool in each reply, and wait for its result before you call the next."
+          },
+          {
+            "text": "You are Codex, an agent based on GPT-6. You and the user share a workspace."
+          },
+          {
+            "text": "<permissions instructions>\nFilesystem sandboxing defines which files can be read or written.\n</permissions instructions>"
+          }
+        ]
+      },
+      "toolConfig": {
+        "functionCallingConfig": {
+          "mode": "AUTO"
+        }
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Run JavaScript code to orchestrate tool calls.\n\nThis tool takes free text: put the whole text in `input`, as the tool reads it. The text follows this Lark grammar:\n\nstart: SOURCE\nSOURCE: /[\\s\\S]+/",
+              "name": "exec",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "input": {
+                    "description": "The tool's whole input text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "input"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "Waits on a yielded `exec` cell and returns new output or completion.",
+              "name": "wait",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cell_id": {
+                    "type": "string"
+                  },
+                  "yield_time_ms": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "cell_id"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "Tools for working with other agents.\n\nStarts an agent on a task of its own.",
+              "name": "collaboration__spawn_agent",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "message": {
+                    "type": "string"
+                  },
+                  "task_name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "task_name",
+                  "message"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "Tools for reading and waiting on time.\n\nPause execution. The sleep ends early when a message arrives.",
+              "name": "clock__sleep",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "duration_ms": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "duration_ms"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "The current time.",
+              "name": "clock__now",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {},
+                "required": [],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/gpt-6.3-astra:streamGenerateContent?alt=sse"
   },
   "codex-additional-tools-model-switch": {
     "body": {
@@ -205,6 +433,115 @@ expression: outcomes
                 },
                 "required": [
                   "duration_ms"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/kimi-k3.1-pro:streamGenerateContent?alt=sse"
+  },
+  "codex-compacted": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Count the words in notes.txt."
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "[An earlier part of this conversation was replaced by a summary that is encrypted, and only OpenAI's models can read it, so you don't have what was said there. If you need it, look at the files again or ask the user.]"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "Draw a kite for the title page."
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "[Generated an image: A red kite over a hill]"
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "text": "The kite is on the title page."
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "text": "Make it blue."
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "No, keep it red. How many words are there?"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "thinkingConfig": {
+          "includeThoughts": true,
+          "thinkingLevel": "HIGH"
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are Codex, a coding agent. You and the user share a workspace."
+          },
+          {
+            "text": "The workspace is /workspace/notes."
+          },
+          {
+            "text": "Call at most one tool in each reply, and wait for its result before you call the next."
+          }
+        ]
+      },
+      "toolConfig": {
+        "functionCallingConfig": {
+          "mode": "AUTO"
+        }
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Runs a command and returns its output.",
+              "name": "exec_command",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cmd": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
                 ],
                 "type": "object"
               }
@@ -2002,6 +2339,244 @@ expression: outcomes
       ]
     },
     "path": "/v1beta/models/grok-4.7:streamGenerateContent?alt=sse"
+  },
+  "codex-tool-search": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Send Ada the word count of notes.txt."
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "query": "send mail"
+                },
+                "id": "call_search1",
+                "name": "tool_search"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_search1",
+                "name": "tool_search",
+                "response": {
+                  "output": "The search found these tools:\n- mcp__example_mail__send_mail\n- mcp__example_mail__list_mail"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "cmd": "wc -w notes.txt"
+                },
+                "id": "call_count",
+                "name": "exec_command"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_count",
+                "name": "exec_command",
+                "response": {
+                  "output": "120 notes.txt"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "text": "notes.txt has 120 words.",
+                  "to": "ada@example.com"
+                },
+                "id": "call_mail",
+                "name": "mcp__example_mail__send_mail"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_mail",
+                "name": "mcp__example_mail__send_mail",
+                "response": {
+                  "output": "Sent."
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "query": "play music"
+                },
+                "id": "call_search2",
+                "name": "tool_search"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_search2",
+                "name": "tool_search",
+                "response": {
+                  "output": "The search found no tools."
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "Ada has the count. I found no tool that plays music."
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "text": "Then add a task to thank her."
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "thinkingConfig": {
+          "includeThoughts": true,
+          "thinkingLevel": "HIGH"
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are Codex, a coding agent. You and the user share a workspace."
+          },
+          {
+            "text": "The workspace is /workspace/notes."
+          }
+        ]
+      },
+      "toolConfig": {
+        "functionCallingConfig": {
+          "mode": "AUTO"
+        }
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Runs a command and returns its output.",
+              "name": "exec_command",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cmd": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "# Tool discovery\n\nSearches over deferred tool metadata and exposes matching tools for the next model call.\n\nYou have access to tools from the following sources:\n- Example Mail: Reads and sends mail.\n- Example Tasks",
+              "name": "tool_search",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "limit": {
+                    "description": "Maximum number of tools to return. Defaults to 8.",
+                    "type": "number"
+                  },
+                  "query": {
+                    "description": "Search query for deferred tools.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "query"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "Reads and sends mail.\n\nSends a mail.",
+              "name": "mcp__example_mail__send_mail",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "to",
+                  "text"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "Lists the newest mail.",
+              "name": "mcp__example_mail__list_mail",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {},
+                "required": [],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/kimi-k3.1-pro:streamGenerateContent?alt=sse"
   },
   "codex-web-search-resume": {
     "body": {

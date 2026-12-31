@@ -13,7 +13,8 @@ use crate::cross::{
 };
 use crate::openai_chat::ChatProfile;
 use crate::openai_responses::{
-    InputItems, ReasoningReplay, carried, freeform, history, namespaces, replay,
+    InputItems, ReasoningReplay, carried, freeform, history, namespaces, replay, search,
+    server_items::{self, Reads},
 };
 use crate::wire::VERBATIM_FORM_KEY;
 use crate::{
@@ -148,6 +149,7 @@ pub(crate) fn for_target<'a>(
     // First, so that every later step finds these tools where it looks for a request's tools.
     if !carried::reads_items(target, &profile) {
         carried::join(&mut draft)?;
+        search::as_function(&mut draft)?;
     }
     if target != DialectId::Gemini {
         crate::gemini::declarations::for_foreign(&mut draft);
@@ -171,8 +173,9 @@ pub(crate) fn for_target<'a>(
             if ctx.messages_profile.forced_tool_without_thinking {
                 tool_thinking::off_for_forced_tools(&mut draft, target);
             }
-            history::openai_items_as_messages(&mut draft, "Anthropic")?;
+            history::openai_items_as_messages(&mut draft, "Anthropic", Reads::Nothing)?;
             history::as_function_calls(&mut draft)?;
+            server_items::audio_parts(&mut draft, "Anthropic")?;
             object_arguments(&mut draft, target)?;
             fold_later_system(&mut draft, target)?;
             crate::anthropic_messages::apply_profile(&mut draft, &ctx.messages_profile)?;
@@ -183,27 +186,38 @@ pub(crate) fn for_target<'a>(
             if ctx.chat_profile.request.forced_tool_without_thinking {
                 tool_thinking::off_for_forced_tools(&mut draft, target);
             }
-            history::openai_items_as_messages(&mut draft, ctx.chat_profile.provider)?;
+            let provider = named_as(ctx.chat_profile.provider, "Chat Completions");
+            history::openai_items_as_messages(&mut draft, provider, Reads::Nothing)?;
             history::as_function_calls(&mut draft)?;
+            server_items::audio_parts(&mut draft, provider)?;
+            history::without_unsaid_turns(&mut draft, &ctx.target(target));
+            let refused = ctx.chat_profile.request.refused_fields;
+            if refused.contains(&PARALLEL_TOOL_CALLS) {
+                without_parallel_calls_field(&mut draft);
+            }
             if ctx.chat_profile.request.leading_system_only {
                 fold_later_system(&mut draft, target)?;
             } else {
                 place_system_for_chat(&mut draft, target);
             }
             media_after_tool_results(&mut draft);
-            parallel_permission_left_out(&mut draft, &ctx.chat_profile);
         }
         DialectId::Gemini => {
             web_search::for_gemini(&mut draft)?;
-            history::openai_items_as_messages(&mut draft, "Gemini")?;
+            history::openai_items_as_messages(&mut draft, "Gemini", Reads::Nothing)?;
             history::as_function_calls(&mut draft)?;
+            server_items::audio_parts(&mut draft, "Gemini")?;
+            one_call_at_a_time(&mut draft);
             freeform::as_functions(&mut draft, target)?;
             object_arguments(&mut draft, target)?;
             fold_later_system(&mut draft, target)?;
         }
         DialectId::BedrockConverse => {
-            history::openai_items_as_messages(&mut draft, "Amazon Bedrock")?;
+            web_search::left_out(&mut draft, target)?;
+            history::openai_items_as_messages(&mut draft, "Amazon Bedrock", Reads::Nothing)?;
             history::as_function_calls(&mut draft)?;
+            server_items::audio_parts(&mut draft, "Amazon Bedrock")?;
+            one_call_at_a_time(&mut draft);
             freeform::as_functions(&mut draft, target)?;
             object_arguments(&mut draft, target)?;
             fold_later_system(&mut draft, target)?;
@@ -215,7 +229,8 @@ pub(crate) fn for_target<'a>(
             }
             // Before the freeform calls, whose outputs tell what a running script reports.
             if !matches!(profile.input_items, InputItems::AsSent) {
-                history::openai_items_as_messages(&mut draft, profile.provider)?;
+                let provider = named_as(profile.provider, "this provider");
+                history::openai_items_as_messages(&mut draft, provider, Reads::of(&profile))?;
             }
             if !profile.custom_tools {
                 history::custom_calls_as_function_calls(&mut draft)?;
@@ -577,15 +592,46 @@ fn cache_key_left_out(d: &mut Draft<'_>, target: DialectId, chat: &ChatProfile) 
     }
 }
 
+// Refusals say what only OpenAI can do and who can't. Chat Completions at OpenAI and a custom
+// provider have OpenAI's profile, and "OpenAI can't" would contradict the rest of the sentence.
+fn named_as(provider: &'static str, otherwise: &'static str) -> &'static str {
+    if provider == "OpenAI" {
+        otherwise
+    } else {
+        provider
+    }
+}
+
 const PARALLEL_TOOL_CALLS: &str = "parallel_tool_calls";
 
 // `parallel_tool_calls: true` only allows parallel calls, so a provider without the field
 // honours it; Codex sends it on every request, and refusing it would refuse all of Codex.
-fn parallel_permission_left_out(d: &mut Draft<'_>, chat: &ChatProfile) {
-    if d.get().parallel_tool_calls == Some(true)
-        && chat.request.refused_fields.contains(&PARALLEL_TOOL_CALLS)
-    {
+fn without_parallel_calls_field(d: &mut Draft<'_>) {
+    if d.get().parallel_tool_calls == Some(true) {
         d.edit().parallel_tool_calls = None;
+        d.leave_out(PARALLEL_TOOL_CALLS.to_owned());
+    }
+    one_call_at_a_time(d);
+}
+
+const ONE_CALL: &str =
+    "Call at most one tool in each reply, and wait for its result before you call the next.";
+
+// Codex sends `parallel_tool_calls: false` for every model it has no entry for, so a model whose
+// provider has no such setting is asked in words. An app in another format that sends it means
+// it, and is told that the provider can't promise it.
+fn one_call_at_a_time(d: &mut Draft<'_>) {
+    let r = d.get();
+    if r.parallel_tool_calls != Some(false) || !r.extras.is_from(DialectId::OpenAiResponses) {
+        return;
+    }
+    let calls = !r.tools.is_empty() && !matches!(r.tool_choice, Some(ToolChoice::None));
+    let out = d.edit();
+    out.parallel_tool_calls = None;
+    if calls {
+        out.system.push(Block::text(ONE_CALL));
+        d.adapt(PARALLEL_TOOL_CALLS.to_owned());
+    } else {
         d.leave_out(PARALLEL_TOOL_CALLS.to_owned());
     }
 }

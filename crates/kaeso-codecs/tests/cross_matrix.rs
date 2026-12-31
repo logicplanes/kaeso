@@ -158,6 +158,36 @@ const CHANGED_TURNS: &[(&str, DialectId, &str)] = &[
         "a developer message between tool results follows the last result",
     ),
     (
+        "codex-compacted",
+        DialectId::AnthropicMessages,
+        "a summary and an image leave a line of text, a turn with only reasoning nothing",
+    ),
+    (
+        "codex-compacted",
+        DialectId::OpenAiChat,
+        "a summary and an image leave a line of text, a turn with only reasoning nothing",
+    ),
+    (
+        "codex-compacted",
+        DialectId::Gemini,
+        "a summary and an image leave a line of text, a turn with only reasoning nothing",
+    ),
+    (
+        "codex-tool-search",
+        DialectId::AnthropicMessages,
+        "searches become calls of a function and their results",
+    ),
+    (
+        "codex-tool-search",
+        DialectId::OpenAiChat,
+        "searches become calls of a function and their results",
+    ),
+    (
+        "codex-tool-search",
+        DialectId::Gemini,
+        "searches become calls of a function and their results",
+    ),
+    (
         "codex-goal",
         DialectId::AnthropicMessages,
         "tool outputs that answer no call become messages",

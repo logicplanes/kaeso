@@ -49,6 +49,6 @@ Anthropics Websuche-Tool geht den umgekehrten Weg: `web_search_20250305`, das `W
 - **Die Grenze.** OpenAIs `max_tool_calls` zählt auch das Öffnen von Seiten und das Suchen in ihnen, ist also enger als `max_uses`. Die Route eines ChatGPT-Abos lehnt `max_tool_calls` ab, daher fällt die Grenze dort weg ([Nutzung eines ChatGPT-Abos](openai-responses.md#nutzung-eines-chatgpt-abos)).
 - **SpaceX** ignoriert `max_tool_calls` und verwirft `blocked_domains` ohne Fehler, daher bekommt es eigene Namen. Sein `max_turns` begrenzt die Runden von Tool-Aufrufen, und eine Runde kann mehr als einmal suchen. Seine übrigen Grenzen gelten auch: höchstens fünf Domains in einer Liste.
 - **Die Suche erzwingen.** Ein `tool_choice`, das `web_search` erzwingt, ist `Unsupported`; mit `auto` und `any` entscheidet das Modell.
-- **Chat Completions** hat keine gehostete Suche, daher wird das Tool dort weggelassen.
+- **Chat Completions und Converse von Amazon Bedrock** haben keine gehostete Suche, daher wird das Tool dort weggelassen.
 
 Wie Suchen eine App in Antworten und Streams erreichen und was mit Suchen geschieht, die eine App zurückschickt, steht unter [weggelassene Tools](cross-format.md#weggelassene-tools).

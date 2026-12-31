@@ -10,6 +10,7 @@ use super::namespaces::{NAMESPACE, flat_name};
 use super::node::Node;
 use super::profile::{InputItems, ResponsesProfile};
 use super::request::decode_tool;
+use super::search;
 use crate::adapt::Draft;
 use crate::wire::{entries_of, type_tag};
 
@@ -39,17 +40,30 @@ struct Named {
     tools: Option<Vec<Box<RawValue>>>,
 }
 
-fn carried(m: &Message) -> Option<&RawItem> {
-    match m.blocks.as_slice() {
-        [Block::Unknown(item)]
-            if item.origin.is(DIALECT)
-                && type_tag(item.raw.as_raw()).ok().flatten().as_deref()
-                    == Some(ADDITIONAL_TOOLS) =>
-        {
-            Some(item)
-        }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Brings {
+    /// `additional_tools`: tools the model has from there on.
+    Tools,
+    /// The output of a search the app ran: the tools it found, which the model can call next.
+    Found,
+}
+
+fn brings(m: &Message) -> Option<(&RawItem, Brings)> {
+    let [Block::Unknown(item)] = m.blocks.as_slice() else {
+        return None;
+    };
+    if !item.origin.is(DIALECT) {
+        return None;
+    }
+    match type_tag(item.raw.as_raw()).ok().flatten().as_deref() {
+        Some(ADDITIONAL_TOOLS) => Some((item, Brings::Tools)),
+        Some(search::OUTPUT) if search::answers_a_call(item) => Some((item, Brings::Found)),
         _ => None,
     }
+}
+
+fn carried(m: &Message) -> Option<&RawItem> {
+    brings(m).and_then(|(item, what)| (what == Brings::Tools).then_some(item))
 }
 
 /// Whether the conversation has `additional_tools` items.
@@ -57,10 +71,29 @@ pub(crate) fn carries_tools(r: &GenerateRequest) -> bool {
     r.messages.iter().any(|m| carried(m).is_some())
 }
 
+/// Where a tool that is not in the request's own `tools` came from.
+pub(super) fn path(r: &GenerateRequest, sent_name: &str) -> Option<String> {
+    let from = r.messages.iter().rev().find_map(|m| {
+        let (item, what) = brings(m)?;
+        let named = read(item)
+            .ok()?
+            .tools
+            .iter()
+            .any(|t| tool_names(t).iter().any(|n| n == sent_name));
+        named.then_some(match what {
+            Brings::Tools => ADDITIONAL_TOOLS,
+            Brings::Found => search::OUTPUT,
+        })
+    })?;
+    Some(format!("input.{from}.{sent_name}"))
+}
+
 fn read(item: &RawItem) -> Result<Item, KppError> {
     item.raw.parse::<Item>().map_err(|e| {
+        let ty = type_tag(item.raw.as_raw()).ok().flatten();
         KppError::invalid_request(format!(
-            "An `additional_tools` input item can't be read: {e}."
+            "This `{}` input item can't be read: {e}.",
+            ty.unwrap_or_default()
         ))
         .with_param("input")
     })
@@ -84,6 +117,28 @@ fn key(tool: &RawValue) -> String {
         .name
         .or_else(|| type_tag(tool).ok().flatten())
         .unwrap_or_default()
+}
+
+/// The names a provider without namespaces gets for `tool` and the tools in it.
+pub(super) fn tool_names(tool: &RawValue) -> Vec<String> {
+    if !is_namespace(tool) {
+        return vec![key(tool)];
+    }
+    let ns = named(tool);
+    let group = ns.name.unwrap_or_default();
+    ns.tools
+        .iter()
+        .flatten()
+        .map(|member| member_name(&group, &key(member)))
+        .collect()
+}
+
+fn member_name(group: &str, own: &str) -> String {
+    if group == NO_NAMESPACE {
+        own.to_owned()
+    } else {
+        flat_name(group, own)
+    }
 }
 
 fn own_names(tools: &[ToolDef]) -> HashSet<String> {
@@ -155,10 +210,7 @@ fn still_offered(item: &RawItem, taken: &mut HashSet<String>) -> Result<Vec<Tool
         let kept: Vec<&RawValue> = members
             .iter()
             .map(AsRef::as_ref)
-            .filter(|member| {
-                let own = key(member);
-                taken.insert(if bare { own } else { flat_name(&group, &own) })
-            })
+            .filter(|member| taken.insert(member_name(&group, &key(member))))
             .collect();
         if bare {
             let mut description = ns.description.as_deref();
@@ -197,12 +249,39 @@ fn replaced(r: &GenerateRequest, items: &[&RawItem]) -> Result<bool, KppError> {
     Ok(false)
 }
 
-/// The tools a provider that doesn't read `additional_tools` items is offered: the request's own
-/// and those of the items, each name once. The request's own definition comes before an item's,
-/// and a later item's before an earlier one's.
+// The items whose tools join the request's own, in the conversation's order, and whether its
+// `additional_tools` items are the former model's list. A search's tools join only where the model
+// can search: without `tool_search`, Codex lists every tool it runs in `tools`.
+fn joining(r: &GenerateRequest) -> Result<(Vec<&RawItem>, bool), KppError> {
+    let mut brought: Vec<(&RawItem, Brings)> = r.messages.iter().filter_map(brings).collect();
+    if brought.is_empty() {
+        return Ok((Vec::new(), false));
+    }
+    let lists: Vec<&RawItem> = brought
+        .iter()
+        .filter_map(|(item, what)| (*what == Brings::Tools).then_some(*item))
+        .collect();
+    let replaced = replaced(r, &lists)?;
+    let mut searches = search::offered_among(&r.tools);
+    if !searches && !replaced {
+        for item in &lists {
+            searches |= read(item)?.tools.iter().any(|t| search::by_app(t));
+        }
+    }
+    brought.retain(|(_, what)| match what {
+        Brings::Tools => !replaced,
+        Brings::Found => searches,
+    });
+    let items = brought.into_iter().map(|(item, _)| item).collect();
+    Ok((items, replaced))
+}
+
+/// The tools a provider that doesn't read `additional_tools` and `tool_search_output` items is
+/// offered: the request's own and those of the items, each name once. The request's own
+/// definition comes before an item's, and a later item's before an earlier one's.
 pub(crate) fn offered(r: &GenerateRequest) -> Result<Cow<'_, [ToolDef]>, KppError> {
-    let items: Vec<&RawItem> = r.messages.iter().filter_map(carried).collect();
-    if items.is_empty() || replaced(r, &items)? {
+    let (items, _) = joining(r)?;
+    if items.is_empty() {
         return Ok(Cow::Borrowed(&r.tools));
     }
     let mut taken = own_names(&r.tools);
@@ -241,35 +320,33 @@ pub fn sent_tools<'a>(
 }
 
 /// Takes `additional_tools` items out of the conversation for a provider that doesn't read them,
-/// and moves the tools it is still to be offered into the request's `tools`.
+/// and moves the tools it is still to be offered into the request's `tools`, with those the app's
+/// searches found.
 pub(crate) fn join(d: &mut Draft<'_>) -> Result<(), KppError> {
     let r = d.get();
-    let items: Vec<(usize, &RawItem)> = r
-        .messages
-        .iter()
-        .enumerate()
-        .filter_map(|(i, m)| Some((i, carried(m)?)))
-        .collect();
-    if items.is_empty() {
+    let (items, replaced) = joining(r)?;
+    let mut names = Vec::new();
+    for (i, m) in r.messages.iter().enumerate() {
+        if let Some(item) = carried(m) {
+            let id = read(item)?.id.unwrap_or_else(|| format!("at {i}"));
+            names.push(format!("additional tools {id}"));
+        }
+    }
+    if items.is_empty() && names.is_empty() {
         return Ok(());
     }
-    let (tools, names) = match offered(r)? {
-        Cow::Borrowed(own) => (own.to_vec(), Vec::new()),
-        Cow::Owned(tools) => {
-            let mut names = Vec::with_capacity(items.len());
-            for (i, item) in items {
-                let id = read(item)?.id.unwrap_or_else(|| format!("at {i}"));
-                names.push(format!("additional tools {id}"));
-            }
-            (tools, names)
-        }
-    };
-    if names.is_empty() {
-        d.leave_out(ADDITIONAL_TOOLS.to_owned());
-    }
+    let tools = offered(r)?.into_owned();
+    let carries = !names.is_empty();
     let r = d.edit();
     r.tools = tools;
-    r.messages = super::history::without(std::mem::take(&mut r.messages), |m| carried(m).is_some());
+    if carries {
+        r.messages =
+            super::history::without(std::mem::take(&mut r.messages), |m| carried(m).is_some());
+    }
+    if replaced {
+        d.leave_out(ADDITIONAL_TOOLS.to_owned());
+        return Ok(());
+    }
     for name in names {
         d.adapt(name);
     }

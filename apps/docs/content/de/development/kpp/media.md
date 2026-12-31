@@ -20,6 +20,8 @@ Audio, Video und Bilder erreichen ein Modell in jedem API-Format in anderer Form
 
 Eine Datei-ID eines Anbieters funktioniert nur bei dem Anbieter, der sie ausgestellt hat ([Dateien](cross-format.md#dateien)). Geminis `videoMetadata` (Ausschnitt und Bildrate) und `mediaResolution` bleiben Extras ihres Parts: Nur Gemini hat sie, und ein Ausschnitt ändert, was das Modell sieht, darum lehnen andere Formate sie ab. Nichts wird umkodiert: Ein Medientyp, für den das Ziel keinen Namen hat, etwa `audio/webm` für Chat Completions, ist `Unsupported`.
 
+Der Part `input_audio` einer Responses-Anfrage geht an OpenAI und andere Responses-Anbieter, wie er gesendet wurde. Für ein anderes Format werden Base64-Daten in `audio_url` ein Audioblock, für den die Tabelle oben gilt. Eine zu OpenAI hochgeladene Aufnahme (`file_id`) oder ein Link ist dort `Unsupported`.
+
 Das Gateway lehnt Audio und Video auch für ein Modell ab, dessen Katalogeintrag `audio` oder `video` nicht unter seinen Eingaben führt, wie bei Bildern und PDFs: `` The model `gpt-4o` does not accept audio. ``
 
 ## Audio- und Bildantworten

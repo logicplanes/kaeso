@@ -14,6 +14,8 @@ mod prompt;
 pub(crate) mod replay;
 mod request;
 pub(crate) mod response;
+pub(crate) mod search;
+pub(crate) mod server_items;
 pub(crate) mod stored;
 pub(crate) mod stream;
 pub(crate) mod wire;

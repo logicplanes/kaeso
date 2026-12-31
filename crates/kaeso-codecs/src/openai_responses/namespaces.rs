@@ -9,6 +9,7 @@ use super::freeform::{CUSTOM, as_function, is_custom};
 use super::node::Node;
 use super::parts::function_call_item;
 use super::request::decode_tool;
+use super::search::{self, DEFER, TOOL_SEARCH, by_app};
 use crate::adapt::Draft;
 use crate::cross::foreign;
 use crate::wire::{entries_of, type_tag};
@@ -82,6 +83,8 @@ fn flatten_tool(
                 return Err(refuse(format!("{ty} tool in a namespace"), &at));
             }
         };
+        // Without tool search, a provider gets every tool at once.
+        f.extras.fields.shift_remove(DEFER);
         if let Some(key) = f.extras.fields.keys().next() {
             return Err(refuse(format!("{at}.{key}"), &format!("{at}.{key}")));
         }
@@ -101,9 +104,7 @@ fn flatten_tool(
 
 /// Where the app defined the tool sent as `sent_name`.
 pub(crate) fn app_path(r: &GenerateRequest, sent_name: &str) -> Option<String> {
-    own_path(r, sent_name).or_else(|| {
-        super::carried::carries_tools(r).then(|| format!("input.additional_tools.{sent_name}"))
-    })
+    own_path(r, sent_name).or_else(|| super::carried::path(r, sent_name))
 }
 
 /// As [`app_path`], for a tool in the request's own `tools`.
@@ -113,6 +114,9 @@ pub(super) fn own_path(r: &GenerateRequest, sent_name: &str) -> Option<String> {
         ToolDef::Unknown(item) if is_custom(item) => serde_json::from_str::<Named>(item.raw.get())
             .is_ok_and(|own| own.name == sent_name)
             .then(|| format!("tools[{i}]")),
+        ToolDef::Unknown(item) if sent_name == TOOL_SEARCH && by_app(item.raw.as_raw()) => {
+            Some(format!("tools[{i}]"))
+        }
         ToolDef::Unknown(item) => {
             let ns = namespace_tool(item)?;
             ns.tools.iter().enumerate().find_map(|(j, child)| {
@@ -213,19 +217,22 @@ fn generate(req: Option<&Request>) -> Option<&GenerateRequest> {
     }
 }
 
-/// The app's names for the tool calls a reply carries: flattened namespace tools, and freeform
-/// tools a target got as function tools ([`super::freeform`]).
+/// The app's names for the tool calls a reply carries: flattened namespace tools, and what a
+/// target got as function tools, freeform tools ([`super::freeform`]) and the app's tool search
+/// ([`super::search`]).
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Namespaces {
     flat: Vec<(String, String, String)>,
     freeform: Vec<String>,
+    searches: bool,
 }
 
 impl Namespaces {
     /// Whether a reply's calls may need the app's names back: always for namespace tools, and
-    /// for freeform tools when the target got them as function tools.
+    /// for freeform tools and a tool search when the target got them as function tools.
     pub(crate) fn renames_calls(&self, target_takes_custom_tools: bool) -> bool {
-        !self.flat.is_empty() || (!self.freeform.is_empty() && !target_takes_custom_tools)
+        !self.flat.is_empty()
+            || ((self.searches || !self.freeform.is_empty()) && !target_takes_custom_tools)
     }
 
     pub(crate) fn of(req: Option<&Request>) -> Namespaces {
@@ -260,7 +267,11 @@ impl Namespaces {
                 }
             }
         }
-        Namespaces { flat, freeform }
+        Namespaces {
+            flat,
+            freeform,
+            searches: search::offered_among(tools),
+        }
     }
 
     pub(crate) fn split(&self, name: &str) -> Option<(&str, &str)> {
@@ -275,6 +286,27 @@ impl Namespaces {
         self.freeform.iter().any(|n| n == name)
     }
 
+    /// Whether a call with this name runs the app's tool search.
+    pub(crate) fn is_search(&self, name: &str) -> bool {
+        self.searches && name == TOOL_SEARCH
+    }
+
+    /// Whether the app gets a call with this name whole, and no function call's argument deltas.
+    pub(super) fn sent_whole(&self, name: &str) -> bool {
+        self.is_freeform(name) || self.is_search(name)
+    }
+
+    /// The prefix of the item id for a call with this name.
+    pub(super) fn id_prefix(&self, name: &str) -> &'static str {
+        if self.is_freeform(name) {
+            "ctc"
+        } else if self.is_search(name) {
+            "tsc"
+        } else {
+            "fc"
+        }
+    }
+
     pub(super) fn call_item(
         &self,
         call_id: &str,
@@ -282,6 +314,9 @@ impl Namespaces {
         arguments: &str,
         id_status: Option<(&str, &str)>,
     ) -> Node {
+        if self.is_search(name) {
+            return search::call_item(call_id, arguments, id_status);
+        }
         let (namespace, own) = match self.split(name) {
             Some((ns, own)) => (Some(ns), own),
             None => (None, name),

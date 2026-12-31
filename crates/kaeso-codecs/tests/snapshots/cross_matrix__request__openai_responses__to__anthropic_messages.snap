@@ -498,6 +498,129 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "codex-compacted": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "Count the words in notes.txt.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "[An earlier part of this conversation was replaced by a summary that is encrypted, and only OpenAI's models can read it, so you don't have what was said there. If you need it, look at the files again or ask the user.]",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "Draw a kite for the title page.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "[Generated an image: A red kite over a hill]",
+              "type": "text"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "text": "The kite is on the title page.",
+              "type": "text"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "text": "Make it blue.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "No, keep it red. How many words are there?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "kimi-k3.1-pro",
+      "output_config": {
+        "effort": "high"
+      },
+      "stream": true,
+      "system": [
+        {
+          "text": "You are Codex, a coding agent. You and the user share a workspace.",
+          "type": "text"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "The workspace is /workspace/notes.",
+          "type": "text"
+        }
+      ],
+      "thinking": {
+        "display": "summarized",
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "disable_parallel_tool_use": true,
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Runs a command and returns its output.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "cmd": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "cmd"
+            ],
+            "type": "object"
+          },
+          "name": "exec_command",
+          "strict": false
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
   "codex-desktop-blank-arguments": {
     "body": {
       "max_tokens": 4096,
@@ -2517,6 +2640,262 @@ expression: outcomes
             "type": "object"
           },
           "name": "exec_command",
+          "strict": false
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "codex-tool-search": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "Send Ada the word count of notes.txt.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_search1",
+              "input": {
+                "query": "send mail"
+              },
+              "name": "tool_search",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "The search found these tools:\n- mcp__example_mail__send_mail\n- mcp__example_mail__list_mail",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_search1",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_count",
+              "input": {
+                "cmd": "wc -w notes.txt"
+              },
+              "name": "exec_command",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "120 notes.txt",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_count",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_mail",
+              "input": {
+                "text": "notes.txt has 120 words.",
+                "to": "ada@example.com"
+              },
+              "name": "mcp__example_mail__send_mail",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "Sent.",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_mail",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_search2",
+              "input": {
+                "query": "play music"
+              },
+              "name": "tool_search",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "The search found no tools.",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_search2",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "Ada has the count. I found no tool that plays music.",
+              "type": "text"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Then add a task to thank her.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "kimi-k3.1-pro",
+      "output_config": {
+        "effort": "high"
+      },
+      "stream": true,
+      "system": [
+        {
+          "text": "You are Codex, a coding agent. You and the user share a workspace.",
+          "type": "text"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "The workspace is /workspace/notes.",
+          "type": "text"
+        }
+      ],
+      "thinking": {
+        "display": "summarized",
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "disable_parallel_tool_use": false,
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "description": "Runs a command and returns its output.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "cmd": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "cmd"
+            ],
+            "type": "object"
+          },
+          "name": "exec_command",
+          "strict": false
+        },
+        {
+          "description": "# Tool discovery\n\nSearches over deferred tool metadata and exposes matching tools for the next model call.\n\nYou have access to tools from the following sources:\n- Example Mail: Reads and sends mail.\n- Example Tasks",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "description": "Maximum number of tools to return. Defaults to 8.",
+                "type": "number"
+              },
+              "query": {
+                "description": "Search query for deferred tools.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          },
+          "name": "tool_search"
+        },
+        {
+          "description": "Reads and sends mail.\n\nSends a mail.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "to",
+              "text"
+            ],
+            "type": "object"
+          },
+          "name": "mcp__example_mail__send_mail",
+          "strict": false
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Lists the newest mail.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "name": "mcp__example_mail__list_mail",
           "strict": false
         }
       ]

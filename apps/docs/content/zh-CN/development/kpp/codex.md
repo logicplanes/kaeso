@@ -15,7 +15,7 @@ Codex 对话包含只有 OpenAI 的 Responses API 能读取的 item。OpenAI 收
 | --- | --- |
 | `custom_tool_call`（自由格式工具，例如 Codex 的 `apply_patch`） | 以该工具命名的 `Block::ToolCall`（带 `namespace` 时为 `<namespace>__<name>`），其 `input` 文本作为参数 `input` |
 | `custom_tool_call_output` | `Block::ToolResult`，按 `function_call_output` 的方式读取 |
-| `local_shell_call` | 名为 `local_shell` 的 `Block::ToolCall`，其 `action` 对象作为参数 |
+| `local_shell_call` | 名为 `local_shell` 的 `Block::ToolCall`，其 `action` 对象作为参数；没有 `call_id` 时使用其 `id` |
 | `local_shell_call_output` | 对应其 `id` 所指调用的 `Block::ToolResult`；Codex 改为发送 `function_call_output` |
 
 转换后的调用并入相邻的助手轮次，转换后的结果并入相邻的用户轮次，与 `function_call` 和 `function_call_output` 项相同。并行调用仍是一个轮次，其结果紧随其后，这是 Chat Completions 的要求。
@@ -61,3 +61,29 @@ Codex 把它不信任的文本（例如线程的目标 `goal_objective`、已批
 - **省略。** `id`、`namespace` 以及描述该 item 的其他字段。每个 item 都列在 `kaeso-adapted` 中，例如 `tool output fco_…`。
 
 带有 `encrypted_content` 的输出（例如记忆钩子的输出）只有 OpenAI 能读取，在其他服务商处均为 `Unsupported`。Fixture：`openai_responses/requests` 中的 `codex-goal*.json`、`codex-tool-output-parts.json` 和 `codex-hook-encrypted.json`。
+
+## 工具搜索
+
+工具很多时，例如接入多个 MCP 服务器时，Codex 只列出一部分，并加上 OpenAI 的 `tool_search` 工具，带 `execution: "client"`：其余工具由 Codex 自己搜索，并在 `tool_search_output` item 中返回结果。OpenAI 收到原样内容。其他所有服务商，无论哪种格式，都把它当作普通工具收到：
+
+- **工具本身**变为名为 `tool_search` 的函数，保留自己的说明和参数。`kaeso-adapted` 以路径列出它，例如 `tools[3]`。
+- **对话中的搜索**变为一次调用及其结果，结果列出找到的工具名称。
+- **找到的工具**按 [`additional_tools` item](#对话中的工具) 的规则加入请求的工具，每个名称只出现一次。如果请求中没有 `tool_search` 工具，它们不会加入，因为此时 `tools` 已列出 Codex 运行的全部工具。
+- **回复。** 对 `tool_search` 的调用以 `tool_search_call` item 返回，其 `arguments` 是对象，`id` 以 `tsc_` 开头。流式回复在调用完整后一次性发送该 item。
+
+没有工具搜索的服务商无法稍后加载工具，因此会立即收到带 `defer_loading: true` 的函数工具，但不带该字段，`kaeso-left-out` 会列出它。由 OpenAI 自己运行的 `tool_search` 连同其调用和输出一起省略。如果另有函数工具也叫 `tool_search`，与 Codex 的工具并存时为 `Unsupported`。Fixture：`openai_responses/requests/codex-tool-search.json`。
+
+## 压缩过的对话与生成的图片
+
+OpenAI 会用 `compaction` 或 `context_compaction` item（旧版 Codex 中为 `compaction_summary`）替换长对话的开头，并把生成的图片留作 `image_generation_call`。OpenAI 收到这些 item 的原样内容，自定义服务商也是如此，因为它可能是 OpenAI 前面的代理（`ResponsesProfile::openai_items`）。其他所有服务商，无论哪种格式，在原位置收到：
+
+- **加密的摘要**只有 OpenAI 能读取，因此变为一条 `user` 消息，说明对话较早的部分缺失。`kaeso-left-out` 列出该 item 的类型。SpaceX 会收回它自己的摘要。
+- **可读的摘要**变为一条包含其文本的 `user` 消息，并在 `kaeso-adapted` 中列出，例如 `compaction cmp_…`。
+- **没有摘要的 item** 被省略。
+- **生成的图片**变为助手的一行文字，附上图片描述：`[Generated an image: …]`，不含图片。SpaceX 收到原样的 item。
+
+`compaction_trigger` 要求服务商生成这样的摘要。当 Codex 的服务商名为 `OpenAI`，或设置了 `remote_compaction = "v2"` 时，Codex 会发送它。只有 OpenAI 能响应，因此在其他服务商处为 `Unsupported`，错误信息会指出需要修改的设置。Fixture：`openai_responses/requests/codex-compacted.json`。
+
+## 每次只调用一个工具
+
+对于目录中没有的模型，Codex 会发送 `parallel_tool_calls: false`。Gemini、Amazon Bedrock 以及配置文件拒绝该字段的 Chat Completions 服务商没有这种设置。因此，Responses 格式的请求会在系统提示词末尾加上一句话，要求每次只调用一个工具，`kaeso-adapted` 会列出 `parallel_tool_calls`。没有工具的请求会省略该字段，并在 `kaeso-left-out` 中列出。来自其他格式的应用时，`false` 在这些服务商处仍为 `Unsupported`，因为服务商无法保证。
