@@ -4,6 +4,7 @@
 //! kept stay as they were counted.
 
 use std::ops::Not;
+use std::sync::atomic::{AtomicI32, Ordering};
 
 use kaeso_core::calendar::Zone;
 use rust_decimal::Decimal;
@@ -225,10 +226,34 @@ fn latest(zone: &Zone, now: OffsetDateTime) -> Date {
     zone.date(now).saturating_add(AHEAD)
 }
 
+/// The run beside which a gateway found no rows of another: looking for them reads every day. When
+/// another gateway ends one unnoticed, its rows aren't shown and go before the next run begins.
+#[derive(Debug, Default)]
+pub struct Tidied(AtomicI32);
+
+impl Tidied {
+    // Runs are counted from 1.
+    const NONE: i32 = 0;
+
+    fn is(&self, run: &Run) -> bool {
+        self.0.load(Ordering::Relaxed) == run.run
+    }
+
+    fn set(&self, run: Option<&Run>) {
+        self.0
+            .store(run.map_or(Self::NONE, |r| r.run), Ordering::Relaxed);
+    }
+}
+
 /// Brings usage by day a step nearer to `zone`: one day counted, some rows of an earlier run
 /// deleted, or a day repaired that an older gateway wrote beside. Each is short, as writes wait
 /// for it, and what is done stays done when it is interrupted. One gateway at a time takes them.
-pub async fn step(pool: &PgPool, zone: &Zone, now: OffsetDateTime) -> Result<Step, StoreError> {
+pub async fn step(
+    pool: &PgPool,
+    tidied: &Tidied,
+    zone: &Zone,
+    now: OffsetDateTime,
+) -> Result<Step, StoreError> {
     let all = runs(pool).await?;
     let active = all.iter().find(|r| r.active);
     let counting = all.iter().find(|r| !r.active);
@@ -239,7 +264,8 @@ pub async fn step(pool: &PgPool, zone: &Zone, now: OffsetDateTime) -> Result<Ste
     if let Some(run) = counting
         && (is_shown || run.zone != *zone)
     {
-        // The zone changed while it was being counted.
+        // The zone changed while it was being counted, perhaps by another gateway.
+        tidied.set(None);
         let mut tx = pool.begin().await?;
         hold(&mut tx).await?;
         sqlx::query!("DELETE FROM usage_zone_runs WHERE run = $1", run.run)
@@ -248,8 +274,14 @@ pub async fn step(pool: &PgPool, zone: &Zone, now: OffsetDateTime) -> Result<Ste
         tx.commit().await?;
         return Ok(Step::Going);
     }
-    if tidy(pool, active).await? {
-        return Ok(Step::Going);
+    // Always looked for before a run begins or goes on: rows of an ended one that come to lie before
+    // its seam would be shown.
+    let settled = active.filter(|_| is_shown && counting.is_none());
+    if settled.is_none_or(|run| !tidied.is(run)) {
+        if tidy(pool, active).await? {
+            return Ok(Step::Going);
+        }
+        tidied.set(settled);
     }
     match (counting, active) {
         (Some(run), _) => count_next(pool, run, active, now).await,

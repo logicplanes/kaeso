@@ -38,6 +38,7 @@ pub struct Inner {
     pub limits: Arc<dyn crate::model_api::hooks::Limits>,
     pub sink: Arc<dyn crate::model_api::hooks::Sink>,
     pub usage: crate::services::usage::Batch,
+    pub usage_days_tidied: kaeso_store::pg::zone_days::Tidied,
     pub distrusted: crate::services::limits::Distrusted,
     pub rebuilds: crate::services::limits::Rebuilds,
     pub others: crate::services::limits::others::Others,
@@ -171,6 +172,7 @@ impl AppState {
                 .sink
                 .unwrap_or_else(|| Arc::new(crate::services::logs::Recorder)),
             usage: crate::services::usage::Batch::new(journal),
+            usage_days_tidied: kaeso_store::pg::zone_days::Tidied::default(),
             distrusted: crate::services::limits::Distrusted::default(),
             rebuilds: crate::services::limits::Rebuilds::default(),
             others: crate::services::limits::others::Others::default(),
