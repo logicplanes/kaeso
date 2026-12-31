@@ -187,7 +187,7 @@ docker compose exec gateway kaeso-instance openapi > openapi.json
 路由相对于 `/platform/v1`。[`openapi.json`](#openapi-文档) 列出了每个路由及其字段。
 
 - `auth/*`：首次设置、登录方式、密码和双重验证登录、登录链接、重置密码、使用 OpenID Connect 或 SAML 的单点登录（其服务提供方元数据位于 `auth/saml/{org}/metadata`）、会话、实例允许该地址时的注册，以及邀请。`auth/session` 返回用户、其带有角色和权限的成员身份以及每个成员身份能否创建平台密钥（`can_mint_platform_keys`）、管理该账户的组织（`managed_by`），以及能否创建组织（`can_create_orgs`）。
-- `me`、`me/*`：您的个人资料、头像和语言（`locale`：`auto`、`en`、`de` 或 `zh-CN`）、电子邮件地址、密码、双重验证和恢复码。还有您的会话、成员身份、密钥、通知和智能体、汇率（`exchange-rates`），以及创建组织和删除账户。
+- `me`、`me/*`：您的个人资料、头像和语言（`locale`：`auto`、`en`、`de` 或 `zh-CN`）、电子邮件地址、密码、双重验证和恢复码。还有您的会话、成员身份、密钥、通知和智能体、您所有组织今天的情况（`today`）、汇率（`exchange-rates`），以及创建组织和删除账户。
 - `share/{token}`：[共享链接](../console/share-usage.md)显示的内容及其预览图（`share/{token}/image.png`）。面向所有人的链接无需登录；仅限成员的链接需要该组织某位成员的控制台会话，且符合组织的登录规则；API 密钥和智能体无法打开它。
 - `notifications/unsubscribe`：邮件末尾的链接：`GET` 说明它会停止哪封邮件，`POST` 关闭该邮件。它不需要会话，并且为了邮件应用的一键退订（RFC 8058）也不需要 `Origin`；链接中的签名令牌即为凭证。
 - `orgs/{org}/*`：组织及其头像、成员、邀请、角色和权限，以及项目。还有 Kaeso 调用的服务商、服务商密钥、自定义服务商（`custom-providers`）、MCP 服务器及其工具（`mcp-servers`）、项目能否使用响应缓存（`response-cache`）、安全设置及允许的网络（`security/allowed-networks`）、SCIM 预配（`scim`）、组织限额及其预览（`limits`、`limits/preview`）和它们可以统计的模型（`limits/models`）、防护规则（`guardrails`）、共享链接（`shared-links`）、项目能否在服务商处保存响应（`stored-responses`）、调用即将停用模型的项目（`deprecations`）、平台密钥及其允许的网络、Webhook 及其投递（`webhooks`）、日志设置和存储、当前情况（`overview`）、用量及其时间线（`usage/timeline`）、与上一时段对比的最大分组（`usage/split`）和首末日期（`usage/span`）、审计日志、所有权转让、删除和恢复。

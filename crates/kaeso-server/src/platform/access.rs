@@ -314,7 +314,7 @@ impl ProjectScope {
 #[derive(Clone, Debug)]
 pub struct Ctx(Arc<CtxInner>);
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct CtxInner {
     pub request_id: RequestId,
     pub now: OffsetDateTime,
@@ -639,6 +639,19 @@ pub(crate) async fn rights_in(
     match found {
         Ok((_, scope)) => Ok(scope.map(|s| s.rights)),
         Err(ApiError::NotFound(_) | ApiError::AddressNotAllowed(_)) => Ok(None),
+        Err(e) => Err(e),
+    }
+}
+
+/// The session's context in `org`, as a request to it would have it; none where it refuses the session.
+pub(crate) async fn in_org(state: &AppState, ctx: &Ctx, org: OrgId) -> ApiResult<Option<Ctx>> {
+    match org_scope(state, &ctx.0, org, None, false).await {
+        Ok((scope, _)) => Ok(Some(Ctx(Arc::new(CtxInner {
+            org: Some(scope),
+            project: None,
+            ..CtxInner::clone(&ctx.0)
+        })))),
+        Err(e) if e.status().is_client_error() => Ok(None),
         Err(e) => Err(e),
     }
 }

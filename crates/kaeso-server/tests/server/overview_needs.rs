@@ -134,7 +134,7 @@ fn spent<'a>(project: &'a str, at: OffsetDateTime, cost: &'static str) -> Used<'
 }
 
 // One of each kind in one project.
-async fn one_of_each(env: &Env) {
+pub(crate) async fn one_of_each(env: &Env) {
     let p = env.project.as_str();
     refused_key(env, p).await;
     budget(env, p, json!({ "hard": false })).await;
@@ -297,20 +297,20 @@ async fn one_of_each_kind_is_listed_the_most_urgent_first() {
     }
 }
 
-struct Reader {
-    cookie: String,
+pub(crate) struct Reader {
+    pub(crate) cookie: String,
     id: String,
 }
 
 impl Reader {
-    async fn join(env: &Env) -> Reader {
+    pub(crate) async fn join(env: &Env) -> Reader {
         let invite = json!({ "email": "reader@example.com", "role": "member" });
         let (cookie, id) = common::join_first_project(&env.app, &env.owner, invite, "Reader").await;
         Reader { cookie, id }
     }
 
     // Leaves the member only `org` in the organization, and `project` in the first project.
-    async fn may(&self, env: &Env, org: &[&str], project: &[&str]) {
+    pub(crate) async fn may(&self, env: &Env, org: &[&str], project: &[&str]) {
         let of_org = format!("/orgs/{}/members/{}", env.owner.org_id, self.id);
         let of_project = format!(
             "/orgs/{}/projects/{}/members/{}",

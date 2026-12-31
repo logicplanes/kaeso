@@ -546,7 +546,7 @@ async fn a_young_month_is_projected_from_the_whole_days_there_are() {
 }
 
 // An install in that zone that has kept quarter hours for a year.
-async fn env_at(zone: &str, now: OffsetDateTime) -> Env {
+pub(crate) async fn env_at(zone: &str, now: OffsetDateTime) -> Env {
     let env = env().await;
     env.app.clock.set(now);
     sqlx::query("UPDATE usage_quarter_hours_since SET since = $1")
@@ -562,7 +562,7 @@ async fn env_at(zone: &str, now: OffsetDateTime) -> Env {
     env
 }
 
-fn ten(project: &str, at: OffsetDateTime) -> Used<'_> {
+pub(crate) fn ten(project: &str, at: OffsetDateTime) -> Used<'_> {
     Used {
         project,
         at,
