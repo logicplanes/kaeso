@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE announcements SET listed = (id = ANY($1)) WHERE listed <> (id = ANY($1))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1d3ea96ba7b5333eb284d6c8afa897fa6f726c25e93ecea89e3ebac46b6fa760"
+}

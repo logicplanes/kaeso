@@ -1,5 +1,6 @@
 pub mod account;
 pub mod agents;
+pub mod announcements;
 pub mod kaeso_feedback;
 pub mod keys;
 pub mod mcp_connections;
@@ -90,6 +91,9 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Me(AccountKeysManage), routes!(keys::disable)))
         .routes(s.route(Access::Me(AccountKeysManage), routes!(keys::enable)))
         .routes(s.route(Access::Me(AccountKeysManage), routes!(keys::archive)))
+        .routes(s.route(Access::Session, routes!(announcements::list)))
+        .routes(s.route(Access::Session, routes!(announcements::seen)))
+        .routes(s.route(Access::Session, routes!(announcements::picture)))
         .routes(s.route(Access::Me(AccountView), routes!(whats_new::get)))
         .routes(s.route(Access::Session, routes!(whats_new::seen)))
         .routes(s.route(Access::Session, routes!(sso::list)))

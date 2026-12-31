@@ -98,6 +98,7 @@ services:
       KAESO_LOGS_FLUSH_INTERVAL: 500ms
       KAESO_USAGE_REPORT: "off"
       KAESO_FEEDBACK: "false"
+      KAESO_ANNOUNCEMENTS: "false"
       KAESO_UPDATES_RELEASES_URL: http://releases:8080/repos/logicplanes/kaeso/releases
       KAESO_UPDATER_URL: http://releases:8080/updater/
       KAESO_UPDATER_TOKEN: development-updater-token-not-a-secret

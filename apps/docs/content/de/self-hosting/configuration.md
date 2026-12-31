@@ -451,6 +451,12 @@ Wie Kaeso installiert wurde: `compose`, mit dem Installer oder Docker Compose, o
 
 Der anonyme [Nutzungsbericht](usage-report.md), einmal am Tag nach einer Release-Suche. Nicht gesetzt, wird nichts gesendet, bis ein Instanz-Admin in der Konsole zustimmt; `on` sendet ihn ohne zu fragen, für Installationen, bei denen sich niemand anmeldet; `off` sendet ihn nie und fragt nicht. Mit `updates.check` aus wird er auch nicht gesendet.
 
+#### `KAESO_ANNOUNCEMENTS`
+
+`announcements` · Bool · Standard `true`
+
+Jeder Person einmal beim Öffnen der Konsole zeigen, was die Entwickler von Kaeso ankündigen. Das Gateway holt Ankündigungen nach einer Release-Suche von dem Server, von dem die Liste der Releases kommt, prüft, dass Kaeso sie signiert hat, und liefert ihre Bilder selbst aus, sodass ein Browser niemand anderen fragt. Zurück geht nichts: Niemand erfährt, wer eine gesehen hat. Aus holt keine, ebenso `updates.check` aus. Instanz-Admins schalten sie auch in der Konsole aus.
+
 #### `KAESO_FEEDBACK`
 
 `feedback` · Bool · Standard `true`

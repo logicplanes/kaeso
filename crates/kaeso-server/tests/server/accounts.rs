@@ -609,7 +609,8 @@ async fn a_pending_email_change_or_a_portal_sign_in_never_stops_an_account_from_
 
 /// What goes with an account. Its row stays without a name, so nothing cascades from it: each of
 /// these goes with the membership or is deleted.
-const GOES: [&str; 14] = [
+const GOES: [&str; 15] = [
+    "announcement_seen.user_id",
     "limits.user_id",
     "notification_digest.user_id",
     "notification_mutes.user_id",
@@ -707,6 +708,8 @@ async fn a_deleted_account_leaves_nothing_of_the_person_behind() {
          INSERT INTO notification_mutes (user_id, org_id) VALUES (ADA, ORG); \
          INSERT INTO notification_digest (id, user_id, kind, org_id, payload) VALUES (gen_random_uuid(), ADA, 'key_expiry', ORG, '{}'); \
          INSERT INTO notifications_sent (user_id, kind, subject, sent_on) VALUES (ADA, 'key_expiry', 'key', current_date); \
+         INSERT INTO announcements (id, ends_at, withdrawn) VALUES (ORG, now() + interval '1 day', true); \
+         INSERT INTO announcement_seen (user_id, announcement_id) VALUES (ADA, ORG); \
          INSERT INTO agent_clients (id, name, redirect_uris, created_at) VALUES (ORG, 'Client', '{http://127.0.0.1/}', now()); \
          INSERT INTO portal_grants (id, user_id, org_id, project_id, client_id, redirect_uri, created_at) VALUES (gen_random_uuid(), ADA, ORG, PROJECT, ORG, 'http://127.0.0.1/', now()); \
          INSERT INTO key_provisions (id, org_id, project_id, user_id, issued_by, name, request, created_at, expires_at) \

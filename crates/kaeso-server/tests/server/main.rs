@@ -5,6 +5,7 @@ mod agent_protection;
 mod agents;
 mod alias_routes;
 mod alias_spellings;
+mod announcements;
 mod answer_headers;
 mod api_url;
 mod app_handoff;

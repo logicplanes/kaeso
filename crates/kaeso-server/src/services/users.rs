@@ -388,6 +388,7 @@ pub async fn delete(
     let limited = kaeso_store::pg::limits::delete_all_of_user(&mut *tx, user.uuid()).await?;
     kaeso_store::pg::key_provisions::withdraw_of_user(&mut *tx, user.uuid(), at).await?;
     kaeso_store::pg::notifications::forget_user(&mut *tx, user.uuid()).await?;
+    kaeso_store::pg::announcements::forget_user(&mut *tx, user.uuid()).await?;
     totp::remove(&mut *tx, user.uuid()).await?;
     kaeso_store::pg::tokens::delete_of_user(&mut *tx, user.uuid()).await?;
     if let Some(avatar) = users::delete_personal_data(&mut *tx, user.uuid(), at).await? {

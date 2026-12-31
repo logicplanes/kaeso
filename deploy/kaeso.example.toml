@@ -11,6 +11,9 @@ search_engines = false
 # The anonymous daily usage report to update.kaeso.app: empty leaves it to instance admins, and nothing is sent until
 # one agrees in the console; `true` sends it without asking; `false` never sends it.
 usage_report = ""
+# What Kaeso's maintainers announce, once to each person who opens the console; the gateway fetches it after a release
+# check and nothing is sent back. `false` fetches none.
+announcements = true
 # Feedback people send from the console's account menu, through the gateway to update.kaeso.app; `false` hides it.
 feedback = true
 

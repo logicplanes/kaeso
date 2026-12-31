@@ -69,6 +69,7 @@ pub struct Config {
     #[serde(default, deserialize_with = "maybe_bool")]
     pub usage_report: Option<bool>,
     pub feedback: bool,
+    pub announcements: bool,
     pub key_failures: KeyFailuresConfig,
     pub kpmr: KpmrConfig,
     pub exchange_rates: ExchangeRatesConfig,

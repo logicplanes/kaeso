@@ -5,7 +5,7 @@ pub const MAX_BYTES: usize = 64 * 1024;
 
 // One key per line, in the key list form `<key id>:<base64 Ed25519 key>` or
 // `<key id>:ml-dsa-87:<base64 key>`; scripts/release-signature.mjs signs with the same list.
-const KEYS: &str = include_str!("../data/release-keys.txt");
+pub(crate) const KEYS: &str = include_str!("../data/release-keys.txt");
 
 pub fn built_in_keys() -> Vec<PublicKey> {
     KEYS.lines()
