@@ -260,9 +260,9 @@ def test_docker_waits_for_the_gateway_to_drain_before_it_kills_it(services):
 
 
 def test_the_gateway_may_open_a_connection_to_a_provider_for_every_app_connection(services):
-    max_connections = 4096
+    max_connections = waiting = 4096
     nofile = services["gateway"]["ulimits"]["nofile"]
-    assert nofile["soft"] == nofile["hard"] >= 2 * max_connections + 256
+    assert nofile["soft"] == nofile["hard"] >= 2 * max_connections + waiting + 256
 
 
 def test_caddy_closes_idle_connections_to_the_gateway_before_the_gateway_does():

@@ -3130,6 +3130,7 @@ dependencies = [
  "reqwest",
  "resvg",
  "rust_decimal",
+ "rustix",
  "ruzstd",
  "secrecy",
  "semver",
