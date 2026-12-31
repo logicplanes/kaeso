@@ -534,7 +534,7 @@ function LocalItems({
           </Menu.Item>
         </>
       ) : (
-        <Menu.Item icon={icons.playground} disabled={busy} onClick={() => void shell.localStart(name)}>
+        <Menu.Item icon={icons.terminal} disabled={busy} onClick={() => void shell.localStart(name)}>
           {t("local.start")}
         </Menu.Item>
       )}

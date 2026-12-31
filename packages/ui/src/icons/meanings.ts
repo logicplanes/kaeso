@@ -109,6 +109,7 @@ export const iconMeanings = {
     file: "File",
     audio: "Sound",
     code: "Code",
+    terminal: "A terminal, or a command for one",
     keyboard: "Keyboard shortcuts",
     mail: "Email, or feedback",
     help: "Help and documentation",

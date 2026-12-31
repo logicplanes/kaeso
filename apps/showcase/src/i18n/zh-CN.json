@@ -2549,5 +2549,7 @@
   "for news, whose foot holds the way out": "用于消息，关闭按钮位于底部",
   "A large picture above the title, to the dialog's edges, 16:9, with what it shows for people who can't see it. It scrolls with the title and the text, and there is no close circle on it: the foot holds the way out.": "标题上方的大图，延伸到对话框边缘，比例为 16:9，并为看不到图片的人附上说明。它随标题和文本一起滚动，图片上没有圆形关闭按钮：关闭按钮位于底部。",
   "Where a picture alone in its paragraph is loaded from, by the address the text gives it; without an answer it stays a link. For a text whose pictures the page itself serves. Keep the function the same between renders.": "单独成段的图片按文本中给出的地址从何处加载；没有返回值时仍为链接。适用于由页面自己提供图片的文本。请在多次渲染之间保持同一个函数。",
-  "What it holds is a text to read: its body has the focus, so the keys scroll it, and Enter presses no button by itself.": "其中是供阅读的文本：焦点位于文本上，因此按键会滚动文本，Enter 不会自行按下任何按钮。"
+  "What it holds is a text to read: its body has the focus, so the keys scroll it, and Enter presses no button by itself.": "其中是供阅读的文本：焦点位于文本上，因此按键会滚动文本，Enter 不会自行按下任何按钮。",
+  "A terminal, or a command for one": "终端，或要在终端中运行的命令",
+  "Starting an install, in the app for Windows and Linux": "启动某个安装，在 Windows 和 Linux 版应用中"
 }

@@ -9,6 +9,7 @@ export { Bell } from "./drawings/bell.js";
 export { Blocked } from "./drawings/blocked.js";
 export { Board } from "./drawings/board.js";
 export { Broadcast } from "./drawings/broadcast.js";
+export { Bubble } from "./drawings/bubble.js";
 export { Building } from "./drawings/building.js";
 export { Bulb } from "./drawings/bulb.js";
 export { Calendar } from "./drawings/calendar.js";
