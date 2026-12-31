@@ -36,7 +36,7 @@ function setting(name) {
   executable(
     join(bin, "rustc"),
     `case "$*" in
-  -vV) printf '%s\\n' "\${COMPILER:-${COMPILER}}" "host: x86_64-unknown-linux-gnu" "LLVM version: 23.1.5" ;;
+  -vV) printf '%s\\n' "\${COMPILER:-${COMPILER}}" "host: \${HOST:-x86_64-unknown-linux-gnu}" "LLVM version: 23.1.5" ;;
   "--print target-libdir") echo "${dir}/sysroot/lib/lib" ;;
   *) for f in $FOUND; do printf 'pgo-view-counts: %s\\nblock-frequency-info: %s\\n - : float = 1.0, int = 8, count = 6\\n\\n' "$f" "$f" >&2; done
      echo "warning: something else" >&2; echo artifact; exit "\${RUSTC_EXIT:-0}" ;;
@@ -88,6 +88,29 @@ test("a build without a profile runs cargo as it is, and only a release's needs 
     assert.equal(run(["check"], env).status, 0);
   }
   refused(run(["verify", "."], { PROFILE: "dist" }), /needs a recorded profile/);
+});
+
+test("on arm64 only the build that records asks the linker for closer stubs", linux, () => {
+  const { run, record } = setting("stubs");
+  const HOST = "aarch64-unknown-linux-gnu";
+  const closer = "-Clink-arg=-Wl,--stub-group-size=67108864";
+  const flags = (env) => run(["cargo", "build"], env).stdout.split("|")[1];
+  assert.equal(flags({ PGO: "record", HOST }), `-Cprofile-generate=/nonexistent ${closer}`);
+  assert.equal(flags({ PGO: "record" }), "-Cprofile-generate=/nonexistent");
+  assert.doesNotMatch(flags({ PGO: record(), HOST }), /stub-group/);
+  assert.equal(flags({ PGO: "none", HOST }), "");
+});
+
+test("every build says how much of a call's reach on arm64 its code takes", linux, () => {
+  const { dir, source, run } = setting("reach");
+  mkdirSync(join(source, "target/dist"), { recursive: true });
+  writeFileSync(join(source, "target/dist/kaeso-instance"), "a gateway");
+  executable(join(dir, "sysroot/lib/bin/size"), `printf '%s\\n' "$3  :" "section size addr" ".text.unlikely 7 0" ".text 104857600 64" ".rodata 9 0"\n`);
+  for (const PGO of ["none", "record"]) {
+    const said = run(["check"], { PGO });
+    assert.equal(said.status, 0, said.stderr);
+    assert.match(said.stdout, new RegExp(`\\(PGO=${PGO}\\) takes 100 of the 128 MB`));
+  }
 });
 
 test("a profile recorded for this source, compiler and architecture is taken", linux, () => {

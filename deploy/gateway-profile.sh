@@ -65,10 +65,21 @@ verify() {
   esac
 }
 
+# A call on arm64 reaches 128 MB. For one that goes further the linker writes a stub, and it puts the stubs behind
+# each 127 MB of code, so with many of them the last lie out of reach: "relocation truncated to fit:
+# R_AARCH64_CALL26". The gateway that records counts every branch it takes, which makes it about twice as large as the
+# one a release ships, and it passed that limit first. In groups of 64 MB every call reaches its stub, however large
+# the program gets. If a build without a recording ever stops with the same error, it needs the same option; `check`
+# writes how large each build's code is.
+arm64_stubs=-Clink-arg=-Wl,--stub-group-size=67108864
+
 run() {
   case "$mode" in
     none) exec "$@" ;;
-    record) flags=-Cprofile-generate=/nonexistent ;;
+    record)
+      flags=-Cprofile-generate=/nonexistent
+      if [[ "$(target)" == aarch64-* ]]; then flags+=" $arm64_stubs"; fi
+      ;;
     *)
       flags="-Cprofile-use=$profile/gateway.profdata -Cllvm-args=-pgo-view-counts=text"
       mkdir -p "$matched"
@@ -103,7 +114,16 @@ compile() {
   return "$status"
 }
 
+# How much code a build has, of the 128 MB a call on arm64 reaches without a stub.
+size_of_code() {
+  local code gateway="target/$PROFILE/kaeso-instance"
+  [[ -f "$gateway" ]] || return 0
+  code="$(size -A -d "$gateway" | awk '$1 == ".text" { print $2 }')"
+  echo "gateway-profile: the gateway's code (PGO=$mode) takes $((code / 1048576)) of the 128 MB a call on arm64 reaches"
+}
+
 check() {
+  size_of_code
   if [[ "$mode" == none || "$mode" == record ]]; then return; fi
   rustup component add llvm-tools
   local ran found share
