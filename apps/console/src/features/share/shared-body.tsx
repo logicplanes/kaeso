@@ -14,6 +14,7 @@ import { colorsOf, useRoom } from "~/kaeso/tiles/drawing";
 import { TilesHead } from "~/kaeso/tiles/head";
 import { TilesStrip } from "~/kaeso/tiles/strip";
 import { Tiles, TILES_REST } from "~/kaeso/tiles/tiles";
+import { knownZone } from "~/format/zone";
 import { OtherDays } from "~/kaeso/analytics/other-days";
 import { BudgetKey, SharedBudgets } from "./shared-budgets";
 import {
@@ -86,7 +87,7 @@ function View({ choices, ...frame }: Frame & { choices: Choices }) {
   if (v.kind === "budget")
     return (
       <Page {...frame} legend={<BudgetKey v={v} />}>
-        <SharedBudgets v={v} zone={stage === "paper" ? v.time_zone : undefined} />
+        <SharedBudgets v={v} zone={stage === "paper" ? knownZone(v.time_zone) : undefined} />
       </Page>
     );
   if (v.days.every((r) => !r.requests))
@@ -117,7 +118,7 @@ function counted(v: SharedView, paper: boolean): string {
   const at = countedAt(v);
   if (paper)
     return t("kaeso.share.countedOnPaper", "Counted on {when}", {
-      when: dateFormatter({ day: "numeric", month: "long", year: "numeric", ...CLOCK, timeZone: v.time_zone, timeZoneName: "short" }, locale())(at),
+      when: dateFormatter({ day: "numeric", month: "long", year: "numeric", ...CLOCK, timeZone: knownZone(v.time_zone), timeZoneName: "short" }, locale())(at),
     });
   if (v.live) return t("kaeso.share.upToDate", "Up to date, {time}", { time: dateFormatter(CLOCK, locale())(at) });
   return t("kaeso.share.counted", "Counted {when}", { when: formatDate(at, { time: true }) });

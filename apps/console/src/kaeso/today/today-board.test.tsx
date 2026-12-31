@@ -32,6 +32,12 @@ describe("the organization's overview", () => {
     expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(25);
   });
 
+  it("is there in a browser that doesn't know the install's time zone yet", async () => {
+    on("GET", OF_ORG, overview({ time_zone: "America/Not_Yet" }));
+    await renderApp(`/orgs/${ORG}`);
+    expect(await dial()).toHaveAttribute("aria-valuetext", "400, 11% more than usual");
+  });
+
   it("swaps a small dial with the large one, and tells a quarter hour by the arrow keys", async () => {
     const { user } = await renderApp(`/orgs/${ORG}`);
     await dial();

@@ -62,6 +62,14 @@ describe("Analytics", () => {
     }
   });
 
+  it("shows the hours of a day in a browser that doesn't know the install's time zone yet", async () => {
+    const steps = ["2026-10-14T08:00:00Z", "2026-10-14T09:00:00Z"];
+    const day = { step: "hour" as const, time_zone: "America/Not_Yet", from: "2026-10-14", to: "2026-10-14", steps, steps_before: steps };
+    on("GET", ORG_SPLIT, usageSplit([{ key: PROJECT, cost: 30, requests: 100 }], day));
+    await renderApp(`/orgs/${ORG}/analytics?from=2026-10-14&to=2026-10-14`);
+    expect(await screen.findByRole("slider", { name: "Point in time" })).toHaveAttribute("aria-valuemax", "2");
+  });
+
   it("names hours by the install's clocks, also the one that comes twice", async () => {
     const steps = ["2026-10-24T23:00:00Z", "2026-10-25T00:00:00Z", "2026-10-25T01:00:00Z"];
     const day = { step: "hour" as const, time_zone: "Europe/Berlin", from: "2026-10-25", to: "2026-10-25", steps, steps_before: steps };

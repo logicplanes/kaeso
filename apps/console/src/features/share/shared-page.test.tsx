@@ -507,6 +507,13 @@ describe("a shared link's page", () => {
     expect(document.querySelector('[data-stage="paper"]')).not.toBeInTheDocument();
   });
 
+  it("prints by the reader's own clocks where the browser doesn't know the install's zone yet", async () => {
+    await opened(board({ time_zone: "America/Not_Yet" }));
+    print("beforeprint");
+    expect(sheet().getByText(/^Counted on 14 October 2026 at /)).toBeInTheDocument();
+    print("afterprint");
+  });
+
   it("prints what is on the screen, which stays as it was, focus and all", async () => {
     const user = await opened(board());
     await user.click(screen.getByRole("tab", { name: "Models" }));

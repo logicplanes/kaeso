@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
-import { dayEnd, dayKey, dayStart, inZone, yearOf } from "./zone";
+import { dayEnd, dayIn, dayKey, dayStart, inZone, timeIn, yearOf } from "./zone";
 
 afterEach(() => setFormatTimeZone(undefined));
 
@@ -13,6 +13,11 @@ describe("the instance time zone", () => {
     expect(yearOf(at)).toBe("2027");
     setFormatTimeZone("America/New_York");
     expect(dayKey(at)).toBe("2026-12-31");
+  });
+
+  it("goes by this computer's clocks for a zone the browser doesn't know yet", () => {
+    const at = new Date(2026, 9, 14, 9, 30);
+    expect([dayIn("America/Not_Yet")(at), timeIn("America/Not_Yet")(at)]).toEqual(["2026-10-14", "09:30"]);
   });
 
   it("adds nothing without a zone", () => {
