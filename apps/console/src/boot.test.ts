@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import "~/api/early";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { outlineOf } from "~/shell/page-pending";
+import { ORG_AREA_PAGES, orgPath, PROJECT_PAGES, projectPath } from "~/shell/pages";
 
 const script = readFileSync(join(process.cwd(), "src/boot.js"), "utf8");
 const html = readFileSync(join(process.cwd(), "index.html"), "utf8");
@@ -61,6 +63,100 @@ describe("what runs before the console's code is in", () => {
     expect(root.dataset["boot"]).toBe("list");
     open("/orgs/org_1/projects/proj_1");
     expect(root.dataset["boot"]).toBe("overview");
+  });
+
+  it("marks the outline the console itself draws for a page that takes longer, for every page", () => {
+    const [org, project] = [orgPath("org_1"), projectPath("org_1", "proj_1")];
+    const marks = Object.fromEntries(
+      [
+        "/",
+        org,
+        `${org}/`,
+        ...ORG_AREA_PAGES.filter(({ path }) => path).map(({ path }) => `${org}/${path}`),
+        ...PROJECT_PAGES.map(({ path }) => (path ? `${project}/${path}` : project)),
+        `${project}/analytics/members`,
+        "/settings",
+        "/settings/orgs/org_1/members",
+      ].map((path) => {
+        open(path);
+        expect(root.dataset["boot"], path).toBe(outlineOf(path));
+        return [path.replace(/^\/orgs\/org_1(\/projects\/proj_1)?/, (_, inside) => (inside ? "project" : "org")), root.dataset["boot"]];
+      }),
+    );
+    expect(marks).toMatchObject({
+      "/": "overview",
+      org: "overview",
+      "org/analytics": "name",
+      "org/providers": "list",
+      project: "overview",
+      "project/analytics": "name",
+      "project/analytics/members": "name",
+      "project/playground": "name",
+      "project/logs": "list",
+      "project/models": "list",
+      "project/keys": "list",
+      "project/limits": "list",
+      "project/settings": "settings",
+      "/settings/orgs/org_1/members": "settings",
+    });
+  });
+
+  it("leaves the sidebar's panel the room it will have, until the first page is drawn", async () => {
+    localStorage.clear();
+    onTestFinished(() => localStorage.clear());
+    const panel = () => [root.dataset["bootPanel"], root.style.getPropertyValue("--boot-panel")];
+    const keep = (what: string, value: unknown) => localStorage.setItem(`kaeso:kaeso:sidebar:${what}`, JSON.stringify(value));
+    const drawn = async () => {
+      root.removeAttribute("data-boot");
+      await Promise.resolve();
+      expect(panel()).toEqual([undefined, ""]);
+    };
+    vi.stubGlobal("innerWidth", 1440);
+    open("/orgs/org_1");
+    expect(panel()).toEqual(["", "248px"]);
+    await drawn();
+    keep("width", 900);
+    open("/orgs/org_1");
+    expect(panel(), "no wider than it can be").toEqual(["", "280px"]);
+    await drawn();
+    vi.stubGlobal("innerWidth", 1000);
+    open("/orgs/org_1");
+    expect(panel(), "hidden in a narrow window").toEqual([undefined, ""]);
+    await drawn();
+    keep("collapsed", false);
+    open("/orgs/org_1");
+    expect(panel(), "unless the person shows it").toEqual(["", "280px"]);
+    await drawn();
+    vi.stubGlobal("innerWidth", 900);
+    open("/orgs/org_1");
+    expect(panel(), "never beside a small window's page").toEqual([undefined, ""]);
+    await drawn();
+  });
+
+  it("keeps the room of a release's banner over an organization's board where one stood at the last visit", async () => {
+    onTestFinished(() => localStorage.clear());
+    open("/orgs/org_1");
+    expect(root).not.toHaveAttribute("data-boot-banner");
+    localStorage.setItem("kaeso:release-banner", "1");
+    open("/orgs/org_1/projects/proj_1");
+    expect(root).not.toHaveAttribute("data-boot-banner");
+    open("/orgs/org_1");
+    expect(root).toHaveAttribute("data-boot-banner");
+    root.removeAttribute("data-boot");
+    await Promise.resolve();
+    expect(root).not.toHaveAttribute("data-boot-banner");
+  });
+
+  it("lets the bars that come after the outline go on where its own were", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    open("/orgs/org_1");
+    root.dispatchEvent(new Event("animationstart"));
+    vi.advanceTimersByTime(700);
+    document.body.innerHTML = '<i class="animate-skeleton"></i>';
+    root.removeAttribute("data-boot");
+    await Promise.resolve();
+    expect(document.querySelector<HTMLElement>(".animate-skeleton")?.style.getPropertyValue("--k-skeleton-delay")).toBe("-700ms");
+    document.body.innerHTML = "";
   });
 
   it("does neither on the pages outside the console, such as sign-in and a shared link", () => {

@@ -1,4 +1,4 @@
-import { render, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { expect, it } from "vitest";
 import { AppFrame } from "@logicplanes/kaeso-ui";
@@ -27,6 +27,20 @@ it("keeps the room for the tabs of a project's tools, and only on the tab that h
 
 it("keeps no room for tabs where the page opens on another one", async () => {
   expect(await pendingAt("/orgs/org_a/projects/proj_a/tools?tab=servers")).toBe(0);
+});
+
+it.each([
+  ["/orgs/org_a", ".today-board"],
+  ["/orgs/org_a/projects/proj_a", ".today-board"],
+  ["/orgs/org_a/projects/proj_a/keys", "[role=grid]"],
+  ["/orgs/org_a/projects/proj_a/settings", "section"],
+  ["/orgs/org_a/projects/proj_a/analytics", undefined],
+  ["/orgs/org_a/projects/proj_a/playground", undefined],
+])("draws at %s what will stand there, and only the name where nothing of that would be right", async (path, shape) => {
+  await pendingAt(path);
+  const drawn = [".today-board", "[role=grid]", "section"].find((each) => document.querySelector(`[data-frame-body] ${each}`));
+  expect(drawn).toBe(shape);
+  if (!shape) expect(screen.getByRole("status")).toHaveTextContent("Loading");
 });
 
 it("shows a bar for the name of settings it doesn't know", async () => {

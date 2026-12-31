@@ -3,19 +3,19 @@
 @import "./kaeso/tiles/tiles.css";
 @import "./kaeso/today/today.css";
 
-/* The shape of the page that is on its way, in a small window (index.html); the first page drawn takes it away. On a phone
-   that is a bar and the page, anywhere else the rail and the page beside it. From 960px on, where the panel may stand between
-   the two, there is none. */
+/* The outline of the page that is on its way (index.html); the first page drawn takes it away. On a phone that is a bar and the
+   page, anywhere else the rail and the page beside it, with the panel between them where it will stand (src/boot.js). */
 #boot {
   display: none;
 }
-@media (width < 60rem) {
-  :root[data-boot] #boot {
-    @apply fixed inset-0 z-50 block overflow-hidden bg-chrome;
-    padding: 8px 32px 0 76px;
+:root[data-boot] {
+  & #boot {
+    @apply fixed inset-0 z-50 flex flex-col overflow-hidden bg-chrome;
+    padding: 8px 8px 8px calc(52px + var(--boot-panel, 0px));
     &::before {
       inset: 8px 8px 8px 52px;
-      @apply absolute -z-10 rounded-panel bg-panel shadow-panel content-[""];
+      background: linear-gradient(90deg, var(--k-bg-side) var(--boot-panel, 0px), var(--k-bg-panel) 0);
+      @apply absolute -z-10 rounded-panel shadow-panel content-[""];
     }
     /* The rail's tiles. */
     &::after {
@@ -29,16 +29,16 @@
         0 167px;
     }
   }
-  #boot > * {
-    @apply animate-skeleton;
+  /* The frame's own bar stands in for a page's, and the outline has that one already: it would only push the page down for a moment. */
+  & [data-phone-bar] {
+    display: none;
   }
-  #boot :is(span, i, .boot-chart) {
-    @apply block rounded-bar bg-fill-2;
-  }
-  #boot .boot-bar {
-    @apply relative flex h-52 flex-col justify-center gap-8 pl-32;
+}
+#boot {
+  & .boot-bar {
+    @apply relative mx-gutter flex h-52 shrink-0 animate-skeleton flex-col justify-center gap-8 pl-32;
     & > i {
-      @apply h-10 w-96;
+      @apply block h-10 w-96 rounded-bar bg-fill-2;
     }
     & > i:first-child {
       @apply absolute left-0 size-16;
@@ -47,48 +47,41 @@
       display: none;
     }
   }
-  #boot .boot-figures {
-    @apply grid grid-cols-2 gap-x-8 gap-y-16 px-12 pt-12;
-    @media (width >= 748px) {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-    & > span {
-      @apply h-40 w-96 bg-fill-1;
-    }
+  & .boot-rows {
+    padding-top: 8px;
   }
-  #boot .boot-chart {
-    @apply mt-48 h-160 rounded-group bg-fill-1;
+  & .boot-board {
+    @apply min-h-0 flex-1 overflow-hidden;
   }
-  #boot .boot-rows {
-    @apply flex flex-col pt-16;
-    & > span {
-      @apply flex h-44 flex-col justify-center gap-10 bg-transparent max-sm:h-56;
-    }
-    & i {
-      @apply h-8 w-160;
-    }
-    & i:last-child {
-      @apply h-6 w-112 bg-fill-1 sm:hidden;
-    }
-    & > :nth-child(even) i {
-      @apply w-120;
-    }
-  }
-  :root[data-boot="list"] #boot :is(.boot-figures, .boot-chart) {
+}
+/* Beside the panel the page's name has no button before it. */
+:root[data-boot-panel] #boot .boot-bar {
+  padding: 0;
+  & > i:first-child {
     display: none;
   }
 }
+:root:not([data-boot-banner]) #boot .boot-banner {
+  display: none;
+}
+/* Only a page of rows has rows, and only an overview its board; any other has just its name, and settings have theirs where nothing
+   can stand for it yet, except on a phone. */
+:root[data-boot="settings"] #boot .boot-bar,
+:root:not([data-boot="overview"]) #boot .boot-board,
+:root:not([data-boot="list"]) #boot .boot-rows {
+  display: none;
+}
 @variant phone {
   :root[data-boot] #boot {
-    @apply bg-panel px-16 pb-0 sm:px-24;
+    @apply bg-panel p-0;
     padding-top: env(safe-area-inset-top, 0px);
     &::before,
     &::after {
       display: none;
     }
   }
-  #boot .boot-bar {
-    @apply h-48 pl-32;
+  :root[data-boot] #boot .boot-bar {
+    @apply flex h-48;
     /* The menu button's two lines, where the bar will have them. */
     & > i:nth-child(-n + 2) {
       @apply absolute top-20 left-2 block h-2 w-12;
@@ -99,15 +92,6 @@
     & > i:last-child {
       @apply block h-6 w-120 bg-fill-1;
     }
-  }
-  #boot .boot-figures {
-    @apply grid-cols-2;
-  }
-  #boot .boot-rows > span {
-    @apply h-56;
-  }
-  #boot .boot-rows i:last-child {
-    display: block;
   }
 }
 

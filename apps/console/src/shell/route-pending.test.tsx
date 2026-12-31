@@ -5,7 +5,6 @@ import { expect, it, onTestFinished, vi } from "vitest";
 import { sessionQuery } from "~/auth/session-queries";
 import { queryClient } from "~/query";
 import { whoAmI } from "~/test/fixtures";
-import { asPhone } from "~/test/phone";
 import { endsWithItsTest } from "~/test/render";
 import { lazyPending } from "./lazy-pending";
 import { RoutePending } from "./route-pending";
@@ -40,8 +39,7 @@ it("shows a frame before there is a match, then the page", async () => {
   expect(screen.getByRole("heading", { name: "Limits" })).toBeInTheDocument();
 });
 
-it("leaves a small window the shape that stands there already, and only says that the console opens", async () => {
-  asPhone();
+it("leaves the outline that stands there already, and only says that the console opens", async () => {
   document.documentElement.dataset["boot"] = "list";
   onTestFinished(() => document.documentElement.removeAttribute("data-boot"));
   let said: string | null = null;

@@ -67,7 +67,8 @@ function goesOn(shape: HTMLElement | null) {
   const now = performance.now();
   let since = now - last.gone < SAME_MOMENT ? last.since : undefined;
   if (since !== undefined) shape.style.setProperty("--k-skeleton-delay", `${Math.round(since - now)}ms`);
-  const seen = () => (since ??= performance.now());
+  // One that was told to go on from an earlier moment counts from there.
+  const seen = (e: AnimationEvent) => (since ??= performance.now() - e.elapsedTime * 1000);
   shape.addEventListener("animationstart", seen, { once: true });
   return () => {
     shape.removeEventListener("animationstart", seen);
