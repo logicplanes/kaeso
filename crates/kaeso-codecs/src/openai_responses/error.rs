@@ -1,6 +1,6 @@
 use kaeso_kpp::{DialectId, ErrorKind, KppError, Origin};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::codec::{EncodedError, HeaderList, parse_retry_after};
 use crate::wire::Short;
@@ -352,13 +352,96 @@ pub(crate) fn encode_spend_limit(err: &KppError) -> EncodedError {
 }
 
 pub(crate) fn stream_error_event(err: &KppError) -> Value {
+    Value::Object(stream_error_fields(err))
+}
+
+/// The fields of OpenAI's `error` event.
+pub(crate) fn stream_error_fields(err: &KppError) -> Map<String, Value> {
     let (_, ty, code) = wire_for_kind(err);
-    json!({
-        "type": "error",
-        "code": code.unwrap_or(ty),
-        "message": err.message,
-        "param": app_param(err),
-    })
+    Map::from_iter([
+        ("type".to_owned(), "error".into()),
+        ("code".to_owned(), code.unwrap_or(ty).into()),
+        ("message".to_owned(), err.message.as_str().into()),
+        ("param".to_owned(), app_param(err).into()),
+    ])
+}
+
+/// Whether a stream error replays a provider's own `response.failed`.
+pub(crate) fn replays_failed(err: &KppError) -> bool {
+    let failed = |v: &Value| v.get("type").and_then(Value::as_str) == Some("response.failed");
+    err.origin.as_ref().is_some_and(|o| o.is(super::DIALECT))
+        && match &err.raw {
+            Some(Value::Array(events)) => events.iter().any(failed),
+            Some(event) => failed(event),
+            None => false,
+        }
+}
+
+// The codes of a used-up quota Codex knows in a stream; it would send the request again for
+// another one (openai/codex `codex-rs/codex-api/src/error.rs`, `parse_terminal_provider_error`).
+const QUOTA_IN_STREAM: &[&str] = &[
+    "insufficient_quota",
+    "credit_balance_exhausted",
+    "project_spend_limit_exceeded",
+    "organization_spend_limit_exceeded",
+];
+
+/// The `error` of the `response.failed` that ends a stream, after OpenAI's `error` event. Codex
+/// reads only this one: its code says whether the request is worth sending again, and for a
+/// short limit `headers` says after which time (openai/codex
+/// `codex-rs/codex-api/src/sse/responses_error.rs`).
+pub(crate) fn failed_error(err: &KppError) -> Value {
+    let mut error = Map::from_iter([
+        ("code".to_owned(), failed_code(err).into()),
+        ("message".to_owned(), err.message.as_str().into()),
+    ]);
+    if let Some(wait) = err.retry_after
+        && matches!(err.kind, ErrorKind::RateLimited | ErrorKind::Overloaded)
+        && !crate::codec::is_past_retrying(err)
+    {
+        let secs = wait
+            .as_secs()
+            .saturating_add(u64::from(wait.subsec_nanos() > 0));
+        error.insert(
+            "headers".to_owned(),
+            json!({ "retry-after": secs.to_string() }),
+        );
+    }
+    Value::Object(error)
+}
+
+fn failed_code(err: &KppError) -> &str {
+    let said = err
+        .raw
+        .as_ref()
+        .filter(|_| err.origin.as_ref().is_some_and(|o| o.is(super::DIALECT)))
+        .map(|raw| match raw {
+            Value::Array(events) => events.first().unwrap_or(raw),
+            event => event,
+        })
+        .and_then(|event| {
+            let nested = event.get("error").filter(|e| e.is_object());
+            nested.unwrap_or(event).get("code")?.as_str()
+        })
+        .filter(|code| !code.is_empty());
+    if err.kind == ErrorKind::Billing || err.retry == Some(kaeso_kpp::Retry::AfterReset) {
+        return said
+            .filter(|code| QUOTA_IN_STREAM.contains(code))
+            .unwrap_or("insufficient_quota");
+    }
+    if let Some(code) = said {
+        return code;
+    }
+    match err.kind {
+        ErrorKind::ContextTooLong => "context_length_exceeded",
+        ErrorKind::ContentFiltered => "content_policy_violation",
+        ErrorKind::NotFound => "model_not_found",
+        // OpenAI's code for a request that can't succeed as it is.
+        _ if crate::codec::is_past_retrying(err) => "invalid_prompt",
+        ErrorKind::RateLimited => "rate_limit_exceeded",
+        ErrorKind::Overloaded => "server_is_overloaded",
+        _ => "server_error",
+    }
 }
 
 // A provider error from another format names a field of the request Kaeso built, not the app's.
@@ -588,5 +671,109 @@ mod tests {
             stream_error_event(&KppError::provider("x"))["code"],
             "server_error"
         );
+    }
+
+    #[test]
+    fn a_failed_response_has_the_code_codex_decides_by() {
+        use kaeso_kpp::Retry;
+        let code = |e: &KppError| failed_error(e)["code"].as_str().unwrap().to_owned();
+        let own = |kind| KppError::new(kind, "Because.");
+        for (kind, expected) in [
+            (ErrorKind::ContextTooLong, "context_length_exceeded"),
+            (ErrorKind::ContentFiltered, "content_policy_violation"),
+            (ErrorKind::NotFound, "model_not_found"),
+            (ErrorKind::Billing, "insufficient_quota"),
+            (ErrorKind::InvalidRequest, "invalid_prompt"),
+            (ErrorKind::RequestTooLarge, "invalid_prompt"),
+            (ErrorKind::PermissionDenied, "invalid_prompt"),
+            (ErrorKind::Authentication, "invalid_prompt"),
+            (ErrorKind::unsupported("top_k"), "invalid_prompt"),
+            (ErrorKind::RateLimited, "rate_limit_exceeded"),
+            (ErrorKind::Overloaded, "server_is_overloaded"),
+            (ErrorKind::Timeout, "server_error"),
+            (ErrorKind::ProviderError, "server_error"),
+        ] {
+            assert_eq!(code(&own(kind.clone())), expected, "{kind:?}");
+        }
+        let limit = own(ErrorKind::RateLimited);
+        assert_eq!(
+            code(&limit.clone().with_retry(Retry::AfterReset)),
+            "insufficient_quota"
+        );
+        assert_eq!(code(&limit.with_retry(Retry::Futile)), "invalid_prompt");
+
+        // What OpenAI's provider said stays, except a used-up quota Codex would ask for again.
+        let said = |kind, raw| {
+            KppError::new(kind, "Because.")
+                .with_origin(super::super::DIALECT)
+                .with_raw(raw)
+        };
+        let flat = json!({"type": "error", "code": "invalid_image", "message": "Because."});
+        assert_eq!(
+            code(&said(ErrorKind::InvalidRequest, flat)),
+            "invalid_image"
+        );
+        let nested = json!({"type": "error", "error": {"code": "cyber_policy"}});
+        assert_eq!(
+            code(&said(ErrorKind::ContentFiltered, nested)),
+            "cyber_policy"
+        );
+        for (sent, told) in [
+            ("usage_limit_reached", "insufficient_quota"),
+            ("credit_balance_exhausted", "credit_balance_exhausted"),
+        ] {
+            let raw = json!([{"type": "error", "code": sent}]);
+            assert_eq!(code(&said(ErrorKind::Billing, raw)), told);
+        }
+        for raw in [json!([]), json!({"code": ""}), json!({"error": {}})] {
+            assert_eq!(code(&said(ErrorKind::ProviderError, raw)), "server_error");
+        }
+    }
+
+    #[test]
+    fn a_failed_response_says_how_long_to_wait_when_a_client_would() {
+        let limit = |wait| {
+            failed_error(
+                &KppError::new(ErrorKind::RateLimited, "Slow down.")
+                    .with_retry_after(Duration::from_millis(wait)),
+            )
+        };
+        assert_eq!(
+            limit(1500),
+            json!({"code": "rate_limit_exceeded", "message": "Slow down.", "headers": {"retry-after": "2"}})
+        );
+        // An hour is past what a client waits, so it shows the message instead.
+        assert_eq!(
+            limit(3_600_000),
+            json!({"code": "invalid_prompt", "message": "Slow down."})
+        );
+        let down = KppError::provider("Down.").with_retry_after(Duration::from_secs(5));
+        assert_eq!(
+            failed_error(&down),
+            json!({"code": "server_error", "message": "Down."})
+        );
+    }
+
+    #[test]
+    fn only_a_providers_own_failed_response_is_replayed() {
+        let failed = json!({"type": "response.failed"});
+        let error = json!({"type": "error"});
+        let of = |raw: Value| {
+            KppError::provider("x")
+                .with_origin(super::super::DIALECT)
+                .with_raw(raw)
+        };
+        assert!(replays_failed(&of(failed.clone())));
+        assert!(replays_failed(&of(json!([error, failed]))));
+        assert!(!replays_failed(&of(error)));
+        assert!(!replays_failed(&KppError::provider("x")));
+        assert!(!replays_failed(
+            &KppError::provider("x").with_origin(super::super::DIALECT)
+        ));
+        assert!(!replays_failed(
+            &KppError::provider("x")
+                .with_origin(DialectId::OpenAiChat)
+                .with_raw(failed)
+        ));
     }
 }

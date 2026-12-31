@@ -181,6 +181,8 @@ pub(crate) struct ResponseObject<'a> {
     pub usage: Option<&'a RawValue>,
     #[serde(default, borrow)]
     pub service_tier: Option<&'a RawValue>,
+    #[serde(default, borrow)]
+    pub created_at: Option<&'a RawValue>,
 }
 
 #[derive(Debug, Deserialize)]

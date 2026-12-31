@@ -49,6 +49,11 @@ pub enum Reply {
     Text,
     UsageLimit,
     UsageLimitInStream,
+    /// The same as Codex sees it: each event repeats the request's tools, and metadata is
+    /// between them.
+    UsageLimitAfterLargeStart,
+    /// The limit after the reply's first words.
+    UsageLimitAfterOutput,
     ModelNotFound,
     Trickle,
     ToolCall,
@@ -518,6 +523,33 @@ const FAILED_STREAM: &str = concat!(
     "\n\n"
 );
 
+fn failed_after_large_start() -> String {
+    let tools = format!(
+        r#""tools":[{{"description":"{}"}}],"output":[]"#,
+        "t".repeat(30_000)
+    );
+    let large = FAILED_STREAM.replace(r#""output":[]"#, &tools);
+    let (created, failed) = large.split_once("\n\n").unwrap_or_default();
+    let in_progress = created.replace("response.created", "response.in_progress");
+    format!(
+        "{created}\n\n{in_progress}\n\nevent: response.metadata\ndata: {{\"type\":\"response.metadata\",\"sequence_number\":2,\"response_id\":\"resp_mock\"}}\n\n{failed}"
+    )
+}
+
+fn failed_after_output() -> String {
+    let path = kpp_fixtures().join("openai_responses/streams/text-basic-stream.sse");
+    let text = std::fs::read_to_string(path).expect("the text stream fixture");
+    let mut sent = String::new();
+    for event in text.split_inclusive("\n\n") {
+        sent.push_str(event);
+        if event.starts_with("event: response.output_text.delta") {
+            break;
+        }
+    }
+    let failed = FAILED_STREAM.split_once("\n\n").unwrap_or_default().1;
+    sent + failed
+}
+
 fn trickle() -> Response {
     let created = FAILED_STREAM
         .split_inclusive("\n\n")
@@ -644,6 +676,8 @@ async fn api(
                 )
                     .into_response(),
                 Reply::UsageLimitInStream => stream(FAILED_STREAM.to_owned()),
+                Reply::UsageLimitAfterLargeStart => stream(failed_after_large_start()),
+                Reply::UsageLimitAfterOutput => stream(failed_after_output()),
                 Reply::Trickle => trickle(),
                 Reply::EndlessToolCall => endless_tool_call(&inner.endless),
                 Reply::ModelNotFound => (

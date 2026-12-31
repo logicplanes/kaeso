@@ -820,6 +820,12 @@ pub fn should_retry(err: &KppError, status: u16) -> Option<bool> {
     }
 }
 
+/// Whether sending the same request again right away can't help, for an error in a stream, which
+/// has no status.
+pub(crate) fn is_past_retrying(err: &KppError) -> bool {
+    should_retry(err, 0) == Some(false)
+}
+
 /// Whether an error is a gateway's own conflict with what it is doing or keeps: no kind says so,
 /// and clients retry one by its status, 409.
 pub(crate) fn is_own_conflict(err: &KppError) -> bool {
