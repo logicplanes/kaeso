@@ -136,6 +136,8 @@ OpenCode meldet sich an, wenn es den Server zum ersten Mal nutzt. Um sich vorher
 
 Jeder MCP-Client, der Streamable HTTP und OAuth 2.1 mit dynamischer Client-Registrierung spricht, verbindet sich auf dieselbe Weise. Ein Client, der seine Tools durchsucht, bevor er sie lädt, verträgt `?toolsets=all`; einer, der jedes Tool mit jedem Aufruf sendet, fährt mit der Standardliste besser ([Toolsets](#toolsets)).
 
+Ein Agent ohne MCP, der Befehle ausführen kann, kann stattdessen den [Befehl `kaeso`](../cli/index.md#einen-coding-agenten-damit-arbeiten-lassen) nutzen.
+
 ## Anmeldung
 
 Der Agent meldet sich als öffentlicher OAuth-Client mit PKCE an. Was er darf, entscheiden Sie in der Konsole:

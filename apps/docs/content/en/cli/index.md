@@ -107,6 +107,20 @@ A failed command prints its error as JSON on standard error. Its exit code says 
 
 In CI, give the command an access token in `KAESO_TOKEN` and the instance in `KAESO_INSTANCE`, and it uses neither the credential store nor a browser.
 
+### Let a coding agent use it
+
+An agent that can run commands on your computer, such as Claude Code or Codex, can use `kaeso` once you signed in. Ask it, for example, "Use the kaeso command to show what each model cost yesterday":
+
+```bash
+kaeso usage show --by model --from yesterday --to yesterday --json
+```
+
+- **It has the rights you gave the command** when you signed in. For an agent that should only read, choose fewer rights on the consent page.
+- **Without `--yes`, nothing is deleted or archived** when an agent passes `--json`: the command fails with exit code `2`.
+- **Create keys yourself.** `kaeso key create` prints the new key, which would stay in the agent's conversation.
+
+With the [MCP server](../api/mcp.md), an agent has a sign-in of its own with rights of its own, and asks you for one that is missing.
+
 ## Next steps
 
 - [Install and update the CLI](install.md): Download the command for your system, update or remove it, and set up completions and the manual.

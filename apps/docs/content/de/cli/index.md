@@ -107,6 +107,20 @@ Ein fehlgeschlagener Befehl gibt seinen Fehler als JSON auf der Standardfehlerau
 
 In der CI geben Sie dem Befehl ein Zugriffstoken in `KAESO_TOKEN` und die Instanz in `KAESO_INSTANCE`. Er nutzt dann weder den Anmeldedatenspeicher noch einen Browser.
 
+### Einen Coding-Agenten damit arbeiten lassen
+
+Ein Agent, der auf Ihrem Computer Befehle ausführen kann, etwa Claude Code oder Codex, kann `kaeso` nutzen, sobald Sie sich angemeldet haben. Bitten Sie ihn zum Beispiel: „Zeig mir mit dem Befehl kaeso, was jedes Modell gestern gekostet hat“:
+
+```bash
+kaeso usage show --by model --from yesterday --to yesterday --json
+```
+
+- **Er hat die Rechte, die Sie dem Befehl** bei der Anmeldung gegeben haben. Soll ein Agent nur lesen, wählen Sie auf der Zustimmungsseite weniger Rechte.
+- **Ohne `--yes` wird nichts gelöscht oder archiviert,** wenn ein Agent `--json` angibt: Der Befehl schlägt mit dem Exit-Code `2` fehl.
+- **Erstellen Sie Schlüssel selbst.** `kaeso key create` gibt den neuen Schlüssel aus, der dann in der Unterhaltung des Agenten stehen bliebe.
+
+Mit dem [MCP-Server](../api/mcp.md) hat ein Agent eine eigene Anmeldung mit eigenen Rechten und bittet Sie um ein Recht, das ihm fehlt.
+
 ## Nächste Schritte
 
 - [CLI installieren und aktualisieren](install.md): Laden Sie den Befehl für Ihr System herunter, aktualisieren oder entfernen Sie ihn und richten Sie Vervollständigungen und das Handbuch ein.
