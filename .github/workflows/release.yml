@@ -1036,7 +1036,7 @@ jobs:
     name: Earlier releases beside it
     needs: [validate, manifest]
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     # Without an answer the release goes on, and an update to it stops the old gateway first when it migrates.
     continue-on-error: true
     permissions:
@@ -1056,9 +1056,18 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      # Without a browser only the console's pages aren't opened, and the summary says so.
+      - uses: ./.github/actions/node
+        continue-on-error: true
+        timeout-minutes: 10
+        with:
+          filter: kaeso-console
+          playwright: kaeso-console
+          cache: "false"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: published-gateway
+          pattern: published-*
+          merge-multiple: true
           path: ${{ runner.temp }}/published
       - id: try
         name: Run the gateways of the last three releases beside this one's
@@ -1068,11 +1077,17 @@ jobs:
           # GitHub ends a job that takes too long as cancelled, which continue-on-error doesn't cover.
           timeout --kill-after 30s 35m \
             node scripts/side-by-side.mjs --image "ghcr.io/logicplanes/kaeso-gateway@$(cat "$RUNNER_TEMP/published/gateway")" \
+            --console "ghcr.io/logicplanes/kaeso-console@$(cat "$RUNNER_TEMP/published/console")" \
             --releases "$releases" --out "$RUNNER_TEMP/beside.json"
           oldest="$(jq -r '.runs_beside // empty' "$RUNNER_TEMP/beside.json")"
           echo "oldest=$oldest" >> "$GITHUB_OUTPUT"
           jq -r '"Beside this release:", (.releases[] | "- \(.release): \(if .problems == [] then "serves" else .problems | join("; ") | gsub("\n"; " ") end)")' \
             "$RUNNER_TEMP/beside.json" >> "$GITHUB_STEP_SUMMARY"
+          jq -r '.releases[] | select(.console != []) | "", "This release'"'"'s console with the gateway of \(.release):", (.console[] | "- \(gsub("\n"; " "))")' \
+            "$RUNNER_TEMP/beside.json" >> "$GITHUB_STEP_SUMMARY"
+          if jq -e '.releases[0].console // [] | length > 0' "$RUNNER_TEMP/beside.json" > /dev/null; then
+            echo "::warning::Pages of this release's console don't work with the last release's gateway, which an update shows them with until the new one is healthy. The summary names them."
+          fi
           if [[ -z "$oldest" ]]; then
             echo "::warning::The last release's gateway doesn't serve beside this one's, so an update between them interrupts requests when it migrates. The summary says why."
           fi

@@ -141,6 +141,8 @@ Release 工作流构建 `kaeso-gateway`、`kaeso-console` 和 `kaeso-updater`，
 
 `runs_beside` 由发布工作流确定（`scripts/side-by-side.mjs`）。它从最新的开始，依次为最近三个版本启动该版本自己的 Compose 包并使用它，然后在运行中的网关旁启动新网关。在持续的请求下，它通过每个网关进行更改，并在两个网关上检查结果：创建并归档的密钥、受邀后被移除的成员、日志记录的内容、防护规则、别名，以及两者共用的预算。迁移前开始的流必须完整结束，任何请求都不得失败，项目用量必须把每个请求恰好计入一次。遇到第一个失败的版本即停止，运行摘要会说明原因。该作业失败不会中止发布。
 
+启动新网关之前，它还会在 Chromium 中打开新控制台的页面，此时后端只有旧网关（`scripts/side-by-side/pages.mjs`），与更新期间新网关变为健康之前的情形相同。摘要会列出每个出错的页面；如果是与上一个版本的网关一起时出错，运行会给出警告。这不会改变 `runs_beside`：如果更新为此停止旧网关，就会为了一个页面而中断所有请求。[页面必须能应对的情况](console.md#规则)是控制台的一条规则。
+
 ### 手动运行的命令
 
 手动运行的 Docker Compose 会替换更新器正在切换的容器。因此 `kaeso update`、`up`、`down`、`restart` 和 `local remove` 在更改本地安装之前会先检查（`crates/kaeso-cli/src/local/updater.rs`）：
@@ -281,7 +283,7 @@ Caddy 从 `maintenance` 卷读取维护标志。标志存在时，每个请求�
 | `crates/kaeso-updater/tests/engine.rs`、`server.rs` | 更新器对接模拟的 Docker API 和模拟的 compose 运行器：完整更新、应用新的 `compose.yaml`、每种拒绝、回滚、永不结束的运行器、每一步的重启、自我替换、状态文件和 API |
 | `crates/kaeso-updater/tests/beside.rs` | 两个网关并行时的切换：旧网关何时交接、有多长时间、新网关失败、多个副本以及中途重启 |
 | `scripts/release-manifest.test.mjs` | 清单、固定版本的 `compose.yaml`、修改过的 `docker-proxy` 或 `docker-filter`、`manual_since`、最新的迁移和提交 |
-| `scripts/side-by-side.test.mjs` | 部分版本失败后 `runs_beside` 指明哪个版本；脚本本身需要 Docker，在发布工作流中运行 |
+| `scripts/side-by-side.test.mjs` | 部分版本失败后 `runs_beside` 指明哪个版本，以及所打开的页面确为控制台的页面；脚本本身需要 Docker，在发布工作流中运行 |
 | `scripts/caddy-sources.test.mjs` | Caddy 的校验和随其源代码和系统而变化，仅控制台变化时保持不变 |
 | `e2e/install` | 启用了 updater profile 的实例、代理及其允许列表、通过代理应用修改过的 `compose.yaml` 并拒绝该版本所拒绝的网关设置的 compose 运行器、被拒绝的实例目录之外的绑定挂载、被 `docker-filter` 拒绝的超出 Kaeso 服务所需的容器和使用其他网段的网络、在与代理共享的网络上替换控制台并拒绝本实例在该网络上没有的名称和网络，以及 Kaeso 不可用时 Caddy 以各种格式给出的应答 |
 | `apps/console` | 各种状态下的更新页面，以及三种语言的更新中页面 |

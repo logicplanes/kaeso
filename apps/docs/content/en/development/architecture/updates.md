@@ -141,6 +141,8 @@ Jobs that must run once, such as reports, webhooks and cleanups, don't run in bo
 
 The Release workflow finds `runs_beside` out (`scripts/side-by-side.mjs`). For each of the last three releases, newest first, it starts that release's own Compose package, uses it, and starts the new gateway beside the running one. Under steady requests, it then changes things through each gateway and looks for them at both: a key made and archived, a member invited and removed, what is logged, a guardrail, an alias, and a budget both share. A stream from before the migration has to end whole, no request may fail, and the project's usage has to have every request once. The first release that fails ends the search, and the run's summary says why. The job may fail without stopping the release.
 
+Before the new gateway starts, it also opens the new console's pages in Chromium with the old gateway alone behind them (`scripts/side-by-side/pages.mjs`), as an update shows them until the new gateway is healthy. The summary names each page that breaks, and the run warns when one does with the last release's gateway. It doesn't change `runs_beside`: an update that stopped the old gateway for it would interrupt every request to spare people a page. [What a page has to stand](console.md#rules) is a rule of the console.
+
 ### Commands by hand
 
 Docker Compose run by hand would replace the containers the updater is switching. So `kaeso update`, `up`, `down`, `restart` and `local remove` look before they change a local install (`crates/kaeso-cli/src/local/updater.rs`):
@@ -281,7 +283,7 @@ Caddy reads the maintenance flag from the `maintenance` volume. While it exists,
 | `crates/kaeso-updater/tests/engine.rs`, `server.rs` | The updater against a fake Docker API with fake compose runners: a full update, an applied `compose.yaml`, every refusal, rollbacks, runners that never end, restarts at every step, the self-replacement, the state file and the API |
 | `crates/kaeso-updater/tests/beside.rs` | The switch with two gateways side by side: when the old one hands over, how long it has, a new one that fails, replicas and restarts in the middle |
 | `scripts/release-manifest.test.mjs` | The manifest, the pinned `compose.yaml`, a changed `docker-proxy` or `docker-filter`, `manual_since`, the latest migrations and the commit |
-| `scripts/side-by-side.test.mjs` | Which release `runs_beside` names after some failed; the script itself needs Docker and runs in the Release workflow |
+| `scripts/side-by-side.test.mjs` | Which release `runs_beside` names after some failed, and that the pages it opens are the console's; the script itself needs Docker and runs in the Release workflow |
 | `scripts/caddy-sources.test.mjs` | Caddy's checksum changes with its sources and its system, and stays when only the console changes |
 | `e2e/install` | The install with the updater profile, the proxy and its allow-list, a compose runner applying a changed `compose.yaml` through it and refusing gateway settings the release refuses, a bind mount outside the install refused, a container wider than Kaeso's services and a network over another range refused by `docker-filter`, the console replaced on a network it shares with a proxy while names and networks the install doesn't have there are refused, and Caddy's answers in every format while Kaeso is away |
 | `apps/console` | The Updates page in every state, and the updating page in three languages |
