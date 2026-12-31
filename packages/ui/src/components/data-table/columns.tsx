@@ -1,4 +1,4 @@
-import type { ColumnDef } from "@tanstack/react-table";
+import type { CellContext, ColumnDef, HeaderContext } from "@tanstack/react-table";
 import type { ReactNode } from "react";
 import type { Formatters } from "../../format/index.js";
 import { Status, type StatusProps } from "../status/status.js";
@@ -28,6 +28,15 @@ type Base<T = never> = {
 };
 type Accessor<T, V> = (row: T) => V;
 
+// A page that is drawn again makes its columns anew. What stands in `cell` and `header` is a component to React, so a function made
+// with them would put new elements in place of the old ones, and a press whose button went down on an old one would do nothing.
+function Drawn<T, V>({ column, getValue, row }: CellContext<T, V>) {
+  return column.columnDef.meta?.draw?.(getValue(), row.original);
+}
+function Head<T, V>({ column }: HeaderContext<T, V>) {
+  return column.columnDef.meta?.head;
+}
+
 function make<T, V>(
   b: Base<T>,
   get: Accessor<T, V>,
@@ -37,12 +46,14 @@ function make<T, V>(
 ): ColumnDef<T, V> {
   return {
     id: b.id,
-    header: () => b.header,
+    header: Head,
     accessorFn: get,
-    cell: (ctx) => cell(ctx.getValue() as V, ctx.row.original),
+    cell: Drawn,
     ...(b.size ? { size: b.size } : {}),
     ...(sortingFn ? { sortingFn } : {}),
     meta: {
+      head: b.header,
+      draw: cell,
       ...(b.priority !== undefined ? { priority: b.priority } : {}),
       ...(b.grow ? { grow: true } : {}),
       ...(b.minWidth !== undefined ? { minWidth: b.minWidth } : {}),

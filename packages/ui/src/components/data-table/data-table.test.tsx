@@ -88,6 +88,46 @@ describe("DataTable", () => {
     expect(fresh).toHaveAttribute("data-fresh", "true");
     expect(screen.getByText("staging").closest("[role=row]")).not.toHaveAttribute("data-fresh");
   });
+  it("keeps the elements of its heads and cells when a page that is drawn again makes its columns anew, so a press between two drawings counts", async () => {
+    const user = userEvent.setup();
+    const [onRowClick, onSortingChange, onSelectionChange] = [vi.fn(), vi.fn(), vi.fn()];
+    const table = (cost: string) => (
+      <DataTable
+        aria-label="Projects"
+        data={rows}
+        getRowId={(r) => r.id}
+        columns={[
+          col.text({ id: "key", header: <span>Key</span> }, (r: Row) => r.key),
+          col.custom(
+            { id: "cost", header: "Cost" },
+            (r: Row) => r.id,
+            (id) => <b>{`${cost} of ${id}`}</b>,
+          ),
+        ]}
+        selectable
+        onRowClick={onRowClick}
+        onSortingChange={onSortingChange}
+        onSelectionChange={onSelectionChange}
+      />
+    );
+    const { rerender } = render(table("$1"));
+    const [first] = rows;
+    const cell = screen.getByText(`$1 of ${first!.id}`);
+    const press = async (on: Element, cost: string) => {
+      await user.pointer({ target: on, keys: "[MouseLeft>]" });
+      rerender(table(cost));
+      expect(on).toBeInTheDocument();
+      await user.pointer({ target: on, keys: "[/MouseLeft]" });
+    };
+    await press(cell, "$2");
+    expect(cell).toHaveTextContent(`$2 of ${first!.id}`);
+    expect(onRowClick).toHaveBeenCalledExactlyOnceWith(first);
+    await press(screen.getByText("Key"), "$3");
+    expect(onSortingChange).toHaveBeenCalledOnce();
+    await press(screen.getByRole("checkbox", { name: `Select ${first!.key}` }), "$4");
+    expect(onSelectionChange).toHaveBeenLastCalledWith({ [first!.id]: true });
+  });
+
   describe("on a narrow screen", () => {
     afterEach(() => vi.restoreAllMocks());
     const narrow = (width: number) =>
