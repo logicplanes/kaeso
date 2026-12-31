@@ -231,13 +231,13 @@ OpenAI gets the items as sent. Responses providers without freeform tools, such 
 
 ## Codex agent messages
 
-When Codex runs subagents, the agents write to each other with `agent_message` input items: the root agent's task to a subagent (`NEW_TASK`) and each agent's answers, with an `author` and a `recipient` path such as `/root/request_path`. Only OpenAI reads them. Every other provider, in every format, gets each as a message:
+When Codex runs subagents, the agents write to each other with `agent_message` input items: the root agent's task to a subagent (`NEW_TASK`) and each agent's answers, with an `author` and a `recipient` path. Only OpenAI reads them. Every other provider, in every format, gets each as a message:
 
-- **Role.** A message the requesting agent wrote is an `assistant` message, and one it received is a `user` message. The requesting agent is the recipient of the first agent message when nothing before it came from the model (a subagent's first request), and its author otherwise (the root agent).
+- **Role.** A message the agent received is a `user` message. One whose author a later message is addressed to is its own, an `assistant` message.
 - **Text.** The message's `input_text` and `output_text` parts, and its `encrypted_content` parts, which Codex fills with the task's plain text. Codex's own header (`Message Type: …`, `Sender: …`) stays at the start; without one, the text starts with `Message from <author> to <recipient>:`.
-- **Left out.** The item's `id`, which only OpenAI can resolve. Each message is named in the reply's `kaeso-adapted` header, such as `agent message amsg_…`.
+- **Left out.** The item's `id`, which only OpenAI can resolve. Each message is named in the reply's `kaeso-adapted` header.
 
-An `encrypted_content` that is ciphertext, one unbroken run of base64, can be read only at OpenAI, so it is `Unsupported` everywhere else, as is a part of another type. Fixtures: `openai_responses/providers/xai/requests/codex-multi-agent.json` (a subagent's first request) and `codex-multi-agent-root.json` (the root agent's later turn).
+An `encrypted_content` that is ciphertext, one unbroken run of base64, can be read only at OpenAI, so it is `Unsupported` everywhere else, as is a part of another type. For a ChatGPT plan, see [ChatGPT plan usage](openai-responses.md#chatgpt-plan-usage). Fixtures: `openai_responses/providers/xai/requests/codex-multi-agent.json` and `codex-multi-agent-root.json`.
 
 ## Codex text from outside
 

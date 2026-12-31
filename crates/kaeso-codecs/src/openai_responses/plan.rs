@@ -1,7 +1,8 @@
-use kaeso_kpp::{Extras, GenerateRequest, Role, StreamMode};
+use kaeso_kpp::{Extras, GenerateRequest, KppError, Role, StreamMode};
 use serde_json::Value;
 
 use super::DIALECT;
+use super::history::agent_messages_for_plan;
 use super::input::{INSTRUCTIONS, SYSTEM_ITEMS};
 use super::overrides::{CANON, SET, UNSET, form_set_insert};
 use super::request::INPUT;
@@ -54,8 +55,15 @@ fn forget(extras: &mut Extras, drop: impl Fn(&str) -> bool) {
 /// fields, extras, and a Responses app's explicit defaults and nulls), asks for a stream
 /// that OpenAI doesn't store, sends `input` as an array, and sends every system text as
 /// `instructions` or a `developer` message, since the route refuses `system` items. Leading
-/// `developer` items that need no change keep their own shape and ids.
-pub fn for_chatgpt_plan(req: &mut GenerateRequest) {
+/// `developer` items that need no change keep their own shape and ids. Codex's `agent_message`
+/// items, which the route refuses, become items it takes; the names of the converted messages
+/// come back, for `kaeso-adapted`.
+///
+/// # Errors
+///
+/// When an `agent_message` can't be read, or has content of an unknown type.
+pub fn for_chatgpt_plan(req: &mut GenerateRequest) -> Result<Vec<String>, KppError> {
+    let adapted = agent_messages_for_plan(&mut req.messages)?;
     req.sampling.max_output_tokens = None;
     req.sampling.temperature = None;
     req.sampling.top_p = None;
@@ -77,6 +85,7 @@ pub fn for_chatgpt_plan(req: &mut GenerateRequest) {
     for message in req.messages.iter_mut().filter(|m| m.role == Role::System) {
         forget(&mut message.extras, |path| path == ROLE);
     }
+    Ok(adapted)
 }
 
 /// Sets `store: false` on a Responses-format request unless it already sets `store: false`, so

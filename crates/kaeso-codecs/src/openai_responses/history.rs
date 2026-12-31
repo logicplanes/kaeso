@@ -240,6 +240,31 @@ struct AgentPart {
     encrypted_content: Option<String>,
 }
 
+impl AgentMessage {
+    fn read(item: &RawItem) -> Result<Self, KppError> {
+        item.raw.parse::<AgentMessage>().map_err(|e| {
+            KppError::invalid_request(format!(
+                "A Codex `agent_message` input item can't be read: {e}."
+            ))
+            .with_param("input")
+        })
+    }
+
+    fn between(&self) -> (&str, &str) {
+        (
+            self.author.as_deref().unwrap_or("another agent"),
+            self.recipient.as_deref().unwrap_or("this agent"),
+        )
+    }
+
+    fn adapted(&self, at: usize) -> String {
+        match &self.id {
+            Some(id) => format!("agent message {id}"),
+            None => format!("agent message at {at}"),
+        }
+    }
+}
+
 fn item_type(item: &RawItem) -> Option<String> {
     if !item.origin.is(DIALECT) {
         return None;
@@ -262,23 +287,35 @@ fn looks_encrypted(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=' | b'-' | b'_'))
 }
 
-fn agent_text(m: &AgentMessage, provider: &str) -> Result<String, KppError> {
+fn only_openai_reads(provider: &str) -> KppError {
+    KppError::unsupported(
+        "encrypted agent message",
+        format!(
+            "This Codex agent message is encrypted, and only OpenAI can read it; {provider} can't. Run this session's subagents on an OpenAI model."
+        ),
+    )
+    .with_param("input")
+}
+
+// The message's text, with what `encrypted` makes of a part that is ciphertext.
+fn agent_text(
+    m: &AgentMessage,
+    provider: &str,
+    mut encrypted: impl FnMut(&str) -> Result<String, KppError>,
+) -> Result<String, KppError> {
     let mut text = String::new();
     for part in &m.content {
-        let piece = match part.ty.as_str() {
-            "input_text" | "output_text" | "text" => part.text.as_deref().unwrap_or_default(),
+        match part.ty.as_str() {
+            "input_text" | "output_text" | "text" => {
+                text.push_str(part.text.as_deref().unwrap_or_default());
+            }
             "encrypted_content" => {
                 let s = part.encrypted_content.as_deref().unwrap_or_default();
                 if looks_encrypted(s) {
-                    return Err(KppError::unsupported(
-                        "encrypted agent message",
-                        format!(
-                            "This Codex agent message is encrypted, and only OpenAI can read it; {provider} can't. Run this session's subagents on an OpenAI model."
-                        ),
-                    )
-                    .with_param("input"));
+                    text.push_str(&encrypted(s)?);
+                } else {
+                    text.push_str(s);
                 }
-                s
             }
             other => {
                 return Err(KppError::unsupported(
@@ -287,13 +324,11 @@ fn agent_text(m: &AgentMessage, provider: &str) -> Result<String, KppError> {
                 )
                 .with_param("input"));
             }
-        };
-        text.push_str(piece);
+        }
     }
     // Codex's own header names the sender and the task; without one, say who wrote to whom.
     if !text.trim_start().starts_with("Message Type:") {
-        let author = m.author.as_deref().unwrap_or("another agent");
-        let recipient = m.recipient.as_deref().unwrap_or("this agent");
+        let (author, recipient) = m.between();
         text = format!("Message from {author} to {recipient}:\n\n{text}");
     }
     Ok(text)
@@ -301,55 +336,130 @@ fn agent_text(m: &AgentMessage, provider: &str) -> Result<String, KppError> {
 
 type Converted = (usize, Message, String);
 
-// A message this agent wrote becomes an assistant message, and one it received a user message.
-// This agent is the recipient of the first agent message when nothing in the conversation
-// answered before it (a subagent's task), and its author otherwise (the root agent writing to a
-// subagent it started).
-fn agent_messages(messages: &[Message], provider: &str) -> Result<Vec<Converted>, KppError> {
-    let parse = |item: &RawItem| -> Result<AgentMessage, KppError> {
-        item.raw.parse::<AgentMessage>().map_err(|e| {
-            KppError::invalid_request(format!(
-                "A Codex `agent_message` input item can't be read: {e}."
-            ))
-            .with_param("input")
-        })
-    };
-    let Some((first, opening)) = messages
-        .iter()
-        .enumerate()
-        .find_map(|(i, m)| Some((i, agent_message(m)?)))
-    else {
-        return Ok(Vec::new());
-    };
-    let opening = parse(opening)?;
-    let answered_before = messages
-        .iter()
-        .take(first)
-        .any(|m| m.role == Role::Assistant);
-    let me = if answered_before {
-        opening.author
-    } else {
-        opening.recipient
-    };
-    let mut converted = Vec::new();
-    for (i, m) in messages.iter().enumerate() {
+// The conversation's agent messages with the role each one gets. Codex keeps the messages an agent
+// received, and a forked subagent also those its parent received before the fork, so they are user
+// messages. Older versions, such as 0.165, also kept what the root agent wrote to a subagent: a
+// message whose author a later one is addressed to is the requesting agent's own.
+fn read_agent_messages(messages: &[Message]) -> Result<Vec<(usize, AgentMessage, Role)>, KppError> {
+    let mut read = Vec::new();
+    let mut addressed: HashSet<String> = HashSet::new();
+    for (i, m) in messages.iter().enumerate().rev() {
         let Some(item) = agent_message(m) else {
             continue;
         };
-        let message = parse(item)?;
-        let role = if message.author.is_some() && message.author == me {
-            Role::Assistant
-        } else {
-            Role::User
-        };
-        let id = message.id.clone().unwrap_or_else(|| format!("at {i}"));
-        converted.push((
-            i,
-            Message::new(role, vec![Block::text(agent_text(&message, provider)?)]),
-            format!("agent message {id}"),
-        ));
+        let message = AgentMessage::read(item)?;
+        let own = message
+            .author
+            .as_ref()
+            .is_some_and(|author| addressed.contains(author));
+        addressed.extend(message.recipient.clone());
+        read.push((i, message, if own { Role::Assistant } else { Role::User }));
     }
-    Ok(converted)
+    read.reverse();
+    Ok(read)
+}
+
+fn agent_messages(messages: &[Message], provider: &str) -> Result<Vec<Converted>, KppError> {
+    read_agent_messages(messages)?
+        .into_iter()
+        .map(|(i, message, role)| {
+            let text = agent_text(&message, provider, |_| Err(only_openai_reads(provider)))?;
+            Ok((
+                i,
+                Message::new(role, vec![Block::text(text)]),
+                message.adapted(i),
+            ))
+        })
+        .collect()
+}
+
+const PLAN: &str = "A ChatGPT plan";
+
+// OpenAI takes call ids of up to 64 characters; the rest is room for a part's number.
+const MAX_CALL_ID: usize = 60;
+
+fn raw_item(role: Role, item: &Value) -> Result<Message, KppError> {
+    let raw = RawJson::from_serialize(item).map_err(|e| {
+        KppError::invalid_request(format!("A Codex `agent_message` cannot be sent: {e}."))
+            .with_param("input")
+    })?;
+    let mut m = Message::new(role, vec![Block::Unknown(RawItem::new(DIALECT, raw))]);
+    m.extras = Extras::new(DIALECT).with_form(RAW_ITEM, true.into());
+    Ok(m)
+}
+
+/// Turns Codex's `agent_message` items into items the Responses route of a ChatGPT plan takes,
+/// each where it stood, and names them. Readable text becomes a message, as for other providers.
+/// OpenAI encrypts the text a model writes with Codex's `collaboration` tools and reads it only
+/// in an `agent_message` or in the arguments of a call to one of those tools. So ciphertext goes
+/// as the `message` of a `send_message` call, followed by the call's output and, for a message
+/// this agent received, a user message with Codex's header that points to the call.
+pub(super) fn agent_messages_for_plan(
+    messages: &mut Vec<Message>,
+) -> Result<Vec<String>, KppError> {
+    let read = read_agent_messages(messages)?;
+    if read.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut names = Vec::with_capacity(read.len());
+    let mut out = Vec::with_capacity(messages.len() + 2 * read.len());
+    let mut read = read.into_iter().peekable();
+    let mut call_ids = HashSet::new();
+    for (i, m) in std::mem::take(messages).into_iter().enumerate() {
+        let Some((_, message, role)) = read.next_if(|(at, _, _)| *at == i) else {
+            out.push(m);
+            continue;
+        };
+        let (author, recipient) = message.between();
+        // The same history has to become the same bytes on every turn, or the prompt cache misses.
+        let call_id = message
+            .id
+            .as_deref()
+            .map(|id| format!("call_{id}"))
+            .filter(|id| id.len() <= MAX_CALL_ID)
+            .unwrap_or_else(|| format!("call_agent_message_{i}"));
+        let mut calls = 0_usize;
+        let text = agent_text(&message, PLAN, |ciphertext| {
+            calls += 1;
+            let mut call_id = if calls == 1 {
+                call_id.clone()
+            } else {
+                format!("{call_id}_{calls}")
+            };
+            // OpenAI refuses two calls with one id, as two messages with the same id would give.
+            if !call_ids.insert(call_id.clone()) {
+                call_id = format!("call_agent_message_{i}_{calls}");
+            }
+            let arguments = json!({ "target": recipient, "message": ciphertext }).to_string();
+            out.push(raw_item(
+                Role::Assistant,
+                &json!({
+                    "type": "function_call",
+                    "call_id": call_id,
+                    "namespace": "collaboration",
+                    "name": "send_message",
+                    "arguments": arguments,
+                }),
+            )?);
+            out.push(raw_item(
+                Role::User,
+                &json!({
+                    "type": "function_call_output",
+                    "call_id": call_id,
+                    "output": "Delivered.",
+                }),
+            )?);
+            Ok(format!(
+                "The `message` of the `send_message` call above, which {author} wrote to {recipient}."
+            ))
+        })?;
+        if calls == 0 || role == Role::User {
+            out.push(Message::new(role, vec![Block::text(text)]));
+        }
+        names.push(message.adapted(i));
+    }
+    *messages = out;
+    Ok(names)
 }
 
 // Text from outside that Codex adds to a conversation, such as a thread's goal, an approved plan

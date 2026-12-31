@@ -3277,6 +3277,7 @@ async fn attempt(
         let prepared = super::accounts::prepare(&mut req, a, eff.provider.name(), ingress)
             .map_err(fail(stage))?;
         plan.dialect = prepared.dialect;
+        plan.adapted.extend(prepared.adapted);
         if let Some((limit, field)) = prepared.output_limit {
             output_cap = Some(kaeso_core::estimate::OutputCap::new(limit));
             plan.adapted.push(field.to_owned());
@@ -4110,7 +4111,7 @@ async fn attempt(
                 stream::Gathered::Provider(err) => {
                     count_upstream_error(err.kind.as_str(), provider);
                     rec.sent = None;
-                    let (stage, err) = provider_failed(account, err);
+                    let (stage, err) = provider_failed(account, &eff.provider, err);
                     fail(stage)(err)
                 }
                 stream::Gathered::Broken(err) => fail(Stage::Reply)(err),
@@ -4249,7 +4250,7 @@ async fn attempt(
                     rec.sent = None;
                     redact_key_fragments(&mut err);
                     count_upstream_error(err.kind.as_str(), provider);
-                    let (stage, mut err) = provider_failed(account, err);
+                    let (stage, mut err) = provider_failed(account, &eff.provider, err);
                     // The status the app's format gives this kind, as the app will get it.
                     if err.status.is_none() {
                         err.status = Some(dispatch::encode_error(ingress, &err).status);
@@ -4410,7 +4411,7 @@ async fn attempt(
                     &ectx,
                 );
                 count_upstream_error(err.kind.as_str(), provider);
-                let (stage, err) = provider_failed(account, err);
+                let (stage, err) = provider_failed(account, &eff.provider, err);
                 if err.kind == ErrorKind::NotFound && !credential.is_keyless() {
                     match Box::pin(state.availability.probe(state, &credential, &eff)).await {
                         Probe::Unserved => {
@@ -4737,18 +4738,28 @@ enum Next {
 }
 
 // A provider's error as the attempt fails with it: an account's reached plan limit holds the
-// whole account, any other error what its kind says.
+// whole account, an input its plan doesn't take needs an API key, any other error what its kind
+// says.
 fn provider_failed(
     account: Option<kaeso_core::provider::AccountSignIn>,
+    provider: &kaeso_core::providers::ProviderRef,
     err: KppError,
 ) -> (Stage, KppError) {
-    match super::accounts::plan_limit(account, &err) {
-        Some(limited) => (Stage::PlanLimit, limited),
-        None => (
-            Stage::Provider,
-            super::accounts::account_error(account, err),
-        ),
+    if let Some(limited) = super::accounts::plan_limit(account, &err) {
+        return (Stage::PlanLimit, limited);
     }
+    if let Some(product) = super::accounts::refused_input(account, &err) {
+        let stage = Stage::NeedsApiKey {
+            product,
+            provider: provider.name().to_owned(),
+            api: "support for this input",
+        };
+        return (stage, err);
+    }
+    (
+        Stage::Provider,
+        super::accounts::account_error(account, err),
+    )
 }
 
 fn classify(f: &Failure) -> Next {

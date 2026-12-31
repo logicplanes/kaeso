@@ -515,6 +515,37 @@ const MODEL_NOT_FOUND: &str = r#"{"error":{"message":"The requested model does n
 
 const USAGE_LIMIT: &str = r#"{"error":{"message":"You have reached the usage limit of your ChatGPT plan.","type":"usage_limit_reached","param":null,"code":"subscription_sharing_usage_limit_exceeded"}}"#;
 
+// What the route of a ChatGPT plan answered on 2026-12-31 to an input item and to a content part
+// it doesn't take.
+const REFUSED_ITEM: &str = r#"{"error":{"code":"subscription_sharing_unsupported_capability","message":"User subscription sharing currently supports only text, image, and file messages, item references, additional tools, compaction triggers and summaries, reasoning and timing items, Web Search calls, tool search calls and outputs, developer function and custom tool call items, and programmatic tool calling items. Remove unsupported input items or use an API key instead.","param":"input","type":"invalid_request_error"}}"#;
+const REFUSED_PART: &str = r#"{"error":{"code":"subscription_sharing_unsupported_capability","message":"User subscription sharing supports text, image, and file input. Remove unsupported content or use an API key instead.","param":"input","type":"invalid_request_error"}}"#;
+
+fn refused_by_the_plan(body: &[u8]) -> Option<&'static str> {
+    let body: serde_json::Value = serde_json::from_slice(body).ok()?;
+    let items = body.get("input")?.as_array()?;
+    let is = |v: &serde_json::Value, types: &[&str]| {
+        v.get("type")
+            .and_then(serde_json::Value::as_str)
+            .is_some_and(|t| types.contains(&t))
+    };
+    let refused = [
+        "agent_message",
+        "image_generation_call",
+        "configuration_update",
+    ];
+    if items.iter().any(|i| is(i, &refused)) {
+        return Some(REFUSED_ITEM);
+    }
+    items
+        .iter()
+        .flat_map(|i| [i.get("content"), i.get("output")])
+        .flatten()
+        .filter_map(serde_json::Value::as_array)
+        .flatten()
+        .any(|part| is(part, &["input_audio", "encrypted_content"]))
+        .then_some(REFUSED_PART)
+}
+
 const FAILED_STREAM: &str = concat!(
     "event: response.created\n",
     r#"data: {"type":"response.created","sequence_number":0,"response":{"id":"resp_mock","object":"response","created_at":1791720589,"status":"in_progress","error":null,"model":"gpt-6.1-sol","output":[],"usage":null}}"#,
@@ -619,6 +650,7 @@ async fn api(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    let refused = refused_by_the_plan(&body);
     locked(&inner.received).push(Received {
         method: method.to_string(),
         path: uri.path().to_owned(),
@@ -656,6 +688,14 @@ async fn api(
                     .body(Body::from(body))
                     .unwrap_or_default()
             };
+            if let Some(refusal) = refused {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    [(header::CONTENT_TYPE, "application/json")],
+                    refusal,
+                )
+                    .into_response();
+            }
             match *locked(&inner.reply) {
                 Reply::ToolCall => {
                     let path = kpp_fixtures().join("openai_responses/streams/plan-function-call-stream.sse");

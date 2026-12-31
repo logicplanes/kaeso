@@ -231,13 +231,13 @@ OpenAI 原样收到这些项。没有自由格式工具的 Responses 服务商�
 
 ## Codex 智能体消息
 
-Codex 运行子智能体时，智能体之间用 `agent_message` 输入 item 通信：根智能体交给子智能体的任务（`NEW_TASK`），以及各智能体的回复，带有 `author` 和 `recipient` 路径，例如 `/root/request_path`。只有 OpenAI 能读取它们。其他所有服务商在每种格式下都把它们作为消息收到：
+Codex 运行子智能体时，智能体之间用 `agent_message` 输入 item 通信：根智能体交给子智能体的任务（`NEW_TASK`），以及各智能体的回复，带有 `author` 和 `recipient` 路径。只有 OpenAI 能读取它们。其他所有服务商在每种格式下都把它们作为消息收到：
 
-- **角色。** 发起请求的智能体自己写的消息成为 `assistant` 消息，收到的消息成为 `user` 消息。若第一条智能体消息之前没有来自模型的内容（子智能体的第一次请求），发起请求的智能体就是它的接收方，否则是它的作者（根智能体）。
+- **角色。** 收到的消息成为 `user` 消息；若后面有消息发给其作者，则是智能体自己写的，成为 `assistant` 消息。
 - **文本。** 消息的 `input_text` 和 `output_text` 部分，以及 Codex 写入任务明文的 `encrypted_content` 部分。Codex 自己的头部（`Message Type: …`、`Sender: …`）保留在开头；没有头部时，文本以 `Message from <author> to <recipient>:` 开头。
-- **省略。** item 的 `id`，只有 OpenAI 能解析。每条消息都在回复的 `kaeso-adapted` 头部中列出，例如 `agent message amsg_…`。
+- **省略。** item 的 `id`，只有 OpenAI 能解析。每条消息都在回复的 `kaeso-adapted` 头部中列出。
 
-若 `encrypted_content` 是密文（一段连续的 base64），只有 OpenAI 能读取，因此在其他地方都是 `Unsupported`，其他类型的部分同样如此。Fixtures：`openai_responses/providers/xai/requests/codex-multi-agent.json`（子智能体的第一次请求）和 `codex-multi-agent-root.json`（根智能体之后的一轮）。
+若 `encrypted_content` 是密文（一段连续的 base64），只有 OpenAI 能读取，因此在其他地方都是 `Unsupported`，其他类型的部分同样如此。ChatGPT 套餐见 [ChatGPT 套餐用量](openai-responses.md#chatgpt-套餐用量)。Fixtures：`openai_responses/providers/xai/requests/codex-multi-agent.json` 和 `codex-multi-agent-root.json`。
 
 ## Codex 的外部文本
 

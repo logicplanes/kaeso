@@ -1316,6 +1316,87 @@ fn xai_gets_the_root_agents_own_agent_messages_as_its_own() {
     assert!(text.starts_with("Message Type: NEW_TASK"), "{own}");
 }
 
+// Codex 0.180 keeps only the messages an agent received, so what a subagent answered after the root
+// agent's calls, or the task a forked subagent got after its parent's, is never the agent's own.
+#[test]
+fn what_a_codex_agent_received_is_a_user_message_also_after_an_answer() {
+    let from_to = |author: &str, recipient: &str, text: &str| json!({ "type": "agent_message", "id": format!("amsg_{text}"), "author": author, "recipient": recipient, "content": [{ "type": "input_text", "text": text }] });
+    for received in [
+        vec![
+            from_to("/root/a", "/root", "first answer"),
+            from_to("/root/b", "/root", "second answer"),
+        ],
+        vec![
+            from_to("/root/a", "/root", "an answer the parent got"),
+            from_to("/root", "/root/b", "the forked subagent's task"),
+            from_to("/root", "/root/b", "its next task"),
+        ],
+    ] {
+        let mut body = xai_request("codex-multi-agent-root");
+        body["max_output_tokens"] = json!(4096);
+        let input = body["input"].as_array_mut().unwrap();
+        input.truncate(5);
+        input.extend(received.iter().cloned());
+        let req = decode_as(R, &body);
+        let (sent, _) = sent_with(R, &req, xai(&req));
+        let messages: Vec<(String, String)> = items(&sent).split_off(5);
+        assert_eq!(messages.len(), received.len());
+        assert!(messages.iter().all(|(_, role)| role == "user"), "{sent}");
+        let (sent, _) = sent_with(A, &req, EgressCtx::new(&req));
+        assert_eq!(roles(&sent["messages"]).last(), Some(&"user"), "{sent}");
+    }
+}
+
+// The root agent starts a subagent, and the first agent message it keeps is the subagent's answer.
+// As the agent's own words it would end the conversation: Kimi continues such a turn, and answers
+// nothing.
+#[test]
+fn a_subagents_answer_as_the_first_agent_message_is_a_user_message() {
+    let answer = "Three of the 40 prices are wrong.";
+    let body = json!({
+        "model": "m",
+        "input": [
+            { "type": "message", "role": "user", "content": [{ "type": "input_text", "text": "Check the prices with a subagent." }] },
+            { "type": "message", "role": "assistant", "content": [{ "type": "output_text", "text": "I start one." }] },
+            { "type": "function_call", "call_id": "call_1", "namespace": "collaboration", "name": "spawn_agent", "arguments": "{\"task_name\":\"prices\",\"message\":\"Check the prices.\"}" },
+            { "type": "function_call_output", "call_id": "call_1", "output": "{\"task_name\":\"/root/prices\"}" },
+            { "type": "agent_message", "id": "amsg_1", "author": "/root/prices", "recipient": "/root", "content": [{ "type": "input_text", "text": answer }] },
+        ],
+    });
+    let req = decode(&body);
+    let kimi = EgressCtx::new(&req)
+        .with_provider("moonshot")
+        .with_chat_profile(
+            ChatProfile::compatible("Moonshot AI")
+                .system_role()
+                .partial_prefill(),
+        );
+    for (target, ctx) in [
+        (C, kimi),
+        (C, mistral(&req)),
+        (A, EgressCtx::new(&req)),
+        (R, xai(&req)),
+    ] {
+        let (sent, _) = sent_with(target, &req, ctx);
+        let turns = &sent[if target == R { "input" } else { "messages" }];
+        let last = turns.as_array().unwrap().last().unwrap();
+        assert_eq!(last["role"], "user", "{sent}");
+        assert!(last.to_string().contains(answer), "{sent}");
+        assert!(!sent.to_string().contains("\"partial\""), "{sent}");
+    }
+
+    let mut plan = req.clone();
+    let Request::Generate(g) = &mut plan else {
+        panic!("not a generation");
+    };
+    kaeso_codecs::openai_responses::for_chatgpt_plan(g).unwrap();
+    let (sent, _) = sent_with(R, &plan, openai(&plan));
+    let input = sent["input"].as_array().unwrap();
+    assert_eq!(input[..4], body["input"].as_array().unwrap()[..4]);
+    assert_eq!(input[4]["role"], "user", "{sent}");
+    assert!(input[4].to_string().contains(answer), "{sent}");
+}
+
 #[test]
 fn openai_gets_codex_agent_messages_as_sent() {
     for name in ["codex-multi-agent", "codex-multi-agent-root"] {
@@ -1751,6 +1832,7 @@ fn a_message_another_agent_sends_between_a_call_and_its_result_follows_the_resul
     }
 }
 
+// As Codex 0.165 kept it: the root agent's message to a subagent, and later the subagent's answer.
 #[test]
 fn an_agents_own_message_between_its_call_and_the_result_goes_before_the_call() {
     for custom in [false, true] {
@@ -1768,6 +1850,7 @@ fn an_agents_own_message_between_its_call_and_the_result_goes_before_the_call() 
             agent_item("/root", "/root/check", "NEW_TASK"),
             goal_item(),
             result,
+            agent_item("/root/check", "/root", "ANSWER"),
         ]);
         for (name, target, mut ctx) in everywhere_but_openai(&req) {
             let sent = send(target, &req, &mut ctx).unwrap();
@@ -1781,7 +1864,9 @@ fn an_agents_own_message_between_its_call_and_the_result_goes_before_the_call() 
             );
             let own = &turns[at(&turns, "NEW_TASK")];
             assert!(!own.starts_with("user"), "{name}: {turns:#?}");
-            assert!(turns[turns.len() - 1].contains(GOAL), "{name}: {turns:#?}");
+            assert!(flat.find(GOAL) < flat.find("ANSWER"), "{name}: {turns:#?}");
+            let answer = &turns[at(&turns, "ANSWER")];
+            assert!(!answer.starts_with("assistant"), "{name}: {turns:#?}");
         }
     }
 }

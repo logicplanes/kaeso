@@ -120,6 +120,35 @@ impl Plan {
             .expect_status(StatusCode::CREATED);
     }
 
+    // An OpenAI API key in the same project, which answers what the plan can't.
+    async fn api_key_behind_it(&self) {
+        let org = &self.owner.org_id;
+        let api_key = self
+            .app
+            .post(
+                &format!("/orgs/{org}/credentials"),
+                json!({ "provider": "openai", "name": "API key", "secret": "sk-test-pool-api-key-000011112222" }),
+                Some(&self.owner.cookie),
+            )
+            .await
+            .expect_status(StatusCode::CREATED)
+            .body["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        for (credential, priority) in [(&self.credential, 1), (&api_key, 2)] {
+            self.app
+                .call(
+                    Method::PUT,
+                    &format!("/orgs/{org}/credentials/{credential}/projects"),
+                    Some(json!({ "projects": [self.project], "priorities": { self.project.clone(): priority } })),
+                    Some(&self.owner.cookie),
+                )
+                .await
+                .expect_status(StatusCode::OK);
+        }
+    }
+
     fn sent(&self) -> Vec<kaeso_testkit::mock_provider::Received> {
         self.oauth
             .received()
@@ -142,6 +171,7 @@ async fn plan_with(env: &[(&str, &str)]) -> Plan {
     env.push(("KAESO_PROVIDERS_OPENAI_BASE_URL", api.base_url.as_str()));
     // For a test that falls back to another provider.
     env.push(("KAESO_PROVIDERS_ANTHROPIC_BASE_URL", api.base_url.as_str()));
+    env.push(("KAESO_PROVIDERS_XAI_BASE_URL", api.base_url.as_str()));
     let app = App::start_full(
         &s,
         &env,
@@ -1584,31 +1614,7 @@ async fn limits_count_a_request_that_moved_on_from_the_plan_to_an_api_key_of_the
 #[tokio::test]
 async fn a_plan_tried_first_gives_way_to_an_api_key_when_it_cannot_answer() {
     let p = plan().await;
-    let org = &p.owner.org_id;
-    let api_key = p
-        .app
-        .post(
-            &format!("/orgs/{org}/credentials"),
-            json!({ "provider": "openai", "name": "API key", "secret": "sk-test-pool-api-key-000011112222" }),
-            Some(&p.owner.cookie),
-        )
-        .await
-        .expect_status(StatusCode::CREATED)
-        .body["id"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    for (credential, priority) in [(&p.credential, 1), (&api_key, 2)] {
-        p.app
-            .call(
-                Method::PUT,
-                &format!("/orgs/{org}/credentials/{credential}/projects"),
-                Some(json!({ "projects": [p.project], "priorities": { p.project.clone(): priority } })),
-                Some(&p.owner.cookie),
-            )
-            .await
-            .expect_status(StatusCode::OK);
-    }
+    p.api_key_behind_it().await;
     let ask = || {
         p.call(
             "/v1/chat/completions",
@@ -1667,5 +1673,203 @@ async fn a_plan_tried_first_gives_way_to_an_api_key_when_it_cannot_answer() {
     let r = ask().await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert_eq!(counts(), (4, 7), "also once its wait is over");
+    p.services.cleanup().await;
+}
+
+fn codex(name: &str, model: &str) -> Value {
+    let path = kaeso_testkit::mock_provider::kpp_fixtures()
+        .join("openai_responses/requests")
+        .join(format!("{name}.json"));
+    let mut body: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    body["model"] = json!(model);
+    body
+}
+
+const CODEX_AGENTS: [&str; 2] = ["codex-subagent-encrypted-task", "codex-root-agent-messages"];
+
+#[tokio::test]
+async fn codex_agents_work_on_a_plan() {
+    let p = plan().await;
+    for name in CODEX_AGENTS {
+        for stream in [true, false] {
+            let mut body = codex(name, "openai/gpt-6.2-sol");
+            body["stream"] = json!(stream);
+            let r = p.call("/v1/responses", false, body.clone()).await;
+            assert_eq!(r.status, StatusCode::OK, "{name}: {}", r.text());
+            assert!(r.text().contains(HELLO), "{name}: {}", r.text());
+            let adapted = r.headers["kaeso-adapted"].to_str().unwrap();
+            assert!(adapted.contains("agent message amsg_"), "{adapted}");
+
+            let sent: Value = serde_json::from_slice(&p.sent().last().unwrap().body).unwrap();
+            let kinds: Vec<&str> = sent["input"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|i| i["type"].as_str())
+                .collect();
+            assert!(!kinds.contains(&"agent_message"), "{kinds:?}");
+            assert_eq!(sent["input"][0], body["input"][0], "the tools as sent");
+        }
+    }
+    p.services.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_codex_session_with_agents_moves_from_the_plan_to_an_api_key_and_back() {
+    let p = plan().await;
+    p.api_key_behind_it().await;
+    let counts = || (p.sent().len(), p.api.received().len());
+    let body = codex("codex-root-agent-messages", "openai/gpt-6.2-sol");
+
+    let r = p.call("/v1/responses", false, body.clone()).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(counts(), (1, 0), "the plan answers first");
+
+    p.oauth.reply_with(Reply::UsageLimit);
+    let r = p.call("/v1/responses", false, body.clone()).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(counts(), (2, 1), "the used-up plan gives way");
+    let sent: Value = serde_json::from_slice(&p.api.received().last().unwrap().body).unwrap();
+    assert_eq!(
+        sent["input"], body["input"],
+        "an API key gets every item as sent"
+    );
+    assert!(r.headers.get("kaeso-adapted").is_none());
+
+    p.oauth.reply_with(Reply::Text);
+    p.app.clock.advance(time::Duration::minutes(6));
+    let r = p.call("/v1/responses", false, body).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(counts(), (3, 1), "after its wait the plan goes on");
+    p.services.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_codex_session_with_agents_falls_back_to_another_provider_unless_openai_encrypted_it() {
+    let p = plan().await;
+    p.alias_with_fallback("codex", 60).await;
+    p.oauth.reply_with(Reply::UsageLimit);
+    let mut body = codex("codex-root-agent-messages", "codex");
+    // Other providers don't take these items, whatever the agents' messages are.
+    let input = body["input"].as_array_mut().unwrap();
+    input.retain(|i| i["type"] != "additional_tools");
+    let r = p.call("/v1/responses", false, body.clone()).await;
+    assert!(!r.status.is_success(), "{}", r.text());
+    assert_eq!(p.api.received().len(), 0, "Claude can't read the message");
+
+    let input = body["input"].as_array_mut().unwrap();
+    input.retain(|i| i["id"] != "amsg_019a0e5b-7c05-7000-8000-000000000001");
+    let r = p.call("/v1/responses", false, body).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let sent = p.api.received().last().unwrap().body.clone();
+    let sent = String::from_utf8(sent.to_vec()).unwrap();
+    assert!(
+        sent.contains("Two of the 40 prices have no currency."),
+        "{sent}"
+    );
+    p.services.cleanup().await;
+}
+
+fn input_of(received: &kaeso_testkit::mock_provider::Received) -> Vec<Value> {
+    let body: Value = serde_json::from_slice(&received.body).unwrap();
+    body["input"].as_array().unwrap().clone()
+}
+
+#[tokio::test]
+async fn a_codex_session_with_agents_moves_from_the_plan_to_grok_and_back() {
+    let p = plan().await;
+    let cookie = Some(p.owner.cookie.as_str());
+    for (path, body) in [
+        (
+            format!("/orgs/{}/credentials", p.owner.org_id),
+            json!({ "provider": "xai", "name": "Grok", "secret": "xai-test-credential-0010" }),
+        ),
+        (
+            format!("{}/models", p.base()),
+            json!({ "provider": "xai", "model_id": "grok-4.3" }),
+        ),
+    ] {
+        let r = p.app.post(&path, body, cookie).await;
+        r.expect_status(StatusCode::CREATED);
+    }
+    let gpt = "openai/gpt-6.2-sol";
+    let mut body = codex("codex-root-agent-messages", gpt);
+    body["input"].as_array_mut().unwrap().retain(|i| {
+        // Only OpenAI reads these two, so Grok refuses a conversation with one of them.
+        i["type"] != "additional_tools" && i["id"] != "amsg_019a0e5b-7c05-7000-8000-000000000001"
+    });
+    let r = p.call("/v1/responses", false, body.clone()).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+
+    body["model"] = json!("xai/grok-4.3");
+    let r = p.call("/v1/responses", false, body.clone()).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let received = p.api.received();
+    let kinds: Vec<Value> = input_of(received.last().unwrap())
+        .iter()
+        .map(|i| i["type"].clone())
+        .collect();
+    assert!(!kinds.contains(&json!("agent_message")), "{kinds:?}");
+
+    // Codex adds Grok's items to the conversation, then the person switches back.
+    let input = body["input"].as_array_mut().unwrap();
+    let before = input.len();
+    input.extend(
+        sse(&r.text())
+            .into_iter()
+            .filter(|e| e["type"] == "response.output_item.done")
+            .map(|e| e["item"].clone()),
+    );
+    assert!(input.len() > before, "{}", r.text());
+    input.push(json!({ "type": "message", "role": "user", "content": [{ "type": "input_text", "text": "Thanks. Anything left?" }] }));
+    body["model"] = json!(gpt);
+    let r = p.call("/v1/responses", false, body.clone()).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let theirs = |items: Vec<Value>| -> Vec<Value> {
+        let agents = |i: &Value| {
+            i["type"] == "agent_message" || i.to_string().contains("Sender: /root/prices")
+        };
+        items.into_iter().filter(|i| !agents(i)).collect()
+    };
+    let original = body["input"].as_array().unwrap().clone();
+    assert_eq!(
+        theirs(input_of(p.sent().last().unwrap())),
+        theirs(original.clone()),
+        "the plan gets everything but the agents' messages as Codex sent it"
+    );
+
+    p.api_key_behind_it().await;
+    p.oauth.reply_with(Reply::UsageLimit);
+    let r = p.call("/v1/responses", false, body).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(input_of(p.api.received().last().unwrap()), original);
+    p.services.cleanup().await;
+}
+
+#[tokio::test]
+async fn an_input_the_plan_does_not_take_goes_to_an_api_key() {
+    let p = plan().await;
+    let mut body = codex("codex-hook-encrypted", "openai/gpt-6.2-sol");
+    body["stream"] = json!(false);
+    let r = p.call("/v1/responses", false, body.clone()).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+    let error = &r.json()["error"];
+    assert!(
+        error["message"]
+            .as_str()
+            .unwrap()
+            .contains("use an API key instead"),
+        "{error}"
+    );
+
+    p.api_key_behind_it().await;
+    let counts = || (p.sent().len(), p.api.received().len());
+    for (sent, answered) in [(2, 1), (3, 2)] {
+        let r = p.call("/v1/responses", false, body.clone()).await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        assert_eq!(counts(), (sent, answered));
+    }
+    p.expect_an_answer().await;
+    assert_eq!(counts(), (4, 2), "the plan isn't held for other requests");
     p.services.cleanup().await;
 }

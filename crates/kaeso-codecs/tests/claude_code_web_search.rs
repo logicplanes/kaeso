@@ -269,7 +269,7 @@ fn the_chatgpt_plan_route_gets_no_search_limit() {
     let Request::Generate(g) = &mut req else {
         unreachable!()
     };
-    kaeso_codecs::openai_responses::for_chatgpt_plan(g);
+    kaeso_codecs::openai_responses::for_chatgpt_plan(g).unwrap();
     let sent = send_with(&req, ResponsesProfile::OPENAI).unwrap();
     assert!(sent.get("max_tool_calls").is_none(), "{sent}");
     assert_eq!(sent["tools"][0]["type"], "web_search");

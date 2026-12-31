@@ -231,13 +231,13 @@ OpenAI bekommt die Items wie gesendet. Responses-Anbieter ohne Freiform-Tools, e
 
 ## Agentennachrichten von Codex
 
-Wenn Codex Subagenten startet, schreiben sich die Agenten mit `agent_message`-Input-Items: die Aufgabe des Root-Agenten an einen Subagenten (`NEW_TASK`) und die Antworten jedes Agenten, mit einem Pfad als `author` und `recipient`, etwa `/root/request_path`. Nur OpenAI liest sie. Jeder andere Anbieter erhält sie in jedem Format als Nachrichten:
+Wenn Codex Subagenten startet, schreiben sich die Agenten mit `agent_message`-Input-Items: die Aufgabe des Root-Agenten an einen Subagenten (`NEW_TASK`) und die Antworten jedes Agenten, mit einem Pfad als `author` und `recipient`. Nur OpenAI liest sie. Jeder andere Anbieter erhält sie in jedem Format als Nachrichten:
 
-- **Rolle.** Eine Nachricht, die der anfragende Agent geschrieben hat, wird eine `assistant`-Nachricht, eine empfangene eine `user`-Nachricht. Der anfragende Agent ist der Empfänger der ersten Agentennachricht, wenn vor ihr nichts vom Modell kam (die erste Anfrage eines Subagenten), sonst ihr Autor (der Root-Agent).
+- **Rolle.** Eine empfangene Nachricht wird eine `user`-Nachricht. Eine, an deren Autor eine spätere gerichtet ist, ist die eigene des Agenten und wird eine `assistant`-Nachricht.
 - **Text.** Die `input_text`- und `output_text`-Teile der Nachricht und ihre `encrypted_content`-Teile, in die Codex den Klartext der Aufgabe schreibt. Der eigene Kopf von Codex (`Message Type: …`, `Sender: …`) bleibt am Anfang; ohne ihn beginnt der Text mit `Message from <author> to <recipient>:`.
-- **Weggelassen.** Die `id` des Items, die nur OpenAI auflösen kann. Jede Nachricht wird im Header `kaeso-adapted` der Antwort genannt, etwa `agent message amsg_…`.
+- **Weggelassen.** Die `id` des Items, die nur OpenAI auflösen kann. Jede Nachricht wird im Header `kaeso-adapted` der Antwort genannt.
 
-Ein `encrypted_content`, das Chiffretext ist (eine ununterbrochene Base64-Folge), kann nur OpenAI lesen; überall sonst ist es `Unsupported`, ebenso ein Teil anderen Typs. Fixtures: `openai_responses/providers/xai/requests/codex-multi-agent.json` (die erste Anfrage eines Subagenten) und `codex-multi-agent-root.json` (ein späterer Zug des Root-Agenten).
+Ein `encrypted_content`, das Chiffretext ist (eine ununterbrochene Base64-Folge), kann nur OpenAI lesen; überall sonst ist es `Unsupported`, ebenso ein Teil anderen Typs. Für ein ChatGPT-Abo siehe [Nutzung eines ChatGPT-Abos](openai-responses.md#nutzung-eines-chatgpt-abos). Fixtures: `openai_responses/providers/xai/requests/codex-multi-agent.json` und `codex-multi-agent-root.json`.
 
 ## Text von außen in Codex
 
