@@ -27,8 +27,9 @@ const DISK_FULL_COUNTS: Duration = Duration::from_secs(10 * 60);
 // The clock has no setting of Kaeso's.
 const CLOCK: &str = "clock";
 
-/// The connections background jobs open outside a gateway's pool, at most.
-const BEYOND_THE_POOL: i64 = 11;
+/// The connections a gateway usually has beside its pool, at most: the one that holds the locks of
+/// its jobs, and for a while the one before it, until its jobs end.
+const BEYOND_THE_POOL: i64 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -619,14 +620,14 @@ mod tests {
 
     #[test]
     fn postgres_needs_room_for_every_gateways_pool_and_jobs() {
-        assert_eq!(in_postgres(20, 3, 100), None);
-        let four = in_postgres(20, 4, 100).unwrap();
+        assert_eq!(in_postgres(20, 4, 100), None);
+        let five = in_postgres(20, 5, 100).unwrap();
         assert_eq!(
-            (four.found.as_deref(), four.limit),
-            (Some("124"), Some(100))
+            (five.found.as_deref(), five.limit),
+            (Some("110"), Some(100))
         );
-        assert_eq!(in_postgres(20, 0, 31), None, "this gateway counts");
-        assert!(in_postgres(20, 0, 30).is_some());
+        assert_eq!(in_postgres(20, 0, 22), None, "this gateway counts");
+        assert!(in_postgres(20, 0, 21).is_some());
         assert!(in_postgres(u32::MAX, i64::MAX, 100).is_some());
     }
 }

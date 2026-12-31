@@ -191,7 +191,7 @@ PostgreSQL connection URL.
 
 `postgres.pool_size` · integer · default `20`
 
-Size of each gateway instance's PostgreSQL connection pool, at least 1. Background jobs open up to 11 connections of their own outside it while they run and keep up to two of them open between runs, and each release check an instance admin starts opens one more. PostgreSQL's `max_connections` must cover both, for every instance.
+Size of each gateway instance's PostgreSQL connection pool, at least 1. The pool opens a connection when it needs one and closes those it no longer needs within about a minute, down to three. One more connection beside the pool holds the locks of the background jobs, and for a while two do, when it is replaced after 30 minutes. PostgreSQL's `max_connections` must cover both for every instance, and twice during an update whose old and new gateways [run side by side](upgrades.md#what-the-updater-may-do).
 
 #### `KAESO_POSTGRES_TCP_KEEPALIVE`
 
@@ -241,7 +241,7 @@ Prefix of every Valkey key and channel, to share one Valkey between installs tha
 
 PEM of the authority that signed the Valkey server's certificate, for a `rediss://` URL whose authority is private, as a managed database's often is.
 
-The gateway checks a pooled PostgreSQL connection before each use, for at most 2 seconds. One that doesn't answer, as after a failover that left the old server's connections hanging, is closed together with every connection opened before it, and the request gets a new connection: it waits those 2 seconds once instead of failing. Connections are replaced after 30 minutes, so a gateway reaches a server's new address, and after 5 idle minutes. When the connection breaks while a request reads who is signed in or what they may do in an organization, the gateway reads once more on another connection; it never sends a write twice, since PostgreSQL may have carried it out before the answer was lost.
+The gateway checks a pooled PostgreSQL connection before each use, for at most 2 seconds. One that doesn't answer, as after a failover that left the old server's connections hanging, is closed together with every connection opened before it, and the request gets a new connection: it waits those 2 seconds once instead of failing. Connections are replaced after 30 minutes, so a gateway reaches a server's new address. When the connection breaks while a request reads who is signed in or what they may do in an organization, the gateway reads once more on another connection; it never sends a write twice, since PostgreSQL may have carried it out before the answer was lost.
 
 After a failover, the old primary may come back as a standby that answers but takes no writes. The gateway keeps no new connection to a server whose `transaction_read_only` is `on`: a request waits up to 5 seconds for one that takes writes, then gets a 503. The first write PostgreSQL refuses as read-only gets a 503 too. Once a write is refused or a new connection finds the server read-only, the gateway replaces every connection opened before, so the next writes reach the new primary as soon as its address does.
 

@@ -1,9 +1,11 @@
+use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, OnceLock};
 use std::time::{Duration, Instant};
 
-use futures::FutureExt;
 use futures::future::BoxFuture;
+use futures::stream::FuturesUnordered;
+use futures::{FutureExt, StreamExt};
 use moka::future::Cache;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -34,9 +36,11 @@ const LAST_KEPT: usize = 64;
 // an entry when it becomes due, `TTL - REFRESH_AFTER`, so none runs out between two looks.
 pub const WARM_EVERY: Duration = Duration::from_secs(5);
 
-// The most loads ahead of time one cache runs at once, so they never take all of the database
-// connections that requests wait for.
-const WARM_AT_ONCE: usize = 4;
+// The loads ahead of time all caches together begin with at once, so a quiet gateway needs no more
+// database connections for them. With many entries due, twice as many run after each `WARM_MORE`,
+// up to half of the connections, so they get their turn in time and requests always find some.
+const WARM_AT_ONCE: usize = 2;
+const WARM_MORE: Duration = Duration::from_millis(500);
 
 const KEY_BLOCK_TTL: Duration = Duration::from_secs(3600);
 // A player asks for a finished video in many ranges while it plays and seeks; the job's files
@@ -255,6 +259,73 @@ fn kept_warm_for(idle: impl Iterator<Item = Duration>) -> Duration {
     }
 }
 
+// An entry to load again before it runs out.
+struct Due<'a> {
+    until: Instant,
+    load: Box<dyn FnOnce() -> BoxFuture<'a, usize> + Send + 'a>,
+}
+
+// The entries that run out first come first, and each cache's first ones before any second one, so
+// a cache with many entries to load never holds the others' up.
+fn in_turn<'a>(caches: impl IntoIterator<Item = Vec<Due<'a>>>) -> Vec<Due<'a>> {
+    let mut all: Vec<(usize, Due<'a>)> = caches
+        .into_iter()
+        .flat_map(|mut due| {
+            due.sort_by_key(|d| d.until);
+            due.into_iter().enumerate()
+        })
+        .collect();
+    all.sort_by_key(|(turn, d)| (*turn, d.until));
+    all.into_iter().map(|(_, d)| d).collect()
+}
+
+fn warm_at_once(after: Duration, at_most: usize) -> usize {
+    let more = u32::try_from(after.as_millis() / WARM_MORE.as_millis()).unwrap_or(u32::MAX);
+    WARM_AT_ONCE
+        .saturating_mul(2_usize.saturating_pow(more))
+        .min(at_most)
+}
+
+#[derive(Default)]
+struct Warmer<'a> {
+    // A load that hangs stays here and counts: given up, it would still hold its connection, and
+    // others would take the rest one by one.
+    running: FuturesUnordered<BoxFuture<'a, usize>>,
+    // Since when entries wait for their turn.
+    behind: Option<tokio::time::Instant>,
+}
+
+impl<'a> Warmer<'a> {
+    // Loads until all are done or the next look is due, and returns how many it loaded.
+    async fn load_again(&mut self, due: Vec<Due<'a>>, at_most: usize) -> usize {
+        let look = tokio::time::Instant::now();
+        let behind = *self.behind.get_or_insert(look);
+        let mut due = due.into_iter();
+        let mut loaded = 0;
+        loop {
+            while self.running.len() < warm_at_once(behind.elapsed(), at_most)
+                && let Some(next) = due.next()
+            {
+                // One that panics must not end the loads of every cache.
+                let load = AssertUnwindSafe((next.load)()).catch_unwind();
+                self.running.push(load.map(|n| n.unwrap_or(0)).boxed());
+            }
+            if due.as_slice().is_empty() {
+                self.behind = None;
+            }
+            let left = WARM_EVERY.saturating_sub(look.elapsed());
+            if self.running.is_empty() || left.is_zero() {
+                return loaded;
+            }
+            // Looks again without one that ended, too, since more may run by then.
+            let ended = tokio::time::timeout(WARM_MORE.min(left), self.running.next()).await;
+            if let Ok(Some(n)) = ended {
+                loaded += n;
+            }
+        }
+    }
+}
+
 #[derive(Clone)]
 struct Held<V> {
     value: Arc<V>,
@@ -447,17 +518,16 @@ where
         }
     }
 
-    // Loads again, before they run out, the entries `kept_warm_for` says callers may still want.
-    // Returns how many it loaded.
-    async fn keep_warm(&self) -> usize {
+    // The entries to load again before they run out: those `kept_warm_for` says callers may still
+    // want.
+    fn due(&self) -> Vec<Due<'_>> {
         let seen = self.subscription.seen();
         if !seen.subscribed {
-            return 0;
+            return Vec::new();
         }
         let now = Instant::now();
         let kept_for = kept_warm_for(self.memory.iter().map(|(_, h)| h.warm.idle(now)));
-        let due: Vec<(String, Arc<Warm<V>>, Reload<V>)> = self
-            .memory
+        self.memory
             .iter()
             .filter(|(_, h)| {
                 h.until > now
@@ -466,24 +536,18 @@ where
             })
             .filter_map(|(key, h)| {
                 let reload = h.warm.reload()?;
-                Some((key.as_ref().clone(), h.warm, reload))
+                let key = key.as_ref().clone();
+                Some(Due {
+                    until: h.until,
+                    load: Box::new(move || self.warm_one(key, seen, h.warm, reload).boxed()),
+                })
             })
-            .collect();
-        let mut loaded = 0;
-        let mut due = due.into_iter();
-        loop {
-            let mut running = Vec::with_capacity(WARM_AT_ONCE);
-            for (key, warm, reload) in due.by_ref().take(WARM_AT_ONCE) {
-                running.push(self.warm_one(key, seen, warm, reload));
-            }
-            if running.is_empty() {
-                return loaded;
-            }
-            loaded += futures::future::join_all(running)
-                .await
-                .into_iter()
-                .sum::<usize>();
-        }
+            .collect()
+    }
+
+    #[cfg(test)]
+    async fn keep_warm(&self) -> usize {
+        Warmer::default().load_again(self.due(), 10).await
     }
 
     async fn warm_one(
@@ -950,17 +1014,16 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
         drop(flight);
     }
 
-    // Loads again, before they run out, the entries `kept_warm_for` says callers may still want.
-    // Returns how many it loaded.
-    async fn keep_warm(&self) -> usize {
+    // The entries to load again before they run out: those `kept_warm_for` says callers may still
+    // want.
+    fn due(&self) -> Vec<Due<'_>> {
         let seen = self.subscription.seen();
         if !seen.subscribed {
-            return 0;
+            return Vec::new();
         }
         let now = Instant::now();
         let kept_for = kept_warm_for(self.memory.iter().map(|(_, l)| l.warm.idle(now)));
-        let due: Vec<(String, Arc<Warm<V>>, Reload<V>)> = self
-            .memory
+        self.memory
             .iter()
             .filter(|(_, l)| {
                 now.saturating_duration_since(l.at) >= self.refresh_after
@@ -968,24 +1031,18 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
             })
             .filter_map(|(key, l)| {
                 let reload = l.warm.reload()?;
-                Some((key.as_ref().clone(), l.warm, reload))
+                let key = key.as_ref().clone();
+                Some(Due {
+                    until: l.at + TTL,
+                    load: Box::new(move || self.warm_one(key, seen, l.warm, reload).boxed()),
+                })
             })
-            .collect();
-        let mut loaded = 0;
-        let mut due = due.into_iter();
-        loop {
-            let mut running = Vec::with_capacity(WARM_AT_ONCE);
-            for (key, warm, reload) in due.by_ref().take(WARM_AT_ONCE) {
-                running.push(self.warm_one(key, seen, warm, reload));
-            }
-            if running.is_empty() {
-                return loaded;
-            }
-            loaded += futures::future::join_all(running)
-                .await
-                .into_iter()
-                .sum::<usize>();
-        }
+            .collect()
+    }
+
+    #[cfg(test)]
+    async fn keep_warm(&self) -> usize {
+        Warmer::default().load_again(self.due(), 10).await
     }
 
     async fn warm_one(
@@ -1378,37 +1435,34 @@ impl Caches {
         ]
     }
 
-    #[cfg(test)]
-    async fn keep_warm(&self) -> usize {
-        futures::future::join_all(self.tiers().map(Tier::keep_warm))
-            .await
-            .into_iter()
-            .sum()
+    // Returns how many entries it loaded again.
+    async fn keep_warm<'a>(&'a self, warmer: &mut Warmer<'a>, at_most: usize) -> usize {
+        let due = in_turn(self.tiers().map(Tier::due));
+        warmer.load_again(due, at_most).await
     }
 
-    // Each cache on its own, so one with many entries to load never holds the others' up.
-    pub fn spawn_keep_warm(&self, shutdown: tokio_util::sync::CancellationToken) {
-        for tier in 0..self.tiers().len() {
-            let caches = self.clone();
-            let shutdown = shutdown.clone();
-            tokio::spawn(async move {
-                let mut every = tokio::time::interval(WARM_EVERY);
-                every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-                loop {
-                    tokio::select! {
-                        () = shutdown.cancelled() => return,
-                        _ = every.tick() => {}
-                    }
-                    let Some(cache) = caches.tiers().into_iter().nth(tier) else {
-                        return;
-                    };
-                    let loaded = cache.keep_warm().await;
-                    if loaded > 0 {
-                        tracing::debug!(loaded, "loaded cache entries again before they ran out");
-                    }
+    /// Loads entries again before they run out, with at most half of the `connections` to
+    /// PostgreSQL at once, or the only one.
+    pub fn spawn_keep_warm(&self, connections: u32, shutdown: tokio_util::sync::CancellationToken) {
+        let at_most = usize::try_from(connections / 2)
+            .unwrap_or(usize::MAX)
+            .max(1);
+        let caches = self.clone();
+        tokio::spawn(async move {
+            let mut warmer = Warmer::default();
+            let mut every = tokio::time::interval(WARM_EVERY);
+            every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                tokio::select! {
+                    () = shutdown.cancelled() => return,
+                    _ = every.tick() => {}
                 }
-            });
-        }
+                let loaded = caches.keep_warm(&mut warmer, at_most).await;
+                if loaded > 0 {
+                    tracing::debug!(loaded, "loaded cache entries again before they ran out");
+                }
+            }
+        });
     }
 
     async fn apply(&self, event: Invalidation) {
@@ -1475,7 +1529,7 @@ impl Caches {
 }
 
 trait Tier: Send + Sync {
-    fn keep_warm(&self) -> BoxFuture<'_, usize>;
+    fn due(&self) -> Vec<Due<'_>>;
     fn clear_subscribed(&self);
     fn clear_local(&self);
 }
@@ -1484,8 +1538,8 @@ impl<V> Tier for TieredCache<V>
 where
     V: Clone + Serialize + DeserializeOwned + Send + Sync + 'static,
 {
-    fn keep_warm(&self) -> BoxFuture<'_, usize> {
-        Box::pin(TieredCache::keep_warm(self))
+    fn due(&self) -> Vec<Due<'_>> {
+        TieredCache::due(self)
     }
 
     fn clear_subscribed(&self) {
@@ -1498,8 +1552,8 @@ where
 }
 
 impl<V: Send + Sync + 'static> Tier for MemoryCache<V> {
-    fn keep_warm(&self) -> BoxFuture<'_, usize> {
-        Box::pin(MemoryCache::keep_warm(self))
+    fn due(&self) -> Vec<Due<'_>> {
+        MemoryCache::due(self)
     }
 
     fn clear_subscribed(&self) {
@@ -2106,10 +2160,150 @@ mod tests {
             .await
             .unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(loads.load(Ordering::SeqCst), 2);
-        assert_eq!(caches.keep_warm().await, 2);
+        assert_eq!(
+            caches.keep_warm(&mut Warmer::default(), WARM_AT_ONCE).await,
+            2
+        );
         assert_eq!(loads.load(Ordering::SeqCst), 4);
         assert!(caches.agent_protection.cached("project").await.is_some());
         assert!(caches.member_group_ids.cached("org:member").await.is_some());
+    }
+
+    // Counts the loads that run at once, each of which takes some time.
+    #[derive(Clone, Default)]
+    struct Loads {
+        running: Arc<AtomicUsize>,
+        most: Arc<AtomicUsize>,
+    }
+
+    impl Loads {
+        async fn one(self, takes: Duration) -> usize {
+            let running = self.running.fetch_add(1, Ordering::SeqCst) + 1;
+            self.most.fetch_max(running, Ordering::SeqCst);
+            tokio::time::sleep(takes).await;
+            self.running.fetch_sub(1, Ordering::SeqCst);
+            1
+        }
+
+        fn most(&self) -> usize {
+            self.most.load(Ordering::SeqCst)
+        }
+
+        fn due(&self, takes: Duration) -> Due<'static> {
+            let loads = self.clone();
+            Due {
+                until: Instant::now(),
+                load: Box::new(move || loads.one(takes).boxed()),
+            }
+        }
+
+        fn of<V: Send + 'static>(
+            &self,
+            value: fn() -> V,
+        ) -> impl FnOnce() -> BoxFuture<'static, Result<Option<V>, String>> + Clone + Send + Sync + 'static
+        {
+            let loads = self.clone();
+            move || {
+                async move {
+                    loads.one(Duration::from_millis(20)).await;
+                    Ok(Some(value()))
+                }
+                .boxed()
+            }
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn all_caches_together_load_two_entries_at_a_time() {
+        let mut caches = Caches::new(&unreachable_valkey(), &ring(), &system_clock());
+        caches.subscription.set(true);
+        caches.with_sources.refresh_after = Duration::ZERO;
+        caches.guardrails.refresh_after = Duration::ZERO;
+        let loads = Loads::default();
+        for n in 0..4 {
+            let key = format!("k{n}");
+            let sources = loads.of(|| false);
+            let known = caches.with_sources.get_or_refresh(&key, "", sources).await;
+            assert_eq!(known, Ok(Some(Arc::new(false))));
+            let armed = loads.of(crate::services::guardrails::Armed::default);
+            let known = caches.guardrails.get_or_refresh(&key, "all", armed).await;
+            assert!(matches!(known, Ok(Some(_))));
+        }
+        assert_eq!(loads.most(), 1);
+        assert_eq!(caches.keep_warm(&mut Warmer::default(), 10).await, 8);
+        assert_eq!(loads.most(), 2);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn many_entries_are_loaded_again_before_the_next_look() {
+        let loads = Loads::default();
+        let due = (0..200)
+            .map(|_| loads.due(Duration::from_millis(100)))
+            .collect();
+        let began = tokio::time::Instant::now();
+        assert_eq!(Warmer::default().load_again(due, 10).await, 200);
+        assert!(began.elapsed() < WARM_EVERY, "{:?}", began.elapsed());
+        assert_eq!(loads.most(), 10, "never more than half of the connections");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn more_entries_than_one_look_can_load_go_on_at_once_after_the_next() {
+        let loads = Loads::default();
+        let due = |n| {
+            (0..n)
+                .map(|_| loads.due(Duration::from_millis(100)))
+                .collect::<Vec<_>>()
+        };
+        let mut warmer = Warmer::default();
+        let began = tokio::time::Instant::now();
+        let first = warmer.load_again(due(1000), 10).await;
+        assert!((200..1000).contains(&first), "{first}");
+        assert!(began.elapsed() < WARM_EVERY * 2, "{:?}", began.elapsed());
+        let began = tokio::time::Instant::now();
+        warmer.load_again(due(100), 10).await;
+        assert!(began.elapsed() < WARM_MORE * 3, "{:?}", began.elapsed());
+        assert!(warmer.behind.is_none());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn loads_that_hang_keep_their_places_and_let_the_others_load() {
+        let hangs = || Due {
+            until: Instant::now(),
+            load: Box::new(|| futures::future::pending().boxed()),
+        };
+        let panics = Due {
+            until: Instant::now(),
+            load: Box::new(|| {
+                futures::future::lazy(|_| -> usize { panic!("a load panics") }).boxed()
+            }),
+        };
+        let others = Loads::default();
+        let mut warmer = Warmer::default();
+        let due = vec![hangs(), hangs(), panics, others.due(Duration::ZERO)];
+        assert_eq!(warmer.load_again(due, 4).await, 1);
+        assert_eq!(warmer.running.len(), 2);
+        let due = vec![hangs(), hangs(), others.due(Duration::ZERO)];
+        assert_eq!(warmer.load_again(due, 4).await, 0);
+        assert_eq!(warmer.running.len(), 4, "never more connections than that");
+    }
+
+    #[test]
+    fn a_cache_with_many_entries_due_lets_the_others_go_between() {
+        let now = Instant::now();
+        let after = |seconds| now + Duration::from_secs(seconds);
+        let cache = |all: &[u64]| -> Vec<Due<'static>> {
+            all.iter()
+                .map(|s| Due {
+                    until: after(*s),
+                    load: Box::new(|| futures::future::ready(1).boxed()),
+                })
+                .collect()
+        };
+        let order: Vec<Instant> = in_turn([cache(&[3, 1, 2]), cache(&[9]), cache(&[])])
+            .iter()
+            .map(|d| d.until)
+            .collect();
+        assert_eq!(order, [1, 9, 2, 3].map(after));
     }
 
     #[tokio::test]

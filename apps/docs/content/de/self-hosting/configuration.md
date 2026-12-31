@@ -191,7 +191,7 @@ Verbindungs-URL für PostgreSQL.
 
 `postgres.pool_size` · Ganzzahl · Standard `20`
 
-Größe des PostgreSQL-Verbindungspools jeder Gateway-Instanz, mindestens 1. Hintergrundjobs öffnen außerhalb davon bis zu 11 eigene Verbindungen, solange sie laufen, und halten zwischen den Läufen bis zu zwei davon offen; jede Release-Prüfung, die ein Instanz-Admin startet, öffnet eine weitere. `max_connections` von PostgreSQL muss beides für jede Instanz abdecken.
+Größe des PostgreSQL-Verbindungspools jeder Gateway-Instanz, mindestens 1. Der Pool öffnet eine Verbindung, wenn er sie braucht, und schließt nicht mehr benötigte innerhalb von etwa einer Minute, bis auf drei. Eine weitere Verbindung neben dem Pool hält die Sperren der Hintergrundjobs; wird sie nach 30 Minuten ersetzt, sind es für eine Weile zwei. `max_connections` von PostgreSQL muss beides für jede Instanz abdecken, und während eines Updates, bei dem altes und neues Gateway [nebeneinander laufen](upgrades.md#was-der-updater-darf), das Doppelte.
 
 #### `KAESO_POSTGRES_TCP_KEEPALIVE`
 
@@ -241,7 +241,7 @@ Präfix aller Valkey-Schlüssel und -Kanäle, um eine Valkey-Instanz zwischen In
 
 PEM der Stelle, die das Zertifikat des Valkey-Servers signiert hat, für eine `rediss://`-URL mit privater Stelle, wie sie eine verwaltete Datenbank oft hat.
 
-Das Gateway prüft eine PostgreSQL-Verbindung aus dem Pool vor jeder Nutzung, höchstens 2 Sekunden lang. Eine, die nicht antwortet, wie nach einem Failover, der die Verbindungen des alten Servers hängen ließ, schließt es zusammen mit jeder Verbindung, die vor ihr geöffnet wurde, und die Anfrage bekommt eine neue Verbindung: Sie wartet diese 2 Sekunden einmal, statt zu scheitern. Verbindungen werden nach 30 Minuten ersetzt, sodass ein Gateway die neue Adresse eines Servers erreicht, und nach 5 Minuten ohne Nutzung. Bricht die Verbindung ab, während eine Anfrage liest, wer angemeldet ist oder was er in einer Organisation darf, liest das Gateway noch einmal auf einer anderen Verbindung; einen Schreibvorgang sendet es nie zweimal, da PostgreSQL ihn ausgeführt haben kann, bevor die Antwort verloren ging.
+Das Gateway prüft eine PostgreSQL-Verbindung aus dem Pool vor jeder Nutzung, höchstens 2 Sekunden lang. Eine, die nicht antwortet, wie nach einem Failover, der die Verbindungen des alten Servers hängen ließ, schließt es zusammen mit jeder Verbindung, die vor ihr geöffnet wurde, und die Anfrage bekommt eine neue Verbindung: Sie wartet diese 2 Sekunden einmal, statt zu scheitern. Verbindungen werden nach 30 Minuten ersetzt, sodass ein Gateway die neue Adresse eines Servers erreicht. Bricht die Verbindung ab, während eine Anfrage liest, wer angemeldet ist oder was er in einer Organisation darf, liest das Gateway noch einmal auf einer anderen Verbindung; einen Schreibvorgang sendet es nie zweimal, da PostgreSQL ihn ausgeführt haben kann, bevor die Antwort verloren ging.
 
 Nach einem Failover kann der alte Primary als Standby zurückkommen, der antwortet, aber keine Schreibvorgänge annimmt. Das Gateway behält keine neue Verbindung zu einem Server, dessen `transaction_read_only` `on` ist: Eine Anfrage wartet bis zu 5 Sekunden auf einen, der Schreibvorgänge annimmt, und bekommt dann eine 503. Der erste Schreibvorgang, den PostgreSQL als schreibgeschützt ablehnt, bekommt ebenfalls eine 503. Sobald ein Schreibvorgang abgelehnt wird oder eine neue Verbindung den Server schreibgeschützt vorfindet, ersetzt das Gateway jede zuvor geöffnete Verbindung, sodass die nächsten Schreibvorgänge den neuen Primary erreichen, sobald seine Adresse es tut.
 
