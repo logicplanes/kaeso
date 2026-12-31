@@ -111,6 +111,18 @@ test("what is new, takes more or is optional breaks nothing", async () => {
   assert.deepEqual(await levels(now, "breaking"), []);
 });
 
+test("an icon may be drawn anew under its name, and may not go", async () => {
+  const icons = (list) => pack({ "dist/index.js": `${files["dist/index.js"]} export const icons = ${JSON.stringify(list)};` });
+  const box = [
+    ["rect", { x: 1, width: 14 }, "body"],
+    ["path", { d: "M4 8h8" }, "cut"],
+  ];
+  const bubble = [["path", { d: "M1 1h14v14z" }, "body"]];
+  const between = async (before, now) => (await compare({ lib: { old: icons(before), now: icons(now) } }, ts)).findings.map((f) => [f.level, f.what]);
+  assert.deepEqual(await between({ log: box }, { log: bubble }), [["look", "icons.log has another value"]]);
+  assert.deepEqual(await between({ log: box, chat: bubble }, { chat: bubble }), [["breaking", "icons.log removed"]]);
+});
+
 test("a hook that is called differently is for a person to judge", async () => {
   assert.deepEqual(await levels(edited(types, "useCopy(wait?: number)", "useCopy(key: string, wait?: number)"), "look"), [
     "useCopy: called or answered differently",
