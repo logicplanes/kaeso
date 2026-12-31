@@ -143,6 +143,7 @@ async fn plan_with(env: &[(&str, &str)]) -> Plan {
     env.push(("KAESO_PROVIDERS_OPENAI_BASE_URL", api.base_url.as_str()));
     // For a test that falls back to another provider.
     env.push(("KAESO_PROVIDERS_ANTHROPIC_BASE_URL", api.base_url.as_str()));
+    env.push(("KAESO_PROVIDERS_XAI_BASE_URL", api.base_url.as_str()));
     let app = App::start_full(
         &s,
         &env,
@@ -1671,6 +1672,87 @@ async fn a_codex_session_with_agents_falls_back_to_another_provider_unless_opena
         sent.contains("Two of the 40 prices have no currency."),
         "{sent}"
     );
+    p.services.cleanup().await;
+}
+
+fn input_of(received: &kaeso_testkit::mock_provider::Received) -> Vec<Value> {
+    let body: Value = serde_json::from_slice(&received.body).unwrap();
+    body["input"].as_array().unwrap().clone()
+}
+
+#[tokio::test]
+async fn a_codex_session_with_agents_moves_from_the_plan_to_grok_and_back() {
+    let p = plan().await;
+    let cookie = Some(p.owner.cookie.as_str());
+    for (path, body) in [
+        (
+            format!("/orgs/{}/credentials", p.owner.org_id),
+            json!({ "provider": "xai", "name": "Grok", "secret": "xai-test-credential-0010" }),
+        ),
+        (
+            format!("{}/models", p.base()),
+            json!({ "provider": "xai", "model_id": "grok-4.3" }),
+        ),
+    ] {
+        let r = p.app.post(&path, body, cookie).await;
+        r.expect_status(StatusCode::CREATED);
+    }
+    let gpt = "openai/gpt-6.2-sol";
+    let mut body = codex("codex-root-agent-messages", gpt);
+    body["input"].as_array_mut().unwrap().retain(|i| {
+        // Only OpenAI reads this one, so Grok refuses the conversation with it.
+        i["id"] != "amsg_019a0e5b-7c05-7000-8000-000000000001"
+    });
+    let r = p.call("/v1/responses", false, body.clone()).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+
+    body["model"] = json!("xai/grok-4.3");
+    let r = p.call("/v1/responses", false, body.clone()).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let received = p.api.received();
+    let kinds: Vec<Value> = input_of(received.last().unwrap())
+        .iter()
+        .map(|i| i["type"].clone())
+        .collect();
+    for openais in ["agent_message", "additional_tools"] {
+        assert!(!kinds.contains(&json!(openais)), "{kinds:?}");
+    }
+    let sent: Value = serde_json::from_slice(&received.last().unwrap().body).unwrap();
+    let tools = sent["tools"].to_string();
+    assert!(tools.contains("spawn_agent"), "{tools}");
+
+    // Codex adds Grok's items to the conversation, then the person switches back.
+    let input = body["input"].as_array_mut().unwrap();
+    let before = input.len();
+    input.extend(
+        sse(&r.text())
+            .into_iter()
+            .filter(|e| e["type"] == "response.output_item.done")
+            .map(|e| e["item"].clone()),
+    );
+    assert!(input.len() > before, "{}", r.text());
+    input.push(json!({ "type": "message", "role": "user", "content": [{ "type": "input_text", "text": "Thanks. Anything left?" }] }));
+    body["model"] = json!(gpt);
+    let r = p.call("/v1/responses", false, body.clone()).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let theirs = |items: Vec<Value>| -> Vec<Value> {
+        let agents = |i: &Value| {
+            i["type"] == "agent_message" || i.to_string().contains("Sender: /root/prices")
+        };
+        items.into_iter().filter(|i| !agents(i)).collect()
+    };
+    let original = body["input"].as_array().unwrap().clone();
+    assert_eq!(
+        theirs(input_of(p.sent().last().unwrap())),
+        theirs(original.clone()),
+        "the plan gets everything but the agents' messages as Codex sent it"
+    );
+
+    p.api_key_behind_it().await;
+    p.oauth.reply_with(Reply::UsageLimit);
+    let r = p.call("/v1/responses", false, body).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(input_of(p.api.received().last().unwrap()), original);
     p.services.cleanup().await;
 }
 
