@@ -1,6 +1,7 @@
+import type { UseQueryResult } from "@tanstack/react-query";
 import { Section, Segmented, SettingsGroup, SettingsRow, Text } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
-import type { UpdateChannel, UpdateMode, UpdateSchedule, UpdatesView, UpdateWeekday } from "~/api/generated/types";
+import type { InstanceAnnouncementsView, UpdateChannel, UpdateMode, UpdateSchedule, UpdatesView, UpdateWeekday } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
 import { useSession } from "~/auth/session";
 import { hourLabel, weekdayName } from "~/format/time-zones";
@@ -10,6 +11,7 @@ import { SavedSwitch } from "~/kaeso/saved-switch";
 import { useSaved } from "~/kaeso/use-saved";
 import { SettingsLoading } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
+import { AnnouncementsRow, announcementsHint } from "./announcements-row";
 import { WEEKDAYS, windowForReader } from "./update-when";
 
 type SettingsChange = {
@@ -49,7 +51,7 @@ function Mode({ value, noUpdater, save }: { value: UpdateMode; noUpdater: boolea
 }
 
 /** How and when updates install: who starts them, in which window, and which releases count. */
-export function UpdateSettings({ u }: { u: UpdatesView }) {
+export function UpdateSettings({ u, announcements }: { u: UpdatesView; announcements: UseQueryResult<InstanceAnnouncementsView> }) {
   const save = useApiMutation({
     mutationFn: async (body: SettingsChange) => data(await api.PATCH("/platform/v1/instance/updates/settings", { body })),
     invalidates: [["instance", "updates"]],
@@ -132,6 +134,7 @@ export function UpdateSettings({ u }: { u: UpdatesView }) {
             />
           }
         />
+        <AnnouncementsRow query={announcements} />
       </SettingsGroup>
     </Section>
   );
@@ -159,6 +162,11 @@ export function UpdateSettingsLoading() {
             {
               title: t("instance.updates.prereleases", "Pre-releases too"),
               hint: t("instance.updates.prereleasesNote", "Also offers release candidates."),
+              control: "switch",
+            },
+            {
+              title: t("instance.announcements.title", "Announcements from Kaeso"),
+              hint: announcementsHint(),
               control: "switch",
             },
           ],

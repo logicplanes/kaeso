@@ -537,6 +537,10 @@ enum ShellScript {
         atInstance(instance, dispatch("{\"type\":\"updates\",\"automatic\":\(updates.automatic),\"version\":\(literal(updates.version))}"))
     }
 
+    static func openedEvent(at instance: URL) -> String {
+        atInstance(instance, dispatch("{\"type\":\"opened\"}"))
+    }
+
     static func appearanceEvent(_ appearance: ShellAppearance) -> String {
         dispatch(appearance.json.replacingOccurrences(of: "{", with: "{\"type\":\"appearance\",", options: [], range: appearance.json.range(of: "{")))
     }

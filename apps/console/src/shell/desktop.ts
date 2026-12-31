@@ -43,6 +43,16 @@ export function browserSignIn(options: { recent?: boolean } = {}) {
   desktopShell()?.post({ type: "browser-sign-in", ...(options.recent ? { recent: true } : {}) });
 }
 
+/** Calls `handle` for each message of that type the app sends; `opened`: its window came back after it was closed. */
+export function onShellMessage(type: "opened", handle: () => void): () => void {
+  const listener = (event: Event) => {
+    const detail: unknown = event instanceof CustomEvent ? event.detail : null;
+    if (detail && typeof detail === "object" && "type" in detail && detail.type === type) handle();
+  };
+  window.addEventListener(EVENT, listener);
+  return () => window.removeEventListener(EVENT, listener);
+}
+
 export interface SignInCode {
   code: string;
   verifier: string;

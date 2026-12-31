@@ -234,6 +234,11 @@ final class InstancePage: NSView {
         webView.evaluateJavaScript(ShellScript.updatesEvent(updates, at: instance.url))
     }
 
+    // The page went on behind the closed window, so only the app knows that somebody opens Kaeso again.
+    func opened() {
+        webView.evaluateJavaScript(ShellScript.openedEvent(at: instance.url))
+    }
+
     func dim(_ dimmed: Bool) {
         webView.evaluateJavaScript(ShellScript.activeEvent(!dimmed))
     }

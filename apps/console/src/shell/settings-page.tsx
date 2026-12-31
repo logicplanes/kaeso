@@ -141,6 +141,9 @@ interface LoadingShape {
 
 type LoadingSection = LoadingShape & { title?: ReactNode; description?: string };
 
+/** A switch whose answer isn't there yet, in a row that already stands. */
+export const switchLoading = <Skeleton shape="control" className={CONTROLS.switch} />;
+
 /** The heading of a section whose name comes with its settings. */
 export const headingLoading = <Skeleton shape="word" className="w-96" />;
 

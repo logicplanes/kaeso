@@ -17,6 +17,8 @@ export const firstControl = (scope: ParentNode) => firstUsable(scope, "[data-aut
 
 export function initialDialogControl(frame: HTMLElement, scope?: HTMLElement | undefined): HTMLElement | null {
   const content = scope ?? frame.querySelector<HTMLElement>("[data-dialog-body]");
+  // A text to read has it itself: the keys scroll it, and Enter presses nothing.
+  if (content?.matches("[data-autofocus]")) return content;
   const toolbar = frame.querySelector<HTMLElement>("[data-dialog-toolbar]");
   const footer = frame.querySelector<HTMLElement>("[data-dialog-footer]");
   const actions = footer ? [...footer.querySelectorAll<HTMLElement>("button, a[href]")].filter(usable) : [];

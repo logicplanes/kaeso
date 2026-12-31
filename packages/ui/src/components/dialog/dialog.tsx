@@ -133,6 +133,8 @@ export interface DialogProps {
   trigger?: ReactElement | undefined;
   title: ReactNode;
   description?: ReactNode | undefined;
+  picture?: { src: string; alt: string } | undefined;
+  reading?: boolean | undefined;
   busy?: boolean | undefined;
   size?: keyof typeof KAESO_DIALOG_VARIANTS.size | undefined;
   children?: ReactNode | undefined;
@@ -153,6 +155,8 @@ export interface DialogProps {
 function DialogFrame({
   title,
   description,
+  picture,
+  reading,
   children,
   toolbar,
   footer: ownFooter,
@@ -231,39 +235,41 @@ function DialogFrame({
             onPointerDownCapture={leaveFocus}
             onFocus={focused}
           >
-            <div
-              data-dialog-header=""
-              data-layer-handle=""
-              className={cn(
-                "flex shrink-0 items-start gap-x-12 px-20 pt-20 transition-control",
-                quietTitle ? "pb-8" : "flex-wrap pb-16",
-                !inline && "foot:phone-layer-grip",
-                scrolled && !toolbar && !fades && "hairline-b-strong",
-              )}
-            >
-              <Title
+            {!picture && (
+              <div
+                data-dialog-header=""
+                data-layer-handle=""
                 className={cn(
-                  "min-w-0",
-                  // The count of the steps never breaks; a long task before it gives way.
-                  quietTitle
-                    ? "truncate text-body leading-24 font-medium text-fg-secondary"
-                    : "flex-1 text-title-sm font-semibold text-fg text-balance wrap-anywhere",
+                  "flex shrink-0 items-start gap-x-12 px-20 pt-20 transition-control",
+                  quietTitle ? "pb-8" : "flex-wrap pb-16",
+                  !inline && "foot:phone-layer-grip",
+                  scrolled && !toolbar && !fades && "hairline-b-strong",
                 )}
               >
-                {title}
-              </Title>
-              {quietTitle && description && (
-                <Description className="flex-1 text-body leading-24 whitespace-nowrap text-fg-secondary tabular">{description}</Description>
-              )}
-              {close && (
-                <span data-dialog-close="" className="ms-auto -me-10 -my-4 flex h-32 items-center">
-                  {close}
-                </span>
-              )}
-              {!quietTitle && description && (
-                <Description className="basis-full pt-4 text-body text-fg-secondary text-pretty wrap-anywhere">{description}</Description>
-              )}
-            </div>
+                <Title
+                  className={cn(
+                    "min-w-0",
+                    // The count of the steps never breaks; a long task before it gives way.
+                    quietTitle
+                      ? "truncate text-body leading-24 font-medium text-fg-secondary"
+                      : "flex-1 text-title-sm font-semibold text-fg text-balance wrap-anywhere",
+                  )}
+                >
+                  {title}
+                </Title>
+                {quietTitle && description && (
+                  <Description className="flex-1 text-body leading-24 whitespace-nowrap text-fg-secondary tabular">{description}</Description>
+                )}
+                {close && (
+                  <span data-dialog-close="" className="ms-auto -me-10 -my-4 flex h-32 items-center">
+                    {close}
+                  </span>
+                )}
+                {!quietTitle && description && (
+                  <Description className="basis-full pt-4 text-body text-fg-secondary text-pretty wrap-anywhere">{description}</Description>
+                )}
+              </div>
+            )}
             {toolbar && (
               <div
                 data-dialog-toolbar=""
@@ -275,19 +281,47 @@ function DialogFrame({
             )}
             {/* Under its last line as much room as the target of a text link reaches over it, 12px for a finger, or the body would scroll
               by that and say there is more. The foot gives as much of its own, so nothing moves. */}
-            {children && (
+            {(children || picture) && (
               <div
                 ref={ref}
                 data-dialog-body=""
+                {...(reading ? { "data-autofocus": "", tabIndex: -1, role: "group", ...(typeof title === "string" ? { "aria-label": title } : {}) } : {})}
                 className={cn(
-                  "min-h-0 flex-1 overflow-y-auto overscroll-contain px-20 pt-4 scrollbar-quiet",
+                  reading && "outline-none",
+                  "min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-quiet",
+                  !picture && "px-20 pt-4",
                   footer || footerStart ? "pb-6 coarse:pb-12" : "pb-20",
                   fades && "scroll-more",
                 )}
                 style={{ ["--k-plate-end" as string]: footer || footerStart ? "6px" : "20px" }}
               >
+                {picture && (
+                  <>
+                    <div className="relative">
+                      <img
+                        key={picture.src}
+                        src={picture.src}
+                        alt={picture.alt}
+                        decoding="sync"
+                        draggable={false}
+                        style={{ aspectRatio: "16 / 9" }}
+                        className="block w-full object-cover"
+                      />
+                      {/* On the picture, whatever its colors, and gone with it once the text is scrolled. */}
+                      {!inline && (
+                        <div
+                          data-layer-handle=""
+                          className="absolute inset-x-0 top-0 h-44 foot:phone-layer-grip"
+                          style={{ ["--k-fill-3" as string]: "color-mix(in oklab, white 75%, transparent)" }}
+                        />
+                      )}
+                    </div>
+                    <Title className="px-20 pt-20 pb-8 text-title font-semibold text-fg text-balance wrap-anywhere">{title}</Title>
+                    {description && <Description className="px-20 pb-8 text-body text-fg-secondary text-pretty wrap-anywhere">{description}</Description>}
+                  </>
+                )}
                 <GutterContent>
-                  <RaisedContent dialog>{children}</RaisedContent>
+                  <RaisedContent dialog>{picture ? <div className="px-20">{children}</div> : children}</RaisedContent>
                 </GutterContent>
               </div>
             )}

@@ -89,6 +89,7 @@ export function whoAmI(overrides: Partial<WhoAmI> = {}): WhoAmI {
     legal: { imprint_url: null, privacy_url: null },
     usage_report_notice: false,
     feedback: false,
+    announcements: false,
     ...overrides,
   } as WhoAmI;
 }
@@ -222,6 +223,7 @@ export function signedIn(options: SignedInOptions = {}): WhoAmI {
   on("GET", "me/exchange-rates", exchangeRates());
   on("GET", "instance/usage-report", usageReport());
   on("GET", "instance/feedback", instanceFeedback());
+  on("GET", "instance/announcements", { enabled: true, shown: true, stopped_by: null });
   on("GET", "me/feedback", feedbackInfo());
   on("GET", "orgs/:org/security", {
     require_2fa: false,

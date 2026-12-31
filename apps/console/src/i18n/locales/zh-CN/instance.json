@@ -561,5 +561,15 @@
   "instance.updates.forYou": "您当地 {time}",
   "instance.updates.stillOpen": "{version}：{ended}",
   "instance.allLogs": "全部日志",
-  "instance.allOrgs": "所有组织"
+  "instance.allOrgs": "所有组织",
+  "instance.announcements.hint": "每个人打开 Kaeso 时会看到一次新消息。",
+  "instance.announcements.offForGitHub": "已关闭：版本列表来自 GitHub，那里没有公告。",
+  "instance.announcements.offInConfig": "已在网关配置中关闭（KAESO_ANNOUNCEMENTS）。",
+  "instance.announcements.offInDemo": "演示实例中已关闭。",
+  "instance.announcements.offWithChecks": "配置中关闭了版本检查，因此公告也已关闭。",
+  "instance.announcements.title": "来自 Kaeso 的公告",
+  "instance.announcements.turnedOff": "已为所有人关闭来自 Kaeso 的公告",
+  "instance.announcements.turnedOn": "用户将再次看到来自 Kaeso 的公告",
+  "instance.announcements.offHint": "不向任何人显示公告，也不获取公告。",
+  "instance.announcements.failed": "无法加载公告开关"
 }

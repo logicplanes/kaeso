@@ -43,6 +43,9 @@ export const docs = {
       onSubmit:
         "Enter in a single-line field and ⌘/Ctrl+Enter anywhere call this (usually the primary action); Enter in a text area, a search field, a combobox or a picker, and the Enter that confirms an input method's text, keep their own meaning.",
       open: "Whether it is open, when you control it.",
+      picture:
+        "A large picture above the title, to the dialog's edges, 16:9, with what it shows for people who can't see it. It scrolls with the title and the text, and there is no close circle on it: the foot holds the way out.",
+      reading: "What it holds is a text to read: its body has the focus, so the keys scroll it, and Enter presses no button by itself.",
       persistent:
         "A press outside doesn't close it or move the focus, for forms that would lose what was typed; Escape and the close circle still close it. A StepDialog decides it itself, see its `unsaved`.",
       size: "The dialog's width.",
