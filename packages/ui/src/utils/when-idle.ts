@@ -1,7 +1,26 @@
 const IDLE_TIMEOUT_MS = 2000;
 const IDLE_FALLBACK_MS = 300;
 
+let first: Promise<unknown> | undefined;
+
+/** Until this has come, such as an app's first page, nothing counts as idle: what waits for that would take the line from it. */
+export function idleAfter(moment: Promise<unknown>): void {
+  first = moment;
+  void moment.then(() => (first = undefined));
+}
+
 export function whenIdle(run: () => void): () => void {
+  if (first) {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void first.then(() => {
+      if (!gone) stop = whenIdle(run);
+    });
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }
   if (typeof requestIdleCallback === "function") {
     const id = requestIdleCallback(run, { timeout: IDLE_TIMEOUT_MS });
     return () => cancelIdleCallback(id);

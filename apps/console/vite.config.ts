@@ -457,10 +457,10 @@ export default defineConfig({
               test: /[\\/]src[\\/](format[\\/]user-agent\.ts|kaeso[\\/]named-id\.tsx)$/,
               includeDependenciesRecursively: false,
             },
-            // The settings' list draws both.
+            // The drawings of the settings' pages, which also come with the names a page's outline may need.
             {
-              name: "device-icons",
-              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]icons[\\/](devices|monitor)\.js$/,
+              name: "settings-drawings",
+              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]icons[\\/](bell|building|devices|monitor|person|server|shield|webhook)\.js$/,
               includeDependenciesRecursively: false,
             },
             // Small drawings that no page loads first. A file of its own, each cost every page its name in that list, 0.5 kB together.

@@ -1,11 +1,12 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { AppFrame } from "@logicplanes/kaeso-ui";
 import { endsWithItsTest } from "~/test/render";
-import { PagePending } from "./page-pending";
+import { PagePending, ready } from "./page-pending";
 
 async function pendingAt(path: string) {
+  await ready(path);
   const Frame = () => (
     <AppFrame sidebar={null}>
       <PagePending />
@@ -55,4 +56,23 @@ it.each([
 ])("shows the title of %s alone, as the page itself will", async (path, title) => {
   await pendingAt(path);
   expect(document.querySelector("h1")?.textContent).toBe(title);
+});
+
+it("draws a visit's first overview without the code of rows and cards, which comes once that page stands", async () => {
+  vi.resetModules();
+  const fetched = vi.fn();
+  vi.doMock("./page-shapes", () => (fetched(), { Rows: () => null }));
+  let stands = () => {};
+  const drawn = new Promise<void>((resolve) => (stands = resolve));
+  vi.doMock("./still", () => ({ isDrawn: () => false, whenDrawn: () => drawn }));
+  onTestFinished(() => {
+    vi.doUnmock("./page-shapes");
+    vi.doUnmock("./still");
+  });
+  const { ready: anew } = await import("./page-pending");
+  await anew("/orgs/org_a");
+  await new Promise((done) => setTimeout(done, 20));
+  expect(fetched).not.toHaveBeenCalled();
+  stands();
+  await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(1));
 });

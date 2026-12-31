@@ -91,6 +91,8 @@ it("fetches the page's shape once the console is about to stand without the page
 });
 
 it("is in with the sidebar's menus, so the first slow page a press opens never leaves its place empty", async () => {
+  window.history.replaceState(null, "", "/orgs/org_1/providers");
+  onTestFinished(() => window.history.replaceState(null, "", "/"));
   await import("./sidebar-menus");
   await vi.dynamicImportSettled();
   const root = createRootRoute();
