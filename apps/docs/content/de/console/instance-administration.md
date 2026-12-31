@@ -106,6 +106,8 @@ Am Ende der Seite hat **Für die Entwickler von Kaeso** zwei Schalter. **Anonyme
 
 **Feedback aus der Konsole** sagt, ob Personen im Kontomenü Feedback senden können; ausgeschaltet blendet es **Feedback senden** für alle aus. **Ansehen, wie es gesendet wird** zeigt den Fingerabdruck des Schlüssels, mit dem die Installation es signiert, und wann zuletzt Feedback hinausging ([Feedback aus der Konsole](../self-hosting/feedback.md)).
 
+**Ankündigungen von Kaeso** unter **Wie und wann** sagt, ob Personen sehen, was die Entwickler von Kaeso ankündigen: ein Fenster mit einem Bild und einem kurzen Text, einmal für jede Person, wenn sie die Konsole öffnet. Ausgeschaltet holt das Gateway keine ([Ankündigungen von Kaeso](../self-hosting/announcements.md)).
+
 Nach einem Update sieht jeder, der die Konsole öffnet, einmal **Neu in Kaeso**. Der Dialog zeigt die neue Version auf ihrem eigenen Artwork, das sich nie ändert, mit ihren Verbesserungen, und **Nächstes** führt durch jedes verpasste Release, durch Vorabversionen nur, wenn die Installation sie bezieht. **Weiter zur Konsole**, Escape oder ein Klick daneben schließt den Dialog. **Release-Notizen** unter **Updates** und die Version unter **Info** am Ende der Einstellungen zeigen die Notizen der laufenden Version erneut; **Neuigkeiten** darin öffnet diesen Dialog wieder.
 
 ## Audit-Log lesen

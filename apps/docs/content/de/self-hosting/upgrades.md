@@ -8,7 +8,7 @@ Halten Sie Ihre Installation auf dem neuesten Release. Mit dem [Updater](#der-up
 
 ## Neue Releases
 
-Das Gateway sucht alle 5 Minuten unter `update.kaeso.app` nach neuen Releases, nach einem Fehler 15 Minuten später. Bittet der Feed, länger zu warten, wartet es höchstens eine Stunde. Die Anfrage verrät nichts über Ihre Installation, nicht einmal ihre Version: Sie sagt nur `User-Agent: kaeso-gateway`. Eine unveränderte Liste kostet nur eine kurze Antwort `304`. Hat ein Instanz-Admin zugestimmt, folgt einmal am Tag auf eine Suche der anonyme [Nutzungsbericht](usage-report.md).
+Das Gateway sucht alle 5 Minuten unter `update.kaeso.app` nach neuen Releases, nach einem Fehler 15 Minuten später. Bittet der Feed, länger zu warten, wartet es höchstens eine Stunde. Die Anfrage verrät nichts über Ihre Installation, nicht einmal ihre Version: Sie sagt nur `User-Agent: kaeso-gateway`. Eine unveränderte Liste kostet nur eine kurze Antwort `304`. Hat ein Instanz-Admin zugestimmt, folgt einmal am Tag auf eine Suche der anonyme [Nutzungsbericht](usage-report.md). Nach einer Suche fragt das Gateway auch nach [Ankündigungen von Kaeso](announcements.md), mit einer Anfrage, die ebenso wenig verrät, solange sie nicht ausgeschaltet sind.
 
 Instanz-Admins sehen das Ergebnis unter **Einstellungen** › **Instanz** › **Updates**. Die Seite beginnt mit der laufenden Version, ob sie aktuell ist und wann das Gateway zuletzt gesucht hat. Ist ein Release erschienen, zeigt sie, was es bringt und wann es sich installiert, mit den Release-Notizen aller Releases seither. **Jetzt prüfen** sucht sofort, und **Jetzt aktualisieren** installiert das neueste Release, das der Updater übernehmen kann, in beiden Modi.
 
