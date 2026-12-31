@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+pub mod announcement;
 pub mod duration;
 pub mod manifest;
 pub mod policy;

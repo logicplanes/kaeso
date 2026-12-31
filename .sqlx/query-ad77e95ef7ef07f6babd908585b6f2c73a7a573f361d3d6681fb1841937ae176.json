@@ -1,0 +1,50 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT enabled, etag, read_by FROM announcement_settings WHERE id = 1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "announcement_settings",
+            "name": "enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "etag",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "announcement_settings",
+            "name": "etag"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "read_by",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "announcement_settings",
+            "name": "read_by"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "ad77e95ef7ef07f6babd908585b6f2c73a7a573f361d3d6681fb1841937ae176"
+}

@@ -8,6 +8,7 @@ use crate::StoreError;
 
 pub mod agent_protection;
 pub mod agents;
+pub mod announcements;
 pub mod audit;
 pub mod avatars;
 pub mod batches;

@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH hidden AS (UPDATE announcements SET listed = false WHERE listed) UPDATE announcement_settings SET etag = NULL WHERE id = 1 AND etag IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "d410bbd531f36eca39ba663bdf21d7a4c2aace31b5cb24a84381f02107b70060"
+}

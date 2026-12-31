@@ -397,5 +397,6 @@
   "format.audit.action.sharedLinkCopy": "再次复制了共享链接",
   "format.audit.action.sharedLinkRenew": "为共享链接更换了新地址",
   "format.audit.action.sharedLinkUpdate": "更改了共享链接",
-  "format.clauseSeparator": "，"
+  "format.clauseSeparator": "，",
+  "format.audit.action.instanceAnnouncements": "已开启或关闭来自 Kaeso 的公告"
 }

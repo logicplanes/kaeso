@@ -17,6 +17,7 @@ export const ALLOWED = [
   { path: "scripts/changelog.test.mjs", why: "the versions of changelog fixtures" },
   { path: "scripts/version.test.mjs", why: "the versions of fixtures" },
   { path: "scripts/release-notes.test.mjs", why: "the versions of changelog fixtures" },
+  { path: "crates/kaeso-update/tests/fixtures/announcements.json", why: "signed examples, which the update service tests against too" },
   { path: "crates/kaeso-mail/tests/fixtures/release-notes.md", why: "a release's own notes, as its email reads them" },
   { path: ".github/workflows/release.yml", why: "example versions in the run form and its errors" },
   { path: "apps/docs/content/*/development/releasing.md", why: "example versions and tags" },

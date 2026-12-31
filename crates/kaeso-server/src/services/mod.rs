@@ -4,6 +4,7 @@ pub mod admin_sso;
 pub mod agent_platform;
 pub mod agent_protection;
 pub mod agents;
+pub mod announcements;
 pub mod availability;
 pub mod aws_auth;
 pub mod azure_auth;

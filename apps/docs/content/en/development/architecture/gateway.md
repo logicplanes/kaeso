@@ -153,13 +153,13 @@ Every gateway runs the jobs in `crates/kaeso-server/src/jobs/mod.rs`, each first
 | `media_jobs` | 1 minute | Asks the providers about started videos and image generations nobody has billed yet, bills the ones that ended and renews what the running ones hold of hard budgets ([videos](../../api/videos.md#costs-and-logs)) |
 | `notifications` | 1 minute | At 8:31 in the instance's time zone, sends the waiting digests, the monthly cost reports and the weekly summaries ([emails](emails.md#notifications)) |
 | `mcp_sync` | 1 minute | Syncs the tools of each MCP server whose `mcp_servers.sync_interval` has passed |
-| `update_check` | 1 minute | Checks for releases when one is due and starts an automatic update ([updates](updates.md)) |
+| `update_check` | 1 minute | Checks for releases when one is due and starts an automatic update ([updates](updates.md)); then reads what Kaeso's maintainers announce |
 | `batches` | 5 minutes | Asks the providers about open batches and records their usage |
 | `kpmr_sync` | 1 minute | Fetches the model data when it is due ([model data](#model-data)) |
 | `exchange_rates` | 5 minutes | Fetches the ECB's reference rates 6 hours after the last fetch that worked, or 15 minutes after one that failed ([currencies](../../concepts/currencies.md)) |
 | `model_lines` | 10 minutes | Moves each project's model lines to the provider's newest model, by their policy |
 | `org_deletion` | 10 minutes | Deletes the organizations whose deletion is due |
-| `cleanup` | 1 hour | Deletes stale sessions, tokens and invitations, old agent activity and webhook deliveries, and the ids of usage writes and what was noted of stored responses after 30 days, removes limits that keys archived by an earlier release left behind, and revokes unused agents |
+| `cleanup` | 1 hour | Deletes stale sessions, tokens and invitations, old agent activity and webhook deliveries, announcements that have ended, and the ids of usage writes and what was noted of stored responses after 30 days, removes limits that keys archived by an earlier release left behind, and revokes unused agents |
 | `key_expiry_warnings` | 1 hour | Emails 7 days and 1 day before an API key or platform key expires |
 | `model_lifecycle` | 1 hour | Sends model shutdown announcements and warnings, and on a shutdown day moves to or adds the replacement ([model lifecycle](../../concepts/model-lifecycle.md)) |
 

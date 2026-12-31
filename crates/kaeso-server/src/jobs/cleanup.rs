@@ -18,6 +18,11 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
     let agents =
         kaeso_store::pg::agents::revoke_unused(&state.pg, now - UNUSED_LIFETIME, now).await?;
     kaeso_store::pg::shared_links::forget_revoked(&state.pg).await?;
+    // Where they are off nobody hears that one was taken back, so none shows again by itself.
+    if crate::services::announcements::stopped_by(&state.config).is_some() {
+        kaeso_store::pg::announcements::forget_list(&state.pg).await?;
+    }
+    let announcements = kaeso_store::pg::announcements::delete_ended(&state.pg, now).await?;
     let mut conn = state
         .pg
         .acquire()
@@ -63,13 +68,14 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
         + responses
         + writes
         + limits
+        + announcements
         > 0;
     Ok(Ran::of(
         format!(
             "deleted {sessions} sessions, {tokens} tokens, {invites} invites; revoked {agents} agents; \
              deleted {} agent requests, {} agent tokens, {} agent clients, {} agent tool calls, \
              {portal_tokens} portal tokens, {deliveries} webhook deliveries, {quarters} quarter hours of usage and window alerts, \
-             {results} notes of recorded batch results, {responses} stored responses, {writes} ids of usage writes, {limits} limits of archived keys",
+             {results} notes of recorded batch results, {responses} stored responses, {writes} ids of usage writes, {limits} limits of archived keys, {announcements} announcements",
             swept.requests, swept.tokens, swept.clients, swept.activity
         ),
         any,
