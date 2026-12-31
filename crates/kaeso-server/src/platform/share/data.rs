@@ -903,6 +903,7 @@ async fn clients(
         failed: None,
         group: Some(TimelineGroup::Client),
         top: None,
+        ahead: 0,
     };
     let found = ch_logs::timeline(ch, org, start, end, step, &query)
         .await

@@ -2753,6 +2753,63 @@ async fn the_timeline_counts_requests_by_minute_and_hour() {
 }
 
 #[tokio::test]
+async fn the_timeline_counts_the_hours_of_the_instances_clocks() {
+    let env = env(&[]).await;
+    // An hour begins at a quarter past in UTC.
+    sqlx::query("UPDATE instance_settings SET timezone = 'Asia/Kathmandu'")
+        .execute(&env.app.state.pg)
+        .await
+        .unwrap();
+    let hour = OffsetDateTime::from_unix_timestamp(
+        env.app.clock.now().unix_timestamp() / 3_600 * 3_600 - 7_200,
+    )
+    .unwrap();
+    seed(&env, 3, hour + time::Duration::minutes(5)).await;
+    seed(&env, 2, hour + time::Duration::minutes(20)).await;
+    let rfc = |t: OffsetDateTime| {
+        t.format(&time::format_description::well_known::Rfc3339)
+            .unwrap()
+    };
+    let range = format!(
+        "from={}&to={}",
+        rfc(hour),
+        rfc(hour + time::Duration::hours(1))
+    );
+    let env = &env;
+    let get = |query: &str| {
+        let path = format!("{}/usage/timeline?{range}&{query}", base(env));
+        async move { env.app.get(&path, &env.owner.cookie).await }
+    };
+    let counted = |answer: &common::Resp| -> Vec<(String, u64)> {
+        assert_eq!(answer.status, StatusCode::OK, "{:?}", answer.body);
+        answer.body["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|b| {
+                (
+                    b["start"].as_str().unwrap().to_owned(),
+                    b["requests"].as_u64().unwrap(),
+                )
+            })
+            .collect()
+    };
+    let minutes = |m: i64| rfc(hour + time::Duration::minutes(m));
+    assert_eq!(
+        counted(&get("step=hour&time_zone=instance").await),
+        [(minutes(-45), 3), (minutes(15), 2)]
+    );
+    assert_eq!(counted(&get("step=hour").await), [(minutes(0), 5)]);
+    assert_eq!(
+        counted(&get("step=minute&time_zone=instance").await),
+        [(minutes(5), 3), (minutes(20), 2)]
+    );
+    let elsewhere = get("step=hour&time_zone=Europe/Berlin").await;
+    assert_eq!(elsewhere.status, StatusCode::BAD_REQUEST);
+    assert_eq!(elsewhere.body["error"]["param"], "time_zone");
+}
+
+#[tokio::test]
 async fn the_timeline_counts_a_finished_job_once_with_its_cost_and_no_zero_duration() {
     let env = env(&[]).await;
     let hour = env

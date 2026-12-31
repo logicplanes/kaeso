@@ -67,4 +67,11 @@ export function dayStart(day: string): string {
   return new Date(start + offsetAt(start, timeZone) === wall ? start : Math.max(guess, start)).toISOString();
 }
 
+/** When the hour a moment is in begins on the clocks, which in some zones is at half past or a quarter past in UTC. */
+export function hourStart(at: number): number {
+  const zone = formatTimeZone();
+  const ahead = zone ? offsetAt(at, zone) : -new Date(at).getTimezoneOffset() * 60_000;
+  return at - ((at + ahead) % 3_600_000);
+}
+
 export const dayEnd = (day: string): string => dayStart(shiftDay(day, 1));

@@ -34886,7 +34886,7 @@
           "projects"
         ],
         "summary": "The project's requests and latency by minute or hour, from the request log.",
-        "description": "A bucket per `step` (a minute or an hour, UTC) with the project's\nrequests that started in it: requests, errors, tokens, cost, and latency in\nmilliseconds (`duration_*` for the whole request, `ttfb_*` to the provider's\nfirst byte; percentiles are estimated from a sample in buckets of more than\n8,192 requests). Steps without requests are left out. It reads the request\nlog, so it reaches back only as far as the org keeps metadata; for longer\nperiods use `usage`. It takes the filters of `usage` plus `failed`; with\n`group_by` there is a bucket per step and group, `key` naming the group as\n`usage` does, and `top` keeps the busiest groups. `cost` is in USD,\n`converted_cost` in the org's `currency`; both are `null` without\n`costs.view`.\n\n**Right:** `usage.view` on the project in the path.",
+        "description": "A bucket per `step` (a minute or an hour) with the project's\nrequests that started in it: requests, errors, tokens, cost, and latency in\nmilliseconds (`duration_*` for the whole request, `ttfb_*` to the provider's\nfirst byte; percentiles are estimates in buckets of more than\n8,192 requests). Steps without requests are left out. It reads the request\nlog, so it reaches back only as far as the org keeps metadata; for longer\nperiods use `usage`. It takes the filters of `usage` plus `failed`; with\n`group_by` there is a bucket per step and group, `key` naming the group as\n`usage` does. `cost` is in USD,\n`converted_cost` in the org's `currency`; both are `null` without\n`costs.view`.\n\n**Right:** `usage.view` on the project in the path.",
         "operationId": "getOrgsOrgProjectsProjectUsageTimeline",
         "parameters": [
           {
@@ -34926,7 +34926,16 @@
           {
             "name": "step",
             "in": "query",
-            "description": "`minute` (at most 2 days) or `hour` (at most 62 days); default `minute`\nfor up to 2 days, `hour` beyond.",
+            "description": "`minute` (at most 2 days) or `hour` (at most 62 days); default the finest\nthat fits.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "time_zone",
+            "in": "query",
+            "description": "Whose hours: `UTC` (default) or the `instance`'s.",
             "required": false,
             "schema": {
               "type": "string"
@@ -34944,7 +34953,7 @@
           {
             "name": "top",
             "in": "query",
-            "description": "With `group_by`, only the groups with the most requests in the whole\nrange, 1 to 50; the others are left out.",
+            "description": "With `group_by`, only the groups with the most requests in the whole\nrange, 1 to 50.",
             "required": false,
             "schema": {
               "type": "integer",
@@ -38476,7 +38485,7 @@
           "orgs"
         ],
         "summary": "The org's requests and latency by minute or hour, from the request log.",
-        "description": "A bucket per `step` (a minute or an hour, UTC) with the requests that\nstarted in it across the org's projects: requests, errors, tokens, cost, and\nlatency in milliseconds (`duration_*` for the whole request, `ttfb_*` to the\nprovider's first byte; percentiles are estimated from a sample in buckets of\nmore than 8,192 requests). Steps without requests are left out. It reads the\nrequest log, so it reaches back only as far as the org keeps metadata; for\nlonger periods use `usage`. It takes the filters of `usage` plus `failed`;\nwith `group_by` there is a bucket per step and group, `key` naming the group\nas `usage` does, and `top` keeps the busiest groups. `cost` is in USD,\n`converted_cost` in the org's `currency`; both are `null` without\n`costs.org.view`.\n\n**Right:** `usage.org.view` on the organization in the path.",
+        "description": "A bucket per `step` (a minute or an hour) with the requests that\nstarted in it across the org's projects: requests, errors, tokens, cost, and\nlatency in milliseconds (`duration_*` for the whole request, `ttfb_*` to the\nprovider's first byte; percentiles are estimates in buckets of\nmore than 8,192 requests). Steps without requests are left out. It reads the\nrequest log, so it reaches back only as far as the org keeps metadata; for\nlonger periods use `usage`. It takes the filters of `usage` plus `failed`;\nwith `group_by` there is a bucket per step and group, `key` naming the group\nas `usage` does. `cost` is in USD,\n`converted_cost` in the org's `currency`; both are `null` without\n`costs.org.view`.\n\n**Right:** `usage.org.view` on the organization in the path.",
         "operationId": "getOrgsOrgUsageTimeline",
         "parameters": [
           {
@@ -38508,7 +38517,16 @@
           {
             "name": "step",
             "in": "query",
-            "description": "`minute` (at most 2 days) or `hour` (at most 62 days); default `minute`\nfor up to 2 days, `hour` beyond.",
+            "description": "`minute` (at most 2 days) or `hour` (at most 62 days); default the finest\nthat fits.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "time_zone",
+            "in": "query",
+            "description": "Whose hours: `UTC` (default) or the `instance`'s.",
             "required": false,
             "schema": {
               "type": "string"
@@ -38526,7 +38544,7 @@
           {
             "name": "top",
             "in": "query",
-            "description": "With `group_by`, only the groups with the most requests in the whole\nrange, 1 to 50; the others are left out.",
+            "description": "With `group_by`, only the groups with the most requests in the whole\nrange, 1 to 50.",
             "required": false,
             "schema": {
               "type": "integer",
