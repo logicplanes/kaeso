@@ -73,7 +73,7 @@ export function boardSearch(s: Record<string, unknown>): BoardSearch {
   const only: Only = Object.fromEntries(COUNTED.flatMap((by) => (text(asked[by]) ? [[by, asked[by]]] : [])));
   const open = text(s.open);
   const into = (Object.keys(PATHS) as SplitBy[]).find((by) => by === s.into);
-  const at = parseDay(s.at) ?? (typeof s.at === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:00:00Z$/.test(s.at) ? s.at : undefined);
+  const at = parseDay(s.at) ?? (typeof s.at === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:(00|15|30|45):00Z$/.test(s.at) ? s.at : undefined);
   return {
     ...periodSearch(s),
     ...(metric ? { metric } : {}),
