@@ -657,7 +657,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                   ...(rights.has("datasets.logs.add")
                     ? [
                         {
-                          icon: icons.list,
+                          icon: icons.database,
                           label: t("logs.addToDataset", "Add to dataset"),
                           disabled: nothingToExport,
                           reason: t("logs.noMatch", "No requests match these filters"),
@@ -681,7 +681,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
               )}
               {rights.has("datasets.logs.add") && (
                 <HeaderAction
-                  icon={icons.list}
+                  icon={icons.database}
                   label={t("logs.addToDataset", "Add to dataset")}
                   disabled={nothingToExport}
                   disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}

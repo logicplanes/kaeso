@@ -1,5 +1,6 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { Icon, icons } from "@logicplanes/kaeso-ui";
 import type { DatasetItemView, DatasetView, FromLogsAdded } from "~/api/generated/types";
 import { applyLanguage } from "~/test/language";
 import { signedIn, without } from "~/test/fixtures";
@@ -529,6 +530,20 @@ describe("Adding logged requests to a dataset", () => {
     await user.type(await within(dialog).findByRole("textbox", { name: "Name" }), "x");
     await user.click(within(dialog).getByRole("button", { name: "Add to dataset" }));
     expect(await within(dialog).findAllByText("A name holds at most 100 characters.")).toHaveLength(1);
+  });
+
+  it("shows the dataset's icon on the buttons that copy requests into one", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow()], entries: [logEntry()] });
+    datasetsApi();
+    const drawing = (el: HTMLElement) => el.querySelector("svg")?.innerHTML;
+    const datasetIcon = drawing(render(<Icon icon={icons.database} />).container);
+    expect(datasetIcon).toBeTruthy();
+    await renderApp(projectPath("logs?log=req_0001"));
+    const sheet = await screen.findByRole("dialog", { name: /gpt/i });
+    expect(drawing(within(sheet).getByRole("button", { name: "Add to a dataset" }))).toBe(datasetIcon);
+    expect(drawing(screen.getByRole("button", { name: "Add to dataset", hidden: true }))).toBe(datasetIcon);
   });
 
   it("copies one request from the inspector", async () => {

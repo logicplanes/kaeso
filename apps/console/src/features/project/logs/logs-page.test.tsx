@@ -1,5 +1,6 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { Icon, icons } from "@logicplanes/kaeso-ui";
 import { myMembership, providers as providerList, signedIn, whoAmI, without } from "~/test/fixtures";
 import { credential, hoverReason, notifications } from "~/test/fixtures/org";
 import { alias, apiKey, catalogueModel, externalSource, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
@@ -267,7 +268,11 @@ describe("LogsPage", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await user.click(screen.getByRole("button", { name: "More actions" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Add to dataset" }));
+    const add = await screen.findByRole("menuitem", { name: "Add to dataset" });
+    const datasetIcon = render(<Icon icon={icons.database} />).container.querySelector("svg")?.innerHTML;
+    expect(datasetIcon).toBeTruthy();
+    expect(add.querySelector("svg")?.innerHTML).toBe(datasetIcon);
+    await user.click(add);
     expect(await screen.findByRole("dialog", { name: /dataset/i })).toBeInTheDocument();
   });
 
