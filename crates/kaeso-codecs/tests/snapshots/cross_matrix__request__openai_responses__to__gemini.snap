@@ -3,6 +3,218 @@ source: crates/kaeso-codecs/tests/cross_matrix.rs
 expression: outcomes
 ---
 {
+  "codex-additional-tools": {
+    "message": "`parallel_tool_calls: false` is not supported by Gemini API. Gemini can't be told to call one function at a time; remove `parallel_tool_calls`.",
+    "param": "parallel_tool_calls",
+    "unsupported": "`parallel_tool_calls: false`"
+  },
+  "codex-additional-tools-model-switch": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "How many lines does notes.txt have?"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "I'll count the lines."
+            },
+            {
+              "functionCall": {
+                "args": {
+                  "input": "text(await tools.exec_command({cmd: \"wc -l notes.txt\"}))"
+                },
+                "id": "call_exec1",
+                "name": "exec"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_exec1",
+                "name": "exec",
+                "response": {
+                  "output": "Script completed\nOutput:\nScript running with cell ID 5"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "cell_id": "5",
+                  "yield_time_ms": 1000
+                },
+                "id": "call_wait1",
+                "name": "wait"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_wait1",
+                "name": "wait",
+                "response": {
+                  "output": "Script completed\nOutput:\n12 notes.txt"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "duration_ms": 50
+                },
+                "id": "call_sleep1",
+                "name": "clock__sleep"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_sleep1",
+                "name": "clock__sleep",
+                "response": {
+                  "output": "Slept."
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "notes.txt has 12 lines."
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "text": "The tools in the clock namespace have changed."
+            },
+            {
+              "text": "<model_switch>\nThe user was previously using a different model. Please continue the conversation according to the following instructions.\n</model_switch>"
+            },
+            {
+              "text": "And how many words?"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "thinkingConfig": {
+          "includeThoughts": true,
+          "thinkingLevel": "HIGH"
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are Codex, a coding agent. You and the user share a workspace."
+          },
+          {
+            "text": "You are Codex, an agent based on GPT-6. You and the user share a workspace."
+          },
+          {
+            "text": "<permissions instructions>\nFilesystem sandboxing defines which files can be read or written.\n</permissions instructions>"
+          }
+        ]
+      },
+      "toolConfig": {
+        "functionCallingConfig": {
+          "mode": "AUTO"
+        }
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Run JavaScript code to orchestrate tool calls.\n\nThis tool takes free text: put the whole text in `input`, as the tool reads it. The text follows this Lark grammar:\n\nstart: SOURCE\nSOURCE: /[\\s\\S]+/",
+              "name": "exec",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "input": {
+                    "description": "The tool's whole input text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "input"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "Waits on a yielded `exec` cell and returns new output or completion.",
+              "name": "wait",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cell_id": {
+                    "type": "string"
+                  },
+                  "yield_time_ms": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "cell_id"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "Tools for reading and waiting on time.\n\nPause execution. The sleep ends early when a message arrives.",
+              "name": "clock__sleep",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "duration_ms": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "duration_ms"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/kimi-k3.1-pro:streamGenerateContent?alt=sse"
+  },
   "codex-desktop-blank-arguments": {
     "body": {
       "contents": [

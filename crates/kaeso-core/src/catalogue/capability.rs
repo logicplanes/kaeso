@@ -1,6 +1,6 @@
 use kaeso_kpp::{
-    Block, DialectId, GenerateRequest, Modality, ModelFeature, ModelInfo, ModelPrices, OutputSpec,
-    ReasoningEffort, ReasoningMode, Request, ToolChoice,
+    Block, Capabilities, DialectId, GenerateRequest, Modality, ModelFeature, ModelInfo,
+    ModelPrices, OutputSpec, ReasoningEffort, ReasoningMode, Request, ToolChoice,
 };
 
 use kaeso_codecs::cross::reasoning_map;
@@ -1069,6 +1069,13 @@ pub fn fit_responses(
     fit
 }
 
+/// What the request asks of a model, tools that its conversation brings along included.
+pub(super) fn needs(g: &GenerateRequest) -> Capabilities {
+    let mut caps = g.required_capabilities();
+    caps.tools |= kaeso_codecs::openai_responses::offers_carried_tools(g);
+    caps
+}
+
 pub fn output_param(g: &GenerateRequest, ingress: DialectId) -> &'static str {
     match ingress {
         DialectId::AnthropicMessages => "max_tokens",
@@ -1096,7 +1103,7 @@ fn check_generation(
             format!("The model `{name}` is an embeddings model; it cannot generate text."),
         ));
     }
-    let caps = g.required_capabilities();
+    let caps = needs(g);
     let produces = |m: &str| {
         eff.fields
             .output_modalities

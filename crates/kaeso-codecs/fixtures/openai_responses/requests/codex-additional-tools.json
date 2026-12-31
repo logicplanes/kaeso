@@ -1,0 +1,310 @@
+{
+  "model": "gpt-6.3-astra",
+  "input": [
+    {
+      "type": "additional_tools",
+      "id": "at_019a0e5d-7d01-7000-8000-000000000001",
+      "role": "developer",
+      "tools": [
+        {
+          "type": "namespace",
+          "name": "functions",
+          "description": "",
+          "tools": [
+            {
+              "type": "custom",
+              "name": "exec",
+              "description": "Run JavaScript code to orchestrate tool calls.",
+              "format": {
+                "type": "grammar",
+                "syntax": "lark",
+                "definition": "start: SOURCE\nSOURCE: /[\\s\\S]+/"
+              }
+            },
+            {
+              "type": "function",
+              "name": "wait",
+              "description": "Waits on a yielded `exec` cell and returns new output or completion.",
+              "strict": false,
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "cell_id": {
+                    "type": "string"
+                  },
+                  "yield_time_ms": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "cell_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ]
+        },
+        {
+          "type": "namespace",
+          "name": "clock",
+          "description": "Tools for reading and waiting on time.",
+          "tools": [
+            {
+              "type": "function",
+              "name": "sleep",
+              "description": "Pause execution for a number of milliseconds.",
+              "strict": false,
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "duration_ms": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "duration_ms"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ]
+        },
+        {
+          "type": "namespace",
+          "name": "collaboration",
+          "description": "Tools for working with other agents.",
+          "tools": [
+            {
+              "type": "function",
+              "name": "spawn_agent",
+              "description": "Starts an agent on a task of its own.",
+              "strict": false,
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "task_name": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "task_name",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e5d-7d02-7000-8000-000000000002",
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "You are Codex, an agent based on GPT-6. You and the user share a workspace."
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e5d-7d03-7000-8000-000000000003",
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "<permissions instructions>\nFilesystem sandboxing defines which files can be read or written.\n</permissions instructions>"
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e5d-7d04-7000-8000-000000000004",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "How many lines does notes.txt have?"
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e5d-7d05-7000-8000-000000000005",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "I'll count the lines."
+        }
+      ],
+      "status": "completed",
+      "phase": "commentary"
+    },
+    {
+      "type": "reasoning",
+      "id": "rs_0786b12c3df9b57b016b359f7f64440000000000000000001",
+      "summary": [],
+      "encrypted_content": "gAAAAABTm90ZXMTm90ZXMTm90ZXMTm90ZXMTm90ZXMTm90ZXMTm90ZXMTm90ZXMTm90ZXMTm90ZXMTm90ZXMTm90ZXMTm90ZXMTm90ZXMTm90ZXMTm90ZXM="
+    },
+    {
+      "type": "custom_tool_call",
+      "id": "ctc_0786b12c3df9b57b016b359f6557440000000000000000001",
+      "status": "completed",
+      "call_id": "call_exec1",
+      "name": "exec",
+      "input": "text(await tools.exec_command({cmd: \"wc -l notes.txt\"}))"
+    },
+    {
+      "type": "custom_tool_call_output",
+      "id": "ctco_019a0e5d-7d06-7000-8000-000000000006",
+      "call_id": "call_exec1",
+      "output": [
+        {
+          "type": "input_text",
+          "text": "Script completed\nOutput:\n"
+        },
+        {
+          "type": "input_text",
+          "text": "Script running with cell ID 5"
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "id": "fc_0786b12c3df9b57b016b359fa47e0000000000000000000001",
+      "status": "completed",
+      "call_id": "call_wait1",
+      "name": "wait",
+      "arguments": "{\"cell_id\":\"5\",\"yield_time_ms\":1000}"
+    },
+    {
+      "type": "function_call_output",
+      "id": "fco_019a0e5d-7d07-7000-8000-000000000007",
+      "call_id": "call_wait1",
+      "output": [
+        {
+          "type": "input_text",
+          "text": "Script completed\nOutput:\n"
+        },
+        {
+          "type": "input_text",
+          "text": "12 notes.txt"
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "id": "fc_0786b12c3df9b57b016b359fa47e0000000000000000000002",
+      "status": "completed",
+      "call_id": "call_sleep1",
+      "name": "sleep",
+      "namespace": "clock",
+      "arguments": "{\"duration_ms\":50}"
+    },
+    {
+      "type": "function_call_output",
+      "id": "fco_019a0e5d-7d08-7000-8000-000000000008",
+      "call_id": "call_sleep1",
+      "output": "Slept."
+    },
+    {
+      "type": "additional_tools",
+      "id": "at_019a0e5d-7d09-7000-8000-000000000009",
+      "role": "developer",
+      "tools": [
+        {
+          "type": "namespace",
+          "name": "clock",
+          "description": "Tools for reading and waiting on time.",
+          "tools": [
+            {
+              "type": "function",
+              "name": "sleep",
+              "description": "Pause execution. The sleep ends early when a message arrives.",
+              "strict": false,
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "duration_ms": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "duration_ms"
+                ],
+                "additionalProperties": false
+              }
+            },
+            {
+              "type": "function",
+              "name": "now",
+              "description": "The current time.",
+              "strict": false,
+              "parameters": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e5d-7d0a-7000-8000-00000000000a",
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "The tools in the clock namespace have changed."
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e5d-7d0b-7000-8000-00000000000b",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "notes.txt has 12 lines."
+        }
+      ],
+      "status": "completed",
+      "phase": "final_answer"
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e5d-7d0c-7000-8000-00000000000c",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "And how many words?"
+        }
+      ]
+    }
+  ],
+  "tool_choice": "auto",
+  "parallel_tool_calls": false,
+  "reasoning": {
+    "effort": "low"
+  },
+  "store": false,
+  "stream": true,
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "prompt_cache_key": "019a0e5d-0000-7000-8000-000000000000",
+  "text": {
+    "verbosity": "low"
+  }
+}

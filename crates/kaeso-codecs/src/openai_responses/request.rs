@@ -6,6 +6,7 @@ use kaeso_kpp::{
 use serde_json::value::RawValue;
 
 use super::DIALECT;
+use super::carried::{OWN_TOOLS, carries_tools};
 use super::input::{
     DecodedInput, INSTRUCTIONS, SYSTEM_ITEMS, decode_items, encode_messages, encode_system,
     string_input, string_message,
@@ -277,6 +278,9 @@ pub(super) fn decode(
     }
     if let Some(instructions) = &w.instructions {
         req.system.insert(0, Block::text(instructions.clone()));
+    }
+    if w.tools.is_some() && carries_tools(&req) {
+        req.extras.form.insert(OWN_TOOLS.to_owned(), true.into());
     }
 
     req.tools = w

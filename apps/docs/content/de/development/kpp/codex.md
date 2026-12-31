@@ -1,0 +1,63 @@
+---
+title: Codex-Gespräche über Formate hinweg
+nav: Codex
+description: Was andere Anbieter von den Items eines Codex-Gesprächs bekommen, die nur OpenAIs Responses-API liest.
+order: 3
+---
+
+Ein Codex-Gespräch enthält Items, die nur OpenAIs Responses-API liest. OpenAI bekommt sie so, wie sie gesendet wurden. Diese Seite beschreibt, was jeder andere Anbieter in jedem Format an ihrer Stelle bekommt, damit ein Thread von einem GPT-Modell zu jedem anderen Modell und zurück wechseln kann.
+
+## Tool-Verlauf
+
+Ein Codex-Thread, der auf einem GPT-Modell begann oder ein Freiform-Tool aufrief, enthält Items, die nur OpenAI Responses kennt. Läuft der Thread in einem anderen Format weiter, werden sie zu gewöhnlichen Tool-Aufrufen und -Ergebnissen, sodass das Modell den Verlauf behält; andere Responses-Anbieter bekommen einige davon ebenso, wie unter der Tabelle beschrieben:
+
+| Responses-Item | KPP |
+| --- | --- |
+| `custom_tool_call` (ein Freiform-Tool wie `apply_patch` von Codex) | `Block::ToolCall` mit dem Namen des Tools (`<namespace>__<name>` bei einem `namespace`), sein `input`-Text als Argument `input` |
+| `custom_tool_call_output` | `Block::ToolResult`, gelesen wie ein `function_call_output` |
+| `local_shell_call` | `Block::ToolCall` namens `local_shell`, sein `action`-Objekt als Argumente |
+| `local_shell_call_output` | `Block::ToolResult` für den Aufruf, den seine `id` nennt; Codex sendet stattdessen ein `function_call_output` |
+
+Ein umgewandelter Aufruf wird Teil der Assistentenrunde daneben und ein umgewandeltes Ergebnis Teil der Benutzerrunde daneben, wie bei `function_call`- und `function_call_output`-Items. Parallele Aufrufe bleiben eine Runde, und ihre Ergebnisse folgen direkt darauf, wie Chat Completions es verlangt.
+
+OpenAI bekommt die Items wie gesendet. Responses-Anbieter ohne Freiform-Tools, etwa SpaceX, bekommen `custom_tool_call` und `custom_tool_call_output` an derselben Stelle als `function_call`- und `function_call_output`-Items, die das Funktions-Tool aufrufen, zu dem das Freiform-Tool wurde; `id` und `status` der Items beschreiben die Custom-Items und fallen weg. SpaceX lehnt einen `custom_tool_call` ohne `id` mit einem 422 ab, und Kaeso sendet seine eigenen `ctc_kaeso_…`-IDs nie (`openai_responses/providers/xai/requests/codex-freeform-after-apply-patch.json`). `local_shell_call` und `local_shell_call_output` bekommt SpaceX wie oben als Tool-Aufrufe und Ergebnisse, weil es stattdessen `shell_call`-Items annimmt. Die Reasoning-Items von GPT fallen für SpaceX weg, weil SpaceX OpenAIs `encrypted_content` nicht entschlüsseln kann und die Anfrage ablehnen würde ([SpaceX](openai-responses-providers.md#spacex)). Ein Item, das nicht die Form oben hat, bleibt ein unbekannter Block und wird wie einer abgelehnt.
+
+## Tools im Gesprächsverlauf
+
+Für Modelle, deren Eintrag im Katalog von Codex `use_responses_lite` setzt, etwa die GPT-6-Modelle, sendet Codex kein `tools`. Seine Tools stehen in einem `additional_tools`-Input-Item am Anfang des Gesprächs, nach Namespaces gruppiert, und die ohne eigenen Namespace im Namespace `functions`. Ein späteres Item enthält nur die Tools, die sich geändert haben. Nur OpenAI liest diese Items und erhält sie wie gesendet. Für jeden anderen Anbieter nimmt Kaeso sie in jedem Format aus dem Gespräch heraus:
+
+- **Ohne `tools`.** Die Tools der Items werden zu den Tools der Anfrage und werden wie in `tools` gesendete behandelt: [Namespaces](cross-format.md#tool-namespaces) werden aufgelöst, [Freiform-Tools](cross-format.md#freiform-tools) werden zu Funktionen, und für eine gehostete Websuche gelten die Regeln des Anbieters. Ein Tool in `functions` behält seinen bloßen Namen, weil Codex Aufrufe dafür ohne Namespace erwartet. Aufrufe kommen unter den Namen von Codex zurück, am Stück und gestreamt. `kaeso-adapted` nennt jedes Item, etwa `additional tools at_…`.
+- **Mit `tools`, von Codex.** Der Thread ist zu einem anderen Modell gewechselt: `tools` nennt jedes Tool, das Codex jetzt ausführt, auch als leere Liste, und ein Item mit dem Namespace `functions` ist die Liste des früheren Modells. Die Items werden weggelassen, und `kaeso-left-out` nennt sie als `additional_tools`. Frühere Aufrufe ihrer Tools bleiben im Gespräch ([Tool-Verlauf von Codex](#tool-verlauf)).
+- **Mit `tools`, von einer anderen App.** Die Tools der Items kommen zu denen in `tools` hinzu, und `kaeso-adapted` nennt jedes Item.
+- **Ein Tool je Name.** Die eigene Definition der Anfrage gilt vor der eines Items und die eines späteren Items vor der eines früheren. Zuerst kommen die eigenen Tools der Anfrage, dann die der Items in der Reihenfolge des Gesprächs. So behält ein wachsendes Gespräch seinen Anfang im Prompt-Cache.
+
+Ein Item, dessen `tools` sich nicht lesen lässt, wird mit `param: "input"` abgelehnt, außer bei OpenAI, das selbst darüber urteilt. Fixtures: `openai_responses/requests/codex-additional-tools.json` und, nach dem Wechsel zu einem anderen Modell, `codex-additional-tools-model-switch.json`.
+
+## Agentennachrichten
+
+Wenn Codex Subagenten startet, schreiben sich die Agenten mit `agent_message`-Input-Items: die Aufgabe des Root-Agenten an einen Subagenten (`NEW_TASK`) und die Antworten jedes Agenten, mit einem Pfad als `author` und `recipient`, etwa `/root/request_path`. Nur OpenAI liest sie. Jeder andere Anbieter erhält sie in jedem Format als Nachrichten:
+
+- **Rolle.** Codex behält die Nachrichten, die ein Agent empfangen hat, und bei einem abgezweigten Subagenten auch die, die sein übergeordneter Agent vor der Abzweigung empfangen hat; jede wird deshalb eine `user`-Nachricht. Ältere Versionen, etwa 0.165, behielten auch, was der Root-Agent an einen Subagenten schrieb: Eine Nachricht, an deren Autor eine spätere Agentennachricht gerichtet ist, wird eine `assistant`-Nachricht.
+- **Text.** Die `input_text`- und `output_text`-Teile der Nachricht und ihre `encrypted_content`-Teile, in die Codex den Klartext der Aufgabe schreibt. Der eigene Kopf von Codex (`Message Type: …`, `Sender: …`) bleibt am Anfang; ohne ihn beginnt der Text mit `Message from <author> to <recipient>:`.
+- **Weggelassen.** Die `id` des Items, die nur OpenAI auflösen kann. Jede Nachricht wird im Header `kaeso-adapted` der Antwort genannt, etwa `agent message amsg_…`.
+
+Ein `encrypted_content`, das Chiffretext ist (eine ununterbrochene Base64-Folge), kann nur OpenAI lesen; überall sonst ist es `Unsupported`, ebenso ein Teil anderen Typs. OpenAI verschlüsselt, was ein GPT-Modell in die Parameter schreibt, die Codex mit `encrypted: true` kennzeichnet: die `message` von `spawn_agent`, `send_message` und `followup_task`.
+
+Ein API-Schlüssel von OpenAI bekommt die Items wie gesendet. Die Route eines ChatGPT-Abos lehnt sie ab. Ist der Anbieter-Schlüssel ein ChatGPT-Konto, wird deshalb jedes an derselben Stelle zu Items, die diese Route annimmt:
+
+- **Lesbarer Text** wird eine Nachricht, wie oben.
+- **Chiffretext** bleibt verschlüsselt. OpenAI liest ihn auch in den Argumenten eines Aufrufs eines der `collaboration`-Tools von Codex. Er geht deshalb als `message` eines `send_message`-Aufrufs, dessen `call_id` aus der `id` des Items entsteht, gefolgt von der Ausgabe des Aufrufs, `Delivered.`, und einer `user`-Nachricht mit dem Kopf von Codex, die auf den Aufruf verweist. Eine Nachricht, die der Agent selbst geschrieben hat, besteht nur aus Aufruf und Ausgabe.
+- **Dieselben Bytes in jedem Zug.** Nichts in den umgewandelten Items hängt von der Zeit oder der Anfrage ab, sodass der Anfang des Gesprächs im Prompt-Cache bleibt.
+
+Fixtures: `openai_responses/providers/xai/requests/codex-multi-agent.json` (die erste Anfrage eines Subagenten) und `codex-multi-agent-root.json` (ein späterer Zug des Root-Agenten), mit Chiffretext `openai_responses/requests/codex-subagent-encrypted-task.json` und `codex-root-agent-messages.json`.
+
+## Text von außen
+
+Codex schreibt Text, dem es nicht vertraut, etwa das Ziel eines Threads (`goal_objective`), einen genehmigten Plan, eine Nachricht aus einem anderen Thread oder die Ausgabe eines Hooks, als `function_call_output`, das keinen Aufruf beantwortet: mit `name` und `namespace`, aber ohne `call_id`. Die Responses-API von OpenAI nimmt das Item an und erhält es wie gesendet. SpaceX lehnt es mit einem 422 ab, das API-Dokument von Azure verlangt `call_id`, und kein anderes Format kennt ein solches Ergebnis. Jeder andere Anbieter erhält es deshalb als `user`-Nachricht:
+
+- **Text.** `<external_goal_objective>…</external_goal_objective>`, so wie Codex selbst es für Modelle ohne diese Items schreibt; der Text bleibt damit als Text von außen gekennzeichnet. Ohne brauchbaren Namen heißt das Tag `external_untrusted_content`. Eine Ausgabe in Teilen behält sie zwischen den Tags, auch Bilder.
+- **Stelle.** Dort, wo das Item stand. Zwischen einem Aufruf und seinem Ergebnis rückt es hinter das letzte offene Ergebnis, weil Anbieter Ergebnisse direkt nach ihren Aufrufen erwarten. Eine Nachricht, die der Agent erhalten hat, rückt genauso; eine selbst geschriebene steht vor den Aufrufen, damit die Unterhaltung weiter mit deren Ergebnissen endet.
+- **Meldungen eines laufenden Skripts.** Ein Skript, das `exec` von Codex ausführt, kann sich währenddessen melden: mit einem weiteren `custom_tool_call_output` namens `exec` für einen Aufruf, der sein Ergebnis schon hat. Andere Anbieter nehmen ein Ergebnis je Aufruf an, daher wird auch eine Meldung eine Nachricht, `<external_exec>…</external_exec>`.
+- **Weggelassen.** `id`, `namespace` und andere Felder, die das Item beschreiben. Jedes Item steht in `kaeso-adapted`, etwa `tool output fco_…`.
+
+Eine Ausgabe mit `encrypted_content`, etwa die eines Memory-Hooks, kann nur OpenAI lesen; überall sonst ist sie `Unsupported`. Fixtures: `codex-goal.json`, `codex-goal-between-results.json`, `codex-tool-output-parts.json` und `codex-hook-encrypted.json` in `openai_responses/requests`.

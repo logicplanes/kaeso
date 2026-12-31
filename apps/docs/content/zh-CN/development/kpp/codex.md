@@ -1,0 +1,63 @@
+---
+title: 跨格式的 Codex 对话
+nav: Codex
+description: Codex 对话中只有 OpenAI Responses API 能读取的 item，其他服务商会收到什么。
+order: 3
+---
+
+Codex 对话包含只有 OpenAI 的 Responses API 能读取的 item。OpenAI 收到原样内容。本页说明其他所有服务商在每种格式下会收到什么来代替它们，使线程可以从 GPT 模型切换到任何其他模型，再切换回来。
+
+## 工具历史
+
+在 GPT 模型上开始或调用过自由格式工具的 Codex 线程包含只有 OpenAI Responses 才有的项。线程在其他格式上继续时，这些项变为普通的工具调用和结果，因此模型保留历史；其他 Responses 服务商也会这样收到其中一部分，见表格下方：
+
+| Responses 项 | KPP |
+| --- | --- |
+| `custom_tool_call`（自由格式工具，例如 Codex 的 `apply_patch`） | 以该工具命名的 `Block::ToolCall`（带 `namespace` 时为 `<namespace>__<name>`），其 `input` 文本作为参数 `input` |
+| `custom_tool_call_output` | `Block::ToolResult`，按 `function_call_output` 的方式读取 |
+| `local_shell_call` | 名为 `local_shell` 的 `Block::ToolCall`，其 `action` 对象作为参数 |
+| `local_shell_call_output` | 对应其 `id` 所指调用的 `Block::ToolResult`；Codex 改为发送 `function_call_output` |
+
+转换后的调用并入相邻的助手轮次，转换后的结果并入相邻的用户轮次，与 `function_call` 和 `function_call_output` 项相同。并行调用仍是一个轮次，其结果紧随其后，这是 Chat Completions 的要求。
+
+OpenAI 原样收到这些项。没有自由格式工具的 Responses 服务商（如 SpaceX）在原位置收到 `function_call` 和 `function_call_output` 项，代替 `custom_tool_call` 和 `custom_tool_call_output`，调用由自由格式工具变成的函数工具；这些项的 `id` 和 `status` 描述的是自定义项，因此省略。SpaceX 以 422 拒绝没有 `id` 的 `custom_tool_call`，而 Kaeso 从不发送自己的 `ctc_kaeso_…` ID（`openai_responses/providers/xai/requests/codex-freeform-after-apply-patch.json`）。SpaceX 接受的是 `shell_call` 项，因此 `local_shell_call` 和 `local_shell_call_output` 按上文作为工具调用和结果发给它。发给 SpaceX 时会省略 GPT 的推理项，因为 SpaceX 无法解密 OpenAI 的 `encrypted_content`，会拒绝该请求（参见 [SpaceX](openai-responses-providers.md#spacex)）。不符合上述形状的项仍是未知块，并像未知块一样被拒绝。
+
+## 对话中的工具
+
+对于在 Codex 目录中设置了 `use_responses_lite` 的模型（例如 GPT-6 系列），Codex 不发送 `tools`。它的工具放在对话开头的 `additional_tools` 输入 item 中，按命名空间分组，不属于任何命名空间的工具放在命名空间 `functions` 中。之后的 item 只包含有变化的工具。只有 OpenAI 能读取这些 item，并原样收到它们。对于其他所有服务商，Kaeso 在每种格式下都把它们从对话中取出：
+
+- **没有 `tools`。** item 中的工具成为请求的工具，处理方式与在 `tools` 中发送的工具相同：[命名空间](cross-format.md#工具命名空间)被展开，[自由格式工具](cross-format.md#自由格式工具)变为函数，托管的网页搜索遵循服务商的规则。`functions` 中的工具保留不带前缀的名称，因为 Codex 期望对它们的调用不带命名空间。无论是完整回复还是流式回复，调用都以 Codex 的名称返回。`kaeso-adapted` 列出每个 item，例如 `additional tools at_…`。
+- **有 `tools`，来自 Codex。** 线程已切换到另一个模型：`tools` 列出 Codex 现在运行的所有工具（也可能是空列表），带有命名空间 `functions` 的 item 则是之前模型的工具列表。这些 item 会被省略，`kaeso-left-out` 以 `additional_tools` 列出它们。之前对其中工具的调用仍保留在对话中（[Codex 工具历史](#工具历史)）。
+- **有 `tools`，来自其他应用。** item 中的工具加入 `tools` 中的工具，`kaeso-adapted` 列出每个 item。
+- **每个名称只有一个工具。** 请求自己的定义优先于 item 的定义，较晚的 item 优先于较早的 item。请求自己的工具在前，随后按对话顺序排列 item 中的工具，因此不断增长的对话其开头仍能命中提示缓存。
+
+如果 item 的 `tools` 无法读取，请求会被拒绝并带有 `param: "input"`；OpenAI 除外，由它自行判断。Fixtures：`openai_responses/requests/codex-additional-tools.json`，以及切换到另一个模型之后的 `codex-additional-tools-model-switch.json`。
+
+## 智能体消息
+
+Codex 运行子智能体时，智能体之间用 `agent_message` 输入 item 通信：根智能体交给子智能体的任务（`NEW_TASK`），以及各智能体的回复，带有 `author` 和 `recipient` 路径，例如 `/root/request_path`。只有 OpenAI 能读取它们。其他所有服务商在每种格式下都把它们作为消息收到：
+
+- **角色。** Codex 保留智能体收到的消息；分叉出的子智能体还保留其父智能体在分叉前收到的消息，因此每条都成为 `user` 消息。较旧的版本（例如 0.165）还保留根智能体写给子智能体的消息：如果后面有一条智能体消息是发给某条消息的作者的，该消息就成为 `assistant` 消息。
+- **文本。** 消息的 `input_text` 和 `output_text` 部分，以及 Codex 写入任务明文的 `encrypted_content` 部分。Codex 自己的头部（`Message Type: …`、`Sender: …`）保留在开头；没有头部时，文本以 `Message from <author> to <recipient>:` 开头。
+- **省略。** item 的 `id`，只有 OpenAI 能解析。每条消息都在回复的 `kaeso-adapted` 头部中列出，例如 `agent message amsg_…`。
+
+若 `encrypted_content` 是密文（一段连续的 base64），只有 OpenAI 能读取，因此在其他地方都是 `Unsupported`，其他类型的部分同样如此。GPT 模型写入 Codex 标记为 `encrypted: true` 的参数的内容由 OpenAI 加密，即 `spawn_agent`、`send_message` 和 `followup_task` 的 `message`。
+
+OpenAI 的 API 密钥原样收到这些项。ChatGPT 套餐的路由会拒绝它们，因此当服务商密钥是 ChatGPT 账户时，每一项都在原位置变成该路由接受的项：
+
+- **可读文本**成为一条消息，同上。
+- **密文**保持加密。OpenAI 也能在对 Codex 某个 `collaboration` 工具的调用参数中读取它，因此它作为一次 `send_message` 调用的 `message` 发送，其 `call_id` 由该项的 `id` 生成；随后是该调用的输出 `Delivered.`，以及一条带有 Codex 头部、指向该调用的 `user` 消息。智能体自己写的消息只有调用及其输出。
+- **每一轮的字节都相同。** 转换后的项不依赖时间或请求，因此对话的开头会留在提示词缓存中。
+
+Fixtures：`openai_responses/providers/xai/requests/codex-multi-agent.json`（子智能体的第一次请求）和 `codex-multi-agent-root.json`（根智能体之后的一轮），含密文的有 `openai_responses/requests/codex-subagent-encrypted-task.json` 和 `codex-root-agent-messages.json`。
+
+## 外部文本
+
+Codex 把它不信任的文本（例如线程的目标 `goal_objective`、已批准的计划、来自另一个线程的消息或钩子的输出）写成不回应任何调用的 `function_call_output`：带有 `name` 和 `namespace`，但没有 `call_id`。OpenAI 的 Responses API 接受该 item，并原样收到它。SpaceX 以 422 拒绝，Azure 的 API 文档要求 `call_id`，其他格式也没有这样的结果，因此其他所有服务商都把它作为一条 `user` 消息收到：
+
+- **文本。** `<external_goal_objective>…</external_goal_objective>`，与 Codex 自己为不支持这类 item 的模型所写的相同，因此文本仍标明来自外部。没有可用名称时，标签为 `external_untrusted_content`。由多个部分组成的输出在标签之间保留各部分，包括图像。
+- **位置。** item 原来的位置。如果位于调用与其结果之间，则移到最后一个待返回的结果之后，因为服务商要求结果紧跟调用。智能体收到的消息同样移动；它自己写的消息则放在调用之前，使对话仍以结果结尾。
+- **运行中脚本的通知。** Codex 的 `exec` 所运行的脚本可以在运行期间发出通知：对已有结果的调用再发送一个名为 `exec` 的 `custom_tool_call_output`。其他服务商对每次调用只接受一个结果，因此通知也变为一条消息：`<external_exec>…</external_exec>`。
+- **省略。** `id`、`namespace` 以及描述该 item 的其他字段。每个 item 都列在 `kaeso-adapted` 中，例如 `tool output fco_…`。
+
+带有 `encrypted_content` 的输出（例如记忆钩子的输出）只有 OpenAI 能读取，在其他服务商处均为 `Unsupported`。Fixture：`openai_responses/requests` 中的 `codex-goal*.json`、`codex-tool-output-parts.json` 和 `codex-hook-encrypted.json`。

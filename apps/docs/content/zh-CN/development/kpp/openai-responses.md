@@ -117,9 +117,7 @@ order: 7
 | `function_call`（`FunctionToolCall`） | 当前助手消息中的 `Block::ToolCall` | `call_id` → `id`，`name`，`arguments`（一个 JSON 字符串）→ 原始 JSON。空白的 `arguments` 为 `{}`，其文本保存在形式标记 `args_blank` 中（[工具调用参数](cross-format.md#工具调用参数)）。不是 JSON 的参数按 KPP 约定保存为 JSON 字符串，并带形式标记 `args_string`；来自其他方言、本身是 JSON 字符串的 `arguments` 值以其文本发送。`id`、`status`：形式标记；`namespace`、`caller`、未知键：该块的 extras。来自其他方言、超过 64 个字符的调用 ID 会缩短为前 55 个字符加 `_` 和 FNV-1a 哈希的 8 位十六进制数，记录在 `EgressCtx::tool_ids` 中，并在解码时映射回原值。 |
 | `function_call_output`（`FunctionCallOutputItemParam`） | 当前用户消息中的 `Block::ToolResult` | `call_id`；`output` 字符串 → 一个文本块，部分列表 → 文本、图像和文档块（本可用字符串表示时带形式标记 `parts`）。`id`、`status`：形式标记；`name`、`namespace`、未知键：extras。来自其他方言的 `is_error` 会被丢弃。来自其他方言的空内容：`output: ""`。 |
 | `reasoning`（`ReasoningItem`） | 当前助手消息中的 `Block::Reasoning`（来源 `openai_responses`） | Kaeso 生成的 ID（`rs_kaeso_…`）不会保留（形式标记 `kaeso_id`）；这类 item 如果没有 `encrypted_content`，根本不会发给服务商，因为它既没有 `id`，也没有 OpenAI 能用的内容。`id` → 不透明的 `OpenAiReasoningItemId`，`encrypted_content` → 不透明的 `OpenAiEncryptedReasoning`，`summary[].text` → `summary`，`content[].text` → `text`；`status` 和各部分的 `type`：形式标记；未知键：extras。只回放给同一服务商的 `openai_responses`（参见[推理](reasoning.md)）。如果 item 的 `encrypted_content` 是一个推理数据块（`kpp:reasoning:v1:…`，即 Kaeso 交给应用的其他方言的推理，参见[推理数据块](reasoning.md#推理数据块)），无论 item 其余部分写了什么，都会解码为其中的原始块，连同来源（例如 Claude 的签名思考）。在 Kaeso 以 `store: false` 发送的请求中（来自其他方言的请求，参见 [Responses 的存储与 ID](cross-format.md#responses-的存储与-id)），没有加密内容的推理不会发送，因为 OpenAI 无法解析该 item ID。 |
-| `custom_tool_call`、`custom_tool_call_output`、`local_shell_call`、`local_shell_call_output` | 同下；发往其他格式时变为工具调用和结果，自定义项发往没有自由格式工具的 Responses 服务商时变为 `function_call` 和 `function_call_output` 项（参见 [Codex 工具历史](cross-format.md#codex-工具历史)） | |
-| 没有 `call_id` 的 `function_call_output`（Codex 的外部文本，例如目标） | 同下；除 OpenAI 外的所有服务商收到一条用户消息（[Codex 的外部文本](cross-format.md#codex-的外部文本)） | |
-| `agent_message`（Codex 智能体之间的消息） | 同下；除 OpenAI 外的所有服务商收到一条消息，ChatGPT 套餐收到一条消息或一次调用（[Codex 智能体消息](cross-format.md#codex-智能体消息)） | |
+| `additional_tools`、`agent_message`、`custom_tool_call`、`custom_tool_call_output`、`local_shell_call`、`local_shell_call_output`，以及没有 `call_id` 的 `function_call_output` | 同下；OpenAI 收到原样内容，其他服务商收到的内容见[跨格式的 Codex 对话](codex.md) | 请求同时发送 `tools` 时，`additional_tools` 带有 form `own_tools`。 |
 | 指向推理 item（`rs_…`）或消息（`msg_…`）的 `item_reference`，无其他字段 | 在其后调用所在轮次中代表它的 `Block::Reasoning` 或空的 `Block::Text`，形式标记 `item_reference`（[由网关保存的推理](reasoning.md#由网关保存的推理)） | 按原样写回；其他方言拒绝。 |
 | 其他 `item_reference` 及所有其他 item 类型（服务端工具的调用与输出、`compaction`、未来的类型） | 一条只含一个 `Block::Unknown` 的消息，形式标记 `raw_item` | 以 `_call` 结尾的类型以及 `mcp_list_tools`、`mcp_approval_request` 的角色为 `Assistant`；其余为 `User`。角色只对 KPP 校验有意义，因为这些 item 永远不会发往其他方言。仅限同一方言；SpaceX 只接受其列出的类型，其他类型由 Kaeso 在发送前拒绝（[SpaceX](openai-responses-providers.md#spacex)）。 |
 | 无法按其类型解析的 item（例如 `call_id: null` 的 `function_call_output`） | `Block::Unknown`（同上） | 无损保留；由服务商判断。 |
@@ -373,7 +371,7 @@ order: 7
 - 网关自行在应用的输出上限处结束回复：达到估算的上限时关闭未结束的块，以 `StopReason::MaxTokens` 停止并取消流；`kaeso-adapted` 列出应用的字段。
 - 它会设置 `stream: true` 和 `store: false`。
 - 它会删除形式标记 `input`，因此 `input` 为数组。若某个开头的项角色为 `system`，它还会删除形式标记 `system_items` 和 `instructions`，开头的系统文本成为 `instructions`；Codex 发送的开头 `developer` 项保留其结构和 ID。其他系统消息会失去 `role` 覆盖，并作为 `developer` 消息写出，因为该路由拒绝 `system` 项。
-- 它把该路由拒绝的 Codex `agent_message` item 变成路由接受的 item，每一轮的字节都相同，并返回它们的名称供 `kaeso-adapted` 使用。可读文本成为一条消息（[Codex 智能体消息](cross-format.md#codex-智能体消息)）。GPT 模型为 `spawn_agent`、`send_message` 或 `followup_task` 写入的 `message` 由 OpenAI 加密，OpenAI 也能在对这些工具的调用中读取它。因此密文作为一次 `send_message` 调用的 `message` 发送，随后是该调用的输出；对于收到的消息，还有一条带有 Codex 头部、指向该调用的 `user` 消息。
+- 它把 Codex 的 `agent_message` 项变成该路由接受的消息和调用，并返回它们的名称，用于 `kaeso-adapted`（[Codex 智能体消息](codex.md#智能体消息)）。
 
 该路由还会拒绝音频、`image_generation_call` 和 `configuration_update` 项，以及工具输出中的 `encrypted_content`（`subscription_sharing_unsupported_capability`）。网关随后会使用项目的下一个密钥或别名的下一步，并且不会让该账户等待；如果没有，应用会收到 OpenAI 的错误。
 
