@@ -4,6 +4,47 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.12.5] - 2026-12-31
+
+### Added
+
+- The gateway reads what Kaeso's maintainers announce, checks both signatures itself and keeps it for each person once; a switch turns it off ([#2483](https://github.com/logicplanes/kaeso/pull/2483))
+- News from Kaeso's maintainers shows once to each person, as a window when they open the console or an app, and one switch turns it off for everyone ([#2500](https://github.com/logicplanes/kaeso/pull/2500))
+- One request to the Platform API says how the day is going in every organization you belong to ([#2505](https://github.com/logicplanes/kaeso/pull/2505))
+
+### Changed
+
+- A new crate, kaeso-file, reads and checks one file with everything a gateway serves ([#2495](https://github.com/logicplanes/kaeso/pull/2495))
+- A gateway with little to do keeps about four PostgreSQL connections open instead of up to twenty and more ([#2497](https://github.com/logicplanes/kaeso/pull/2497))
+- Sessions and the audit log name the device an app runs on, and a sign-in from an app starts with the email address typed there ([#2506](https://github.com/logicplanes/kaeso/pull/2506))
+- The request log and the Playground have icons of their own shape, so they are told apart at a glance ([#2511](https://github.com/logicplanes/kaeso/pull/2511))
+
+#### Gateway
+
+- In the gateway's code, what a request reads of keys, models and settings goes through one trait, Reads ([#2503](https://github.com/logicplanes/kaeso/pull/2503))
+
+#### Documentation
+
+- The docs say what an announcement from Kaeso is, how the gateway checks it and how to turn it off ([#2502](https://github.com/logicplanes/kaeso/pull/2502))
+
+### Fixed
+
+- A Codex thread also goes on with any other model after a compaction, a tool search, a generated image or an encrypted message between agents ([#2491](https://github.com/logicplanes/kaeso/pull/2491))
+- Thousands of apps can connect to a gateway at the same moment and none waits seconds for its turn: 4,096 connections may wait instead of 128 ([#2493](https://github.com/logicplanes/kaeso/pull/2493))
+- An app that doesn't stream gets the reply OpenAI ends its stream with, on a key that is a ChatGPT account ([#2496](https://github.com/logicplanes/kaeso/pull/2496))
+- Kaeso passes on what OpenAI needs to find a Codex conversation in a ChatGPT account's prompt cache ([#2499](https://github.com/logicplanes/kaeso/pull/2499))
+- A Codex that knows Kaeso under the name OpenAI goes on with every model ([#2507](https://github.com/logicplanes/kaeso/pull/2507))
+- The README's logo, charts and buttons follow the theme GitHub shows, not only the device's ([#2513](https://github.com/logicplanes/kaeso/pull/2513))
+- Codex's persistent mode works with every model of the catalogue ([#2514](https://github.com/logicplanes/kaeso/pull/2514))
+
+#### Gateway
+
+- After PostgreSQL's server vanished, requests for a key or project it was just loading answer again after a few seconds instead of waiting for good ([#2494](https://github.com/logicplanes/kaeso/pull/2494))
+
+#### Console
+
+- On a slow computer or connection, the page you leave stays until the next one or its outline is there, and no empty page stands between them ([#2510](https://github.com/logicplanes/kaeso/pull/2510))
+
 ## [0.12.4] - 2026-12-31
 
 ### Changed
@@ -3426,7 +3467,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.4...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.5...HEAD
+[0.12.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.5
 [0.12.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.4
 [0.12.3]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.3
 [0.12.2]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.2
