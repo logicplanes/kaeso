@@ -1,0 +1,30 @@
+name: Codex types
+
+# Opens an issue and fails when Codex's newest release sends or reads something Kaeso's tests don't know, and passes while that
+# issue is open. Not part of CI: a release elsewhere is no reason to hold up a pull request.
+on:
+  schedule:
+    - cron: "41 5 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  new-types:
+    name: New types
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write # one issue for a release that sends something new
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: node scripts/codex-wire.mjs --issue
+        env:
+          GH_TOKEN: ${{ github.token }}

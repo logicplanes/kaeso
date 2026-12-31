@@ -1,0 +1,343 @@
+{
+  "codex": "0.180.0",
+  "types": {
+    "item": [
+      "additional_tools",
+      "agent_message",
+      "compaction",
+      "compaction_summary",
+      "compaction_trigger",
+      "configuration_update",
+      "context_compaction",
+      "custom_tool_call",
+      "custom_tool_call_output",
+      "function_call",
+      "function_call_output",
+      "image_generation_call",
+      "local_shell_call",
+      "message",
+      "reasoning",
+      "tool_search_call",
+      "tool_search_output",
+      "web_search_call"
+    ],
+    "message": [
+      "input_audio",
+      "input_image",
+      "input_text",
+      "output_text"
+    ],
+    "agent_message": [
+      "encrypted_content",
+      "input_text"
+    ],
+    "output": [
+      "encrypted_content",
+      "input_audio",
+      "input_image",
+      "input_text"
+    ],
+    "summary": [
+      "summary_text"
+    ],
+    "reasoning": [
+      "reasoning_text",
+      "text"
+    ],
+    "search": [
+      "find_in_page",
+      "open_page",
+      "search"
+    ],
+    "shell": [
+      "exec"
+    ],
+    "tool": [
+      "custom",
+      "function",
+      "namespace",
+      "tool_search",
+      "web_search"
+    ],
+    "effort": [
+      "high",
+      "low",
+      "max",
+      "medium",
+      "minimal",
+      "none",
+      "persistent",
+      "ultra",
+      "xhigh"
+    ],
+    "metadata": [
+      "cell_id",
+      "content_item_kinds",
+      "content_item_metadata",
+      "create_time",
+      "executed_tool_calls",
+      "tool_calls_complete",
+      "turn_id"
+    ],
+    "field": [
+      "access_programs",
+      "client_metadata",
+      "include",
+      "input",
+      "model",
+      "parallel_tool_calls",
+      "prompt_cache_key",
+      "prompt_cache_options",
+      "reasoning",
+      "request_country",
+      "service_tier",
+      "store",
+      "stream",
+      "stream_options",
+      "text",
+      "tool_choice",
+      "tools"
+    ],
+    "event": [
+      "codex.response.metadata",
+      "error",
+      "response.completed",
+      "response.content_part.added",
+      "response.content_part.done",
+      "response.created",
+      "response.custom_tool_call_input.delta",
+      "response.custom_tool_call_input.done",
+      "response.failed",
+      "response.function_call_arguments.delta",
+      "response.function_call_arguments.done",
+      "response.in_progress",
+      "response.incomplete",
+      "response.metadata",
+      "response.output_item.added",
+      "response.output_item.done",
+      "response.output_text.delta",
+      "response.output_text.done",
+      "response.reasoning_summary_part.added",
+      "response.reasoning_summary_part.done",
+      "response.reasoning_summary_text.delta",
+      "response.reasoning_summary_text.done",
+      "response.reasoning_text.delta",
+      "responsesapi.websocket_timing"
+    ]
+  },
+  "fields": {
+    "item/additional_tools": [
+      "id?",
+      "role",
+      "tools"
+    ],
+    "item/message": [
+      "content",
+      "encrypted_content?",
+      "id?",
+      "internal_chat_message_metadata_passthrough?",
+      "phase?",
+      "role",
+      "status?"
+    ],
+    "item/agent_message": [
+      "author",
+      "content",
+      "id?",
+      "internal_chat_message_metadata_passthrough?",
+      "recipient"
+    ],
+    "item/reasoning": [
+      "content?",
+      "encrypted_content?",
+      "id?",
+      "internal_chat_message_metadata_passthrough?",
+      "summary"
+    ],
+    "item/local_shell_call": [
+      "action",
+      "call_id?",
+      "encrypted_content?",
+      "id?",
+      "internal_chat_message_metadata_passthrough?",
+      "status"
+    ],
+    "item/function_call": [
+      "arguments",
+      "call_id",
+      "encrypted_content?",
+      "encrypted_function_args?",
+      "id?",
+      "internal_chat_message_metadata_passthrough?",
+      "name",
+      "namespace?",
+      "status?"
+    ],
+    "item/tool_search_call": [
+      "arguments",
+      "call_id?",
+      "encrypted_content?",
+      "execution",
+      "id?",
+      "internal_chat_message_metadata_passthrough?",
+      "status?"
+    ],
+    "item/function_call_output": [
+      "call_id?",
+      "id?",
+      "internal_chat_message_metadata_passthrough?",
+      "name?",
+      "namespace?",
+      "output"
+    ],
+    "item/custom_tool_call": [
+      "call_id",
+      "encrypted_content?",
+      "id?",
+      "input",
+      "internal_chat_message_metadata_passthrough?",
+      "name",
+      "namespace?",
+      "status?"
+    ],
+    "item/custom_tool_call_output": [
+      "call_id",
+      "id?",
+      "internal_chat_message_metadata_passthrough?",
+      "name?",
+      "output"
+    ],
+    "item/tool_search_output": [
+      "call_id?",
+      "execution",
+      "id?",
+      "internal_chat_message_metadata_passthrough?",
+      "status",
+      "tools"
+    ],
+    "item/web_search_call": [
+      "action?",
+      "encrypted_content?",
+      "id?",
+      "internal_chat_message_metadata_passthrough?",
+      "status?"
+    ],
+    "item/image_generation_call": [
+      "encrypted_content?",
+      "id?",
+      "internal_chat_message_metadata_passthrough?",
+      "result",
+      "revised_prompt?",
+      "status"
+    ],
+    "item/compaction": [
+      "encrypted_content",
+      "id?",
+      "internal_chat_message_metadata_passthrough?"
+    ],
+    "item/configuration_update": [
+      "reasoning"
+    ],
+    "item/context_compaction": [
+      "encrypted_content?",
+      "id?",
+      "internal_chat_message_metadata_passthrough?"
+    ],
+    "message/input_text": [
+      "text"
+    ],
+    "message/input_image": [
+      "detail?",
+      "file_id?",
+      "image_url?"
+    ],
+    "message/input_audio": [
+      "audio_url?",
+      "file_id?"
+    ],
+    "message/output_text": [
+      "annotations?",
+      "logprobs?",
+      "text"
+    ],
+    "agent_message/input_text": [
+      "text"
+    ],
+    "agent_message/encrypted_content": [
+      "encrypted_content"
+    ],
+    "output/input_text": [
+      "text"
+    ],
+    "output/input_image": [
+      "detail?",
+      "file_id?",
+      "image_url?"
+    ],
+    "output/input_audio": [
+      "audio_url?",
+      "file_id?"
+    ],
+    "output/encrypted_content": [
+      "encrypted_content"
+    ],
+    "summary/summary_text": [
+      "text"
+    ],
+    "reasoning/reasoning_text": [
+      "text"
+    ],
+    "reasoning/text": [
+      "text"
+    ],
+    "search/search": [
+      "queries?",
+      "query?"
+    ],
+    "search/open_page": [
+      "url?"
+    ],
+    "search/find_in_page": [
+      "pattern?",
+      "url?"
+    ],
+    "shell/exec": [
+      "command",
+      "env?",
+      "timeout_ms?",
+      "user?",
+      "working_directory?"
+    ],
+    "tool/function": [
+      "defer_loading?",
+      "description",
+      "name",
+      "parameters",
+      "strict"
+    ],
+    "tool/namespace": [
+      "description",
+      "name",
+      "tools"
+    ],
+    "tool/tool_search": [
+      "description",
+      "execution",
+      "parameters"
+    ],
+    "tool/web_search": [
+      "external_web_access?",
+      "filters?",
+      "indexed_web_access?",
+      "search_content_types?",
+      "search_context_size?",
+      "user_location?"
+    ],
+    "tool/custom": [
+      "defer_loading?",
+      "description",
+      "format",
+      "name"
+    ]
+  }
+}

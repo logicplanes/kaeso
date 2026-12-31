@@ -178,6 +178,8 @@ jobs:
               - crates/kaeso-updater/src/compose_cli.rs
               # scripts/console-headers.test.mjs pins the console's headers.
               - deploy/console/Caddyfile
+              # scripts/codex-wire.test.mjs reads the list of Codex's types.
+              - crates/kaeso-core/tests/coding_apps/types.json
             ui:
               - package.json
               - pnpm-lock.yaml

@@ -1,0 +1,390 @@
+---
+source: crates/kaeso-core/tests/coding_apps/codex.rs
+expression: table
+---
+tools only in the conversation
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts additional tools at_1
+tools only in the conversation, list without an id
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts additional tools at 0
+tools in the conversation, others beside
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: leaves out additional_tools
+developer message between turns
+  goes out to every provider
+commentary and final answer
+  goes out to every provider
+partial answer
+  goes out to every provider
+replayed annotations and logprobs
+  goes out to every provider
+message with encrypted content
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out encrypted_content
+message with Codex metadata
+  goes out to every provider
+agent message with Codex metadata
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts agent message amsg_1
+reasoning with Codex metadata
+  goes out to every provider
+local shell call with Codex metadata
+  goes out to every provider
+function call with Codex metadata
+  gemini: adapts thought signature of tool call c1
+function call output with Codex metadata
+  gemini: adapts thought signature of tool call c1
+tool search with Codex metadata
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts tools[1]
+found tools with Codex metadata
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts tools[1]
+freeform call with Codex metadata
+  anthropic_messages; bedrock_converse; openai_chat; openai_responses but openai: adapts tools[0]
+  gemini: adapts tools[0], thought signature of tool call c1
+freeform call output with Codex metadata
+  anthropic_messages; bedrock_converse; openai_chat; openai_responses but openai: adapts tools[0]
+  gemini: adapts tools[0], thought signature of tool call c1
+web search with Codex metadata
+  anthropic_messages/hetzner; bedrock_converse; gemini; openai_chat; openai_responses/hetzner: leaves out tools[1], web_search_call ws_1
+  anthropic_messages but hetzner: leaves out web_search_call ws_1
+generated image with Codex metadata
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai, xai: leaves out image_generation_call
+compaction summary with Codex metadata
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out compaction
+context compaction with Codex metadata
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out context_compaction
+image as data
+  goes out to every provider
+image detail original
+  goes out to every provider
+image as uploaded file
+  openai_responses but custom, openai: goes out with a file that lies at OpenAI
+  anthropic_messages; gemini: refused: `file id` comes from an OpenAI Responses request and has no equivalent there.
+  openai_chat: refused: `image file id` is not supported there.
+  bedrock_converse: refused: `media by link or file id` is not supported there.
+  on purpose: The file lies at OpenAI, and nobody else can load it.
+  known gap: Within the Responses format Kaeso sends the file's id on as it is, also to providers that can't have the file.
+audio as data
+  openai_responses/xai: refused: The provider doesn't take `input_audio` input items; Kaeso can only send them to OpenAI.
+  anthropic_messages; bedrock_converse: refused: `audio block` is not supported there.
+  on purpose: Kaeso sends these providers no audio, and the model would answer as if there were none.
+audio as uploaded file
+  openai_responses but custom, openai, xai: goes out with a file that lies at OpenAI
+  openai_responses/xai: refused: The provider doesn't take `input_audio` input items; Kaeso can only send them to OpenAI.
+  anthropic_messages but anthropic: refused: This conversation holds a recording that Anthropic can't load, because it was uploaded to OpenAI or is only a link.
+  openai_chat only custom, openai: refused: This conversation holds a recording that Chat Completions can't load, because it was uploaded to OpenAI or is only a link.
+  gemini: refused: This conversation holds a recording that Gemini can't load, because it was uploaded to OpenAI or is only a link.
+  anthropic_messages/anthropic; bedrock_converse; openai_chat but custom, openai: refused: This conversation holds a recording that the provider can't load, because it was uploaded to OpenAI or is only a link.
+  on purpose: The file lies at OpenAI, and nobody else can load it.
+  known gap: Within the Responses format Kaeso sends the file's id on as it is, also to providers that can't have the file.
+agent message to the root, text
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts agent message amsg_1
+agent message without an id
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts agent message at 3
+agent task, plain
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts agent message amsg_1
+agent task, ciphertext
+  anthropic_messages but anthropic: refused: OpenAI encrypted this subagent's task, and only OpenAI's models can read it; Anthropic can't.
+  openai_chat only custom, openai: refused: OpenAI encrypted this subagent's task, and only OpenAI's models can read it; Chat Completions can't.
+  gemini: refused: OpenAI encrypted this subagent's task, and only OpenAI's models can read it; Gemini can't.
+  anthropic_messages/anthropic; bedrock_converse; openai_chat but custom, openai; openai_responses but custom, openai: refused: OpenAI encrypted this subagent's task, and only OpenAI's models can read it; the provider can't.
+  openai_responses/custom: refused: OpenAI encrypted this subagent's task, and only OpenAI's models can read it; this provider can't.
+  on purpose: Only OpenAI's models can read the task, and a subagent without its task has nothing to do.
+call with encrypted arguments
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out tool call c1
+agent answer as a goal-like output
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts tool output fco_1
+reasoning, encrypted
+  goes out to every provider
+reasoning without an id
+  goes out to every provider
+reasoning, summary and encrypted
+  goes out to every provider
+reasoning, own text
+  goes out to every provider
+reasoning, text parts
+  goes out to every provider
+reasoning alone at the end
+  goes out to every provider
+function call and output
+  gemini: adapts thought signature of tool call c1
+function call in a namespace
+  goes out to every provider
+call to a tool that is gone
+  goes out to every provider
+function call with encrypted content
+  gemini: adapts thought signature of tool call c1
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out encrypted_content
+output with text and image
+  gemini: adapts thought signature of tool call c1
+  openai_chat: adapts tool result c1
+output with an image and its detail
+  gemini: adapts thought signature of tool call c1
+  openai_chat: adapts tool result c1
+output with audio
+  openai_chat: adapts tool result c1
+  openai_responses/xai: goes out with audio
+  anthropic_messages; gemini: refused: `audio block in a tool result` is not supported there.
+  bedrock_converse: refused: `audio block` is not supported there.
+  on purpose: Kaeso has no place for audio in a tool result of these formats, and the model would answer as if there were none.
+  known gap: Grok gets it as sent, though audio in a message to Grok is refused. Nobody has recorded what Grok does with it.
+output with uploaded audio
+  openai_responses but custom, openai: goes out with a file that lies at OpenAI
+  openai_responses/xai: goes out with audio
+  anthropic_messages but anthropic: refused: This conversation holds a recording that Anthropic can't load, because it was uploaded to OpenAI or is only a link.
+  openai_chat only custom, openai: refused: This conversation holds a recording that Chat Completions can't load, because it was uploaded to OpenAI or is only a link.
+  gemini: refused: This conversation holds a recording that Gemini can't load, because it was uploaded to OpenAI or is only a link.
+  anthropic_messages/anthropic; bedrock_converse; openai_chat but custom, openai: refused: This conversation holds a recording that the provider can't load, because it was uploaded to OpenAI or is only a link.
+  on purpose: The file lies at OpenAI, and nobody else can load it.
+  known gap: Within the Responses format Kaeso sends the file's id on as it is, also to providers that can't have the file.
+output with an uploaded image
+  openai_responses but custom, openai: goes out with a file that lies at OpenAI
+  anthropic_messages; gemini: refused: `file id` comes from an OpenAI Responses request and has no equivalent there.
+  openai_chat: refused: `image file id` is not supported there.
+  bedrock_converse: refused: `media by link or file id` is not supported there.
+  on purpose: The file lies at OpenAI, and nobody else can load it.
+  known gap: Within the Responses format Kaeso sends the file's id on as it is, also to providers that can't have the file.
+output with encrypted content
+  gemini: adapts thought signature of tool call c1
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out tool output c1
+goal
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts tool output fco_1
+goal, call id null
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts tool output at 1
+hook output with parts and image
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts tool output at 1
+hook output, ciphertext
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: leaves out tool output at 1
+freeform call and output
+  anthropic_messages; bedrock_converse; openai_chat; openai_responses but openai: adapts tools[0]
+  gemini: adapts tools[0], thought signature of tool call c1
+freeform output with an id
+  anthropic_messages; bedrock_converse; openai_chat; openai_responses but openai: adapts tools[0]
+  gemini: adapts tools[0], thought signature of tool call c1
+freeform call with encrypted content
+  anthropic_messages; bedrock_converse; openai_chat; openai_responses but openai: adapts tools[0]
+  gemini: adapts tools[0], thought signature of tool call c1
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out encrypted_content
+second output of a freeform call
+  bedrock_converse; gemini; openai_responses but openai: adapts tool output at 3, tools[0]
+  anthropic_messages; openai_chat: adapts tools[0], tool output at 3
+  openai_responses/openai: goes out with a second output for a call
+freeform call in a namespace
+  anthropic_messages; bedrock_converse; openai_chat; openai_responses but openai: adapts tools[0].tools[0]
+  gemini: adapts tools[0].tools[0], thought signature of tool call c1
+freeform output with image
+  anthropic_messages; bedrock_converse; openai_responses but openai: adapts tools[0]
+  gemini: adapts tools[0], thought signature of tool call c1
+  openai_chat: adapts tools[0], tool result c1
+freeform output with audio
+  openai_responses but openai: adapts tools[0]
+  openai_chat: adapts tools[0], tool result c1
+  openai_responses/xai: goes out with audio
+  anthropic_messages; gemini: refused: `audio block in a tool result` is not supported there.
+  bedrock_converse: refused: `audio block` is not supported there.
+  on purpose: Kaeso has no place for audio in a tool result of these formats, and the model would answer as if there were none.
+  known gap: Grok gets it as sent, though audio in a message to Grok is refused. Nobody has recorded what Grok does with it.
+freeform output with encrypted content
+  anthropic_messages; bedrock_converse; openai_chat; openai_responses but openai: adapts tools[0]
+  gemini: adapts tools[0], thought signature of tool call c1
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out tool output c1
+freeform call after the tool is gone
+  goes out to every provider
+local shell call
+  goes out to every provider
+local shell call with everything it can name
+  goes out to every provider
+local shell call with only an id
+  openai_responses but xai: goes out with an output without its call
+  openai_responses but xai: goes out with the call id ``
+local shell call with encrypted content
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out encrypted_content
+tool search by the client
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts tools[1]
+tool search with ids
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts tools[1]
+tool search with encrypted content
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts tools[1]
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out encrypted_content
+found tool called
+  anthropic_messages; bedrock_converse; openai_chat; openai_responses but openai: adapts tools[1]
+  gemini: adapts tools[1], thought signature of tool call c1, thought signature of tool call c2
+tool search by the server
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: leaves out tool_search_call
+web search: search
+  anthropic_messages/hetzner; bedrock_converse; gemini; openai_chat; openai_responses/hetzner: leaves out tools[1], web_search_call ws_1
+  anthropic_messages but hetzner: leaves out web_search_call ws_1
+web search: open page
+  anthropic_messages/hetzner; bedrock_converse; gemini; openai_chat; openai_responses/hetzner: leaves out tools[1], web_search_call ws_1
+  anthropic_messages but hetzner: leaves out web_search_call ws_1
+web search: find in page
+  anthropic_messages/hetzner; bedrock_converse; gemini; openai_chat; openai_responses/hetzner: leaves out tools[1], web_search_call ws_1
+  anthropic_messages but hetzner: leaves out web_search_call ws_1
+web search: other action
+  anthropic_messages/hetzner; bedrock_converse; gemini; openai_chat; openai_responses/hetzner: leaves out tools[1], web_search_call ws_1
+  anthropic_messages but hetzner: leaves out web_search_call ws_1
+web search: no action
+  anthropic_messages/hetzner; bedrock_converse; gemini; openai_chat; openai_responses/hetzner: leaves out tools[1], web_search_call ws_1
+  anthropic_messages but hetzner: leaves out web_search_call ws_1
+web search: nothing but its type
+  anthropic_messages/hetzner; bedrock_converse; gemini; openai_chat; openai_responses/hetzner: leaves out tools[1], web_search_call
+  anthropic_messages but hetzner: leaves out web_search_call
+web search: search without its words
+  anthropic_messages/hetzner; bedrock_converse; gemini; openai_chat; openai_responses/hetzner: leaves out tools[1], web_search_call
+  anthropic_messages but hetzner: leaves out web_search_call
+web search: open page without its address
+  anthropic_messages/hetzner; bedrock_converse; gemini; openai_chat; openai_responses/hetzner: leaves out tools[1], web_search_call
+  anthropic_messages but hetzner: leaves out web_search_call
+web search: find in page without its words
+  anthropic_messages/hetzner; bedrock_converse; gemini; openai_chat; openai_responses/hetzner: leaves out tools[1], web_search_call
+  anthropic_messages but hetzner: leaves out web_search_call
+web search with encrypted content
+  openai_responses but custom, hetzner, openai: leaves out encrypted_content
+  anthropic_messages/hetzner; bedrock_converse; gemini; openai_chat; openai_responses/hetzner: leaves out encrypted_content, tools[1], web_search_call ws_1
+  anthropic_messages but hetzner: leaves out encrypted_content, web_search_call ws_1
+generated image
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai, xai: leaves out image_generation_call
+generated image, nothing but the picture
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai, xai: leaves out image_generation_call
+generated image with encrypted content
+  openai_responses/xai: leaves out encrypted_content
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai, xai: leaves out encrypted_content, image_generation_call
+compaction summary
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out compaction
+compaction summary without an id
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out compaction
+compaction, older name
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out compaction_summary
+context compaction
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out context_compaction
+context compaction, empty
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out context_compaction
+compaction asked for
+  anthropic_messages but anthropic: refused: The app asked OpenAI to compact this conversation, and Anthropic can't.
+  openai_chat only custom, openai: refused: The app asked OpenAI to compact this conversation, and Chat Completions can't.
+  gemini: refused: The app asked OpenAI to compact this conversation, and Gemini can't.
+  anthropic_messages/anthropic; bedrock_converse; openai_chat but custom, openai; openai_responses but custom, openai: refused: The app asked OpenAI to compact this conversation, and the provider can't.
+  on purpose: Codex asks for a summary only OpenAI can write, and ends the turn without one. It asks a provider it knows by the name OpenAI; for any other it writes the summary itself.
+effort changed on the way
+  anthropic_messages only custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; bedrock_converse; openai_chat only custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; openai_responses but azure, cloudflare-ai-gateway, custom, digitalocean, hetzner, openai, orcarouter, vercel, xai: leaves out reasoning.effort
+tool: function
+  goes out to every provider
+tool: function loaded later
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: leaves out tools[0].defer_loading
+tool: namespace
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts tools[0].tools[0]
+tool: encrypted parameter
+  goes out to every provider
+tool: freeform with a grammar
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts tools[0]
+tool: freeform loaded later
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts tools[0]
+tool: freeform text
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts tools[0]
+tool: tool search
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: adapts tools[1]
+tool: web search, all options
+  anthropic_messages/hetzner; bedrock_converse; gemini; openai_chat; openai_responses/hetzner: goes out without web_search
+  anthropic_messages/hetzner; bedrock_converse; gemini; openai_chat; openai_responses/hetzner: leaves out tools[1]
+  openai_responses/xai: refused: The provider's web search has no `indexed_web_access`.
+  anthropic_messages but hetzner: refused: `web_search.indexed_web_access` comes from an OpenAI Responses request and has no equivalent there.
+  on purpose: Codex asked for indexed pages only, and a live search is more than was allowed.
+tool: web search, cached
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses only hetzner, xai: leaves out tools[1]
+tool: web search, nothing but its type
+  anthropic_messages/hetzner; bedrock_converse; gemini; openai_chat; openai_responses/hetzner: leaves out tools[1]
+field: those of every request
+  anthropic_messages: doesn't name reasoning.encrypted_content, prompt_cache_key, store
+  bedrock_converse; gemini: doesn't name reasoning.encrypted_content, prompt_cache_key, store, stream
+  openai_chat: doesn't name reasoning.encrypted_content, store
+  openai_chat only docker-model-runner, gemini-agent-platform, groq, hetzner, ionos, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, novita-ai, ollama, ovhcloud, qianfan, sambanova, sglang, stepfun-ai, tabbyapi, tgi, vllm, xinference: leaves out prompt_cache_key
+field: parallel_tool_calls
+  bedrock_converse; gemini: doesn't name parallel_tool_calls
+  openai_chat only cohere, deepinfra, gemini-agent-platform, moonshotai, novita-ai, stepfun-ai: leaves out parallel_tool_calls
+field: parallel_tool_calls false
+  bedrock_converse; gemini; openai_chat only cohere, deepinfra, gemini-agent-platform, moonshotai, novita-ai, stepfun-ai: adapts parallel_tool_calls
+field: service_tier
+  anthropic_messages; bedrock_converse; gemini; openai_chat but openai: leaves out service_tier
+  openai_chat/openai: refused: `service_tier` comes from an OpenAI Responses request and has no equivalent there.
+  known gap: OpenAI's Chat Completions takes it too, but Kaeso doesn't write it there yet. Left out, it would be lost on the way to the provider it is meant for.
+field: service_tier flex
+  anthropic_messages; bedrock_converse; gemini; openai_chat but openai: leaves out service_tier
+  openai_chat/openai: refused: `service_tier` comes from an OpenAI Responses request and has no equivalent there.
+  known gap: OpenAI's Chat Completions takes it too, but Kaeso doesn't write it there yet. Left out, it would be lost on the way to the provider it is meant for.
+field: service_tier default
+  anthropic_messages; bedrock_converse; gemini; openai_chat: refused: `service_tier` comes from an OpenAI Responses request and has no equivalent there.
+  on purpose: It asks for standard processing where a project's setting could choose another tier. Codex never sends it.
+field: stream_options
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out stream_options.reasoning_summary_delivery
+field: include output.encrypted_content
+  anthropic_messages; bedrock_converse; gemini; openai_chat: doesn't name reasoning.encrypted_content
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but custom, openai: leaves out output.encrypted_content
+field: prompt_cache_options
+  bedrock_converse; gemini: doesn't name prompt_cache_key
+  anthropic_messages: doesn't name prompt_cache_key, prompt_cache_options.ttl to ttl: 1h, ttl: 1h
+  bedrock_converse; gemini; openai_chat but docker-model-runner, gemini-agent-platform, groq, hetzner, ionos, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, novita-ai, ollama, openai, ovhcloud, qianfan, sambanova, sglang, stepfun-ai, tabbyapi, tgi, vllm, xinference: leaves out prompt_cache_options
+  openai_chat only docker-model-runner, gemini-agent-platform, groq, hetzner, ionos, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, novita-ai, ollama, ovhcloud, qianfan, sambanova, sglang, stepfun-ai, tabbyapi, tgi, vllm, xinference: leaves out prompt_cache_options, prompt_cache_key
+  openai_chat/openai: refused: `prompt_cache_options` comes from an OpenAI Responses request and has no equivalent there.
+  known gap: OpenAI's Chat Completions takes it too, but Kaeso doesn't write it there yet. Left out, it would be lost on the way to the provider it is meant for.
+field: text.verbosity
+  anthropic_messages; bedrock_converse; gemini; openai_chat but azure, openai: leaves out text.verbosity
+field: text.format
+  bedrock_converse: refused: `structured output` is not supported there.
+  known gap: Converse takes a JSON schema in `outputConfig.textFormat`, but Kaeso doesn't write it there yet. Left out, the answer could lack the form the app reads.
+field: reasoning
+  anthropic_messages only custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; bedrock_converse; openai_chat: doesn't name reasoning.summary
+  anthropic_messages but custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference: doesn't name reasoning.summary to display: summarized
+  gemini: doesn't name reasoning.summary to includeThoughts: true
+  anthropic_messages only custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; bedrock_converse; openai_chat only custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; openai_responses but azure, cloudflare-ai-gateway, digitalocean, hetzner, openai, orcarouter, vercel, xai: leaves out reasoning.effort
+field: client_metadata
+  anthropic_messages; bedrock_converse; gemini; openai_chat: doesn't name client_metadata.x-codex-turn-metadata
+field: access_programs
+  anthropic_messages; bedrock_converse; gemini; openai_chat but openai: leaves out access_programs
+  openai_chat/openai: refused: `access_programs` comes from an OpenAI Responses request and has no equivalent there.
+  on purpose: Kaeso knows no place for it in OpenAI's Chat Completions. Left out, it would be lost on the way to the provider it is meant for.
+field: request_country
+  anthropic_messages; bedrock_converse; gemini; openai_chat but openai: leaves out request_country
+  openai_chat/openai: refused: `request_country` comes from an OpenAI Responses request and has no equivalent there.
+  on purpose: Kaeso knows no place for it in OpenAI's Chat Completions. Left out, it would be lost on the way to the provider it is meant for.
+field: reasoning.context
+  anthropic_messages but custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; gemini; openai_chat but custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; openai_responses only cloudflare-ai-gateway, digitalocean, hetzner, orcarouter, vercel, xai: leaves out reasoning.context
+  openai_responses/custom: leaves out reasoning.effort
+  anthropic_messages only custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; bedrock_converse; openai_chat only custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; openai_responses but azure, cloudflare-ai-gateway, custom, digitalocean, hetzner, openai, orcarouter, vercel, xai: leaves out reasoning.effort, reasoning.context
+field: reasoning effort none
+  openai_responses only azure, cloudflare-ai-gateway, digitalocean, hetzner, openai, orcarouter, vercel, xai: adapts reasoning.effort to effort: low
+  openai_chat only alibaba, novita-ai, siliconflow: adapts reasoning.effort to enable_thinking: true, reasoning_effort: low
+  openai_chat but alibaba, custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, novita-ai, ollama, sglang, siliconflow, tabbyapi, tgi, vllm, xinference: adapts reasoning.effort to reasoning_effort: low
+  gemini: adapts reasoning.effort to thinkingLevel: low
+  anthropic_messages; bedrock_converse: loses reasoning.effort without a word
+  known gap: Kaeso asks for no thinking there, but a model that thinks unasked, such as Claude Opus 5.5, still does, and `kaeso-left-out` doesn't name the effort.
+field: reasoning effort minimal
+  openai_responses only azure, cloudflare-ai-gateway, digitalocean, hetzner, openai, orcarouter, vercel, xai: adapts reasoning.effort to effort: low
+  anthropic_messages but custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference: adapts reasoning.effort to effort: low, type: adaptive
+  openai_chat only alibaba, novita-ai, siliconflow: adapts reasoning.effort to enable_thinking: true, reasoning_effort: low
+  openai_chat but alibaba, custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, novita-ai, ollama, sglang, siliconflow, tabbyapi, tgi, vllm, xinference: adapts reasoning.effort to reasoning_effort: low
+  gemini: adapts reasoning.effort to thinkingLevel: low
+  anthropic_messages only custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; bedrock_converse; openai_chat only custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; openai_responses but azure, cloudflare-ai-gateway, digitalocean, hetzner, openai, orcarouter, vercel, xai: leaves out reasoning.effort
+field: reasoning effort max
+  openai_responses only azure, cloudflare-ai-gateway, digitalocean, hetzner, openai, orcarouter, vercel, xai: adapts reasoning.effort to effort: high
+  anthropic_messages but custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference: adapts reasoning.effort to effort: high, type: adaptive
+  openai_chat only alibaba, novita-ai, siliconflow: adapts reasoning.effort to enable_thinking: true, reasoning_effort: high
+  openai_chat but alibaba, custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, novita-ai, ollama, sglang, siliconflow, tabbyapi, tgi, vllm, xinference: adapts reasoning.effort to reasoning_effort: high
+  gemini: adapts reasoning.effort to thinkingLevel: high
+  anthropic_messages only custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; bedrock_converse; openai_chat only custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; openai_responses but azure, cloudflare-ai-gateway, digitalocean, hetzner, openai, orcarouter, vercel, xai: leaves out reasoning.effort
+field: reasoning effort disabled
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses: leaves out reasoning.effort
+field: reasoning effort xhigh
+  anthropic_messages but custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; openai_responses only azure, cloudflare-ai-gateway, digitalocean, hetzner, openai, orcarouter, vercel, xai: adapts reasoning.effort to effort: high
+  openai_chat only alibaba, novita-ai, siliconflow: adapts reasoning.effort to enable_thinking: true, reasoning_effort: high
+  openai_chat but alibaba, custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, novita-ai, ollama, sglang, siliconflow, tabbyapi, tgi, vllm, xinference: adapts reasoning.effort to reasoning_effort: high
+  gemini: adapts reasoning.effort to thinkingLevel: high
+  anthropic_messages only custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; bedrock_converse; openai_chat: doesn't name reasoning.summary
+  anthropic_messages but custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference: doesn't name reasoning.summary to display: summarized
+  gemini: doesn't name reasoning.summary to includeThoughts: true
+  anthropic_messages only custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; bedrock_converse; openai_chat only custom, docker-model-runner, jan, koboldcpp, llama-cpp, lm-studio, lmdeploy, localai, mlx-lm, nim, ollama, sglang, tabbyapi, tgi, vllm, xinference; openai_responses but azure, cloudflare-ai-gateway, digitalocean, hetzner, openai, orcarouter, vercel, xai: leaves out reasoning.effort
+field: tool_choice without tools
+  anthropic_messages; bedrock_converse; gemini; openai_chat; openai_responses but openai: leaves out tool_choice
+client_metadata.x-codex-turn-metadata, unnamed: Codex's own bookkeeping; no model sees it, at OpenAI neither.
+parallel_tool_calls, unnamed: `true` only allows what these APIs do anyway.
+prompt_cache_key, unnamed: It only says which cache to look in, and these APIs find theirs without it.
+prompt_cache_options.ttl, unnamed: Claude keeps a cache for 5 minutes or an hour, so more than 5 minutes is an hour.
+reasoning.encrypted_content, unnamed: It asks for reasoning Codex can send back, which Kaeso's replies always have.
+reasoning.summary, unnamed: It asks for readable reasoning, as each API has it or has no field for it.
+store, unnamed: `false` is what these APIs do anyway.
+stream, unnamed: These APIs have it in the address.

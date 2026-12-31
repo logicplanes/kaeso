@@ -538,30 +538,44 @@ const USAGE_LIMIT: &str = r#"{"error":{"message":"You have reached the usage lim
 const REFUSED_ITEM: &str = r#"{"error":{"code":"subscription_sharing_unsupported_capability","message":"User subscription sharing currently supports only text, image, and file messages, item references, additional tools, compaction triggers and summaries, reasoning and timing items, Web Search calls, tool search calls and outputs, developer function and custom tool call items, and programmatic tool calling items. Remove unsupported input items or use an API key instead.","param":"input","type":"invalid_request_error"}}"#;
 const REFUSED_PART: &str = r#"{"error":{"code":"subscription_sharing_unsupported_capability","message":"User subscription sharing supports text, image, and file input. Remove unsupported content or use an API key instead.","param":"input","type":"invalid_request_error"}}"#;
 
-fn refused_by_the_plan(body: &[u8]) -> Option<&'static str> {
+// What the plan's route did with each input item and content part Codex 0.180.0 can send, on
+// 2026-12-31: it `takes` one, `refuses` it with the errors above, or calls it `invalid`.
+// `coding_apps` in kaeso-core reads the same table and has a row for every type.
+const ON_A_PLAN: &str = include_str!("chatgpt_plan.json");
+
+// What the plan's errors name as supported and Codex never sends.
+const TAKEN_BESIDES: [&str; 2] = ["item_reference", "input_file"];
+
+fn refused_by_the_plan(body: &[u8]) -> Option<String> {
     let body: serde_json::Value = serde_json::from_slice(body).ok()?;
-    let items = body.get("input")?.as_array()?;
-    let is = |v: &serde_json::Value, types: &[&str]| {
-        v.get("type")
-            .and_then(serde_json::Value::as_str)
-            .is_some_and(|t| types.contains(&t))
+    let table: serde_json::Value =
+        serde_json::from_str(ON_A_PLAN).expect("the table of what a plan takes");
+    let answer = |list: &str, v: &serde_json::Value, refusal: &str| {
+        let ty = v.get("type")?.as_str()?;
+        match table[list][ty].as_str() {
+            Some("takes") => None,
+            None if TAKEN_BESIDES.contains(&ty) => None,
+            Some("refuses") | None => Some(refusal.to_owned()),
+            // OpenAI's form for a value it doesn't know; its words here are the mock's own.
+            Some(_) => Some(
+                serde_json::json!({ "error": { "message": format!("Invalid value: '{ty}'."), "type": "invalid_request_error", "param": "input", "code": "invalid_value" } })
+                    .to_string(),
+            ),
+        }
     };
-    let refused = [
-        "agent_message",
-        "image_generation_call",
-        "configuration_update",
-    ];
-    if items.iter().any(|i| is(i, &refused)) {
-        return Some(REFUSED_ITEM);
-    }
+    let items = body.get("input")?.as_array()?;
+    let parts = |field: &'static str| {
+        items
+            .iter()
+            .filter(|i| i["type"] != "reasoning")
+            .filter_map(move |i| i.get(field)?.as_array())
+            .flatten()
+    };
     items
         .iter()
-        .flat_map(|i| [i.get("content"), i.get("output")])
-        .flatten()
-        .filter_map(serde_json::Value::as_array)
-        .flatten()
-        .any(|part| is(part, &["input_audio", "encrypted_content"]))
-        .then_some(REFUSED_PART)
+        .find_map(|i| answer("item", i, REFUSED_ITEM))
+        .or_else(|| parts("content").find_map(|p| answer("message", p, REFUSED_PART)))
+        .or_else(|| parts("output").find_map(|p| answer("output", p, REFUSED_PART)))
 }
 
 const FAILED_STREAM: &str = concat!(
@@ -826,5 +840,65 @@ async fn api(
             Json(serde_json::json!({ "error": { "message": "This route is not supported.", "type": "invalid_request_error", "param": null, "code": "subscription_sharing_route_not_supported" } })),
         )
             .into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::refused_by_the_plan;
+
+    #[test]
+    fn the_mock_refuses_what_the_route_of_a_plan_refuses() {
+        let answer = |item: serde_json::Value| {
+            refused_by_the_plan(json!({ "input": [item] }).to_string().as_bytes())
+        };
+        for taken in [
+            json!({ "role": "user", "content": "Hi" }),
+            json!({ "type": "message", "role": "user", "content": [{ "type": "input_text", "text": "Hi" }] }),
+            json!({ "type": "additional_tools", "role": "developer", "tools": [] }),
+            json!({ "type": "function_call_output", "call_id": "c", "output": "Done" }),
+            json!({ "type": "message", "role": "user", "content": [{ "type": "input_file", "file_id": "file-1" }] }),
+            json!({ "type": "reasoning", "summary": [], "content": [{ "type": "reasoning_text", "text": "Hm" }] }),
+        ] {
+            assert_eq!(answer(taken.clone()), None, "{taken}");
+        }
+        let part =
+            json!([{ "type": "input_audio", "audio_url": "data:audio/wav;base64,UklGRg==" }]);
+        let sealed = json!([{ "type": "encrypted_content", "encrypted_content": "gAAAAAB" }]);
+        for (refused, says) in [
+            (
+                json!({ "type": "message", "role": "user", "content": sealed }),
+                "Remove unsupported content",
+            ),
+            (
+                json!({ "type": "function_call_output", "call_id": "c", "output": [{ "type": "of_tomorrow" }] }),
+                "Remove unsupported content",
+            ),
+            (
+                json!({ "type": "of_tomorrow" }),
+                "Remove unsupported input items",
+            ),
+            (
+                json!({ "type": "agent_message" }),
+                "Remove unsupported input items",
+            ),
+            (
+                json!({ "type": "message", "role": "user", "content": part }),
+                "Remove unsupported content",
+            ),
+            (
+                json!({ "type": "custom_tool_call_output", "call_id": "c", "output": part }),
+                "Remove unsupported content",
+            ),
+            (
+                json!({ "type": "local_shell_call", "call_id": "c" }),
+                "invalid_value",
+            ),
+        ] {
+            let said = answer(refused.clone()).unwrap_or_default();
+            assert!(said.contains(says), "{refused}: {said}");
+        }
     }
 }
