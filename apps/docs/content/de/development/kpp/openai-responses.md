@@ -288,6 +288,7 @@ Alle übrigen Eigenschaften der abgedeckten Schemas, nach Namen:
 | `code` `400003`, `400004`, `451001` (Tencent TokenHub) | `ContextTooLong`, `NotFound`, `ContentFiltered` |
 | 400, 409, 422 | `InvalidRequest` |
 | `code` `missing_scope`, `insufficient_permissions`; 401 ohne `code`, dessen Meldung mit `You have insufficient permissions for this operation. Missing scopes: ` beginnt | `PermissionDenied` |
+| 403, dessen Meldung mit `You have run out of credits` beginnt (SpaceX) | `Billing` |
 | 401 | `Authentication` |
 | 402 | `Billing` |
 | 403 | `PermissionDenied` |

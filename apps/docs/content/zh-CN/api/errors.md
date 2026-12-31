@@ -455,6 +455,8 @@ OpenAI 和 Anthropic 的 SDK，以及基于它们构建的编程智能体，会�
 
 因此，应用收到的是一个服务商错误，消息为“The provider refused this project's provider key. Ask an organization admin to check it under Providers.”，或带有“for billing or quota reasons”的同一消息。密钥可用但不能发出此请求时（服务商返回 403；对于缺少所需权限的受限密钥，OpenAI 返回 401），消息为“The provider doesn't allow this request with this project's provider key, for example for this model, plan or region. Ask an organization admin to check it under Providers.”组织管理员可在**服务商**下检查该密钥。
 
+SDK 不会重试此错误，因为它带有 `x-should-retry: false`。Codex 不读取该响应头，遇到任何 5xx 都会重新发送，因此 Codex 0.178 及更高版本会收到同一消息，但状态码为 400，错误码为 `invalid_prompt`；它显示该消息后停止。
+
 请求日志会保存服务商自己的消息，其中看起来像密钥、项目 ID 或组织 ID 的内容会替换为 `[redacted]`。只有在项目或别名的某个步骤设置了重试时，Kaeso 才会把请求再次发给其模型；当某个密钥被拒绝、额度用尽或达到速率限制时，请求会转到项目中该服务商的下一个密钥（[回退](../concepts/alias-routes.md#回退)、[服务商密钥](../console/provider-keys.md#选择项目使用的密钥)）。SDK 会在错误允许时自行重试。
 
 ### 自定义服务商

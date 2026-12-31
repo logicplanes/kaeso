@@ -669,3 +669,73 @@ fn a_reply_read_in_one_pass_is_refused_and_decoded_as_a_whole_read_does() {
         plain
     );
 }
+
+// SpaceX sends the same refusal as 402 and as 403, with the text as `error` or in OpenAI's object.
+#[test]
+fn a_403_that_says_the_account_is_out_of_credit_is_a_billing_error() {
+    let text = "You have run out of credits or need a Grok subscription. Add credits at https://grok.com/?_s=usage or upgrade at https://grok.com/supergrok.";
+    let decode = |status, body: Value| {
+        let body = serde_json::to_vec(&body).unwrap();
+        OpenAiResponses::decode_error(status, &HeaderList::new(), &body)
+    };
+    for body in [
+        json!({ "error": text }),
+        json!({ "code": "some-code", "error": text }),
+        json!({ "error": { "message": text, "type": "invalid_request_error", "param": null, "code": null } }),
+    ] {
+        for status in [402, 403] {
+            let err = decode(status, body.clone());
+            assert_eq!(err.kind, ErrorKind::Billing, "{status}: {body}");
+            assert_eq!(err.message, text);
+        }
+        assert_eq!(decode(401, body).kind, ErrorKind::Authentication);
+    }
+    for other in [
+        "Free tier users do not have access to this model. Upgrade to paid credits.",
+        "Your key may not do this.",
+    ] {
+        assert_eq!(
+            decode(403, json!({ "error": other })).kind,
+            ErrorKind::PermissionDenied
+        );
+    }
+}
+
+#[test]
+fn codex_shows_a_refused_provider_key_and_other_apps_get_the_server_error() {
+    use crate::{ErrorReader, dispatch};
+    let refused = KppError::provider("The provider refused this project's provider key.")
+        .with_status(502)
+        .with_retry(kaeso_kpp::Retry::Futile);
+    let encode = |dialect, err: &KppError, reader| {
+        let sent = dispatch::encode_error_for_reader(dialect, err, Some("req_1"), reader);
+        let body: Value = serde_json::from_slice(&sent.body).unwrap();
+        let retry = sent.headers.get("x-should-retry").map(str::to_owned);
+        (sent.status, body["error"].clone(), retry)
+    };
+    let responses = DialectId::OpenAiResponses;
+    assert_eq!(
+        encode(responses, &refused, ErrorReader::Codex),
+        (
+            400,
+            json!({ "message": refused.message, "type": "invalid_request_error", "param": null, "code": "invalid_prompt" }),
+            Some("false".to_owned())
+        )
+    );
+    let server_error =
+        json!({ "message": refused.message, "type": "server_error", "param": null, "code": null });
+    let app = (502, server_error.clone(), Some("false".to_owned()));
+    assert_eq!(encode(responses, &refused, ErrorReader::App), app);
+    assert_eq!(
+        encode(DialectId::OpenAiChat, &refused, ErrorReader::Codex),
+        app
+    );
+
+    // What a second try may change stays a server error, which Codex sends again.
+    let passing = KppError::provider("The provider broke off.").with_status(502);
+    let (status, error, retry) = encode(responses, &passing, ErrorReader::Codex);
+    assert_eq!(
+        (status, &error["type"], retry),
+        (502, &json!("server_error"), None)
+    );
+}

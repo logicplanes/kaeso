@@ -1,0 +1,11 @@
+{
+  "status": 403,
+  "encoded": {
+    "error": {
+      "message": "You have run out of credits or need a Grok subscription. Add credits at https://grok.com/?_s=usage or upgrade at https://grok.com/supergrok.",
+      "type": "insufficient_quota",
+      "param": null,
+      "code": "insufficient_quota"
+    }
+  }
+}

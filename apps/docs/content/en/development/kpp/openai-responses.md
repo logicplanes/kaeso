@@ -288,6 +288,7 @@ Every remaining property of the covered schemas, by name:
 | `code` `400003`, `400004`, `451001` (Tencent TokenHub) | `ContextTooLong`, `NotFound`, `ContentFiltered` |
 | 400, 409, 422 | `InvalidRequest` |
 | `code` `missing_scope`, `insufficient_permissions`; 401 without a `code` whose message opens with `You have insufficient permissions for this operation. Missing scopes: ` | `PermissionDenied` |
+| 403 whose message opens with `You have run out of credits` (SpaceX) | `Billing` |
 | 401 | `Authentication` |
 | 402 | `Billing` |
 | 403 | `PermissionDenied` |

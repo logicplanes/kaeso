@@ -30,5 +30,6 @@ xAI sends errors as `{"error": "<message>"}`, with `"code": "invalid-argument"` 
 | `errors/recorded-presence-penalty-reasoning-model.json` | 400 `{"code": "invalid-argument", "error": …}` | live |
 | `errors/recorded-live-search-deprecated.json` | 410 `{"error": …}` without `code` | live, `grok-4.20-0309-non-reasoning` |
 | `errors/recorded-invalid-api-key.json` | 400 `invalid-argument` for a wrong key | live, plain `POST` |
+| `errors/out-of-credits-403.json` | 403 for an account without credit, read as a billing error like SpaceX's 402 with the same text | the text as a live install logged it on 2026-12-31; the log keeps no body, so the envelope is that of `recorded-invalid-api-key.json`, without a `code` |
 | `models/list-recorded.json` | `GET /v1/models`: `aliases`, `context_length`, prices in USD cents per 100 million tokens, `capabilities.reasoning_effort`, image `pricing` tiers | live, plain `GET` |
 | `models/retrieve-recorded.json` | `GET /v1/models/grok-4.3` | live, plain `GET` |

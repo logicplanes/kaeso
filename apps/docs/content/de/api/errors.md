@@ -455,6 +455,8 @@ Ein abgelehnter Anbieter-Schlüssel ist ein Problem der Installation, nicht Ihre
 
 Stattdessen erhält Ihre App einen Anbieterfehler mit der Meldung „The provider refused this project's provider key. Ask an organization admin to check it under Providers.“, oder derselben mit „for billing or quota reasons“. Funktioniert der Schlüssel, darf diese Anfrage aber nicht stellen, lautet die Meldung „The provider doesn't allow this request with this project's provider key, for example for this model, plan or region. Ask an organization admin to check it under Providers.“ Anbieter antworten dann mit 403, OpenAI bei einem eingeschränkten Schlüssel ohne die nötige Berechtigung mit 401. Ein Organisations-Admin prüft den Schlüssel unter **Anbieter**.
 
+Die SDKs wiederholen diesen Fehler nicht, weil er `x-should-retry: false` trägt. Codex liest diesen Header nicht und sendet bei jedem 5xx erneut. Codex ab 0.178 bekommt deshalb dieselbe Meldung als 400 mit dem Code `invalid_prompt`, zeigt sie und hört auf.
+
 Das Anfrageprotokoll behält die eigene Meldung des Anbieters, wobei alles, was wie ein Schlüssel, eine Projekt- oder Organisations-ID aussieht, durch `[redacted]` ersetzt ist. Kaeso sendet eine Anfrage nur dann erneut an ihr Modell, wenn das Projekt oder ein Schritt eines Alias Wiederholungen festlegt, und geht zum nächsten Schlüssel des Anbieters im Projekt über, wenn einer abgelehnt wird, kein Guthaben mehr hat oder ein Ratenlimit erreicht ([Fallbacks](../concepts/alias-routes.md#fallbacks), [Anbieter-Schlüssel](../console/provider-keys.md#schlüssel-eines-projekts-wählen)). Die SDKs wiederholen selbst, wo der Fehler es zulässt.
 
 ### Eigene Anbieter

@@ -455,6 +455,8 @@ A refused provider key is the install's problem, not your app's. The provider's 
 
 Instead, your app gets a provider error with the message "The provider refused this project's provider key. Ask an organization admin to check it under Providers.", or the same with "for billing or quota reasons". When the key works but may not make this request, which providers answer with 403 and OpenAI with 401 for a restricted key that lacks a permission, the message is "The provider doesn't allow this request with this project's provider key, for example for this model, plan or region. Ask an organization admin to check it under Providers." An organization admin checks the key under **Providers**.
 
+The SDKs don't retry this error, because it carries `x-should-retry: false`. Codex doesn't read that header and sends every 5xx again, so Codex 0.178 and later gets the same message as a 400 with the code `invalid_prompt`, shows it and stops.
+
 The request log keeps the provider's own message, with anything that looks like a key, a project or an organization id replaced by `[redacted]`. Kaeso sends a request to its model again only where the project or an alias step sets retries, and moves on to the project's next key of the provider when one is refused, out of credit or rate limited ([fallbacks](../concepts/alias-routes.md#fallbacks), [provider keys](../console/provider-keys.md#choose-which-key-a-project-uses)). The SDKs retry on their own where the error allows it.
 
 ### Custom providers
