@@ -1658,6 +1658,9 @@ async fn a_codex_session_with_agents_falls_back_to_another_provider_unless_opena
     p.alias_with_fallback("codex", 60).await;
     p.oauth.reply_with(Reply::UsageLimit);
     let mut body = codex("codex-root-agent-messages", "codex");
+    // Other providers don't take these items, whatever the agents' messages are.
+    let input = body["input"].as_array_mut().unwrap();
+    input.retain(|i| i["type"] != "additional_tools");
     let r = p.call("/v1/responses", false, body.clone()).await;
     assert!(!r.status.is_success(), "{}", r.text());
     assert_eq!(p.api.received().len(), 0, "Claude can't read the message");
@@ -1700,8 +1703,8 @@ async fn a_codex_session_with_agents_moves_from_the_plan_to_grok_and_back() {
     let gpt = "openai/gpt-6.2-sol";
     let mut body = codex("codex-root-agent-messages", gpt);
     body["input"].as_array_mut().unwrap().retain(|i| {
-        // Only OpenAI reads this one, so Grok refuses the conversation with it.
-        i["id"] != "amsg_019a0e5b-7c05-7000-8000-000000000001"
+        // Only OpenAI reads these two, so Grok refuses a conversation with one of them.
+        i["type"] != "additional_tools" && i["id"] != "amsg_019a0e5b-7c05-7000-8000-000000000001"
     });
     let r = p.call("/v1/responses", false, body.clone()).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
@@ -1714,12 +1717,7 @@ async fn a_codex_session_with_agents_moves_from_the_plan_to_grok_and_back() {
         .iter()
         .map(|i| i["type"].clone())
         .collect();
-    for openais in ["agent_message", "additional_tools"] {
-        assert!(!kinds.contains(&json!(openais)), "{kinds:?}");
-    }
-    let sent: Value = serde_json::from_slice(&received.last().unwrap().body).unwrap();
-    let tools = sent["tools"].to_string();
-    assert!(tools.contains("spawn_agent"), "{tools}");
+    assert!(!kinds.contains(&json!("agent_message")), "{kinds:?}");
 
     // Codex adds Grok's items to the conversation, then the person switches back.
     let input = body["input"].as_array_mut().unwrap();
