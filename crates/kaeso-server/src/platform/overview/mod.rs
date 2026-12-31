@@ -1,3 +1,4 @@
+pub mod glance;
 mod needs;
 
 use std::collections::HashMap;
@@ -614,48 +615,77 @@ impl TodayRow {
     }
 }
 
-async fn today(
-    state: &AppState,
-    scope: Scope,
-    money: &Money,
-    place: &Arc<Place>,
-) -> ApiResult<OverviewToday> {
-    let (day, running, over) = (place.day.date, place.running, place.over);
+// What the store has of today and of the days it is compared with.
+struct DayRead {
+    so_far: Used,
+    quarters: Vec<Used>,
+    projects: HashMap<Uuid, TodayRow>,
+    models: HashMap<String, TodayRow>,
+    past: Arc<Past>,
+}
+
+async fn read_day(state: &AppState, scope: Scope, place: &Arc<Place>) -> ApiResult<DayRead> {
+    let running = place.running;
     let whole = (place.day.start, place.day.end);
-    let (read, past, answer_time) = tokio::try_join!(
+    let (read, past) = tokio::try_join!(
         async {
             store::today_used(&state.pg, scope.org, scope.project, whole)
                 .await
                 .map_err(|e| ApiError::unavailable(USAGE_UNAVAILABLE, e))
         },
         past(state, scope, place),
-        async { Ok(answer_time(state, scope, place.now).await) }
     )?;
-    let shown = Shown {
-        money,
-        costs: scope.costs,
+    let mut day = DayRead {
+        so_far: Used::default(),
+        quarters: vec![Used::default(); running + 1],
+        projects: HashMap::new(),
+        models: HashMap::new(),
+        past,
     };
-    let mut quarters = vec![Used::default(); running + 1];
-    let mut so_far = Used::default();
-    let mut projects: HashMap<Uuid, TodayRow> = HashMap::new();
-    let mut models: HashMap<String, TodayRow> = HashMap::new();
     let hour_now = running / 4;
     for used in read {
         match used {
             TodayUsed::Quarter(quarter, used) => {
-                so_far.add(&used);
-                if let Some(slot) = quarters.get_mut(quarter.min(running)) {
+                day.so_far.add(&used);
+                if let Some(slot) = day.quarters.get_mut(quarter.min(running)) {
                     slot.add(&used);
                 }
             }
             TodayUsed::Project(id, hour, used) => {
-                projects.entry(id).or_default().add(hour, hour_now, &used);
+                let row = day.projects.entry(id).or_default();
+                row.add(hour, hour_now, &used);
             }
             TodayUsed::Model(key, hour, used) => {
-                models.entry(key).or_default().add(hour, hour_now, &used);
+                let row = day.models.entry(key).or_default();
+                row.add(hour, hour_now, &used);
             }
         }
     }
+    Ok(day)
+}
+
+async fn today(
+    state: &AppState,
+    scope: Scope,
+    money: &Money,
+    place: &Arc<Place>,
+) -> ApiResult<OverviewToday> {
+    let (day, over) = (place.day.date, place.over);
+    let (read, answer_time) = tokio::try_join!(read_day(state, scope, place), async {
+        Ok(answer_time(state, scope, place.now).await)
+    })?;
+    let DayRead {
+        so_far,
+        quarters,
+        mut projects,
+        models,
+        past,
+    } = read;
+    let shown = Shown {
+        money,
+        costs: scope.costs,
+    };
+    let hour_now = place.running / 4;
     let usual = past.all.as_ref().map(|p| OverviewUsual {
         basis: match p.basis {
             Basis::Weekday => OverviewBasis::Weekday,
@@ -867,6 +897,11 @@ async fn budget(
     }))
 }
 
+async fn place(state: &AppState, now: OffsetDateTime) -> ApiResult<Arc<Place>> {
+    let zone = Zone::new(&instance_zone(state).await?);
+    Ok(Arc::new(Place::new(zone, now)))
+}
+
 async fn overview(
     state: &AppState,
     ctx: &Ctx,
@@ -875,8 +910,7 @@ async fn overview(
 ) -> ApiResult<Json<Overview>> {
     let money = Money::of(state, &ctx.org()?.org.currency);
     let now = ctx.now;
-    let zone = Zone::new(&instance_zone(state).await?);
-    let place = Arc::new(Place::new(zone, now));
+    let place = place(state, now).await?;
     let (today, month, needs) = tokio::try_join!(
         async {
             if usage {
@@ -904,6 +938,18 @@ async fn overview(
     }))
 }
 
+// What the caller may see of the organization as a whole, and whether its usage is part of it.
+fn of_org(ctx: &Ctx) -> ApiResult<(Scope, bool)> {
+    let of = ctx.org()?;
+    let scope = Scope {
+        org: of.org.id,
+        project: None,
+        costs: of.rights.contains(OrgRight::CostsOrgView),
+        limits: of.rights.contains(OrgRight::OrgLimitsView),
+    };
+    Ok((scope, of.rights.contains(OrgRight::UsageOrgView)))
+}
+
 #[utoipa::path(
     get,
     path = "/orgs/{org}/overview",
@@ -923,14 +969,7 @@ pub async fn org(
     ctx: Ctx,
     Path(_o): Path<String>,
 ) -> ApiResult<Json<Overview>> {
-    let of = ctx.org()?;
-    let scope = Scope {
-        org: of.org.id,
-        project: None,
-        costs: of.rights.contains(OrgRight::CostsOrgView),
-        limits: of.rights.contains(OrgRight::OrgLimitsView),
-    };
-    let usage = of.rights.contains(OrgRight::UsageOrgView);
+    let (scope, usage) = of_org(&ctx)?;
     overview(&state, &ctx, scope, usage).await
 }
 

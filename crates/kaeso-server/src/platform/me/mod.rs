@@ -83,6 +83,7 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Session, routes!(mcp_connections::list)))
         .routes(s.route(Access::Session, routes!(kaeso_feedback::get, kaeso_feedback::send)))
         .routes(s.route(Access::Session, routes!(mcp_connections::connect, mcp_connections::disconnect)))
+        .routes(s.route(Access::Session, routes!(crate::platform::overview::glance::today)))
         .routes(s.route(Access::Session, routes!(sessions::list)))
         .routes(s.route(Access::Session, routes!(sessions::address)))
         .routes(s.route(Access::Session, routes!(sessions::revoke)))
