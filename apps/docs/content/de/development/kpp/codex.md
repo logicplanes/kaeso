@@ -102,6 +102,8 @@ Codex entscheidet nach dem Namen seines Anbieters, was es sendet. Heißt der Anb
 - **Verschlüsselte Argumente**, die `encrypted_function_args` nennt, werden ein Hinweis, dass nur Modelle von OpenAI sie lesen können, und `kaeso-left-out` nennt den Aufruf, etwa `tool call call_…`.
 - **Ein geänderter Effort.** Codex lässt den ersten Effort des Threads in `reasoning.effort` stehen und schreibt jeden späteren als `configuration_update`-Item ins Gespräch. Der Effort des letzten Items wird der der Anfrage und wie jeder andere an die Stufen des Modells angepasst. Das gilt auch für ein ChatGPT-Abo, dessen Route das Item ablehnt. Kennt das Modell des Abos einen solchen Effort nicht, fragt Kaeso den nächsten Schlüssel des Projekts.
 
+Unter jedem Namen des Anbieters sendet Codex im Persistent-Modus den Effort `disabled`, was nicht „nicht nachdenken“ heißt (das ist `none`, wo ein Modell es kann): Kaeso lässt ihn bei jedem Modell weg, außer bei einem eigenen Anbieter, und nennt ihn in `kaeso-left-out`, das Modell antwortet also mit seinem Standard-Effort.
+
 Fixtures: `openai_responses/requests/codex-named-openai.json` und `codex-named-openai-gpt.json`.
 
 ## Ein Tool-Aufruf nach dem anderen

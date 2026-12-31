@@ -102,6 +102,8 @@ Codex 根据服务商的名称决定发送什么。如果服务商名为 `OpenAI
 - **加密的参数**由 `encrypted_function_args` 列出，会变为一条说明：只有 OpenAI 的模型能读取它们。`kaeso-left-out` 列出该调用，例如 `tool call call_…`。
 - **更改后的推理强度。** Codex 把线程最初的推理强度保留在 `reasoning.effort` 中，之后的每次更改则作为 `configuration_update` item 写入对话。最后一个 item 的强度成为请求的强度，并像其他强度一样按模型支持的等级调整。ChatGPT 套餐也是如此，因为其路由会拒绝该 item。如果套餐的模型不认识这样的强度，Kaeso 会使用项目的下一个密钥。
 
+无论服务商叫什么名字，Codex 的 persistent 模式都会发送推理强度 `disabled`，它并不表示“不思考”（那是 `none`，前提是模型支持）：除自定义服务商的模型外，Kaeso 对所有模型都省略它，并在 `kaeso-left-out` 中列出，因此模型以其默认强度回答。
+
 Fixtures：`openai_responses/requests/codex-named-openai.json` 和 `codex-named-openai-gpt.json`。
 
 ## 每次只调用一个工具

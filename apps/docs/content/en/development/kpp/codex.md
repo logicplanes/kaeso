@@ -102,6 +102,8 @@ Codex decides by the name of its provider what it sends. If the provider is call
 - **Encrypted arguments**, which `encrypted_function_args` names, become a note that only OpenAI's models can read them, and `kaeso-left-out` names the call, such as `tool call call_…`.
 - **A changed effort.** Codex keeps the thread's first effort in `reasoning.effort` and writes each later one into the conversation, as a `configuration_update` item. The effort of the last one becomes the request's and is fitted to the model's levels like any other. This also holds for a ChatGPT plan, whose route refuses the item. If the plan's model knows no such effort, the project's next key is asked.
 
+Under any name of the provider, Codex's persistent mode sends the effort `disabled`, which doesn't mean "don't think" (that is `none`, where a model can): Kaeso leaves it out for every model but a custom provider's and names it in `kaeso-left-out`, so the model answers at its default effort.
+
 Fixtures: `openai_responses/requests/codex-named-openai.json` and `codex-named-openai-gpt.json`.
 
 ## One tool call at a time

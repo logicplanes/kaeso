@@ -229,6 +229,36 @@ async fn a_route_that_works_names_the_one_step_it_tried() {
 }
 
 #[tokio::test]
+async fn a_route_stays_on_its_first_model_for_codexs_persistent_mode() {
+    const ASTRA: &str = "gpt-6.3-astra";
+    let env = env().await;
+    let r = env
+        .app
+        .post(
+            &format!("{}/models", base(&env)),
+            json!({ "provider": "openai", "model_id": ASTRA }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let astra = model_id(&env, ASTRA).await;
+    let claude = model_id(&env, "claude-haiku-4-5").await;
+    alias(&env, "sturdy", with_fallback(&astra, model_step(&claude))).await;
+    let change = json!({ "type": "configuration_update", "reasoning": { "effort": "disabled" } });
+    let hi = json!({ "role": "user", "content": "Hi" });
+    for (effort, input) in [("disabled", json!([hi])), ("low", json!([hi, change, hi]))] {
+        let body = json!({ "model": "sturdy", "reasoning": { "effort": effort }, "input": input });
+        let r = call(&env, "/v1/responses", Some(&env.key), false, Some(body)).await;
+        assert_eq!(r.status, StatusCode::OK, "{effort}: {}", r.text());
+        assert_eq!(r.header("kaeso-model"), Some(ASTRA), "{effort}");
+        assert_eq!(r.header("kaeso-left-out"), Some("reasoning.effort"));
+        let sent = env.mock.last().unwrap().json();
+        assert_eq!(sent["reasoning"].get("effort"), None, "{sent}");
+    }
+    assert_eq!(asked_models(&env), [ASTRA, ASTRA]);
+}
+
+#[tokio::test]
 async fn a_failure_the_step_does_not_fall_back_on_goes_back_to_the_app() {
     let env = env().await;
     let claude = model_id(&env, "claude-haiku-4-5").await;

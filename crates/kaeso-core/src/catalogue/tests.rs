@@ -1652,6 +1652,216 @@ fn openais_api_and_custom_providers_read_a_changed_effort_and_a_chatgpt_plan_get
     assert_eq!(refused.param, Some("reasoning.effort"));
 }
 
+// Codex in its persistent mode: the effort is `disabled`, or was changed to `later` one by one, beside
+// what Codex itself writes for the mode.
+fn persistent_codex(first: Option<&str>, later: &[&str]) -> serde_json::Value {
+    let developer = |text: &str| {
+        serde_json::json!({ "type": "message", "role": "developer",
+            "content": [{ "type": "input_text", "text": text }] })
+    };
+    let mut input = vec![
+        developer("<persistent_mode>\nKeep working on the task.\n</persistent_mode>"),
+        serde_json::json!({ "role": "user", "content": "Hi" }),
+        developer(
+            "<developer_instructions>Use your time.</developer_instructions>\n\nThe task deadline is 2026-01-02T00:00:00Z.",
+        ),
+    ];
+    for effort in later {
+        input.push(serde_json::json!({ "type": "configuration_update", "reasoning": { "effort": effort } }));
+        input.push(serde_json::json!({ "role": "user", "content": "Go on" }));
+    }
+    let mut body = serde_json::json!({
+        "model": "m", "input": input, "reasoning": { "summary": "auto" },
+        "tools": [{ "type": "namespace", "name": "clock", "description": "Time.", "tools": [
+            { "type": "function", "name": "curr_time", "strict": false,
+                "parameters": { "type": "object", "properties": {} } },
+        ] }],
+    });
+    if let Some(first) = first {
+        body["reasoning"]["effort"] = first.into();
+    }
+    body
+}
+
+fn from_codex(body: &serde_json::Value) -> GenerateRequest {
+    decoded(
+        DialectId::OpenAiResponses,
+        &serde_json::to_vec(body).unwrap(),
+    )
+}
+
+// Of a persistent thread, the forms Codex can send: from its start, and changed to in between.
+fn persistent_threads() -> [serde_json::Value; 3] {
+    [
+        persistent_codex(Some("disabled"), &[]),
+        persistent_codex(Some("low"), &["disabled"]),
+        persistent_codex(Some("low"), &["disabled", "high", "disabled"]),
+    ]
+}
+
+#[test]
+fn codexs_persistent_mode_goes_to_every_model_without_an_effort_and_by_name() {
+    const R: DialectId = DialectId::OpenAiResponses;
+    let snapshot = snapshot();
+    let plain = from_codex(&persistent_codex(None, &[]));
+    let mut with_levels = std::collections::BTreeMap::new();
+    for p in provider::PROVIDERS {
+        let listed = snapshot.providers.get(p.id).into_iter();
+        for id in listed.flat_map(|p| p.models.keys()) {
+            let e = effective(&entry(p.id, id), &snapshot, &OrgProviders::default()).unwrap();
+            let name = format!("{} {id}", p.id);
+            let levels = effort_levels(&e, R);
+            assert!(!levels.iter().any(|l| l == "disabled"), "{name}");
+            for count in [false, true] {
+                let request = |g: &GenerateRequest| match count {
+                    true => Request::CountTokens(g.clone()),
+                    false => Request::Generate(g.clone()),
+                };
+                // What this model does with the same request without an effort.
+                let mut without = request(&plain);
+                let Ok(expected) = prepare(&mut without, R, &e) else {
+                    continue;
+                };
+                for thread in persistent_threads() {
+                    let mut req = request(&from_codex(&thread));
+                    let plan = prepare(&mut req, R, &e)
+                        .unwrap_or_else(|why| panic!("{name}: {}", why.message));
+                    let (Request::Generate(g) | Request::CountTokens(g)) = &req else {
+                        unreachable!()
+                    };
+                    let effort = g.reasoning.as_ref().and_then(|r| r.effort.as_ref());
+                    assert_eq!(effort, None, "{name}");
+                    let blocks = g.messages.iter().flat_map(|m| &m.blocks);
+                    let items = blocks.filter(|b| matches!(b, Block::Unknown(_)));
+                    assert_eq!(items.count(), 0, "{name}: a change is left");
+                    let named = |plan: &super::capability::Plan| {
+                        let names = plan.left_out.iter();
+                        names.filter(|n| *n == "reasoning.effort").count()
+                    };
+                    assert_eq!((named(&plan), named(&expected)), (1, 0), "{name}");
+                    assert_eq!(plan.adapted, expected.adapted, "{name}");
+                }
+                if !levels.is_empty() {
+                    *with_levels.entry(e.dialect.to_string()).or_insert(0) += 1;
+                }
+            }
+        }
+    }
+    // These refused the effort before. All five formats are among them.
+    assert_eq!(with_levels.len(), 5, "{with_levels:?}");
+    assert!(with_levels.values().all(|n| *n > 10), "{with_levels:?}");
+}
+
+#[test]
+fn what_codex_writes_for_its_persistent_mode_reaches_a_model_of_every_format() {
+    const R: DialectId = DialectId::OpenAiResponses;
+    for (provider, model) in [
+        ("openai", "gpt-6.3-astra"),
+        ("anthropic", "claude-sonnet-4-6"),
+        ("google", "gemini-4-neon"),
+        ("moonshotai", "kimi-k3"),
+        ("amazon-bedrock", "amazon.nova-pro-v1:0"),
+    ] {
+        let e = eff(&entry(provider, model));
+        for thread in persistent_threads() {
+            let mut req = Request::Generate(from_codex(&thread));
+            prepare(&mut req, R, &e).unwrap();
+            let mut ctx = kaeso_codecs::EgressCtx::new(&req)
+                .with_provider(provider)
+                .with_chat_profile(e.provider.chat())
+                .with_responses_profile(e.provider.responses())
+                .with_messages_profile(e.provider.messages())
+                .with_gemini_profile(e.provider.gemini());
+            let sent = kaeso_codecs::dispatch::encode_request(e.dialect, &req, &mut ctx)
+                .unwrap_or_else(|why| panic!("{model}: {}", why.message));
+            let sent = String::from_utf8(sent.body.to_vec()).unwrap();
+            for kept in ["<persistent_mode>", "The task deadline is", "curr_time"] {
+                assert!(sent.contains(kept), "{model}: {kept}: {sent}");
+            }
+            for gone in ["\"disabled\"", "configuration_update"] {
+                assert!(!sent.contains(gone), "{model}: {gone}: {sent}");
+            }
+            if provider == "openai" {
+                let sent: serde_json::Value = serde_json::from_str(&sent).unwrap();
+                assert_eq!(sent["reasoning"], serde_json::json!({"summary": "auto"}));
+            }
+        }
+    }
+}
+
+#[test]
+fn an_effort_chosen_after_the_persistent_mode_counts_again() {
+    const R: DialectId = DialectId::OpenAiResponses;
+    let astra = eff(&entry("openai", "gpt-6.3-astra"));
+    let k3 = eff(&entry("moonshotai", "kimi-k3"));
+    let thread = |first| {
+        Request::Generate(from_codex(&persistent_codex(
+            Some(first),
+            &["disabled", "high"],
+        )))
+    };
+
+    // OpenAI's API reads the change to `high` itself.
+    let mut req = thread("low");
+    let mut plan = prepare(&mut req, R, &astra).unwrap();
+    assert_eq!(changes_and_effort(&req), (1, "low"));
+    assert!(plan.left_out.is_empty(), "{:?}", plan.left_out);
+    // A ChatGPT plan gets it as the request's.
+    let Request::Generate(g) = &mut req else {
+        unreachable!()
+    };
+    plan.apply_effort_changes(g, R, &astra).unwrap();
+    assert_eq!(changes_and_effort(&req), (0, "high"));
+    assert!(plan.left_out.is_empty(), "{:?}", plan.left_out);
+
+    let mut req = thread("disabled");
+    prepare(&mut req, R, &astra).unwrap();
+    assert_eq!(changes_and_effort(&req), (1, ""));
+
+    for first in ["low", "disabled"] {
+        let mut req = thread(first);
+        let plan = prepare(&mut req, R, &k3).unwrap();
+        assert_eq!(changes_and_effort(&req), (0, "high"), "{first}");
+        assert!(plan.left_out.is_empty(), "{first}: {:?}", plan.left_out);
+    }
+}
+
+#[test]
+fn the_effort_disabled_stays_refused_in_other_formats_and_as_sent_to_a_custom_provider() {
+    const R: DialectId = DialectId::OpenAiResponses;
+    let astra = eff(&entry("openai", "gpt-6.3-astra"));
+    let chat = serde_json::json!({
+        "model": "m", "messages": [{ "role": "user", "content": "Hi" }],
+        "reasoning_effort": "disabled",
+    });
+    let chat = decoded(DialectId::OpenAiChat, &serde_json::to_vec(&chat).unwrap());
+    let refused = check(chat, DialectId::OpenAiChat, &astra).unwrap_err();
+    assert!(
+        refused.contains("`disabled` is not one of them"),
+        "{refused}"
+    );
+
+    let org = OrgProviders::new(vec![custom_provider("my-proxy", R)]);
+    let mut custom = entry("my-proxy", "gpt-6.3-astra");
+    custom.custom = true;
+    custom.overrides.efforts = Some(vec!["low".into(), "high".into()]);
+    custom.overrides.reasoning = Some(true);
+    let mut custom = effective(&custom, &snapshot(), &org).unwrap();
+    let mut req = Request::Generate(from_codex(&persistent_codex(Some("low"), &["disabled"])));
+    prepare(&mut req, R, &custom).unwrap();
+    assert_eq!(changes_and_effort(&req), (1, "low"));
+    let persistent = || from_codex(&persistent_codex(Some("disabled"), &[]));
+    let refused = check(persistent(), R, &custom).unwrap_err();
+    assert!(
+        refused.contains("`disabled` is not one of them"),
+        "{refused}"
+    );
+    custom.fields.efforts = Some(vec!["disabled".into()]);
+    let mut req = Request::Generate(persistent());
+    prepare(&mut req, R, &custom).unwrap();
+    assert_eq!(changes_and_effort(&req), (0, "disabled"));
+}
+
 fn claude_code_system_effort(effort: &str) -> GenerateRequest {
     let mut g = with_effort(effort);
     let mut m = Message::new(Role::System, vec![Block::text("Stay brief.")]);

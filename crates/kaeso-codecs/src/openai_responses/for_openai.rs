@@ -338,6 +338,25 @@ fn without_updates(r: &mut GenerateRequest) {
     r.messages = without(std::mem::take(&mut r.messages), |m| update(m).is_some());
 }
 
+/// The effort Codex sends for its persistent mode, in which a model works on until a deadline. Codex
+/// itself writes the instructions and the deadline into the conversation. OpenAI refuses the value on
+/// some accounts (<https://github.com/openai/codex/issues/67417>), and its guide to persistent
+/// reasoning leaves the effort unset.
+pub const PERSISTENT_EFFORT: &str = "disabled";
+
+/// Makes [`PERSISTENT_EFFORT`] the request's effort when the conversation changed to it last, for the
+/// gateway to leave out, so that no effort from before the change counts. A change to it before
+/// another one goes.
+pub fn settle_persistent_effort(r: &mut GenerateRequest) {
+    let to_it = |m: &Message| update(m).is_some_and(|effort| effort == PERSISTENT_EFFORT);
+    let last = r.messages.iter().rev().find(|m| update(m).is_some());
+    if last.is_some_and(to_it) {
+        apply_effort_changes(r);
+    } else if r.messages.iter().any(to_it) {
+        r.messages = without(std::mem::take(&mut r.messages), to_it);
+    }
+}
+
 /// Gives the request the effort of its last `configuration_update` item and leaves these items
 /// out. Codex keeps a thread's first effort in the request, so that its start stays in the prompt
 /// cache, and says each later one in the conversation. Only OpenAI's API reads that; for any other
