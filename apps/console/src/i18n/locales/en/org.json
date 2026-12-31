@@ -720,7 +720,7 @@
   "org.sso.disconnect": "Disconnect",
   "org.sso.disconnectConfirm": "Disconnect identity provider?",
   "org.sso.disconnectHint": "Members sign in with a password or a sign-in link again.",
-  "org.sso.disconnectRequiredHint": "Required single sign-on turns off too; members sign in with a password or a sign-in link again.",
+  "org.sso.disconnectRequired": "Single sign-on is required; turn that off first",
   "org.sso.disconnected": "Identity provider disconnected",
   "org.sso.domainExample": "example.com",
   "org.sso.domainUnverified": "Add this TXT record at {name}, then verify.",
