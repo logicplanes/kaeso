@@ -4,6 +4,38 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.12.4] - 2026-12-31
+
+### Changed
+
+- A release opens its console's pages with the gateways of the last three releases, as an update shows them, and names those that break ([#2488](https://github.com/logicplanes/kaeso/pull/2488))
+
+#### Gateway
+
+- An install in a time zone of its own no longer reads all its usage by day each minute ([#2489](https://github.com/logicplanes/kaeso/pull/2489))
+
+#### Documentation
+
+- The documentation says how a coding agent with a terminal can use the kaeso command, and what to keep in your own hands ([#2481](https://github.com/logicplanes/kaeso/pull/2481))
+
+### Fixed
+
+- A SpaceX account out of credit is told apart from a missing permission, and Codex shows a refused provider key at once instead of reconnecting five times ([#2478](https://github.com/logicplanes/kaeso/pull/2478))
+- Codex's subagents work on a ChatGPT account, and a session with them no longer ends in an empty answer on Kimi ([#2479](https://github.com/logicplanes/kaeso/pull/2479))
+- A key's own limits go when the key is archived, by hand or with its project, service account or member ([#2486](https://github.com/logicplanes/kaeso/pull/2486))
+- In time zones half an hour or a quarter off, such as India's and Nepal's, the request log's bars count each request on its own day and in its own hour ([#2490](https://github.com/logicplanes/kaeso/pull/2490))
+- A Codex conversation that began on a GPT model goes on with any other model ([#2492](https://github.com/logicplanes/kaeso/pull/2492))
+
+#### Console
+
+- The search opens for a press made while an older request for its code still fails, after a lost connection came back ([#2480](https://github.com/logicplanes/kaeso/pull/2480))
+- Overview, Analytics and printed shared pages open in a browser that doesn't know the install's time zone yet ([#2484](https://github.com/logicplanes/kaeso/pull/2484))
+- Overview left open into the day the clocks go back draws every hour of its dial without a reload ([#2485](https://github.com/logicplanes/kaeso/pull/2485))
+
+#### CLI
+
+- With an instance of 0.12.2 or older, the kaeso command makes keys that end on a date again, and says that the day is one of UTC there ([#2482](https://github.com/logicplanes/kaeso/pull/2482))
+
 ## [0.12.3] - 2026-12-31
 
 This release makes many self-hosted updates non-disruptive: eligible gateways hand over to a healthy replacement, and unchanged Caddy containers stay running. Recent usage reporting across the console and `kaeso` command now follows the install's time zone, while PostgreSQL outages produce consistent retry guidance, buffer request logs and avoid inviting duplicate paid jobs. Codex receives stream failures it can display, and the gateway also reduces per-request and journaling work.
@@ -3394,7 +3426,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.3...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.4...HEAD
+[0.12.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.4
 [0.12.3]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.3
 [0.12.2]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.2
 [0.12.1]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.1
