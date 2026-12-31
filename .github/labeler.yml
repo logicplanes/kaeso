@@ -4,6 +4,7 @@
           - crates/kaeso-instance/**
           - crates/kaeso-core/**
           - crates/kaeso-crypto/**
+          - crates/kaeso-file/**
           - crates/kaeso-mail/**
           - crates/kaeso-mcp/**
           - crates/kaeso-server/**

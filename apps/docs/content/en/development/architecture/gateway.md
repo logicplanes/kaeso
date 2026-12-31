@@ -61,6 +61,7 @@ A Platform API request authenticates with a session cookie, an API key with plat
 | `kaeso-crypto` | Envelope encryption (AES-256-GCM), the master key ring, passwords, TOTP, the redacting secret types, the TLS settings of every connection Kaeso opens, hybrid post-quantum key exchange first, and the Ed25519 and ML-DSA-87 signature checks of the KPMR catalogue and releases |
 | `kaeso-mail` | SMTP delivery and every email, in three languages ([emails](emails.md)) |
 | `kaeso-update` | Updates without I/O: the release manifest, the update policy, the updater's protocol and the gateway settings a release refuses that an earlier one took ([updates](updates.md)) |
+| `kaeso-file` | A configuration file with everything a gateway serves, `kaeso.toml`, without I/O: reads and checks it, names every mistake with its line and column, and turns it into the types of `kaeso-core`. The gateway doesn't read such a file yet |
 | `kaeso-mcp` | MCP messages without I/O: the JSON-RPC envelope that keeps every member as written, protocol versions, request metadata, header checks, error codes and the names tools get outside Kaeso |
 | `kaeso-updater` | The optional updater, the only part of Kaeso that talks to Docker ([updates](updates.md)) |
 | `kaeso-testkit` | Test-only: development and test databases, the mock provider built from KPP's fixtures, and a mock identity provider |

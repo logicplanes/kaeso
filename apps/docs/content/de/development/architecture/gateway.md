@@ -61,6 +61,7 @@ Eine Anfrage an die Platform API authentifiziert sich mit einem Sitzungscookie, 
 | `kaeso-crypto` | Envelope-Verschlüsselung (AES-256-GCM), der Schlüsselring der Hauptschlüssel, Passwörter, TOTP, die schwärzenden Typen für Geheimnisse die TLS-Einstellungen jeder Verbindung, die Kaeso öffnet, mit hybridem Post-Quanten-Schlüsselaustausch zuerst, und die Prüfung der Ed25519- und ML-DSA-87-Signaturen von KPMR-Katalog und Releases |
 | `kaeso-mail` | Der SMTP-Versand und jede E-Mail, in drei Sprachen ([E-Mails](emails.md)) |
 | `kaeso-update` | Updates ohne I/O: das Release-Manifest, die Update-Richtlinie, das Protokoll des Updaters und die Gateway-Einstellungen, die ein Release ablehnt, obwohl ein früheres sie annahm ([Updates](updates.md)) |
+| `kaeso-file` | Eine Konfigurationsdatei mit allem, was ein Gateway bereitstellt, `kaeso.toml`, ohne I/O: liest und prüft sie, nennt jeden Fehler mit Zeile und Spalte und macht daraus die Typen von `kaeso-core`. Das Gateway liest eine solche Datei noch nicht |
 | `kaeso-mcp` | MCP-Nachrichten ohne I/O: der JSON-RPC-Umschlag, der jedes Mitglied so behält, wie es geschrieben wurde, Protokollversionen, Anfrage-Metadaten, Header-Prüfungen, Fehlercodes und die Namen, die Tools außerhalb von Kaeso tragen |
 | `kaeso-updater` | Der optionale Updater, der einzige Teil von Kaeso, der mit Docker spricht ([Updates](updates.md)) |
 | `kaeso-testkit` | Nur für Tests: Datenbanken für Entwicklung und Tests, der aus den Fixtures von KPP gebaute Mock-Anbieter und ein Mock-Identitätsanbieter |
