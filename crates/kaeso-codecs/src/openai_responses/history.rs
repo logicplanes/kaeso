@@ -404,6 +404,7 @@ pub(super) fn agent_messages_for_plan(
     let mut names = Vec::with_capacity(read.len());
     let mut out = Vec::with_capacity(messages.len() + 2 * read.len());
     let mut read = read.into_iter().peekable();
+    let mut call_ids = HashSet::new();
     for (i, m) in std::mem::take(messages).into_iter().enumerate() {
         let Some((_, message, role)) = read.next_if(|(at, _, _)| *at == i) else {
             out.push(m);
@@ -420,11 +421,15 @@ pub(super) fn agent_messages_for_plan(
         let mut calls = 0_usize;
         let text = agent_text(&message, PLAN, |ciphertext| {
             calls += 1;
-            let call_id = if calls == 1 {
+            let mut call_id = if calls == 1 {
                 call_id.clone()
             } else {
                 format!("{call_id}_{calls}")
             };
+            // OpenAI refuses two calls with one id, as two messages with the same id would give.
+            if !call_ids.insert(call_id.clone()) {
+                call_id = format!("call_agent_message_{i}_{calls}");
+            }
             let arguments = json!({ "target": recipient, "message": ciphertext }).to_string();
             out.push(raw_item(
                 Role::Assistant,

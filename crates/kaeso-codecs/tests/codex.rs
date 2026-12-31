@@ -1347,6 +1347,56 @@ fn what_a_codex_agent_received_is_a_user_message_also_after_an_answer() {
     }
 }
 
+// The root agent starts a subagent, and the first agent message it keeps is the subagent's answer.
+// As the agent's own words it would end the conversation: Kimi continues such a turn, and answers
+// nothing.
+#[test]
+fn a_subagents_answer_as_the_first_agent_message_is_a_user_message() {
+    let answer = "Three of the 40 prices are wrong.";
+    let body = json!({
+        "model": "m",
+        "input": [
+            { "type": "message", "role": "user", "content": [{ "type": "input_text", "text": "Check the prices with a subagent." }] },
+            { "type": "message", "role": "assistant", "content": [{ "type": "output_text", "text": "I start one." }] },
+            { "type": "function_call", "call_id": "call_1", "namespace": "collaboration", "name": "spawn_agent", "arguments": "{\"task_name\":\"prices\",\"message\":\"Check the prices.\"}" },
+            { "type": "function_call_output", "call_id": "call_1", "output": "{\"task_name\":\"/root/prices\"}" },
+            { "type": "agent_message", "id": "amsg_1", "author": "/root/prices", "recipient": "/root", "content": [{ "type": "input_text", "text": answer }] },
+        ],
+    });
+    let req = decode(&body);
+    let kimi = EgressCtx::new(&req)
+        .with_provider("moonshot")
+        .with_chat_profile(
+            ChatProfile::compatible("Moonshot AI")
+                .system_role()
+                .partial_prefill(),
+        );
+    for (target, ctx) in [
+        (C, kimi),
+        (C, mistral(&req)),
+        (A, EgressCtx::new(&req)),
+        (R, xai(&req)),
+    ] {
+        let (sent, _) = sent_with(target, &req, ctx);
+        let turns = &sent[if target == R { "input" } else { "messages" }];
+        let last = turns.as_array().unwrap().last().unwrap();
+        assert_eq!(last["role"], "user", "{sent}");
+        assert!(last.to_string().contains(answer), "{sent}");
+        assert!(!sent.to_string().contains("\"partial\""), "{sent}");
+    }
+
+    let mut plan = req.clone();
+    let Request::Generate(g) = &mut plan else {
+        panic!("not a generation");
+    };
+    kaeso_codecs::openai_responses::for_chatgpt_plan(g).unwrap();
+    let (sent, _) = sent_with(R, &plan, openai(&plan));
+    let input = sent["input"].as_array().unwrap();
+    assert_eq!(input[..4], body["input"].as_array().unwrap()[..4]);
+    assert_eq!(input[4]["role"], "user", "{sent}");
+    assert!(input[4].to_string().contains(answer), "{sent}");
+}
+
 #[test]
 fn openai_gets_codex_agent_messages_as_sent() {
     for name in ["codex-multi-agent", "codex-multi-agent-root"] {

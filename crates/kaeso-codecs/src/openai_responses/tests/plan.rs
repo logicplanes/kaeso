@@ -270,6 +270,35 @@ fn agent_messages_without_ids_or_with_several_encrypted_parts_reach_the_plan() {
 }
 
 #[test]
+fn agent_messages_with_the_same_id_become_calls_with_ids_of_their_own() {
+    let texts = ["gAAAAABa".repeat(12), "gAAAAABb".repeat(12)];
+    let mut input = vec![json!({ "role": "user", "content": "Hi" })];
+    for text in &texts {
+        input.push(json!({ "type": "agent_message", "id": "amsg_1", "author": "/root", "recipient": "/root/a", "content": [{ "type": "encrypted_content", "encrypted_content": text }] }));
+        input.push(json!({ "role": "assistant", "content": "Done." }));
+    }
+    let sent = |input: &[Value]| {
+        let (sent, _) = converted(&json!({ "model": "gpt-5", "input": input })).unwrap();
+        sent["input"].as_array().unwrap().clone()
+    };
+    let whole = sent(&input);
+    assert_eq!(
+        whole[1..3],
+        carried("call_amsg_1", "/root/a", &json!(texts[0]))
+    );
+    assert_eq!(
+        whole[5..7],
+        carried("call_agent_message_3_1", "/root/a", &json!(texts[1]))
+    );
+    let earlier = sent(&input[..4]);
+    assert_eq!(
+        earlier[..],
+        whole[..earlier.len()],
+        "the same on every turn"
+    );
+}
+
+#[test]
 fn what_an_agent_wrote_itself_stays_its_own_on_the_plan() {
     let message = |content: Value| {
         json!({
