@@ -50,7 +50,6 @@ fn xai(req: &Request) -> EgressCtx {
             ResponsesProfile::compatible("SpaceX")
                 .xai_web_search()
                 .without_null_reasoning_content()
-                .without_openai_encrypted_reasoning()
                 .tool_schema_root(ToolSchemaRoot::ObjectUnions),
         )
         .with_chat_profile(

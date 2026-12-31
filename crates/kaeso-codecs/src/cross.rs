@@ -5,6 +5,7 @@ use kaeso_kpp::{
 };
 use serde_json::Value;
 
+use crate::codec::UNLISTED_FAMILY;
 use crate::wire::type_tag;
 
 pub type Scope = &'static str;
@@ -582,6 +583,19 @@ pub fn is_claude_family(family: &str) -> bool {
     family == "claude" || family.starts_with("claude-")
 }
 
+/// Whether a model family of the catalogue is one of OpenAI's own, such as `gpt-luna`: `gpt-oss` is
+/// open, and other providers run it.
+pub(crate) fn is_openai_family(family: &str) -> bool {
+    let of = |name| in_family(family, name);
+    (of("gpt") && !of("gpt-oss")) || of("o")
+}
+
+fn in_family(family: &str, name: &str) -> bool {
+    family
+        .strip_prefix(name)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
+}
+
 fn claude(o: &Origin) -> Option<bool> {
     o.family.as_deref().map(is_claude_family)
 }
@@ -595,11 +609,36 @@ pub(crate) fn claude_model(target: &Origin) -> bool {
 // (https://platform.claude.com/docs/en/build-with-claude/thinking#thinking-encryption); a Claude
 // model drops another Claude model's blocks it can't read instead of refusing them.
 fn same_signer(a: &Origin, b: &Origin) -> bool {
-    match (claude(a), claude(b)) {
-        (Some(true), Some(true)) if a.dialect == DialectId::AnthropicMessages => true,
-        (Some(x), Some(y)) if x != y => false,
+    use Vendor::Anthropic;
+    let responses = a.dialect == DialectId::OpenAiResponses;
+    match (vendor(a), vendor(b)) {
+        (Some(Anthropic), Some(Anthropic)) if a.dialect == DialectId::AnthropicMessages => true,
+        // A gateway passes `encrypted_content` on to whichever vendor's model answers.
+        (Some(x), Some(y)) if x != y && (responses || x == Anthropic || y == Anthropic) => false,
         _ => same_provider(a, b),
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Vendor {
+    Anthropic,
+    OpenAi,
+    Xai,
+    Other,
+}
+
+// `None` for a model the catalogue gives no family: it may be any vendor's.
+fn vendor(o: &Origin) -> Option<Vendor> {
+    let family = o.family.as_deref().filter(|f| *f != UNLISTED_FAMILY)?;
+    Some(if is_claude_family(family) {
+        Vendor::Anthropic
+    } else if is_openai_family(family) {
+        Vendor::OpenAi
+    } else if in_family(family, "grok") {
+        Vendor::Xai
+    } else {
+        Vendor::Other
+    })
 }
 
 fn same_provider(a: &Origin, b: &Origin) -> bool {
@@ -1156,7 +1195,10 @@ pub fn reasoning_reply_policy(origin: Option<&Origin>, target: DialectId) -> Rep
 /// encrypted content in a reasoning blob, because the app would send the raw data back as the
 /// format's own vendor's, and so to a provider that refuses it. That is reasoning of a known
 /// model on Anthropic Messages that isn't Claude, such as DeepSeek's, and on OpenAI Responses
-/// from a provider other than OpenAI, such as xAI's.
+/// from a provider other than OpenAI, such as xAI's. [`EgressCtx::target`] says for which
+/// providers a model without a family counts as known.
+///
+/// [`EgressCtx::target`]: crate::EgressCtx::target
 pub fn sealed_reasoning(origin: &Origin) -> bool {
     match origin.dialect {
         DialectId::AnthropicMessages => claude(origin) == Some(false),

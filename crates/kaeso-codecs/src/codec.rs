@@ -269,6 +269,9 @@ impl EncodeCtx {
     }
 }
 
+/// Stands for the family of a model the catalogue gives none ([`Origin::family`]).
+pub(crate) const UNLISTED_FAMILY: &str = "unlisted";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct EgressCtx {
@@ -579,8 +582,23 @@ impl EgressCtx {
     /// with the model's family.
     pub fn target(&self, dialect: DialectId) -> Origin {
         let mut target = self.origin(dialect);
-        target.family.clone_from(&self.family);
+        target.family = self.family_on(dialect).map(str::to_owned);
         target
+    }
+
+    /// The family put on the model's reasoning. A model without one gets [`UNLISTED_FAMILY`]
+    /// where apps have to get its reasoning sealed to bring it back to the right provider: on a
+    /// Responses provider whose encrypted reasoning can't be told from OpenAI's, and on a Messages
+    /// provider that never serves Claude, whose signatures Claude refuses.
+    pub(crate) fn family_on(&self, dialect: DialectId) -> Option<&str> {
+        self.family.as_deref().or_else(|| {
+            match dialect {
+                DialectId::OpenAiResponses => self.responses_profile.may_encrypt_like_openai(),
+                DialectId::AnthropicMessages => !self.messages_profile.serves_claude,
+                _ => false,
+            }
+            .then_some(UNLISTED_FAMILY)
+        })
     }
 
     pub fn original_tool_id<'a>(&'a self, sent: &'a str) -> &'a str {

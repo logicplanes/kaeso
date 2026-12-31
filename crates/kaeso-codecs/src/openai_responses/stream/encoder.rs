@@ -1,8 +1,10 @@
-use kaeso_kpp::{KppError, RawJson, ResponseStart, StreamEvent};
+use kaeso_kpp::{BlockHeader, KppError, RawJson, ResponseStart, StreamEvent};
 use serde_json::Value;
 
 use super::{EVENT_KEY, Emitted, Engine, SSE_KEY, event_extras, skipped};
 use crate::codec::{EncodeCtx, StreamEncoder};
+use crate::continuity::REASONING_BLOB_PREFIX;
+use crate::cross::{ReplyPolicy, reasoning_reply_policy};
 use crate::keepalive::{self, Pacer};
 use crate::openai_responses::DIALECT;
 use crate::openai_responses::error::replays_failed;
@@ -12,6 +14,8 @@ use crate::openai_responses::overrides::apply;
 use crate::openai_responses::response::{echo_fields, excludes_reasoning};
 use crate::sse::{SseEvent, SseItem, write_item};
 
+const ENCRYPTED: &str = "encrypted_content";
+
 pub(crate) struct Encoder {
     engine: Engine,
     exclude_reasoning: bool,
@@ -19,6 +23,7 @@ pub(crate) struct Encoder {
     created_at: u64,
     pacer: Pacer,
     finished: bool,
+    seals: Seals,
 }
 
 impl Encoder {
@@ -41,6 +46,7 @@ impl Encoder {
                 .unwrap_or_default(),
             pacer: Pacer::default(),
             finished: false,
+            seals: Seals::default(),
         }
     }
 
@@ -48,6 +54,8 @@ impl Encoder {
         let empty = kaeso_kpp::Extras::default();
         let extras = event_extras(event).unwrap_or(&empty);
         let exclude_reasoning = self.exclude_reasoning;
+        let seals = &mut self.seals;
+        let starts = starts_sealed(event);
         let mut emit = |scope: &str, mut node: Node, seq: i64| -> Result<Emitted, KppError> {
             if skipped(extras, scope) {
                 return Ok(Emitted::Skipped(node));
@@ -59,6 +67,7 @@ impl Encoder {
             if exclude_reasoning {
                 strip_reasoning_from_terminal(&mut node);
             }
+            seals.keep(starts, &mut node);
             write_obj(out, &node)?;
             node.remove(EVENT_KEY);
             node.remove(SSE_KEY);
@@ -67,6 +76,65 @@ impl Encoder {
         };
         self.engine.step(event, &mut emit)
     }
+}
+
+// The items of a stream whose reasoning reaches the app sealed, each with its seal once it ends.
+// OpenAI's models name the encrypted reasoning when an item starts already, and encrypt it anew for
+// the event that ends the stream; the app may take it from either.
+#[derive(Default)]
+struct Seals(Vec<(String, Option<String>)>);
+
+impl Seals {
+    fn keep(&mut self, starts: bool, node: &mut Node) {
+        if starts && let Some(mut item) = node.get("item") {
+            self.0.push((item.get_str("id").unwrap_or_default(), None));
+            if item.get_str(ENCRYPTED).is_some() {
+                item.remove(ENCRYPTED);
+                node.insert("item", item);
+            }
+            return;
+        }
+        if self.0.is_empty() {
+            return;
+        }
+        match node.get_str("type").as_deref() {
+            Some("response.output_item.done") => {
+                let Some(item) = node.get("item") else { return };
+                let id = item.get_str("id").unwrap_or_default();
+                if let Some((_, seal)) = self.0.iter_mut().find(|(i, _)| *i == id) {
+                    *seal = item
+                        .get_str(ENCRYPTED)
+                        .filter(|e| e.starts_with(REASONING_BLOB_PREFIX));
+                }
+            }
+            Some("response.completed" | "response.incomplete" | "response.failed") => {
+                let Some(mut response) = node.get("response") else {
+                    return;
+                };
+                let Some(output) = response.get("output") else {
+                    return;
+                };
+                let mut items = output.elements();
+                for item in items.iter_mut().filter(|i| i.get_str(ENCRYPTED).is_some()) {
+                    let id = item.get_str("id").unwrap_or_default();
+                    match self.0.iter().find(|(i, _)| *i == id) {
+                        Some((_, Some(seal))) => item.insert(ENCRYPTED, Node::str(seal)),
+                        Some((_, None)) => item.remove(ENCRYPTED),
+                        None => {}
+                    }
+                }
+                response.insert("output", Node::Arr(items));
+                node.insert("response", response);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn starts_sealed(event: &StreamEvent) -> bool {
+    matches!(event, StreamEvent::BlockStart(b)
+        if matches!(&b.block, BlockHeader::Reasoning(h)
+            if reasoning_reply_policy(h.origin.as_ref(), DIALECT) == ReplyPolicy::Seal))
 }
 
 fn strip_reasoning_from_terminal(node: &mut Node) {

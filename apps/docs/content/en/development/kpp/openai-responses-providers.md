@@ -9,16 +9,19 @@ Other providers than OpenAI speak [OpenAI Responses](openai-responses.md) with d
 
 Providers other than OpenAI that serve Responses record into `fixtures/openai_responses/providers/<id>/` ([fixtures](fixtures.md)). Their extra fields follow the rules of [OpenAI Responses](openai-responses.md); this page names what each one adds.
 
-Each provider in `PROVIDERS` names a `kaeso_codecs::openai_responses::ResponsesProfile` in its `responses` field, and the gateway hands it to the encoder with `EgressCtx::with_responses_profile`. `ResponsesProfile::OPENAI`, the default, sends requests as the app wrote them. `ResponsesProfile::compatible(name)` differs in `tool_namespaces: false` ([tool namespaces](cross-format.md#tool-namespaces)), `custom_tools: false` ([freeform tools](cross-format.md#freeform-tools)) and `stores_responses: false`, as only OpenAI is known to keep responses for `previous_response_id`; custom providers get `compatible`, since only OpenAI documents namespaces and freeform tools, with `openai_items()`.
+Each provider in `PROVIDERS` names a `kaeso_codecs::openai_responses::ResponsesProfile` in its `responses` field, and the gateway hands it to the encoder with `EgressCtx::with_responses_profile`. `ResponsesProfile::OPENAI`, the default, sends requests as the app wrote them, only without encrypted reasoning that [can't be OpenAI's](reasoning.md#sealed-reasoning). `ResponsesProfile::compatible(name)` differs in `tool_namespaces: false` ([tool namespaces](cross-format.md#tool-namespaces)), `custom_tools: false` ([freeform tools](cross-format.md#freeform-tools)) and `stores_responses: false`, as only OpenAI is known to keep responses for `previous_response_id`; custom providers get `compatible`, since only OpenAI documents namespaces and freeform tools, with `openai_items()`.
 
 | Setting | What the encoder does |
 |---|---|
 | `xai_web_search()` | Sends hosted search as xAI's `web_search` tool ([hosted web search](hosted-web-search.md)). |
 | `without_null_reasoning_content()` | Leaves out an explicit `content: null` of a reasoning item the app sends back. |
 | `tool_schema_root(root)` | Merges a function tool's root union that the provider can't take into one object schema; `ToolSchemaRoot::ObjectUnions` keeps a union of inline objects ([union tool schemas](cross-format.md#union-tool-schemas)). |
-| `without_openai_encrypted_reasoning()` | Leaves out reasoning items the app sends back with OpenAI's `encrypted_content`. It is a Fernet token ([Fernet spec](https://github.com/fernet/spec/blob/master/Spec.md)), so it starts with `gAAAAA`, as in every OpenAI recording in `fixtures/openai_responses/`. |
+| `without_openai_encrypted_reasoning()` | Leaves out reasoning items the app sends back with OpenAI's `encrypted_content`. It is a Fernet token ([Fernet spec](https://github.com/fernet/spec/blob/master/Spec.md)), so it starts with `gAAAAA`, as in every OpenAI recording in `fixtures/openai_responses/`. A model without a family in the catalogue then also reaches apps [without a seal](reasoning.md#sealed-reasoning), so it is only for a provider that writes nothing like it itself. |
+| `without_encrypted_reasoning()` | Leaves out reasoning items with any `encrypted_content`. For vLLM, which refuses every one, for Hetzner and for servers that may run vLLM. Includes `without_openai_encrypted_reasoning()`. |
+| `with_readable_reasoning()` | Sends the text or summary of a reasoning item left out for its `encrypted_content`, as one part of its `content`. For local servers and Hetzner. |
+| `reasoning_needs_text()` | Sends the summary of a reasoning item without text in its `content` there, and leaves the item out, named in `kaeso-left-out`, when it has neither. For llama.cpp and Jan, which refuse one. |
 | `without_hosted_tools()` | Leaves a hosted `web_search` out, as for Chat Completions ([tools left out](cross-format.md#tools-left-out)), and refuses any other hosted tool, such as `file_search`, before sending. For a provider that ignores them without a word. |
-| `openai_items()` | Sends `compaction`, `context_compaction`, `compaction_trigger` and `image_generation_call` items as the app wrote them. For a custom provider, which can be OpenAI behind a proxy; others get a message instead ([compacted conversations and generated images](codex.md#compacted-conversations-and-generated-images)). |
+| `openai_items()` | Sends `compaction`, `context_compaction`, `compaction_trigger` and `image_generation_call` items as the app wrote them. For a custom provider, which can be OpenAI behind a proxy; others get a message instead ([compacted conversations and generated images](codex.md#compacted-conversations-and-generated-images)). Its reasoning goes both ways as written too, [without a seal](reasoning.md#sealed-reasoning). |
 | `loose_tools(prefixes)` | Sends the function tools of a model whose id starts with one of these with `strict: false`, and names each in `kaeso-adapted`. For a model that refuses strict tools. |
 
 ## SpaceX
@@ -27,7 +30,7 @@ Sources: xAI's [Responses reference](https://docs.x.ai/developers/rest-api-refer
 
 | SpaceX field | KPP | Notes |
 |---|---|---|
-| `reasoning` items with `summary`, and `encrypted_content`, which `grok-4.3` always sends | as OpenAI's | SpaceX refuses an `encrypted_content` that another provider wrote with a 400 `invalid-argument` (`errors/recorded-reasoning-encrypted.json`, for OpenAI's). An app's history doesn't say which provider wrote an item, so items with OpenAI's are left out (`without_openai_encrypted_reasoning()`), as when a Codex thread switches from GPT to Grok. |
+| `reasoning` items with `summary`, and `encrypted_content`, which `grok-4.3` always sends | as OpenAI's | SpaceX refuses an `encrypted_content` that another provider wrote with a 400 `invalid-argument` (`errors/recorded-reasoning-encrypted.json`, for OpenAI's). An app's history doesn't say which provider wrote an item, so items without SpaceX's [seal](reasoning.md#sealed-reasoning) are left out, as when a Codex thread switches from GPT to Grok. |
 | `web_search_call` items, `url_citation` annotations | as OpenAI's | |
 | `namespace` tools (request) | flattened to function tools | SpaceX refuses them with a 422 (`unknown variant namespace`); its profile is `compatible` ([tool namespaces](cross-format.md#tool-namespaces)). |
 | `custom` tools (request) | function tools with one string argument, `input` | SpaceX refuses them with a 422 (`unknown variant custom`, seen live from Codex on 2026-12-02); its profile is `compatible` ([freeform tools](cross-format.md#freeform-tools)). |
@@ -43,7 +46,7 @@ Sources: xAI's [Responses reference](https://docs.x.ai/developers/rest-api-refer
 
 ## Hetzner
 
-Sources: Hetzner's [compatibility](https://docs.hetzner.com/ai/inference-api/api-usage/compatibility/) page, read 2026-12-23, and the live recordings in `fixtures/openai_responses/providers/hetzner/`. A Hetzner model is sent as Responses when its **Sends as** value says so; Hetzner's `generation` dialect is Chat Completions ([why](openai-chat-inference-clouds.md#hetzner)). Its profile is `compatible` with `without_hosted_tools()`, `without_openai_encrypted_reasoning()` and `loose_tools(["Aleph-Alpha/"])`.
+Sources: Hetzner's [compatibility](https://docs.hetzner.com/ai/inference-api/api-usage/compatibility/) page, read 2026-12-23, and the live recordings in `fixtures/openai_responses/providers/hetzner/`. A Hetzner model is sent as Responses when its **Sends as** value says so; Hetzner's `generation` dialect is Chat Completions ([why](openai-chat-inference-clouds.md#hetzner)). Its profile is `compatible` with `without_hosted_tools()`, `without_encrypted_reasoning()`, `with_readable_reasoning()` and `loose_tools(["Aleph-Alpha/"])`.
 
 | Hetzner field | KPP | Notes |
 |---|---|---|

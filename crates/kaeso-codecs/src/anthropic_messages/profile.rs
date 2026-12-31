@@ -65,6 +65,10 @@ pub struct MessagesProfile {
     /// The starts of the ids of models that refuse tools with `strict: true`; their tools go
     /// without it.
     pub loose_tools: &'static [&'static str],
+    /// Whether the provider may serve Claude, so that a thinking signature of a model the
+    /// catalogue gives no family may be Claude's own. Otherwise apps get it sealed, as another
+    /// model's.
+    pub serves_claude: bool,
 }
 
 /// The video media types MiniMax takes in a `video` block's base64 source: `MediaSource`'s
@@ -124,6 +128,7 @@ impl MessagesProfile {
         thinking_on_tool_turns: false,
         server_tools: true,
         loose_tools: &[],
+        serves_claude: true,
     };
 
     /// Another provider's Messages API, as Anthropic's until a setting says otherwise, except
@@ -222,6 +227,13 @@ impl MessagesProfile {
     #[must_use]
     pub const fn loose_tools(mut self, prefixes: &'static [&'static str]) -> Self {
         self.loose_tools = prefixes;
+        self
+    }
+
+    /// The provider never serves Claude ([`MessagesProfile::serves_claude`]).
+    #[must_use]
+    pub const fn without_claude(mut self) -> Self {
+        self.serves_claude = false;
         self
     }
 

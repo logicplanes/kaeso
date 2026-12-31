@@ -18,7 +18,7 @@ use super::request::{ENCRYPTED, NO_OBJECT, OBJECT};
 use super::server_items::SUMMARIES;
 use crate::adapt::Draft;
 use crate::codec::EgressCtx;
-use crate::cross::openai_encrypted;
+use crate::cross::{is_openai_family, openai_encrypted};
 use crate::wire::entries_of;
 
 // Codex's record of an item: its turn, when it was written, and what its parts are.
@@ -191,7 +191,7 @@ fn without_ciphertext(arguments: &RawJson, names: &[String]) -> Option<RawJson> 
 /// its record of each item, the encrypted tokens beside readable text and when the summaries of the
 /// reasoning come. A note takes the place of an argument that is encrypted, and an effort changed in
 /// the conversation becomes the request's ([`apply_effort_changes`]). The setting
-/// `reasoning.context` stays with OpenAI's models at any Responses provider.
+/// `reasoning.context` stays with OpenAI's models at any Responses provider ([`keeps_context`]).
 pub(crate) fn left_out(d: &mut Draft<'_>, target: DialectId, ctx: &EgressCtx) {
     let responses = target == DIALECT;
     if responses && ctx.responses_profile.openai_items {
@@ -227,19 +227,21 @@ pub(crate) fn left_out(d: &mut Draft<'_>, target: DialectId, ctx: &EgressCtx) {
     if d.get().messages.iter().any(|m| update(m).is_some()) {
         apply_effort_changes(d.edit());
     }
-    if !(responses && ctx.family.as_deref().is_some_and(is_openais)) {
+    if !(responses && keeps_context(&d.get().model, ctx)) {
         without_context(d);
     }
 }
 
-// The families of the model catalogue: `gpt-oss` is open, and other providers run it.
-fn is_openais(family: &str) -> bool {
-    let of = |name: &str| {
-        family
-            .strip_prefix(name)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
-    };
-    (of("gpt") && !of("gpt-oss")) || of("o")
+// Where the provider's encrypted reasoning can't be told from OpenAI's, a model the catalogue gives
+// no family goes by its id, such as OrcaRouter's `gpt-5.6-luna`.
+fn keeps_context(model: &str, ctx: &EgressCtx) -> bool {
+    if let Some(family) = &ctx.family {
+        return is_openai_family(family);
+    }
+    let name = model.rsplit('/').next().unwrap_or(model);
+    let numbered = |rest: &str| rest.starts_with(|c: char| c.is_ascii_digit());
+    ctx.responses_profile.may_encrypt_like_openai()
+        && (is_openai_family(name) || name.strip_prefix('o').is_some_and(numbered))
 }
 
 fn without_context(d: &mut Draft<'_>) {

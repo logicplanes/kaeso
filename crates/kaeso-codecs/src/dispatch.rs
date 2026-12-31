@@ -388,7 +388,7 @@ pub fn encode_request(
     dispatch!(dialect, encode_request(req, ctx))?
 }
 
-/// Decodes a reply, and puts the model's family ([`EgressCtx::family`]) on the reasoning in it.
+/// Decodes a reply, and puts the model's family ([`EgressCtx::target`]) on the reasoning in it.
 pub fn decode_response(
     dialect: DialectId,
     status: u16,
@@ -397,7 +397,7 @@ pub fn decode_response(
     ctx: &EgressCtx,
 ) -> Result<Reply, KppError> {
     let mut reply = dispatch!(dialect, decode_response(status, headers, body, ctx))??;
-    if let (Some(family), Reply::Generate(r)) = (&ctx.family, &mut reply) {
+    if let (Some(family), Reply::Generate(r)) = (ctx.family_on(dialect), &mut reply) {
         stamp_reply(r, &ctx.origin(dialect), family);
     }
     Ok(reply)
@@ -411,18 +411,18 @@ fn stamp_reply(reply: &mut kaeso_kpp::Response, decoded: &kaeso_kpp::Origin, fam
     }
 }
 
-/// A stream decoder that puts the model's family ([`EgressCtx::family`]) on the reasoning in
+/// A stream decoder that puts the model's family ([`EgressCtx::target`]) on the reasoning in
 /// its events.
 pub fn stream_decoder(
     dialect: DialectId,
     ctx: &EgressCtx,
 ) -> Result<Box<dyn StreamDecoder>, KppError> {
     let inner = dispatch!(dialect, stream_decoder(ctx))?;
-    Ok(match &ctx.family {
+    Ok(match ctx.family_on(dialect) {
         Some(family) => Box::new(Stamped {
             inner,
             origin: ctx.origin(dialect),
-            family: family.clone(),
+            family: family.to_owned(),
         }),
         None => inner,
     })

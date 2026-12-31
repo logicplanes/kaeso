@@ -14,6 +14,7 @@ Kaeso knows how the inference servers below differ from the format they speak. A
 - An app's output limit goes as `max_tokens`, which every one of them reads; Ollama ignores `max_completion_tokens`.
 - The end user's id stays out, and so does a Codex prompt cache key, which these servers don't use.
 - A model's thinking, in the field the software writes it to, reaches apps in every format: Claude Code sees it as thinking blocks, and Kaeso sends it back on later turns in the same field.
+- Reasoning another provider encrypted for its own models stays out, such as OpenAI's in a Codex thread that began on a GPT model; a readable summary of it still goes. vLLM refuses a request with any encrypted reasoning, so it gets none.
 - A prompt longer than the model's context reaches apps as a prompt that is too long, so Claude Code compacts the conversation and an [alias route](../concepts/alias-routes.md) can fall back to a model with a larger context. Kaeso knows the message of vLLM, SGLang, llama.cpp, LMDeploy and the servers built on them.
 
 | Server | Detected by | Listens on | Notes |

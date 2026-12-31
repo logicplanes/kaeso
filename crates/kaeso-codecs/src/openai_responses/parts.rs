@@ -7,9 +7,11 @@ use serde_json::value::RawValue;
 
 use super::DIALECT;
 use super::node::Node;
-use super::overrides::{Key, Overrides, string_key, text_parts_key};
+use super::overrides::{Key, Overrides, apply, string_key, text_parts_key};
+use super::profile::ResponsesProfile;
+use super::request::Names;
 use super::wire;
-use crate::cross::{ReplyPolicy, opaque_replayable, reply_policy};
+use crate::cross::{ReplyPolicy, opaque_replayable, reasoning_replayable, reply_policy};
 use crate::inline_media::Media;
 use crate::read::Piece;
 use crate::wire::{StringOr, type_tag};
@@ -496,17 +498,11 @@ pub(super) fn reasoning_item(
 
 pub(super) const KAESO_ID: &str = "kaeso_id";
 
-pub(super) fn reasoning_sendable(block: &ReasoningBlock) -> bool {
+fn reasoning_sendable(block: &ReasoningBlock) -> bool {
     !block.extras.form_flag(DIALECT, KAESO_ID)
         || block
             .opaque_of(OpaqueKind::OpenAiEncryptedReasoning)
             .is_some()
-}
-
-pub(super) fn has_openai_encryption(block: &ReasoningBlock) -> bool {
-    block.opaque.iter().any(|o| {
-        o.kind == OpaqueKind::OpenAiEncryptedReasoning && crate::cross::openai_encrypted(&o.data)
-    })
 }
 
 // A provider whose reasoning reaches apps sealed (`cross::sealed_reasoning`) never wrote an
@@ -544,6 +540,55 @@ fn opaque_for<'a>(block: &'a ReasoningBlock, kind: OpaqueKind, target: &Origin) 
         .iter()
         .find(|o| o.kind == kind && opaque_replayable(o, target))
         .map(|o| o.data.as_str())
+}
+
+/// What the provider gets of a reasoning item, none if it would refuse the item or find nothing in
+/// it. The reply names an item left out for no one's encryption.
+pub(super) fn sent_reasoning(
+    block: &ReasoningBlock,
+    target: &Origin,
+    stateless: bool,
+    names: &mut Names<'_>,
+) -> Option<Node> {
+    let profile = names.responses_profile();
+    let encrypted = block.opaque_of(OpaqueKind::OpenAiEncryptedReasoning);
+    let readable =
+        || readable_reasoning(block).filter(|_| profile.is_some_and(|p| p.readable_reasoning));
+    if !reasoning_replayable(block, target) {
+        let item = block.origin.as_ref().is_some_and(|o| o.dialect == DIALECT);
+        return readable().filter(|_| item);
+    }
+    if !reasoning_sendable(block) || (stateless && encrypted.is_none()) {
+        return None;
+    }
+    let refused = |p: ResponsesProfile| encrypted.is_some_and(|o| !p.takes_encrypted(&o.data));
+    if unsealed_for_a_sealing_target(block, target) || profile.is_some_and(refused) {
+        return readable();
+    }
+    if block.text.is_empty() && profile.is_some_and(|p| p.reasoning_needs_text) {
+        let sent = readable_reasoning(block);
+        if sent.is_none() {
+            let id = opaque_for(block, OpaqueKind::OpenAiReasoningItemId, target);
+            names.leave_out(id.map_or("reasoning".to_owned(), |id| format!("reasoning {id}")));
+        }
+        return sent;
+    }
+    let mut node = reasoning_node(block, target, None);
+    apply(&block.extras, DIALECT, "", &[], &mut node);
+    Some(node)
+}
+
+// A reasoning item with only what can be read of it, as one part of its `content`: llama.cpp
+// refuses an item without one and, like vLLM, reads the first part alone.
+// https://github.com/ggml-org/llama.cpp/blob/7d7f028753/tools/server/server-chat.cpp#L266
+fn readable_reasoning(block: &ReasoningBlock) -> Option<Node> {
+    let mut readable = block.text.concat();
+    if readable.is_empty() {
+        readable = block.summary.join("\n\n");
+    }
+    let id = block.opaque_of(OpaqueKind::OpenAiReasoningItemId);
+    let id = id.map(|o| o.data.as_str());
+    (!readable.trim().is_empty()).then(|| reasoning_item(id, &[], None, &[readable]))
 }
 
 pub(super) fn reasoning_node(
