@@ -79,6 +79,7 @@ const NOT_READ: &[(&str, &[&str])] = &[
         &[
             "tools.**",
             "functions.**",
+            "**.(additional_tools).tools.**",
             "**.tool_choice",
             "tool_choice.**",
             "function_call",
