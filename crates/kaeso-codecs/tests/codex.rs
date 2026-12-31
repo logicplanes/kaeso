@@ -1545,7 +1545,10 @@ fn an_encrypted_agent_message_is_refused_off_openai() {
     task["content"][1]["encrypted_content"] = json!("gAAAAABn".repeat(16));
     let req = decode_as(R, &body);
     let e = send(R, &req, &mut xai(&req)).unwrap_err();
-    assert!(e.message.contains("only OpenAI can read it"), "{e}");
+    assert!(
+        e.message.contains("only OpenAI's models can read it"),
+        "{e}"
+    );
     assert!(send(R, &req, &mut openai(&req)).is_ok());
 }
 
@@ -2105,18 +2108,143 @@ fn an_output_without_a_call_is_named_as_codex_names_it() {
     }
 }
 
+const LOST_OUTPUT: &str = "[This output is encrypted, and only OpenAI's models can read it, so you don't have it. Go on without it, and say so if you need it.]";
+
 #[test]
-fn an_encrypted_hook_output_is_refused_off_openai() {
+fn an_encrypted_hook_output_leaves_a_note_off_openai() {
     let req = decode(&codex_without_reasoning("codex-hook-encrypted"));
+    let want = format!("<external_session_memory>{LOST_OUTPUT}</external_session_memory>");
     for (name, target, mut ctx) in everywhere_but_openai(&req) {
-        let e = send(target, &req, &mut ctx).unwrap_err();
-        assert_eq!(e.unsupported_feature(), Some("encrypted tool output"));
-        assert_eq!(e.param.as_deref(), Some("input"));
-        assert_eq!(
-            e.message,
-            "This conversation holds an encrypted Codex hook output, which only OpenAI's Responses API can read. Continue it on an OpenAI model, or start a new one without that hook.",
-            "{name}"
+        let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let turns = turns(target, &sent).join("\n");
+        assert!(turns.contains(&want), "{name}: {turns}");
+        assert!(turns.contains("Go on where we stopped."), "{name}: {turns}");
+        assert!(!sent.to_string().contains("gAAAAAB"), "{name}: {sent}");
+        assert!(
+            ctx.left_out.iter().any(|l| l == "tool output at 1"),
+            "{name}: {:?}",
+            ctx.left_out
         );
+    }
+}
+
+#[test]
+fn encrypted_parts_of_a_result_leave_a_note_off_openai() {
+    let body = codex_without_reasoning("codex-encrypted-results");
+    let req = decode(&body);
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let text = sent.to_string();
+        assert_eq!(text.matches(LOST_OUTPUT).count(), 2, "{name}: {sent}");
+        for kept in ["Opening hours of the shop:", "Script completed"] {
+            assert!(text.contains(kept), "{name}: {sent}");
+        }
+        assert!(!text.contains("gAAAAAB"), "{name}: {sent}");
+        for call in ["tool output call_hours", "tool output call_script"] {
+            assert!(
+                ctx.left_out.iter().any(|l| l == call),
+                "{name}: {:?}",
+                ctx.left_out
+            );
+        }
+    }
+    let custom = ResponsesProfile::compatible("OpenAI").openai_items();
+    for mut ctx in [
+        openai(&req),
+        EgressCtx::new(&req).with_responses_profile(custom),
+    ] {
+        let sent = send(R, &req, &mut ctx).unwrap();
+        assert_eq!(sent["input"][2], body["input"][2]);
+    }
+}
+
+#[test]
+fn an_encrypted_message_leaves_a_note_off_openai() {
+    let message = "amsg_019a0e5b-7c05-7000-8000-000000000001";
+    let mut body = codex_without_reasoning("codex-root-agent-messages");
+    let note = "Sender: /root/prices\nPayload:\n[This message from /root/prices is encrypted, and only OpenAI's models can read it, so you don't have its text. If you need it and the turns that follow don't show what it was about, ask /root/prices to put it into its final answer, which isn't encrypted.]";
+    // The same on a later turn, or the prompt cache would lose the conversation's beginning.
+    for _ in 0..2 {
+        let req = decode(&body);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let turns = turns(target, &sent);
+            assert!(
+                turns
+                    .iter()
+                    .any(|t| t.starts_with("user: ") && t.contains(note)),
+                "{name}: {turns:#?}"
+            );
+            assert!(
+                turns
+                    .join("\n")
+                    .contains("Two of the 40 prices have no currency."),
+                "{name}: {turns:#?}"
+            );
+            assert!(
+                ctx.left_out
+                    .iter()
+                    .any(|l| *l == format!("agent message {message}")),
+                "{name}: {:?}",
+                ctx.left_out
+            );
+        }
+        let input = body["input"].as_array_mut().unwrap();
+        input.push(json!({ "type": "message", "role": "assistant", "content": [{ "type": "output_text", "text": "Two prices lack a currency." }] }));
+        input.push(user_turn("Thanks."));
+    }
+}
+
+#[test]
+fn an_encrypted_task_is_refused_off_openai_until_its_turn_is_over() {
+    let whole = codex_without_reasoning("codex-subagent-model-switch");
+    let items = whole["input"].as_array().unwrap().clone();
+    let (task, answered) = (3, items.len() - 1);
+    let with = |input: Vec<Value>| {
+        let mut body = whole.clone();
+        body["input"] = json!(input);
+        decode(&body)
+    };
+    let mail = |kind: &str| {
+        json!({ "type": "agent_message", "author": "/root", "recipient": "/root/prices", "content": [
+            { "type": "input_text", "text": format!("Message Type: {kind}\nTask name: /root/prices\nSender: /root\nPayload:\nCheck the stock as well.") }] })
+    };
+    let summary =
+        json!({ "type": "compaction", "id": "cmp_1", "encrypted_content": "gAAAAABn".repeat(16) });
+
+    let mut open: Vec<Vec<Value>> = (task..=answered).map(|n| items[..n].to_vec()).collect();
+    open.push([&items[..task], &[user_turn("Go on.")]].concat());
+    open.push([&items[..answered], &[mail("MESSAGE")]].concat());
+    open.push([&items[..task], std::slice::from_ref(&summary)].concat());
+    for input in open {
+        let req = with(input);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let e = send(target, &req, &mut ctx).unwrap_err();
+            assert_eq!(e.unsupported_feature(), Some("encrypted agent message"));
+            for says in [
+                "OpenAI encrypted this subagent's task",
+                "Start the subagent on an OpenAI model",
+                "`non_code_mode_only = false`",
+            ] {
+                assert!(e.message.contains(says), "{name}: {e}");
+            }
+        }
+    }
+
+    let over = [
+        items.clone(),
+        [&items[..answered], &[mail("NEW_TASK")]].concat(),
+        [&items[..task], &[summary, user_turn("Go on.")]].concat(),
+    ];
+    let note = "[This task from /root is encrypted, and only OpenAI's models can read it, so you don't have its text. An OpenAI model has already worked on it, and the turns that follow show what came of it.]";
+    for input in over {
+        let req = with(input);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let turns = turns(target, &sent).join("\n");
+            assert!(turns.contains(note), "{name}: {turns}");
+            assert!(!sent.to_string().contains("gAAAAAB"), "{name}: {sent}");
+        }
     }
 }
 

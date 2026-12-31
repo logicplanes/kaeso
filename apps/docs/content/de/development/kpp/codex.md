@@ -41,7 +41,12 @@ Wenn Codex Subagenten startet, schreiben sich die Agenten mit `agent_message`-In
 - **Text.** Die `input_text`- und `output_text`-Teile der Nachricht und ihre `encrypted_content`-Teile, in die Codex den Klartext der Aufgabe schreibt. Der eigene Kopf von Codex (`Message Type: …`, `Sender: …`) bleibt am Anfang; ohne ihn beginnt der Text mit `Message from <author> to <recipient>:`.
 - **Weggelassen.** Die `id` des Items, die nur OpenAI auflösen kann. Jede Nachricht wird im Header `kaeso-adapted` der Antwort genannt, etwa `agent message amsg_…`.
 
-Ein `encrypted_content`, das Chiffretext ist (eine ununterbrochene Base64-Folge), kann nur OpenAI lesen; überall sonst ist es `Unsupported`, ebenso ein Teil anderen Typs. OpenAI verschlüsselt, was ein GPT-Modell in die Parameter schreibt, die Codex mit `encrypted: true` kennzeichnet: die `message` von `spawn_agent`, `send_message` und `followup_task`.
+OpenAI verschlüsselt, was ein GPT-Modell in die Parameter schreibt, die Codex mit `encrypted: true` kennzeichnet: die `message` von `spawn_agent`, `send_message` und `followup_task`. Ein solches `encrypted_content`, eine ununterbrochene Base64-Folge, kann nur OpenAI lesen. Überall sonst gilt:
+
+- **Eine Aufgabe, die der Agent noch vor sich hat oder gerade bearbeitet,** ist `Unsupported`, weil das Modell arbeiten würde, ohne seine Aufgabe zu kennen. Der Fehler nennt die Auswege. Eine Aufgabe (`NEW_TASK`) ist vorbei, sobald auf das, was ein Modell daraus gemacht hat, eine neue Nachricht des Benutzers oder eine neue Aufgabe folgt.
+- **Jede andere verschlüsselte Nachricht**, etwa eine erledigte Aufgabe oder eine `MESSAGE` eines Subagenten, behält den Kopf von Codex. Statt ihres Textes steht dort ein Hinweis, dass nur Modelle von OpenAI ihn lesen können. `kaeso-left-out` nennt die Nachricht.
+
+Ein Teil anderen Typs ist `Unsupported`.
 
 Ein API-Schlüssel von OpenAI bekommt die Items wie gesendet. Die Route eines ChatGPT-Abos lehnt sie ab. Ist der Anbieter-Schlüssel ein ChatGPT-Konto, wird deshalb jedes an derselben Stelle zu Items, die diese Route annimmt:
 
@@ -49,7 +54,7 @@ Ein API-Schlüssel von OpenAI bekommt die Items wie gesendet. Die Route eines Ch
 - **Chiffretext** bleibt verschlüsselt. OpenAI liest ihn auch in den Argumenten eines Aufrufs eines der `collaboration`-Tools von Codex. Er geht deshalb als `message` eines `send_message`-Aufrufs, dessen `call_id` aus der `id` des Items entsteht, gefolgt von der Ausgabe des Aufrufs, `Delivered.`, und einer `user`-Nachricht mit dem Kopf von Codex, die auf den Aufruf verweist. Eine Nachricht, die der Agent selbst geschrieben hat, besteht nur aus Aufruf und Ausgabe.
 - **Dieselben Bytes in jedem Zug.** Nichts in den umgewandelten Items hängt von der Zeit oder der Anfrage ab, sodass der Anfang des Gesprächs im Prompt-Cache bleibt.
 
-Fixtures: `openai_responses/providers/xai/requests/codex-multi-agent.json` (die erste Anfrage eines Subagenten) und `codex-multi-agent-root.json` (ein späterer Zug des Root-Agenten), mit Chiffretext `openai_responses/requests/codex-subagent-encrypted-task.json` und `codex-root-agent-messages.json`.
+Fixtures: `openai_responses/providers/xai/requests/codex-multi-agent.json` (die erste Anfrage eines Subagenten) und `codex-multi-agent-root.json` (ein späterer Zug des Root-Agenten), mit Chiffretext `openai_responses/requests/codex-subagent-encrypted-task.json`, `codex-root-agent-messages.json` und `codex-subagent-model-switch.json`.
 
 ## Text von außen
 
@@ -60,7 +65,7 @@ Codex schreibt Text, dem es nicht vertraut, etwa das Ziel eines Threads (`goal_o
 - **Meldungen eines laufenden Skripts.** Ein Skript, das `exec` von Codex ausführt, kann sich währenddessen melden: mit einem weiteren `custom_tool_call_output` namens `exec` für einen Aufruf, der sein Ergebnis schon hat. Andere Anbieter nehmen ein Ergebnis je Aufruf an, daher wird auch eine Meldung eine Nachricht, `<external_exec>…</external_exec>`.
 - **Weggelassen.** `id`, `namespace` und andere Felder, die das Item beschreiben. Jedes Item steht in `kaeso-adapted`, etwa `tool output fco_…`.
 
-Eine Ausgabe mit `encrypted_content`, etwa die eines Memory-Hooks, kann nur OpenAI lesen; überall sonst ist sie `Unsupported`. Fixtures: `codex-goal.json`, `codex-goal-between-results.json`, `codex-tool-output-parts.json` und `codex-hook-encrypted.json` in `openai_responses/requests`.
+MCP-Server und Hooks können eine Ausgabe schreiben, die nur Modelle von OpenAI lesen: einen `encrypted_content`-Teil. Für jeden anderen Anbieter steht an seiner Stelle ein Hinweis, hier und in den Ergebnissen von Aufrufen, und `kaeso-left-out` nennt die Ausgabe. Fixtures: `codex-encrypted-results.json`, `codex-goal.json`, `codex-goal-between-results.json`, `codex-tool-output-parts.json` und `codex-hook-encrypted.json` in `openai_responses/requests`.
 
 ## Tool-Suche
 

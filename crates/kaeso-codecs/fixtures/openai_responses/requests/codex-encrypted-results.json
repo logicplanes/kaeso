@@ -1,0 +1,151 @@
+{
+  "model": "kimi-k3.1-pro",
+  "instructions": "You are Codex, a coding agent. You and the user share a workspace.",
+  "input": [
+    {
+      "type": "message",
+      "id": "msg_019a0e60-7d01-7000-8000-000000000001",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "When does the shop open?"
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "id": "fc_0c1",
+      "status": "completed",
+      "call_id": "call_hours",
+      "namespace": "mcp__example_shop",
+      "name": "hours",
+      "arguments": "{\"day\":\"Monday\"}"
+    },
+    {
+      "type": "function_call_output",
+      "id": "fco_019a0e60-7d02-7000-8000-000000000002",
+      "call_id": "call_hours",
+      "output": [
+        {
+          "type": "input_text",
+          "text": "Opening hours of the shop:"
+        },
+        {
+          "type": "encrypted_content",
+          "encrypted_content": "gAAAAAB3ZXFTuuLvnrIqgSQIHNENsyyFK8Stf-Xule6uNgoLUh4Bz2bEqWqPJMzVHVsuoN5wsEK3zQkoShfQ1Jxk8e7vjtplKFivMq5yn89X-a7Px3VSIb18CyAhkSFpFMZBNPblMJ8IuSQKHIdJfbYJJIDUks5pVPSO7-wfGCbYp0dNzAM8znnmhdN=="
+        }
+      ]
+    },
+    {
+      "type": "custom_tool_call",
+      "id": "ctc_0c2",
+      "status": "completed",
+      "call_id": "call_script",
+      "name": "exec",
+      "input": "image(await tools.notes())"
+    },
+    {
+      "type": "custom_tool_call_output",
+      "id": "ctco_019a0e60-7d03-7000-8000-000000000003",
+      "call_id": "call_script",
+      "output": [
+        {
+          "type": "encrypted_content",
+          "encrypted_content": "gAAAAABjyX9Kea8ePAFqotOrRHB0sLXnLF4aGwwjcShiXVyFAb1l3MV-WvZAZFL1KhOuPflyzmZTS-UQBxpTC_-4y4UT5mKpEXfC4Gzy5wsl9rH_kPwEYhlFRrngAdrE4IbzassKkaGtirgiV4my_oe2p8ta4_99nVkQ1KRwfB4axhqOjKe5OdXM4FR=="
+        },
+        {
+          "type": "input_text",
+          "text": "Script completed"
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e60-7d04-7000-8000-000000000004",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "It opens at nine."
+        }
+      ],
+      "phase": "final_answer"
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e60-7d05-7000-8000-000000000005",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "And on Sunday?"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "name": "exec_command",
+      "description": "Runs a command.",
+      "strict": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "cmd": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cmd"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "type": "custom",
+      "name": "exec",
+      "description": "Runs a script.",
+      "format": {
+        "type": "text"
+      }
+    },
+    {
+      "type": "namespace",
+      "name": "mcp__example_shop",
+      "description": "The shop.",
+      "tools": [
+        {
+          "type": "function",
+          "name": "hours",
+          "description": "The opening hours.",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "day": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "day"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ]
+    }
+  ],
+  "tool_choice": "auto",
+  "parallel_tool_calls": true,
+  "reasoning": {
+    "effort": "high"
+  },
+  "store": false,
+  "stream": true,
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "prompt_cache_key": "019a0e61-7d00-7000-8000-000000000000"
+}

@@ -47,7 +47,14 @@ Codex sendet bei jedem Zug Teile, die nur OpenAI kennt. Kaeso übersetzt sie fü
 Sie können das Modell mitten in einem Thread wechseln, von GPT zu Kimi, Claude oder Grok und zurück. Zwei Dinge bleiben bei den Modellen von OpenAI, weil OpenAI sie verschlüsselt:
 
 - **Eine Zusammenfassung von OpenAI.** Hat Codex einen Thread bei OpenAI selbst zusammenfassen lassen, erfährt ein anderes Modell, dass ein früherer Teil fehlt. Soll der Thread woanders weitergehen, wechseln Sie zuerst das Modell und lassen ihn dann zusammenfassen. So schreibt das neue Modell eine Zusammenfassung, die jedes Modell lesen kann.
-- **Die Nachrichten eines GPT-Modells an seine Subagenten.** Lassen Sie auch die Subagenten eines solchen Threads auf GPT-Modellen laufen.
+- **Die Nachrichten eines GPT-Modells an seine Subagenten.** Startet ein GPT-Modell einen Subagenten auf einem anderen Modell, kann dieses seine Aufgabe nicht lesen, und Kaeso lehnt die Anfrage ab. Lassen Sie solche Subagenten auch auf GPT-Modellen laufen, oder lassen Sie Codex die Aufgaben im Klartext weitergeben. Die Einstellung gilt für neue Threads:
+
+  ```toml
+  [features.multi_agent_v2]
+  non_code_mode_only = false
+  ```
+
+  Hat ein Subagent seine Aufgabe erledigt, geht sein Thread mit jedem Modell weiter.
 
 Lehnt Kaeso eine Anfrage mit `compaction_trigger` ab, hält Codex Ihren Anbieter wegen seines `name` oder einer Einstellung für OpenAI. Lassen Sie das Modell die Zusammenfassungen schreiben:
 

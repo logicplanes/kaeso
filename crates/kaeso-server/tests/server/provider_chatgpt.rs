@@ -1745,25 +1745,27 @@ async fn a_codex_session_with_agents_moves_from_the_plan_to_an_api_key_and_back(
 }
 
 #[tokio::test]
-async fn a_codex_session_with_agents_falls_back_to_another_provider_unless_openai_encrypted_it() {
+async fn a_codex_session_with_agents_falls_back_to_another_provider_but_not_with_an_encrypted_task()
+{
     let p = plan().await;
     p.alias_with_fallback("codex", 60).await;
     p.oauth.reply_with(Reply::UsageLimit);
-    let mut body = codex("codex-root-agent-messages", "codex");
-    let r = p.call("/v1/responses", false, body.clone()).await;
+    let task = codex("codex-subagent-encrypted-task", "codex");
+    let r = p.call("/v1/responses", false, task).await;
     assert!(!r.status.is_success(), "{}", r.text());
-    assert_eq!(p.api.received().len(), 0, "Claude can't read the message");
+    assert_eq!(p.api.received().len(), 0, "Claude can't read the task");
 
-    let input = body["input"].as_array_mut().unwrap();
-    input.retain(|i| i["id"] != "amsg_019a0e5b-7c05-7000-8000-000000000001");
+    let body = codex("codex-root-agent-messages", "codex");
     let r = p.call("/v1/responses", false, body).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     let sent = p.api.received().last().unwrap().body.clone();
     let sent = String::from_utf8(sent.to_vec()).unwrap();
-    assert!(
-        sent.contains("Two of the 40 prices have no currency."),
-        "{sent}"
-    );
+    for text in [
+        "This message from /root/prices is encrypted",
+        "Two of the 40 prices have no currency.",
+    ] {
+        assert!(sent.contains(text), "{sent}");
+    }
     p.services.cleanup().await;
 }
 
@@ -1791,12 +1793,19 @@ async fn a_codex_session_with_agents_moves_from_the_plan_to_grok_and_back() {
     }
     let gpt = "openai/gpt-6.2-sol";
     let mut body = codex("codex-root-agent-messages", gpt);
-    body["input"].as_array_mut().unwrap().retain(|i| {
-        // Only OpenAI reads this one, so Grok refuses the conversation with it.
-        i["id"] != "amsg_019a0e5b-7c05-7000-8000-000000000001"
-    });
     let r = p.call("/v1/responses", false, body.clone()).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+
+    let task = codex("codex-subagent-encrypted-task", "xai/grok-4.3");
+    let r = p.call("/v1/responses", false, task).await;
+    // Codex shows a 400 at once and doesn't send the request again.
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+    let error = r.json()["error"]["message"].to_string();
+    assert!(
+        error.contains("Start the subagent on an OpenAI model"),
+        "{error}"
+    );
+    assert_eq!(p.api.received().len(), 0, "Grok can't read the task");
 
     body["model"] = json!("xai/grok-4.3");
     let r = p.call("/v1/responses", false, body.clone()).await;

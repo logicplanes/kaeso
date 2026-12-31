@@ -175,6 +175,7 @@ pub(crate) fn for_target<'a>(
             }
             history::openai_items_as_messages(&mut draft, "Anthropic", Reads::Nothing)?;
             history::as_function_calls(&mut draft)?;
+            server_items::encrypted_results(&mut draft);
             server_items::audio_parts(&mut draft, "Anthropic")?;
             object_arguments(&mut draft, target)?;
             fold_later_system(&mut draft, target)?;
@@ -189,6 +190,7 @@ pub(crate) fn for_target<'a>(
             let provider = named_as(ctx.chat_profile.provider, "Chat Completions");
             history::openai_items_as_messages(&mut draft, provider, Reads::Nothing)?;
             history::as_function_calls(&mut draft)?;
+            server_items::encrypted_results(&mut draft);
             server_items::audio_parts(&mut draft, provider)?;
             history::without_unsaid_turns(&mut draft, &ctx.target(target));
             let refused = ctx.chat_profile.request.refused_fields;
@@ -206,6 +208,7 @@ pub(crate) fn for_target<'a>(
             web_search::for_gemini(&mut draft)?;
             history::openai_items_as_messages(&mut draft, "Gemini", Reads::Nothing)?;
             history::as_function_calls(&mut draft)?;
+            server_items::encrypted_results(&mut draft);
             server_items::audio_parts(&mut draft, "Gemini")?;
             one_call_at_a_time(&mut draft);
             freeform::as_functions(&mut draft, target)?;
@@ -216,6 +219,7 @@ pub(crate) fn for_target<'a>(
             web_search::left_out(&mut draft, target)?;
             history::openai_items_as_messages(&mut draft, "Amazon Bedrock", Reads::Nothing)?;
             history::as_function_calls(&mut draft)?;
+            server_items::encrypted_results(&mut draft);
             server_items::audio_parts(&mut draft, "Amazon Bedrock")?;
             one_call_at_a_time(&mut draft);
             freeform::as_functions(&mut draft, target)?;
@@ -237,6 +241,9 @@ pub(crate) fn for_target<'a>(
             }
             if let InputItems::Only(allowed) = profile.input_items {
                 history::only_items(&mut draft, allowed, profile.provider)?;
+            }
+            if !matches!(profile.input_items, InputItems::AsSent) && !profile.openai_items {
+                server_items::encrypted_results(&mut draft);
             }
             if !profile.custom_tools {
                 freeform::as_functions(&mut draft, target)?;

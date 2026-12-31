@@ -41,7 +41,12 @@ Codex 运行子智能体时，智能体之间用 `agent_message` 输入 item 通
 - **文本。** 消息的 `input_text` 和 `output_text` 部分，以及 Codex 写入任务明文的 `encrypted_content` 部分。Codex 自己的头部（`Message Type: …`、`Sender: …`）保留在开头；没有头部时，文本以 `Message from <author> to <recipient>:` 开头。
 - **省略。** item 的 `id`，只有 OpenAI 能解析。每条消息都在回复的 `kaeso-adapted` 头部中列出，例如 `agent message amsg_…`。
 
-若 `encrypted_content` 是密文（一段连续的 base64），只有 OpenAI 能读取，因此在其他地方都是 `Unsupported`，其他类型的部分同样如此。GPT 模型写入 Codex 标记为 `encrypted: true` 的参数的内容由 OpenAI 加密，即 `spawn_agent`、`send_message` 和 `followup_task` 的 `message`。
+GPT 模型写入 Codex 标记为 `encrypted: true` 的参数的内容由 OpenAI 加密，即 `spawn_agent`、`send_message` 和 `followup_task` 的 `message`。这样的 `encrypted_content` 是一段连续的 base64，只有 OpenAI 能读取。在其他服务商处：
+
+- **智能体尚未完成的任务**为 `Unsupported`，因为模型会在不知道任务内容的情况下工作。错误信息会说明解决办法。模型处理任务（`NEW_TASK`）之后，一旦出现新的用户消息或新任务，该任务即告结束。
+- **其他加密消息**（例如已结束的任务或子智能体的 `MESSAGE`）保留 Codex 的头部，正文由一条说明代替：只有 OpenAI 的模型能读取它。`kaeso-left-out` 列出该消息。
+
+其他类型的部分为 `Unsupported`。
 
 OpenAI 的 API 密钥原样收到这些项。ChatGPT 套餐的路由会拒绝它们，因此当服务商密钥是 ChatGPT 账户时，每一项都在原位置变成该路由接受的项：
 
@@ -49,7 +54,7 @@ OpenAI 的 API 密钥原样收到这些项。ChatGPT 套餐的路由会拒绝它
 - **密文**保持加密。OpenAI 也能在对 Codex 某个 `collaboration` 工具的调用参数中读取它，因此它作为一次 `send_message` 调用的 `message` 发送，其 `call_id` 由该项的 `id` 生成；随后是该调用的输出 `Delivered.`，以及一条带有 Codex 头部、指向该调用的 `user` 消息。智能体自己写的消息只有调用及其输出。
 - **每一轮的字节都相同。** 转换后的项不依赖时间或请求，因此对话的开头会留在提示词缓存中。
 
-Fixtures：`openai_responses/providers/xai/requests/codex-multi-agent.json`（子智能体的第一次请求）和 `codex-multi-agent-root.json`（根智能体之后的一轮），含密文的有 `openai_responses/requests/codex-subagent-encrypted-task.json` 和 `codex-root-agent-messages.json`。
+Fixtures：`openai_responses/providers/xai/requests/codex-multi-agent.json`（子智能体的第一次请求）和 `codex-multi-agent-root.json`（根智能体之后的一轮），含密文的有 `openai_responses/requests/codex-subagent-encrypted-task.json`、`codex-root-agent-messages.json` 和 `codex-subagent-model-switch.json`。
 
 ## 外部文本
 
@@ -60,7 +65,7 @@ Codex 把它不信任的文本（例如线程的目标 `goal_objective`、已批
 - **运行中脚本的通知。** Codex 的 `exec` 所运行的脚本可以在运行期间发出通知：对已有结果的调用再发送一个名为 `exec` 的 `custom_tool_call_output`。其他服务商对每次调用只接受一个结果，因此通知也变为一条消息：`<external_exec>…</external_exec>`。
 - **省略。** `id`、`namespace` 以及描述该 item 的其他字段。每个 item 都列在 `kaeso-adapted` 中，例如 `tool output fco_…`。
 
-带有 `encrypted_content` 的输出（例如记忆钩子的输出）只有 OpenAI 能读取，在其他服务商处均为 `Unsupported`。Fixture：`openai_responses/requests` 中的 `codex-goal*.json`、`codex-tool-output-parts.json` 和 `codex-hook-encrypted.json`。
+MCP 服务器和钩子可以写出只有 OpenAI 的模型能读取的输出，即 `encrypted_content` 部分。对其他所有服务商，该部分由一条说明代替，调用结果中的也是如此，`kaeso-left-out` 列出该输出。Fixture：`openai_responses/requests` 中的 `codex-encrypted-results.json`、 `codex-goal*.json`、`codex-tool-output-parts.json` 和 `codex-hook-encrypted.json`。
 
 ## 工具搜索
 

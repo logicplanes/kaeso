@@ -41,7 +41,12 @@ When Codex runs subagents, the agents write to each other with `agent_message` i
 - **Text.** The message's `input_text` and `output_text` parts, and its `encrypted_content` parts, which Codex fills with the task's plain text. Codex's own header (`Message Type: …`, `Sender: …`) stays at the start; without one, the text starts with `Message from <author> to <recipient>:`.
 - **Left out.** The item's `id`, which only OpenAI can resolve. Each message is named in the reply's `kaeso-adapted` header, such as `agent message amsg_…`.
 
-An `encrypted_content` that is ciphertext, one unbroken run of base64, can be read only at OpenAI, so it is `Unsupported` everywhere else, as is a part of another type. OpenAI encrypts what a GPT model writes into the parameters Codex marks `encrypted: true`, the `message` of `spawn_agent`, `send_message` and `followup_task`.
+OpenAI encrypts what a GPT model writes into the parameters Codex marks `encrypted: true`, the `message` of `spawn_agent`, `send_message` and `followup_task`. Such an `encrypted_content`, one unbroken run of base64, can be read only at OpenAI. Everywhere else:
+
+- **A task the agent still has to do or is working on** is `Unsupported`, because the model would work without knowing its task. The error names the ways out. A task (`NEW_TASK`) is over once a new user message or task follows what a model made of it.
+- **Any other encrypted message**, such as a finished task or a `MESSAGE` from a subagent, keeps Codex's header, and a note stands for its text: that only OpenAI's models can read it. `kaeso-left-out` names the message.
+
+A part of another type is `Unsupported`.
 
 An OpenAI API key gets the items as sent. The route of a ChatGPT plan refuses them, so for a provider key that is a ChatGPT account each becomes items that route takes, in the same place:
 
@@ -49,7 +54,7 @@ An OpenAI API key gets the items as sent. The route of a ChatGPT plan refuses th
 - **Ciphertext** stays encrypted. OpenAI also reads it in the arguments of a call to one of Codex's `collaboration` tools, so it goes as the `message` of a `send_message` call with a `call_id` made from the item's `id`, followed by the call's output, `Delivered.`, and a `user` message with Codex's header that points to the call. A message the agent wrote itself is the call and its output only.
 - **The same bytes on every turn.** Nothing in the converted items depends on the time or the request, so the prompt cache keeps the conversation's beginning.
 
-Fixtures: `openai_responses/providers/xai/requests/codex-multi-agent.json` (a subagent's first request) and `codex-multi-agent-root.json` (the root agent's later turn), and with ciphertext `openai_responses/requests/codex-subagent-encrypted-task.json` and `codex-root-agent-messages.json`.
+Fixtures: `openai_responses/providers/xai/requests/codex-multi-agent.json` (a subagent's first request) and `codex-multi-agent-root.json` (the root agent's later turn), and with ciphertext `openai_responses/requests/codex-subagent-encrypted-task.json`, `codex-root-agent-messages.json` and `codex-subagent-model-switch.json`.
 
 ## Text from outside
 
@@ -60,7 +65,7 @@ Codex writes text it doesn't trust, such as a thread's goal (`goal_objective`), 
 - **Reports of a running script.** A script that Codex's `exec` runs can report while it works, with a further `custom_tool_call_output` for a call that has its result, named `exec`. Other providers take one result for each call, so a report is a message as well, `<external_exec>…</external_exec>`.
 - **Left out.** The item's `id`, `namespace` and other fields that describe it. Each item is named in `kaeso-adapted`, such as `tool output fco_…`.
 
-An output with `encrypted_content`, such as a memory hook's, can be read only at OpenAI and is `Unsupported` everywhere else. Fixtures: `codex-goal.json`, `codex-goal-between-results.json`, `codex-tool-output-parts.json` and `codex-hook-encrypted.json` in `openai_responses/requests`.
+MCP servers and hooks can write an output only OpenAI's models read, an `encrypted_content` part. For every other provider a note stands in the part's place, here and in the results of calls, and `kaeso-left-out` names the output. Fixtures: `codex-encrypted-results.json`, `codex-goal.json`, `codex-goal-between-results.json`, `codex-tool-output-parts.json` and `codex-hook-encrypted.json` in `openai_responses/requests`.
 
 ## Tool search
 

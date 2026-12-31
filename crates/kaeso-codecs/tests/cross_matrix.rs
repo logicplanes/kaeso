@@ -188,6 +188,66 @@ const CHANGED_TURNS: &[(&str, DialectId, &str)] = &[
         "searches become calls of a function and their results",
     ),
     (
+        "codex-root-agent-messages",
+        DialectId::AnthropicMessages,
+        "agent messages become messages, a note where one is encrypted",
+    ),
+    (
+        "codex-root-agent-messages",
+        DialectId::OpenAiChat,
+        "agent messages become messages, a note where one is encrypted",
+    ),
+    (
+        "codex-root-agent-messages",
+        DialectId::Gemini,
+        "agent messages become messages, a note where one is encrypted",
+    ),
+    (
+        "codex-subagent-model-switch",
+        DialectId::AnthropicMessages,
+        "agent messages become messages, a note where one is encrypted",
+    ),
+    (
+        "codex-subagent-model-switch",
+        DialectId::OpenAiChat,
+        "agent messages become messages, a note where one is encrypted",
+    ),
+    (
+        "codex-subagent-model-switch",
+        DialectId::Gemini,
+        "agent messages become messages, a note where one is encrypted",
+    ),
+    (
+        "codex-hook-encrypted",
+        DialectId::AnthropicMessages,
+        "a note stands for an encrypted output",
+    ),
+    (
+        "codex-hook-encrypted",
+        DialectId::OpenAiChat,
+        "a note stands for an encrypted output",
+    ),
+    (
+        "codex-hook-encrypted",
+        DialectId::Gemini,
+        "a note stands for an encrypted output",
+    ),
+    (
+        "codex-encrypted-results",
+        DialectId::AnthropicMessages,
+        "a note stands for an encrypted output",
+    ),
+    (
+        "codex-encrypted-results",
+        DialectId::OpenAiChat,
+        "a note stands for an encrypted output",
+    ),
+    (
+        "codex-encrypted-results",
+        DialectId::Gemini,
+        "a note stands for an encrypted output",
+    ),
+    (
         "codex-goal",
         DialectId::AnthropicMessages,
         "tool outputs that answer no call become messages",

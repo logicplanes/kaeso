@@ -47,7 +47,14 @@ Codex 每一轮都会发送只有 OpenAI 认识的部分。Kaeso 会为其他模
 您可以在线程中途切换模型，从 GPT 换到 Kimi、Claude 或 Grok，再换回来。有两样内容只属于 OpenAI 的模型，因为 OpenAI 对它们加密：
 
 - **由 OpenAI 生成的摘要。** 如果 Codex 直接在 OpenAI 处压缩了线程，其他模型只会得知较早的部分缺失。如果线程要在别处继续，请先切换模型，再压缩线程，这样新模型写出的摘要所有模型都能读取。
-- **GPT 模型发给其子智能体的消息。** 请让这类线程的子智能体也使用 GPT 模型。
+- **GPT 模型发给其子智能体的消息。** 如果 GPT 模型在其他模型上启动子智能体，该模型无法读取任务，Kaeso 会拒绝请求。请让这类子智能体也使用 GPT 模型，或让 Codex 以明文传递任务。此设置对新线程生效：
+
+  ```toml
+  [features.multi_agent_v2]
+  non_code_mode_only = false
+  ```
+
+  子智能体完成任务后，其线程可以用任何模型继续。
 
 如果 Kaeso 拒绝了带 `compaction_trigger` 的请求，说明 Codex 因 `name` 或某项设置把您的服务商当成了 OpenAI。请让模型来写摘要：
 

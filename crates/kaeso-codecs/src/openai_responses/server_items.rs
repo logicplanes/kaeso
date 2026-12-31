@@ -10,6 +10,8 @@ use crate::cross::openai_encrypted;
 use crate::wire::type_tag;
 
 const COMPACTION: &str = "compaction";
+/// The items with a summary that stands for the turns it replaced.
+pub(super) const SUMMARIES: &[&str] = &[COMPACTION, "compaction_summary", "context_compaction"];
 const IMAGE_CALL: &str = "image_generation_call";
 
 /// Which of the items OpenAI makes itself a provider reads.
@@ -133,7 +135,7 @@ pub(super) fn converted(
             continue;
         }
         match type_tag(item.raw.as_raw()).ok().flatten().as_deref() {
-            Some(ty @ (COMPACTION | "compaction_summary" | "context_compaction")) => {
+            Some(ty) if SUMMARIES.contains(&ty) => {
                 out.extend(compaction(item, ty, at, reads)?);
             }
             Some("compaction_trigger") => {
@@ -158,15 +160,64 @@ struct AudioPart {
     audio_url: Option<String>,
 }
 
-fn is_audio(b: &Block) -> Option<&RawItem> {
+fn raw_part<'a>(b: &'a Block, ty: &str) -> Option<&'a RawItem> {
     match b {
         Block::Unknown(item)
             if item.origin.is(DIALECT)
-                && type_tag(item.raw.as_raw()).ok().flatten().as_deref() == Some("input_audio") =>
+                && type_tag(item.raw.as_raw()).ok().flatten().as_deref() == Some(ty) =>
         {
             Some(item)
         }
         _ => None,
+    }
+}
+
+fn is_audio(b: &Block) -> Option<&RawItem> {
+    raw_part(b, "input_audio")
+}
+
+const LOST_OUTPUT: &str = "[This output is encrypted, and only OpenAI's models can read it, so you don't have it. Go on without it, and say so if you need it.]";
+
+/// Puts a note in the place of each part of a tool's output that is encrypted, as those of MCP
+/// servers and hooks that write for OpenAI's models are. Says whether there was one.
+pub(super) fn without_encrypted_parts(parts: &mut [Block]) -> bool {
+    let mut lost = false;
+    for part in parts {
+        if raw_part(part, "encrypted_content").is_some() {
+            *part = Block::text(LOST_OUTPUT);
+            lost = true;
+        }
+    }
+    lost
+}
+
+/// The same for the results of the conversation's calls, for a provider other than OpenAI.
+pub(crate) fn encrypted_results(d: &mut Draft<'_>) {
+    let encrypted = |b: &Block| match b {
+        Block::ToolResult(r) => r
+            .content
+            .iter()
+            .any(|c| raw_part(c, "encrypted_content").is_some()),
+        _ => false,
+    };
+    if !d
+        .get()
+        .messages
+        .iter()
+        .any(|m| m.blocks.iter().any(encrypted))
+    {
+        return;
+    }
+    let mut calls = Vec::new();
+    for block in d.edit().messages.iter_mut().flat_map(|m| &mut m.blocks) {
+        if let Block::ToolResult(r) = block
+            && without_encrypted_parts(&mut r.content)
+        {
+            calls.push(r.call_id.clone());
+        }
+    }
+    for call in calls {
+        d.leave_out(format!("tool output {call}"));
     }
 }
 

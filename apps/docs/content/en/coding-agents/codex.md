@@ -47,7 +47,14 @@ Codex sends OpenAI-only parts with every turn. Kaeso translates them for other m
 You can change the model in the middle of a thread, from GPT to Kimi, Claude or Grok and back. Two things stay with OpenAI's models, because OpenAI encrypts them:
 
 - **A summary made by OpenAI.** When Codex compacts a thread at OpenAI itself, another model is told that an earlier part is missing. If the thread should go on elsewhere, switch the model first and then compact it, so that the new model writes a summary every model can read.
-- **A GPT model's messages to its subagents.** Run the subagents of such a thread on GPT models too.
+- **A GPT model's messages to its subagents.** If a GPT model starts a subagent on another model, that model can't read its task, and Kaeso refuses the request. Run such subagents on GPT models too, or let Codex pass on tasks in plain text. The setting applies to new threads:
+
+  ```toml
+  [features.multi_agent_v2]
+  non_code_mode_only = false
+  ```
+
+  Once a subagent has finished its task, its thread goes on with any model.
 
 If Kaeso refuses a request with `compaction_trigger`, Codex takes your provider for OpenAI, by its `name` or a setting. Let Codex have the model write the summaries:
 

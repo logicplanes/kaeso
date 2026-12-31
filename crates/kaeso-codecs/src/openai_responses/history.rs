@@ -261,6 +261,10 @@ struct AgentPart {
     encrypted_content: Option<String>,
 }
 
+// Codex's own first lines of an agent message.
+const HEADER: &str = "Message Type:";
+const NEW_TASK: &str = "Message Type: NEW_TASK";
+
 impl AgentMessage {
     fn read(item: &RawItem) -> Result<Self, KppError> {
         item.raw.parse::<AgentMessage>().map_err(|e| {
@@ -278,7 +282,28 @@ impl AgentMessage {
         )
     }
 
-    fn adapted(&self, at: usize) -> String {
+    // An agent starts work on a `NEW_TASK`; a `MESSAGE` only reaches it on the way.
+    fn is_task(&self) -> bool {
+        let text = self.content.iter().find_map(|p| p.text.as_deref());
+        let header = text.unwrap_or_default().trim_start();
+        !header.starts_with(HEADER) || header.starts_with(NEW_TASK)
+    }
+
+    // What stands for a text that OpenAI encrypted.
+    fn unreadable(&self) -> String {
+        let (author, _) = self.between();
+        if self.is_task() {
+            format!(
+                "[This task from {author} is encrypted, and only OpenAI's models can read it, so you don't have its text. An OpenAI model has already worked on it, and the turns that follow show what came of it.]"
+            )
+        } else {
+            format!(
+                "[This message from {author} is encrypted, and only OpenAI's models can read it, so you don't have its text. If you need it and the turns that follow don't show what it was about, ask {author} to put it into its final answer, which isn't encrypted.]"
+            )
+        }
+    }
+
+    fn name(&self, at: usize) -> String {
         match &self.id {
             Some(id) => format!("agent message {id}"),
             None => format!("agent message at {at}"),
@@ -308,14 +333,43 @@ pub(super) fn looks_encrypted(s: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'=' | b'-' | b'_'))
 }
 
-fn only_openai_reads(provider: &str) -> KppError {
+fn encrypted_task(provider: &str) -> KppError {
     KppError::unsupported(
         "encrypted agent message",
         format!(
-            "This Codex agent message is encrypted, and only OpenAI can read it; {provider} can't. Run this session's subagents on an OpenAI model."
+            "OpenAI encrypted this subagent's task, and only OpenAI's models can read it; {provider} can't. Start the subagent on an OpenAI model. Or set `non_code_mode_only = false` under `[features.multi_agent_v2]` in Codex's `config.toml` and start a new thread, so that GPT models write tasks in plain text."
         ),
     )
     .with_param("input")
+}
+
+// Whether the model still has to work on the task at `at`, or is in the middle of it: nothing
+// asks for anything new after what a model made of it.
+fn is_open(messages: &[Message], at: usize) -> bool {
+    let mut worked = false;
+    for m in messages.iter().skip(at + 1) {
+        if m.role == Role::Assistant || is_summary(m) {
+            worked = true;
+        } else if worked && asks(m) {
+            return false;
+        }
+    }
+    true
+}
+
+// OpenAI's summary stands for the turns it replaced.
+fn is_summary(m: &Message) -> bool {
+    matches!(m.blocks.as_slice(), [Block::Unknown(item)]
+        if item_type(item).is_some_and(|ty| server_items::SUMMARIES.contains(&ty.as_str())))
+}
+
+fn asks(m: &Message) -> bool {
+    if let Some(item) = agent_message(m) {
+        return AgentMessage::read(item).is_ok_and(|a| a.is_task());
+    }
+    m.role == Role::User
+        && !m.extras.form_flag(DIALECT, RAW_ITEM)
+        && m.blocks.iter().any(|b| !matches!(b, Block::ToolResult(_)))
 }
 
 // The message's text, with what `encrypted` makes of a part that is ciphertext.
@@ -348,7 +402,7 @@ fn agent_text(
         }
     }
     // Codex's own header names the sender and the task; without one, say who wrote to whom.
-    if !text.trim_start().starts_with("Message Type:") {
+    if !text.trim_start().starts_with(HEADER) {
         let (author, recipient) = m.between();
         text = format!("Message from {author} to {recipient}:\n\n{text}");
     }
@@ -368,6 +422,16 @@ pub(super) struct Converted {
 pub(super) enum Note {
     Adapted(String),
     LeftOut(String),
+}
+
+impl Note {
+    fn of(name: String, lost: bool) -> Note {
+        if lost {
+            Note::LeftOut(name)
+        } else {
+            Note::Adapted(name)
+        }
+    }
 }
 
 // The conversation's agent messages with the role each one gets. Codex keeps the messages an agent
@@ -397,11 +461,18 @@ fn agent_messages(messages: &[Message], provider: &str) -> Result<Vec<Converted>
     read_agent_messages(messages)?
         .into_iter()
         .map(|(i, message, role)| {
-            let text = agent_text(&message, provider, |_| Err(only_openai_reads(provider)))?;
+            let mut lost = false;
+            let text = agent_text(&message, provider, |_| {
+                if role == Role::User && message.is_task() && is_open(messages, i) {
+                    return Err(encrypted_task(provider));
+                }
+                lost = true;
+                Ok(message.unreadable())
+            })?;
             Ok(Converted {
                 at: i,
                 message: Some(Message::new(role, vec![Block::text(text)])),
-                note: Note::Adapted(message.adapted(i)),
+                note: Note::of(message.name(i), lost),
             })
         })
         .collect()
@@ -490,7 +561,7 @@ pub(super) fn agent_messages_for_plan(
         if calls == 0 || role == Role::User {
             out.push(Message::new(role, vec![Block::text(text)]));
         }
-        names.push(message.adapted(i));
+        names.push(message.name(i));
     }
     *messages = out;
     Ok(names)
@@ -578,17 +649,9 @@ fn tag_name(name: &str) -> String {
 // The words Codex itself uses for a model that doesn't take these items, one user message
 // `<external_goal_objective>…</external_goal_objective>`:
 // https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/core/src/context/world_state/additional_context.rs
-fn outside_blocks(o: StandaloneOutput<'_>, origin: &Origin) -> Result<Vec<Block>, KppError> {
+fn outside_blocks(o: StandaloneOutput<'_>, origin: &Origin) -> (Vec<Block>, bool) {
     let mut blocks = decode_parts(o.output, TextKind::Input, origin);
-    if blocks.iter().any(|b| {
-        matches!(b, Block::Unknown(part) if item_type(part).as_deref() == Some("encrypted_content"))
-    }) {
-        return Err(KppError::unsupported(
-            "encrypted tool output",
-            "This conversation holds an encrypted Codex hook output, which only OpenAI's Responses API can read. Continue it on an OpenAI model, or start a new one without that hook.",
-        )
-        .with_param("input"));
-    }
+    let lost = server_items::without_encrypted_parts(&mut blocks);
     let tag = tag_name(o.name.as_deref().unwrap_or_default());
     let (open, close) = (format!("<external_{tag}>"), format!("</external_{tag}>"));
     match blocks.first_mut() {
@@ -599,7 +662,7 @@ fn outside_blocks(o: StandaloneOutput<'_>, origin: &Origin) -> Result<Vec<Block>
         Some(Block::Text(t)) => t.text.push_str(&close),
         _ => blocks.push(Block::text(close)),
     }
-    Ok(blocks)
+    (blocks, lost)
 }
 
 fn standalone_outputs(messages: &[Message]) -> Result<Vec<Converted>, KppError> {
@@ -623,11 +686,11 @@ fn standalone_outputs(messages: &[Message]) -> Result<Vec<Converted>, KppError> 
             KppError::invalid_request(format!("{what} can't be read: {e}.")).with_param("input")
         })?;
         let id = output.id.clone().unwrap_or_else(|| format!("at {i}"));
-        let blocks = outside_blocks(output, &item.origin)?;
+        let (blocks, lost) = outside_blocks(output, &item.origin);
         converted.push(Converted {
             at: i,
             message: Some(Message::new(Role::User, blocks)),
-            note: Note::Adapted(format!("tool output {id}")),
+            note: Note::of(format!("tool output {id}"), lost),
         });
     }
     Ok(converted)
