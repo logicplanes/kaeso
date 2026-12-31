@@ -46,6 +46,7 @@ pub struct Assembler {
     complete: bool,
     error: Option<KppError>,
     blocks: bool,
+    events: bool,
     images: u64,
     audio_bytes: u64,
     audio_ms: Option<u64>,
@@ -196,6 +197,7 @@ impl Assembler {
             complete: false,
             error: None,
             blocks: true,
+            events: true,
             images: 0,
             audio_bytes: 0,
             audio_ms: None,
@@ -209,6 +211,13 @@ impl Assembler {
     /// Also keeps the fields later chunks replace, since the app gets them all.
     pub fn keeping_replaced(mut self) -> Assembler {
         self.replaced = Some(Replaced::new());
+        self
+    }
+
+    /// Leaves out what only a stream says, such as OpenAI's `response.metadata` and the places its
+    /// events had, for an app that asked for the reply as a whole.
+    pub fn without_events(mut self) -> Assembler {
+        self.events = false;
         self
     }
 
@@ -245,6 +254,7 @@ impl Assembler {
             StreamEvent::BlockStart(_) if !self.blocks => self.started = true,
             StreamEvent::BlockDelta(_) | StreamEvent::BlockStop(_) | StreamEvent::Extra(_)
                 if !self.blocks => {}
+            StreamEvent::Extra(_) if !self.events => {}
             StreamEvent::ResponseStart(s) => {
                 self.started = true;
                 self.id.clone_from(&s.id);
@@ -354,6 +364,9 @@ impl Assembler {
             r.stop = self.stop.unwrap_or_default();
             r.usage = self.usage.unwrap_or_default();
             r.extras = self.extras;
+            if !self.events {
+                dispatch::forget_events(self.origin, &mut r);
+            }
             r
         });
         Assembled {

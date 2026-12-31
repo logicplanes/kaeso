@@ -4087,6 +4087,7 @@ async fn attempt(
 
     match resp.body {
         ResponseBody::Stream(chunks) if success && streams_upstream && !stream => {
+            ectx.gathered = true;
             let decoder =
                 dispatch::stream_decoder(plan.dialect, &ectx).map_err(fail(Stage::Reply))?;
             let max = state.config.body_limits.provider_response.as_usize();

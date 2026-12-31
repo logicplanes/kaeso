@@ -6,7 +6,7 @@ use serde_json::Value;
 use serde_json::value::RawValue;
 
 use super::DIALECT;
-use super::namespaces::Namespaces;
+use super::namespaces::{NAMESPACE, Namespaces};
 use super::node::{Node, members_of};
 use super::overrides::{Overrides, apply, by_key};
 use super::parts::{
@@ -27,6 +27,8 @@ pub(super) const NATIVE: &str = "native";
 const MESSAGES: &str = "messages";
 const BLOCKS: &str = "blocks";
 const ITEM: &str = "item";
+// Where the event that opens a call keeps the namespace of its tool.
+const OPENED_NAMESPACE: &str = "item.namespace";
 
 fn item_marker(block: &Block) -> Option<usize> {
     block
@@ -650,6 +652,20 @@ fn canonical(
         priced_usage_node(&resp.usage, pricer, true),
         echo,
     )
+}
+
+/// The reply then encodes as one of another provider does: Kaeso writes the response's own fields.
+/// A call keeps its tool's namespace, without which an app can't tell whose tool it is.
+pub(crate) fn forget_events(resp: &mut Response) {
+    resp.extras = Extras::default();
+    for extras in resp.blocks.iter_mut().filter_map(super::parts::extras_mut) {
+        let of_events = std::mem::take(extras);
+        if let Some(namespace) = of_events.fields.get(OPENED_NAMESPACE) {
+            extras.origin = of_events.origin;
+            let name = NAMESPACE.to_owned();
+            extras.fields.insert(name, namespace.clone());
+        }
+    }
 }
 
 pub(super) fn encode(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>, KppError> {

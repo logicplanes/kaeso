@@ -164,6 +164,78 @@ fn a_responses_stream_assembles_to_the_items_its_reply_has() {
 }
 
 #[test]
+fn a_gathered_reply_counts_costs_and_says_what_its_events_do() {
+    let d = DialectId::OpenAiResponses;
+    let mut egress = ctx(d, true);
+    egress.gathered = true;
+    let mut compared = 0;
+    for entry in std::fs::read_dir(fixtures().join(d.as_str()).join("streams")).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().and_then(|e| e.to_str()) != Some("sse") {
+            continue;
+        }
+        let sse = std::fs::read(&path).unwrap();
+        let mut decoder = dispatch::stream_decoder(d, &egress).unwrap();
+        decoder.feed(&sse);
+        let Some(whole) = decoder.whole() else {
+            continue;
+        };
+        let events = assemble(d, &sse).response.unwrap();
+        let name = path.display();
+        assert_eq!(whole.usage, events.usage, "{name}");
+        // OpenAI may encrypt its reasoning anew for the last event.
+        let told = |reply: &Response| {
+            let mut told = project(reply);
+            for block in told["blocks"].as_array_mut().unwrap() {
+                if let Some(opaque) = block.get_mut("opaque") {
+                    *opaque = opaque.as_array().unwrap().len().into();
+                }
+            }
+            told
+        };
+        assert_eq!(told(&whole), told(&events), "{name}");
+        let said = kaeso_core::agent_protection::reply_fingerprint;
+        assert_eq!(said(&whole.blocks), said(&events.blocks), "{name}");
+        compared += 1;
+    }
+    assert!(compared >= 15, "only {compared} streams compared");
+}
+
+#[test]
+fn a_reply_kaeso_ends_has_nothing_of_the_streams_events() {
+    let d = DialectId::OpenAiResponses;
+    let dir = fixtures().join(d.as_str()).join("streams");
+    for (name, output) in [
+        ("plan-function-call-stream", "function_call"),
+        ("function-call-added-arguments", "function_call"),
+        ("recorded-text-basic-stream", "message"),
+    ] {
+        let sse = std::fs::read_to_string(dir.join(format!("{name}.sse"))).unwrap();
+        // A call says whose tool it is, as OpenAI does in its events.
+        let named = r#""name":"get_weather""#;
+        let sse = sse.replace(named, &format!(r#"{named},"namespace":"weather""#));
+        let asm = assemble_with(Assembler::new(d).without_events(), d, sse.as_bytes());
+        let out = dispatch::encode_response(
+            d,
+            &kaeso_kpp::Reply::Generate(asm.response.unwrap()),
+            &EncodeCtx::new(RequestKind::Generate, StreamMode::Off),
+        )
+        .unwrap();
+        let got: Value = serde_json::from_slice(&out).unwrap();
+        assert_eq!(got["response"], Value::Null, "{name}");
+        assert_eq!(got["output"].as_array().unwrap().len(), 1, "{name}: {got}");
+        let item = &got["output"][0];
+        assert_eq!(item["type"], output, "{name}");
+        assert_eq!(item.get("namespace").is_some(), output == "function_call");
+        for part in [item, &item["content"][0]] {
+            for of_an_event in ["item", "part", "obfuscation", "sequence_number"] {
+                assert_eq!(part[of_an_event], Value::Null, "{name}: {got}");
+            }
+        }
+    }
+}
+
+#[test]
 fn an_outline_keeps_everything_but_the_blocks() {
     let root = fixtures();
     let mut seen = 0;

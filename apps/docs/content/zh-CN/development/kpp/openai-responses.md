@@ -375,7 +375,7 @@ order: 7
 
 该路由还会拒绝音频、`image_generation_call` 和 `configuration_update` 项，以及工具输出中的 `encrypted_content`（`subscription_sharing_unsupported_capability`）。网关随后会使用项目的下一个密钥或别名的下一步，并且不会让该账户等待；如果没有，应用会收到 OpenAI 的错误。
 
-由于这条路由只支持流式，当应用的请求不是流式时，网关会把它的流汇总成一个回复。KPP 未建模的项目（例如 `web_search_call`）就是 `response.output_item.done` 发送的那个项目（`dispatch::finished_item`）。通过 `item_id` 报告项目进度的 `response.*` 事件（例如 `response.web_search_call.searching`）不会出现在回复中，因为完成的项目已经包含它们报告的内容（`dispatch::reports_item_progress`）。
+由于这条路由只支持流式，当应用的请求不是流式时，网关会把它的流汇总成一个回复：最后一个事件的 `response`，其 `output` 由 `response.output_item.done` 发送的项目组成（`StreamDecoder::whole`）。如果因为达到应用的 `max_output_tokens` 而由 Kaeso 自己结束流，回复则由到那时为止的事件拼成，KPP 未建模的项目（例如 `web_search_call`）在其中同样是已完成的项目（`dispatch::finished_item`）。只属于流的事件（例如 `response.queued` 和 `response.web_search_call.searching`）在两种情况下都不会出现在回复中。
 
 ## 使用此格式的服务商
 

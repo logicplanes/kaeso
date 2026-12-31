@@ -205,6 +205,12 @@ pub trait StreamDecoder: Send + sealed::Sealed {
     fn flush(&mut self) -> Vec<StreamEvent> {
         Vec::new()
     }
+    /// The reply as the provider would have sent it without a stream, once a stream that is
+    /// [gathered](EgressCtx::gathered) has ended. `None` where the stream doesn't carry it: the
+    /// reply is then what its events add up to.
+    fn whole(&mut self) -> Option<kaeso_kpp::Response> {
+        None
+    }
 }
 
 pub trait StreamEncoder: Send + sealed::Sealed {
@@ -347,6 +353,9 @@ pub struct EgressCtx {
     /// matching downstream encoder. When translating to another dialect, skipping wire-level
     /// diffing produces the same KPP events at much lower CPU cost.
     pub preserve_wire: bool,
+    /// Whether the stream becomes one reply for an app that asked for none, so that its decoder
+    /// keeps what [`StreamDecoder::whole`] puts together.
+    pub gathered: bool,
 }
 
 impl EgressCtx {
@@ -398,6 +407,7 @@ impl EgressCtx {
             transcript_format: None,
             speech_reply_json: false,
             preserve_wire: true,
+            gathered: false,
         }
     }
 

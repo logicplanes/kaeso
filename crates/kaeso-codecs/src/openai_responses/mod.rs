@@ -46,6 +46,8 @@ pub use stored::{
     has_reasoning_reference, message_reference, reasoning_reference, reference, stored_state,
 };
 
+pub(crate) use response::forget_events;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct OpenAiResponses;
