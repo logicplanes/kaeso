@@ -28,6 +28,8 @@ pub struct Served {
     /// The id the provider gave its answer, for its support: `request-id`, `x-request-id` or
     /// Cloudflare AI Gateway's `cf-aig-log-id`. Absent on a cache hit and before any answer.
     pub upstream_request_id: Option<String>,
+    /// The turn state a ChatGPT account's reply hands out, sealed for the app that sends it back.
+    pub turn_state: Option<String>,
     /// For a model its provider retires: the dates and links its replies carry.
     pub lifecycle: Option<LifecycleHeaders>,
 }
@@ -129,6 +131,12 @@ pub fn stamp(resp: &mut Response, served: &Served) {
         && let Ok(v) = HeaderValue::from_str(id)
     {
         resp.headers_mut().insert(UPSTREAM_REQUEST_ID_HEADER, v);
+    }
+    if let Some(state) = &served.turn_state
+        && let Ok(mut v) = HeaderValue::from_str(state)
+    {
+        v.set_sensitive(true);
+        resp.headers_mut().insert(super::affinity::TURN_STATE, v);
     }
     if let Some(l) = &served.lifecycle {
         l.stamp(resp);

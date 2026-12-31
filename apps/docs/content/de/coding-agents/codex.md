@@ -119,6 +119,8 @@ Modelle ohne Websuche, etwa Mistral, bekommen die Anfrage ohne sie. Claude und G
 
 Codex nennt seine Sitzung in `session-id`, den Thread jedes Subagents in `thread-id` und den Zug des Nutzers, den Namen des Agents und die Art der Anfrage in `x-codex-turn-metadata`. Seine Züge erscheinen im Anfrageprotokoll als Nutzer-Prompts ([Einer Sitzung folgen](../console/request-logs.md#einer-sitzung-folgen)).
 
+Ist der Anbieter-Schlüssel ein [ChatGPT-Konto](../console/provider-keys.md#mit-einem-chatgpt-konto-anmelden), findet OpenAI die zwischengespeicherte Eingabe einer Unterhaltung über ihre Sitzung. Kaeso sendet eine, die es aus der `session-id` von Codex ableitet, und reicht den `x-codex-turn-state` weiter, mit dem OpenAI die Anfragen eines Zugs zusammenhält. Codex erhält ihn versiegelt, und er gilt nur für denselben Kaeso-Schlüssel und dasselbe Konto. Einzustellen ist dafür nichts.
+
 Dieselben Metadaten nennen das Repository, in dem Codex arbeitet, über sein Remote `origin`, sodass Kaeso es ohne jede Einstellung speichert. Einen Branch sendet Codex nicht.
 
 ## Budgetwarnungen

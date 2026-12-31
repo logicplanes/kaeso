@@ -373,6 +373,7 @@ order: 7
 - 它会设置 `stream: true` 和 `store: false`。
 - 它会删除形式标记 `input`，因此 `input` 为数组。若某个开头的项角色为 `system`，它还会删除形式标记 `system_items` 和 `instructions`，开头的系统文本成为 `instructions`；Codex 发送的开头 `developer` 项保留其结构和 ID。其他系统消息会失去 `role` 覆盖，并作为 `developer` 消息写出，因为该路由拒绝 `system` 项。
 - 它把 Codex 的 `agent_message` 项变成该路由接受的消息和调用，并返回它们的名称，用于 `kaeso-adapted`（[Codex 智能体消息](codex.md#智能体消息)）。
+- 网关会发送两个请求头，该路由凭它们找到对话的提示缓存（[ChatGPT 账户的提示缓存](codex.md#chatgpt-账户的提示缓存)）。
 
 该路由还会拒绝音频、`image_generation_call` 和 `configuration_update` 项，以及工具输出中的 `encrypted_content`（`subscription_sharing_unsupported_capability`）。网关随后会使用项目的下一个密钥或别名的下一步，并且不会让该账户等待；如果没有，应用会收到 OpenAI 的错误。
 

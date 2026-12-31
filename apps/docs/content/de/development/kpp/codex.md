@@ -93,3 +93,14 @@ Ein `compaction_trigger` verlangt vom Anbieter eine solche Zusammenfassung. Code
 ## Ein Tool-Aufruf nach dem anderen
 
 Codex sendet `parallel_tool_calls: false` für jedes Modell, das sein Katalog nicht nennt. Gemini, Amazon Bedrock und die Chat-Completions-Anbieter, deren Profil das Feld ablehnt, haben keine solche Einstellung. Eine Anfrage im Responses-Format bekommt daher am Ende des System-Prompts einen Satz, der um einen Aufruf nach dem anderen bittet, und `kaeso-adapted` nennt `parallel_tool_calls`. Eine Anfrage ohne Tools geht ohne das Feld hinaus, und `kaeso-left-out` nennt es. Von einer App in einem anderen Format bleibt `false` dort `Unsupported`, weil der Anbieter es nicht zusagen kann.
+
+## Prompt-Cache bei einem ChatGPT-Konto
+
+Die Route von OpenAI für ein ChatGPT-Konto hält eine Unterhaltung über zwei Header, die Codex sendet, bei ihrem Prompt-Cache, nicht über `prompt_cache_key` ([openai/codex#44862](https://github.com/openai/codex/pull/44862)). Das Gateway sendet beide nur für ein ChatGPT-Konto:
+
+- `session-id`: eine UUID, abgeleitet mit dem Schlüssel der Installation aus dem Aufrufer, dem Projekt, dem Anbieter-Schlüssel und dem, was die Unterhaltung benennt. Das ist die eigene `session-id` von Codex, sonst der `prompt_cache_key` der Anfrage (`openai_responses::prompt_cache_key`), sonst die Client-Sitzung jeder anderen App. Dieselbe Unterhaltung behält ihren Wert, wenn das Token des Kontos erneuert wird und wenn das Gateway neu startet; ein ersetzter Schlüssel erhält einen anderen.
+- `x-codex-turn-state`: was eine Antwort der Route ausgibt. Eine Responses-App erhält ihn versiegelt für denselben Aufrufer, dasselbe Projekt und denselben Anbieter-Schlüssel. Das Gateway öffnet ihn, wenn die App ihn zurücksendet, und lässt weg, was sich nicht öffnen lässt. Ein Wert, der versiegelt länger als 2 KiB wäre, wird nicht ausgegeben, weil Proxys vor Kaeso die Header einer Antwort begrenzen.
+
+Der Aufrufer ist, wem der Kaeso-Schlüssel gehört, ein Mitglied oder ein Dienstkonto. Eine App, die viele Menschen mit einem Schlüssel bedient, ist ein Aufrufer, und gleiche Kennungen ihrer Nutzer benennen dieselbe Unterhaltung.
+
+Die Route nennt die Sitzung, nach der sie ging, als `prompt_cache_key` der Antwort, und ein Fehler kann beide Werte zitieren. Das Gateway nimmt beide heraus, sobald die Antwort eintrifft (`openai_responses::AnswerFilter`), bevor ein Guardrail, der Antwort-Cache, das Anfrageprotokoll, ein Trace oder die App sie erhält. Einen zitierten `x-codex-turn-state`, der mit JSON-Escapes geschrieben ist oder weniger als 16 Zeichen hat, erkennt es nicht. Im Feld steht der `prompt_cache_key`, den die App gesendet hat, oder das Feld entfällt, wenn sie keinen gesendet hat, in Streams wie in ganzen Antworten. In einem Stream sieht es jedes Event an, außer denen, die auf `.delta` enden, etwa `response.output_text.delta`: Sie tragen die Ausgabe in Stücken und gehen durch, wie sie kamen.

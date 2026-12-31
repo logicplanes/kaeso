@@ -93,3 +93,14 @@ OpenAI 会用 `compaction` 或 `context_compaction` item（旧版 Codex 中为 `
 ## 每次只调用一个工具
 
 对于目录中没有的模型，Codex 会发送 `parallel_tool_calls: false`。Gemini、Amazon Bedrock 以及配置文件拒绝该字段的 Chat Completions 服务商没有这种设置。因此，Responses 格式的请求会在系统提示词末尾加上一句话，要求每次只调用一个工具，`kaeso-adapted` 会列出 `parallel_tool_calls`。没有工具的请求会省略该字段，并在 `kaeso-left-out` 中列出。来自其他格式的应用时，`false` 在这些服务商处仍为 `Unsupported`，因为服务商无法保证。
+
+## ChatGPT 账户的提示缓存
+
+OpenAI 为 ChatGPT 账户提供的路由通过 Codex 发送的两个请求头让对话保持使用同一个提示缓存，而不是通过 `prompt_cache_key`（[openai/codex#44862](https://github.com/openai/codex/pull/44862)）。网关只为 ChatGPT 账户发送它们：
+
+- `session-id`：一个 UUID，使用安装的密钥，由调用方、项目、服务商密钥以及标识对话的值派生。标识对话的值依次为 Codex 自己的 `session-id`、请求的 `prompt_cache_key`（`openai_responses::prompt_cache_key`）以及其他应用的客户端会话。账户的令牌更新或网关重启时，同一对话的值保持不变；密钥被替换后会得到另一个值。
+- `x-codex-turn-state`：该路由的回复给出的值。Responses 应用收到的是为同一调用方、项目和服务商密钥密封后的值。应用发回时，网关会将其打开，并省略任何无法打开的内容。如果密封后的值会超过 2 KiB，则不会给出，因为 Kaeso 前面的代理会限制回复标头的大小。
+
+调用方是 Kaeso 密钥的所有者，即一名成员或一个服务账号。用同一个密钥为多人提供服务的应用算作一个调用方，因此其用户的相同标识指的是同一个对话。
+
+该路由会把它所依据的会话写在回复的 `prompt_cache_key` 中，错误信息也可能引用这两个值。网关在回复到达时就将两者移除（`openai_responses::AnswerFilter`），早于防护、响应缓存、请求日志、跟踪和应用收到回复。如果引用的 `x-codex-turn-state` 以 JSON 转义写成，或少于 16 个字符，网关无法识别。该字段的值是应用发送的 `prompt_cache_key`；如果应用没有发送，则省略该字段，流式回复和完整回复都是如此。在流中，网关会检查每个事件，只有以 `.delta` 结尾的事件（例如 `response.output_text.delta`）除外：它们分段传送输出，按收到的原样通过。

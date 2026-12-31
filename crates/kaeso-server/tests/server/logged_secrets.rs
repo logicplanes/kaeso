@@ -18,10 +18,10 @@ use secrecy::ExposeSecret;
 use serde_json::json;
 
 #[derive(Clone, Default)]
-struct Captured(Arc<Mutex<Vec<u8>>>);
+pub(crate) struct Captured(Arc<Mutex<Vec<u8>>>);
 
 impl Captured {
-    fn text(&self) -> String {
+    pub(crate) fn text(&self) -> String {
         String::from_utf8_lossy(&self.0.lock().unwrap()).into_owned()
     }
 }
@@ -333,6 +333,38 @@ async fn account_tokens_never_reach_the_log_the_audit_trail_or_clickhouse() {
         }
     };
     assert_eq!(ask(key.clone()).await.status, StatusCode::OK);
+    // What names a conversation at OpenAI: the turn state, sealed or not, and the session Kaeso
+    // derives for it.
+    oauth.hand_out_turn_state("turn-state-of-ada");
+    let mut sealed: Option<String> = None;
+    for _ in 0..2 {
+        let mut headers = vec![
+            ("user-agent", "codex-tui/0.180.0 (Debian 13.0.0; x86_64)"),
+            ("session-id", "01a2904e-510f-7c40-ae42-2273cb9fdbbd"),
+        ];
+        if let Some(state) = &sealed {
+            headers.push(("x-codex-turn-state", state));
+        }
+        let body = json!({ "model": "openai/gpt-4o", "input": "Hi", "stream": true });
+        let r = common::v1::call_app_as(
+            &app,
+            "/v1/responses",
+            Some(&key),
+            false,
+            &headers,
+            Some(body),
+        )
+        .await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        let state = r.header("x-codex-turn-state").unwrap().to_owned();
+        secrets.push(state.clone());
+        sealed = Some(state);
+    }
+    let sent = oauth.received().pop().unwrap();
+    for name in ["session-id", "x-codex-turn-state"] {
+        secrets.push(sent.header(name).unwrap().to_owned());
+    }
+    assert_eq!(secrets.last().unwrap(), "turn-state-of-ada");
     oauth.reply_with(Reply::UsageLimit);
     assert_eq!(ask(key.clone()).await.status, StatusCode::TOO_MANY_REQUESTS);
     // Refused and renewed, then the new token is refused as well.
@@ -359,13 +391,20 @@ async fn account_tokens_never_reach_the_log_the_audit_trail_or_clickhouse() {
     let listed = app.get(&format!("{base}/logs"), &owner.cookie).await;
     assert_eq!(
         listed.body["data"].as_array().unwrap().len(),
-        5,
+        7,
         "{:?}",
         listed.body
     );
     let audit = app
         .get(&format!("/orgs/{}/audit-log", owner.org_id), &owner.cookie)
         .await;
+    let mut opened = String::new();
+    for log in listed.body["data"].as_array().unwrap() {
+        let id = log["id"].as_str().unwrap();
+        let r = app.get(&format!("{base}/logs/{id}"), &owner.cookie).await;
+        opened.push_str(&r.expect_status(StatusCode::OK).body.to_string());
+    }
+    assert!(opened.contains("How can I assist you"), "{opened}");
     secrets.extend(oauth.issued());
     assert!(secrets.len() >= 6);
     let logged = logs.text();
@@ -374,6 +413,7 @@ async fn account_tokens_never_reach_the_log_the_audit_trail_or_clickhouse() {
     assert!(logged.contains("the provider ended an account's session"));
     for secret in &secrets {
         assert!(!logged.contains(secret.as_str()), "{secret} is in the log");
+        assert!(!opened.contains(secret.as_str()), "{secret} in {opened}");
         for body in [&created.body, &listed.body, &audit.body] {
             assert!(
                 !body.to_string().contains(secret.as_str()),

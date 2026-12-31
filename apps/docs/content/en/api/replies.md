@@ -88,6 +88,10 @@ The same limits as `kaeso-limits`, in the headers each API format has for its ow
 
 A refusal that a retry can't pass, such as a used-up budget, reaches Codex 0.178 and later as `usage_limit_reached` with the code `spend_limit_reached`, so Codex shows Kaeso's message instead of its own. Kaeso knows Codex by its user agent. Other apps get OpenAI's `insufficient_quota`. Gemini has no such headers. Sent with the same rights as `kaeso-limits`.
 
+#### `x-codex-turn-state`
+
+The turn state OpenAI gave a request on a [ChatGPT account](../console/provider-keys.md#sign-in-with-a-chatgpt-account), sealed by Kaeso. An app that sends it back unchanged with the later requests of the same turn, as Codex does, helps OpenAI find the turn's cached input. It counts only for the same Kaeso key and the same account; anything else in this header is left out. Only on replies in the OpenAI Responses format.
+
 #### `kaeso-cache`
 
 `hit` when the [response cache](../console/response-cache.md) answered, `miss` when the request went to the provider, `bypass` when it couldn't be cached or the app sent `Cache-Control: no-store`. Only in projects with the cache on.

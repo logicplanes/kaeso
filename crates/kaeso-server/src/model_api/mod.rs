@@ -1,4 +1,5 @@
 pub(crate) mod accounts;
+mod affinity;
 pub mod auth;
 mod batch_limits;
 pub(crate) mod batches;

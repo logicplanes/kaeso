@@ -25,20 +25,20 @@ const CODEX: [&str; 2] = [
     "Codex Desktop/0.180.0-alpha.5.1 (Mac OS 27.3.0; arm64) unknown (Codex Desktop; 26.1229.10412)",
 ];
 
-struct Plan {
-    app: App,
-    oauth: MockOAuth,
-    api: MockProvider,
-    owner: Owner,
-    project: String,
-    credential: String,
-    key: String,
+pub(crate) struct Plan {
+    pub(crate) app: App,
+    pub(crate) oauth: MockOAuth,
+    pub(crate) api: MockProvider,
+    pub(crate) owner: Owner,
+    pub(crate) project: String,
+    pub(crate) credential: String,
+    pub(crate) key: String,
     capture: Arc<Capture>,
-    services: TestServices,
+    pub(crate) services: TestServices,
 }
 
 impl Plan {
-    fn base(&self) -> String {
+    pub(crate) fn base(&self) -> String {
         format!("/orgs/{}/projects/{}", self.owner.org_id, self.project)
     }
 
@@ -82,7 +82,7 @@ impl Plan {
     }
 
     // An alias that asks the account for `seconds`, then an Anthropic key.
-    async fn alias_with_fallback(&self, name: &str, seconds: u32) {
+    pub(crate) async fn alias_with_fallback(&self, name: &str, seconds: u32) {
         let cookie = Some(self.owner.cookie.as_str());
         let base = self.base();
         self.app
@@ -121,7 +121,7 @@ impl Plan {
     }
 
     // An OpenAI API key in the same project, which answers what the plan can't.
-    async fn api_key_behind_it(&self) {
+    pub(crate) async fn api_key_behind_it(&self) {
         let org = &self.owner.org_id;
         let api_key = self
             .app
@@ -149,7 +149,7 @@ impl Plan {
         }
     }
 
-    fn sent(&self) -> Vec<kaeso_testkit::mock_provider::Received> {
+    pub(crate) fn sent(&self) -> Vec<kaeso_testkit::mock_provider::Received> {
         self.oauth
             .received()
             .into_iter()
@@ -158,11 +158,20 @@ impl Plan {
     }
 }
 
-async fn plan() -> Plan {
+pub(crate) async fn plan() -> Plan {
     plan_with(&[]).await
 }
 
 async fn plan_with(env: &[(&str, &str)]) -> Plan {
+    plan_whose_requests(env, false).await
+}
+
+// A plan whose requests go to the request log, the traces and the usage journal, not to `capture`.
+pub(crate) async fn logged_plan(env: &[(&str, &str)]) -> Plan {
+    plan_whose_requests(env, true).await
+}
+
+async fn plan_whose_requests(env: &[(&str, &str)], are_logged: bool) -> Plan {
     let s = TestServices::start().await;
     let oauth = MockOAuth::start().await;
     let api = MockProvider::start().await;
@@ -176,10 +185,14 @@ async fn plan_with(env: &[(&str, &str)]) -> Plan {
         &s,
         &env,
         None,
-        Some(capture.clone() as Arc<dyn Sink>),
+        (!are_logged).then(|| capture.clone() as Arc<dyn Sink>),
         Some(common::accounts_at(oauth.base_url())),
     )
     .await;
+    if are_logged {
+        let ch = app.state.clickhouse.as_ref().unwrap();
+        ch.migrate(&app.state.pg).await.unwrap();
+    }
     let owner = app.setup().await;
     let project = app
         .get(&format!("/orgs/{}/projects", owner.org_id), &owner.cookie)

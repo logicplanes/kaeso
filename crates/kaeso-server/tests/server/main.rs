@@ -22,6 +22,7 @@ mod catalogue;
 mod charged_costs;
 mod classify_routes;
 mod client_sessions;
+mod codex_cache;
 mod common;
 mod compression;
 mod concurrent_changes;

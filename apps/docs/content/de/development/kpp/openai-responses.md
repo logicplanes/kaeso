@@ -373,6 +373,7 @@ Für Codex ab 0.178, das sein User-Agent mit Version nennt, ist eine Ablehnung v
 - Es setzt `stream: true` und `store: false`.
 - Es entfernt die Form `input`, sodass `input` ein Array ist. Hat ein führendes Item die Rolle `system`, entfernt es auch die Formen `system_items` und `instructions`, sodass führender Systemtext `instructions` wird; führende `developer`-Items, wie Codex sie sendet, behalten ihre Gestalt und IDs. Jede andere Systemnachricht verliert ihre `role`-Überschreibung und wird als `developer`-Nachricht geschrieben, weil die Route `system`-Items ablehnt.
 - Es macht aus den `agent_message`-Items von Codex Nachrichten und Aufrufe, die die Route annimmt, und gibt ihre Namen für `kaeso-adapted` zurück ([Agentennachrichten von Codex](codex.md#agentennachrichten)).
+- Das Gateway sendet die beiden Header, über die die Route den Prompt-Cache einer Unterhaltung findet ([Prompt-Cache bei einem ChatGPT-Konto](codex.md#prompt-cache-bei-einem-chatgpt-konto)).
 
 Die Route lehnt auch Audio, die Items `image_generation_call` und `configuration_update` und `encrypted_content` in der Ausgabe eines Tools ab (`subscription_sharing_unsupported_capability`). Das Gateway fragt dann den nächsten Schlüssel des Projekts oder den nächsten Schritt des Alias, ohne das Konto zurückzuhalten; gibt es keinen, bekommt die App den Fehler von OpenAI.
 

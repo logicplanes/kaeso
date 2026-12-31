@@ -119,6 +119,8 @@ Models without web search, such as Mistral, get the request without it. Claude a
 
 Codex names its session in `session-id`, each subagent's thread in `thread-id`, and the user's turn, the agent's name and the kind of request in `x-codex-turn-metadata`. Its turns show as user prompts in the request log ([follow a session](../console/request-logs.md#follow-a-session)).
 
+With a [ChatGPT account](../console/provider-keys.md#sign-in-with-a-chatgpt-account) as the provider key, OpenAI finds a conversation's cached input by its session. Kaeso sends one derived from Codex's `session-id`, and passes on the `x-codex-turn-state` with which OpenAI keeps a turn's requests together. Codex gets it sealed, and it counts only for the same Kaeso key and the same account. There is nothing to set.
+
 The same metadata names the repository Codex works in, by its `origin` remote, so Kaeso records it without any setting. Codex sends no branch.
 
 ## Budget warnings

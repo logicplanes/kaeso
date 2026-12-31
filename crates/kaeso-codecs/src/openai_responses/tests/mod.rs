@@ -71,6 +71,7 @@ fn feature(req: GenerateRequest) -> String {
         .to_owned()
 }
 
+mod answers;
 mod check;
 mod foreign;
 mod keys;

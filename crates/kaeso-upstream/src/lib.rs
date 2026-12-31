@@ -192,9 +192,12 @@ const STREAMS_PER_CONNECTION: usize = 25;
 const CONNECTIONS_PER_PROVIDER: usize = 32;
 const MAX_IDLE_ORIGINS: usize = 256;
 
+// What names a conversation at its provider, so no trace of a request shows it.
+const PRIVATE_HEADERS: [&str; 2] = ["session-id", "x-codex-turn-state"];
+
 fn secret_header(
     builder: reqwest::RequestBuilder,
-    name: &'static str,
+    name: &str,
     value: String,
 ) -> reqwest::RequestBuilder {
     match reqwest::header::HeaderValue::from_str(&value) {
@@ -523,7 +526,11 @@ impl Upstream {
             Err(unparsed) => lease.client.request(method, unparsed),
         };
         for (name, value) in call.request.headers.iter() {
-            builder = builder.header(name, value);
+            builder = if PRIVATE_HEADERS.contains(&name) {
+                secret_header(builder, name, value.to_owned())
+            } else {
+                builder.header(name, value)
+            };
         }
         for (name, value) in signed.into_iter().flatten() {
             builder = secret_header(builder, name, value);
@@ -721,7 +728,12 @@ pub struct ByteStream {
     // Chunks a reader looked at and put back, and the error that followed them; they come first.
     put_back: std::collections::VecDeque<Bytes>,
     put_back_error: Option<UpstreamError>,
+    change: Option<Change>,
 }
+
+/// What a stream's readers get of each chunk, and with `None` of what was held back until its end.
+/// What is held back when the stream breaks is dropped: no reader takes a part of a line.
+pub type Change = Box<dyn FnMut(Option<Bytes>) -> Bytes + Send>;
 
 impl ByteStream {
     fn new(resp: reqwest::Response, idle: Duration, lease: Lease) -> ByteStream {
@@ -744,7 +756,14 @@ impl ByteStream {
             lease: None,
             put_back: std::collections::VecDeque::new(),
             put_back_error: None,
+            change: None,
         }
+    }
+
+    /// Changes the bytes as they come from the provider, before anyone reads them.
+    pub fn changed(mut self, change: Change) -> ByteStream {
+        self.change = Some(change);
+        self
     }
 
     /// Puts chunks already read back in front, in their order, and the error that ended the
@@ -786,33 +805,42 @@ impl Stream for ByteStream {
         if self.done {
             return Poll::Ready(None);
         }
-        match self.inner.as_mut().poll_next(cx) {
-            Poll::Ready(Some(Ok(bytes))) => {
-                self.last = tokio::time::Instant::now();
-                Poll::Ready(Some(Ok(bytes)))
-            }
-            Poll::Ready(Some(Err(e))) => {
-                self.finish();
-                Poll::Ready(Some(Err(classify(e))))
-            }
-            Poll::Ready(None) => {
-                self.finish();
-                Poll::Ready(None)
-            }
-            Poll::Pending => loop {
-                match self.sleep.as_mut().poll(cx) {
-                    Poll::Pending => return Poll::Pending,
-                    Poll::Ready(()) => {
-                        let due = later(self.last, self.idle);
-                        if due > tokio::time::Instant::now() {
-                            self.sleep.as_mut().reset(due);
-                            continue;
-                        }
-                        self.finish();
-                        return Poll::Ready(Some(Err(UpstreamError::Timeout("idle stream"))));
+        loop {
+            match self.inner.as_mut().poll_next(cx) {
+                Poll::Ready(Some(Ok(bytes))) => {
+                    self.last = tokio::time::Instant::now();
+                    let Some(change) = &mut self.change else {
+                        return Poll::Ready(Some(Ok(bytes)));
+                    };
+                    let bytes = change(Some(bytes));
+                    if !bytes.is_empty() {
+                        return Poll::Ready(Some(Ok(bytes)));
                     }
                 }
-            },
+                Poll::Ready(Some(Err(e))) => {
+                    self.finish();
+                    return Poll::Ready(Some(Err(classify(e))));
+                }
+                Poll::Ready(None) => {
+                    self.finish();
+                    let held = self.change.as_mut().map(|change| change(None));
+                    return Poll::Ready(held.filter(|h| !h.is_empty()).map(Ok));
+                }
+                Poll::Pending => loop {
+                    match self.sleep.as_mut().poll(cx) {
+                        Poll::Pending => return Poll::Pending,
+                        Poll::Ready(()) => {
+                            let due = later(self.last, self.idle);
+                            if due > tokio::time::Instant::now() {
+                                self.sleep.as_mut().reset(due);
+                                continue;
+                            }
+                            self.finish();
+                            return Poll::Ready(Some(Err(UpstreamError::Timeout("idle stream"))));
+                        }
+                    }
+                },
+            }
         }
     }
 }
@@ -951,6 +979,54 @@ mod tests {
         assert_eq!(quiet.elapsed(), Duration::from_secs(10));
         assert!(s.next().await.is_none());
         drop(tx);
+    }
+
+    // Passes whole lines on.
+    fn by_line() -> Change {
+        let mut held = Vec::new();
+        Box::new(move |bytes| {
+            held.extend_from_slice(bytes.as_deref().unwrap_or_default());
+            let end = match (held.iter().rposition(|b| *b == b'\n'), &bytes) {
+                (Some(last), Some(_)) => last + 1,
+                (None, Some(_)) => 0,
+                (_, None) => held.len(),
+            };
+            held.drain(..end).collect::<Vec<u8>>().into()
+        })
+    }
+
+    #[tokio::test]
+    async fn a_changed_streams_readers_get_what_the_change_passes_on() {
+        use futures::StreamExt;
+        for (came, want) in [
+            (vec!["a", "\nb\nc", "d"], vec!["a\nb\n", "cd"]),
+            (vec!["a\n", "b\n"], vec!["a\n", "b\n"]),
+            (vec![], vec![]),
+        ] {
+            let chunks = came.into_iter().map(Bytes::from).collect();
+            let mut s = ByteStream::replay(chunks).changed(by_line());
+            let mut got = Vec::new();
+            while let Some(chunk) = s.next().await {
+                got.push(chunk.unwrap());
+            }
+            assert_eq!(got, want);
+            assert!(s.next().await.is_none());
+        }
+    }
+
+    #[tokio::test]
+    async fn a_line_that_an_error_breaks_off_is_not_passed_on() {
+        use futures::StreamExt;
+        let broken = reqwest::Client::new().get("http://[::").build();
+        let came = vec![
+            Ok(Bytes::from_static(b"a\nb")),
+            Err(broken.expect_err("no address")),
+        ];
+        let inner = Box::pin(futures::stream::iter(came));
+        let mut s = ByteStream::from_stream(inner, Duration::MAX).changed(by_line());
+        assert_eq!(s.next().await.unwrap().unwrap(), "a\n");
+        assert!(matches!(s.next().await, Some(Err(_))));
+        assert!(s.next().await.is_none());
     }
 
     async fn serve_once(response: Vec<u8>) -> Url {

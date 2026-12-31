@@ -96,6 +96,7 @@ KPP（Kaeso Provider Protocol）为每种 API 格式都提供一个编解码器�
 - Claude 只缓存请求要求它缓存的内容，而 Codex 等使用 OpenAI 格式的应用从不提出这种要求。Kaeso 会替它们提出：在工具之后、系统提示词之后以及对话末尾。这样每一轮都能以缓存价格从 Claude 的缓存读取之前的轮次，而不必再次全价支付。自行标记缓存点的应用会原样保留这些标记。
 - 当应用通过 `prompt_cache_retention` 或 `prompt_cache_options` 要求 OpenAI 将缓存保留超过五分钟时，Claude 会保留一小时。
 - 当 Chat Completions 请求发往 Responses 模型或反过来时，应用的 `prompt_cache_key` 会一并传递，使服务商继续把该会话发往同一个缓存。
+- [ChatGPT 账户](../console/provider-keys.md#使用-chatgpt-账户登录)通过会话而不是 `prompt_cache_key` 找到已缓存的输入。Kaeso 会为每个对话发送一个会话值：优先由 Codex 的会话派生，其次由应用的 `prompt_cache_key` 派生，再次由应用指明的会话（例如 Claude Code 的会话）派生。
 
 ## Kaeso 省略的内容
 

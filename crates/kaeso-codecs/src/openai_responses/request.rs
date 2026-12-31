@@ -875,6 +875,18 @@ fn check_block(block: &Block, path: &str) -> Result<(), KppError> {
     }
 }
 
+/// The `prompt_cache_key` of an app in either of OpenAI's generation formats.
+pub fn prompt_cache_key(req: &GenerateRequest) -> Option<String> {
+    let raw = if req.extras.is_from(DIALECT) {
+        req.extras.fields.get(crate::cross::OPENAI_CACHE_KEY)
+    } else {
+        crate::cross::sibling_cache_key(&req.extras, DIALECT)
+    };
+    serde_json::from_str(raw?.get())
+        .ok()
+        .filter(|key: &String| !key.is_empty())
+}
+
 pub(super) fn encode(
     req: &Request,
     ctx: &mut EgressCtx,

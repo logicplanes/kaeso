@@ -294,3 +294,31 @@ fn elevenlabs_speech_lines_read_in_time_linear_in_their_bytes() {
         "eight times the bytes took {long:?}, not {short:?} times eight"
     );
 }
+
+#[test]
+#[ignore = "timing, run with --ignored --nocapture"]
+fn an_accounts_answer_without_the_names_of_its_conversation() {
+    use bytes::Bytes;
+    use kaeso_codecs::openai_responses::AnswerFilter;
+
+    let session = "0b9b4f7e-54a4-8f0e-9f1c-3c1d2a6f7b10";
+    let delta = Bytes::from_static(
+        b"event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"content_index\":0,\"delta\":\" the\",\"item_id\":\"msg_67c9fdcf37fc8190ba82116e33fb28c507b8b0ad4e5eb654\",\"logprobs\":[],\"obfuscation\":\"aB3dE5fG7h\",\"output_index\":0,\"sequence_number\":17}\n\n",
+    );
+    let created = Bytes::from(format!(
+        "event: response.created\ndata: {{\"type\":\"response.created\",\"response\":{{\"id\":\"resp_1\",\"instructions\":\"{}\",\"prompt_cache_key\":\"{session}\"}}}}\n\n",
+        "You are a coding agent. ".repeat(2_000)
+    ));
+    let mut filter = AnswerFilter::new(None);
+    filter.also(session);
+    filter.also(&"s".repeat(400));
+    for (name, event) in [("a text delta", delta), ("the response's start", created)] {
+        let rounds = 20_000;
+        let started = Instant::now();
+        for _ in 0..rounds {
+            std::hint::black_box(filter.pass(Some(event.clone())));
+        }
+        let each = started.elapsed() / rounds;
+        eprintln!("{name} of {} bytes: {each:?} each", event.len());
+    }
+}
