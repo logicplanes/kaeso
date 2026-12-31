@@ -238,10 +238,15 @@ async fn take(pool: &PgPool, id: i64) -> Result<Option<Held>, StoreError> {
         .await
         .map_err(|_| timed_out())?;
     if let Some(current) = sessions.last_mut().filter(|s| s.takes_more()) {
-        if current.held.contains(&id) {
-            return Ok(None);
-        }
-        match lock_on(&server, current, id).await {
+        let asked = if current.held.contains(&id) {
+            // Unless its connection broke meanwhile, and the lock went with it.
+            pool::refuse_read_only(&mut current.connection)
+                .await
+                .map(|()| None)
+        } else {
+            lock_on(&server, current, id).await
+        };
+        match asked {
             Ok(held) => return Ok(held),
             Err(e) => {
                 tracing::debug!(error = %e, "the connection that holds the locks failed; another one takes its place");

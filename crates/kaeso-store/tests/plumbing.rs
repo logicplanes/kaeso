@@ -636,7 +636,7 @@ async fn a_new_connection_takes_the_locks_once_theirs_broke() {
         .execute(&mut admin)
         .await
         .unwrap();
-    for n in [1, 0] {
+    for n in [0, 1] {
         let ran = kaeso_store::pg::try_with_advisory_lock(&s.pg, id + n, || async { Ok(()) }).await;
         assert_eq!(ran.unwrap(), Some(()));
     }
