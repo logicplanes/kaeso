@@ -651,6 +651,87 @@ async fn an_older_gateway_that_rounds_apart_has_a_day_counted_again_once_for_wha
     assert_eq!(gaps(&env).await, 0);
 }
 
+// The older gateway doesn't know the lock under which a day is counted again.
+#[tokio::test]
+async fn what_an_older_gateway_writes_while_a_day_is_counted_again_comes_in_a_minute_later() {
+    const HELD: i64 = 4711;
+    let env = env().await;
+    settle(&env, "Europe/Berlin").await;
+    // Beside the gateway's own pool, which has one connection here.
+    let pg = &env.services.pg;
+    let at = datetime!(2026-12-30 9:00 UTC);
+    add_the_old_way(&env, &[used(&env, at, 1)]).await;
+    // The day has been counted once this waits, and nothing has looked at it since.
+    for sql in [
+        format!(
+            "CREATE FUNCTION wait_here() RETURNS trigger LANGUAGE plpgsql AS \
+             $$ BEGIN PERFORM pg_advisory_xact_lock({HELD}); RETURN NULL; END $$"
+        ),
+        "CREATE TRIGGER wait_here AFTER INSERT ON usage_zone_days FOR EACH STATEMENT \
+         EXECUTE FUNCTION wait_here()"
+            .to_owned(),
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .execute(pg)
+            .await
+            .unwrap();
+    }
+    let mut older = pg.acquire().await.unwrap();
+    sqlx::query("SELECT pg_advisory_lock($1)")
+        .bind(HELD)
+        .execute(&mut *older)
+        .await
+        .unwrap();
+    let meanwhile = async {
+        common::eventually("the day is counted", || async {
+            sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks l JOIN pg_database d ON d.oid = l.database \
+                 WHERE d.datname = current_database() AND l.locktype = 'advisory' AND l.objid::bigint = $1 AND NOT l.granted)",
+            )
+            .bind(HELD)
+            .fetch_one(pg)
+            .await
+            .unwrap()
+        })
+        .await;
+        let sql = "WITH day AS (INSERT INTO usage_daily (day, org_id, project_id, model_id, provider, ingress_dialect, \
+               egress_dialect, requests, cost) VALUES ($1::timestamptz::date, $2, $3, 'late', 'openai', 'openai_chat', \
+               'openai_chat', 2, 0.02)) \
+             INSERT INTO usage_quarter_hours (quarter, org_id, project_id, model_id, provider, requests, cost) \
+             VALUES ($1, $2, $3, 'late', 'openai', 2, 0.02)";
+        sqlx::query(sql)
+            .bind(at)
+            .bind(uuid(&env.owner.org_id))
+            .bind(uuid(&env.project))
+            .execute(&mut *older)
+            .await
+            .unwrap();
+        sqlx::query("SELECT pg_advisory_unlock($1)")
+            .bind(HELD)
+            .execute(&mut *older)
+            .await
+            .unwrap();
+    };
+    let (counted, ()) = tokio::join!(step(&env, "Europe/Berlin"), meanwhile);
+    assert_eq!(counted, Step::Settled);
+    assert_eq!(
+        gaps(&env).await,
+        0,
+        "it isn't taken for a day that can't match"
+    );
+    let from = date!(2026 - 12 - 01);
+    assert_eq!(
+        by_day(&env, from, "instance").await,
+        days([("2026-12-30", 1)])
+    );
+    next_minute(&env).await;
+    assert_eq!(
+        by_day(&env, from, "instance").await,
+        days([("2026-12-30", 3)])
+    );
+    assert_eq!(gaps(&env).await, 0);
+}
+
 #[tokio::test]
 async fn an_answer_says_from_which_day_on_the_zone_holds() {
     let env = env().await;
