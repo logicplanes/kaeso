@@ -54,7 +54,15 @@ async fn a_job_whose_lock_session_ends_mid_run_frees_the_lock_and_never_hangs() 
     stores.postgres.break_open_connections();
     let second = {
         let state = state.clone();
-        tokio::spawn(async move { run_once(&state, HELD).await })
+        tokio::spawn(async move {
+            loop {
+                match run_once(&state, HELD).await {
+                    // Until PostgreSQL has noticed that the session is gone.
+                    Ok(None) => tokio::time::sleep(Duration::from_millis(10)).await,
+                    ran => break ran,
+                }
+            }
+        })
     };
     crate::common::eventually("another run takes the freed lock", || async {
         STARTED.load(Ordering::SeqCst) == 2

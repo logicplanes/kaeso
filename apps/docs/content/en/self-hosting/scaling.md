@@ -24,7 +24,13 @@ Each gateway keeps to itself only what belongs to its process: the request log r
 
 Point `KAESO_POSTGRES_URL` at an address that follows the primary, such as a managed database's writer endpoint or a name your failover tool moves. Each gateway then finds the new primary by itself: it replaces connections to a server that stopped answering or takes no writes. Requests that need PostgreSQL get a 503 until the address reaches the new primary.
 
-Also set `KAESO_POSTGRES_TCP_KEEPALIVE=10s` and `KAESO_POSTGRES_TCP_USER_TIMEOUT=30s`. Without them, a statement that was running when the old primary's host vanished waits for good; with them, it fails after 30 seconds. They cost every statement some time, so they are off by default ([databases](configuration.md#databases)).
+The gateway checks a pooled PostgreSQL connection before each use, for at most 2 seconds. One that doesn't answer, as after a failover that left the old server's connections hanging, is closed together with every connection opened before it, and the request gets a new connection: it waits those 2 seconds once instead of failing. Connections are replaced after 30 minutes, so a gateway reaches a server's new address. When the connection breaks while a request reads who is signed in or what they may do in an organization, the gateway reads once more on another connection; it never sends a write twice, since PostgreSQL may have carried it out before the answer was lost.
+
+After a failover, the old primary may come back as a standby that answers but takes no writes. The gateway keeps no new connection to a server whose `transaction_read_only` is `on`: a request waits up to 5 seconds for one that takes writes, then gets a 503. The first write PostgreSQL refuses as read-only gets a 503 too. Once a write is refused or a new connection finds the server read-only, the gateway replaces every connection opened before, so the next writes reach the new primary as soon as its address does.
+
+Also set `KAESO_POSTGRES_TCP_KEEPALIVE=10s` and `KAESO_POSTGRES_TCP_USER_TIMEOUT=30s`. Without them, a statement that was running when the old primary's host or network vanished waits for good, since nothing more comes back, not even an error. With them, TCP ends the connection after 30 seconds, and the request gets a 503.
+
+They are off by default because they cost every statement. The gateway then opens each PostgreSQL connection itself and hands it to its database library through a socket in memory. With PostgreSQL on the same host, that measured about 75 to 160 microseconds more a round trip, and half the statements a second under load. A model request rarely reaches PostgreSQL, so the console and background jobs pay most of it. Behind PgBouncer or another proxy, the timeouts see only the proxy, so they end a connection only when the proxy itself vanishes. Both apply on Linux, where Kaeso's images run; a gateway built for macOS or Windows ignores them.
 
 ## In the Compose package
 
