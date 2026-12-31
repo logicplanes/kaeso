@@ -1783,15 +1783,38 @@ async fn an_effort_changed_in_a_codex_thread_is_fitted_to_the_plans_model() {
     p.services.cleanup().await;
 }
 
-// Codex writes `disabled` for its persistent mode, and no model lists it as a level.
+// Codex writes `disabled` for its persistent mode, which is no level of the model.
+#[tokio::test]
+async fn codexs_persistent_mode_is_answered_by_the_plan_without_an_effort() {
+    let p = plan().await;
+    p.api_key_behind_it().await;
+    let asked = p.api.received().len();
+    let changed = codex_changed_to("disabled", "openai/gpt-6.2-sol");
+    let mut from_the_start = codex("codex-additional-tools", "openai/gpt-6.2-sol");
+    from_the_start["reasoning"]["effort"] = json!("disabled");
+    for (n, body) in [changed, from_the_start].into_iter().enumerate() {
+        let r = p.call("/v1/responses", false, body).await;
+        assert_eq!(r.status, StatusCode::OK, "{n}: {}", r.text());
+        let named = r.headers["kaeso-left-out"].to_str().unwrap();
+        assert!(named.contains("reasoning.effort"), "{n}: {named}");
+        assert_eq!(p.sent().len(), n + 1, "the plan answers");
+        let sent: Value = serde_json::from_slice(&p.sent().last().unwrap().body).unwrap();
+        assert_eq!(sent["reasoning"].get("effort"), None, "{n}: {sent}");
+        let input = sent["input"].as_array().unwrap();
+        assert!(input.iter().all(|i| i["type"] != "configuration_update"));
+    }
+    assert_eq!(p.api.received().len(), asked, "the API key isn't asked");
+    p.services.cleanup().await;
+}
+
 #[tokio::test]
 async fn a_changed_effort_the_plans_model_does_not_know_goes_to_an_api_key() {
     let p = plan().await;
-    let body = codex_changed_to("disabled", "openai/gpt-6.2-sol");
+    let body = codex_changed_to("turbo", "openai/gpt-6.2-sol");
     let r = p.call("/v1/responses", false, body.clone()).await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
     assert!(
-        r.text().contains("`disabled` is not one of them"),
+        r.text().contains("`turbo` is not one of them"),
         "{}",
         r.text()
     );

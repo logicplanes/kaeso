@@ -4,7 +4,9 @@ use kaeso_kpp::{
 };
 
 use kaeso_codecs::cross::reasoning_map;
-use kaeso_codecs::openai_responses::apply_effort_changes;
+use kaeso_codecs::openai_responses::{
+    PERSISTENT_EFFORT, apply_effort_changes, settle_persistent_effort,
+};
 use sha2::{Digest, Sha256};
 
 use super::Effective;
@@ -162,10 +164,13 @@ pub fn prepare(
     ingress: DialectId,
     eff: &Effective,
 ) -> Result<Plan, Unsupported> {
-    if let Request::Generate(g) | Request::CountTokens(g) = req
-        && !reads_effort_changes(eff)
-    {
-        apply_effort_changes(g);
+    if let Request::Generate(g) | Request::CountTokens(g) = req {
+        if eff.provider.custom().is_none() {
+            settle_persistent_effort(g);
+        }
+        if !reads_effort_changes(eff) {
+            apply_effort_changes(g);
+        }
     }
     let name = eff.model_id.as_str();
     let adaptive_thinking = eff
@@ -676,12 +681,18 @@ fn leave_out_reasoning(
         return left_out;
     };
     let reasons = eff.fields.reasoning == Some(true);
+    // Codex's persistent mode, which isn't a level of any model and doesn't mean `none` either. A
+    // custom provider may know it, and in other formats the value is a mistake.
+    let persistent = |e: &ReasoningEffort| {
+        ingress == DialectId::OpenAiResponses
+            && eff.provider.custom().is_none()
+            && e.as_wire() == PERSISTENT_EFFORT
+    };
     let mut effort_gone = false;
-    if r.effort
-        .as_ref()
-        .is_some_and(|e| *e != ReasoningEffort::None)
-        && (!reasons || effort_levels(eff, ingress).is_empty())
-    {
+    if r.effort.as_ref().is_some_and(|e| {
+        *e != ReasoningEffort::None
+            && (!reasons || persistent(e) || effort_levels(eff, ingress).is_empty())
+    }) {
         r.effort = None;
         effort_gone = true;
         left_out.push(effort_field.to_owned());
