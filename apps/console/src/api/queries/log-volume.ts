@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
 import { fresh } from "../fresh";
 import { shiftDay } from "~/format/period";
-import { dayEnd, dayKey, dayStart } from "~/format/zone";
+import { dayEnd, dayKey, dayStart, hourStart } from "~/format/zone";
 import { logsParams, type LogFilters } from "./logs";
 
 const MINUTE = 60_000;
@@ -54,7 +54,7 @@ interface Span {
 
 function evenSpans(from: number, to: number, size: number): Span[] {
   const spans: Span[] = [];
-  for (let start = from - (from % (size > HOUR ? DAY : size)); start < to; start += size) if (start + size > from) spans.push({ start, end: start + size });
+  for (let start = size < HOUR ? from - (from % size) : hourStart(from); start < to; start += size) spans.push({ start, end: start + size });
   return spans;
 }
 
@@ -89,12 +89,14 @@ export const logVolumeQuery = (org: string, project: string, filters: LogFilters
         await api.GET("/platform/v1/orgs/{org}/projects/{project}/usage/timeline", {
           params: {
             path: { org, project },
-            query: { ...filter, from: params.from, to: new Date(to).toISOString(), step: size < HOUR ? "minute" : "hour" },
+            // Hours of UTC would lie across two bars where the clocks are half an hour or a quarter off, and across two days.
+            query: { ...filter, from: params.from, to: new Date(to).toISOString(), step: size < HOUR ? "minute" : "hour", time_zone: "instance" },
           },
           signal,
         }),
       );
       // Buckets start on the clock, as the counts do: at midnight and every four hours after it, on the hour, or on an even minute.
+      // During an update the gateway of an earlier release answers, which counts the hours of UTC.
       const buckets = (size > HOUR ? zoneSpans(from, to, size) : evenSpans(from, to, size)).map((span): VolumeBucket => ({
         ...span,
         requests: 0,

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
-import { dayEnd, dayIn, dayKey, dayStart, inZone, timeIn, yearOf } from "./zone";
+import { dayEnd, dayIn, dayKey, dayStart, hourStart, inZone, timeIn, yearOf } from "./zone";
 
 afterEach(() => setFormatTimeZone(undefined));
 
@@ -55,6 +55,16 @@ describe("the instance time zone", () => {
   ])("starts a day at midnight in %s on %s", (zone, day, start, end) => {
     setFormatTimeZone(zone);
     expect([dayStart(day), dayEnd(day)]).toEqual([start, end]);
+  });
+
+  it.each([
+    ["Asia/Kolkata", "2026-10-07T12:29:00.000Z", "2026-10-07T11:30:00.000Z"],
+    ["Asia/Kathmandu", "2026-10-07T12:15:00.000Z", "2026-10-07T12:15:00.000Z"],
+    ["America/St_Johns", "2026-01-07T12:29:00.000Z", "2026-01-07T11:30:00.000Z"],
+    ["Europe/Berlin", "2026-10-07T12:59:00.000Z", "2026-10-07T12:00:00.000Z"],
+  ])("begins an hour when the clocks show a full one, in %s at %s", (zone, at, start) => {
+    setFormatTimeZone(zone);
+    expect(new Date(hourStart(Date.parse(at))).toISOString()).toBe(start);
   });
 
   it("starts a day at the viewer's midnight without a zone", () => {

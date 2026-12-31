@@ -42,6 +42,8 @@ describe("logVolumeQuery", () => {
   afterEach(() => vi.useRealTimers());
 
   it("counts each hour in its own bar, up to the hour still running", async () => {
+    setFormatTimeZone("UTC");
+    onTestFinished(() => setFormatTimeZone(undefined));
     const at = (start: string, count: number, errors: number) => ({ start, requests: count, errors });
     on("GET", TIMELINE, page([at("2026-10-14T12:00:00Z", 3, 0), at("2026-10-15T11:00:00Z", 5, 2), at("2026-10-15T12:00:00Z", 1, 0)]));
     const volume = await load({ range: "24h" });
@@ -84,6 +86,34 @@ describe("logVolumeQuery", () => {
     const week = await load({ range: "7d" });
     expect(week?.buckets.filter((b) => clock(b.start) === "00:00").length).toBeGreaterThanOrEqual(7);
     expect(week?.buckets.every((b, i, all) => i === 0 || all[i - 1]?.end === b.start)).toBe(true);
+  });
+
+  it.each([
+    ["Asia/Kolkata", "18:30"],
+    ["Asia/Kathmandu", "18:15"],
+    ["Asia/Tokyo", "15:00"],
+  ])("counts what came around midnight on its own day, in %s", async (zone, midnight) => {
+    setFormatTimeZone(zone);
+    onTestFinished(() => setFormatTimeZone(undefined));
+    const start = Date.parse(`2026-10-13T${midnight}:00Z`);
+    const hour = (at: number, count: number) => ({ start: new Date(at).toISOString(), requests: count, errors: 0 });
+    // The last hour of one day and the first of the next, as the gateway counts them on the clocks of the zone.
+    on("GET", TIMELINE, page([hour(start - HOUR, 3), hour(start, 4)]));
+    for (const [range, size] of [
+      ["30d", 24 * HOUR],
+      ["7d", 4 * HOUR],
+    ] as const) {
+      const volume = await load({ range });
+      expect(volume?.buckets.filter((b) => b.requests)).toEqual([
+        { start: start - size, end: start, requests: 3, errors: 0 },
+        { start, end: start + size, requests: 4, errors: 0 },
+      ]);
+    }
+    expect(requests("GET", TIMELINE).at(-1)?.query.get("time_zone")).toBe("instance");
+    on("GET", TIMELINE, page([hour(start, 4)]));
+    const day = await load({ from: "2026-10-14", to: "2026-10-14" });
+    expect(day?.buckets).toHaveLength(24);
+    expect(day?.buckets[0]).toMatchObject({ start, end: start + HOUR, requests: 4 });
   });
 
   it("knows a range ending today is still filling, and one ending yesterday isn't", async () => {

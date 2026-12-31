@@ -1605,6 +1605,9 @@ pub struct Timeline {
     pub failed: Option<bool>,
     pub group: Option<TimelineGroup>,
     pub top: Option<u32>,
+    /// How many seconds the clocks are ahead of UTC whose hours are counted: in some zones an hour
+    /// begins at half past or a quarter to.
+    pub ahead: i32,
 }
 
 #[derive(Clone, Debug, PartialEq, Row, Deserialize)]
@@ -1710,7 +1713,7 @@ pub async fn timeline(
     // The grouping expression comes from the enum above, never from input; the values are bound.
     let key = t.group.map_or("''", TimelineGroup::key);
     let mut sql = format!(
-        "SELECT toInt64(toUnixTimestamp(toStartOfInterval(started_at, toIntervalSecond(?)))) AS start_unix, \
+        "SELECT toInt64(toUnixTimestamp(toStartOfInterval(started_at + toIntervalSecond(?), toIntervalSecond(?)))) - ? AS start_unix, \
          {key} AS key, countIf({STARTED}) AS requests, countIf(status >= 400 AND {STARTED}) AS errors, \
          sum(input_tokens) AS input_tokens, sum(output_tokens) AS output_tokens, \
          sum(cache_read_tokens) AS cache_read_tokens, sum(cache_write_tokens) AS cache_write_tokens, \
@@ -1720,7 +1723,9 @@ pub async fn timeline(
          quantilesIf(0.5, 0.95)(assumeNotNull(ttfb_ms), isNotNull(ttfb_ms) AND {STARTED}) AS ttfb, \
          countIf(isNotNull(ttfb_ms) AND {STARTED}) AS with_ttfb"
     );
-    let mut binds: Vec<Bind> = vec![Bind::I64(i64::from(step_seconds))];
+    let step = i64::from(step_seconds);
+    let into_step = i64::from(t.ahead).rem_euclid(step);
+    let mut binds: Vec<Bind> = vec![Bind::I64(into_step), Bind::I64(step), Bind::I64(into_step)];
     timeline_where(org, from, to, t, &mut sql, &mut binds);
     // A request counts toward several groups, so the busiest groups are picked after grouping.
     let busiest_groups = matches!(t.group, Some(TimelineGroup::Group)) && t.top.is_some();

@@ -738,9 +738,11 @@ pub struct TimelineQuery {
     pub from: Option<String>,
     #[doc = "End (RFC 3339, exclusive); default now."]
     pub to: Option<String>,
-    #[doc = "`minute` (at most 2 days) or `hour` (at most 62 days); default `minute`\n\
-        for up to 2 days, `hour` beyond."]
+    #[doc = "`minute` (at most 2 days) or `hour` (at most 62 days); default the finest\n\
+        that fits."]
     pub step: Option<String>,
+    #[doc = "Whose hours: `UTC` (default) or the `instance`'s."]
+    pub time_zone: Option<String>,
     #[doc = "A bucket per step and `model`, `provider`, `key`, `member`, `route`,\n\
         `error_kind` (the request log's, empty for requests that succeeded),\n\
         `client` (the client app the user agent names, empty without one), `alias`\n\
@@ -755,7 +757,7 @@ pub struct TimelineQuery {
         `status` and `response_cache` narrow a bucket down to its requests."]
     pub group_by: Option<String>,
     #[doc = "With `group_by`, only the groups with the most requests in the whole\n\
-        range, 1 to 50; the others are left out."]
+        range, 1 to 50."]
     #[param(minimum = 1, maximum = 50)]
     pub top: Option<u32>,
     #[doc = "Only failed (`true`) or successful (`false`) requests."]
@@ -865,6 +867,7 @@ async fn timeline(
         None => (3600, HOUR_SPAN),
         Some(_) => return Err(ApiError::invalid("step", "Use `minute` or `hour`.")),
     };
+    let zone = asked_zone(state, q.time_zone.as_deref()).await?;
     if span > most {
         return Err(ApiError::invalid(
             "from",
@@ -914,6 +917,7 @@ async fn timeline(
         failed: q.failed,
         group,
         top: q.top,
+        ahead: zone.local(from).offset().whole_seconds(),
     };
     let rows = ch_logs::timeline(
         super::logs::log_store(state)?,
@@ -965,15 +969,15 @@ async fn timeline(
     get,
     path = "/orgs/{org}/usage/timeline",
     summary = "The org's requests and latency by minute or hour, from the request log.",
-    description = "A bucket per `step` (a minute or an hour, UTC) with the requests that\n\
+    description = "A bucket per `step` (a minute or an hour) with the requests that\n\
     started in it across the org's projects: requests, errors, tokens, cost, and\n\
     latency in milliseconds (`duration_*` for the whole request, `ttfb_*` to the\n\
-    provider's first byte; percentiles are estimated from a sample in buckets of\n\
+    provider's first byte; percentiles are estimates in buckets of\n\
     more than 8,192 requests). Steps without requests are left out. It reads the\n\
     request log, so it reaches back only as far as the org keeps metadata; for\n\
     longer periods use `usage`. It takes the filters of `usage` plus `failed`;\n\
     with `group_by` there is a bucket per step and group, `key` naming the group\n\
-    as `usage` does, and `top` keeps the busiest groups. `cost` is in USD,\n\
+    as `usage` does. `cost` is in USD,\n\
     `converted_cost` in the org's `currency`; both are `null` without\n\
     `costs.org.view`.",
     tag = "orgs",
@@ -996,15 +1000,15 @@ pub async fn org_timeline(
     get,
     path = "/orgs/{org}/projects/{project}/usage/timeline",
     summary = "The project's requests and latency by minute or hour, from the request log.",
-    description = "A bucket per `step` (a minute or an hour, UTC) with the project's\n\
+    description = "A bucket per `step` (a minute or an hour) with the project's\n\
     requests that started in it: requests, errors, tokens, cost, and latency in\n\
     milliseconds (`duration_*` for the whole request, `ttfb_*` to the provider's\n\
-    first byte; percentiles are estimated from a sample in buckets of more than\n\
+    first byte; percentiles are estimates in buckets of more than\n\
     8,192 requests). Steps without requests are left out. It reads the request\n\
     log, so it reaches back only as far as the org keeps metadata; for longer\n\
     periods use `usage`. It takes the filters of `usage` plus `failed`; with\n\
     `group_by` there is a bucket per step and group, `key` naming the group as\n\
-    `usage` does, and `top` keeps the busiest groups. `cost` is in USD,\n\
+    `usage` does. `cost` is in USD,\n\
     `converted_cost` in the org's `currency`; both are `null` without\n\
     `costs.view`.",
     tag = "projects",
