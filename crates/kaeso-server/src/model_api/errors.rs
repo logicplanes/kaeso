@@ -3,7 +3,7 @@ use std::time::Duration;
 use axum::body::Body;
 use axum::http::{HeaderName, HeaderValue, StatusCode};
 use axum::response::Response;
-use kaeso_codecs::dispatch;
+use kaeso_codecs::{dispatch, names_in_header};
 use kaeso_kpp::{DialectId, ErrorKind, KppError, Retry};
 
 use crate::http::request_id;
@@ -118,12 +118,12 @@ pub fn stamp(resp: &mut Response, served: &Served) {
         resp.headers_mut().insert(PROVIDER_HEADER, v);
     }
     if !served.left_out.is_empty()
-        && let Ok(v) = HeaderValue::from_str(&served.left_out.join(", "))
+        && let Ok(v) = HeaderValue::from_str(&names_in_header(&served.left_out))
     {
         resp.headers_mut().insert(LEFT_OUT_HEADER, v);
     }
     if !served.adapted.is_empty()
-        && let Ok(v) = HeaderValue::from_str(&served.adapted.join(", "))
+        && let Ok(v) = HeaderValue::from_str(&names_in_header(&served.adapted))
     {
         resp.headers_mut().insert(ADAPTED_HEADER, v);
     }

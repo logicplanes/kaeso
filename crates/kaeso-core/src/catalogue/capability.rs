@@ -4,6 +4,7 @@ use kaeso_kpp::{
 };
 
 use kaeso_codecs::cross::reasoning_map;
+use kaeso_codecs::openai_responses::apply_effort_changes;
 use sha2::{Digest, Sha256};
 
 use super::Effective;
@@ -109,6 +110,42 @@ pub struct Plan {
     pub estimates_count: bool,
 }
 
+impl Plan {
+    /// Makes the effort Codex changed in the conversation the request's, fitted to the model, for
+    /// the route of a ChatGPT plan. Whether a request goes there is known only once its key is, so
+    /// [`prepare`] left the change to OpenAI's API and fitted the thread's first effort.
+    ///
+    /// # Errors
+    ///
+    /// When the model has effort levels and nothing is near the one asked for.
+    pub fn apply_effort_changes(
+        &mut self,
+        g: &mut GenerateRequest,
+        ingress: DialectId,
+        eff: &Effective,
+    ) -> Result<(), Unsupported> {
+        if !apply_effort_changes(g) {
+            return Ok(());
+        }
+        let field = reasoning_param(g, ingress, "effort");
+        self.left_out.retain(|name| name != field);
+        self.adapted.retain(|name| name != field);
+        self.left_out.extend(leave_out_reasoning(g, ingress, eff));
+        self.adapted.extend(nearest_effort(g, ingress, eff));
+        self.adapted.extend(lowest_effort_for_off(g, ingress, eff));
+        match g.reasoning.as_ref().and_then(|r| r.effort.as_ref()) {
+            Some(effort) => check_effort(g, effort, ingress, eff),
+            None => Ok(()),
+        }
+    }
+}
+
+// OpenAI's API reads the items that change the effort in the conversation, and a custom provider
+// may be OpenAI at an address of its own.
+fn reads_effort_changes(eff: &Effective) -> bool {
+    eff.dialect == DialectId::OpenAiResponses && eff.provider.responses().openai_items
+}
+
 pub fn cannot_estimate(eff: &Effective) -> Unsupported {
     refuse(
         "token counting",
@@ -125,6 +162,11 @@ pub fn prepare(
     ingress: DialectId,
     eff: &Effective,
 ) -> Result<Plan, Unsupported> {
+    if let Request::Generate(g) | Request::CountTokens(g) = req
+        && !reads_effort_changes(eff)
+    {
+        apply_effort_changes(g);
+    }
     let name = eff.model_id.as_str();
     let adaptive_thinking = eff
         .provider

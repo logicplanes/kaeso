@@ -1967,6 +1967,203 @@ expression: outcomes
     },
     "path": "/v1/chat/completions"
   },
+  "codex-named-openai": {
+    "body": {
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "You are Codex, an agent that works in a shared workspace.",
+              "type": "text"
+            },
+            {
+              "text": "<skills_instructions>No skills.</skills_instructions>",
+              "type": "text"
+            },
+            {
+              "text": "<permissions instructions>Commands run in a sandbox.</permissions instructions>",
+              "type": "text"
+            }
+          ],
+          "role": "system"
+        },
+        {
+          "content": "<environment_context><shell>zsh</shell></environment_context>",
+          "role": "user"
+        },
+        {
+          "content": "How many files are here?",
+          "role": "user"
+        },
+        {
+          "content": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\"cmd\":\"ls | wc -l\"}",
+                "name": "exec_command"
+              },
+              "id": "call_files",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": "Process exited with code 0\nOutput:\n12\n",
+          "role": "tool",
+          "tool_call_id": "call_files"
+        },
+        {
+          "content": "There are 12 files.",
+          "role": "assistant"
+        },
+        {
+          "content": "Which one is the largest?",
+          "role": "user"
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "parallel_tool_calls": true,
+      "prompt_cache_key": "019a0e5b-7c10-7000-8000-000000000000",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "function": {
+            "description": "Runs a command.",
+            "name": "exec_command",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "cmd": {
+                  "description": "Shell command to execute.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "cmd"
+              ],
+              "type": "object"
+            },
+            "strict": false
+          },
+          "type": "function"
+        }
+      ]
+    },
+    "path": "/v1/chat/completions"
+  },
+  "codex-named-openai-gpt": {
+    "body": {
+      "messages": [
+        {
+          "content": "You are Codex, an agent that works in a shared workspace.",
+          "role": "system"
+        },
+        {
+          "content": "<multi_agent_mode>Work alone.</multi_agent_mode>",
+          "role": "system"
+        },
+        {
+          "content": "How many files are here?",
+          "role": "user"
+        },
+        {
+          "content": null,
+          "role": "assistant",
+          "tool_calls": [
+            {
+              "function": {
+                "arguments": "{\"input\":\"text(await tools.exec_command({cmd: \\\"ls | wc -l\\\"}))\"}",
+                "name": "functions__exec"
+              },
+              "id": "call_files",
+              "type": "function"
+            }
+          ]
+        },
+        {
+          "content": [
+            {
+              "text": "Script completed\nOutput:\n",
+              "type": "text"
+            },
+            {
+              "text": "12",
+              "type": "text"
+            }
+          ],
+          "role": "tool",
+          "tool_call_id": "call_files"
+        },
+        {
+          "content": "There are 12 files.",
+          "role": "assistant"
+        },
+        {
+          "content": "Which one is the largest?",
+          "role": "user"
+        }
+      ],
+      "model": "gpt-6.2-sol",
+      "parallel_tool_calls": false,
+      "prompt_cache_key": "019a0e5b-7c10-7000-8000-000000000020",
+      "reasoning_effort": "high",
+      "stream": true,
+      "stream_options": {
+        "include_usage": true
+      },
+      "tool_choice": "auto",
+      "tools": [
+        {
+          "function": {
+            "description": "Runs a script.\n\nThis tool takes free text: put the whole text in `input`, as the tool reads it. The text follows this Lark grammar:\n\nstart: /(.|\\n)+/",
+            "name": "exec",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "input": {
+                  "description": "The tool's whole input text.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "input"
+              ],
+              "type": "object"
+            }
+          },
+          "type": "function"
+        },
+        {
+          "function": {
+            "description": "Waits for a running script.",
+            "name": "wait",
+            "parameters": {
+              "additionalProperties": false,
+              "properties": {
+                "cell_id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "cell_id"
+              ],
+              "type": "object"
+            },
+            "strict": false
+          },
+          "type": "function"
+        }
+      ],
+      "verbosity": "low"
+    },
+    "path": "/v1/chat/completions"
+  },
   "codex-namespace-tools": {
     "body": {
       "messages": [

@@ -3276,6 +3276,16 @@ async fn attempt(
                 api,
             }
         });
+        if let Request::Generate(g) = &mut req {
+            // OpenAI's API reads the change as the app wrote it, so an API key may still answer.
+            plan.apply_effort_changes(g, ingress, &eff).map_err(|u| {
+                fail(Stage::NeedsApiKey {
+                    product: a.product,
+                    provider: eff.provider.name().to_owned(),
+                    api: "support for this reasoning effort",
+                })(refused(u))
+            })?;
+        }
         let prepared = super::accounts::prepare(&mut req, a, eff.provider.name(), ingress)
             .map_err(fail(stage))?;
         plan.dialect = prepared.dialect;

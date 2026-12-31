@@ -8,6 +8,7 @@ fn for_plan(body: Value, from: DialectId) -> Value {
         crate::dispatch::decode_request(from, RequestKind::Generate, &bytes, &HeaderList::new())
             .unwrap();
     if let Request::Generate(g) = &mut req {
+        apply_effort_changes(g);
         for_chatgpt_plan(g).unwrap();
     }
     let (encoded, _) = encode_req(&req);
@@ -352,5 +353,39 @@ fn an_agent_message_nobody_can_read_is_refused_for_the_plan() {
         let e = converted(&json!({ "model": "gpt-5", "input": [item] })).unwrap_err();
         assert!(e.message.contains(says), "{e}");
         assert_eq!(e.param.as_deref(), Some("input"));
+    }
+}
+
+#[test]
+fn an_effort_changed_in_the_conversation_becomes_the_requests() {
+    let update =
+        |effort: &str| json!({ "type": "configuration_update", "reasoning": { "effort": effort } });
+    let user = |text: &str| json!({ "id": format!("msg_{text}"), "role": "user", "content": text });
+    let sent = for_plan(
+        json!({
+            "model": "gpt-6.2-sol",
+            "reasoning": { "effort": "low", "context": "all_turns" },
+            "include": ["reasoning.encrypted_content"],
+            "input": [user("Hi"), update("medium"), user("Go"), update("high")],
+        }),
+        R,
+    );
+    assert_eq!(sent["input"], json!([user("Hi"), user("Go")]));
+    assert_eq!(
+        sent["reasoning"],
+        json!({ "effort": "high", "context": "all_turns" })
+    );
+    assert_eq!(sent["include"], json!(["reasoning.encrypted_content"]));
+
+    for asked in [
+        json!({}),
+        json!({ "include": ["reasoning.encrypted_content"] }),
+    ] {
+        let mut body = json!({ "model": "gpt-6.2-sol", "input": [user("Hi"), update("high")] });
+        body.as_object_mut()
+            .unwrap()
+            .extend(asked.as_object().unwrap().clone());
+        let sent = for_plan(body, R);
+        assert_eq!(sent["reasoning"]["effort"], "high", "{sent}");
     }
 }

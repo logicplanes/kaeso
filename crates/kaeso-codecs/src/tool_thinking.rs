@@ -253,14 +253,14 @@ mod tests {
         let req = decoded(
             R,
             &json!({"model": "deepseek-flash", "input": "hello", "tool_choice": "required",
-                "reasoning": {"context": "all_turns"},
+                "reasoning": {"mode": "pro"},
                 "tools": [{"type": "function", "name": "f", "parameters": {"type": "object"}}]}),
         );
         let ctx = EgressCtx::new(&req)
             .with_provider("deepseek")
             .with_chat_profile(DEEPSEEK_CHAT);
         let e = dispatch::check(C, &req, &ctx).unwrap_err();
-        assert!(e.message.contains("reasoning.context"), "{}", e.message);
+        assert!(e.message.contains("reasoning.mode"), "{}", e.message);
     }
 
     #[test]

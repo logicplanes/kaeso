@@ -1,0 +1,225 @@
+{
+  "model": "gpt-6.2-sol",
+  "stream": true,
+  "input": [
+    {
+      "type": "additional_tools",
+      "id": "at_019a0e5b7c1070008000000000000021",
+      "role": "developer",
+      "tools": [
+        {
+          "type": "namespace",
+          "name": "functions",
+          "description": "",
+          "tools": [
+            {
+              "type": "custom",
+              "name": "exec",
+              "description": "Runs a script.",
+              "format": {
+                "type": "grammar",
+                "syntax": "lark",
+                "definition": "start: /(.|\\n)+/"
+              }
+            },
+            {
+              "type": "function",
+              "name": "wait",
+              "description": "Waits for a running script.",
+              "strict": false,
+              "parameters": {
+                "type": "object",
+                "properties": {
+                  "cell_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cell_id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e5b7c1070008000000000000022",
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "You are Codex, an agent that works in a shared workspace."
+        }
+      ],
+      "internal_chat_message_metadata_passthrough": {
+        "turn_id": "019a0e5b-7c10-7000-8000-000000000001",
+        "create_time": 1798703000.291222,
+        "content_item_kinds": [
+          "model.base_instructions"
+        ],
+        "content_item_metadata": [
+          {
+            "provenance": {
+              "type": "harness",
+              "hook": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e5b7c1070008000000000000023",
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "<multi_agent_mode>Work alone.</multi_agent_mode>"
+        }
+      ],
+      "internal_chat_message_metadata_passthrough": {
+        "turn_id": "019a0e5b-7c10-7000-8000-000000000001",
+        "create_time": 1798703000.291226,
+        "content_item_kinds": [
+          "multi_agent.mode_instructions"
+        ],
+        "content_item_metadata": [
+          {
+            "provenance": {
+              "type": "tool",
+              "namespace": "collaboration"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e5b7c1070008000000000000024",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "How many files are here?"
+        }
+      ],
+      "internal_chat_message_metadata_passthrough": {
+        "turn_id": "019a0e5b-7c10-7000-8000-000000000001",
+        "create_time": 1798703000.294004,
+        "content_item_kinds": [
+          "user.text"
+        ],
+        "content_item_metadata": [
+          {
+            "provenance": {
+              "type": "user"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "custom_tool_call",
+      "id": "ctc_019a0e5b7c1070008000000000000025",
+      "status": "completed",
+      "call_id": "call_files",
+      "name": "exec",
+      "namespace": "functions",
+      "input": "text(await tools.exec_command({cmd: \"ls | wc -l\"}))",
+      "internal_chat_message_metadata_passthrough": {
+        "turn_id": "019a0e5b-7c10-7000-8000-000000000001"
+      }
+    },
+    {
+      "type": "custom_tool_call_output",
+      "id": "ctco_019a0e5b7c1070008000000000000026",
+      "call_id": "call_files",
+      "output": [
+        {
+          "type": "input_text",
+          "text": "Script completed\nOutput:\n"
+        },
+        {
+          "type": "input_text",
+          "text": "12"
+        }
+      ],
+      "internal_chat_message_metadata_passthrough": {
+        "turn_id": "019a0e5b-7c10-7000-8000-000000000001",
+        "create_time": 1798703000.393447
+      }
+    },
+    {
+      "type": "message",
+      "status": "completed",
+      "id": "msg_019a0e5b7c1070008000000000000027",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "There are 12 files.",
+          "annotations": []
+        }
+      ],
+      "internal_chat_message_metadata_passthrough": {
+        "turn_id": "019a0e5b-7c10-7000-8000-000000000001",
+        "content_item_kinds": [
+          "unknown"
+        ]
+      }
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e5b7c1070008000000000000028",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Which one is the largest?"
+        }
+      ],
+      "internal_chat_message_metadata_passthrough": {
+        "turn_id": "019a0e5b-7c10-7000-8000-000000000002",
+        "create_time": 1798703010.524702,
+        "content_item_kinds": [
+          "user.text"
+        ],
+        "content_item_metadata": [
+          {
+            "provenance": {
+              "type": "user"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "type": "configuration_update",
+      "reasoning": {
+        "effort": "high"
+      }
+    }
+  ],
+  "tool_choice": "auto",
+  "parallel_tool_calls": false,
+  "reasoning": {
+    "effort": "low",
+    "context": "all_turns"
+  },
+  "store": false,
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "prompt_cache_key": "019a0e5b-7c10-7000-8000-000000000020",
+  "text": {
+    "verbosity": "low"
+  },
+  "client_metadata": {
+    "turn_id": "019a0e5b-7c10-7000-8000-000000000002",
+    "originator": "codex_exec",
+    "x-codex-turn-metadata": "{\"turn_id\":\"019a0e5b-7c10-7000-8000-000000000002\",\"request_kind\":\"turn\"}"
+  }
+}

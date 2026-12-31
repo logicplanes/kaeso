@@ -13,7 +13,8 @@ use crate::cross::{
 };
 use crate::openai_chat::ChatProfile;
 use crate::openai_responses::{
-    InputItems, ReasoningReplay, carried, freeform, history, namespaces, replay, search,
+    InputItems, ReasoningReplay, carried, for_openai, freeform, history, namespaces, replay,
+    search,
     server_items::{self, Reads},
 };
 use crate::wire::VERBATIM_FORM_KEY;
@@ -146,8 +147,10 @@ pub(crate) fn for_target<'a>(
     };
     let profile = ctx.responses_profile;
     let mut draft = Draft::new(r);
-    // First, so that every later step finds these tools where it looks for a request's tools.
+    // First, so that every later step finds these tools where it looks for a request's tools, and
+    // nothing that only OpenAI takes.
     if !carried::reads_items(target, &profile) {
+        for_openai::left_out(&mut draft, target, ctx);
         carried::join(&mut draft)?;
         search::as_function(&mut draft)?;
     }

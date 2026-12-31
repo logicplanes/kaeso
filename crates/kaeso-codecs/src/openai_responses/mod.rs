@@ -2,6 +2,7 @@ mod answer;
 pub(crate) mod assembly;
 pub(crate) mod carried;
 pub(crate) mod error;
+pub(crate) mod for_openai;
 pub(crate) mod freeform;
 pub(crate) mod history;
 mod input;
@@ -42,6 +43,7 @@ pub const INPUT_TOKENS_PATH: &str = "/v1/responses/input_tokens";
 
 pub use answer::AnswerFilter;
 pub use carried::{offers_carried_tools, sent_tools};
+pub use for_openai::apply_effort_changes;
 pub use plan::{for_chatgpt_plan, without_store};
 pub use profile::{InputItems, ReasoningReplay, ResponsesProfile, WebSearchTool, XAI_INPUT_ITEMS};
 pub use prompt::{PromptReference, prompt_reference, without_prompt};

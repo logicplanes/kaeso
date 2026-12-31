@@ -2239,6 +2239,240 @@ expression: outcomes
     },
     "path": "/v1beta/models/claude-sonnet-5-5:streamGenerateContent?alt=sse"
   },
+  "codex-named-openai": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "<environment_context><shell>zsh</shell></environment_context>"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "How many files are here?"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "cmd": "ls | wc -l"
+                },
+                "id": "call_files",
+                "name": "exec_command"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_files",
+                "name": "exec_command",
+                "response": {
+                  "output": "Process exited with code 0\nOutput:\n12\n"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "There are 12 files."
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "text": "Which one is the largest?"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "thinkingConfig": {
+          "includeThoughts": true
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are Codex, an agent that works in a shared workspace."
+          },
+          {
+            "text": "<skills_instructions>No skills.</skills_instructions>"
+          },
+          {
+            "text": "<permissions instructions>Commands run in a sandbox.</permissions instructions>"
+          }
+        ]
+      },
+      "toolConfig": {
+        "functionCallingConfig": {
+          "mode": "AUTO"
+        }
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Runs a command.",
+              "name": "exec_command",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cmd": {
+                    "description": "Shell command to execute.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cmd"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/claude-sonnet-5-5:streamGenerateContent?alt=sse"
+  },
+  "codex-named-openai-gpt": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "How many files are here?"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "functionCall": {
+                "args": {
+                  "input": "text(await tools.exec_command({cmd: \"ls | wc -l\"}))"
+                },
+                "id": "call_files",
+                "name": "functions__exec"
+              }
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "functionResponse": {
+                "id": "call_files",
+                "name": "functions__exec",
+                "response": {
+                  "output": "Script completed\nOutput:\n12"
+                }
+              }
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "parts": [
+            {
+              "text": "There are 12 files."
+            }
+          ],
+          "role": "model"
+        },
+        {
+          "parts": [
+            {
+              "text": "Which one is the largest?"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "thinkingConfig": {
+          "thinkingLevel": "HIGH"
+        }
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "Call at most one tool in each reply, and wait for its result before you call the next."
+          },
+          {
+            "text": "You are Codex, an agent that works in a shared workspace."
+          },
+          {
+            "text": "<multi_agent_mode>Work alone.</multi_agent_mode>"
+          }
+        ]
+      },
+      "toolConfig": {
+        "functionCallingConfig": {
+          "mode": "AUTO"
+        }
+      },
+      "tools": [
+        {
+          "functionDeclarations": [
+            {
+              "description": "Runs a script.\n\nThis tool takes free text: put the whole text in `input`, as the tool reads it. The text follows this Lark grammar:\n\nstart: /(.|\\n)+/",
+              "name": "exec",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "input": {
+                    "description": "The tool's whole input text.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "input"
+                ],
+                "type": "object"
+              }
+            },
+            {
+              "description": "Waits for a running script.",
+              "name": "wait",
+              "parametersJsonSchema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cell_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "cell_id"
+                ],
+                "type": "object"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "path": "/v1beta/models/gpt-6.2-sol:streamGenerateContent?alt=sse"
+  },
   "codex-namespace-tools": {
     "body": {
       "contents": [

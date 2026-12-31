@@ -34,6 +34,8 @@ OpenAI 原样收到这些项。没有自由格式工具的 Responses 服务商�
 
 如果 item 的 `tools` 无法读取，请求会被拒绝并带有 `param: "input"`；OpenAI 除外，由它自行判断。Fixtures：`openai_responses/requests/codex-additional-tools.json`，以及切换到另一个模型之后的 `codex-additional-tools-model-switch.json`。
 
+对于同样的模型，无论服务商叫什么名称，Codex 都会用 `reasoning.context: "all_turns"` 要求模型重新看到自己之前的全部推理。从 GPT-5.6 起，模型默认就会这样做。OpenAI、自定义服务商，以及其他 Responses 服务商处的 OpenAI 模型会原样收到该设置。对于其他所有模型以及其他所有格式，它会被省略，并在 `kaeso-left-out` 中列出。
+
 ## 智能体消息
 
 Codex 运行子智能体时，智能体之间用 `agent_message` 输入 item 通信：根智能体交给子智能体的任务（`NEW_TASK`），以及各智能体的回复，带有 `author` 和 `recipient` 路径，例如 `/root/request_path`。只有 OpenAI 能读取它们。其他所有服务商在每种格式下都把它们作为消息收到：
@@ -89,6 +91,18 @@ OpenAI 会用 `compaction` 或 `context_compaction` item（旧版 Codex 中为 `
 - **生成的图片**变为助手的一行文字，附上图片描述：`[Generated an image: …]`，不含图片。SpaceX 收到原样的 item。
 
 `compaction_trigger` 要求服务商生成这样的摘要。当 Codex 的服务商名为 `OpenAI`，或设置了 `remote_compaction = "v2"` 时，Codex 会发送它。只有 OpenAI 能响应，因此在其他服务商处为 `Unsupported`，错误信息会指出需要修改的设置。Fixture：`openai_responses/requests/codex-compacted.json`。
+
+## 以 OpenAI 为名的 Codex
+
+Codex 根据服务商的名称决定发送什么。如果服务商名为 `OpenAI`（`openai_base_url` 指向网关时也是如此），无论由哪个模型回答，Codex 都会在每次请求中写入只供 OpenAI 使用的内容。OpenAI 原样收到这些内容；自定义服务商可能是 OpenAI 前面的代理，因此也原样收到。其他所有服务商，无论哪种格式，收到的请求都与 Codex 在其他名称下写出的相同：
+
+- **Codex 对 item 的记录** `internal_chat_message_metadata_passthrough` 包含所属轮次、时间和各部分的种类。它会被省略，并且没有头部列出它，因为只有 Codex 会读取它。
+- **`stream_options.reasoning_summary_delivery`** 决定推理摘要何时到达，会被省略并在 `kaeso-left-out` 中列出。
+- **加密的 token**，即消息或调用的 `encrypted_content`，会连同请求它们的 `include` 值 `output.encrypted_content` 一起省略，两者各列出一次。文本和参数就在旁边。其他 Responses 服务商会收回它自己的 token，除非它们像 OpenAI 的那样以 `gAAAAA` 开头。
+- **加密的参数**由 `encrypted_function_args` 列出，会变为一条说明：只有 OpenAI 的模型能读取它们。`kaeso-left-out` 列出该调用，例如 `tool call call_…`。
+- **更改后的推理强度。** Codex 把线程最初的推理强度保留在 `reasoning.effort` 中，之后的每次更改则作为 `configuration_update` item 写入对话。最后一个 item 的强度成为请求的强度，并像其他强度一样按模型支持的等级调整。ChatGPT 套餐也是如此，因为其路由会拒绝该 item。如果套餐的模型不认识这样的强度，Kaeso 会使用项目的下一个密钥。
+
+Fixtures：`openai_responses/requests/codex-named-openai.json` 和 `codex-named-openai-gpt.json`。
 
 ## 每次只调用一个工具
 

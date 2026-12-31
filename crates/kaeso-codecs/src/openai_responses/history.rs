@@ -320,7 +320,7 @@ impl AgentMessage {
     }
 }
 
-fn item_type(item: &RawItem) -> Option<String> {
+pub(super) fn item_type(item: &RawItem) -> Option<String> {
     if !item.origin.is(DIALECT) {
         return None;
     }

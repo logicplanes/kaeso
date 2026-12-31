@@ -1564,6 +1564,94 @@ fn an_effort_the_model_does_not_list_becomes_the_nearest_level_it_lists() {
     );
 }
 
+// A Codex thread whose request keeps the first effort, with the later ones in the conversation.
+fn codex_thread(first: &str, later: &[&str]) -> Request {
+    let mut input = vec![serde_json::json!({ "role": "user", "content": "Hi" })];
+    for effort in later {
+        input.push(serde_json::json!({ "type": "configuration_update", "reasoning": { "effort": effort } }));
+        input.push(serde_json::json!({ "role": "user", "content": "Go on" }));
+    }
+    let body =
+        serde_json::json!({ "model": "m", "reasoning": { "effort": first }, "input": input });
+    kaeso_codecs::dispatch::decode_request(
+        DialectId::OpenAiResponses,
+        kaeso_kpp::RequestKind::Generate,
+        &serde_json::to_vec(&body).unwrap(),
+        &kaeso_codecs::HeaderList::new(),
+    )
+    .unwrap()
+}
+
+// How many items that change the effort are left, and the request's effort.
+fn changes_and_effort(req: &Request) -> (usize, &str) {
+    let Request::Generate(g) = req else {
+        unreachable!()
+    };
+    let blocks = g.messages.iter().flat_map(|m| &m.blocks);
+    (
+        blocks.filter(|b| matches!(b, Block::Unknown(_))).count(),
+        effort_of(req).map_or("", ReasoningEffort::as_wire),
+    )
+}
+
+#[test]
+fn an_effort_changed_in_the_conversation_is_fitted_to_the_model_that_answers() {
+    const R: DialectId = DialectId::OpenAiResponses;
+    let haiku = eff(&entry("anthropic", "claude-haiku-4-5"));
+    let mut req = codex_thread("low", &["medium", "high"]);
+    let plan = prepare(&mut req, R, &haiku).unwrap();
+    assert_eq!(changes_and_effort(&req), (0, "high"));
+    assert!(plan.adapted.is_empty() && plan.left_out.is_empty());
+
+    let k3 = eff(&entry("moonshotai", "kimi-k3"));
+    let mut req = codex_thread("low", &["xhigh"]);
+    let plan = prepare(&mut req, R, &k3).unwrap();
+    assert_eq!(changes_and_effort(&req), (0, "high"));
+    assert_eq!(plan.adapted, ["reasoning.effort"]);
+}
+
+#[test]
+fn openais_api_and_custom_providers_read_a_changed_effort_and_a_chatgpt_plan_gets_it_fitted() {
+    const R: DialectId = DialectId::OpenAiResponses;
+    let org = OrgProviders::new(vec![custom_provider("my-proxy", R)]);
+    let mut custom = entry("my-proxy", "gpt-5");
+    custom.custom = true;
+    custom.overrides.efforts = Some(vec!["low".into(), "high".into()]);
+    custom.overrides.reasoning = Some(true);
+    let mut gpt5 = eff(&entry("openai", "gpt-5"));
+    gpt5.dialect = R;
+    for e in [&gpt5, &effective(&custom, &snapshot(), &org).unwrap()] {
+        let mut req = codex_thread("low", &["max"]);
+        let plan = prepare(&mut req, R, e).unwrap();
+        assert_eq!(changes_and_effort(&req), (1, "low"), "as sent");
+        assert!(plan.adapted.is_empty() && plan.left_out.is_empty());
+    }
+
+    // `gpt-5` lists no level above `high`.
+    for (first, last, effort, adapted) in [
+        ("low", "max", "high", &["reasoning.effort"][..]),
+        ("xhigh", "low", "low", &[]),
+    ] {
+        let mut req = codex_thread(first, &["medium", last]);
+        let mut plan = prepare(&mut req, R, &gpt5).unwrap();
+        let Request::Generate(g) = &mut req else {
+            unreachable!()
+        };
+        plan.apply_effort_changes(g, R, &gpt5).unwrap();
+        assert_eq!(changes_and_effort(&req), (0, effort), "{first}, {last}");
+        assert_eq!(plan.adapted, adapted, "{first}, {last}");
+        assert!(plan.left_out.is_empty(), "{first}, {last}");
+    }
+
+    let mut req = codex_thread("low", &["turbo"]);
+    let mut plan = prepare(&mut req, R, &gpt5).unwrap();
+    let Request::Generate(g) = &mut req else {
+        unreachable!()
+    };
+    let refused = plan.apply_effort_changes(g, R, &gpt5).unwrap_err();
+    assert_eq!(refused.param, Some("reasoning.effort"));
+}
+
 fn claude_code_system_effort(effort: &str) -> GenerateRequest {
     let mut g = with_effort(effort);
     let mut m = Message::new(Role::System, vec![Block::text("Stay brief.")]);
