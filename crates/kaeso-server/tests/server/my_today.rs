@@ -123,7 +123,7 @@ async fn it_names_no_organization_the_person_is_no_member_of() {
             .collect()
     };
     let own = get(&env, TODAY, &reader.cookie).await;
-    assert_eq!(ids(&own), [env.owner.org_id.clone()]);
+    assert_eq!(ids(&own), std::slice::from_ref(&env.owner.org_id));
     assert!(!own.to_string().contains("Side project"));
     let owners = ids(&get(&env, TODAY, &env.owner.cookie).await);
     assert!(owners.contains(&other), "{owners:?}");
