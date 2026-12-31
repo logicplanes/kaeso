@@ -245,7 +245,7 @@ function ArchivePlatformKeyDialog({ org, k, open, onOpenChange }: { org: string;
       onOpenChange={onOpenChange}
       tone="danger"
       title={t("org.platformKeys.archiveConfirm", "Archive platform key?")}
-      description={archiveKeyHint(k)}
+      description={archiveKeyHint(k, 0)}
       confirmLabel={t("org.platformKeys.archiveKey", "Archive key")}
       loading={archive.isPending}
       onConfirm={() => archive.mutateAsync()}

@@ -196,7 +196,7 @@ describe("a member's sheet", () => {
     const { sheet, user, router } = await openSheet(OTHER_USER, "Grace Hopper");
     await user.click(within(sheet).getByRole("button", { name: "Remove from organization" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Remove member?" });
-    expect(confirm).toHaveTextContent("Grace Hopper leaves every project, and their keys in the organization are archived.");
+    expect(confirm).toHaveTextContent("Grace Hopper leaves every project. Their keys here are archived, and the keys' limits go.");
     await user.click(within(confirm).getByRole("button", { name: "Remove member" }));
     expect(await notifications().findByText("Grace Hopper removed from the organization")).toBeInTheDocument();
     expect(requests("DELETE", `orgs/:org/members/${OTHER_USER}`)).toHaveLength(1);

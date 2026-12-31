@@ -6704,7 +6704,7 @@
         "tags": [
           "me"
         ],
-        "summary": "Archives one of the user's keys. Permanent.",
+        "summary": "Archives one of the user's keys with its own limits. Permanent.",
         "description": "**Access:** a signed-in console session, or an agent granted `account.keys.manage`.",
         "operationId": "postMeKeysKeyArchive",
         "parameters": [
@@ -17085,7 +17085,7 @@
         "tags": [
           "projects"
         ],
-        "summary": "Archives the project with all its keys and service accounts. Archiving\nis permanent.",
+        "summary": "Archives the project with all its keys, their own limits and its service\naccounts. Archiving is permanent.",
         "description": "**Right:** `project.archive` on the project in the path.",
         "operationId": "postOrgsOrgProjectsProjectArchive",
         "parameters": [
@@ -20079,7 +20079,7 @@
         "tags": [
           "projects"
         ],
-        "summary": "Archives a token entry and keeps its request history.",
+        "summary": "Archives a token entry with its own limits and keeps its request history.",
         "description": "**Right:** `keys.all.manage` on the project in the path; a console session only.",
         "operationId": "deleteOrgsOrgProjectsProjectIdentityProviderTokensToken",
         "parameters": [
@@ -21102,7 +21102,7 @@
         "tags": [
           "projects"
         ],
-        "summary": "Archives a key. Permanent; its history is kept.",
+        "summary": "Archives a key with its own limits. Permanent; its history is kept.",
         "description": "**Right:** `keys.all.manage` on the project in the path.",
         "operationId": "postOrgsOrgProjectsProjectKeysKeyArchive",
         "parameters": [
@@ -32381,7 +32381,7 @@
         "tags": [
           "projects"
         ],
-        "summary": "Archives a service account and its keys. Permanent. Only a caller who\nholds every right of the account can archive it.",
+        "summary": "Archives a service account and its keys with their own limits. Permanent.\nOnly a caller who holds every right of the account can archive it.",
         "description": "**Right:** `service_accounts.archive` on the project in the path.",
         "operationId": "postOrgsOrgProjectsProjectServiceAccountsAccountArchive",
         "parameters": [

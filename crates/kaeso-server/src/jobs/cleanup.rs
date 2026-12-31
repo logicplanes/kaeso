@@ -46,6 +46,7 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
     )
     .await?;
     drop(conn);
+    let limits = crate::services::keys::sweep_limits(&state).await?;
     let responses = kaeso_store::pg::stored_responses::prune(&state.pg, now).await?;
     let any = sessions
         + tokens
@@ -61,13 +62,14 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
         + results
         + responses
         + writes
+        + limits
         > 0;
     Ok(Ran::of(
         format!(
             "deleted {sessions} sessions, {tokens} tokens, {invites} invites; revoked {agents} agents; \
              deleted {} agent requests, {} agent tokens, {} agent clients, {} agent tool calls, \
              {portal_tokens} portal tokens, {deliveries} webhook deliveries, {quarters} quarter hours of usage and window alerts, \
-             {results} notes of recorded batch results, {responses} stored responses, {writes} ids of usage writes",
+             {results} notes of recorded batch results, {responses} stored responses, {writes} ids of usage writes, {limits} limits of archived keys",
             swept.requests, swept.tokens, swept.clients, swept.activity
         ),
         any,

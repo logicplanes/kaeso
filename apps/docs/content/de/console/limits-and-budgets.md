@@ -87,6 +87,7 @@ Eine Anfrage zählt, wenn ihr Modell genannt ist oder der Anbieter, der sie bedi
 - **Alias-Routen.** Jeder Schritt zählt gegen die Limits seines eigenen Modells und Anbieters. Lehnt ein Limit für einen Anbieter einen Schritt ab, [weicht](../concepts/alias-routes.md) die Route bei `limited` auf den nächsten Schritt aus. Dieser Schritt zählt gegen die Limits seines eigenen Anbieters.
 - **Jede Art von Anfrage.** Chats, Embeddings, Bilder, Videos, Audio, Batches und Echtzeit-Sitzungen zählen nach dem Modell und Anbieter, die sie bedienen. Die Anfragen einer [Quelle](../sources/index.md) zählen nach dem Anbieter, den sie meldet.
 - **Entfernte Modelle.** Verlässt ein Modell das Projekt, verlässt es jedes Limit, das es nennt. Ein Limit, das nichts anderes nannte, geht mit ihm, ebenso eines, das nur einen gelöschten eigenen Anbieter nannte.
+- **Archivierte Schlüssel.** Wird ein Schlüssel archiviert, von Hand oder mit seinem Projekt, seinem Dienstkonto oder seinem Mitglied, werden auch seine eigenen Limits entfernt. Das Audit-Log nennt jedes als entferntes Limit mit dem, was es erlaubte. Limits für das Projekt, ein Mitglied oder ein Dienstkonto gehen nicht mit einem Schlüssel.
 - **Rollende Updates.** Solange Gateways einer früheren Version noch Anfragen bedienen, prüfen sie ein Limit, das ein Modell oder kein Modell nennt, wie bisher, und lassen ein Limit, das mehrere Modelle oder einen Anbieter nennt, ungeprüft.
 
 Eine Tool-Aufrufrate zählt die Tools des Projekts und nennt daher keine Anbieter oder Modelle.

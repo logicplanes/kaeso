@@ -1,5 +1,6 @@
 use kaeso_core::id::UserId;
 use kaeso_store::StoreError;
+use kaeso_store::pg::key_lifecycle::Whose;
 use kaeso_store::pg::tokens::{self, NewToken, TokenKind};
 use kaeso_store::pg::{totp, users};
 
@@ -7,16 +8,19 @@ use kaeso_mail::Actor;
 
 use crate::auth::sessions;
 use crate::platform::audit::Action;
+use crate::platform::error::ApiResult;
+use crate::services::keys::{self, Archived, By};
 use crate::services::mail_lang;
 use crate::state::AppState;
 
 /// What a change to an account leaves to do once its transaction committed. The changes below take
-/// the transaction and nothing else, so none of them can reach for a second connection or tell
+/// the transaction and never the state, so none of them can reach for a second connection or tell
 /// anyone about a change that isn't stored yet.
 #[derive(Debug, Default)]
 #[must_use = "run it after the commit: caches still hold what ended, and an email may be waiting"]
 pub struct AfterCommit {
     pub keys: Vec<uuid::Uuid>,
+    archived: Archived,
     limited: Vec<uuid::Uuid>,
     ended: sessions::Ended,
     email: Option<kaeso_mail::Email>,
@@ -25,7 +29,8 @@ pub struct AfterCommit {
 impl AfterCommit {
     pub async fn run(self, state: &AppState) {
         self.ended.forget(state).await;
-        crate::services::keys::forget(state, &self.keys).await;
+        keys::forget(state, &self.keys).await;
+        self.archived.forget(state).await;
         for project in &self.limited {
             crate::services::limits::forget(state, *project).await;
         }
@@ -368,8 +373,9 @@ pub async fn reactivate(
 pub async fn delete(
     tx: &mut sqlx::PgConnection,
     user: UserId,
-    at: time::OffsetDateTime,
-) -> Result<AfterCommit, LifecycleError> {
+    by: By<'_>,
+) -> ApiResult<AfterCommit> {
+    let at = by.at();
     ensure_not_last_owner(&mut *tx, user, "delete the account").await?;
     ensure_not_last_instance_admin(&mut *tx, user).await?;
     // In this transaction, which deletes rows that ending the sessions changes: another connection
@@ -378,7 +384,7 @@ pub async fn delete(
     // Deleting the memberships waits for a key being created meanwhile, so archiving after it
     // catches that key too.
     kaeso_store::pg::members::delete_all_of_user(&mut *tx, user.uuid()).await?;
-    let keys = kaeso_store::pg::key_lifecycle::archive_user_keys(&mut *tx, user.uuid(), at).await?;
+    let archived = keys::archive(tx, Whose::User(user.uuid()), by).await?;
     let limited = kaeso_store::pg::limits::delete_all_of_user(&mut *tx, user.uuid()).await?;
     kaeso_store::pg::key_provisions::withdraw_of_user(&mut *tx, user.uuid(), at).await?;
     kaeso_store::pg::notifications::forget_user(&mut *tx, user.uuid()).await?;
@@ -388,10 +394,10 @@ pub async fn delete(
         kaeso_store::pg::avatars::delete_if_unused(&mut *tx, &avatar).await?;
     }
     Ok(AfterCommit {
-        keys,
+        archived,
         limited,
         ended,
-        email: None,
+        ..AfterCommit::default()
     })
 }
 

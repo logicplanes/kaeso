@@ -8,6 +8,7 @@ import { formatDate, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import type { CreatedKey_KeyView, KeyRotate, KeyView } from "~/api/generated/types";
+import { limitsQuery } from "~/api/queries/limits";
 import { modelAccessQuery } from "~/api/queries/members";
 import { orgQuery } from "~/api/queries/orgs";
 import { projectQuery } from "~/api/queries/projects";
@@ -252,10 +253,12 @@ function ArchiveKeyDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const limits = useQuery({ ...limitsQuery(org, project, { key: k.id }), enabled: useProjectRights(org, project).has("limits.view") });
   const archive = useApiMutation({
     mutationFn: run,
     invalidates: [
       ["orgs", org, "projects", project, "keys"],
+      ["orgs", org, "projects", project, "limits"],
       ["me", "keys"],
     ],
     onSuccess: () => {
@@ -269,7 +272,7 @@ function ArchiveKeyDialog({
       onOpenChange={onOpenChange}
       tone="danger"
       title={t("keys.archiveTitle", "Archive key?")}
-      description={archiveKeyHint(k)}
+      description={archiveKeyHint(k, limits.data?.length)}
       confirmLabel={t("keys.archiveKey", "Archive key")}
       loading={archive.isPending}
       onConfirm={() => archive.mutateAsync()}

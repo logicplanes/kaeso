@@ -3,7 +3,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use kaeso_core::id::{OrgId, ProjectId, ServiceAccountId, UserId};
 use kaeso_core::rights::{ProjectGrant, ProjectRight};
-use kaeso_store::pg::key_lifecycle;
+use kaeso_store::pg::key_lifecycle::Whose;
 use kaeso_store::pg::service_accounts::{self, ServiceAccount};
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
@@ -22,6 +22,7 @@ use crate::platform::json::Body;
 use crate::platform::pagination::{List, PageParams, ShortRowsParams};
 use crate::platform::params::{Path, Query, id_param};
 use crate::platform::validate::validate_name;
+use crate::services::keys::{self, By};
 use crate::state::AppState;
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -340,8 +341,8 @@ pub async fn update(
 #[utoipa::path(
     post,
     path = "/orgs/{org}/projects/{project}/service-accounts/{account}/archive",
-    summary = "Archives a service account and its keys. Permanent. Only a caller who\n\
-    holds every right of the account can archive it.",
+    summary = "Archives a service account and its keys with their own limits. Permanent.\n\
+    Only a caller who holds every right of the account can archive it.",
     tag = "projects",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path), ("account" = ServiceAccountId, Path)),
     responses((status = 200, body = ServiceAccountView))
@@ -368,15 +369,15 @@ pub async fn archive(
     check_service_account_peer(ctx.project()?.rights, &grant_of(&row)?)?;
     row.archived_at = Some(ctx.now);
     service_accounts::update(&mut *tx, &row).await?;
-    let keys = key_lifecycle::archive_service_account_keys(&mut *tx, row.id, ctx.now).await?;
+    let archived = keys::archive(&mut tx, Whose::ServiceAccount(row.id), By::Caller(&ctx)).await?;
     kaeso_store::pg::catalogue::clear_service_account(&mut *tx, row.id).await?;
     ctx.audit(Some(ctx.org()?.id()), Action::ServiceAccountArchive)
         .target("service_account", ServiceAccountId::from_uuid(row.id))
-        .after(serde_json::json!({ "archived_keys": keys.len() }))
+        .after(serde_json::json!({ "archived_keys": archived.keys.len() }))
         .write(&mut tx)
         .await?;
     tx.commit().await?;
-    crate::services::keys::forget(&state, &keys).await;
+    archived.forget(&state).await;
     crate::services::catalogue::forget(&state, row.project_id).await;
     Ok(Json(view(&row)?))
 }

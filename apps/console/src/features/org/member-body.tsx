@@ -362,8 +362,8 @@ function RemoveDialog({
       title={self ? t("org.member.leaveConfirm", "Leave the organization?") : t("org.member.removeConfirm", "Remove member?")}
       description={
         self
-          ? t("org.member.leaveHint", "You leave every project, and your keys in the organization are archived.")
-          : tRich("org.member.removeHint", "{name} leaves every project, and their keys in the organization are archived.", {
+          ? t("org.member.leaveHint", "You leave every project. Your keys here are archived, and the keys' limits go.")
+          : tRich("org.member.removeHint", "{name} leaves every project. Their keys here are archived, and the keys' limits go.", {
               name: <Named>{member.user.name}</Named>,
             })
       }

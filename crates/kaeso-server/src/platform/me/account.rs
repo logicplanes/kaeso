@@ -17,6 +17,7 @@ use crate::platform::orgs::members::{Removal, remove_member};
 use crate::platform::orgs::org::OrgView;
 use crate::platform::params::Path;
 use crate::services::accounts;
+use crate::services::keys::By;
 use crate::services::users as lifecycle;
 use crate::state::AppState;
 
@@ -233,7 +234,7 @@ pub async fn delete_account(State(state): State<AppState>, ctx: Ctx) -> ApiResul
     ctx.require_recent_sign_in()?;
     let me: UserId = ctx.user_id()?;
     let mut tx = state.pg.begin().await?;
-    let after = lifecycle::delete(&mut tx, me, ctx.now).await?;
+    let after = lifecycle::delete(&mut tx, me, By::Caller(&ctx)).await?;
     ctx.audit(None, Action::UserDelete)
         .target("user", me)
         .write(&mut tx)

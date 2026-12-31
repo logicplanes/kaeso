@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use kaeso_core::limits::{
     Kind, Limit, Measure, NamedModel, Past, Period, Resets, Scope, ScopedModel, Since, Subject,
     Weekday,
@@ -408,18 +410,77 @@ pub async fn delete_all_of_user(
     Ok(projects)
 }
 
+/// The limits that count one of `keys` alone.
+pub async fn ids_of_keys(db: impl PgExecutor<'_>, keys: &[Uuid]) -> Result<Vec<Uuid>, StoreError> {
+    if keys.is_empty() {
+        return Ok(Vec::new());
+    }
+    Ok(sqlx::query_scalar!(
+        "SELECT id FROM limits WHERE api_key_id = ANY($1) ORDER BY id",
+        keys
+    )
+    .fetch_all(db)
+    .await?)
+}
+
+/// Deletes at most `max` limits of keys that are archived already, which a gateway of an earlier
+/// release leaves behind, and answers with what they were.
+pub async fn take_of_archived_keys(
+    db: &mut PgConnection,
+    max: i64,
+) -> Result<Vec<LimitRow>, StoreError> {
+    let left = sqlx::query!(
+        "SELECT l.id, l.project_id AS \"project_id!\" FROM limits l JOIN api_keys k ON k.id = l.api_key_id \
+         WHERE k.archived_at IS NOT NULL ORDER BY l.project_id, l.id LIMIT $1",
+        max
+    )
+    .fetch_all(&mut *db)
+    .await?;
+    let mut projects: Vec<Uuid> = left.iter().map(|l| l.project_id).collect();
+    projects.dedup();
+    for project in projects {
+        lock_project(&mut *db, project).await?;
+    }
+    let ids: Vec<Uuid> = left.into_iter().map(|l| l.id).collect();
+    take(db, &ids).await
+}
+
+/// Deletes limits and answers with what they were; one that someone else deleted meanwhile isn't
+/// among them. Under their projects' limits locks nobody changes one in between.
+pub async fn take(db: &mut PgConnection, ids: &[Uuid]) -> Result<Vec<LimitRow>, StoreError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut rows = select(
+        &mut *db,
+        Which {
+            ids: Some(ids),
+            ..Which::default()
+        },
+    )
+    .await?;
+    let deleted: HashSet<Uuid> =
+        sqlx::query_scalar!("DELETE FROM limits WHERE id = ANY($1) RETURNING id", ids)
+            .fetch_all(db)
+            .await?
+            .into_iter()
+            .collect();
+    rows.retain(|r| deleted.contains(&r.id));
+    Ok(rows)
+}
+
 /// Which limits [`select`] reads.
 #[derive(Clone, Copy, Debug, Default)]
-struct Which {
+struct Which<'a> {
     org: Option<Uuid>,
     project: Option<Uuid>,
-    id: Option<Uuid>,
+    ids: Option<&'a [Uuid]>,
     org_level: bool,
 }
 
 // A limit whose scope or project set lost every entry it named is skipped, never read as one
 // for every request or every project.
-async fn select(db: impl PgExecutor<'_>, w: Which) -> Result<Vec<LimitRow>, StoreError> {
+async fn select(db: impl PgExecutor<'_>, w: Which<'_>) -> Result<Vec<LimitRow>, StoreError> {
     Ok(sqlx::query_as!(
         LimitRow,
         "SELECT l.id, l.org_id, l.project_id, l.level, l.user_id, l.service_account_id, l.api_key_id, \
@@ -445,12 +506,12 @@ async fn select(db: impl PgExecutor<'_>, w: Which) -> Result<Vec<LimitRow>, Stor
          LEFT JOIN LATERAL (SELECT array_agg(p.project_id ORDER BY p.project_id) AS projects \
            FROM limit_projects p WHERE p.limit_id = l.id) lp ON true \
          WHERE ($1::uuid IS NULL OR l.org_id = $1) AND ($2::uuid IS NULL OR l.project_id = $2) \
-         AND ($3::uuid IS NULL OR l.id = $3) AND (NOT $4 OR l.level IN ('org', 'group')) \
+         AND ($3::uuid[] IS NULL OR l.id = ANY($3)) AND (NOT $4 OR l.level IN ('org', 'group')) \
          AND NOT (l.scoped AND s.models IS NULL AND s.providers IS NULL AND s.named_models IS NULL) \
          AND NOT (l.projects_named AND lp.projects IS NULL) ORDER BY l.level, l.id",
         w.org,
         w.project,
-        w.id,
+        w.ids,
         w.org_level
     )
     .fetch_all(db)
@@ -466,7 +527,7 @@ pub async fn get(
         db,
         Which {
             project: Some(project_id),
-            id: Some(id),
+            ids: Some(&[id]),
             ..Which::default()
         },
     )
@@ -484,7 +545,7 @@ pub async fn get_of_org(
         db,
         Which {
             org: Some(org_id),
-            id: Some(id),
+            ids: Some(&[id]),
             org_level: true,
             ..Which::default()
         },
@@ -1327,6 +1388,7 @@ pub async fn org_alert_recipients(
     Ok(rows.into_iter().map(|r| (r.id, r.email)).collect())
 }
 
+/// Marks an alert sent for a period, once; `false` when it was already, or the limit is gone.
 pub async fn mark_alert(
     db: impl PgExecutor<'_>,
     limit_id: Uuid,
@@ -1334,7 +1396,8 @@ pub async fn mark_alert(
     threshold: u8,
 ) -> Result<bool, StoreError> {
     Ok(sqlx::query!(
-        "INSERT INTO budget_alerts_sent (limit_id, period_start, threshold) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+        "INSERT INTO budget_alerts_sent (limit_id, period_start, threshold) \
+         SELECT id, $2, $3 FROM limits WHERE id = $1 FOR KEY SHARE ON CONFLICT DO NOTHING",
         limit_id,
         period_start,
         i16::from(threshold)
@@ -1345,7 +1408,8 @@ pub async fn mark_alert(
         == 1)
 }
 
-/// Marks an alert sent for a window by its start, once; `false` when it was already.
+/// Marks an alert sent for a window by its start, once; `false` when it was already,
+/// or the limit is gone.
 pub async fn mark_window_alert(
     db: impl PgExecutor<'_>,
     limit_id: Uuid,
@@ -1353,7 +1417,8 @@ pub async fn mark_window_alert(
     threshold: u8,
 ) -> Result<bool, StoreError> {
     Ok(sqlx::query!(
-        "INSERT INTO limit_alerts_sent (limit_id, window_start, threshold) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING",
+        "INSERT INTO limit_alerts_sent (limit_id, window_start, threshold) \
+         SELECT id, $2, $3 FROM limits WHERE id = $1 FOR KEY SHARE ON CONFLICT DO NOTHING",
         limit_id,
         window_start,
         i16::from(threshold)

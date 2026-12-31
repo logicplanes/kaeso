@@ -593,8 +593,8 @@
   "kaeso.filtersSet": "Filter, {count} gesetzt",
   "kaeso.rowUsage.costPhone": "Kosten, 30 Tage",
   "kaeso.rowUsage.requestsPhone": "Anfragen, 30 Tage",
-  "kaeso.archiveKey.unused": "Für {name} ist noch keine Verwendung erfasst; Apps, die ihn nutzen, funktionieren sofort nicht mehr. Das ist endgültig; der Verlauf bleibt.",
-  "kaeso.archiveKey.used": "{name} wurde zuletzt {when} verwendet; Apps, die ihn nutzen, funktionieren sofort nicht mehr. Das ist endgültig; der Verlauf bleibt.",
+  "kaeso.archiveKey.unused": "Für {name} ist noch keine Verwendung erfasst; Apps, die ihn nutzen, funktionieren sofort nicht mehr.",
+  "kaeso.archiveKey.used": "{name} wurde zuletzt {when} verwendet; Apps, die ihn nutzen, funktionieren sofort nicht mehr.",
   "kaeso.createKey.inference": "Modelle",
   "kaeso.createKey.platform": "Plattform-API",
   "kaeso.createKey.someModels": "{count, plural, one {# Modell} other {# Modelle}}",
@@ -881,5 +881,10 @@
   "kaeso.share.noneRead": "Es wurde kein Text gelesen oder geschrieben.",
   "kaeso.share.noneCharged": "Für diese Anfragen wurde nichts berechnet.",
   "kaeso.share.nonePriced": "Für diese Anfragen ist kein Preis bekannt.",
-  "kaeso.share.noneCounted": "Für diese Anfragen wurden keine Kosten erfasst."
+  "kaeso.share.noneCounted": "Für diese Anfragen wurden keine Kosten erfasst.",
+  "kaeso.archiveKey.limits": "Eigene Limits entfallen.",
+  "kaeso.archiveKey.countedLimits": "{count, plural, one {# eigenes Limit entfällt} other {# eigene Limits entfallen}}.",
+  "kaeso.archiveKey.final": "Das ist endgültig; der Verlauf bleibt.",
+  "kaeso.archiveKey.token": "Apps, die sich über {name} anmelden, haben sofort keinen Zugriff mehr.",
+  "kaeso.archiveKey.history": "Der Verlauf bleibt."
 }

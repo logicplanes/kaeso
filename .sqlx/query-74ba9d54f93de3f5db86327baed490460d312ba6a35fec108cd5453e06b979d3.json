@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO budget_alerts_sent (limit_id, period_start, threshold) SELECT id, $2, $3 FROM limits WHERE id = $1 FOR KEY SHARE ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Date",
+        "Int2"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "74ba9d54f93de3f5db86327baed490460d312ba6a35fec108cd5453e06b979d3"
+}

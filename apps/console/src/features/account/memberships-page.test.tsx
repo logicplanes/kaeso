@@ -94,7 +94,9 @@ describe("memberships", () => {
     const { user } = await renderApp(PATH);
     await screen.findByRole("heading", { name: "Contoso" });
     await user.click(screen.getAllByRole("button", { name: "Leave organization" })[0] as HTMLElement);
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent(/You leave Northwind Labs and 2 projects; your keys there are archived\./);
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      /You leave Northwind Labs and 2 projects; your keys there are archived, and their limits go\./,
+    );
   });
 
   it("gives no number of projects to someone whose role reaches every one", async () => {
@@ -102,7 +104,9 @@ describe("memberships", () => {
     const { user } = await renderApp(PATH);
     await screen.findByRole("heading", { name: "Contoso" });
     await user.click(screen.getAllByRole("button", { name: "Leave organization" })[0] as HTMLElement);
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent("You leave Northwind Labs and its projects; your keys there are archived.");
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      "You leave Northwind Labs and its projects; your keys there are archived, and their limits go.",
+    );
   });
 
   it("stays a member when leaving is refused", async () => {

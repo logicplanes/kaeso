@@ -4,6 +4,7 @@ use crate::common;
 
 use axum::http::{Method, StatusCode};
 use common::{App, Owner, PASSWORD};
+use kaeso_server::services::keys::By;
 use kaeso_testkit::services::TestServices;
 use serde_json::json;
 
@@ -279,7 +280,7 @@ async fn the_last_instance_admin_is_never_deactivated_or_deleted() {
     );
     drop(tx);
     let mut tx = pg.begin().await.unwrap();
-    let deleted = kaeso_server::services::users::delete(&mut tx, solo, now).await;
+    let deleted = kaeso_server::services::users::delete(&mut tx, solo, By::System(now)).await;
     assert!(
         deleted
             .unwrap_err()

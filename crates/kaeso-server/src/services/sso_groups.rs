@@ -7,9 +7,10 @@
 use std::collections::BTreeMap;
 
 use kaeso_core::id::{OrgId, ProjectId, UserId};
+use kaeso_store::pg::key_lifecycle::Whose;
 use kaeso_store::pg::members::{self, Grant};
 use kaeso_store::pg::sso_groups::{self as store, Rule};
-use kaeso_store::pg::{key_lifecycle, limits, roles};
+use kaeso_store::pg::{limits, roles};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -19,6 +20,7 @@ use crate::auth::oidc::{Claimed, Identity};
 use crate::platform::audit::{Action, system_event};
 use crate::platform::error::ApiResult;
 use crate::platform::grants::RoleRef;
+use crate::services::keys::{self, Archived, By};
 use crate::state::AppState;
 
 pub const ADD: &str = "add";
@@ -27,7 +29,7 @@ pub const SYNC: &str = "sync";
 /// What applying the rules changed that caches hold, to drop once the transaction committed.
 #[derive(Debug, Default)]
 pub struct Applied {
-    keys: Vec<Uuid>,
+    archived: Archived,
     projects: Vec<Uuid>,
     org: Option<(Uuid, Uuid)>,
     groups: crate::services::groups::Regranted,
@@ -35,7 +37,7 @@ pub struct Applied {
 
 impl Applied {
     pub async fn forget(&self, state: &AppState) {
-        crate::services::keys::forget(state, &self.keys).await;
+        self.archived.forget(state).await;
         for project in &self.projects {
             crate::services::catalogue::forget(state, *project).await;
             crate::services::limits::forget(state, *project).await;
@@ -281,10 +283,12 @@ async fn apply_rules(
                 continue;
             }
             members::delete_project(&mut *tx, m.project_id, user).await?;
+            let theirs = Whose::MemberOfProject {
+                project: m.project_id,
+                user,
+            };
+            let archived = keys::archive(tx, theirs, By::System(now)).await?;
             limits::delete_of_user(&mut *tx, org, Some(m.project_id), user).await?;
-            let keys =
-                key_lifecycle::archive_user_keys_in_project(&mut *tx, m.project_id, user, now)
-                    .await?;
             system_event(
                 tx,
                 Some(org_id),
@@ -293,13 +297,13 @@ async fn apply_rules(
                 None,
                 Some(json!({
                     "project": ProjectId::from_uuid(m.project_id).to_string(),
-                    "archived_keys": keys.len(),
+                    "archived_keys": archived.keys.len(),
                     "via": "sso_groups",
                 })),
                 now,
             )
             .await?;
-            applied.keys.extend(keys);
+            applied.archived.extend(archived);
             applied.projects.push(m.project_id);
         }
     }

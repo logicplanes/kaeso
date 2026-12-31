@@ -374,25 +374,6 @@ pub async fn rename(
         == 1)
 }
 
-pub async fn archive(
-    db: impl PgExecutor<'_>,
-    project_id: Uuid,
-    id: Uuid,
-    at: OffsetDateTime,
-) -> Result<bool, StoreError> {
-    Ok(sqlx::query!(
-        "UPDATE api_keys SET archived_at = $3, updated_at = now() \
-         WHERE project_id = $1 AND id = $2 AND archived_at IS NULL",
-        project_id,
-        id,
-        at
-    )
-    .execute(db)
-    .await?
-    .rows_affected()
-        == 1)
-}
-
 // The replacement takes the networks the old key has once it is locked here, not the ones read
 // before: a list change that commits meanwhile reaches the new key instead of being lost.
 pub async fn retire(

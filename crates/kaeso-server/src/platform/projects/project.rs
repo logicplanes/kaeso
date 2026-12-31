@@ -3,7 +3,8 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use kaeso_core::id::{OrgId, ProjectId};
 use kaeso_core::rights::{OrgRight, ProjectGrant, ProjectPreset, ProjectRight};
-use kaeso_store::pg::{avatars, key_lifecycle, members, projects, service_accounts};
+use kaeso_store::pg::key_lifecycle::Whose;
+use kaeso_store::pg::{avatars, members, projects, service_accounts};
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 use time::OffsetDateTime;
@@ -19,6 +20,7 @@ use crate::platform::orgs::security::validate_lifetime;
 use crate::platform::pagination::{List, ShortRowsParams};
 use crate::platform::params::{Path, Query};
 use crate::platform::validate::validate_name;
+use crate::services::keys::{self, By};
 use crate::state::AppState;
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -415,8 +417,8 @@ pub async fn remove_avatar(
 #[utoipa::path(
     post,
     path = "/orgs/{org}/projects/{project}/archive",
-    summary = "Archives the project with all its keys and service accounts. Archiving\n\
-    is permanent.",
+    summary = "Archives the project with all its keys, their own limits and its service\n\
+    accounts. Archiving is permanent.",
     tag = "projects",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path)),
     responses((status = 200, body = ProjectView))
@@ -431,14 +433,14 @@ pub async fn archive(
     let mut after = before.clone();
     after.archived_at = Some(ctx.now);
     projects::update(&mut *tx, &after).await?;
-    let keys = key_lifecycle::archive_project_keys(&mut *tx, before.id, ctx.now).await?;
+    let archived = keys::archive(&mut tx, Whose::Project(before.id), By::Caller(&ctx)).await?;
     let accounts = service_accounts::archive_all_in_project(&mut *tx, before.id, ctx.now).await?;
     ctx.audit(Some(ctx.org()?.id()), Action::ProjectArchive)
         .target("project", ProjectId::from_uuid(before.id))
-        .after(serde_json::json!({ "archived_keys": keys.len(), "archived_service_accounts": accounts }))
+        .after(serde_json::json!({ "archived_keys": archived.keys.len(), "archived_service_accounts": accounts }))
         .write(&mut tx)
         .await?;
     tx.commit().await?;
-    crate::services::keys::forget(&state, &keys).await;
+    archived.forget(&state).await;
     Ok(Json(ProjectView::from_row(&after)))
 }

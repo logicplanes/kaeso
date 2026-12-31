@@ -366,6 +366,7 @@ describe("ServiceAccountSheet", () => {
     const sheet = await screen.findByRole("dialog", { name: "ci-deploy" });
     await user.click(await within(sheet).findByRole("button", { name: "Archive service account" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Archive service account?" });
+    expect(confirm).toHaveTextContent("and its keys stop at once; the keys' limits go.");
     await user.click(within(confirm).getByRole("button", { name: "Archive account" }));
     expect(await notifications().findByText("Service account archived")).toBeInTheDocument();
     expect(requests("POST", `${ACCOUNT}/archive`)).toHaveLength(1);

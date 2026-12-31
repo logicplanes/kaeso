@@ -17,8 +17,6 @@
   "limits.hard": "Hard",
   "limits.hardHint": "Refuses requests once it is used up.",
   "limits.key": "Key",
-  "limits.keyArchived": "Key archived",
-  "limits.keyArchivedHint": "The key is archived, so this limit no longer applies to any request.",
   "limits.keys": "Keys",
   "limits.lastMinute": "Last minute",
   "limits.level": "Level",

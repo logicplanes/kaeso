@@ -531,7 +531,7 @@ async fn scim_takes_a_deleted_user_out_of_its_groups_and_ignores_values_it_cant_
     t.s.cleanup().await;
 }
 
-async fn grants(app: &App, owner: &Owner, group: &str, body: Value) -> common::Resp {
+pub(crate) async fn grants(app: &App, owner: &Owner, group: &str, body: Value) -> common::Resp {
     app.call(
         Method::PUT,
         &format!("/orgs/{}/groups/{group}/grants", owner.org_id),

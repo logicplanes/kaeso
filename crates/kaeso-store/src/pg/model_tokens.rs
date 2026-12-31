@@ -89,24 +89,18 @@ pub async fn insert(db: impl PgExecutor<'_>, new: NewEntry<'_>) -> Result<(), St
     Ok(())
 }
 
-pub async fn update(
-    db: impl PgExecutor<'_>,
-    project: Uuid,
-    e: &Entry,
-    archive: bool,
-) -> Result<(), StoreError> {
+pub async fn update(db: impl PgExecutor<'_>, project: Uuid, e: &Entry) -> Result<(), StoreError> {
     sqlx::query!(
         "UPDATE api_keys SET name = $3, oidc_audience = $4, \
          disabled_at = CASE WHEN NOT $5 THEN COALESCE(disabled_at, now()) END, \
          disabled_reason = CASE WHEN NOT $5 THEN 'manual' END, \
-         archived_at = CASE WHEN $6 THEN now() END, oidc_clients = $7, allowed_networks = $8, updated_at = now() \
+         oidc_clients = $6, allowed_networks = $7, updated_at = now() \
          WHERE project_id = $1 AND id = $2 AND oidc_audience IS NOT NULL AND archived_at IS NULL",
         project,
         e.id,
         e.name,
         e.audience,
         e.enabled,
-        archive,
         &e.clients,
         &e.allowed_networks
     )

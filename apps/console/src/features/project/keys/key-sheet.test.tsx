@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { KeyView } from "~/api/generated/types";
 import { ORG, PROJECT, signedIn, whoAmI, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
-import { apiKey, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
+import { apiKey, limit, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { createdKey } from "~/test/fixtures/shell";
 import { apiError, on, page, requests } from "~/test/network";
 import { PROJECT_TOOLS, TOOL_ACCESS, projectTool } from "~/test/fixtures/mcp";
@@ -275,6 +275,37 @@ describe("KeySheet", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Archive key?" });
     expect(confirm).toHaveTextContent(/checkout-web was used 2 .*ago; apps that use it stop working at once\. This can't be undone; its history stays\./);
+  });
+
+  it.each([
+    [0, /stop working at once\. This can't be undone; its history stays\.$/],
+    [1, /at once\. Its limit goes with it\. This can't be undone; its history stays\.$/],
+    [2, /at once\. Its 2 limits go with it\. This can't be undone; its history stays\.$/],
+  ])("says how many limits of its own go with a key: %i", async (count, said) => {
+    signedIn();
+    const own = Array.from({ length: count }, (_, i) => limit({ id: `lim_${i}`, level: "key", subject: { type: "key", id: "key_web" } }));
+    projectData({ keys: [apiKey()], limits: [...own, limit({ id: "lim_next", level: "key", subject: { type: "key", id: "key_next" } })] });
+    keyApi(apiKey());
+    const { user } = await renderApp(projectPath("keys?key=key_web"));
+
+    await sheet();
+    await user.click(await screen.findByRole("button", { name: "Key actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Archive key?" });
+    await waitFor(() => expect(within(confirm).getByText(/history stays/)).toHaveTextContent(said));
+  });
+
+  it("says that a key's limits go with it to someone who can't see them", async () => {
+    signedIn({ projectRights: without("limits.view") });
+    projectData({ keys: [apiKey()] });
+    keyApi(apiKey());
+    const { user } = await renderApp(projectPath("keys?key=key_web"));
+
+    await sheet();
+    await user.click(await screen.findByRole("button", { name: "Key actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
+    expect(await screen.findByRole("alertdialog", { name: "Archive key?" })).toHaveTextContent("Its limits go with it.");
+    expect(requests("GET", "orgs/:org/projects/:project/limits")).toHaveLength(0);
   });
 
   it("renames a key, through the person's own endpoint for their own key", async () => {

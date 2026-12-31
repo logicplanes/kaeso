@@ -4,6 +4,7 @@ use axum::http::StatusCode;
 use kaeso_core::id::{ApiKeyId, CatalogueModelId, OrgId, ProjectId, ServiceAccountId, UserId};
 use kaeso_core::keys::KeyKind;
 use kaeso_core::rights::{ProjectRight, ProjectRights, Right, effective_project_rights};
+use kaeso_store::pg::key_lifecycle::Whose;
 use kaeso_store::pg::keys::{self, KeyFilter, NewKey};
 use kaeso_store::pg::service_accounts;
 use secrecy::ExposeSecret;
@@ -23,6 +24,7 @@ use crate::platform::keys::{
 use crate::platform::networks::{self, Parent};
 use crate::platform::pagination::{List, ShortRowsParams};
 use crate::platform::params::{Path, Query};
+use crate::services::keys::{Archived, By};
 use crate::state::AppState;
 
 #[derive(Debug, Deserialize, Serialize, ToSchema)]
@@ -836,6 +838,7 @@ pub(crate) async fn change(
         _ => None,
     };
     let mut tx = state.pg.begin().await?;
+    let mut archived = Archived::default();
     let (action, done) = match change {
         Change::Disable => (
             Action::KeyDisable,
@@ -849,10 +852,18 @@ pub(crate) async fn change(
                 keys::set_disabled(&mut *tx, row.project_id, row.id, None, actor).await?,
             )
         }
-        Change::Archive => (
-            Action::KeyArchive,
-            keys::archive(&mut *tx, row.project_id, row.id, ctx.now).await?,
-        ),
+        Change::Archive => (Action::KeyArchive, {
+            archived = crate::services::keys::archive(
+                &mut tx,
+                Whose::Key {
+                    project: row.project_id,
+                    id: row.id,
+                },
+                By::Caller(ctx),
+            )
+            .await?;
+            !archived.keys.is_empty()
+        }),
         Change::Rename(name) => (
             Action::KeyRename,
             keys::rename(&mut *tx, row.project_id, row.id, &name).await?,
@@ -886,6 +897,7 @@ pub(crate) async fn change(
     event.write(&mut tx).await?;
     tx.commit().await?;
     crate::services::keys::forget(state, &[row.id]).await;
+    archived.forget(state).await;
     let after = match after {
         Some(after) => after,
         None => keys::get(&state.pg, row.project_id, row.id)
@@ -1027,7 +1039,7 @@ pub async fn enable(
 #[utoipa::path(
     post,
     path = "/orgs/{org}/projects/{project}/keys/{key}/archive",
-    summary = "Archives a key. Permanent; its history is kept.",
+    summary = "Archives a key with its own limits. Permanent; its history is kept.",
     tag = "projects",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path), ("key" = ApiKeyId, Path)),
     responses((status = 200, body = KeyView))

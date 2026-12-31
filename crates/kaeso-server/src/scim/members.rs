@@ -4,7 +4,8 @@
 
 use axum::http::StatusCode;
 use kaeso_core::id::{OrgId, UserId};
-use kaeso_store::pg::{key_lifecycle, members, orgs, scim as store, users};
+use kaeso_store::pg::key_lifecycle::Whose;
+use kaeso_store::pg::{members, orgs, scim as store, users};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -12,6 +13,7 @@ use super::{ScimError, ScimResult};
 use crate::auth::sessions;
 use crate::platform::audit::{Action, system_event};
 use crate::platform::grants::RoleRef;
+use crate::services::keys::{self, By};
 use crate::state::AppState;
 
 /// Makes `user` a member with the role single sign-on gives new members, and records that SCIM
@@ -108,8 +110,9 @@ pub(super) async fn deprovision(
         ));
     }
     members::delete_org(&mut tx, org, user).await?;
+    let theirs = Whose::MemberOfOrg { org, user };
+    let archived = keys::archive(&mut tx, theirs, By::System(now)).await?;
     let limited = kaeso_store::pg::limits::delete_of_user(&mut *tx, org, None, user).await?;
-    let archived = key_lifecycle::archive_user_keys_in_org(&mut *tx, org, user, now).await?;
     let ended = sessions::revoke_sso_in(&mut tx, org, Some(user), now).await?;
     let others = if members::org_count_of_user(&mut *tx, user).await? == 0 {
         sessions::revoke_all_in(&mut tx, UserId::from_uuid(user), None, now).await?
@@ -119,7 +122,7 @@ pub(super) async fn deprovision(
     let mut after = serde_json::Map::new();
     after.insert("via".into(), "scim".into());
     after.insert("external_id".into(), external_id.into());
-    after.insert("archived_keys".into(), archived.len().into());
+    after.insert("archived_keys".into(), archived.keys.len().into());
     after.extend(ended.counts());
     system_event(
         &mut tx,
@@ -133,7 +136,7 @@ pub(super) async fn deprovision(
     .await?;
     store::put_user(&mut *tx, org, user, external_id, false, now).await?;
     tx.commit().await?;
-    crate::services::keys::forget(state, &archived).await;
+    archived.forget(state).await;
     for project in limited {
         crate::services::limits::forget(state, project).await;
     }

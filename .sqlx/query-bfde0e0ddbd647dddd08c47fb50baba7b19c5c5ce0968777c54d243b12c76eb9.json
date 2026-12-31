@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO limit_alerts_sent (limit_id, window_start, threshold) SELECT id, $2, $3 FROM limits WHERE id = $1 FOR KEY SHARE ON CONFLICT DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Int2"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bfde0e0ddbd647dddd08c47fb50baba7b19c5c5ce0968777c54d243b12c76eb9"
+}

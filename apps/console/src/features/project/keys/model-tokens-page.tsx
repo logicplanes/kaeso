@@ -24,6 +24,7 @@ import {
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import type { ModelToken } from "~/api/generated/types";
+import { limitsQuery } from "~/api/queries/limits";
 import { modelTokensQuery } from "~/api/queries/model-tokens";
 import { useModelApiOrigin } from "~/auth/addresses";
 import { useApiMutation } from "~/auth/mutation";
@@ -34,6 +35,7 @@ import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
 import { leaveUnsaved, useEdited } from "~/kaeso/unsaved";
 import { common } from "~/i18n/common";
+import { archiveTokenHint } from "~/kaeso/archive-key";
 import { AllowedNetworks } from "~/kaeso/allowed-networks";
 import { LastUsed } from "~/kaeso/last-used";
 import { LimitsSection } from "~/kaeso/limits-section";
@@ -42,8 +44,6 @@ import { SheetLinks } from "~/kaeso/sheet-links";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
 import { toast } from "~/shell/toast";
-import { tRich } from "~/i18n/rich";
-import { Named } from "~/kaeso/named";
 
 type Project = { org: string; project: string };
 const path = "/platform/v1/orgs/{org}/projects/{project}/identity-provider-tokens";
@@ -189,11 +189,12 @@ function TokenDetail({ org, project, token, connected, onClose }: Project & { to
   const [archiving, setArchiving] = useState(false);
   const manage = rights.has("keys.all.manage");
   const canEditLimits = manage && rights.has("limits.manage");
+  const limits = useQuery({ ...limitsQuery(org, project, { key: token.id }), enabled: rights.has("limits.view") });
   const archive = useApiMutation({
     mutationFn: async () => {
       await api.DELETE(tokenPath, { params: { path: { org, project, token: token.id } } });
     },
-    invalidates: [modelTokensQuery(org, project).queryKey],
+    invalidates: [modelTokensQuery(org, project).queryKey, ["orgs", org, "projects", project, "limits"]],
     onSuccess: () => {
       setArchiving(false);
       leaveUnsaved(onClose);
@@ -283,9 +284,7 @@ function TokenDetail({ org, project, token, connected, onClose }: Project & { to
           onOpenChange={setArchiving}
           tone="danger"
           title={t("keys.identityProvider.archiveTitle", "Archive token entry?")}
-          description={tRich("keys.archiveTokenConfirm", "Apps that sign in through {name} stop at once; its history stays.", {
-            name: <Named>{token.name}</Named>,
-          })}
+          description={archiveTokenHint(token.name, limits.data?.length)}
           confirmLabel={common.archive()}
           onConfirm={() => archive.mutateAsync()}
           loading={archive.isPending}
