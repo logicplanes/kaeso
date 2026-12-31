@@ -34,7 +34,7 @@ OpenAI 原样收到这些项。没有自由格式工具的 Responses 服务商�
 
 如果 item 的 `tools` 无法读取，请求会被拒绝并带有 `param: "input"`；OpenAI 除外，由它自行判断。Fixtures：`openai_responses/requests/codex-additional-tools.json`，以及切换到另一个模型之后的 `codex-additional-tools-model-switch.json`。
 
-对于同样的模型，无论服务商叫什么名称，Codex 都会用 `reasoning.context: "all_turns"` 要求模型重新看到自己之前的全部推理。从 GPT-5.6 起，模型默认就会这样做。OpenAI、自定义服务商，以及其他 Responses 服务商处的 OpenAI 模型会原样收到该设置。对于其他所有模型以及其他所有格式，它会被省略，并在 `kaeso-left-out` 中列出。
+对于同样的模型，无论服务商叫什么名称，Codex 都会用 `reasoning.context: "all_turns"` 要求模型重新看到自己之前的全部推理。从 GPT-5.6 起，模型默认就会这样做。OpenAI、自定义服务商，以及其他 Responses 服务商处的 OpenAI 模型会原样收到该设置。网关的模型在目录中没有系列时，以其 ID 为准，例如 `gpt-5.6-luna`。对于其他所有模型以及其他所有格式，它会被省略，并在 `kaeso-left-out` 中列出。
 
 ## 智能体消息
 

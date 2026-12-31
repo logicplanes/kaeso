@@ -890,14 +890,24 @@ pub(crate) fn empty_parameters() -> Raw {
 
 /// Whether a request to `target` takes `r` back as a thinking block: reasoning `target` can
 /// verify, no OpenAI encrypted reasoning that an app moved into a thinking signature, and for
-/// a Claude model only signed or redacted thinking, as Claude refuses any other.
+/// a Claude model only signed or redacted thinking, as Claude refuses any other, and none with a
+/// signature that can't be Claude's.
 pub(crate) fn replays_to(r: &ReasoningBlock, target: &Origin) -> bool {
+    let claude = crate::cross::claude_model(target);
     reasoning_replayable(r, target)
-        && (signed(r) || !crate::cross::claude_model(target))
+        && (signed(r) || !claude)
         && !r.opaque.iter().any(|o| {
             o.kind == OpaqueKind::AnthropicThinkingSignature
-                && crate::cross::openai_encrypted(&o.data)
+                && (crate::cross::openai_encrypted(&o.data) || (claude && hexadecimal(&o.data)))
         })
+}
+
+// Claude signs with base64 of several hundred bytes. vLLM signs with a UUID and MiniMax with a
+// hash, both in hexadecimal digits.
+fn hexadecimal(signature: &str) -> bool {
+    signature
+        .bytes()
+        .all(|b| b.is_ascii_hexdigit() || b == b'-')
 }
 
 /// Whether `r` carries a non-empty signature or redacted data, which only its writer can verify.

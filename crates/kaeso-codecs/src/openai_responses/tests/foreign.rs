@@ -296,7 +296,7 @@ fn reasoning_items_with_a_kaeso_id_and_nothing_else_are_not_sent() {
     let body = br#"{"model":"m","input":[
         {"role":"user","content":"x"},
         {"type":"reasoning","id":"rs_kaeso_r_0","summary":[]},
-        {"type":"reasoning","id":"rs_kaeso_r_1","summary":[],"encrypted_content":"gAAAAenc"},
+        {"type":"reasoning","id":"rs_kaeso_r_1","summary":[],"encrypted_content":"gAAAAAenc"},
         {"type":"reasoning","id":"rs_real","summary":[]},
         {"role":"assistant","content":"y"}]}"#;
     let req = decode_req(RequestKind::Generate, body);
@@ -306,7 +306,7 @@ fn reasoning_items_with_a_kaeso_id_and_nothing_else_are_not_sent() {
     assert_eq!(input.len(), 4, "{input:?}");
     assert_eq!(
         input[1],
-        json!({"type": "reasoning", "summary": [], "encrypted_content": "gAAAAenc"})
+        json!({"type": "reasoning", "summary": [], "encrypted_content": "gAAAAAenc"})
     );
     assert_eq!(input[2]["id"], "rs_real");
 }
@@ -383,7 +383,7 @@ fn stateless_requests_replay_only_reasoning_with_encrypted_content() {
             Role::Assistant,
             vec![
                 with_id("rs_1", None),
-                with_id("rs_2", Some("gAAAA")),
+                with_id("rs_2", Some("gAAAAA")),
                 Block::text("a"),
             ],
         ),
@@ -400,7 +400,7 @@ fn stateless_requests_replay_only_reasoning_with_encrypted_content() {
     assert_eq!(
         reasoning,
         [&json!({"id": "rs_2", "type": "reasoning", "summary": [
-            {"type": "summary_text", "text": "thought"}], "encrypted_content": "gAAAA"})],
+            {"type": "summary_text", "text": "thought"}], "encrypted_content": "gAAAAA"})],
         "{body}"
     );
     assert_eq!(body["store"], false);

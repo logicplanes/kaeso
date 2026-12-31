@@ -14,6 +14,7 @@ Kaeso weiß, wie die Inferenz-Server unten von dem Format abweichen, das sie spr
 - Das Ausgabelimit einer App geht als `max_tokens`, das jeder von ihnen liest; Ollama ignoriert `max_completion_tokens`.
 - Die ID des Endnutzers bleibt draußen, ebenso ein Prompt-Cache-Schlüssel von Codex, den diese Server nicht nutzen.
 - Das Reasoning eines Modells, in dem Feld, in das die Software es schreibt, erreicht Apps in jedem Format: Claude Code sieht es als Thinking-Blöcke, und Kaeso schickt es in späteren Runden im selben Feld zurück.
+- Reasoning, das ein anderer Anbieter für seine eigenen Modelle verschlüsselt hat, bleibt weg, etwa das von OpenAI in einem Codex-Thread, der mit einem GPT-Modell begann; eine lesbare Zusammenfassung davon kommt trotzdem an. vLLM lehnt jede Anfrage mit verschlüsseltem Reasoning ab und bekommt daher keines.
 - Ein Prompt, der länger ist als der Kontext des Modells, erreicht Apps als zu langer Prompt, sodass Claude Code das Gespräch komprimiert und eine [Alias-Route](../concepts/alias-routes.md) auf ein Modell mit größerem Kontext ausweichen kann. Kaeso kennt die Meldung von vLLM, SGLang, llama.cpp, LMDeploy und den Servern, die auf ihnen aufbauen.
 
 | Server | Erkannt an | Lauscht auf | Hinweise |

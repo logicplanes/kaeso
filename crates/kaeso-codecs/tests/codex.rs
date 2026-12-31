@@ -43,12 +43,12 @@ fn decode(body: &Value) -> Request {
 fn xai(req: &Request) -> EgressCtx {
     EgressCtx::new(req)
         .with_provider("xai")
+        .with_family("grok")
         .with_responses_profile(
             ResponsesProfile::compatible("SpaceX")
                 .xai_web_search()
                 .xai_input_items()
-                .without_null_reasoning_content()
-                .without_openai_encrypted_reasoning(),
+                .without_null_reasoning_content(),
         )
 }
 
@@ -1154,7 +1154,14 @@ fn xai_gets_a_gpt_thread_without_openais_encrypted_reasoning() {
 
     let (sent, _) = sent_with(R, &req, xai(&req));
     let without = decode(&codex("codex-model-switch"));
-    assert_eq!(sent, sent_with(R, &without, xai(&without)).0);
+    let (mut without, _) = sent_with(R, &without, xai(&without));
+    // What the model said between it and the next tool result goes without its ids.
+    for said in [6, 8] {
+        let item = without["input"][said].as_object_mut().unwrap();
+        assert_eq!(item["role"], "assistant");
+        assert!(item.remove("id").is_some());
+    }
+    assert_eq!(sent, without);
     let (sent, _) = sent_with(R, &req, openai(&req));
     assert_eq!(sent["input"][6], gpt_reasoning);
 
@@ -1227,11 +1234,11 @@ fn xai_gets_codexs_second_turn_as_the_request_it_answered() {
         &app,
         &xai(&app),
     );
-    let codex = xai_fixture("requests/codex-turn-two-null-content.json");
-    assert_eq!(
-        reply[0]["encrypted_content"], codex["input"][4]["encrypted_content"],
-        "Codex sends back the reasoning item it received"
-    );
+    let mut codex = xai_fixture("requests/codex-turn-two-null-content.json");
+    let sealed = &reply[0]["encrypted_content"];
+    assert!(sealed.as_str().unwrap().starts_with("kpp:reasoning:"));
+    // Codex sends back the reasoning item it received.
+    codex["input"][4]["encrypted_content"] = sealed.clone();
     let req = decode_as(R, &codex);
     let (sent, left_out) = sent_with(R, &req, xai(&req));
     assert_eq!(sent, xai_fixture("requests/codex-turn-two.json"));
@@ -4186,16 +4193,19 @@ fn a_codex_that_knows_kaeso_as_openai_reaches_every_provider() {
         ("codex-named-openai-gpt", "reasoning.context"),
     ] {
         let body = codex(name);
+        // A provider's own name for a model needn't say what it is.
+        let mut elsewhere = body.clone();
+        elsewhere["model"] = json!("our-deployment");
         // Kaeso sends Bedrock no effort. For a model that lists no levels the gateway has left it
         // out by then, and for one that lists some it refuses the request.
-        let mut settled = as_for_another_name(&body);
+        let mut settled = as_for_another_name(&elsewhere);
         settled["reasoning"] = body["reasoning"].clone();
         settled["reasoning"]
             .as_object_mut()
             .unwrap()
             .remove("effort");
         settled["stream_options"] = body["stream_options"].clone();
-        for (body, to_bedrock) in [(&body, false), (&settled, true)] {
+        for (body, to_bedrock) in [(&elsewhere, false), (&settled, true)] {
             let (req, other) = (decode(body), decode(&as_for_another_name(body)));
             let expected = everywhere_but_openai(&other);
             for ((provider, target, mut ctx), (_, _, mut as_other)) in everywhere_but_openai(&req)
@@ -4289,6 +4299,27 @@ fn which_earlier_reasoning_the_model_sees_is_a_setting_of_openais_models() {
         assert_eq!(sent["reasoning"], json!({ "effort": "high" }), "{family:?}");
         assert_eq!(left_out, named, "{family:?}");
     }
+    // A gateway's model without a family goes by its id.
+    let by_id = |model: &str, profile: ResponsesProfile| {
+        let req = decode(&json!({ "model": model, "input": "Look.", "reasoning": &all_turns }));
+        let ctx = EgressCtx::new(&req).with_responses_profile(profile);
+        sent_with(R, &req, ctx).1
+    };
+    let gateway = ResponsesProfile::compatible("OrcaRouter");
+    for model in ["gpt-5.6-luna", "openai/gpt-5.6-luna", "openai/o3"] {
+        assert!(by_id(model, gateway).is_empty(), "{model}");
+    }
+    for model in [
+        "grok-4.3",
+        "openai/gpt-oss-120b",
+        "olmo-3",
+        "our-deployment",
+    ] {
+        assert_eq!(by_id(model, gateway), named, "{model}");
+    }
+    let server = gateway.without_openai_encrypted_reasoning();
+    assert_eq!(by_id("gpt-5.6-luna", server), named, "a local server's");
+
     // Another format has no such setting, whatever model answers.
     let chat = |req: &Request| mistral(req).with_family("gpt");
     let (sent, left_out) = sent_as(all_turns, json!([]), C, &chat);

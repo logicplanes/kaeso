@@ -34,7 +34,7 @@ For models whose entry in Codex's catalogue sets `use_responses_lite`, such as t
 
 An item whose `tools` can't be read is refused with `param: "input"`, except by OpenAI, which judges it itself. Fixtures: `openai_responses/requests/codex-additional-tools.json` and, after a switch to another model, `codex-additional-tools-model-switch.json`.
 
-For the same models Codex asks with `reasoning.context: "all_turns"`, under any name of its provider, that the model sees all its earlier reasoning again. Models from GPT-5.6 on do so by themselves. OpenAI, custom providers and OpenAI's models at other Responses providers get the setting as sent. For every other model, and in every other format, it is left out and named in `kaeso-left-out`.
+For the same models Codex asks with `reasoning.context: "all_turns"`, under any name of its provider, that the model sees all its earlier reasoning again. Models from GPT-5.6 on do so by themselves. OpenAI, custom providers and OpenAI's models at other Responses providers get the setting as sent. A gateway's model without a family in the catalogue goes by its id there, such as `gpt-5.6-luna`. For every other model, and in every other format, it is left out and named in `kaeso-left-out`.
 
 ## Agent messages
 

@@ -106,6 +106,27 @@ const fn local(name: &'static str) -> ChatProfile {
         .without_cache_key()
 }
 
+// These servers run OpenAI's open models at most, which don't encrypt their reasoning. What
+// OpenAI encrypted is therefore never their own, but they read the text or summary beside it.
+const fn local_responses(name: &'static str) -> ResponsesProfile {
+    ResponsesProfile::compatible(name)
+        .without_openai_encrypted_reasoning()
+        .with_readable_reasoning()
+}
+
+// vLLM refuses a request with any encrypted reasoning, "Encrypted content is not supported.", and
+// writes none. NVIDIA NIM and Docker Model Runner may have it behind them.
+// https://github.com/vllm-project/vllm/blob/c3a347a548/vllm/entrypoints/openai/responses/utils.py#L433
+const fn may_run_vllm(name: &'static str) -> ResponsesProfile {
+    local_responses(name).without_encrypted_reasoning()
+}
+
+// vLLM signs each thinking block with a random id, which Claude refuses.
+// https://github.com/vllm-project/vllm/blob/c3a347a548/vllm/entrypoints/anthropic/serving.py
+const fn local_messages(name: &'static str) -> MessagesProfile {
+    MessagesProfile::compatible(name).without_claude()
+}
+
 // https://github.com/vllm-project/vllm/blob/c3a347a548/vllm/renderers/params.py#L405
 // https://github.com/vllm-project/vllm/blob/c3a347a548/vllm/v1/engine/input_processor.py#L585
 const VLLM_CONTEXT: &[&str] = &[
@@ -128,8 +149,8 @@ const VLLM: Server = Server {
     chat: local("vLLM")
         .reasoning_fields(&["reasoning", "reasoning_content"])
         .with_video_url(),
-    responses: ResponsesProfile::compatible("vLLM"),
-    messages: MessagesProfile::compatible("vLLM"),
+    responses: may_run_vllm("vLLM"),
+    messages: local_messages("vLLM"),
     context_window_messages: VLLM_CONTEXT,
     // https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html, its Transcriptions
     // and Translations APIs, read 2026-11-09.
@@ -146,8 +167,8 @@ const SGLANG: Server = Server {
     server_header: None,
     probe: None,
     chat: local("SGLang").reasoning_fields(&["reasoning_content"]),
-    responses: ResponsesProfile::compatible("SGLang"),
-    messages: MessagesProfile::compatible("SGLang"),
+    responses: local_responses("SGLang"),
+    messages: local_messages("SGLang"),
     // https://github.com/sgl-project/sglang/blob/4003bf1077/python/sglang/srt/managers/tokenizer_manager.py#L1437
     context_window_messages: &["exceeds the model's maximum context length"],
     media: &[],
@@ -171,8 +192,8 @@ const OLLAMA: Server = Server {
     chat: local("Ollama")
         .reasoning_fields(&["reasoning"])
         .refusing(&["logit_bias"]),
-    responses: ResponsesProfile::compatible("Ollama"),
-    messages: MessagesProfile::compatible("Ollama"),
+    responses: local_responses("Ollama"),
+    messages: local_messages("Ollama"),
     context_window_messages: &[],
     media: &[],
 };
@@ -190,8 +211,8 @@ const LM_STUDIO: Server = Server {
     // server's developer setting splits it out
     // (https://github.com/lmstudio-ai/docs/blob/8c7159be3f/1_developer/api-changelog.md).
     chat: local("LM Studio").reasoning_fields(&["reasoning", "reasoning_content"]),
-    responses: ResponsesProfile::compatible("LM Studio"),
-    messages: MessagesProfile::compatible("LM Studio"),
+    responses: local_responses("LM Studio"),
+    messages: local_messages("LM Studio"),
     context_window_messages: &[],
     media: &[],
 };
@@ -206,8 +227,10 @@ const LLAMA_CPP: Server = Server {
     server_header: Some("llama.cpp"),
     probe: None,
     chat: local("llama.cpp").reasoning_fields(&["reasoning_content"]),
-    responses: ResponsesProfile::compatible("llama.cpp"),
-    messages: MessagesProfile::compatible("llama.cpp"),
+    // "item['content'] is not an array"
+    // https://github.com/ggml-org/llama.cpp/blob/7d7f028753/tools/server/server-chat.cpp#L262
+    responses: local_responses("llama.cpp").reasoning_needs_text(),
+    messages: local_messages("llama.cpp"),
     context_window_messages: LLAMA_CPP_CONTEXT,
     media: &[],
 };
@@ -225,8 +248,8 @@ const LOCALAI: Server = Server {
         answer: Answer::OnlyString("version"),
     }),
     chat: local("LocalAI").reasoning_fields(&["reasoning", "reasoning_content"]),
-    responses: ResponsesProfile::compatible("LocalAI"),
-    messages: MessagesProfile::compatible("LocalAI"),
+    responses: local_responses("LocalAI"),
+    messages: local_messages("LocalAI"),
     context_window_messages: &[],
     // https://localai.io/docs/features/image-generation/, `…/text-to-audio/` and
     // `…/audio-to-text/`, read 2026-11-09.
@@ -249,8 +272,8 @@ const TGI: Server = Server {
     // TGI keeps `logit_bias` without using it
     // (https://github.com/huggingface/text-generation-inference/blob/b4adbf2f6e/router/src/lib.rs#L851).
     chat: local("Text Generation Inference").refusing(&["logit_bias"]),
-    responses: ResponsesProfile::compatible("Text Generation Inference"),
-    messages: MessagesProfile::compatible("Text Generation Inference"),
+    responses: local_responses("Text Generation Inference"),
+    messages: local_messages("Text Generation Inference"),
     context_window_messages: &[],
     media: &[],
 };
@@ -265,8 +288,8 @@ const LMDEPLOY: Server = Server {
     server_header: None,
     probe: None,
     chat: local("LMDeploy").reasoning_fields(&["reasoning_content"]),
-    responses: ResponsesProfile::compatible("LMDeploy"),
-    messages: MessagesProfile::compatible("LMDeploy"),
+    responses: local_responses("LMDeploy"),
+    messages: local_messages("LMDeploy"),
     // https://github.com/InternLM/lmdeploy/blob/a0102d4796/lmdeploy/serve/core/exceptions.py#L41
     context_window_messages: &["exceeds the model context length"],
     media: &[],
@@ -282,8 +305,8 @@ const NIM: Server = Server {
     server_header: None,
     probe: None,
     chat: local("NVIDIA NIM").reasoning_fields(&["reasoning", "reasoning_content"]),
-    responses: ResponsesProfile::compatible("NVIDIA NIM"),
-    messages: MessagesProfile::compatible("NVIDIA NIM"),
+    responses: may_run_vllm("NVIDIA NIM"),
+    messages: local_messages("NVIDIA NIM"),
     context_window_messages: VLLM_CONTEXT,
     media: &[],
 };
@@ -299,8 +322,8 @@ const DOCKER_MODEL_RUNNER: Server = Server {
     probe: None,
     // Docker Model Runner passes on what its engine, llama.cpp or vLLM, answers.
     chat: local("Docker Model Runner").reasoning_fields(&["reasoning_content", "reasoning"]),
-    responses: ResponsesProfile::compatible("Docker Model Runner"),
-    messages: MessagesProfile::compatible("Docker Model Runner"),
+    responses: may_run_vllm("Docker Model Runner"),
+    messages: local_messages("Docker Model Runner"),
     context_window_messages: &[
         "exceeds the available context size",
         "maximum context length is",
@@ -319,8 +342,8 @@ const KOBOLDCPP: Server = Server {
     server_header: None,
     probe: None,
     chat: local("KoboldCpp").reasoning_fields(&["reasoning_content"]),
-    responses: ResponsesProfile::compatible("KoboldCpp"),
-    messages: MessagesProfile::compatible("KoboldCpp"),
+    responses: local_responses("KoboldCpp"),
+    messages: local_messages("KoboldCpp"),
     context_window_messages: &[],
     media: &[],
 };
@@ -335,8 +358,8 @@ const TABBYAPI: Server = Server {
     server_header: None,
     probe: None,
     chat: local("TabbyAPI").reasoning_fields(&["reasoning_content"]),
-    responses: ResponsesProfile::compatible("TabbyAPI"),
-    messages: MessagesProfile::compatible("TabbyAPI"),
+    responses: local_responses("TabbyAPI"),
+    messages: local_messages("TabbyAPI"),
     context_window_messages: &[],
     media: &[],
 };
@@ -351,8 +374,8 @@ const XINFERENCE: Server = Server {
     server_header: None,
     probe: None,
     chat: local("Xinference").reasoning_fields(&["reasoning_content"]),
-    responses: ResponsesProfile::compatible("Xinference"),
-    messages: MessagesProfile::compatible("Xinference"),
+    responses: local_responses("Xinference"),
+    messages: local_messages("Xinference"),
     context_window_messages: &[],
     // https://inference.readthedocs.io/en/latest/models/model_abilities/image.html and
     // `…/audio.html`, read 2026-11-09.
@@ -369,8 +392,8 @@ const MLX_LM: Server = Server {
     server_header: None,
     probe: None,
     chat: local("MLX LM").reasoning_fields(&["reasoning"]),
-    responses: ResponsesProfile::compatible("MLX LM"),
-    messages: MessagesProfile::compatible("MLX LM"),
+    responses: local_responses("MLX LM"),
+    messages: local_messages("MLX LM"),
     context_window_messages: &[],
     media: &[],
 };
@@ -387,8 +410,9 @@ const JAN: Server = Server {
     server_header: None,
     probe: None,
     chat: local("Jan").reasoning_fields(&["reasoning_content"]),
-    responses: ResponsesProfile::compatible("Jan"),
-    messages: MessagesProfile::compatible("Jan"),
+    // Jan passes requests on to its engine, llama.cpp for most models.
+    responses: local_responses("Jan").reasoning_needs_text(),
+    messages: local_messages("Jan"),
     context_window_messages: LLAMA_CPP_CONTEXT,
     media: &[],
 };
@@ -549,6 +573,21 @@ mod tests {
             tgi.matches(br#"{"model_id":"m","router":"text-generation-router","version":"3.3.7"}"#)
         );
         assert!(!tgi.matches(br#"{"router":"other"}"#));
+    }
+
+    #[test]
+    fn no_server_gets_or_writes_reasoning_only_openai_or_claude_can_read() {
+        let vllm = ["vLLM", "NVIDIA NIM", "Docker Model Runner"];
+        for s in SERVERS {
+            assert!(!s.responses.openai_encrypted_reasoning, "{}", s.name);
+            assert!(s.responses.readable_reasoning, "{}", s.name);
+            assert_eq!(s.responses.encrypted_reasoning, !vllm.contains(&s.name));
+            let llama_cpp = ["llama.cpp", "Jan"].contains(&s.name);
+            assert_eq!(s.responses.reasoning_needs_text, llama_cpp, "{}", s.name);
+            assert_eq!(s.responses.provider, s.name);
+            assert!(!s.messages.serves_claude, "{}", s.name);
+            assert_eq!(s.messages.provider, s.name);
+        }
     }
 
     // A server's decisions API is never turned on for it: detecting one would mean asking a

@@ -34,7 +34,7 @@ Für Modelle, deren Eintrag im Katalog von Codex `use_responses_lite` setzt, etw
 
 Ein Item, dessen `tools` sich nicht lesen lässt, wird mit `param: "input"` abgelehnt, außer bei OpenAI, das selbst darüber urteilt. Fixtures: `openai_responses/requests/codex-additional-tools.json` und, nach dem Wechsel zu einem anderen Modell, `codex-additional-tools-model-switch.json`.
 
-Für dieselben Modelle verlangt Codex mit `reasoning.context: "all_turns"`, egal wie sein Anbieter heißt, dass das Modell sein ganzes früheres Reasoning wieder sieht. Modelle ab GPT-5.6 tun das von sich aus. OpenAI, eigene Anbieter und Modelle von OpenAI bei anderen Responses-Anbietern bekommen die Einstellung wie gesendet. Für jedes andere Modell und in jedem anderen Format fällt sie weg und wird in `kaeso-left-out` genannt.
+Für dieselben Modelle verlangt Codex mit `reasoning.context: "all_turns"`, egal wie sein Anbieter heißt, dass das Modell sein ganzes früheres Reasoning wieder sieht. Modelle ab GPT-5.6 tun das von sich aus. OpenAI, eigene Anbieter und Modelle von OpenAI bei anderen Responses-Anbietern bekommen die Einstellung wie gesendet. Bei einem Gateway-Modell, dem der Katalog keine Familie gibt, entscheidet dort die ID, etwa `gpt-5.6-luna`. Für jedes andere Modell und in jedem anderen Format fällt sie weg und wird in `kaeso-left-out` genannt.
 
 ## Agentennachrichten
 

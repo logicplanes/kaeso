@@ -1,4 +1,6 @@
+use super::history::looks_encrypted;
 use crate::ToolSchemaRoot;
+use crate::cross::openai_encrypted;
 
 /// How a provider's OpenAI Responses API differs from OpenAI's own.
 ///
@@ -21,6 +23,14 @@ pub struct ResponsesProfile {
     /// Whether reasoning items with OpenAI's `encrypted_content` reach the provider;
     /// otherwise they are left out.
     pub openai_encrypted_reasoning: bool,
+    /// Whether reasoning items with any `encrypted_content` reach the provider, its own too.
+    pub encrypted_reasoning: bool,
+    /// Whether a reasoning item whose `encrypted_content` can't be sent still goes with its text
+    /// or summary; otherwise the whole item is left out.
+    pub readable_reasoning: bool,
+    /// Whether the provider refuses a reasoning item without text in its `content`. Such an item
+    /// goes with its summary there, and is left out if it has none.
+    pub reasoning_needs_text: bool,
     /// What the provider takes at the root of a function tool's parameter schema.
     pub tool_schema_root: ToolSchemaRoot,
     /// Which input item types reach the provider.
@@ -110,6 +120,9 @@ impl ResponsesProfile {
         web_search: WebSearchTool::AsSent,
         reasoning_replay: ReasoningReplay::AsSent,
         openai_encrypted_reasoning: true,
+        encrypted_reasoning: true,
+        readable_reasoning: false,
+        reasoning_needs_text: false,
         tool_schema_root: ToolSchemaRoot::AsSent,
         input_items: InputItems::AsSent,
         tool_choice_without_tools: true,
@@ -134,6 +147,12 @@ impl ResponsesProfile {
             openai_items: false,
             ..ResponsesProfile::OPENAI
         }
+    }
+
+    /// Whether the provider isn't OpenAI but writes `encrypted_content` that can't be told from
+    /// OpenAI's, as a gateway's GPT models and Grok do.
+    pub(crate) const fn may_encrypt_like_openai(&self) -> bool {
+        self.openai_encrypted_reasoning && !self.openai_items
     }
 
     /// The provider takes only xAI's input item types, [`XAI_INPUT_ITEMS`].
@@ -165,8 +184,42 @@ impl ResponsesProfile {
         self
     }
 
+    /// Whether the provider takes this `encrypted_content` of a reasoning item. OpenAI's is one
+    /// unbroken run of base64, unlike the plain text Ollama writes there.
+    pub(crate) fn takes_encrypted(&self, data: &str) -> bool {
+        let openais = openai_encrypted(data);
+        self.encrypted_reasoning
+            && match self.input_items {
+                InputItems::AsSent => openais || looks_encrypted(data),
+                _ => self.openai_encrypted_reasoning || !openais,
+            }
+    }
+
+    /// The provider refuses reasoning items with any `encrypted_content`, and writes none.
+    #[must_use]
+    pub const fn without_encrypted_reasoning(mut self) -> Self {
+        self.encrypted_reasoning = false;
+        self.without_openai_encrypted_reasoning()
+    }
+
+    /// The provider reads the text of reasoning items without `encrypted_content`.
+    #[must_use]
+    pub const fn with_readable_reasoning(mut self) -> Self {
+        self.readable_reasoning = true;
+        self
+    }
+
+    /// The provider refuses reasoning items without text in their `content`
+    /// ([`ResponsesProfile::reasoning_needs_text`]).
+    #[must_use]
+    pub const fn reasoning_needs_text(mut self) -> Self {
+        self.reasoning_needs_text = true;
+        self
+    }
+
     /// The provider refuses OpenAI's encrypted reasoning, so reasoning items the app sends
-    /// back with it are left out.
+    /// back with it are left out, and writes nothing that could be taken for it, so its own
+    /// reaches apps unsealed.
     #[must_use]
     pub const fn without_openai_encrypted_reasoning(mut self) -> Self {
         self.openai_encrypted_reasoning = false;

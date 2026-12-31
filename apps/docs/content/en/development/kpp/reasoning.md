@@ -167,21 +167,27 @@ Anthropic documents that thinking signatures work on every platform that serves 
 
 An app sends back what it got, without knowing who wrote it. So raw data in an Anthropic Messages app's `signature` reads as Claude's, and in an OpenAI Responses app's `encrypted_content` as OpenAI's. Reasoning of the app's own dialect that another model wrote therefore reaches the app sealed (`ReplyPolicy::Seal`, `cross::sealed_reasoning`):
 
-- For Anthropic Messages apps, signed thinking of a known model that isn't Claude, such as DeepSeek's or Kimi's on their Messages APIs.
+- For Anthropic Messages apps, signed thinking of a model that isn't Claude, such as DeepSeek's or Kimi's on their Messages APIs. A model the catalogue gives no family counts as one on every provider that never serves Claude, the [local servers](../../console/model-servers.md) included (`without_claude()`). On a platform that serves Claude and on a custom provider without a server its signature stays as it came, since it may be Claude's.
 - For OpenAI Responses apps, reasoning with encrypted content from a provider other than OpenAI, such as xAI's.
 
-A sealed block looks as the provider sent it, except that its signature or encrypted content is a [reasoning blob](#reasoning-blobs). The request decoders restore the original from it, which then goes back only to its own provider. Thinking without a signature has nothing to seal and goes as sent. A stream with sealed reasoning isn't passed through as it came (`passthrough::for_stream`).
+A sealed block looks as the provider sent it, except that its signature or encrypted content is a [reasoning blob](#reasoning-blobs). The request decoders restore the original from it, which then goes back only to its own provider, and in OpenAI Responses only to a model of the vendor that wrote it: OpenAI, Anthropic, xAI or any other, by its family in the catalogue. So on one gateway GPT and Grok never get each other's. A model without a family may be any vendor's and gets what its provider's other models wrote, as they get its own. Thinking without a signature has nothing to seal and goes as sent. A stream with sealed reasoning isn't passed through as it came (`passthrough::for_stream`).
 
 An app may move the blob into another format's field. The Grok Build TUI (formerly Cursor's CLI) does: after a switch from Grok to Claude, it sends each Grok reasoning item's `encrypted_content` as a thinking `signature`. Kaeso recognises its blob there, and the reasoning is left out for Claude.
 
-The way back goes the same way: after a switch from Claude to Grok, the TUI sends each Claude thinking `signature` as a reasoning item's `encrypted_content`. A provider whose reasoning reaches apps sealed never wrote raw encrypted content an app sends, so a request to it leaves such an item out instead of getting 400 "Could not decrypt the provided encrypted_content". OpenAI, and a provider's model of an unknown family, still get it as sent.
+The way back goes the same way: after a switch from Claude to Grok, the TUI sends each Claude thinking `signature` as a reasoning item's `encrypted_content`. A provider whose reasoning reaches apps sealed never wrote raw encrypted content an app sends, so a request to it leaves such an item out instead of getting 400 "Could not decrypt the provided encrypted_content". OpenAI answers 400 `invalid_encrypted_content` to what it can't decrypt, so it gets only what can be its own: a Fernet token or another unbroken run of at least 64 base64 characters. Plain text, as Ollama writes it there, stays out.
+
+What a gateway's GPT model or Grok encrypts can't be told from what OpenAI encrypts, and only the provider that wrote it can read it. A model the catalogue gives no family, such as an Azure deployment with a name of its own or a Grok model added by hand, therefore counts as another model on every Responses provider but OpenAI: its reasoning reaches apps sealed, and unsealed encrypted content isn't sent to it. In a stream, OpenAI's models name that content in `response.output_item.added` already; there it is left out, and only the finished item has the seal. The messages and calls after reasoning left out for such a provider go without their ids: one that keeps responses knows them and may refuse them without the reasoning they followed. Two kinds of provider get along without seals, so their streams pass through as they came:
+
+- **A provider with `without_openai_encrypted_reasoning()`**, that is every [local server](../../console/model-servers.md) and Hetzner, writes nothing that could be taken for OpenAI's. Its own `encrypted_content` stays as it is, such as Ollama's plain text. Of an item another provider encrypted it gets the text or summary, as one part of the item's `content` (`with_readable_reasoning()`). llama.cpp and Jan refuse every item without text there, also one that isn't encrypted, such as Ollama's with only a summary: its summary goes there, and an item without either is left out and named in `kaeso-left-out` (`reasoning_needs_text()`). vLLM refuses any `encrypted_content`, so it gets every such item that way (`without_encrypted_reasoning()`), and so do Hetzner, which answers as vLLM does, and NVIDIA NIM and Docker Model Runner, which may run it.
+- **A custom provider without a server** may be OpenAI behind a proxy, so it gets every item as sent. If it isn't, choose its server.
 
 ### Thinking Claude refuses
 
 A request to a Claude model also leaves out a `thinking` block:
 
 - without a signature or with `signature: ""`, as the Grok Build TUI sends for DeepSeek's `reasoning_content`;
-- whose signature is OpenAI's encrypted reasoning, a Fernet token that starts with `gAAAAA`.
+- whose signature is OpenAI's encrypted reasoning, a Fernet token that starts with `gAAAAA`;
+- whose signature consists of hexadecimal digits and hyphens alone, such as vLLM's random ids and MiniMax's hashes. Claude signs with base64 of several hundred bytes.
 
 Kaeso can't tell where any other raw signature came from, so it goes as received, and Claude may refuse it with a 400. Kaeso doesn't send the request again without it, as it never tries a refused request again ([retries](../../api/errors.md#retries)).
 

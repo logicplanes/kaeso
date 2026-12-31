@@ -435,3 +435,178 @@ fn openai_encrypted_reasoning_moved_into_a_signature_is_left_out() {
         );
     }
 }
+
+// A model the catalogue gives no family, on a provider that never serves Claude.
+fn unlisted(provider: &str, stream: StreamMode) -> EgressCtx {
+    EgressCtx::for_kind(RequestKind::Generate, stream)
+        .with_provider(provider)
+        .with_messages_profile(MessagesProfile::compatible("Test").without_claude())
+}
+
+#[test]
+fn a_model_without_a_family_never_sends_its_signature_to_claude() {
+    let fixture =
+        provider_file("anthropic_messages/providers/hetzner/responses/recorded-thinking.json");
+    let original: Value = serde_json::from_slice(&fixture).unwrap();
+    let raw = original["content"][0]["signature"].as_str().unwrap();
+    let reply = reply_for_app(&fixture, &unlisted("hetzner", StreamMode::Off));
+    let sealed = reply["content"][0]["signature"].as_str().unwrap();
+    assert!(sealed.starts_with(REASONING_BLOB_PREFIX), "{sealed}");
+    assert!(!reply.to_string().contains(raw), "{reply}");
+
+    let req = next_turn(&reply["content"]);
+    for (ctx, name) in [
+        (unlisted("hetzner", StreamMode::Off), "itself"),
+        (ctx_for("hetzner", "glm", StreamMode::Off), "with a family"),
+    ] {
+        let back = thinking_blocks(&sent_to(&req, ctx));
+        assert_eq!(back, [original["content"][0].clone()], "{name}");
+    }
+    let claude = sent_to(&req, ctx_for("anthropic", "claude-opus", StreamMode::Off));
+    assert!(thinking_blocks(&claude).is_empty(), "{claude}");
+
+    let gateway = EgressCtx::for_kind(RequestKind::Generate, StreamMode::Off)
+        .with_provider("openrouter")
+        .with_messages_profile(MessagesProfile::compatible("OpenRouter"));
+    let reply = reply_for_app(&fixture, &gateway);
+    assert_eq!(reply["content"], original["content"], "it may be Claude's");
+}
+
+// Claude refuses `enabled` thinking after a tool call whose turn doesn't start with thinking.
+#[test]
+fn claude_goes_on_after_the_tool_call_of_a_model_without_a_family() {
+    let fixture =
+        provider_file("anthropic_messages/providers/hetzner/responses/recorded-thinking.json");
+    let reply = reply_for_app(&fixture, &unlisted("hetzner", StreamMode::Off));
+    let call = json!({"type": "tool_use", "id": "toolu_1", "name": "run", "input": {}});
+    let next = |thinking: Value| {
+        let body = json!({
+            "model": "claude-opus-5-5", "max_tokens": 4096, "thinking": thinking,
+            "tools": [{"name": "run", "input_schema": {"type": "object"}}],
+            "messages": [
+                {"role": "user", "content": "Run it."},
+                {"role": "assistant", "content": [reply["content"][0], call]},
+                {"role": "user", "content": [
+                    {"type": "tool_result", "tool_use_id": "toolu_1", "content": "Done."}
+                ]}
+            ]
+        });
+        let req = decode(RequestKind::Generate, &serde_json::to_vec(&body).unwrap());
+        sent_to(&req, ctx_for("anthropic", "claude-opus", StreamMode::Off))
+    };
+    let enabled = next(json!({"type": "enabled", "budget_tokens": 2048}));
+    assert_eq!(enabled.get("thinking"), None, "{enabled}");
+    let adaptive = next(json!({"type": "adaptive"}));
+    assert_eq!(adaptive["thinking"]["type"], "adaptive");
+    for sent in [enabled, adaptive] {
+        assert_eq!(sent["messages"][1]["content"], json!([call]));
+    }
+}
+
+fn without_signatures(stream: &[u8]) -> Vec<(Option<String>, Value)> {
+    crate::sse::parse_all(stream)
+        .unwrap()
+        .into_iter()
+        .filter_map(|i| match i {
+            crate::sse::SseItem::Event(ev) => Some(ev),
+            _ => None,
+        })
+        .map(|ev| (ev.event, serde_json::from_str::<Value>(&ev.data).unwrap()))
+        .filter(|(_, d)| d["delta"]["type"] != "signature_delta")
+        .map(|(event, mut data)| {
+            if let Some(block) = data
+                .get_mut("content_block")
+                .and_then(Value::as_object_mut)
+                .filter(|b| b.get("type") == Some(&json!("thinking")))
+            {
+                block.remove("signature");
+            }
+            (event, data)
+        })
+        .collect()
+}
+
+// Such streams passed through before; now they are read and written again.
+#[test]
+fn a_sealed_stream_differs_from_the_providers_only_in_its_signatures() {
+    let on = EncodeCtx::new(RequestKind::Generate, StreamMode::on(true));
+    let never = [
+        "alibaba",
+        "deepseek",
+        "fireworks-ai",
+        "hetzner",
+        "huggingface",
+        "minimax",
+        "moonshotai",
+        "ollama-cloud",
+        "qianfan",
+        "tencent-tokenhub",
+    ];
+    let (mut streams, mut signed) = (0, 0);
+    for (name, bytes) in fixtures("anthropic_messages", "streams", "sse") {
+        let Some(provider) = never
+            .iter()
+            .find(|p| name.starts_with(&format!("providers/{p}/")))
+        else {
+            continue;
+        };
+        if name.contains("/error-") {
+            continue;
+        }
+        let ctx = unlisted(provider, StreamMode::on(true));
+        assert!(crate::passthrough::for_stream(A, &ctx, &on).is_none());
+        let out = encode_stream(&decode_stream_chunked(&bytes, 0, &ctx));
+        assert_eq!(
+            without_signatures(&out),
+            without_signatures(&bytes),
+            "{name}"
+        );
+        signed += usize::from(String::from_utf8_lossy(&out).contains(REASONING_BLOB_PREFIX));
+        streams += 1;
+    }
+    assert!(streams >= 10 && signed >= 3, "{streams} streams, {signed}");
+    let gateway = EgressCtx::for_kind(RequestKind::Generate, StreamMode::on(true))
+        .with_provider("openrouter")
+        .with_messages_profile(MessagesProfile::compatible("OpenRouter"));
+    assert!(crate::passthrough::for_stream(A, &gateway, &on).is_some());
+}
+
+// Threads begun before models without a family were sealed, and custom providers.
+#[test]
+fn a_signature_that_cannot_be_claudes_is_left_out_for_claude_alone() {
+    let turn = |signature: &str| {
+        next_turn(&json!([
+            {"type": "thinking", "thinking": "Plan.", "signature": signature},
+            {"type": "text", "text": "Done."}
+        ]))
+    };
+    let claude = || ctx_for("anthropic", "claude-opus", StreamMode::Off);
+    for foreign in [
+        "7f3c1a528a1b4f609d610b8f6f1e2a77",
+        "2f3c1a52-8a1b-4f60-9d61-0b8f6f1e2a77",
+        "69b1c2d3e4f5061728394a5b6c7d8e9f69b1c2d3e4f5061728394a5b6c7d8e9f",
+    ] {
+        let sent = sent_to(&turn(foreign), claude());
+        assert!(thinking_blocks(&sent).is_empty(), "{sent}");
+        let own = sent_to(&turn(foreign), unlisted("vllm", StreamMode::Off));
+        assert_eq!(thinking_blocks(&own)[0]["signature"], foreign);
+    }
+
+    let mut kept = 0;
+    for (name, bytes) in fixtures("anthropic_messages", "responses", "json") {
+        let body: Value = serde_json::from_slice(&bytes).unwrap();
+        let blocks = body["content"].as_array().cloned().unwrap_or_default();
+        for block in blocks
+            .iter()
+            .filter(|b| !name.contains('/') && b["type"] == "thinking")
+        {
+            let Some(signature) = block["signature"].as_str().filter(|s| !s.is_empty()) else {
+                continue;
+            };
+            let sent = sent_to(&turn(signature), claude());
+            assert_eq!(thinking_blocks(&sent).len(), 1, "{name}");
+            kept += 1;
+        }
+    }
+    assert!(kept >= 3, "{kept} of Claude's own signatures");
+}

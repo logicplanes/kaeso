@@ -1190,6 +1190,7 @@ pub const PROVIDERS: &[Provider] = &[
             .json_mode(),
         responses: ResponsesProfile::compatible("DeepSeek"),
         messages: MessagesProfile::compatible("DeepSeek")
+            .without_claude()
             .refusing(&["top_k", "container", "mcp_servers"])
             .without_custom_tool_type()
             .forced_tool_without_thinking()
@@ -1239,7 +1240,6 @@ pub const PROVIDERS: &[Provider] = &[
             .xai_web_search()
             .xai_input_items()
             .without_null_reasoning_content()
-            .without_openai_encrypted_reasoning()
             .tool_schema_root(ToolSchemaRoot::ObjectUnions),
         messages: MessagesProfile::compatible("SpaceX"),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,
@@ -1616,7 +1616,9 @@ pub const PROVIDERS: &[Provider] = &[
             .reasoning_fields(&["reasoning"])
             .refusing(&["logit_bias", "logprobs", "top_logprobs"]),
         responses: ResponsesProfile::compatible("Ollama Cloud"),
-        messages: MessagesProfile::compatible("Ollama Cloud").auto_tool_choice_only(),
+        messages: MessagesProfile::compatible("Ollama Cloud")
+            .without_claude()
+            .auto_tool_choice_only(),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,
         account: None,
         routes: &[],
@@ -1676,7 +1678,7 @@ pub const PROVIDERS: &[Provider] = &[
                 "web_search_options",
             ]),
         responses: ResponsesProfile::compatible("Moonshot"),
-        messages: MessagesProfile::compatible("Moonshot"),
+        messages: MessagesProfile::compatible("Moonshot").without_claude(),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,
         account: None,
         routes: &[],
@@ -1764,7 +1766,7 @@ pub const PROVIDERS: &[Provider] = &[
                 "web_search_options",
             ]),
         responses: ResponsesProfile::compatible("QwenCloud"),
-        messages: MessagesProfile::compatible("QwenCloud"),
+        messages: MessagesProfile::compatible("QwenCloud").without_claude(),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,
         account: None,
         routes: &[],
@@ -1864,7 +1866,7 @@ pub const PROVIDERS: &[Provider] = &[
         end_user_limit: None,
         chat: ChatProfile::compatible("Z.ai"),
         responses: ResponsesProfile::compatible("Z.ai"),
-        messages: MessagesProfile::compatible("Z.ai"),
+        messages: MessagesProfile::compatible("Z.ai").without_claude(),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,
         account: None,
         routes: &[],
@@ -1925,6 +1927,7 @@ pub const PROVIDERS: &[Provider] = &[
         // The fields MiniMax's compatibility table lists as ignored, and its fixed sampling
         // (https://platform.minimax.io/docs/api-reference/text-anthropic-api).
         messages: MessagesProfile::compatible("MiniMax")
+            .without_claude()
             .refusing(&[
                 "top_k",
                 "stop_sequences",
@@ -2178,7 +2181,7 @@ pub const PROVIDERS: &[Provider] = &[
             .with_video_url()
             .reasoning_fields(&["reasoning_content"]),
         responses: ResponsesProfile::compatible("Fireworks AI"),
-        messages: MessagesProfile::compatible("Fireworks AI"),
+        messages: MessagesProfile::compatible("Fireworks AI").without_claude(),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,
         account: None,
         routes: &[],
@@ -2276,7 +2279,7 @@ pub const PROVIDERS: &[Provider] = &[
             .reasoning_fields(&["reasoning"])
             .refusing(&["frequency_penalty", "presence_penalty"]),
         responses: ResponsesProfile::compatible("SambaNova"),
-        messages: MessagesProfile::compatible("SambaNova"),
+        messages: MessagesProfile::compatible("SambaNova").without_claude(),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,
         account: None,
         routes: &[],
@@ -2374,7 +2377,7 @@ pub const PROVIDERS: &[Provider] = &[
             .without_end_user()
             .reasoning_fields(&["reasoning_content", "reasoning"]),
         responses: ResponsesProfile::compatible("Hugging Face"),
-        messages: MessagesProfile::compatible("Hugging Face"),
+        messages: MessagesProfile::compatible("Hugging Face").without_claude(),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,
         account: None,
         routes: &[],
@@ -3412,7 +3415,7 @@ pub const PROVIDERS: &[Provider] = &[
                 "store",
             ]),
         responses: ResponsesProfile::compatible("Tencent TokenHub"),
-        messages: MessagesProfile::compatible("Tencent TokenHub"),
+        messages: MessagesProfile::compatible("Tencent TokenHub").without_claude(),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,
         account: None,
         routes: &[],
@@ -4039,7 +4042,7 @@ pub const PROVIDERS: &[Provider] = &[
                 "web_search_options",
             ]),
         responses: ResponsesProfile::compatible("Baidu Qianfan"),
-        messages: MessagesProfile::compatible("Baidu Qianfan"),
+        messages: MessagesProfile::compatible("Baidu Qianfan").without_claude(),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,
         account: None,
         routes: &[],
@@ -4250,16 +4253,18 @@ pub const PROVIDERS: &[Provider] = &[
                 "verbosity",
                 "web_search_options",
             ]),
-        // Encrypted reasoning gets a 400 (recorded live), and hosted tools are ignored without
-        // a word (the compatibility page).
+        // Any encrypted reasoning gets a 400, the summary beside it is read (both recorded live),
+        // and hosted tools are ignored without a word (the compatibility page).
         responses: ResponsesProfile::compatible("Hetzner")
             .without_hosted_tools()
-            .without_openai_encrypted_reasoning()
+            .without_encrypted_reasoning()
+            .with_readable_reasoning()
             .loose_tools(HETZNER_LOOSE_TOOLS),
         // `container`, `mcp_servers` and `context_management` get a 200 and do nothing (recorded
         // live: a request that clears its tool results counts the same tokens). A tool without
         // `input_schema`, as Anthropic's server tools are, gets a 400 (recorded live).
         messages: MessagesProfile::compatible("Hetzner")
+            .without_claude()
             .without_server_tools()
             .refusing(&["container", "context_management", "mcp_servers"])
             .loose_tools(HETZNER_LOOSE_TOOLS),
@@ -4473,8 +4478,8 @@ mod tests {
     use super::*;
     use kaeso_codecs::openai_chat::{EndUserField, OutputLimit};
     use kaeso_codecs::openai_responses::{InputItems, ReasoningReplay, WebSearchTool};
-    use kaeso_codecs::{EgressCtx, HeaderList, dispatch};
-    use kaeso_kpp::{Request, RequestKind};
+    use kaeso_codecs::{EgressCtx, HeaderList, cross, dispatch};
+    use kaeso_kpp::{Request, RequestKind, StreamMode};
     use std::path::{Path, PathBuf};
 
     #[test]
@@ -4609,6 +4614,23 @@ mod tests {
             .map(|p| p.id)
             .collect();
         assert_eq!(listed, ["xai"]);
+    }
+
+    // What a gateway's GPT model or Grok encrypts can't be told from what OpenAI encrypts, so apps
+    // get it sealed also from a model the catalogue gives no family.
+    #[test]
+    fn a_model_without_a_family_reaches_apps_sealed_where_it_may_encrypt_as_openai_does() {
+        let unsealed: Vec<&str> = PROVIDERS
+            .iter()
+            .filter(|p| {
+                let ctx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::Off)
+                    .with_provider(p.id)
+                    .with_responses_profile(p.responses);
+                !cross::sealed_reasoning(&ctx.target(DialectId::OpenAiResponses))
+            })
+            .map(|p| p.id)
+            .collect();
+        assert_eq!(unsealed, ["openai", "hetzner"]);
     }
 
     // A provider that lists the input item types it takes gets every recorded request with only
@@ -6502,6 +6524,32 @@ mod tests {
         );
     }
 
+    // Every other provider's thinking reaches apps sealed also from a model the catalogue gives no
+    // family, because Claude refuses a signature it didn't write.
+    #[test]
+    fn the_messages_providers_that_may_serve_claude() {
+        let claude: Vec<&str> = PROVIDERS
+            .iter()
+            .filter(|p| p.dialects.contains(&DialectId::AnthropicMessages))
+            .filter(|p| p.messages.serves_claude)
+            .map(|p| p.id)
+            .collect();
+        assert_eq!(
+            claude,
+            [
+                "anthropic",
+                "openrouter",
+                "vercel",
+                "gemini-agent-platform",
+                "cloudflare-ai-gateway",
+                "deepinfra",
+                "amazon-bedrock",
+                "digitalocean",
+                "orcarouter",
+            ]
+        );
+    }
+
     #[test]
     fn gemini_enterprise_agent_platform_takes_express_keys_and_service_account_keys() {
         let p = provider("gemini-agent-platform").unwrap();
@@ -6878,7 +6926,7 @@ mod tests {
         assert_eq!(p.chat.reply.reasoning_fields, ["reasoning"]);
         assert!(p.chat.request.top_k && p.chat.request.video_url);
         assert!(!p.chat.request.end_user && !p.chat.request.cache_key);
-        assert!(!p.responses.hosted_tools && !p.responses.openai_encrypted_reasoning);
+        assert!(!p.responses.hosted_tools && !p.responses.encrypted_reasoning);
         for loose in [
             p.chat.request.loose_tools,
             p.responses.loose_tools,

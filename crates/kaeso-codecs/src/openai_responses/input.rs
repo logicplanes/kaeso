@@ -1,4 +1,4 @@
-use kaeso_kpp::{Block, Extras, Message, OpaqueKind, Origin, RawItem, RawJson, Role, TextBlock};
+use kaeso_kpp::{Block, Extras, Message, Origin, RawItem, RawJson, Role, TextBlock};
 use serde_json::{Value, json};
 
 use super::DIALECT;
@@ -7,11 +7,10 @@ use super::overrides::{Key, Overrides, apply, string_key};
 use super::parts::{
     self, PARTS, TextKind, arguments_text, content_node, decode_function_call,
     decode_function_call_output, decode_parts, decode_reasoning, function_call_item,
-    function_call_output_item, is_content, is_plain_text, reasoning_node, single_string,
+    function_call_output_item, is_content, is_plain_text, sent_reasoning, single_string,
 };
 use super::request::Names;
 use super::wire;
-use crate::cross::reasoning_replayable;
 use crate::inline_media::Media;
 use crate::read::Piece;
 use crate::wire::{StringOr, type_tag};
@@ -364,7 +363,12 @@ pub(super) fn encode_messages(
     names: &mut Names<'_>,
 ) -> Vec<Node> {
     let mut items = Vec::new();
+    // Where the items start that a model wrote after reasoning that isn't sent.
+    let mut unreasoned: Option<usize> = None;
     for m in messages {
+        if m.role != Role::Assistant {
+            without_ids(&mut items, unreasoned.take());
+        }
         if m.extras.form_flag(DIALECT, RAW_ITEM)
             && let [Block::Unknown(item)] = m.blocks.as_slice()
         {
@@ -439,24 +443,40 @@ pub(super) fn encode_messages(
                         );
                     }
                 }
-                Block::Reasoning(r)
-                    if reasoning_replayable(r, target)
-                        && super::parts::reasoning_sendable(r)
-                        && (names.takes_openai_encrypted_reasoning()
-                            || !super::parts::has_openai_encryption(r))
-                        && !super::parts::unsealed_for_a_sealing_target(r, target)
-                        && (!stateless
-                            || r.opaque_of(OpaqueKind::OpenAiEncryptedReasoning).is_some()) =>
-                {
-                    let mut node = reasoning_node(r, target, None);
-                    apply(&r.extras, DIALECT, "", &[], &mut node);
-                    items.push(node);
+                Block::Reasoning(r) => {
+                    without_ids(&mut items, unreasoned.take());
+                    match sent_reasoning(r, target, stateless, names) {
+                        Some(node) => items.push(node),
+                        None if crate::cross::sealed_reasoning(target) => {
+                            unreasoned = Some(items.len());
+                        }
+                        None => {}
+                    }
                 }
                 _ => {}
             }
         }
     }
+    without_ids(&mut items, unreasoned);
     items
+}
+
+// A provider that keeps responses knows these items by their ids and refuses them without the
+// reasoning they followed. The ids are optional for these types.
+fn without_ids(items: &mut [Node], from: Option<usize>) {
+    for item in from
+        .and_then(|at| items.get_mut(at..))
+        .into_iter()
+        .flatten()
+    {
+        let ty = item.get_str("type");
+        if matches!(
+            ty.as_deref(),
+            None | Some("message" | "function_call" | "custom_tool_call")
+        ) {
+            item.remove("id");
+        }
+    }
 }
 
 pub(super) fn string_input(messages: &[Message]) -> Option<String> {

@@ -167,21 +167,27 @@ Anthropic 的文档说明，思考签名在任何提供 Claude 的平台上都�
 
 应用会把收到的内容原样发回，并不知道是谁写的。因此，Anthropic Messages 应用的 `signature` 中的原始数据会被当作 Claude 的，OpenAI Responses 应用的 `encrypted_content` 中的原始数据会被当作 OpenAI 的。所以，由其他模型写出、属于应用自身方言的推理，会以封存的形式到达应用（`ReplyPolicy::Seal`、`cross::sealed_reasoning`）：
 
-- 对 Anthropic Messages 应用：已知的非 Claude 模型带签名的思考，例如 DeepSeek 或 Kimi 通过其 Messages API 给出的思考。
+- 对 Anthropic Messages 应用：非 Claude 模型带签名的思考，例如 DeepSeek 或 Kimi 通过其 Messages API 给出的思考。目录没有给出家族的模型，在每个从不提供 Claude 的服务商（包括[本地服务器](../../console/model-servers.md)）那里都算作这类模型（`without_claude()`）。在提供 Claude 的平台上，以及在没有指定服务器的自定义服务商那里，它的签名保持原样，因为它可能是 Claude 的。
 - 对 OpenAI Responses 应用：来自 OpenAI 以外服务商、带加密内容的推理，例如 xAI 的推理。
 
-封存的块看起来与服务商发出的一样，只是它的签名或加密内容换成了[推理数据块](#推理数据块)。请求解码器会从中恢复原始块，原始块只会回到它自己的服务商。没有签名的思考无需封存，按原样发送。含有封存推理的流不会原样透传（`passthrough::for_stream`）。
+封存的块看起来与服务商发出的一样，只是它的签名或加密内容换成了[推理数据块](#推理数据块)。请求解码器会从中恢复原始块，原始块只会回到它自己的服务商；在 OpenAI Responses 中，还只会回到写出它的厂商的模型：OpenAI、Anthropic、xAI 或其他厂商，以目录中的家族为准。因此在同一个网关上，GPT 和 Grok 不会收到对方的推理。没有家族的模型可能属于任何厂商：它会收到同一服务商其他模型写出的推理，其他模型也会收到它的。没有签名的思考无需封存，按原样发送。含有封存推理的流不会原样透传（`passthrough::for_stream`）。
 
 应用可能把推理数据块移到另一种格式的字段里。Grok Build TUI（原 Cursor CLI）就会这样做：从 Grok 切换到 Claude 后，它把每个 Grok 推理 item 的 `encrypted_content` 作为思考块的 `signature` 发送。Kaeso 在那里认出自己的推理数据块，并为 Claude 省略这些推理。
 
-反方向也是如此：从 Claude 切换到 Grok 后，TUI 会把 Claude 思考块的每个 `signature` 作为推理 item 的 `encrypted_content` 发送。推理以封存形式到达应用的服务商从未写出过应用发来的原始加密内容，因此发往它的请求会省略这类 item，而不是得到 400 “Could not decrypt the provided encrypted_content”。OpenAI 以及家族未知的模型仍按原样收到它。
+反方向也是如此：从 Claude 切换到 Grok 后，TUI 会把 Claude 思考块的每个 `signature` 作为推理 item 的 `encrypted_content` 发送。推理以封存形式到达应用的服务商从未写出过应用发来的原始加密内容，因此发往它的请求会省略这类 item，而不是得到 400 “Could not decrypt the provided encrypted_content”。OpenAI 对无法解密的内容返回 400 `invalid_encrypted_content`，因此只会收到可能属于它自己的内容：Fernet 令牌，或另一段至少 64 个字符、不间断的 base64。明文（例如 Ollama 在那里写出的内容）不会发送。
+
+网关上的 GPT 模型或 Grok 加密出的内容与 OpenAI 加密的无法区分，而只有写出它的服务商才能读取。因此，目录没有给出家族的模型（例如使用自定义名称的 Azure 部署，或手动添加的 Grok 模型），在 OpenAI 以外的每个 Responses 服务商那里都算作其他模型：它的推理以封存形式到达应用，未封存的加密内容不会发给它。在流中，OpenAI 的模型在 `response.output_item.added` 里就已给出该内容；它在那里会被省略，只有完成的 item 带有封存。对这类服务商，被省略的推理之后的消息和调用不带 id 发送：保留回复的服务商认得它们，缺少前面的推理时可能会拒绝。有两类服务商不需要封存，因此它们的流会原样透传：
+
+- **带有 `without_openai_encrypted_reasoning()` 的服务商**，即每个[本地服务器](../../console/model-servers.md)和 Hetzner，写出的内容不会被误认为 OpenAI 的。它自己的 `encrypted_content` 保持原样，例如 Ollama 的明文。对其他服务商加密的 item，它会收到其文本或摘要，作为该 item `content` 的一个部分（`with_readable_reasoning()`）。llama.cpp 和 Jan 会拒绝任何在那里没有文本的 item，未加密的也不例外，例如 Ollama 只有摘要的 item：其摘要会放在那里；两者都没有的 item 会被省略，并在 `kaeso-left-out` 中列出（`reasoning_needs_text()`）。vLLM 拒绝任何 `encrypted_content`，因此每个这类 item 都以这种方式发给它（`without_encrypted_reasoning()`）；回答与 vLLM 相同的 Hetzner，以及可能运行 vLLM 的 NVIDIA NIM 和 Docker Model Runner 也是如此。
+- **没有指定服务器的自定义服务商**可能是代理后面的 OpenAI，因此每个 item 都按原样发给它。如果它不是，请选择它的服务器。
 
 ### Claude 拒绝的思考
 
 发往 Claude 模型的请求还会省略以下 `thinking` 块：
 
 - 没有签名或带有 `signature: ""` 的块，例如 Grok Build TUI 为 DeepSeek 的 `reasoning_content` 发送的块；
-- 签名是 OpenAI 加密推理的块，即以 `gAAAAA` 开头的 Fernet 令牌。
+- 签名是 OpenAI 加密推理的块，即以 `gAAAAA` 开头的 Fernet 令牌；
+- 签名只由十六进制数字和连字符组成的块，例如 vLLM 的随机 id 和 MiniMax 的哈希。Claude 的签名是数百字节的 base64。
 
 对于其他原始签名，Kaeso 无法判断其来源，因此按收到时的样子发送，Claude 可能以 400 拒绝。Kaeso 不会去掉它再重发请求，因为被拒绝的请求它从不重发（[重试](../../api/errors.md#重试)）。
 

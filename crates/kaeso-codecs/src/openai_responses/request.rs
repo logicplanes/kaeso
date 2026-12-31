@@ -13,6 +13,7 @@ use super::input::{
 };
 use super::node::{Node, entries_of, members_of};
 use super::overrides::{Overrides, apply};
+use super::profile::ResponsesProfile;
 use super::wire;
 use crate::codec::{EgressCtx, EncodedRequest, HeaderList, is_forwarded_header};
 use crate::cross::{Setting, app_field, at, check_foreign};
@@ -52,10 +53,14 @@ impl<'a> Names<'a> {
         self.ctx.as_ref().and_then(|c| c.reasoning)
     }
 
-    pub(super) fn takes_openai_encrypted_reasoning(&self) -> bool {
-        self.ctx
-            .as_ref()
-            .is_none_or(|c| c.responses_profile.openai_encrypted_reasoning)
+    pub(super) fn responses_profile(&self) -> Option<ResponsesProfile> {
+        self.ctx.as_ref().map(|c| c.responses_profile)
+    }
+
+    pub(super) fn leave_out(&mut self, name: String) {
+        if let Some(ctx) = self.ctx.as_deref_mut() {
+            ctx.left_out.push(name);
+        }
     }
 
     pub(crate) fn tool_name(&mut self, name: &str) -> String {
