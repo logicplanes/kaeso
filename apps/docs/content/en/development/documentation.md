@@ -553,6 +553,12 @@ The house style and the glossary are under [translations](translations.md#house-
 
 The site's own words, such as **Edit on GitHub** or the search, are in `apps/docs/src/i18n/messages/en.ts`, `de.ts` and `zh-CN.ts`, typed so that a missing translation fails the typecheck.
 
+## The README's drawings
+
+The logo, the charts and the deploy buttons in `.github/assets` are pairs of SVG files, one for light and one for dark pages. GitHub picks the file from the device's theme or from the mode set on GitHub. It picks the wrong one when someone chose a dark theme for the day, or changed the theme without loading the page again. So each file also carries a `<style>` that paints it in the other file's colors when the page around it has the other theme.
+
+When you draw one again, keep both files the same except for their colors, and keep the `<style>` with every color it swaps. `node --test scripts/readme-pictures.test.mjs` fails when a pair doesn't match. After you change a button, enter its new SHA-256 hashes in `packages/ui/brand-assets.json`.
+
 ## The README's recording
 
 Near its top, the README shows a short recording of the console in a light and a dark version, `.github/assets/demo-light.gif` and `.github/assets/demo-dark.gif`; GitHub shows the one that matches the reader's theme. `apps/console/scripts/demo.mjs` records both with Playwright against the development stack and its seeded organization, so they show only the mock provider, its placeholder keys and the seed's made-up people. The view stays the same from beginning to end, a window with the whole console:

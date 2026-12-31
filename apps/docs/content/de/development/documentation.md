@@ -555,6 +555,12 @@ Hausstil und Glossar stehen unter [Übersetzungen](translations.md#hausstil). Au
 
 Die eigenen Texte der Website, etwa **Auf GitHub bearbeiten** oder die Suche, stehen in `apps/docs/src/i18n/messages/en.ts`, `de.ts` und `zh-CN.ts`, so typisiert, dass eine fehlende Übersetzung den Typecheck scheitern lässt.
 
+## Die Zeichnungen im README
+
+Das Logo, die Diagramme und die Deploy-Buttons in `.github/assets` sind Paare von SVG-Dateien, eine für helle und eine für dunkle Seiten. GitHub wählt die Datei nach dem Theme des Geräts oder nach dem Modus, der auf GitHub eingestellt ist. Es wählt die falsche, wenn jemand für den Tag ein dunkles Theme eingestellt oder das Theme gewechselt hat, ohne die Seite neu zu laden. Darum enthält jede Datei auch ein `<style>`, das sie in den Farben der anderen Datei zeichnet, wenn die Seite um sie herum das andere Theme hat.
+
+Wenn du eine davon neu zeichnest, halte beide Dateien bis auf ihre Farben gleich und behalte das `<style>` mit jeder Farbe, die es tauscht. `node --test scripts/readme-pictures.test.mjs` schlägt fehl, wenn ein Paar nicht zusammenpasst. Trage nach der Änderung eines Buttons seine neuen SHA-256-Hashes in `packages/ui/brand-assets.json` ein.
+
 ## Die Aufnahme im README
 
 Oben im README steht eine kurze Aufnahme der Konsole in einer hellen und einer dunklen Fassung, `.github/assets/demo-light.gif` und `.github/assets/demo-dark.gif`; GitHub zeigt die, die zum Theme der Leser passt. `apps/console/scripts/demo.mjs` nimmt beide mit Playwright gegen den Entwicklungs-Stack und seine mit Beispieldaten gefüllte Organisation auf, sodass nur der Mock-Anbieter, seine Platzhalter-Schlüssel und die erfundenen Personen des Seeds zu sehen sind. Der Ausschnitt bleibt von Anfang bis Ende derselbe, ein Fenster mit der ganzen Konsole:

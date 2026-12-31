@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="410" viewBox="0 0 880 410" role="img" aria-labelledby="t">
+<style>@supports not (font:-apple-system-body){@media (prefers-color-scheme:light){[fill="#3d444d"]{fill:#d1d9e0}[fill="#9198a1"]{fill:#59636e}[fill="#f0f6fc"]{fill:#1f2328}[fill="#fafafa"]{fill:#0a0a0a}[stroke="#3d444d"]{stroke:#d1d9e0}}}</style>
 <title id="t">Requests per second on two cores: Kaeso 0.12.2 8,100; Agentgateway 8,073; Kaeso with request logs on 6,422; GoModel 4,828; Bifrost 2,335; LiteLLM Rust 681; Portkey 676; LiteLLM Python 89</title>
 <g font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;Noto Sans&quot;, Helvetica, Arial, sans-serif" style="font-variant-numeric: tabular-nums">
 <line x1="236.0" y1="8" x2="236.0" y2="376" stroke="#3d444d" stroke-width="1"/>
