@@ -8,7 +8,7 @@ Keep your install on the newest release. With the [updater](#the-updater), which
 
 ## New releases
 
-The gateway looks for new releases at `update.kaeso.app` every 5 minutes, and 15 minutes later after a failure. When the feed asks it to wait longer, it waits an hour at most. The request carries nothing about your install, not even its version: it says only `User-Agent: kaeso-gateway`. An unchanged list costs only a short `304` answer. Once an instance admin agrees, a check is followed once a day by the anonymous [usage report](usage-report.md).
+The gateway looks for new releases at `update.kaeso.app` every 5 minutes, and 15 minutes later after a failure. When the feed asks it to wait longer, it waits an hour at most. The request carries nothing about your install, not even its version: it says only `User-Agent: kaeso-gateway`. An unchanged list costs only a short `304` answer. Once an instance admin agrees, a check is followed once a day by the anonymous [usage report](usage-report.md). After a check, the gateway also asks for [announcements from Kaeso](announcements.md), in a request that says as little, unless they are turned off.
 
 Instance admins see the result under **Settings** › **Instance** › **Updates**. The page leads with the running version, whether it is up to date and when the gateway last looked. When a release is out, it shows what the release brings and when it installs, with the notes of every release since. **Check now** looks at once, and **Update now** installs the newest release the updater can take, in either mode.
 

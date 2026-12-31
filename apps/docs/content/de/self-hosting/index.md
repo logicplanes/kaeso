@@ -28,3 +28,4 @@ Kaeso läuft auf Ihrem Server als ein Docker-Compose-Projekt. Der [Schnellstart]
 - [Post-Quanten-Kryptografie](post-quantum.md): Sehen Sie, was eine Installation vor einem Quantencomputer schützt, und wie Sie es prüfen.
 - [Was Kaeso nach Hause sendet](usage-report.md): Sehen Sie den anonymen täglichen Nutzungsbericht Feld für Feld, wie eine Installation ihm zustimmt und wie Sie ihn ausschalten.
 - [Feedback aus der Konsole](feedback.md): Sehen Sie, was Feedback senden überträgt und wie das Gateway es signiert, und schalten Sie es aus.
+- [Ankündigungen von Kaeso](announcements.md): Sehen Sie, was die Entwickler von Kaeso in der Konsole zeigen und wie das Gateway es prüft, und schalten Sie es aus.

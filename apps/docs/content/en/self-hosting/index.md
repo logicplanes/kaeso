@@ -28,3 +28,4 @@ Kaeso runs on your server as one Docker Compose project. The [quick start](../ge
 - [Post-quantum cryptography](post-quantum.md): See what protects an install against a quantum computer, and how to check it.
 - [What Kaeso sends home](usage-report.md): See the anonymous daily usage report field by field, how an install agrees to it, and how to turn it off.
 - [Feedback from the console](feedback.md): See what Send feedback sends, how the gateway signs it, and turn it off.
+- [Announcements from Kaeso](announcements.md): See what Kaeso's maintainers show people in the console, how the gateway checks it, and turn it off.

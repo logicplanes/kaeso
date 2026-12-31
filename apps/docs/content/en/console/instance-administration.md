@@ -106,6 +106,8 @@ At the end of the page, **For Kaeso's maintainers** has two switches. **Anonymou
 
 **Feedback from the console** says whether people can send feedback from the account menu, and turned off, it hides **Send feedback** for everyone. **See how it's sent** shows the fingerprint of the key the install signs it with, and when feedback last went out ([feedback from the console](../self-hosting/feedback.md)).
 
+**Announcements from Kaeso**, under **How and when**, says whether people see what Kaeso's maintainers announce: a window with a picture and a short text, once to each person, when they open the console. Turned off, the gateway fetches none ([announcements from Kaeso](../self-hosting/announcements.md)).
+
 After an update, everyone who opens the console sees **What's new in Kaeso** once. It shows the new version on its own artwork, which never changes, with its improvements, and **Next** leads through every release they missed, pre-releases only if the install takes them. **Continue**, Escape or a click outside closes it. **Release notes** on **Updates**, and the version on **About** at the end of the settings, show the running version's notes again, and **What's new** in them opens this window.
 
 ## Read the audit log
