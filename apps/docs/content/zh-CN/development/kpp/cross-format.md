@@ -118,7 +118,7 @@ OpenAI Responses 的 `namespace` 工具把多个函数工具归在一个名称�
 - **对话中的调用。** 带 `namespace` 的 `function_call` 得到同样的名称，其 `namespace` 被移除。
 - **回复。** Responses 回复或流会把名称与展开后的工具相同的调用映射回 `name` 和 `namespace`。这些名称取自应用的请求（`EncodeCtx::request`），因此应用未放进命名空间的调用保留其名称。
 - **名称限制。** 展开后的名称如果不符合目标的工具名称规则，会像其他工具名称一样再被改写，并映射回来。
-- **拒绝。** 含有 `type`、`name`、`description` 和 `tools` 以外键的命名空间、其中既不是函数也不是[自由格式工具](#自由格式工具)的工具、这类工具上只有 Responses 认识的字段（例如 `defer_loading`），以及已被其他工具占用的展开名称。
+- **拒绝。** 含有 `type`、`name`、`description` 和 `tools` 以外键的命名空间、其中既不是函数也不是[自由格式工具](#自由格式工具)的工具、这类工具上只有 Responses 认识的字段，以及已被其他工具占用的展开名称。
 
 `ResponsesProfile::tool_namespaces` 表示 Responses 目标是否接受命名空间；只有 `ResponsesProfile::OPENAI` 接受。`EgressCtx::with_tool_namespaces` 可为单个请求覆盖该设置。
 
@@ -131,7 +131,7 @@ OpenAI Responses 的 `custom` 工具接受自由文本而不是 JSON 参数，�
 - **选择。** `tool_choice: {type: "custom", name}` 强制使用同名的函数。
 - **对话中的调用。** `custom_tool_call` 变为带参数 `input` 的调用，发给 Responses 服务商时为 `function_call` 项（参见 [Codex 工具历史](codex.md#工具历史)）。
 - **回复。** Responses 回复或流会把对这种函数的调用变回 `custom_tool_call` 项，带有 `input` 文本和以 `ctc_` 开头的 `id`。调用完整后，流一次性发送整个输入：一个 `response.custom_tool_call_input.delta`，然后是 `.done`。参数中没有唯一一个字符串 `input` 时，按原样作为输入。
-- **拒绝。** 除 `type`、`name`、`description` 和 `format` 之外还有其他键（例如 `defer_loading`）的 `custom` 工具，以及除 `type` 和 `name` 之外还有其他键的 `custom` `tool_choice`。
+- **拒绝。** 除 `type`、`name`、`description` 和 `format` 之外还有其他键的 `custom` 工具，以及除 `type` 和 `name` 之外还有其他键的 `custom` `tool_choice`。
 
 每个工具都以其路径（例如 `tools[1]`，在命名空间中则为 `tools[0].tools[1]`）记在回复的 `kaeso-adapted` 标头中。`ResponsesProfile::custom_tools` 表示 Responses 目标是否接受自由格式工具；只有 `ResponsesProfile::OPENAI` 接受。项和事件的结构遵循 OpenAI SDK 中的 `ResponseCustomToolCall` 和 `ResponseCustomToolCallInputDeltaEvent`。Fixture：`openai_responses/requests/codex-freeform-apply-patch.json`。
 
@@ -233,6 +233,7 @@ Responses 模型的搜索会像 Claude 的搜索一样到达 Anthropic 应用。
 
 - **来自 Chat Completions 的 `[]`。** 在助手消息上表示没有内容，与 `null` 相同。在其他消息上是一个空文本块，与 `""` 相同。Chat 服务商改为收到 `null` 或 `""`，因为 OpenAI 拒绝 `[]`。配置文件带有 `with_empty_content_arrays()` 的服务商收到原样的 `[]`。
 - **什么都没有的消息。** 没有内容、工具调用、旧版 `function_call`、拒绝、音频或回传推理的助手消息会像 `null` 一样被拒绝（"Message N has no content."）。
+- **只有推理的轮次。** 如果模型的某一轮只包含目标无法收回的推理（Codex 在轮次被中断后会保留这样的轮次），该轮会被省略。Moonshot 等 Chat 服务商会拒绝由此留下的空消息。
 - **空文本。** Anthropic、Bedrock 和 Gemini 在它们拒绝空文本的位置不会收到空文本，也不会收到因此变空的消息（[Anthropic](anthropic-messages.md#来自其他方言的请求)、[Bedrock](bedrock-converse.md#请求)、[Gemini](gemini.md#来自其他方言的请求)）。
 
 ## 用量

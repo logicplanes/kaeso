@@ -1,0 +1,146 @@
+{
+  "model": "kimi-k3.1-pro",
+  "instructions": "You are Codex, a coding agent. You and the user share a workspace.",
+  "input": [
+    {
+      "type": "message",
+      "id": "msg_019a0e60-7d01-7000-8000-000000000001",
+      "role": "developer",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "<multi_agent_role>You are `/root/prices`, an agent in a team of agents.</multi_agent_role>"
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e60-7d02-7000-8000-000000000002",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "<environment_context>\n  <cwd>/work/shop</cwd>\n</environment_context>"
+        }
+      ]
+    },
+    {
+      "type": "agent_message",
+      "id": "amsg_019a0e60-7d03-7000-8000-000000000003",
+      "author": "/root",
+      "recipient": "/root/prices",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Message Type: NEW_TASK\nTask name: /root/prices\nSender: /root\nPayload:\n"
+        },
+        {
+          "type": "encrypted_content",
+          "encrypted_content": "gAAAAABOv_HZcsQhO-zWAno9Ua7Cr3kt1-s5K3EZT3xDNEMbKuHkfQXNGWlpLLrxPQ6pEb4tg-WNvkTSEpUEDFWKYWrsr2zbcMIwAkmIkf0leXc_5oXEif3TmtlGHMkE9-Iven7rKQjrXc5g2tLDszI2Jj7MGaMOWFVSCmWfDVDS_JbK8E7dOT3jUPd=="
+        }
+      ]
+    },
+    {
+      "type": "reasoning",
+      "id": "rs_0b1",
+      "summary": [],
+      "encrypted_content": "gAAAAAB00mLA0DWMt9lhu6j5VF7ZpxbSan8wGS9eB-HezgUJhjvazcJRxiTY6hEnFQ388SJ27Ub9Fg9USQmnhjoiRMVJPxbTfxVsS1jB6EvnAMlabPeod8fnpbgHZBRMOt8tIS2HPNeZg3HSmeNMohjkTsw-CjzbozDfMPGBDx0DKFAM_QlvMnJZ9Fx=="
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e60-7d04-7000-8000-000000000004",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "I'll read the price list."
+        }
+      ],
+      "phase": "commentary"
+    },
+    {
+      "type": "function_call",
+      "id": "fc_0b1",
+      "status": "completed",
+      "call_id": "call_prices",
+      "name": "exec_command",
+      "arguments": "{\"cmd\":\"cat prices.csv\"}"
+    },
+    {
+      "type": "function_call_output",
+      "id": "fco_019a0e60-7d05-7000-8000-000000000005",
+      "call_id": "call_prices",
+      "output": "lamp,40\nchair,"
+    },
+    {
+      "type": "agent_message",
+      "id": "amsg_019a0e60-7d06-7000-8000-000000000006",
+      "author": "/root",
+      "recipient": "/root/prices",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Message Type: MESSAGE\nTask name: /root/prices\nSender: /root\nPayload:\n"
+        },
+        {
+          "type": "encrypted_content",
+          "encrypted_content": "gAAAAABc2-o-nEu9lDJHdgJy2tLfLF0w1IFpWVxkBeOeuFaPkBLQmiqWsX86j7_zWmlxWoWeFxKSPGmK9qTeRDsvKPfMmCqvKvlbcer7RboUZjnD4lobBmxmnwFy2rg6FO6luUISCwjte1kTMbZjsPxXIf_RLul4TUJfHpBL15jjrJ7IVfZoVpclqIO=="
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e60-7d07-7000-8000-000000000007",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "The chair has no price."
+        }
+      ],
+      "phase": "final_answer"
+    },
+    {
+      "type": "message",
+      "id": "msg_019a0e60-7d08-7000-8000-000000000008",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Which currency are the others in?"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "type": "function",
+      "name": "exec_command",
+      "description": "Runs a command.",
+      "strict": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "cmd": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cmd"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "tool_choice": "auto",
+  "parallel_tool_calls": true,
+  "reasoning": {
+    "effort": "high"
+  },
+  "store": false,
+  "stream": true,
+  "include": [
+    "reasoning.encrypted_content"
+  ],
+  "prompt_cache_key": "019a0e60-7d00-7000-8000-000000000000"
+}

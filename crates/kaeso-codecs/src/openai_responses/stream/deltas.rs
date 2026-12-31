@@ -110,7 +110,7 @@ impl Engine {
                     },
                     Delta::ToolArguments(t),
                 ) => {
-                    if self.namespaces.is_freeform(name) {
+                    if self.namespaces.sent_whole(name) {
                         args.push_str(t);
                         return Ok(());
                     }

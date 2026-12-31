@@ -118,7 +118,12 @@ pub(super) fn as_function(
     let unknown = entries_of(item.raw.as_raw())
         .unwrap_or_default()
         .into_iter()
-        .find(|(k, _)| !matches!(k.as_ref(), "type" | "name" | "description" | "format"));
+        .find(|(k, _)| {
+            !matches!(
+                k.as_ref(),
+                "type" | "name" | "description" | "format" | super::search::DEFER
+            )
+        });
     if let Some((key, _)) = unknown {
         return Err(refuse(format!("{path}.{key}"), &format!("{path}.{key}")));
     }

@@ -324,19 +324,19 @@ fn a_flattened_name_that_is_taken_is_refused() {
 #[test]
 fn namespaces_with_fields_kaeso_does_not_know_are_refused() {
     let mut body = codex("codex-namespace-tools");
-    body["tools"][2]["defer_loading"] = json!(true);
+    body["tools"][2]["future_field"] = json!(true);
     let req = decode(&body);
     let e = send(A, &req, &mut EgressCtx::new(&req)).unwrap_err();
-    assert_eq!(e.unsupported_feature(), Some("tools[2].defer_loading"));
-    assert_eq!(e.param.as_deref(), Some("tools[2].defer_loading"));
+    assert_eq!(e.unsupported_feature(), Some("tools[2].future_field"));
+    assert_eq!(e.param.as_deref(), Some("tools[2].future_field"));
     body["tools"][2]
         .as_object_mut()
         .unwrap()
-        .remove("defer_loading");
-    body["tools"][2]["tools"][0]["defer_loading"] = json!(true);
+        .remove("future_field");
+    body["tools"][2]["tools"][0]["future_field"] = json!(true);
     let req = decode(&body);
     let e = send(A, &req, &mut EgressCtx::new(&req)).unwrap_err();
-    assert_eq!(e.param.as_deref(), Some("tools[2].tools[0].defer_loading"));
+    assert_eq!(e.param.as_deref(), Some("tools[2].tools[0].future_field"));
     assert!(send(R, &req, &mut EgressCtx::new(&req)).is_ok());
 }
 
@@ -1037,8 +1037,51 @@ fn codexs_parallel_tool_calls_is_left_out_where_the_provider_refuses_the_field()
     assert_eq!(sent["parallel_tool_calls"], true);
     body["parallel_tool_calls"] = json!(false);
     let req = decode(&body);
+    let mut ctx = moonshot(&req);
+    let sent = send(C, &req, &mut ctx).unwrap();
+    assert!(sent.get("parallel_tool_calls").is_none(), "{sent}");
+    assert!(
+        ctx.adapted.iter().any(|a| a == "parallel_tool_calls"),
+        "{:?}",
+        ctx.adapted
+    );
+    // An app in the provider's own format that asks for it is told.
+    let chat = json!({ "model": "m", "parallel_tool_calls": false, "messages": [{ "role": "user", "content": "Hi" }] });
+    let req = decode_as(C, &chat);
     let err = send(C, &req, &mut moonshot(&req)).unwrap_err();
     assert_eq!(err.param.as_deref(), Some("parallel_tool_calls"));
+}
+
+const ONE_CALL: &str = "Call at most one tool in each reply";
+
+#[test]
+fn a_model_without_the_setting_is_asked_for_one_call_at_a_time() {
+    let mut body = json!({
+        "model": "m",
+        "instructions": "Be brief.",
+        "input": "Hi",
+        "parallel_tool_calls": false,
+        "tools": [named_function("wait", "Waits.")],
+    });
+    let req = decode(&body);
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let asked = sent.to_string().contains(ONE_CALL);
+        if target == G || target == B {
+            assert!(asked, "{name}: {sent}");
+            assert_eq!(ctx.adapted, ["parallel_tool_calls"], "{name}");
+        } else {
+            assert!(!asked && ctx.adapted.is_empty(), "{name}: {sent}");
+            let set = &sent["parallel_tool_calls"] == false
+                || sent["tool_choice"]["disable_parallel_tool_use"] == true;
+            assert!(set, "{name}: {sent}");
+        }
+    }
+    body.as_object_mut().unwrap().remove("tools");
+    let req = decode(&body);
+    let (sent, left_out) = sent_with(G, &req, EgressCtx::new(&req));
+    assert!(!sent.to_string().contains(ONE_CALL), "{sent}");
+    assert_eq!(left_out, ["parallel_tool_calls"]);
 }
 
 #[test]
@@ -1502,7 +1545,10 @@ fn an_encrypted_agent_message_is_refused_off_openai() {
     task["content"][1]["encrypted_content"] = json!("gAAAAABn".repeat(16));
     let req = decode_as(R, &body);
     let e = send(R, &req, &mut xai(&req)).unwrap_err();
-    assert!(e.message.contains("only OpenAI can read it"), "{e}");
+    assert!(
+        e.message.contains("only OpenAI's models can read it"),
+        "{e}"
+    );
     assert!(send(R, &req, &mut openai(&req)).is_ok());
 }
 
@@ -2062,19 +2108,155 @@ fn an_output_without_a_call_is_named_as_codex_names_it() {
     }
 }
 
+const LOST_OUTPUT: &str = "[This output is encrypted, and only OpenAI's models can read it, so you don't have it. Go on without it, and say so if you need it.]";
+
 #[test]
-fn an_encrypted_hook_output_is_refused_off_openai() {
+fn an_encrypted_hook_output_leaves_a_note_off_openai() {
     let req = decode(&codex_without_reasoning("codex-hook-encrypted"));
+    let want = format!("<external_session_memory>{LOST_OUTPUT}</external_session_memory>");
     for (name, target, mut ctx) in everywhere_but_openai(&req) {
-        let e = send(target, &req, &mut ctx).unwrap_err();
-        assert_eq!(e.unsupported_feature(), Some("encrypted tool output"));
-        assert_eq!(e.param.as_deref(), Some("input"));
-        assert_eq!(
-            e.message,
-            "This conversation holds an encrypted Codex hook output, which only OpenAI's Responses API can read. Continue it on an OpenAI model, or start a new one without that hook.",
-            "{name}"
+        let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let turns = turns(target, &sent).join("\n");
+        assert!(turns.contains(&want), "{name}: {turns}");
+        assert!(turns.contains("Go on where we stopped."), "{name}: {turns}");
+        assert!(!sent.to_string().contains("gAAAAAB"), "{name}: {sent}");
+        assert!(
+            ctx.left_out.iter().any(|l| l == "tool output at 0"),
+            "{name}: {:?}",
+            ctx.left_out
         );
     }
+}
+
+#[test]
+fn encrypted_parts_of_a_result_leave_a_note_off_openai() {
+    let body = codex_without_reasoning("codex-encrypted-results");
+    let req = decode(&body);
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let text = sent.to_string();
+        assert_eq!(text.matches(LOST_OUTPUT).count(), 2, "{name}: {sent}");
+        for kept in ["Opening hours of the shop:", "Script completed"] {
+            assert!(text.contains(kept), "{name}: {sent}");
+        }
+        assert!(!text.contains("gAAAAAB"), "{name}: {sent}");
+        for call in ["tool output call_hours", "tool output call_script"] {
+            assert!(
+                ctx.left_out.iter().any(|l| l == call),
+                "{name}: {:?}",
+                ctx.left_out
+            );
+        }
+    }
+    let custom = ResponsesProfile::compatible("OpenAI").openai_items();
+    for mut ctx in [
+        openai(&req),
+        EgressCtx::new(&req).with_responses_profile(custom),
+    ] {
+        let sent = send(R, &req, &mut ctx).unwrap();
+        assert_eq!(sent["input"][2], body["input"][2]);
+    }
+}
+
+#[test]
+fn an_encrypted_message_leaves_a_note_off_openai() {
+    let message = "amsg_019a0e5b-7c05-7000-8000-000000000001";
+    let mut body = codex_without_reasoning("codex-root-agent-messages");
+    let note = "Sender: /root/prices\nPayload:\n[This message from /root/prices is encrypted, and only OpenAI's models can read it, so you don't have its text. If you need it and the turns that follow don't show what it was about, ask /root/prices to put it into its final answer, which isn't encrypted.]";
+    // The same on a later turn, or the prompt cache would lose the conversation's beginning.
+    for _ in 0..2 {
+        let req = decode(&body);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let turns = turns(target, &sent);
+            assert!(
+                turns
+                    .iter()
+                    .any(|t| t.starts_with("user: ") && t.contains(note)),
+                "{name}: {turns:#?}"
+            );
+            assert!(
+                turns
+                    .join("\n")
+                    .contains("Two of the 40 prices have no currency."),
+                "{name}: {turns:#?}"
+            );
+            assert!(
+                ctx.left_out
+                    .iter()
+                    .any(|l| *l == format!("agent message {message}")),
+                "{name}: {:?}",
+                ctx.left_out
+            );
+        }
+        let input = body["input"].as_array_mut().unwrap();
+        input.push(json!({ "type": "message", "role": "assistant", "content": [{ "type": "output_text", "text": "Two prices lack a currency." }] }));
+        input.push(user_turn("Thanks."));
+    }
+}
+
+#[test]
+fn an_encrypted_task_is_refused_off_openai_until_its_turn_is_over() {
+    let whole = codex_without_reasoning("codex-subagent-model-switch");
+    let items = whole["input"].as_array().unwrap().clone();
+    let (task, answered) = (3, items.len() - 1);
+    let ciphertext = items[2]["content"][1]["encrypted_content"]
+        .as_str()
+        .unwrap();
+    let with = |input: Vec<Value>| {
+        let mut body = whole.clone();
+        body["input"] = json!(input);
+        decode(&body)
+    };
+    let mail = |kind: &str| {
+        json!({ "type": "agent_message", "author": "/root", "recipient": "/root/prices", "content": [
+            { "type": "input_text", "text": format!("Message Type: {kind}\nTask name: /root/prices\nSender: /root\nPayload:\nCheck the stock as well.") }] })
+    };
+    let summary =
+        json!({ "type": "compaction", "id": "cmp_1", "encrypted_content": "gAAAAABn".repeat(16) });
+
+    let mut open: Vec<Vec<Value>> = (task..=answered).map(|n| items[..n].to_vec()).collect();
+    open.push([&items[..task], &[user_turn("Go on.")]].concat());
+    open.push([&items[..answered], &[mail("MESSAGE")]].concat());
+    open.push([&items[..task], std::slice::from_ref(&summary)].concat());
+    for input in open {
+        let req = with(input);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let e = send(target, &req, &mut ctx).unwrap_err();
+            assert_eq!(e.unsupported_feature(), Some("encrypted agent message"));
+            for says in [
+                "OpenAI encrypted this subagent's task",
+                "Start the subagent on an OpenAI model",
+                "`non_code_mode_only = false`",
+            ] {
+                assert!(e.message.contains(says), "{name}: {e}");
+            }
+        }
+    }
+
+    let over = [
+        items.clone(),
+        [&items[..answered], &[mail("NEW_TASK")]].concat(),
+        [&items[..task], &[summary, user_turn("Go on.")]].concat(),
+    ];
+    let note = "[This task from /root is encrypted, and only OpenAI's models can read it, so you don't have its text. An OpenAI model has already worked on it, and the turns that follow show what came of it.]";
+    for input in over {
+        let req = with(input);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let turns = turns(target, &sent).join("\n");
+            assert!(turns.contains(note), "{name}: {turns}");
+            assert!(!sent.to_string().contains(ciphertext), "{name}: {sent}");
+        }
+    }
+    // The agent that gave the task sends no final answer to ask for.
+    let req = with(items.clone());
+    let sent = send(C, &req, &mut EgressCtx::new(&req)).unwrap();
+    let message = "Sender: /root\\nPayload:\\n[This message from /root is encrypted";
+    let text = sent.to_string();
+    assert!(text.contains(message), "{text}");
+    assert!(text.contains("say so in your answer.]"), "{text}");
+    assert!(!text.contains("final answer"), "{text}");
 }
 
 #[test]
@@ -2351,11 +2533,11 @@ fn a_freeform_tool_choice_names_the_function() {
 #[test]
 fn freeform_tools_with_fields_kaeso_does_not_know_are_refused() {
     let mut body = codex("codex-freeform-apply-patch");
-    body["tools"][1]["defer_loading"] = json!(true);
+    body["tools"][1]["future_field"] = json!(true);
     let req = decode(&body);
     let e = send(A, &req, &mut EgressCtx::new(&req)).unwrap_err();
-    assert_eq!(e.unsupported_feature(), Some("tools[1].defer_loading"));
-    assert_eq!(e.param.as_deref(), Some("tools[1].defer_loading"));
+    assert_eq!(e.unsupported_feature(), Some("tools[1].future_field"));
+    assert_eq!(e.param.as_deref(), Some("tools[1].future_field"));
     assert!(send(R, &req, &mut openai(&req)).is_ok());
 }
 
@@ -2926,6 +3108,78 @@ fn after_a_model_switch_codex_offers_only_the_tools_it_sends_now() {
     }
 }
 
+// For its built-in Bedrock and Google providers Codex keeps its tools in the conversation and sends
+// at most a web search in `tools`.
+#[test]
+fn a_list_in_the_conversation_counts_beside_no_tools_or_only_a_search() {
+    let current = |body: &Value| {
+        let req = decode(body);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert_eq!(
+                offered(name, target, &sent),
+                [
+                    "exec",
+                    "wait",
+                    "collaboration__spawn_agent",
+                    "clock__sleep",
+                    "clock__now"
+                ],
+                "{name}"
+            );
+            assert_eq!(ctx.adapted[..2], [FIRST_ITEM, LATER_ITEM], "{name}");
+        }
+    };
+    let former = |body: &Value| {
+        let req = decode(body);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert!(!sent.to_string().contains("spawn_agent"), "{name}: {sent}");
+            assert!(
+                ctx.left_out.iter().any(|l| l == "additional_tools"),
+                "{name}: {:?}",
+                ctx.left_out
+            );
+        }
+    };
+    let developer = |text: &str| json!({ "type": "message", "role": "developer", "content": [{ "type": "input_text", "text": text }] });
+    let with = |body: &Value, at: usize, item: Value| {
+        let mut body = body.clone();
+        body["input"].as_array_mut().unwrap().insert(at, item);
+        body
+    };
+    let mut body = brought_along();
+    body["tools"] = json!([]);
+    let end = body["input"].as_array().unwrap().len() - 1;
+    current(&body);
+    // Codex puts the messages it keeps before the list when it compacts the conversation.
+    current(&with(&body, 0, user_turn("Read notes.txt.")));
+    // A switch before the last list is over: the thread is back where its tools are in the list.
+    let switch = developer("<model_switch>\nThe user was previously using a different model.");
+    current(&with(&body, 4, switch.clone()));
+
+    // A thread that moved to a model with no other tools, and Codex's own compaction of one.
+    former(&with(&body, 0, developer("You are a coding agent.")));
+    former(&with(&body, end, switch.clone()));
+
+    body["tools"] = json!([{ "type": "web_search" }]);
+    let searches = |body: &Value| {
+        let req = decode(body);
+        let sent = send(A, &req, &mut EgressCtx::new(&req)).unwrap();
+        names_sent(A, &sent)
+    };
+    let all = searches(&body);
+    for name in ["web_search", "exec", "collaboration__spawn_agent"] {
+        assert!(all.iter().any(|n| n == name), "{name}: {all:?}");
+    }
+    for moved in [
+        with(&body, 0, developer("You are a coding agent.")),
+        with(&body, end, switch),
+    ] {
+        assert_eq!(searches(&moved), ["web_search"]);
+    }
+}
+
 #[test]
 fn openai_gets_additional_tools_as_sent() {
     for name in [CARRIED, SWITCHED] {
@@ -3217,8 +3471,8 @@ fn a_tool_in_a_namespace_that_no_other_provider_has_is_still_refused() {
         message.contains("local_shell tool in a namespace"),
         "{message}"
     );
-    let (param, _) = refused(json!({ "type": "custom", "name": "js", "defer_loading": true }));
-    assert_eq!(param, "tools[0].tools[0].defer_loading");
+    let (param, _) = refused(json!({ "type": "custom", "name": "js", "hint": true }));
+    assert_eq!(param, "tools[0].tools[0].hint");
 }
 
 #[test]
@@ -3408,4 +3662,486 @@ fn additional_tools_that_cannot_be_read_are_refused_off_openai() {
     }
     let (sent, _) = sent_with(R, &req, openai(&req));
     assert_eq!(sent["input"], body["input"]);
+}
+
+fn found_mail() -> Value {
+    json!({
+        "type": "namespace",
+        "name": "mcp__mail",
+        "description": "Mail.",
+        "tools": [{
+            "type": "function",
+            "name": "send_mail",
+            "description": "Sends a mail.",
+            "strict": false,
+            "defer_loading": true,
+            "parameters": { "type": "object", "properties": { "to": { "type": "string" } }, "required": ["to"], "additionalProperties": false },
+        }],
+    })
+}
+
+fn client_search() -> Value {
+    json!({
+        "type": "tool_search",
+        "execution": "client",
+        "description": "Searches the tools that are not listed.",
+        "parameters": { "type": "object", "properties": { "query": { "type": "string" } }, "required": ["query"], "additionalProperties": false },
+    })
+}
+
+fn search_items(call_id: &str, query: &str, tools: Value) -> [Value; 2] {
+    [
+        json!({ "type": "tool_search_call", "call_id": call_id, "status": "completed", "execution": "client", "arguments": { "query": query } }),
+        json!({ "type": "tool_search_output", "call_id": call_id, "status": "completed", "execution": "client", "tools": tools }),
+    ]
+}
+
+// A thread in which Codex searched for a tool, called it, and searched once more in vain.
+fn searching_thread() -> Value {
+    let [first, found] = search_items("call_s1", "send mail", json!([found_mail()]));
+    let [second, nothing] = search_items("call_s2", "fly a kite", json!([]));
+    json!({
+        "model": "m",
+        "tools": [named_function("wait", "Waits."), client_search()],
+        "input": [
+            user_turn("Write to Ada."),
+            first,
+            found,
+            { "type": "function_call", "call_id": "call_m1", "namespace": "mcp__mail", "name": "send_mail", "arguments": "{\"to\":\"ada\"}" },
+            { "type": "function_call_output", "call_id": "call_m1", "output": "Sent." },
+            second,
+            nothing,
+            user_turn("And now?"),
+        ],
+    })
+}
+
+fn search_calls(items: &[Value]) -> Vec<Value> {
+    items
+        .iter()
+        .filter(|i| i["type"] == "tool_search_call")
+        .cloned()
+        .collect()
+}
+
+#[test]
+fn codexs_tool_search_works_with_every_provider() {
+    let body = searching_thread();
+    let app = Arc::new(decode(&body));
+    for (name, target, mut ctx) in everywhere_but_openai(&app) {
+        let sent = send(target, &app, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(
+            offered(name, target, &sent),
+            ["wait", "tool_search", "mcp__mail__send_mail"],
+            "{name}"
+        );
+        assert_eq!(ctx.adapted, ["tools[1]"], "{name}");
+        assert!(ctx.left_out.is_empty(), "{name}: {:?}", ctx.left_out);
+        let text = sent.to_string();
+        for (what, times) in [
+            ("The search found these tools:\\n- mcp__mail__send_mail", 1),
+            ("The search found no tools.", 1),
+            ("defer_loading", 0),
+            ("tool_search_", 0),
+        ] {
+            assert_eq!(
+                text.matches(what).count(),
+                times,
+                "{name}: {what} in {sent}"
+            );
+        }
+        let turns = turns(target, &sent);
+        let count = |what: &str| -> usize { turns.iter().map(|t| t.matches(what).count()).sum() };
+        assert_eq!(
+            (count("call"), count("result")),
+            (3, 3),
+            "{name}: {turns:#?}"
+        );
+
+        let (whole, stream) = replies(target, &[("tool_search", json!({ "query": "calendar" }))]);
+        let items = reply_items(target, &whole, &app, &ctx);
+        let events = stream_events(target, &stream, &app, &ctx);
+        let streamed = done_items(&events);
+        for (how, items) in [("whole", items.as_array().unwrap()), ("stream", &streamed)] {
+            let calls = search_calls(items);
+            assert_eq!(calls.len(), 1, "{name}, {how}: {items:?}");
+            let call = &calls[0];
+            assert!(call["call_id"].is_string(), "{name}, {how}: {call}");
+            assert!(
+                call["id"].as_str().unwrap().starts_with("tsc_"),
+                "{name}, {how}: {call}"
+            );
+            assert_eq!(
+                (&call["execution"], &call["status"], &call["arguments"]),
+                (
+                    &json!("client"),
+                    &json!("completed"),
+                    &json!({ "query": "calendar" })
+                ),
+                "{name}, {how}"
+            );
+        }
+        assert!(
+            !events
+                .iter()
+                .any(|e| e["type"].as_str().unwrap().contains("function_call")),
+            "{name}: {events:?}"
+        );
+    }
+    assert_calls_come_back(
+        &app,
+        &[("mcp__mail__send_mail", json!({ "duration_ms": 5 }))],
+        &[called("send_mail", Some("mcp__mail"), false)],
+    );
+    let (sent, left_out) = sent_with(R, &app, openai(&app));
+    assert_eq!(sent["input"], body["input"], "OpenAI");
+    assert_eq!(sent["tools"], body["tools"], "OpenAI");
+    assert!(left_out.is_empty());
+}
+
+#[test]
+fn tools_a_search_found_stay_out_where_codex_lists_all_it_runs() {
+    let mut body = searching_thread();
+    body["tools"] = json!([named_function("wait", "Waits.")]);
+    let req = decode(&body);
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(offered(name, target, &sent), ["wait"], "{name}");
+        assert!(
+            sent.to_string().contains("mcp__mail__send_mail"),
+            "{name}: the history: {sent}"
+        );
+        assert!(ctx.adapted.is_empty(), "{name}: {:?}", ctx.adapted);
+    }
+}
+
+#[test]
+fn a_search_among_the_tools_a_thread_brought_along_works_too() {
+    let mut body = searching_thread();
+    let tools = body.as_object_mut().unwrap().remove("tools").unwrap();
+    body["input"]
+        .as_array_mut()
+        .unwrap()
+        .insert(0, additional_tools(tools));
+    let req = decode(&body);
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(
+            offered(name, target, &sent),
+            ["wait", "tool_search", "mcp__mail__send_mail"],
+            "{name}"
+        );
+        assert_eq!(ctx.adapted, ["additional tools at 0"], "{name}");
+    }
+}
+
+#[test]
+fn without_openais_own_tool_search_a_provider_gets_every_tool_at_once() {
+    let mut later = named_function("later", "Waits longer.");
+    later["defer_loading"] = json!(true);
+    let mut server = search_items("", "mail", json!([found_mail()]));
+    for item in &mut server {
+        item["call_id"] = Value::Null;
+        item["execution"] = json!("server");
+    }
+    let [call, output] = server;
+    let req = decode(&json!({
+        "model": "m",
+        "tools": [{ "type": "tool_search" }, later, found_mail()],
+        "input": [
+            user_turn("Go."),
+            call,
+            output,
+            { "type": "message", "role": "assistant", "content": [{ "type": "output_text", "text": "Done." }] },
+            user_turn("On."),
+        ],
+    }));
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(
+            offered(name, target, &sent),
+            ["later", "mcp__mail__send_mail"],
+            "{name}"
+        );
+        assert_eq!(
+            ctx.left_out,
+            ["tool_search", "tools[1].defer_loading", "tool_search_call"],
+            "{name}"
+        );
+        assert!(
+            !sent.to_string().contains("defer_loading"),
+            "{name}: {sent}"
+        );
+    }
+}
+
+#[test]
+fn a_function_named_like_the_tool_search_is_refused_beside_it() {
+    let req = decode(&json!({
+        "model": "m",
+        "input": "Hi",
+        "tools": [named_function("tool_search", "Mine."), client_search()],
+    }));
+    let e = send(C, &req, &mut mistral(&req)).unwrap_err();
+    assert_eq!(e.param.as_deref(), Some("tools"));
+    assert!(e.message.contains("Rename the function"), "{e}");
+}
+
+const CIPHERTEXT: &str =
+    "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U";
+
+fn thread_around(item: Value) -> Value {
+    json!({ "model": "m", "input": [user_turn("Count the words."), item, user_turn("Go on.")] })
+}
+
+#[test]
+fn a_compacted_conversation_goes_on_at_every_provider() {
+    let encrypted =
+        |ty: &str| json!({ "type": ty, "id": "cmp_1", "encrypted_content": CIPHERTEXT });
+    for (item, note, left_out, adapted) in [
+        (
+            encrypted("compaction"),
+            Some("only OpenAI's models can read it"),
+            vec!["compaction"],
+            vec![],
+        ),
+        (
+            encrypted("compaction_summary"),
+            Some("only OpenAI's models can read it"),
+            vec!["compaction_summary"],
+            vec![],
+        ),
+        (
+            encrypted("context_compaction"),
+            Some("only OpenAI's models can read it"),
+            vec!["context_compaction"],
+            vec![],
+        ),
+        (
+            json!({ "type": "context_compaction" }),
+            None,
+            vec!["context_compaction"],
+            vec![],
+        ),
+        (
+            json!({ "type": "context_compaction", "encrypted_content": "We counted 120 words." }),
+            Some("Summary of the conversation so far:\n\nWe counted 120 words."),
+            vec![],
+            vec!["compaction at 1"],
+        ),
+    ] {
+        let body = thread_around(item);
+        let req = decode(&body);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let said = turns(target, &sent).join("\n");
+            assert!(!sent.to_string().contains("gAAAA"), "{name}: {sent}");
+            for word in ["Count the words.", "Go on."].into_iter().chain(note) {
+                assert!(said.contains(word), "{name}: {word} in {said}");
+            }
+            assert_eq!(ctx.left_out, left_out, "{name}");
+            assert_eq!(ctx.adapted, adapted, "{name}");
+        }
+        let (sent, _) = sent_with(R, &req, openai(&req));
+        assert_eq!(sent["input"], body["input"], "OpenAI");
+        // A proxy in front of OpenAI.
+        let proxy = ResponsesProfile::compatible("OpenAI").openai_items();
+        let (sent, _) = sent_with(R, &req, EgressCtx::new(&req).with_responses_profile(proxy));
+        assert_eq!(sent["input"], body["input"], "a custom provider");
+    }
+}
+
+#[test]
+fn spacex_gets_its_own_summary_back() {
+    let body = thread_around(
+        json!({ "type": "compaction", "id": "cmp_1", "encrypted_content": "c3BhY2V4".repeat(12) }),
+    );
+    let req = decode(&body);
+    let (sent, left_out) = sent_with(R, &req, xai(&req));
+    assert_eq!(sent["input"], body["input"]);
+    assert!(left_out.is_empty(), "{left_out:?}");
+}
+
+#[test]
+fn a_compaction_only_openai_makes_is_refused_with_the_setting_to_change() {
+    let mut body = thread_around(json!({ "type": "compaction_trigger" }));
+    let req = decode(&body);
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let e = send(target, &req, &mut ctx).unwrap_err();
+        assert!(
+            e.message.contains("remote_compaction = \"unsupported\""),
+            "{name}: {e}"
+        );
+        assert_eq!(e.param.as_deref(), Some("input"), "{name}");
+    }
+    let (sent, _) = sent_with(R, &req, openai(&req));
+    assert_eq!(sent["input"], body["input"]);
+    body["input"][1] = json!({ "type": "compaction", "encrypted_content": 7 });
+    let req = decode(&body);
+    let e = send(C, &req, &mut mistral(&req)).unwrap_err();
+    assert!(
+        e.message.contains("`compaction` input item can't be read"),
+        "{e}"
+    );
+}
+
+#[test]
+fn an_image_gpt_generated_leaves_a_line_for_other_models() {
+    for (prompt, line) in [
+        (json!("A red kite"), "[Generated an image: A red kite]"),
+        (Value::Null, "[Generated an image.]"),
+    ] {
+        let body = thread_around(
+            json!({ "type": "image_generation_call", "id": "ig_1", "status": "completed", "revised_prompt": prompt, "result": "iVBORw0KGgo=" }),
+        );
+        let req = decode(&body);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+            if name == "SpaceX" {
+                assert_eq!(sent["input"], body["input"], "{name}");
+                continue;
+            }
+            let said = turns(target, &sent).join("\n");
+            assert!(said.contains(line), "{name}: {said}");
+            assert!(!sent.to_string().contains("iVBOR"), "{name}: {sent}");
+            assert_eq!(ctx.left_out, ["image_generation_call"], "{name}");
+        }
+    }
+}
+
+#[test]
+fn a_turn_that_holds_only_reasoning_leaves_no_empty_message() {
+    let mut body = thread_around(
+        json!({ "type": "reasoning", "id": "rs_1", "summary": [], "encrypted_content": CIPHERTEXT }),
+    );
+    let said = |body: &Value, target: DialectId, ctx: &dyn Fn(&Request) -> EgressCtx| {
+        let req = decode(body);
+        let sent = send(target, &req, &mut ctx(&req)).unwrap();
+        turns(target, &sent)
+    };
+    for (target, ctx) in [
+        (C, &mistral as &dyn Fn(&Request) -> EgressCtx),
+        (A, &EgressCtx::new),
+        (G, &EgressCtx::new),
+        (B, &EgressCtx::new),
+    ] {
+        let turns = said(&body, target, ctx);
+        assert!(
+            turns.iter().all(|t| !t.trim_end().ends_with(':')),
+            "{target}: {turns:#?}"
+        );
+        assert!(
+            !turns
+                .iter()
+                .any(|t| t.starts_with("assistant") || t.starts_with("model")),
+            "{target}: {turns:#?}"
+        );
+    }
+    // At the end it is no answer a provider has to continue.
+    body["input"].as_array_mut().unwrap().pop();
+    let strict = |req: &Request| {
+        EgressCtx::new(req)
+            .with_provider("cerebras")
+            .with_chat_profile(ChatProfile::compatible("Cerebras").without_prefill())
+    };
+    let turns = said(&body, C, &strict);
+    assert!(
+        turns.last().unwrap().ends_with("Count the words."),
+        "{turns:?}"
+    );
+}
+
+#[test]
+fn a_shell_call_without_a_call_id_has_its_result() {
+    let req = conversation(vec![
+        json!({"type": "local_shell_call", "id": "lsh_1", "call_id": null, "status": "completed", "action": {"type": "exec", "command": ["ls"]}}),
+        json!({"type": "function_call_output", "call_id": "lsh_1", "output": "notes.txt"}),
+        json!({"role": "user", "content": "Go on."}),
+    ]);
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        if name == "Azure" {
+            continue;
+        }
+        let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+        if target != G {
+            assert_eq!(
+                sent.to_string().matches("\"lsh_1\"").count(),
+                2,
+                "{name}: {sent}"
+            );
+        }
+        let turns = turns(target, &sent).join("\n");
+        assert_eq!(
+            (
+                turns.matches("call").count(),
+                turns.matches("result").count()
+            ),
+            (1, 1),
+            "{name}: {turns}"
+        );
+    }
+}
+
+// Codex sends its cached web search to every model by default.
+#[test]
+fn a_web_search_and_its_history_stay_out_of_bedrock() {
+    let mut body = codex_without_reasoning("codex-web-search-resume");
+    body["tools"] = json!([named_function("exec_command", "Runs a command."), { "type": "web_search", "external_web_access": false }]);
+    let req = decode(&body);
+    let (sent, left_out) = sent_with(B, &req, EgressCtx::new(&req));
+    assert!(!sent.to_string().contains("web_search"), "{sent}");
+    assert!(left_out.iter().any(|l| l == "tools[1]"), "{left_out:?}");
+}
+
+#[test]
+fn a_refusal_never_says_that_openai_cannot_read_what_only_openai_reads() {
+    let req = decode(&codex_without_reasoning("codex-subagent-encrypted-task"));
+    let custom =
+        EgressCtx::new(&req).with_responses_profile(ResponsesProfile::compatible("OpenAI"));
+    for (target, mut ctx, says) in [
+        (C, EgressCtx::new(&req), "Chat Completions can't"),
+        (R, custom, "this provider can't"),
+    ] {
+        let e = send(target, &req, &mut ctx).unwrap_err();
+        assert!(e.message.contains(says), "{e}");
+    }
+}
+
+#[test]
+fn audio_reaches_the_models_that_take_it() {
+    let part = json!({ "type": "input_audio", "audio_url": "data:audio/wav;base64,UklGRg==" });
+    let in_message = json!([{ "type": "message", "role": "user", "content": [{ "type": "input_text", "text": "Listen." }, part] }]);
+    let in_result = json!([
+        user_turn("Listen."),
+        { "type": "function_call", "call_id": "call_1", "name": "record", "arguments": "{}" },
+        { "type": "function_call_output", "call_id": "call_1", "output": [{ "type": "input_text", "text": "Here." }, part] },
+    ]);
+    for (at, input) in [("message", in_message), ("result", in_result)] {
+        let body = json!({ "model": "m", "input": input, "tools": [named_function("record", "Records.")] });
+        let req = decode(&body);
+        let openai_chat = EgressCtx::new(&req).with_provider("openai");
+        let sent = send(C, &req, &mut openai_chat.clone()).unwrap();
+        assert!(
+            sent.to_string()
+                .contains("{\"data\":\"UklGRg==\",\"format\":\"wav\"}"),
+            "{at}: {sent}"
+        );
+        for target in [A, B] {
+            let e = send(target, &req, &mut EgressCtx::new(&req)).unwrap_err();
+            assert!(e.message.contains("audio"), "{at}, {target}: {e}");
+        }
+        let (sent, _) = sent_with(R, &req, openai(&req));
+        assert_eq!(sent["input"], body["input"], "{at}: OpenAI");
+    }
+    let uploaded = decode(
+        &json!({ "model": "m", "input": [{ "type": "message", "role": "user", "content": [{ "type": "input_audio", "file_id": "file-1" }] }] }),
+    );
+    for target in [A, B, C, G] {
+        let e = send(target, &uploaded, &mut EgressCtx::new(&uploaded)).unwrap_err();
+        assert!(
+            e.message
+                .contains("Send the recording as a base64 data URL"),
+            "{target}: {e}"
+        );
+    }
 }

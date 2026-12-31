@@ -15,7 +15,7 @@ Codex 对话包含只有 OpenAI 的 Responses API 能读取的 item。OpenAI 收
 | --- | --- |
 | `custom_tool_call`（自由格式工具，例如 Codex 的 `apply_patch`） | 以该工具命名的 `Block::ToolCall`（带 `namespace` 时为 `<namespace>__<name>`），其 `input` 文本作为参数 `input` |
 | `custom_tool_call_output` | `Block::ToolResult`，按 `function_call_output` 的方式读取 |
-| `local_shell_call` | 名为 `local_shell` 的 `Block::ToolCall`，其 `action` 对象作为参数 |
+| `local_shell_call` | 名为 `local_shell` 的 `Block::ToolCall`，其 `action` 对象作为参数；没有 `call_id` 时使用其 `id` |
 | `local_shell_call_output` | 对应其 `id` 所指调用的 `Block::ToolResult`；Codex 改为发送 `function_call_output` |
 
 转换后的调用并入相邻的助手轮次，转换后的结果并入相邻的用户轮次，与 `function_call` 和 `function_call_output` 项相同。并行调用仍是一个轮次，其结果紧随其后，这是 Chat Completions 的要求。
@@ -28,6 +28,7 @@ OpenAI 原样收到这些项。没有自由格式工具的 Responses 服务商�
 
 - **没有 `tools`。** item 中的工具成为请求的工具，处理方式与在 `tools` 中发送的工具相同：[命名空间](cross-format.md#工具命名空间)被展开，[自由格式工具](cross-format.md#自由格式工具)变为函数，托管的网页搜索遵循服务商的规则。`functions` 中的工具保留不带前缀的名称，因为 Codex 期望对它们的调用不带命名空间。无论是完整回复还是流式回复，调用都以 Codex 的名称返回。`kaeso-adapted` 列出每个 item，例如 `additional tools at_…`。
 - **有 `tools`，来自 Codex。** 线程已切换到另一个模型：`tools` 列出 Codex 现在运行的所有工具（也可能是空列表），带有命名空间 `functions` 的 item 则是之前模型的工具列表。这些 item 会被省略，`kaeso-left-out` 以 `additional_tools` 列出它们。之前对其中工具的调用仍保留在对话中（[Codex 工具历史](#工具历史)）。
+- **`tools` 中最多只有网页搜索，来自 Codex。** Codex 内置的 Bedrock 和 Google 服务商把当前列表保留在对话中，因此 item 中的工具与没有 `tools` 时一样有效。只有当第一个 item 之前有 `developer` 消息，或最后一个 item 之后有带 `<model_switch>` 的消息时，线程才算切换到了另一个模型。
 - **有 `tools`，来自其他应用。** item 中的工具加入 `tools` 中的工具，`kaeso-adapted` 列出每个 item。
 - **每个名称只有一个工具。** 请求自己的定义优先于 item 的定义，较晚的 item 优先于较早的 item。请求自己的工具在前，随后按对话顺序排列 item 中的工具，因此不断增长的对话其开头仍能命中提示缓存。
 
@@ -41,7 +42,12 @@ Codex 运行子智能体时，智能体之间用 `agent_message` 输入 item 通
 - **文本。** 消息的 `input_text` 和 `output_text` 部分，以及 Codex 写入任务明文的 `encrypted_content` 部分。Codex 自己的头部（`Message Type: …`、`Sender: …`）保留在开头；没有头部时，文本以 `Message from <author> to <recipient>:` 开头。
 - **省略。** item 的 `id`，只有 OpenAI 能解析。每条消息都在回复的 `kaeso-adapted` 头部中列出，例如 `agent message amsg_…`。
 
-若 `encrypted_content` 是密文（一段连续的 base64），只有 OpenAI 能读取，因此在其他地方都是 `Unsupported`，其他类型的部分同样如此。GPT 模型写入 Codex 标记为 `encrypted: true` 的参数的内容由 OpenAI 加密，即 `spawn_agent`、`send_message` 和 `followup_task` 的 `message`。
+GPT 模型写入 Codex 标记为 `encrypted: true` 的参数的内容由 OpenAI 加密，即 `spawn_agent`、`send_message` 和 `followup_task` 的 `message`。这样的 `encrypted_content` 是一段连续的 base64，只有 OpenAI 能读取。在其他服务商处：
+
+- **智能体尚未完成的任务**为 `Unsupported`，因为模型会在不知道任务内容的情况下工作。错误信息会说明解决办法。模型处理任务（`NEW_TASK`）之后，一旦出现新的用户消息或新任务，该任务即告结束。
+- **其他加密消息**（例如已结束的任务或子智能体的 `MESSAGE`）保留 Codex 的头部，正文由一条说明代替：只有 OpenAI 的模型能读取它。`kaeso-left-out` 列出该消息。
+
+其他类型的部分为 `Unsupported`。
 
 OpenAI 的 API 密钥原样收到这些项。ChatGPT 套餐的路由会拒绝它们，因此当服务商密钥是 ChatGPT 账户时，每一项都在原位置变成该路由接受的项：
 
@@ -49,7 +55,7 @@ OpenAI 的 API 密钥原样收到这些项。ChatGPT 套餐的路由会拒绝它
 - **密文**保持加密。OpenAI 也能在对 Codex 某个 `collaboration` 工具的调用参数中读取它，因此它作为一次 `send_message` 调用的 `message` 发送，其 `call_id` 由该项的 `id` 生成；随后是该调用的输出 `Delivered.`，以及一条带有 Codex 头部、指向该调用的 `user` 消息。智能体自己写的消息只有调用及其输出。
 - **每一轮的字节都相同。** 转换后的项不依赖时间或请求，因此对话的开头会留在提示词缓存中。
 
-Fixtures：`openai_responses/providers/xai/requests/codex-multi-agent.json`（子智能体的第一次请求）和 `codex-multi-agent-root.json`（根智能体之后的一轮），含密文的有 `openai_responses/requests/codex-subagent-encrypted-task.json` 和 `codex-root-agent-messages.json`。
+Fixtures：`openai_responses/providers/xai/requests/codex-multi-agent.json`（子智能体的第一次请求）和 `codex-multi-agent-root.json`（根智能体之后的一轮），含密文的有 `openai_responses/requests/codex-subagent-encrypted-task.json`、`codex-root-agent-messages.json` 和 `codex-subagent-model-switch.json`。
 
 ## 外部文本
 
@@ -60,4 +66,30 @@ Codex 把它不信任的文本（例如线程的目标 `goal_objective`、已批
 - **运行中脚本的通知。** Codex 的 `exec` 所运行的脚本可以在运行期间发出通知：对已有结果的调用再发送一个名为 `exec` 的 `custom_tool_call_output`。其他服务商对每次调用只接受一个结果，因此通知也变为一条消息：`<external_exec>…</external_exec>`。
 - **省略。** `id`、`namespace` 以及描述该 item 的其他字段。每个 item 都列在 `kaeso-adapted` 中，例如 `tool output fco_…`。
 
-带有 `encrypted_content` 的输出（例如记忆钩子的输出）只有 OpenAI 能读取，在其他服务商处均为 `Unsupported`。Fixture：`openai_responses/requests` 中的 `codex-goal*.json`、`codex-tool-output-parts.json` 和 `codex-hook-encrypted.json`。
+MCP 服务器和钩子可以写出只有 OpenAI 的模型能读取的输出，即 `encrypted_content` 部分。对其他所有服务商，该部分由一条说明代替，调用结果中的也是如此，`kaeso-left-out` 列出该输出。Fixture：`openai_responses/requests` 中的 `codex-encrypted-results.json`、 `codex-goal*.json`、`codex-tool-output-parts.json` 和 `codex-hook-encrypted.json`。
+
+## 工具搜索
+
+工具很多时，例如接入多个 MCP 服务器时，Codex 只列出一部分，并加上 OpenAI 的 `tool_search` 工具，带 `execution: "client"`：其余工具由 Codex 自己搜索，并在 `tool_search_output` item 中返回结果。OpenAI 收到原样内容。其他所有服务商，无论哪种格式，都把它当作普通工具收到：
+
+- **工具本身**变为名为 `tool_search` 的函数，保留自己的说明和参数。`kaeso-adapted` 以路径列出它，例如 `tools[3]`。
+- **对话中的搜索**变为一次调用及其结果，结果列出找到的工具名称。
+- **找到的工具**按 [`additional_tools` item](#对话中的工具) 的规则加入请求的工具，每个名称只出现一次。如果请求中没有 `tool_search` 工具，它们不会加入，因为此时 `tools` 已列出 Codex 运行的全部工具。
+- **回复。** 对 `tool_search` 的调用以 `tool_search_call` item 返回，其 `arguments` 是对象，`id` 以 `tsc_` 开头。流式回复在调用完整后一次性发送该 item。
+
+没有工具搜索的服务商无法稍后加载工具，因此会立即收到带 `defer_loading: true` 的函数工具，但不带该字段，`kaeso-left-out` 会列出它。由 OpenAI 自己运行的 `tool_search` 连同其调用和输出一起省略。如果另有函数工具也叫 `tool_search`，与 Codex 的工具并存时为 `Unsupported`。Fixture：`openai_responses/requests/codex-tool-search.json`。
+
+## 压缩过的对话与生成的图片
+
+OpenAI 会用 `compaction` 或 `context_compaction` item（旧版 Codex 中为 `compaction_summary`）替换长对话的开头，并把生成的图片留作 `image_generation_call`。OpenAI 收到这些 item 的原样内容，自定义服务商也是如此，因为它可能是 OpenAI 前面的代理（`ResponsesProfile::openai_items`）。其他所有服务商，无论哪种格式，在原位置收到：
+
+- **加密的摘要**只有 OpenAI 能读取，因此变为一条 `user` 消息，说明对话较早的部分缺失。`kaeso-left-out` 列出该 item 的类型。SpaceX 会收回它自己的摘要。
+- **可读的摘要**变为一条包含其文本的 `user` 消息，并在 `kaeso-adapted` 中列出，例如 `compaction cmp_…`。
+- **没有摘要的 item** 被省略。
+- **生成的图片**变为助手的一行文字，附上图片描述：`[Generated an image: …]`，不含图片。SpaceX 收到原样的 item。
+
+`compaction_trigger` 要求服务商生成这样的摘要。当 Codex 的服务商名为 `OpenAI`，或设置了 `remote_compaction = "v2"` 时，Codex 会发送它。只有 OpenAI 能响应，因此在其他服务商处为 `Unsupported`，错误信息会指出需要修改的设置。Fixture：`openai_responses/requests/codex-compacted.json`。
+
+## 每次只调用一个工具
+
+对于目录中没有的模型，Codex 会发送 `parallel_tool_calls: false`。Gemini、Amazon Bedrock 以及配置文件拒绝该字段的 Chat Completions 服务商没有这种设置。因此，Responses 格式的请求会在系统提示词末尾加上一句话，要求每次只调用一个工具，`kaeso-adapted` 会列出 `parallel_tool_calls`。没有工具的请求会省略该字段，并在 `kaeso-left-out` 中列出。来自其他格式的应用时，`false` 在这些服务商处仍为 `Unsupported`，因为服务商无法保证。

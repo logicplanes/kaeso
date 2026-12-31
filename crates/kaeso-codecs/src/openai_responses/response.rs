@@ -567,12 +567,7 @@ pub(super) fn output_items(
         i += 1;
         match block {
             Block::ToolCall(c) => {
-                let prefix = if namespaces.is_freeform(&c.name) {
-                    "ctc"
-                } else {
-                    "fc"
-                };
-                let id = generated_id(prefix, &resp.id, index32);
+                let id = generated_id(namespaces.id_prefix(&c.name), &resp.id, index32);
                 // A reply that stopped early may have broken off inside its last block.
                 let last = i == resp.blocks.len();
                 let status = if last && !own { status } else { "completed" };

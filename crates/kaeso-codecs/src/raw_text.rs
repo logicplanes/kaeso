@@ -42,6 +42,7 @@ const NAMES: &[&str] = &[
     "severity",
     "language",
     "outcome",
+    "execution",
     "name",
     "namespace",
     "author",

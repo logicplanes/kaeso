@@ -118,7 +118,7 @@ Ein `namespace`-Tool von OpenAI Responses fasst Funktions-Tools unter einem Name
 - **Aufrufe im Gespräch.** Ein `function_call` mit `namespace` bekommt denselben Namen, und sein `namespace` wird entfernt.
 - **Antworten.** Eine Responses-Antwort oder ein Stream übersetzt einen Aufruf, der wie ein umbenanntes Tool heißt, zurück in `name` und `namespace`. Die Namen stammen aus der Anfrage der App (`EncodeCtx::request`), daher behält ein Aufruf ohne Namespace in der App seinen Namen.
 - **Namensgrenzen.** Verletzt ein umbenanntes Tool die Regeln des Ziels für Tool-Namen, wird es danach wie jeder andere Tool-Name umgeschrieben und zurückübersetzt.
-- **Abgelehnt.** Ein Namespace mit anderen Schlüsseln als `type`, `name`, `description` und `tools`, ein Tool darin, das weder eine Funktion noch ein [Freiform-Tool](#freiform-tools) ist, ein Feld an einem solchen Tool, das nur Responses kennt, etwa `defer_loading`, und ein umbenannter Name, den schon ein anderes Tool trägt.
+- **Abgelehnt.** Ein Namespace mit anderen Schlüsseln als `type`, `name`, `description` und `tools`, ein Tool darin, das weder eine Funktion noch ein [Freiform-Tool](#freiform-tools) ist, ein Feld an einem solchen Tool, das nur Responses kennt, und ein umbenannter Name, den schon ein anderes Tool trägt.
 
 `ResponsesProfile::tool_namespaces` sagt, ob ein Responses-Ziel Namespaces annimmt; nur `ResponsesProfile::OPENAI` tut das. `EgressCtx::with_tool_namespaces` überschreibt es für eine Anfrage.
 
@@ -131,7 +131,7 @@ Ein `custom`-Tool von OpenAI Responses nimmt freien Text statt JSON-Argumenten a
 - **Auswahl.** `tool_choice: {type: "custom", name}` erzwingt die Funktion dieses Namens.
 - **Aufrufe im Gespräch.** Ein `custom_tool_call` wird zu einem Aufruf mit dem Argument `input`, für Responses-Anbieter zu einem `function_call`-Item ([Tool-Verlauf von Codex](codex.md#tool-verlauf)).
 - **Antworten.** Eine Responses-Antwort oder ein Stream macht aus dem Aufruf einer solchen Funktion wieder ein `custom_tool_call`-Item mit dem Text aus `input` und einer `id`, die mit `ctc_` beginnt. Ein Stream sendet die Eingabe ganz, sobald der Aufruf vollständig ist: ein `response.custom_tool_call_input.delta`, dann `.done`. Argumente ohne genau einen String `input` werden so, wie sie geschrieben sind, zur Eingabe.
-- **Abgelehnt.** Ein `custom`-Tool mit anderen Schlüsseln als `type`, `name`, `description` und `format`, etwa `defer_loading`, und ein `custom`-`tool_choice` mit anderen Schlüsseln als `type` und `name`.
+- **Abgelehnt.** Ein `custom`-Tool mit anderen Schlüsseln als `type`, `name`, `description` und `format` und ein `custom`-`tool_choice` mit anderen Schlüsseln als `type` und `name`.
 
 Jedes Tool steht mit seinem Pfad, etwa `tools[1]` oder in einem Namespace `tools[0].tools[1]`, im Header `kaeso-adapted` der Antwort. `ResponsesProfile::custom_tools` sagt, ob ein Responses-Ziel Freiform-Tools annimmt; nur `ResponsesProfile::OPENAI` tut das. Item und Events folgen `ResponseCustomToolCall` und `ResponseCustomToolCallInputDeltaEvent` in den SDKs von OpenAI. Fixture: `openai_responses/requests/codex-freeform-apply-patch.json`.
 
@@ -233,6 +233,7 @@ Eine Nachricht kann nichts sagen: `null` oder `""` als Inhalt, ein leerer Textte
 
 - **`[]` aus Chat Completions.** Auf einer Assistentennachricht ist es kein Inhalt, wie `null`. Auf jeder anderen Nachricht ist es ein leerer Textblock, wie `""`. Chat-Anbieter bekommen stattdessen `null` oder `""`, da OpenAI `[]` ablehnt. Ein Anbieter mit `with_empty_content_arrays()` im Profil bekommt `[]` zurück.
 - **Eine Nachricht ohne alles.** Eine Assistentennachricht ohne Inhalt, Tool-Aufrufe, veraltetes `function_call`, Verweigerung, Audio oder zurückgeschicktes Reasoning wird abgelehnt wie bei `null` ("Message N has no content.").
+- **Ein Zug nur mit Reasoning.** Ein Zug des Modells, der nichts als Reasoning enthält, das das Ziel nicht zurücknehmen kann, wie ihn Codex nach einem abgebrochenen Zug behält, fällt weg. Chat-Anbieter wie Moonshot lehnen die leere Nachricht ab, die davon bliebe.
 - **Leerer Text.** Anthropic, Bedrock und Gemini bekommen keinen dort, wo sie ihn ablehnen, und keine Nachricht, die dadurch leer bleibt ([Anthropic](anthropic-messages.md#anfragen-aus-anderen-dialekten), [Bedrock](bedrock-converse.md#anfrage), [Gemini](gemini.md#anfragen-aus-anderen-dialekten)).
 
 ## Nutzung

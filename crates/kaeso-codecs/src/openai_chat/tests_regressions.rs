@@ -241,7 +241,7 @@ fn non_json_arguments_from_other_dialects_are_sent_as_text() {
 }
 
 #[test]
-fn a_reasoning_only_foreign_turn_keeps_valid_content() {
+fn a_reasoning_only_foreign_turn_is_left_out() {
     let mut reasoning = ReasoningBlock::new(anthropic());
     reasoning.text.push("thinking".into());
     let req = GenerateRequest::new("m")
@@ -253,8 +253,8 @@ fn a_reasoning_only_foreign_turn_keeps_valid_content() {
         .with_message(Message::user("again"));
     let out = encode_foreign(req);
     assert_eq!(
-        out["messages"][1],
-        json!({"role": "assistant", "content": ""})
+        out["messages"],
+        json!([{"role": "user", "content": "hi"}, {"role": "user", "content": "again"}])
     );
 }
 

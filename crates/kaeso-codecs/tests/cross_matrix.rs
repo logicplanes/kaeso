@@ -158,6 +158,96 @@ const CHANGED_TURNS: &[(&str, DialectId, &str)] = &[
         "a developer message between tool results follows the last result",
     ),
     (
+        "codex-compacted",
+        DialectId::AnthropicMessages,
+        "a summary and an image leave a line of text, a turn with only reasoning nothing",
+    ),
+    (
+        "codex-compacted",
+        DialectId::OpenAiChat,
+        "a summary and an image leave a line of text, a turn with only reasoning nothing",
+    ),
+    (
+        "codex-compacted",
+        DialectId::Gemini,
+        "a summary and an image leave a line of text, a turn with only reasoning nothing",
+    ),
+    (
+        "codex-tool-search",
+        DialectId::AnthropicMessages,
+        "searches become calls of a function and their results",
+    ),
+    (
+        "codex-tool-search",
+        DialectId::OpenAiChat,
+        "searches become calls of a function and their results",
+    ),
+    (
+        "codex-tool-search",
+        DialectId::Gemini,
+        "searches become calls of a function and their results",
+    ),
+    (
+        "codex-root-agent-messages",
+        DialectId::AnthropicMessages,
+        "agent messages become messages, a note where one is encrypted",
+    ),
+    (
+        "codex-root-agent-messages",
+        DialectId::OpenAiChat,
+        "agent messages become messages, a note where one is encrypted",
+    ),
+    (
+        "codex-root-agent-messages",
+        DialectId::Gemini,
+        "agent messages become messages, a note where one is encrypted",
+    ),
+    (
+        "codex-subagent-model-switch",
+        DialectId::AnthropicMessages,
+        "agent messages become messages, a note where one is encrypted",
+    ),
+    (
+        "codex-subagent-model-switch",
+        DialectId::OpenAiChat,
+        "agent messages become messages, a note where one is encrypted",
+    ),
+    (
+        "codex-subagent-model-switch",
+        DialectId::Gemini,
+        "agent messages become messages, a note where one is encrypted",
+    ),
+    (
+        "codex-hook-encrypted",
+        DialectId::AnthropicMessages,
+        "a note stands for an encrypted output",
+    ),
+    (
+        "codex-hook-encrypted",
+        DialectId::OpenAiChat,
+        "a note stands for an encrypted output",
+    ),
+    (
+        "codex-hook-encrypted",
+        DialectId::Gemini,
+        "a note stands for an encrypted output",
+    ),
+    (
+        "codex-encrypted-results",
+        DialectId::AnthropicMessages,
+        "a note stands for an encrypted output",
+    ),
+    (
+        "codex-encrypted-results",
+        DialectId::OpenAiChat,
+        "a note stands for an encrypted output",
+    ),
+    (
+        "codex-encrypted-results",
+        DialectId::Gemini,
+        "a note stands for an encrypted output",
+    ),
+    (
         "codex-goal",
         DialectId::AnthropicMessages,
         "tool outputs that answer no call become messages",

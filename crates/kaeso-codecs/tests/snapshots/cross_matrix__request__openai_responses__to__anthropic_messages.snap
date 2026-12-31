@@ -498,6 +498,129 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "codex-compacted": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "Count the words in notes.txt.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "[An earlier part of this conversation was replaced by a summary that is encrypted, and only OpenAI's models can read it, so you don't have what was said there. If you need it, look at the files again or ask the user.]",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "Draw a kite for the title page.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "[Generated an image: A red kite over a hill]",
+              "type": "text"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "text": "The kite is on the title page.",
+              "type": "text"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "text": "Make it blue.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "No, keep it red. How many words are there?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "kimi-k3.1-pro",
+      "output_config": {
+        "effort": "high"
+      },
+      "stream": true,
+      "system": [
+        {
+          "text": "You are Codex, a coding agent. You and the user share a workspace.",
+          "type": "text"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "The workspace is /workspace/notes.",
+          "type": "text"
+        }
+      ],
+      "thinking": {
+        "display": "summarized",
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "disable_parallel_tool_use": true,
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Runs a command and returns its output.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "cmd": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "cmd"
+            ],
+            "type": "object"
+          },
+          "name": "exec_command",
+          "strict": false
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
   "codex-desktop-blank-arguments": {
     "body": {
       "max_tokens": 4096,
@@ -1507,6 +1630,188 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "codex-encrypted-results": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "When does the shop open?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_hours",
+              "input": {
+                "day": "Monday"
+              },
+              "name": "mcp__example_shop__hours",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "Opening hours of the shop:",
+                  "type": "text"
+                },
+                {
+                  "text": "[This output is encrypted, and only OpenAI's models can read it, so you don't have it. Go on without it, and say so if you need it.]",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_hours",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_script",
+              "input": {
+                "input": "image(await tools.notes())"
+              },
+              "name": "exec",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "[This output is encrypted, and only OpenAI's models can read it, so you don't have it. Go on without it, and say so if you need it.]",
+                  "type": "text"
+                },
+                {
+                  "text": "Script completed",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_script",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "It opens at nine.",
+              "type": "text"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "And on Sunday?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "kimi-k3.1-pro",
+      "output_config": {
+        "effort": "high"
+      },
+      "stream": true,
+      "system": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "You are Codex, a coding agent. You and the user share a workspace.",
+          "type": "text"
+        }
+      ],
+      "thinking": {
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "disable_parallel_tool_use": false,
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "description": "Runs a command.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "cmd": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "cmd"
+            ],
+            "type": "object"
+          },
+          "name": "exec_command",
+          "strict": false
+        },
+        {
+          "description": "Runs a script.\n\nThis tool takes free text: put the whole text in `input`, as the tool reads it.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "input": {
+                "description": "The tool's whole input text.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "input"
+            ],
+            "type": "object"
+          },
+          "name": "exec"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "The shop.\n\nThe opening hours.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "day": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "day"
+            ],
+            "type": "object"
+          },
+          "name": "mcp__example_shop__hours",
+          "strict": false
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
   "codex-freeform-apply-patch": {
     "body": {
       "max_tokens": 4096,
@@ -1993,9 +2298,83 @@ expression: outcomes
     "path": "/v1/messages"
   },
   "codex-hook-encrypted": {
-    "message": "This conversation holds an encrypted Codex hook output, which only OpenAI's Responses API can read. Continue it on an OpenAI model, or start a new one without that hook.",
-    "param": "input",
-    "unsupported": "encrypted tool output"
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "<external_session_memory>[This output is encrypted, and only OpenAI's models can read it, so you don't have it. Go on without it, and say so if you need it.]</external_session_memory>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Go on where we stopped.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "grok-4.7",
+      "output_config": {
+        "effort": "low"
+      },
+      "stream": true,
+      "system": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "You are a coding agent running in the Codex CLI.",
+          "type": "text"
+        }
+      ],
+      "thinking": {
+        "display": "summarized",
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "disable_parallel_tool_use": false,
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Runs a command in a PTY, returning output or a session ID for ongoing interaction.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "cmd": {
+                "description": "Shell command to execute.",
+                "type": "string"
+              },
+              "workdir": {
+                "description": "Working directory for the command. Defaults to the turn cwd.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "cmd"
+            ],
+            "type": "object"
+          },
+          "name": "exec_command",
+          "strict": false
+        }
+      ]
+    },
+    "path": "/v1/messages"
   },
   "codex-model-switch": {
     "body": {
@@ -2423,14 +2802,344 @@ expression: outcomes
     "path": "/v1/messages"
   },
   "codex-root-agent-messages": {
-    "message": "This Codex agent message is encrypted, and only OpenAI can read it; Anthropic can't. Run this session's subagents on an OpenAI model.",
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "<environment_context>\n  <cwd>/work/shop</cwd>\n</environment_context>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "Check the prices and the stock list.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_spawn_prices",
+              "input": {
+                "message": "gAAAAABskbHp5Ferpadryox08pIQdDhdZHX2MkcUCFSf2EveD20YBWNYOR9c6LMIim39xJSN_zje5VNj1iCi81K0jyfJCpZnRcy0sDPnfEKKLITdtSWRRJfB-YXsd3ujbTTgb_16nTheXwB1u1aJRt3oZWmlWwJJjRfeRgfF5d1IEHiKlK==",
+                "task_name": "prices"
+              },
+              "name": "collaboration__spawn_agent",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "{\"task_name\": \"/root/prices\"}",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_spawn_prices",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_spawn_stock",
+              "input": {
+                "message": "gAAAAAB-v9wgM1nsXSXVJU_4J2KLaG2OIOsxjrPXsL_OTrbLB8FfZR7DhuWepIvQJnegjDpEG45QapzaG5mPZsOPzSiDNVDk1JM1K75QBPVPCdPe3QJuLcLzwJRbiqcLpgIy6tGsoqlXEtRlaHTltMttQEn6tU4QjZaQBKQPvNr4tH3h09ijSbjw2qgtMRwXWBj2OD==",
+                "task_name": "stock"
+              },
+              "name": "collaboration__spawn_agent",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "{\"task_name\": \"/root/stock\"}",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_spawn_stock",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "Message Type: MESSAGE\nTask name: /root\nSender: /root/prices\nPayload:\n[This message from /root/prices is encrypted, and only OpenAI's models can read it, so you don't have its text. If you need it and the turns that follow don't show what it was about, ask /root/prices to put it into its final answer, which isn't encrypted.]",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Message Type: FINAL_ANSWER\nTask name: /root\nSender: /root/prices\nPayload:\nTwo of the 40 prices have no currency.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "gpt-6.3-astra",
+      "output_config": {
+        "effort": "high"
+      },
+      "stream": true,
+      "system": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "<multi_agent_role>You are `/root`, an agent in a team of agents.</multi_agent_role>",
+          "type": "text"
+        }
+      ],
+      "thinking": {
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "disable_parallel_tool_use": false,
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "description": "Run JavaScript code to orchestrate tool calls.\n\nThis tool takes free text: put the whole text in `input`, as the tool reads it.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "input": {
+                "description": "The tool's whole input text.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "input"
+            ],
+            "type": "object"
+          },
+          "name": "exec"
+        },
+        {
+          "description": "Tools for spawning and managing sub-agents.\n\nSend a message to an existing agent.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "description": "Message text to queue on the target agent.",
+                "encrypted": true,
+                "type": "string"
+              },
+              "target": {
+                "description": "Relative or canonical task name to message (from spawn_agent).",
+                "type": "string"
+              }
+            },
+            "required": [
+              "target",
+              "message"
+            ],
+            "type": "object"
+          },
+          "name": "collaboration__send_message",
+          "strict": false
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Spawns an agent to work on the specified task.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "description": "Initial plain-text task for the new agent.",
+                "encrypted": true,
+                "type": "string"
+              },
+              "task_name": {
+                "description": "Task name for the new agent. Use lowercase letters, digits, and underscores.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "task_name",
+              "message"
+            ],
+            "type": "object"
+          },
+          "name": "collaboration__spawn_agent",
+          "strict": false
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "codex-subagent-encrypted-task": {
+    "message": "OpenAI encrypted this subagent's task, and only OpenAI's models can read it; Anthropic can't. Start the subagent on an OpenAI model. Or set `non_code_mode_only = false` under `[features.multi_agent_v2]` in Codex's `config.toml` and start a new thread, so that GPT models write tasks in plain text.",
     "param": "input",
     "unsupported": "encrypted agent message"
   },
-  "codex-subagent-encrypted-task": {
-    "message": "This Codex agent message is encrypted, and only OpenAI can read it; Anthropic can't. Run this session's subagents on an OpenAI model.",
-    "param": "input",
-    "unsupported": "encrypted agent message"
+  "codex-subagent-model-switch": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "<environment_context>\n  <cwd>/work/shop</cwd>\n</environment_context>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "Message Type: NEW_TASK\nTask name: /root/prices\nSender: /root\nPayload:\n[This task from /root is encrypted, and only OpenAI's models can read it, so you don't have its text. An OpenAI model has already worked on it, and the turns that follow show what came of it.]",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "I'll read the price list.",
+              "type": "text"
+            },
+            {
+              "id": "call_prices",
+              "input": {
+                "cmd": "cat prices.csv"
+              },
+              "name": "exec_command",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "lamp,40\nchair,",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_prices",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "Message Type: MESSAGE\nTask name: /root/prices\nSender: /root\nPayload:\n[This message from /root is encrypted, and only OpenAI's models can read it, so you don't have its text. If you need it and the turns that follow don't show what it was about, say so in your answer.]",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "The chair has no price.",
+              "type": "text"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Which currency are the others in?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "kimi-k3.1-pro",
+      "output_config": {
+        "effort": "high"
+      },
+      "stream": true,
+      "system": [
+        {
+          "text": "You are Codex, a coding agent. You and the user share a workspace.",
+          "type": "text"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "<multi_agent_role>You are `/root/prices`, an agent in a team of agents.</multi_agent_role>",
+          "type": "text"
+        }
+      ],
+      "thinking": {
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "disable_parallel_tool_use": false,
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Runs a command.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "cmd": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "cmd"
+            ],
+            "type": "object"
+          },
+          "name": "exec_command",
+          "strict": false
+        }
+      ]
+    },
+    "path": "/v1/messages"
   },
   "codex-tool-output-parts": {
     "body": {
@@ -2517,6 +3226,262 @@ expression: outcomes
             "type": "object"
           },
           "name": "exec_command",
+          "strict": false
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "codex-tool-search": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "Send Ada the word count of notes.txt.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_search1",
+              "input": {
+                "query": "send mail"
+              },
+              "name": "tool_search",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "The search found these tools:\n- mcp__example_mail__send_mail\n- mcp__example_mail__list_mail",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_search1",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_count",
+              "input": {
+                "cmd": "wc -w notes.txt"
+              },
+              "name": "exec_command",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "120 notes.txt",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_count",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_mail",
+              "input": {
+                "text": "notes.txt has 120 words.",
+                "to": "ada@example.com"
+              },
+              "name": "mcp__example_mail__send_mail",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "Sent.",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_mail",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_search2",
+              "input": {
+                "query": "play music"
+              },
+              "name": "tool_search",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "The search found no tools.",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_search2",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "Ada has the count. I found no tool that plays music.",
+              "type": "text"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Then add a task to thank her.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "kimi-k3.1-pro",
+      "output_config": {
+        "effort": "high"
+      },
+      "stream": true,
+      "system": [
+        {
+          "text": "You are Codex, a coding agent. You and the user share a workspace.",
+          "type": "text"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "The workspace is /workspace/notes.",
+          "type": "text"
+        }
+      ],
+      "thinking": {
+        "display": "summarized",
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "disable_parallel_tool_use": false,
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "description": "Runs a command and returns its output.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "cmd": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "cmd"
+            ],
+            "type": "object"
+          },
+          "name": "exec_command",
+          "strict": false
+        },
+        {
+          "description": "# Tool discovery\n\nSearches over deferred tool metadata and exposes matching tools for the next model call.\n\nYou have access to tools from the following sources:\n- Example Mail: Reads and sends mail.\n- Example Tasks",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "limit": {
+                "description": "Maximum number of tools to return. Defaults to 8.",
+                "type": "number"
+              },
+              "query": {
+                "description": "Search query for deferred tools.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "type": "object"
+          },
+          "name": "tool_search"
+        },
+        {
+          "description": "Reads and sends mail.\n\nSends a mail.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "to",
+              "text"
+            ],
+            "type": "object"
+          },
+          "name": "mcp__example_mail__send_mail",
+          "strict": false
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Lists the newest mail.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {},
+            "required": [],
+            "type": "object"
+          },
+          "name": "mcp__example_mail__list_mail",
           "strict": false
         }
       ]
