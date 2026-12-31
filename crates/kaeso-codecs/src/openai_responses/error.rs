@@ -1,6 +1,6 @@
 use kaeso_kpp::{DialectId, ErrorKind, KppError, Origin};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::codec::{EncodedError, HeaderList, parse_retry_after};
 use crate::wire::Short;
@@ -352,13 +352,18 @@ pub(crate) fn encode_spend_limit(err: &KppError) -> EncodedError {
 }
 
 pub(crate) fn stream_error_event(err: &KppError) -> Value {
+    Value::Object(stream_error_fields(err))
+}
+
+/// The fields of OpenAI's `error` event.
+pub(crate) fn stream_error_fields(err: &KppError) -> Map<String, Value> {
     let (_, ty, code) = wire_for_kind(err);
-    json!({
-        "type": "error",
-        "code": code.unwrap_or(ty),
-        "message": err.message,
-        "param": app_param(err),
-    })
+    Map::from_iter([
+        ("type".to_owned(), "error".into()),
+        ("code".to_owned(), code.unwrap_or(ty).into()),
+        ("message".to_owned(), err.message.as_str().into()),
+        ("param".to_owned(), app_param(err).into()),
+    ])
 }
 
 /// Whether a stream error replays a provider's own `response.failed`.
@@ -386,7 +391,10 @@ const QUOTA_IN_STREAM: &[&str] = &[
 /// short limit `headers` says after which time (openai/codex
 /// `codex-rs/codex-api/src/sse/responses_error.rs`).
 pub(crate) fn failed_error(err: &KppError) -> Value {
-    let mut error = json!({ "code": failed_code(err), "message": err.message });
+    let mut error = Map::from_iter([
+        ("code".to_owned(), failed_code(err).into()),
+        ("message".to_owned(), err.message.as_str().into()),
+    ]);
     if let Some(wait) = err.retry_after
         && matches!(err.kind, ErrorKind::RateLimited | ErrorKind::Overloaded)
         && !crate::codec::is_past_retrying(err)
@@ -394,9 +402,12 @@ pub(crate) fn failed_error(err: &KppError) -> Value {
         let secs = wait
             .as_secs()
             .saturating_add(u64::from(wait.subsec_nanos() > 0));
-        error["headers"] = json!({ "retry-after": secs.to_string() });
+        error.insert(
+            "headers".to_owned(),
+            json!({ "retry-after": secs.to_string() }),
+        );
     }
-    error
+    Value::Object(error)
 }
 
 fn failed_code(err: &KppError) -> &str {

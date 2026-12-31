@@ -1671,10 +1671,10 @@ impl StreamPassthrough for ResponsesPassthrough {
                 }
             }
             _ => {
-                let mut body = crate::openai_responses::error::stream_error_event(err);
-                body["sequence_number"] = self.state.sequence.into();
+                let mut body = crate::openai_responses::error::stream_error_fields(err);
+                body.insert("sequence_number".to_owned(), self.state.sequence.into());
                 self.state.sequence = self.state.sequence.saturating_add(1);
-                write_ev(&mut out, &body);
+                write_ev(&mut out, &Value::Object(body));
             }
         }
         if !crate::openai_responses::error::replays_failed(err) {

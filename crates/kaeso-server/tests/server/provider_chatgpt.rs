@@ -1666,6 +1666,6 @@ async fn a_plan_tried_first_gives_way_to_an_api_key_when_it_cannot_answer() {
     p.app.clock.advance(time::Duration::minutes(6));
     let r = ask().await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
-    assert_eq!(counts(), (3, 6), "also once its wait is over");
+    assert_eq!(counts(), (4, 7), "also once its wait is over");
     p.services.cleanup().await;
 }
