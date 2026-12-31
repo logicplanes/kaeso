@@ -358,9 +358,9 @@ order: 7
 - 网关自行在应用的输出上限处结束回复：达到估算的上限时关闭未结束的块，以 `StopReason::MaxTokens` 停止并取消流；`kaeso-adapted` 列出应用的字段。
 - 它会设置 `stream: true` 和 `store: false`。
 - 它会删除形式标记 `input`，因此 `input` 为数组。若某个开头的项角色为 `system`，它还会删除形式标记 `system_items` 和 `instructions`，开头的系统文本成为 `instructions`；Codex 发送的开头 `developer` 项保留其结构和 ID。其他系统消息会失去 `role` 覆盖，并作为 `developer` 消息写出，因为该路由拒绝 `system` 项。
-- 它把 Codex 的 `agent_message` 项变成该路由接受的消息和调用，并返回它们的名称，用于 `kaeso-adapted`（[Codex 智能体消息](cross-format.md#codex-智能体消息)）。
+- 它把该路由拒绝的 Codex `agent_message` item 变成路由接受的 item，每一轮的字节都相同，并返回它们的名称供 `kaeso-adapted` 使用。可读文本成为一条消息（[Codex 智能体消息](cross-format.md#codex-智能体消息)）。GPT 模型为 `spawn_agent`、`send_message` 或 `followup_task` 写入的 `message` 由 OpenAI 加密，OpenAI 也能在对这些工具的调用中读取它。因此密文作为一次 `send_message` 调用的 `message` 发送，随后是该调用的输出；对于收到的消息，还有一条带有 Codex 头部、指向该调用的 `user` 消息。
 
-该路由还会拒绝音频、`image_generation_call` 和 `configuration_update` 项，以及工具输出中的 `encrypted_content`，返回 400，代码为 `subscription_sharing_unsupported_capability`。网关随后会使用项目的下一个密钥或别名的下一步，并且不会让该账户等待；如果没有，应用会收到 OpenAI 的错误。
+该路由还会拒绝音频、`image_generation_call` 和 `configuration_update` 项，以及工具输出中的 `encrypted_content`（`subscription_sharing_unsupported_capability`）。网关随后会使用项目的下一个密钥或别名的下一步，并且不会让该账户等待；如果没有，应用会收到 OpenAI 的错误。
 
 由于这条路由只支持流式，当应用的请求不是流式时，网关会把它的流汇总成一个回复。KPP 未建模的项目（例如 `web_search_call`）就是 `response.output_item.done` 发送的那个项目（`dispatch::finished_item`）。通过 `item_id` 报告项目进度的 `response.*` 事件（例如 `response.web_search_call.searching`）不会出现在回复中，因为完成的项目已经包含它们报告的内容（`dispatch::reports_item_progress`）。
 
