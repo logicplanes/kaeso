@@ -5,7 +5,15 @@ import { Button, Loader } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
 import type { UserView } from "~/api/generated/types";
 import { toastApiError } from "~/api/toast-error";
-import { appCallbackUrl, appSignInRequest, forgetAppSignIn, rememberAppSignIn, storedAppSignIn, type AppSignInRequest } from "~/auth/app-sign-in";
+import {
+  APP_SIGN_IN_PATH,
+  appCallbackUrl,
+  appSignInRequest,
+  forgetAppSignIn,
+  rememberAppSignIn,
+  storedAppSignIn,
+  type AppSignInRequest,
+} from "~/auth/app-sign-in";
 import { takeFragments } from "~/auth/fragment";
 import { withSignInAgain } from "~/auth/mutation";
 import { RecentSignInHost } from "~/auth/recent-sign-in";
@@ -16,11 +24,9 @@ import { t } from "~/i18n";
 import { PublicPage } from "~/shell/public-page";
 import { usePageTitle } from "~/shell/title";
 
-const HERE = "/sign-in/app";
-
 function appRequest(): AppSignInRequest | null {
-  const { challenge, state, recent } = takeFragments("challenge", "state", "recent");
-  return challenge === null && state === null ? storedAppSignIn() : appSignInRequest(challenge, state, recent);
+  const { challenge, state, recent, email } = takeFragments("challenge", "state", "recent", "email");
+  return challenge === null && state === null ? storedAppSignIn() : appSignInRequest(challenge, state, recent, email);
 }
 
 export function AppSignInPage() {
@@ -44,7 +50,7 @@ function SignedInFirst({ request }: { request: AppSignInRequest }) {
   useEffect(() => {
     if (!signedOut) return;
     rememberAppSignIn(request);
-    void navigate({ to: "/sign-in", search: { next: HERE }, replace: true });
+    void navigate({ to: "/sign-in", search: { next: APP_SIGN_IN_PATH }, replace: true });
   }, [signedOut, navigate, request]);
   if (!session.data?.user) {
     return (
@@ -85,8 +91,9 @@ function Confirm({ request, user }: { request: AppSignInRequest; user: UserView 
     }
     queryClient.clear();
     forgetUserData();
-    rememberAppSignIn(request);
-    await navigate({ to: "/sign-in", search: { next: HERE }, replace: true });
+    const { email, ...other } = request;
+    rememberAppSignIn(email && email.toLowerCase() !== user.email?.toLowerCase() ? request : other);
+    await navigate({ to: "/sign-in", search: { next: APP_SIGN_IN_PATH }, replace: true });
   };
 
   if (outcome === "opened") {

@@ -36,4 +36,32 @@ describe("describeUserAgent", () => {
     );
     expect(describeUserAgent("Mozilla/5.0 (Android 14; Mobile)")).toBe("Android");
   });
+  it("names Kaeso's own apps", () => {
+    expect(describeUserAgent("Kaeso/1.0 (iPhone; iOS 27.0; iPhone 18 Pro)")).toBe("iPhone 18 Pro");
+    expect(describeUserAgent("Kaeso/1.0 (iPad; iPadOS 27.0; iPad Pro 13-inch (M5))")).toBe("iPad Pro 13-inch (M5)");
+    expect(describeUserAgent("Kaeso/1.0.1 (iPhone; iOS 27.0)")).toBe("Kaeso for iPhone");
+    expect(
+      describeUserAgent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15 Kaeso"),
+    ).toBe("Kaeso for Mac");
+  });
+  it("takes nothing for a model that isn't one", () => {
+    expect(describeUserAgent("Kaeso/1.0 (iPhone; iOS 27.0; Ada's phone)")).toBe("Kaeso for iPhone");
+    expect(describeUserAgent(`Kaeso/1.0 (iPhone; iOS 27.0; iPhone ${"9".repeat(60)})`)).toBe("Kaeso for iPhone");
+    expect(describeUserAgent("Other/1.0 (iPhone; iOS 27.0; iPhone 18 Pro)")).toBe("iOS");
+  });
+  it.each([
+    ["a control character", "iPhone 18\u0007 Pro"],
+    ["an escape sequence", "iPhone\u001b[31m 18"],
+    ["a character that turns the text around", "iPhone \u202e81 orP"],
+    ["a character nobody sees", "iPhone\u200b 18"],
+    ["markup", "iPhone <b>18</b>"],
+    ["41 characters", `iPhone ${"9".repeat(34)}`],
+  ])("shows no model with %s", (_, model) => {
+    expect(describeUserAgent(`Kaeso/1.0 (iPhone; iOS 27.0; ${model})`)).toBe("Kaeso for iPhone");
+  });
+  it("shows a model of 40 characters and no line after it", () => {
+    const longest = `iPhone ${"9".repeat(33)}`;
+    expect(describeUserAgent(`Kaeso/1.0 (iPhone; iOS 27.0; ${longest})`)).toBe(longest);
+    expect(describeUserAgent("Kaeso/1.0 (iPhone; iOS 27.0; iPhone 18\nPro)")).toBe("iOS");
+  });
 });

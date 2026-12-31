@@ -10,7 +10,7 @@ Your account comes first in **Settings**, under **Account**: open **Settings** i
 | --- | --- |
 | Profile | Picture, name, email address and account id, the organization that manages the account, and deleting the account |
 | Security | Password, two-factor authentication, recovery codes and links to single sign-on |
-| Sessions | The browsers you are signed in with |
+| Sessions | The browsers and apps you are signed in with |
 | Agents | The agents you connected through the [MCP server](../api/mcp.md), with their rights and activity |
 | API keys | Your own keys in every project ([API keys](api-keys.md)) |
 | Memberships | Your organizations and their projects, with your roles, and leaving an organization |
@@ -60,7 +60,7 @@ An organization's identity provider signs you in only once your account is linke
 
 ## Sign out other browsers
 
-**Sessions** lists every browser where you are signed in, and how you signed in. **End session** signs one out, and **Sign out all** beside **Other sessions** signs out all but this one. The instance's audit log records both as `user.sessions_revoke`, with how many sessions ended.
+**Sessions** lists every browser and every Kaeso app where you are signed in, and how you signed in. **End session** signs one out, and **Sign out all** beside **Other sessions** signs out all but this one. The instance's audit log records both as `user.sessions_revoke`, with how many sessions ended.
 
 A session ends after 7 days without use, and after 30 days at most.
 

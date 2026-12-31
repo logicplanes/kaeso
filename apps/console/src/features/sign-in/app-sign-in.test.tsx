@@ -143,6 +143,46 @@ describe("confirming the app's sign-in in the browser", () => {
     expect(JSON.parse(window.sessionStorage.getItem("kaeso:app-sign-in") ?? "null")).toEqual({ challenge: CHALLENGE, state: STATE, recent: false });
   });
 
+  it("fills in the address typed in the app, and leaves looking it up to the person", async () => {
+    signedOut();
+    await renderApp(`/sign-in/app#challenge=${CHALLENGE}&state=${STATE}&email=ada%2Bphone%40example.com`);
+    expect(await screen.findByRole("textbox", { name: "Email" })).toHaveValue("ada+phone@example.com");
+    expect(window.location.href).not.toContain("example.com");
+    expect(screen.getByRole("button", { name: "Continue" })).not.toHaveAttribute("aria-disabled", "true");
+    expect(requests("POST", "auth/methods")).toHaveLength(0);
+    expect(requests("POST", "auth/oidc/start")).toHaveLength(0);
+  });
+
+  it.each([
+    ["no address", "call%20us%20at%20example.com"],
+    ["an address with a line break", "ada%0A%40example.com"],
+    ["an address that turns its letters around", "ada%E2%80%AE%40example.com"],
+    ["an address longer than any", `${"a".repeat(250)}%40example.com`],
+  ])("signs in without %s", async (_, email) => {
+    signedOut();
+    await renderApp(`/sign-in/app#challenge=${CHALLENGE}&state=${STATE}&email=${email}`);
+    expect(await screen.findByRole("textbox", { name: "Email" })).toHaveValue("");
+    expect(JSON.parse(window.sessionStorage.getItem("kaeso:app-sign-in") ?? "null")).toEqual({ challenge: CHALLENGE, state: STATE, recent: false });
+  });
+
+  it("fills in the app's address only on the way to the app", async () => {
+    signedOut();
+    window.sessionStorage.setItem("kaeso:app-sign-in", JSON.stringify({ challenge: CHALLENGE, state: STATE, recent: false, email: "ada@example.com" }));
+    await renderApp("/sign-in");
+    expect(await screen.findByRole("textbox", { name: "Email" })).toHaveValue("");
+  });
+
+  it.each([
+    ["bob@example.com", "bob@example.com"],
+    ["Owner@example.com", ""],
+  ])("offers %s to somebody who wants another account than owner@example.com as %j", async (typed, filled) => {
+    signedIn();
+    on("POST", "auth/logout", () => (signedOut(), new Response(null, { status: 204 })));
+    const { user } = await renderApp(`/sign-in/app#challenge=${CHALLENGE}&state=${STATE}&email=${encodeURIComponent(typed)}`);
+    await user.click(await screen.findByRole("button", { name: "Use another account" }));
+    expect(await screen.findByRole("textbox", { name: "Email" })).toHaveValue(filled);
+  });
+
   it("asks who the app signs in as, then hands the code to the app", async () => {
     signedIn();
     on("POST", "auth/app-handoff", { code: "hnd_code", expires_at: "2026-10-15T12:01:00Z" });

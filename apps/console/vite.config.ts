@@ -449,6 +449,18 @@ export default defineConfig({
               test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](phone-layer|swipe-dismiss)-[\w-]+\.js$/,
               includeDependenciesRecursively: false,
             },
+            // What names the client behind a request, in the request logs and the audit log; one file for the same reason.
+            {
+              name: "clients",
+              test: /[\\/]src[\\/](format[\\/]user-agent\.ts|kaeso[\\/]named-id\.tsx)$/,
+              includeDependenciesRecursively: false,
+            },
+            // The settings' list draws both.
+            {
+              name: "device-icons",
+              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]icons[\\/](devices|monitor)\.js$/,
+              includeDependenciesRecursively: false,
+            },
           ],
         },
       },

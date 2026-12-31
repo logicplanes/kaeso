@@ -2,7 +2,8 @@
 
 use crate::common;
 
-use axum::http::{Method, StatusCode};
+use axum::body::Body;
+use axum::http::{HeaderValue, Method, Request, StatusCode, header};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use common::{App, Owner};
@@ -543,9 +544,60 @@ async fn sign_in_pages_learn_that_the_install_hands_sign_ins_to_the_app() {
     app.setup().await;
     let page = app.call(Method::GET, "/auth/methods", None, None).await;
     assert_eq!(page.body["app_handoff"], true, "{:?}", page.body);
+    assert_eq!(page.body["public_url"], common::ORIGIN);
     let address = app
         .post("/auth/methods", json!({ "email": "ada@example.com" }), None)
         .await;
     assert_eq!(address.body["app_handoff"], true, "{:?}", address.body);
+    s.cleanup().await;
+}
+
+// A request of an app that names itself `agent`.
+async fn as_app(
+    app: &App,
+    path: &str,
+    body: &Value,
+    cookie: Option<&str>,
+    agent: &HeaderValue,
+) -> common::Resp {
+    let mut req = Request::post(format!("/platform/v1{path}"))
+        .header(header::ORIGIN, common::ORIGIN)
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::USER_AGENT, agent);
+    if let Some(c) = cookie {
+        req = req.header(header::COOKIE, format!("__Host-kaeso_session={c}"));
+    }
+    app.raw(req.body(Body::from(body.to_string())).unwrap())
+        .await
+        .expect_status(StatusCode::OK)
+}
+
+#[tokio::test]
+async fn sessions_and_the_audit_log_keep_the_same_bounded_name_of_an_app() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    app.setup().await;
+    let long = format!("Kaeso/1.0 (Tablet; {})", "9".repeat(600));
+    let turned = "Kaeso/1.0 (Tablet; \u{202e}9)";
+    for (agent, kept) in [(long.as_str(), json!(long[..512])), (turned, Value::Null)] {
+        let agent = HeaderValue::from_bytes(agent.as_bytes()).unwrap();
+        let browser = browser_session(&app).await;
+        let pkce = pkce();
+        let code = code(&app, &browser, &pkce).await;
+        let proof = json!({ "code": code, "code_verifier": pkce.verifier });
+        let signed_in = as_app(&app, "/auth/app-handoff/exchange", &proof, None, &agent).await;
+        let cookie = signed_in.cookie().unwrap();
+        let listed = app.get("/me/sessions", &cookie).await.body;
+        let all = listed["data"].as_array().unwrap();
+        let own = all.iter().find(|s| s["current"] == true).unwrap();
+        assert_eq!(own["user_agent"], kept);
+
+        let path = "/me/sessions/revoke-all";
+        as_app(&app, path, &json!({}), Some(&cookie), &agent).await;
+        let log = "/instance/audit-log?action=user.sessions_revoke";
+        let events = app.get(log, &cookie).await.body;
+        let mut events = events["data"].as_array().unwrap().iter();
+        assert!(events.any(|e| e["user_agent"] == kept));
+    }
     s.cleanup().await;
 }

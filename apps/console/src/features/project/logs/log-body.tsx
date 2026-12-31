@@ -38,6 +38,7 @@ import { useProviders } from "~/kaeso/providers";
 import { shownCost } from "~/format/currency";
 import { curlCommand } from "./curl";
 import { describeUserAgent } from "~/format/user-agent";
+import { Id, NamedId } from "~/kaeso/named-id";
 import { clientLabel, clientName } from "~/format/clients";
 import { ClientName } from "~/kaeso/client-name";
 import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
@@ -204,26 +205,6 @@ const STATUS_OF_KIND: Record<string, readonly number[]> = {
 
 const restatesStatus = (kind: string, status: number) => !!STATUS_OF_KIND[kind]?.includes(status);
 
-function Id({ children }: { children: string }) {
-  return (
-    <Text mono variant="small">
-      {children}
-    </Text>
-  );
-}
-
-function Named({ name, id }: { name: string; id: string }) {
-  if (name === id) return <Id>{id}</Id>;
-  return (
-    <>
-      <span className="me-8">{name}</span>
-      <Text mono variant="small" tone="secondary" className="inline-block">
-        {id}
-      </Text>
-    </>
-  );
-}
-
 // The session, prompt and agent of the client app that sent the request, each a filter away from the requests it shares them with.
 function ClientSessionSection({ session: c, onFilter }: { session: LogClientSessionView; onFilter: (filter: InspectorFilter) => void }) {
   const only = (filter: InspectorFilter) => () => onFilter({ client_prompt: undefined, client_agent: undefined, ...filter });
@@ -266,7 +247,7 @@ function ClientSessionSection({ session: c, onFilter }: { session: LogClientSess
                 label={t("logs.inspector.onlyAgent", "Show only this agent's requests")}
                 onFilter={only({ client_session: c.id, client_agent: c.agent_id })}
               >
-                <Named name={c.agent_type ?? c.agent_id} id={c.agent_id} />
+                <NamedId name={c.agent_type ?? c.agent_id} id={c.agent_id} />
               </Filtered>
             ) : (
               agentLabel(null, null)
@@ -554,10 +535,10 @@ function Overview({
                 <Filtered label={t("logs.inspector.onlyModel", "Show only requests to this model")} onFilter={only({ model: e.model, provider: e.provider })}>
                   {targets.model ? (
                     <Link href={targets.model}>
-                      <Named name={name} id={e.model} />
+                      <NamedId name={name} id={e.model} />
                     </Link>
                   ) : (
-                    <Named name={name} id={e.model} />
+                    <NamedId name={name} id={e.model} />
                   )}
                 </Filtered>
               ),
@@ -826,7 +807,7 @@ function Overview({
               : []),
             {
               label: t("logs.column.userAgent", "User agent"),
-              value: e.user_agent && <Named name={describeUserAgent(e.user_agent)} id={e.user_agent} />,
+              value: e.user_agent && <NamedId name={describeUserAgent(e.user_agent)} id={e.user_agent} />,
               ...(e.user_agent ? { copy: e.user_agent } : {}),
             },
             ...(e.tags.length

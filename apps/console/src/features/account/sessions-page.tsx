@@ -12,6 +12,8 @@ import { sessionMethodLabel } from "~/format/labels";
 import { describeUserAgent } from "~/format/user-agent";
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
+import { Pieces } from "~/kaeso/pieces";
+import { deviceIcon } from "./device-icon";
 
 export function SessionsPage() {
   const sessions = useQuery(mySessionsQuery);
@@ -30,6 +32,7 @@ export function SessionsPage() {
   const row = (s: SessionListItem) => (
     <SettingsRow
       key={s.id}
+      icon={deviceIcon(s.user_agent)}
       title={
         <span className="flex flex-wrap items-center gap-8">
           {describeUserAgent(s.user_agent)}
@@ -37,11 +40,15 @@ export function SessionsPage() {
           {s.second_factor && <Badge>{t("account.twoFactorBadge", "Two-factor")}</Badge>}
         </span>
       }
-      description={t("account.sessionDetail", "{address}\u00a0· signed in {signedIn}\u00a0· used {used}", {
-        address: s.ip ?? t("account.unknownAddress", "Unknown address"),
-        signedIn: formatRelative(s.signed_in_at),
-        used: formatRelative(s.last_used_at),
-      })}
+      description={
+        <Pieces>
+          {t("account.sessionDetail", "{address} · used {used} · signed in {signedIn}", {
+            address: s.ip ?? t("account.unknownAddress", "Unknown address"),
+            used: formatRelative(s.last_used_at),
+            signedIn: formatRelative(s.signed_in_at),
+          })}
+        </Pieces>
+      }
       control={
         s.current ? undefined : (
           <Button size="sm" variant="ghost" onClick={() => end(s)}>
@@ -138,7 +145,7 @@ function SignOutEverywhereDialog({ others, open, onOpenChange }: { others: numbe
       title={t("account.signOutEverywhereConfirm", "Sign out everywhere else?")}
       description={t(
         "account.signOutEverywhereConfirmHint",
-        "{count, plural, one {# other browser is} other {# other browsers are}} signed out; this one stays signed in.",
+        "{count, plural, one {# other session ends} other {# other sessions end}}; this one stays signed in.",
         { count: others },
       )}
       confirmLabel={t("account.signOutAll", "Sign out all")}
