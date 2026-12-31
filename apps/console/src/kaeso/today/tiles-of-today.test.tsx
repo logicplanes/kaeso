@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { OverviewMonth } from "~/api/generated/types";
 import { moneyIn } from "~/format/currency";
@@ -88,6 +88,33 @@ describe("the large dial", () => {
     fireEvent.keyDown(slider(), { key: "ArrowRight" });
     expect(said()).toBe("00:00–00:15: 1");
     expect(screen.getAllByRole("rowheader", { name: "02:00" })).toHaveLength(2);
+  });
+
+  it("draws every stroke when the page stays open into a day of 25 hours", async () => {
+    const at = (day: object, count: number): typeof TODAY => ({
+      ...TODAY,
+      ...day,
+      quarters: [usedIn(1)],
+      usual: { ...TODAY.usual!, quarters: Array.from({ length: count }, () => usedIn(4)) },
+    });
+    const long = at({ starts_at: "2026-10-24T22:00:00Z", ends_at: "2026-10-25T23:00:00Z" }, 100);
+    function Open() {
+      const [today, setToday] = useState(at({}, 96));
+      return (
+        <>
+          <Dial today={today} now={0.5} zone="Europe/Berlin" />
+          <button onClick={() => setToday(long)}>Midnight</button>
+        </>
+      );
+    }
+    vi.stubGlobal("matchMedia", (media: string) => ({ matches: media.includes("reduce"), media, addEventListener: () => {}, removeEventListener: () => {} }));
+    await renderUi(<Open />);
+    const ends = () => [...slider().querySelectorAll("line")].flatMap((line) => ["x1", "y1", "x2", "y2"].map((end) => Number(line.getAttribute(end))));
+    fireEvent.click(screen.getByRole("button", { name: "Midnight" }));
+    expect(slider()).toHaveAttribute("aria-valuemax", "99");
+    expect(ends().filter(Number.isNaN)).toEqual([]);
+    await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    expect(ends().filter(Number.isNaN)).toEqual([]);
   });
 
   it("tells the quarter hour under the pointer: what was, what failed and what usually comes", async () => {

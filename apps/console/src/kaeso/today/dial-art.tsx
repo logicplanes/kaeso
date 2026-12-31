@@ -57,7 +57,8 @@ function useGlide(target: readonly number[]): readonly number[] {
   const key = target.map((v) => v.toFixed(4)).join();
   useEffect(() => {
     const to = key.split(",").map(Number);
-    const from = current.current;
+    // The day the clocks go back has more quarters than the one before it, and those come from nowhere.
+    const from = current.current.length === to.length ? current.current : to;
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const begun = performance.now();
     let frame = requestAnimationFrame(function step(at) {
@@ -70,7 +71,7 @@ function useGlide(target: readonly number[]): readonly number[] {
     });
     return () => cancelAnimationFrame(frame);
   }, [key]);
-  return now;
+  return now.length === target.length ? now : target;
 }
 
 /** A day as fine strokes, midnight on top: blue what was, its outer end red by as much as failed. What has not come yet is drawn as it usually is, and faint. */
