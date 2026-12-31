@@ -4,8 +4,18 @@ import { shiftDay } from "./period";
 /** A moment, as the API writes it or as a number. */
 type Moment = string | number | Date;
 
+/** The zone, or none, which means this computer's, where the browser is older than the zone and would refuse to write a time in it. */
+export function knownZone(zone: string | undefined): string | undefined {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return zone;
+  } catch {
+    return undefined;
+  }
+}
+
 const writer = (zone: string | undefined, language: string, options: Intl.DateTimeFormatOptions) => {
-  const format = new Intl.DateTimeFormat(language, { ...options, timeZone: zone });
+  const format = new Intl.DateTimeFormat(language, { ...options, timeZone: knownZone(zone) });
   return (at: Moment): string => format.format(new Date(at));
 };
 
