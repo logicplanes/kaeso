@@ -67,7 +67,7 @@ order: 7
 | `reasoning.effort` | `reasoning.effort` 类型化 | 来自其他方言时（参见[推理](reasoning.md)）：显式推理强度原样使用；Anthropic `thinking.disabled` → `none`；预算 → `low`（低于 4,096）、`medium`（4,096 到 16,383）、`high`（16,384 及以上），与[推理强度与预算](reasoning.md#推理强度与预算)一致。取值从 `none` 到 `max`；未知值为 `ReasoningEffort::Other`。 |
 | `reasoning.summary` | `reasoning.summary` 类型化 | `auto`/`concise`/`detailed`/其他。开启思考且 `display` 非 `omitted` 的 Anthropic 请求，以及带 OpenRouter `reasoning` 对象且未设 `exclude: true` 的 Chat 请求，均得 `summary: "auto"`（[可读推理与摘要](reasoning.md#可读推理与摘要)）。不适用于 `/v1/responses/input_tokens`。未验证组织的 OpenAI 错误原样传给应用。 |
 | `reasoning.max_tokens`、`enabled`、`exclude` | `reasoning` 类型化 | OpenRouter 字段：预算、自适应/关闭及在回复中隐藏推理（保留 `reasoning_tokens`）；冲突为 `InvalidRequest`（[OpenAI Chat](openai-chat.md#请求createchatcompletionrequest)）。 |
-| `reasoning.mode`（`standard`/`pro`）、`reasoning.context`、`reasoning.generate_summary`（已弃用） | `ReasoningConfig` 的 extras | 与 KPP 的 `ReasoningMode`（Anthropic 思考的开或关）不是同一概念。 |
+| `reasoning.mode`（`standard`/`pro`）、`reasoning.context`、`reasoning.generate_summary`（已弃用） | `ReasoningConfig` 的 extras | 与 KPP 的 `ReasoningMode`（Anthropic 思考的开或关）不是同一概念。`context` 仅供 OpenAI 模型。 |
 | `reasoning` `{}` | `reasoning` = 空配置 | 形式标记 `object`。 |
 | `include[]` `"reasoning.encrypted_content"` | `reasoning.include_encrypted` 类型化 | 没有 `reasoning` 对象时：配置上的形式标记 `no_object`。来自其他方言的请求只要（经推理强度换算后）发送了 `none` 以外的推理强度，就总会请求它；当 `EgressCtx::reasoning = Some(true)` 时，没有推理强度的 Anthropic `adaptive` 或 `enabled` 思考也会请求它（参见[可读推理与摘要](reasoning.md#可读推理与摘要)）。在 `store: false` 下，这是在下一轮交还推理的唯一途径（参见[推理数据块](reasoning.md#推理数据块)）。 |
 | `include[]` 其他值 | extras `include`（整个列表） | `message.output_text.logprobs`、`web_search_call.action.sources` 等。 |
@@ -367,16 +367,17 @@ order: 7
 
 `openai_responses::for_chatgpt_plan` 会为通过 Sign in with ChatGPT 提供 ChatGPT 套餐的 Responses 路由改写 `GenerateRequest`（[预览版限制](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)）。网关会对属于 ChatGPT 账户的服务商密钥调用它。
 
-- 它会省略 `background`、`conversation`、`max_output_tokens`、`max_tool_calls`、`metadata`、`moderation`、`multi_agent`、`prompt`、`prompt_cache_retention`、`safety_identifier`、`temperature`、`top_logprobs`、`top_p`、`truncation`、`user` 和 `previous_response_id`。这涉及类型化字段、extras 字段，以及形式标记 `set`、`unset` 和 `canon` 中显式的默认值和 null。
-- 它会省略 Anthropic 网页搜索工具的 `max_uses`，否则该字段会变为 `max_tool_calls`（[托管网页搜索](hosted-web-search.md)）。
+- 它会省略 `background`、`conversation`、`max_output_tokens`、`max_tool_calls`、`metadata`、`moderation`、`multi_agent`、`prompt`、`prompt_cache_retention`、`safety_identifier`、`temperature`、`top_logprobs`、`top_p`、`truncation`、`user` 和 `previous_response_id`，包括类型化字段、extras 以及 `set`、`unset`、`canon` 中显式的默认值和 null。
+- 它会省略 Anthropic 网页搜索工具的 `max_uses`，否则它会变为 `max_tool_calls`（[托管网页搜索](hosted-web-search.md)）。
 - 网关自行在应用的输出上限处结束回复：达到估算的上限时关闭未结束的块，以 `StopReason::MaxTokens` 停止并取消流；`kaeso-adapted` 列出应用的字段。
 - 它会设置 `stream: true` 和 `store: false`。
-- 它会删除形式标记 `input`，因此 `input` 为数组。若某个开头的项角色为 `system`，它还会删除形式标记 `system_items` 和 `instructions`，开头的系统文本成为 `instructions`；Codex 发送的开头 `developer` 项保留其结构和 ID。其他系统消息会失去 `role` 覆盖，并作为 `developer` 消息写出，因为该路由拒绝 `system` 项。
+- 它会删除形式标记 `input`，因此 `input` 为数组。若某个开头的项角色为 `system`，它还会删除形式标记 `system_items` 和 `instructions`，开头的系统文本成为 `instructions`；Codex 发送的开头 `developer` 项保留其结构和 ID。该路由拒绝 `system` 项，因此其他系统消息失去 `role` 覆盖，写成 `developer` 消息。
+- 该路由拒绝的 `configuration_update` 项，其强度此时已是[请求的强度](codex.md#以-openai-为名的-codex)。
 - 它把 Codex 的 `agent_message` 项变成该路由接受的消息和调用，并返回它们的名称，用于 `kaeso-adapted`（[Codex 智能体消息](codex.md#智能体消息)）。
 
-该路由还会拒绝音频、`image_generation_call` 和 `configuration_update` 项，以及工具输出中的 `encrypted_content`（`subscription_sharing_unsupported_capability`）。网关随后会使用项目的下一个密钥或别名的下一步，并且不会让该账户等待；如果没有，应用会收到 OpenAI 的错误。
+该路由还会拒绝音频、`image_generation_call` 项，以及工具输出中的 `encrypted_content`（`subscription_sharing_unsupported_capability`）。网关随后使用项目的下一个密钥或别名的下一步，不让该账户等待；都没有时，应用收到 OpenAI 的错误。
 
-由于这条路由只支持流式，当应用的请求不是流式时，网关会把它的流汇总成一个回复：最后一个事件的 `response`，其 `output` 由 `response.output_item.done` 发送的项目组成（`StreamDecoder::whole`）。如果因为达到应用的 `max_output_tokens` 而由 Kaeso 自己结束流，回复则由到那时为止的事件拼成，KPP 未建模的项目（例如 `web_search_call`）在其中同样是已完成的项目（`dispatch::finished_item`）。只属于流的事件（例如 `response.queued` 和 `response.web_search_call.searching`）在两种情况下都不会出现在回复中。
+该路由只支持流式，应用的请求不是流式时，网关会把流汇总成一个回复：最后一个事件的 `response`，其 `output` 由 `response.output_item.done` 发送的项目组成（`StreamDecoder::whole`）。Kaeso 因应用的 `max_output_tokens` 自行结束流时，回复由此前的事件拼成，KPP 未建模的项目（例如 `web_search_call`）同样是已完成的项目（`dispatch::finished_item`）。只属于流的事件（例如 `response.queued` 和 `response.web_search_call.searching`）不进入回复。
 
 ## 使用此格式的服务商
 

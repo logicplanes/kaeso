@@ -23,10 +23,10 @@ use crate::wire::{StringOr, to_body, type_tag};
 pub(super) const INPUT: &str = "input";
 const NATIVE: &str = "native";
 const USER_KEY: &str = "user_key";
-const NO_OBJECT: &str = "no_object";
+pub(super) const NO_OBJECT: &str = "no_object";
 const NO_MODEL: &str = "no_model";
-const OBJECT: &str = "object";
-const ENCRYPTED: &str = "reasoning.encrypted_content";
+pub(super) const OBJECT: &str = "object";
+pub(super) const ENCRYPTED: &str = "reasoning.encrypted_content";
 
 pub(crate) struct Names<'a> {
     ctx: Option<&'a mut EgressCtx>,

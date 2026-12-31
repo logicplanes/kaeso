@@ -36,7 +36,7 @@ fn refused(path: &str) -> bool {
     REFUSED.contains(&path.split('.').next().unwrap_or(path))
 }
 
-fn forget(extras: &mut Extras, drop: impl Fn(&str) -> bool) {
+pub(super) fn forget(extras: &mut Extras, drop: impl Fn(&str) -> bool) {
     extras.fields.retain(|path, _| !drop(path));
     for map in [SET, CANON] {
         if let Some(Value::Object(entries)) = extras.form.get_mut(map) {
@@ -56,8 +56,9 @@ fn forget(extras: &mut Extras, drop: impl Fn(&str) -> bool) {
 /// that OpenAI doesn't store, sends `input` as an array, and sends every system text as
 /// `instructions` or a `developer` message, since the route refuses `system` items. Leading
 /// `developer` items that need no change keep their own shape and ids. Codex's `agent_message`
-/// items, which the route refuses, become items it takes; the names of the converted messages
-/// come back, for `kaeso-adapted`.
+/// items, which the route refuses, become items it takes; the names of what was converted come
+/// back, for `kaeso-adapted`. The route refuses `configuration_update` items too, so
+/// [`super::apply_effort_changes`] comes first.
 ///
 /// # Errors
 ///

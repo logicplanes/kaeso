@@ -151,6 +151,7 @@ const NOT_READ: &[(&str, &[&str])] = &[
             "**.serviceTier",
             "client_metadata.**",
             "include.**",
+            "stream_options.**",
             "previous_response_id",
             "**.prompt_cache_key",
             "**.prompt_cache_retention",

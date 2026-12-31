@@ -34,6 +34,8 @@ For models whose entry in Codex's catalogue sets `use_responses_lite`, such as t
 
 An item whose `tools` can't be read is refused with `param: "input"`, except by OpenAI, which judges it itself. Fixtures: `openai_responses/requests/codex-additional-tools.json` and, after a switch to another model, `codex-additional-tools-model-switch.json`.
 
+For the same models Codex asks with `reasoning.context: "all_turns"`, under any name of its provider, that the model sees all its earlier reasoning again. Models from GPT-5.6 on do so by themselves. OpenAI, custom providers and OpenAI's models at other Responses providers get the setting as sent. For every other model, and in every other format, it is left out and named in `kaeso-left-out`.
+
 ## Agent messages
 
 When Codex runs subagents, the agents write to each other with `agent_message` input items: the root agent's task to a subagent (`NEW_TASK`) and each agent's answers, with an `author` and a `recipient` path such as `/root/request_path`. Only OpenAI reads them. Every other provider, in every format, gets each as a message:
@@ -89,6 +91,18 @@ OpenAI replaces the start of a long conversation with a `compaction` or `context
 - **A generated image** becomes a line of the assistant's with its description, `[Generated an image: …]`, without the image. SpaceX gets the item as sent.
 
 A `compaction_trigger` asks the provider for such a summary. Codex sends it when its provider is named `OpenAI` or has `remote_compaction = "v2"`. Only OpenAI can answer it, so it is `Unsupported` everywhere else, with a message that names the setting to change. Fixture: `openai_responses/requests/codex-compacted.json`.
+
+## Codex under the name OpenAI
+
+Codex decides by the name of its provider what it sends. If the provider is called `OpenAI`, as it still is when `openai_base_url` points at a gateway, Codex writes things for OpenAI alone into every request, whatever model answers. OpenAI gets them as sent, and so do custom providers, which can be a proxy in front of it. Every other provider, in every format, gets the request as Codex writes it under any other name:
+
+- **Codex's record of an item**, `internal_chat_message_metadata_passthrough`, holds its turn, its time and the kinds of its parts. It is left out, and no header names it, because only Codex reads it.
+- **`stream_options.reasoning_summary_delivery`**, which decides when the summaries of the reasoning come, is left out and named in `kaeso-left-out`.
+- **Encrypted tokens**, the `encrypted_content` of a message or a call, are left out with the `include` that asks for them, `output.encrypted_content`, and each is named once. The text and the arguments stand beside them. Another Responses provider gets back tokens of its own, unless they start with `gAAAAA` as OpenAI's do.
+- **Encrypted arguments**, which `encrypted_function_args` names, become a note that only OpenAI's models can read them, and `kaeso-left-out` names the call, such as `tool call call_…`.
+- **A changed effort.** Codex keeps the thread's first effort in `reasoning.effort` and writes each later one into the conversation, as a `configuration_update` item. The effort of the last one becomes the request's and is fitted to the model's levels like any other. This also holds for a ChatGPT plan, whose route refuses the item. If the plan's model knows no such effort, the project's next key is asked.
+
+Fixtures: `openai_responses/requests/codex-named-openai.json` and `codex-named-openai-gpt.json`.
 
 ## One tool call at a time
 

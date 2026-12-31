@@ -4145,3 +4145,303 @@ fn audio_reaches_the_models_that_take_it() {
         );
     }
 }
+
+const METADATA: &str = "internal_chat_message_metadata_passthrough";
+
+// As Codex writes the same request for a provider it doesn't know under the name OpenAI, without
+// `reasoning.context`, which it sends under any name.
+fn as_for_another_name(body: &Value) -> Value {
+    let mut body = body.clone();
+    body.as_object_mut().unwrap().remove("stream_options");
+    if let Some(reasoning) = body["reasoning"].as_object_mut() {
+        reasoning.remove("context");
+    }
+    let (updates, mut input): (Vec<Value>, Vec<Value>) =
+        serde_json::from_value::<Vec<Value>>(body["input"].take())
+            .unwrap()
+            .into_iter()
+            .partition(|i| i["type"] == "configuration_update");
+    if let Some(last) = updates.last() {
+        body["reasoning"]["effort"] = last["reasoning"]["effort"].clone();
+    }
+    for item in &mut input {
+        item.as_object_mut().unwrap().remove(METADATA);
+    }
+    body["input"] = json!(input);
+    body
+}
+
+fn custom_openai(req: &Request) -> EgressCtx {
+    EgressCtx::new(req)
+        .with_responses_profile(ResponsesProfile::compatible("OpenAI").openai_items())
+}
+
+#[test]
+fn a_codex_that_knows_kaeso_as_openai_reaches_every_provider() {
+    for (name, named) in [
+        (
+            "codex-named-openai",
+            "stream_options.reasoning_summary_delivery",
+        ),
+        ("codex-named-openai-gpt", "reasoning.context"),
+    ] {
+        let body = codex(name);
+        // Kaeso sends Bedrock no effort. For a model that lists no levels the gateway has left it
+        // out by then, and for one that lists some it refuses the request.
+        let mut settled = as_for_another_name(&body);
+        settled["reasoning"] = body["reasoning"].clone();
+        settled["reasoning"]
+            .as_object_mut()
+            .unwrap()
+            .remove("effort");
+        settled["stream_options"] = body["stream_options"].clone();
+        for (body, to_bedrock) in [(&body, false), (&settled, true)] {
+            let (req, other) = (decode(body), decode(&as_for_another_name(body)));
+            let expected = everywhere_but_openai(&other);
+            for ((provider, target, mut ctx), (_, _, mut as_other)) in everywhere_but_openai(&req)
+                .into_iter()
+                .zip(expected)
+                .filter(|((_, target, _), _)| (*target == B) == to_bedrock)
+            {
+                let sent = send(target, &req, &mut ctx)
+                    .unwrap_or_else(|e| panic!("{name}, {provider}: {e}"));
+                assert!(!sent.to_string().contains(METADATA), "{provider}: {sent}");
+                assert_eq!(
+                    sent,
+                    send(target, &other, &mut as_other).unwrap(),
+                    "{name}, {provider}"
+                );
+                let more: Vec<&String> = ctx
+                    .left_out
+                    .iter()
+                    .filter(|n| !as_other.left_out.contains(n))
+                    .collect();
+                assert_eq!(more, [named], "{name}, {provider}");
+                assert_eq!(ctx.adapted, as_other.adapted, "{name}, {provider}");
+            }
+        }
+
+        let req = decode(&body);
+        // A custom provider may be OpenAI at an address of its own.
+        for (provider, mut ctx) in [("OpenAI", openai(&req)), ("custom", custom_openai(&req))] {
+            let sent = send(R, &req, &mut ctx).unwrap();
+            for field in ["stream_options", "reasoning", "include"] {
+                assert_eq!(sent[field], body[field], "{name}, {provider}");
+            }
+            let written = body["input"].as_array().unwrap();
+            for item in sent["input"].as_array().unwrap() {
+                let ours =
+                    provider == "custom" && item["type"].to_string().contains("function_call");
+                assert!(ours || written.contains(item), "{name}, {provider}: {item}");
+            }
+            assert_eq!(
+                sent["input"]
+                    .to_string()
+                    .matches("configuration_update")
+                    .count(),
+                body["input"]
+                    .to_string()
+                    .matches("configuration_update")
+                    .count(),
+                "{name}, {provider}"
+            );
+            assert!(ctx.left_out.is_empty(), "{provider}: {:?}", ctx.left_out);
+        }
+    }
+}
+
+#[test]
+fn which_earlier_reasoning_the_model_sees_is_a_setting_of_openais_models() {
+    let sent_as = |reasoning: Value,
+                   include: Value,
+                   target,
+                   ctx: &dyn Fn(&Request) -> EgressCtx| {
+        let req = decode(&json!({
+            "model": "m", "input": "Look at the files.", "include": include, "reasoning": reasoning,
+        }));
+        sent_with(target, &req, ctx(&req))
+    };
+    let all_turns = json!({ "effort": "high", "context": "all_turns" });
+    let named = ["reasoning.context".to_owned()];
+    let of_family = |family: Option<&'static str>| {
+        move |req: &Request| {
+            let ctx =
+                EgressCtx::new(req).with_responses_profile(ResponsesProfile::compatible("Azure"));
+            match family {
+                Some(family) => ctx.with_family(family),
+                None => ctx,
+            }
+        }
+    };
+
+    for family in ["gpt", "gpt-sol", "o-mini"] {
+        let (sent, left_out) = sent_as(all_turns.clone(), json!([]), R, &of_family(Some(family)));
+        assert_eq!(sent["reasoning"], all_turns, "{family}");
+        assert!(left_out.is_empty(), "{family}: {left_out:?}");
+    }
+    for family in [
+        None,
+        Some("grok"),
+        Some("gpt-oss"),
+        Some("gpt-oss-safeguard"),
+    ] {
+        let (sent, left_out) = sent_as(all_turns.clone(), json!([]), R, &of_family(family));
+        assert_eq!(sent["reasoning"], json!({ "effort": "high" }), "{family:?}");
+        assert_eq!(left_out, named, "{family:?}");
+    }
+    // Another format has no such setting, whatever model answers.
+    let chat = |req: &Request| mistral(req).with_family("gpt");
+    let (sent, left_out) = sent_as(all_turns, json!([]), C, &chat);
+    assert!(!sent.to_string().contains("all_turns"), "{sent}");
+    assert_eq!(left_out, named);
+
+    // Nothing stays of a `reasoning` that held only this setting.
+    let encrypted = json!(["reasoning.encrypted_content"]);
+    for include in [json!([]), encrypted] {
+        let alone = json!({ "context": "all_turns" });
+        let (sent, left_out) = sent_as(alone, include.clone(), R, &xai);
+        assert!(sent.get("reasoning").is_none(), "{sent}");
+        assert_eq!(sent["include"], include, "{sent}");
+        assert_eq!(left_out, named);
+
+        // An effort that didn't come with the setting stays.
+        let req = decode(&json!({
+            "model": "m",
+            "include": include,
+            "reasoning": { "context": "all_turns" },
+            "input": [
+                user_turn("Look at the files."),
+                { "type": "configuration_update", "reasoning": { "effort": "high" } },
+                user_turn("Go on."),
+            ],
+        }));
+        let (sent, left_out) = sent_with(R, &req, xai(&req));
+        assert_eq!(sent["reasoning"], json!({ "effort": "high" }), "{sent}");
+        assert_eq!(left_out, named);
+        let (sent, left_out) = sent_with(C, &req, mistral(&req));
+        assert_eq!(sent["reasoning_effort"], "high", "{sent}");
+        assert!(left_out.contains(&named[0]), "{left_out:?}");
+    }
+}
+
+#[test]
+fn the_tokens_openai_encrypted_stay_with_openai_and_the_text_beside_them_goes_on() {
+    let tokens = "gAAAAABn".repeat(16);
+    let own = "own-tokens.v1";
+    let conversation = |tokens: &str| {
+        json!({
+            "model": "m",
+            "include": ["reasoning.encrypted_content", "output.encrypted_content"],
+            "input": [
+                user_turn("Look at the files."),
+                { "type": "message", "role": "assistant", "encrypted_content": tokens, "content": [{ "type": "output_text", "text": "I'll look." }] },
+                { "type": "function_call", "call_id": "call_1", "name": "record", "arguments": "{\"take\":1}", "encrypted_content": tokens },
+                { "type": "function_call_output", "call_id": "call_1", "output": "Twelve files." },
+                { "type": "custom_tool_call", "call_id": "call_2", "name": "exec", "input": "text(1)", "encrypted_content": tokens },
+                { "type": "custom_tool_call_output", "call_id": "call_2", "output": "1" },
+                user_turn("Thanks."),
+            ],
+            "tools": [named_function("record", "Records.")],
+        })
+    };
+    let body = conversation(&tokens);
+    let req = decode(&body);
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let text = sent.to_string();
+        assert!(!text.contains("gAAAAA"), "{name}: {sent}");
+        assert!(!text.contains("output.encrypted_content"), "{name}: {sent}");
+        for stays in ["I'll look.", "take", "Twelve files.", "text(1)"] {
+            assert!(text.contains(stays), "{name}, {stays}: {sent}");
+        }
+        assert_eq!(
+            ctx.left_out,
+            ["encrypted_content", "output.encrypted_content"],
+            "{name}"
+        );
+    }
+    let sent = send(R, &req, &mut openai(&req)).unwrap();
+    assert_eq!(sent["input"], body["input"]);
+    assert_eq!(sent["include"], body["include"]);
+    let mut custom = custom_openai(&req);
+    let sent = send(R, &req, &mut custom).unwrap();
+    for i in 1..4 {
+        assert_eq!(sent["input"][i], body["input"][i]);
+    }
+    assert_eq!(sent["include"], body["include"]);
+    assert!(custom.left_out.is_empty(), "{:?}", custom.left_out);
+
+    // What another Responses provider returned with a call is its own, and goes back to it.
+    let req = decode(&conversation(own));
+    let mut azure =
+        EgressCtx::new(&req).with_responses_profile(ResponsesProfile::compatible("Azure"));
+    let sent = send(R, &req, &mut azure).unwrap();
+    assert_eq!(sent["input"][1]["encrypted_content"], own);
+    assert_eq!(sent["input"][2]["encrypted_content"], own);
+    for (name, target) in [("Anthropic", A), ("Gemini", G), ("Bedrock", B)] {
+        let sent = send(target, &req, &mut EgressCtx::new(&req)).unwrap();
+        assert!(!sent.to_string().contains(own), "{name}: {sent}");
+    }
+}
+
+#[test]
+fn an_encrypted_part_of_a_message_keeps_its_text_at_a_responses_provider() {
+    let part = json!({ "type": "encrypted_content", "encrypted_content": "gAAAAABn".repeat(16) });
+    let mut said = user_turn("Read this too.");
+    said["content"].as_array_mut().unwrap().push(part.clone());
+    said[METADATA] = json!({ "turn_id": "turn_1" });
+    let req = decode(&json!({ "model": "m", "input": [said] }));
+    let azure = EgressCtx::new(&req).with_responses_profile(ResponsesProfile::compatible("Azure"));
+    for (name, ctx) in [("Azure", azure), ("custom", custom_openai(&req))] {
+        let (sent, left_out) = sent_with(R, &req, ctx);
+        assert_eq!(sent["input"][0]["content"][1], part, "{name}: {sent}");
+        assert!(left_out.is_empty(), "{name}: {left_out:?}");
+    }
+}
+
+#[test]
+fn an_argument_openai_encrypted_leaves_a_note_in_its_call() {
+    let ciphertext = "gAAAAABn".repeat(16);
+    let arguments = json!({ "task_name": "prices", "message": ciphertext }).to_string();
+    let body = |encrypted: Value, arguments: &str| {
+        json!({
+            "model": "m",
+            "input": [
+                user_turn("Check the prices."),
+                { "type": "function_call", "call_id": "call_1", "name": "spawn_agent", "arguments": arguments, "encrypted_function_args": encrypted },
+                { "type": "function_call_output", "call_id": "call_1", "output": "Started." },
+                user_turn("Thanks."),
+            ],
+            "tools": [named_function("spawn_agent", "Starts an agent.")],
+        })
+    };
+    let whole = body(json!(["message"]), &arguments);
+    let req = decode(&whole);
+    for (name, target, mut ctx) in everywhere_but_openai(&req) {
+        let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let text = sent.to_string();
+        assert!(!text.contains("gAAAAA"), "{name}: {sent}");
+        assert!(!text.contains("encrypted_function_args"), "{name}: {sent}");
+        assert!(
+            text.contains("[This text is encrypted, and only OpenAI's models can read it.]")
+                && text.contains("prices"),
+            "{name}: {sent}"
+        );
+        assert_eq!(ctx.left_out, ["tool call call_1"], "{name}");
+    }
+    let sent = send(R, &req, &mut openai(&req)).unwrap();
+    assert_eq!(sent["input"], whole["input"]);
+    let sent = send(R, &req, &mut custom_openai(&req)).unwrap();
+    assert_eq!(sent["input"], whole["input"]);
+
+    // Codex marks a message it sent in plain text with an empty list.
+    let plain = json!({ "task_name": "prices", "message": "Count them." }).to_string();
+    for names in [json!([]), json!(["message"])] {
+        let req = decode(&body(names, &plain));
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            let sent = send(target, &req, &mut ctx).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert!(sent.to_string().contains("Count them."), "{name}: {sent}");
+            assert!(ctx.left_out.is_empty(), "{name}: {:?}", ctx.left_out);
+        }
+    }
+}

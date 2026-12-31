@@ -2542,6 +2542,264 @@ expression: outcomes
     },
     "path": "/v1/messages"
   },
+  "codex-named-openai": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "<environment_context><shell>zsh</shell></environment_context>",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "How many files are here?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_files",
+              "input": {
+                "cmd": "ls | wc -l"
+              },
+              "name": "exec_command",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "Process exited with code 0\nOutput:\n12\n",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_files",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "There are 12 files.",
+              "type": "text"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Which one is the largest?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "claude-sonnet-5-5",
+      "stream": true,
+      "system": [
+        {
+          "text": "You are Codex, an agent that works in a shared workspace.",
+          "type": "text"
+        },
+        {
+          "text": "<skills_instructions>No skills.</skills_instructions>",
+          "type": "text"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "<permissions instructions>Commands run in a sandbox.</permissions instructions>",
+          "type": "text"
+        }
+      ],
+      "tool_choice": {
+        "disable_parallel_tool_use": false,
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Runs a command.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "cmd": {
+                "description": "Shell command to execute.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "cmd"
+            ],
+            "type": "object"
+          },
+          "name": "exec_command",
+          "strict": false
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "codex-named-openai-gpt": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "How many files are here?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "id": "call_files",
+              "input": {
+                "input": "text(await tools.exec_command({cmd: \"ls | wc -l\"}))"
+              },
+              "name": "functions__exec",
+              "type": "tool_use"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "content": [
+                {
+                  "text": "Script completed\nOutput:\n",
+                  "type": "text"
+                },
+                {
+                  "text": "12",
+                  "type": "text"
+                }
+              ],
+              "tool_use_id": "call_files",
+              "type": "tool_result"
+            }
+          ],
+          "role": "user"
+        },
+        {
+          "content": [
+            {
+              "text": "There are 12 files.",
+              "type": "text"
+            }
+          ],
+          "role": "assistant"
+        },
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Which one is the largest?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "gpt-6.2-sol",
+      "output_config": {
+        "effort": "high"
+      },
+      "stream": true,
+      "system": [
+        {
+          "text": "You are Codex, an agent that works in a shared workspace.",
+          "type": "text"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "text": "<multi_agent_mode>Work alone.</multi_agent_mode>",
+          "type": "text"
+        }
+      ],
+      "thinking": {
+        "type": "adaptive"
+      },
+      "tool_choice": {
+        "disable_parallel_tool_use": true,
+        "type": "auto"
+      },
+      "tools": [
+        {
+          "description": "Runs a script.\n\nThis tool takes free text: put the whole text in `input`, as the tool reads it. The text follows this Lark grammar:\n\nstart: /(.|\\n)+/",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "input": {
+                "description": "The tool's whole input text.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "input"
+            ],
+            "type": "object"
+          },
+          "name": "exec"
+        },
+        {
+          "cache_control": {
+            "type": "ephemeral"
+          },
+          "description": "Waits for a running script.",
+          "eager_input_streaming": true,
+          "input_schema": {
+            "additionalProperties": false,
+            "properties": {
+              "cell_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "cell_id"
+            ],
+            "type": "object"
+          },
+          "name": "wait",
+          "strict": false
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
   "codex-namespace-tools": {
     "body": {
       "max_tokens": 4096,

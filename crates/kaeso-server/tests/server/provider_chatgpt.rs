@@ -1728,6 +1728,76 @@ fn codex(name: &str, model: &str) -> Value {
 
 const CODEX_AGENTS: [&str; 2] = ["codex-subagent-encrypted-task", "codex-root-agent-messages"];
 
+fn codex_changed_to(effort: &str, model: &str) -> Value {
+    let mut body = codex("codex-named-openai-gpt", model);
+    let input = body["input"].as_array_mut().unwrap();
+    for item in input
+        .iter_mut()
+        .filter(|i| i["type"] == "configuration_update")
+    {
+        item["reasoning"]["effort"] = json!(effort);
+    }
+    body
+}
+
+// Codex keeps the thread's first effort in the request and says each later one in the
+// conversation, which the plan's route refuses.
+#[tokio::test]
+async fn an_effort_changed_in_a_codex_thread_is_fitted_to_the_plans_model() {
+    let p = plan().await;
+    p.app
+        .post(
+            &format!("{}/models", p.base()),
+            json!({ "provider": "openai", "model_id": "gpt-5" }),
+            Some(&p.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    // `gpt-5` lists no level above `high`.
+    for (model, effort, adapted) in [("gpt-5", "high", true), ("gpt-6.2-sol", "max", false)] {
+        let body = codex_changed_to("max", &format!("openai/{model}"));
+        let r = p.call("/v1/responses", false, body).await;
+        assert_eq!(r.status, StatusCode::OK, "{model}: {}", r.text());
+        let named = r.headers.get("kaeso-adapted");
+        let named = named.is_some_and(|h| h.to_str().unwrap().contains("reasoning.effort"));
+        assert_eq!(named, adapted, "{model}");
+
+        let sent: Value = serde_json::from_slice(&p.sent().last().unwrap().body).unwrap();
+        assert_eq!(sent["reasoning"]["effort"], effort, "{model}: {sent}");
+        let input = sent["input"].as_array().unwrap();
+        assert!(input.iter().all(|i| i["type"] != "configuration_update"));
+    }
+    p.services.cleanup().await;
+}
+
+// Codex writes `disabled` for its persistent mode, and no model lists it as a level.
+#[tokio::test]
+async fn a_changed_effort_the_plans_model_does_not_know_goes_to_an_api_key() {
+    let p = plan().await;
+    let body = codex_changed_to("disabled", "openai/gpt-6.2-sol");
+    let r = p.call("/v1/responses", false, body.clone()).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+    assert!(
+        r.text().contains("`disabled` is not one of them"),
+        "{}",
+        r.text()
+    );
+
+    p.api_key_behind_it().await;
+    let r = p.call("/v1/responses", false, body.clone()).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert!(p.sent().is_empty(), "the plan was asked");
+    let changes = |input: &[Value]| -> Vec<Value> {
+        let changes = input.iter().filter(|i| i["type"] == "configuration_update");
+        changes.cloned().collect()
+    };
+    let sent = changes(&input_of(p.api.received().last().unwrap()));
+    assert_eq!(sent, changes(body["input"].as_array().unwrap()));
+    p.expect_an_answer().await;
+    assert_eq!(p.sent().len(), 1, "the plan isn't held for other requests");
+    p.services.cleanup().await;
+}
+
 #[tokio::test]
 async fn codex_agents_work_on_a_plan() {
     let p = plan().await;

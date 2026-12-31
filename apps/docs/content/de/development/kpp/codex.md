@@ -34,6 +34,8 @@ Für Modelle, deren Eintrag im Katalog von Codex `use_responses_lite` setzt, etw
 
 Ein Item, dessen `tools` sich nicht lesen lässt, wird mit `param: "input"` abgelehnt, außer bei OpenAI, das selbst darüber urteilt. Fixtures: `openai_responses/requests/codex-additional-tools.json` und, nach dem Wechsel zu einem anderen Modell, `codex-additional-tools-model-switch.json`.
 
+Für dieselben Modelle verlangt Codex mit `reasoning.context: "all_turns"`, egal wie sein Anbieter heißt, dass das Modell sein ganzes früheres Reasoning wieder sieht. Modelle ab GPT-5.6 tun das von sich aus. OpenAI, eigene Anbieter und Modelle von OpenAI bei anderen Responses-Anbietern bekommen die Einstellung wie gesendet. Für jedes andere Modell und in jedem anderen Format fällt sie weg und wird in `kaeso-left-out` genannt.
+
 ## Agentennachrichten
 
 Wenn Codex Subagenten startet, schreiben sich die Agenten mit `agent_message`-Input-Items: die Aufgabe des Root-Agenten an einen Subagenten (`NEW_TASK`) und die Antworten jedes Agenten, mit einem Pfad als `author` und `recipient`, etwa `/root/request_path`. Nur OpenAI liest sie. Jeder andere Anbieter erhält sie in jedem Format als Nachrichten:
@@ -89,6 +91,18 @@ OpenAI ersetzt den Anfang eines langen Gesprächs durch ein `compaction`- oder `
 - **Ein erzeugtes Bild** wird eine Zeile des Assistenten mit seiner Beschreibung, `[Generated an image: …]`, ohne das Bild. SpaceX bekommt das Item so, wie es gesendet wurde.
 
 Ein `compaction_trigger` verlangt vom Anbieter eine solche Zusammenfassung. Codex sendet es, wenn sein Anbieter `OpenAI` heißt oder `remote_compaction = "v2"` hat. Nur OpenAI kann darauf antworten, daher ist es überall sonst `Unsupported`, mit einer Meldung, die die passende Einstellung nennt. Fixture: `openai_responses/requests/codex-compacted.json`.
+
+## Codex unter dem Namen OpenAI
+
+Codex entscheidet nach dem Namen seines Anbieters, was es sendet. Heißt der Anbieter `OpenAI`, auch wenn `openai_base_url` auf ein Gateway zeigt, schreibt Codex in jede Anfrage Angaben, die nur für OpenAI bestimmt sind, egal welches Modell antwortet. OpenAI bekommt sie wie gesendet, ebenso eigene Anbieter, die ein Proxy vor OpenAI sein können. Jeder andere Anbieter bekommt in jedem Format die Anfrage so, wie Codex sie unter einem anderen Namen schreibt:
+
+- **Was Codex zu einem Item festhält**, `internal_chat_message_metadata_passthrough`, sind sein Zug, sein Zeitpunkt und die Arten seiner Teile. Es fällt weg, und kein Header nennt es, weil nur Codex es liest.
+- **`stream_options.reasoning_summary_delivery`**, das bestimmt, wann die Zusammenfassungen des Reasonings kommen, fällt weg und wird in `kaeso-left-out` genannt.
+- **Verschlüsselte Tokens**, das `encrypted_content` einer Nachricht oder eines Aufrufs, fallen weg, zusammen mit dem `include`, das sie verlangt, `output.encrypted_content`. Beides wird je einmal genannt. Text und Argumente stehen daneben. Ein anderer Responses-Anbieter bekommt seine eigenen Tokens zurück, außer sie beginnen wie die von OpenAI mit `gAAAAA`.
+- **Verschlüsselte Argumente**, die `encrypted_function_args` nennt, werden ein Hinweis, dass nur Modelle von OpenAI sie lesen können, und `kaeso-left-out` nennt den Aufruf, etwa `tool call call_…`.
+- **Ein geänderter Effort.** Codex lässt den ersten Effort des Threads in `reasoning.effort` stehen und schreibt jeden späteren als `configuration_update`-Item ins Gespräch. Der Effort des letzten Items wird der der Anfrage und wie jeder andere an die Stufen des Modells angepasst. Das gilt auch für ein ChatGPT-Abo, dessen Route das Item ablehnt. Kennt das Modell des Abos einen solchen Effort nicht, fragt Kaeso den nächsten Schlüssel des Projekts.
+
+Fixtures: `openai_responses/requests/codex-named-openai.json` und `codex-named-openai-gpt.json`.
 
 ## Ein Tool-Aufruf nach dem anderen
 

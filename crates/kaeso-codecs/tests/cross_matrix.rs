@@ -173,6 +173,36 @@ const CHANGED_TURNS: &[(&str, DialectId, &str)] = &[
         "a summary and an image leave a line of text, a turn with only reasoning nothing",
     ),
     (
+        "codex-named-openai",
+        DialectId::AnthropicMessages,
+        "the instructions at the start become the system prompt, as under any other name",
+    ),
+    (
+        "codex-named-openai",
+        DialectId::OpenAiChat,
+        "the instructions at the start become the system prompt, as under any other name",
+    ),
+    (
+        "codex-named-openai",
+        DialectId::Gemini,
+        "the instructions at the start become the system prompt, as under any other name",
+    ),
+    (
+        "codex-named-openai-gpt",
+        DialectId::AnthropicMessages,
+        "additional tools leave the conversation and custom calls become tool calls",
+    ),
+    (
+        "codex-named-openai-gpt",
+        DialectId::OpenAiChat,
+        "additional tools leave the conversation and custom calls become tool calls",
+    ),
+    (
+        "codex-named-openai-gpt",
+        DialectId::Gemini,
+        "additional tools leave the conversation and custom calls become tool calls",
+    ),
+    (
         "codex-tool-search",
         DialectId::AnthropicMessages,
         "searches become calls of a function and their results",

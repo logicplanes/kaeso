@@ -10,6 +10,7 @@ mod cost;
 pub mod cross;
 mod decisions;
 pub mod dispatch;
+mod header_names;
 mod hetzner;
 pub mod image_size;
 mod inline_media;
@@ -89,6 +90,7 @@ pub use codec::{
     StreamDecoder, StreamEncoder, is_forwarded_header, parse_retry_after, should_retry,
 };
 pub use cost::{Amount, Cost, LocalCost, Pricer, charged};
+pub use header_names::names_in_header;
 pub use keepalive::HIDDEN_TEXT_PER_KEEPALIVE;
 pub use passthrough::{PassthroughStep, PassthroughSummary, PassthroughTally, StreamPassthrough};
 pub use tool_patterns::ToolPatterns;
