@@ -3,7 +3,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use kaeso_core::id::{MembershipId, OrgId, UserId};
 use kaeso_core::rights::OrgGrant;
-use kaeso_store::pg::key_lifecycle;
+use kaeso_store::pg::key_lifecycle::Whose;
 use kaeso_store::pg::members::{self, OrgMember};
 use kaeso_store::pg::users;
 use serde::{Deserialize, Serialize};
@@ -21,6 +21,7 @@ use crate::platform::grants::{
 use crate::platform::json::Body;
 use crate::platform::pagination::{List, ShortRowsParams};
 use crate::platform::params::{Path, Query, id_param};
+use crate::services::keys::{self, By};
 use crate::services::managed::Domains;
 use crate::state::AppState;
 
@@ -342,11 +343,13 @@ pub(crate) async fn remove_member(
         }
     }
     members::delete_org(&mut tx, org.uuid(), target.user_id).await?;
+    let theirs = Whose::MemberOfOrg {
+        org: org.uuid(),
+        user: target.user_id,
+    };
+    let archived = keys::archive(&mut tx, theirs, By::Caller(ctx)).await?;
     let limited =
         kaeso_store::pg::limits::delete_of_user(&mut *tx, org.uuid(), None, target.user_id).await?;
-    let archived =
-        key_lifecycle::archive_user_keys_in_org(&mut *tx, org.uuid(), target.user_id, ctx.now)
-            .await?;
     let ended = if members::org_count_of_user(&mut *tx, target.user_id).await? == 0 {
         sessions::revoke_all_in(&mut tx, UserId::from_uuid(target.user_id), None, ctx.now).await?
     } else {
@@ -355,11 +358,11 @@ pub(crate) async fn remove_member(
     ctx.audit(Some(org), Action::MemberRemove)
         .target("user", UserId::from_uuid(target.user_id))
         .before(serde_json::json!({ "role": RoleRef::of_org(&target.grant()) }))
-        .after(serde_json::json!({ "archived_keys": archived.len() }))
+        .after(serde_json::json!({ "archived_keys": archived.keys.len() }))
         .write(&mut tx)
         .await?;
     tx.commit().await?;
-    crate::services::keys::forget(state, &archived).await;
+    archived.forget(state).await;
     for project in limited {
         crate::services::limits::forget(state, project).await;
     }

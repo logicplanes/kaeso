@@ -3,7 +3,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use kaeso_core::id::{MembershipId, OrgId, ProjectId, UserId};
 use kaeso_core::rights::{OrgGrant, ProjectGrant};
-use kaeso_store::pg::key_lifecycle;
+use kaeso_store::pg::key_lifecycle::Whose;
 use kaeso_store::pg::members::{self, ProjectMember};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -21,6 +21,7 @@ use crate::platform::json::Body;
 use crate::platform::orgs::members::MemberUser;
 use crate::platform::pagination::{List, ShortRowsParams};
 use crate::platform::params::{Path, Query, id_param};
+use crate::services::keys::{self, By};
 use crate::state::AppState;
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -291,6 +292,11 @@ pub async fn remove(
         return Ok(StatusCode::NO_CONTENT);
     }
     members::delete_project(&mut *tx, project, target.user_id).await?;
+    let theirs = Whose::MemberOfProject {
+        project,
+        user: target.user_id,
+    };
+    let archived = keys::archive(&mut tx, theirs, By::Caller(&ctx)).await?;
     let limits = kaeso_store::pg::limits::delete_of_user(
         &mut *tx,
         ctx.org()?.org.id,
@@ -298,16 +304,13 @@ pub async fn remove(
         target.user_id,
     )
     .await?;
-    let keys =
-        key_lifecycle::archive_user_keys_in_project(&mut *tx, project, target.user_id, ctx.now)
-            .await?;
     ctx.audit(Some(ctx.org()?.id()), Action::ProjectMemberRemove)
         .target("user", UserId::from_uuid(target.user_id))
-        .after(serde_json::json!({ "project": ProjectId::from_uuid(project).to_string(), "archived_keys": keys.len() }))
+        .after(serde_json::json!({ "project": ProjectId::from_uuid(project).to_string(), "archived_keys": archived.keys.len() }))
         .write(&mut tx)
         .await?;
     tx.commit().await?;
-    crate::services::keys::forget(&state, &keys).await;
+    archived.forget(&state).await;
     crate::services::catalogue::forget(&state, project).await;
     if !limits.is_empty() {
         crate::services::limits::forget(&state, project).await;

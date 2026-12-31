@@ -593,8 +593,8 @@
   "kaeso.filtersSet": "筛选，已设置 {count} 项",
   "kaeso.rowUsage.costPhone": "30 天费用",
   "kaeso.rowUsage.requestsPhone": "30 天请求数",
-  "kaeso.archiveKey.unused": "尚无 {name} 的使用记录；使用它的应用会立即停止工作。此操作无法撤销；历史记录会保留。",
-  "kaeso.archiveKey.used": "{name} 上次使用于 {when}；使用它的应用会立即停止工作。此操作无法撤销；历史记录会保留。",
+  "kaeso.archiveKey.unused": "尚无 {name} 的使用记录；使用它的应用会立即停止工作。",
+  "kaeso.archiveKey.used": "{name} 上次使用于 {when}；使用它的应用会立即停止工作。",
   "kaeso.createKey.inference": "模型",
   "kaeso.createKey.platform": "平台 API",
   "kaeso.createKey.someModels": "{count, plural, other {# 个模型}}",
@@ -881,5 +881,10 @@
   "kaeso.share.noneRead": "没有读取或写入任何文本。",
   "kaeso.share.noneCharged": "这些请求未产生费用。",
   "kaeso.share.nonePriced": "这些请求没有已知价格。",
-  "kaeso.share.noneCounted": "这些请求没有记录到费用。"
+  "kaeso.share.noneCounted": "这些请求没有记录到费用。",
+  "kaeso.archiveKey.limits": "相关限额会一并移除。",
+  "kaeso.archiveKey.countedLimits": "{count, plural, other {相关的 # 个限额}}会一并移除。",
+  "kaeso.archiveKey.final": "此操作无法撤销；历史记录会保留。",
+  "kaeso.archiveKey.token": "通过 {name} 登录的应用会立即停止。",
+  "kaeso.archiveKey.history": "历史记录会保留。"
 }

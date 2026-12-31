@@ -417,6 +417,7 @@ describe("archiving the project", () => {
 
     await user.click(await screen.findByRole("button", { name: "Archive project" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Archive project?" });
+    expect(dialog).toHaveTextContent("The keys of Checkout assistant stop at once, and their limits go.");
     await user.type(within(dialog).getByRole("textbox"), "Checkout assistant");
     await user.click(within(dialog).getByRole("button", { name: "Archive project" }));
     expect(await notifications().findByText("Checkout assistant archived")).toBeInTheDocument();

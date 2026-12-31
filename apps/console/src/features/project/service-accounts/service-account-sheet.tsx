@@ -319,7 +319,7 @@ function ArchiveAccountDialog({
           params: { path: { org, project, account: account.id } },
         }),
       ),
-    invalidates: [accountsKey(org, project), ["orgs", org, "projects", project, "keys"]],
+    invalidates: [accountsKey(org, project), ["orgs", org, "projects", project, "keys"], ["orgs", org, "projects", project, "limits"]],
     onSuccess: () => {
       toast(t("project.serviceAccounts.archived", "Service account archived"));
       onArchived();
@@ -331,9 +331,13 @@ function ArchiveAccountDialog({
       onOpenChange={onOpenChange}
       tone="danger"
       title={t("project.serviceAccounts.archiveTitle", "Archive service account?")}
-      description={tRich("project.serviceAccounts.archiveConfirmHint", "{name} and its keys stop working at once. This can't be undone; the history stays.", {
-        name: <Named>{account.name}</Named>,
-      })}
+      description={tRich(
+        "project.serviceAccounts.archiveConfirmHint",
+        "{name} and its keys stop at once; the keys' limits go. This can't be undone; history stays.",
+        {
+          name: <Named>{account.name}</Named>,
+        },
+      )}
       confirmLabel={t("project.serviceAccounts.archiveConfirm", "Archive account")}
       loading={archive.isPending}
       onConfirm={() => archive.mutateAsync()}

@@ -125,7 +125,6 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
   const orgModels = useQuery({ ...orgLimitModelsQuery(org), enabled: !!orgLimits.data?.some((x) => x.models.length > 0) });
   const named = useMemo(() => namedModels(orgModels.data ?? []), [orgModels.data]);
   const subjectName = useSubjectName(org, project);
-  const archivedKey = useArchivedKey(org, project);
   const [adding, setAdding] = useState(!!search.add);
   const [protecting, setProtecting] = useState(false);
   const [editing, setEditing] = useState<LimitView>();
@@ -179,9 +178,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
   const groups: ListGroup[] = levelList
     .filter((l) => !level || l === level)
     .map((l) => {
-      const list = all
-        .filter((x) => x.level === l.value && byProvider(x))
-        .sort((a, b) => (search.sort === "used" ? byUse(a, b) : 0) || Number(archivedKey(a)) - Number(archivedKey(b)));
+      const list = all.filter((x) => x.level === l.value && byProvider(x)).sort((a, b) => (search.sort === "used" ? byUse(a, b) : 0));
       return {
         id: l.value,
         title: l.title,
@@ -190,7 +187,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
           id: x.id,
           textValue: subjectName(x) ?? limitKindLabel(x.kind, x.measure),
           glyph: <LimitGlyph org={org} project={project} limit={x} />,
-          title: <LimitTitle limit={x} subject={subjectName(x)} archivedKey={archivedKey(x)} />,
+          title: <LimitTitle limit={x} subject={subjectName(x)} />,
           subtitle: <LimitLine limit={x} models={catalogue} providerName={providerName} named={!!subjectName(x)} />,
           meta: <LimitUse org={org} project={project} limit={x} />,
           date: <LimitResets org={org} project={project} limit={x} />,
@@ -406,7 +403,7 @@ function LimitGlyph({ org, project, limit }: { org: string; project: string; lim
   return <LimitKindGlyph kind={useLimitText(org, project, limit).kind} />;
 }
 
-function LimitTitle({ limit, subject, archivedKey }: { limit: LimitView; subject: string | undefined; archivedKey: boolean }) {
+function LimitTitle({ limit, subject }: { limit: LimitView; subject: string | undefined }) {
   return (
     <span className="flex min-w-0 items-center gap-8">
       <Text truncate tone="inherit">
@@ -415,11 +412,6 @@ function LimitTitle({ limit, subject, archivedKey }: { limit: LimitView; subject
       <Badge hint={limit.hard ? t("limits.hardHint", "Refuses requests once it is used up.") : t("limits.softHint", "Alerts only; requests continue past it.")}>
         {limit.hard ? t("limits.hard", "Hard") : t("limits.soft", "Soft")}
       </Badge>
-      {archivedKey && (
-        <Badge hint={t("limits.keyArchivedHint", "The key is archived, so this limit no longer applies to any request.")}>
-          {t("limits.keyArchived", "Key archived")}
-        </Badge>
-      )}
     </span>
   );
 }
@@ -435,16 +427,9 @@ function LimitResets({ org, project, limit }: { org: string; project: string; li
   );
 }
 
-function useArchivedKey(org: string, project: string) {
-  const rights = useProjectRights(org, project);
-  const keys = useQuery({ ...allKeysQuery(org, project, { include_archived: true }), enabled: rights.has("keys.all.view") });
-  const archived = new Set((keys.data ?? []).filter((k) => k.state === "archived").map((k) => k.id));
-  return (l: LimitView) => l.subject.type === "key" && archived.has(l.subject.id);
-}
-
 function useSubjectName(org: string, project: string) {
   const rights = useProjectRights(org, project);
-  const keys = useQuery({ ...allKeysQuery(org, project, { include_archived: true }), enabled: rights.has("keys.all.view") });
+  const keys = useQuery({ ...allKeysQuery(org, project), enabled: rights.has("keys.all.view") });
   const partyName = usePartyName(org, project);
   return (l: LimitView): string | undefined => {
     const { type, id } = l.subject;

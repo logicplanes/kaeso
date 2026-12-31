@@ -203,25 +203,6 @@ describe("LimitsPage", () => {
     }
   });
 
-  it("lists a limit on an archived key last, marked as no longer applying", async () => {
-    signedIn();
-    stubProject({
-      keys: [apiKey(), apiKey({ id: "key_old", name: "old-batch", state: "archived" })],
-      limits: [
-        limit({ id: "lim_old", level: "key", kind: "spend_budget", amount: "20", subject: { type: "key", id: "key_old" } }),
-        limit({ id: "lim_key", level: "key", kind: "token_rate", period: "minute", amount: "1000", used: "0", subject: { type: "key", id: "key_web" } }),
-      ],
-    });
-    const { user } = await renderApp(projectPath("limits?level=key"));
-
-    expect(await screen.findByText("old-batch")).toBeInTheDocument();
-    const rows = cells().filter((c) => c !== "Keys2");
-    expect(rows[0]).toMatch(/^checkout-web/);
-    expect(rows[1]).toMatch(/^old-batchHardKey archived/);
-    expect(rows[0]).not.toContain("Key archived");
-    await hoverReason(user, screen.getByText("Key archived"), "The key is archived, so this limit no longer applies to any request.");
-  });
-
   it("shows one level from the URL and switches levels with the tabs", async () => {
     signedIn();
     stubProject();

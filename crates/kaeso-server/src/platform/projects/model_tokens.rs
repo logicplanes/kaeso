@@ -3,6 +3,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use kaeso_core::id::{ApiKeyId, OrgId, ProjectId};
 use kaeso_core::rights::{ProjectRight, Right};
+use kaeso_store::pg::key_lifecycle::Whose;
 use kaeso_store::pg::{model_tokens as store, oidc, projects};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -16,6 +17,7 @@ use crate::platform::json::Body;
 use crate::platform::keys::validate_name;
 use crate::platform::networks::{self, Parent};
 use crate::platform::params::Path;
+use crate::services::keys::{self, Archived, By};
 use crate::state::AppState;
 
 #[derive(Serialize, ToSchema)]
@@ -382,9 +384,18 @@ async fn change(
     if entry.audience != before.audience || entry.clients != before.clients {
         narrow_enough(&entry.audience, &entry.issuer, &entry.clients)?;
     }
-    store::update(&mut *tx, project, &entry, archive)
+    store::update(&mut *tx, project, &entry)
         .await
         .map_err(store_error)?;
+    let archived = if archive {
+        let entry = Whose::Key {
+            project,
+            id: id.uuid(),
+        };
+        keys::archive(&mut tx, entry, By::Caller(ctx)).await?
+    } else {
+        Archived::default()
+    };
     let view = ModelToken::from(entry);
     ctx.audit(
         Some(org),
@@ -400,6 +411,7 @@ async fn change(
     .write(&mut tx)
     .await?;
     tx.commit().await?;
+    archived.forget(state).await;
     Ok(view)
 }
 
@@ -425,7 +437,7 @@ pub async fn update(
 #[utoipa::path(
     delete,
     path = "/orgs/{org}/projects/{project}/identity-provider-tokens/{token}",
-    summary = "Archives a token entry and keeps its request history.",
+    summary = "Archives a token entry with its own limits and keeps its request history.",
     tag = "projects",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path), ("token" = ApiKeyId, Path)),
     responses((status = 204))

@@ -769,6 +769,11 @@ fn scope_json(scope: &Scope) -> serde_json::Value {
     })
 }
 
+/// A deleted limit in the audit log, where nothing else says any more what it was.
+pub(crate) fn deleted_json(l: &Limit) -> serde_json::Value {
+    serde_json::json!({ "subject": subject_view(l.subject).id, "description": l.describe(), "hard": l.hard, "scope": scope_json(&l.scope) })
+}
+
 pub(crate) async fn create_limit(
     state: &AppState,
     ctx: &Ctx,
@@ -1168,7 +1173,7 @@ pub async fn delete(
     }
     ctx.audit(Some(ctx.org()?.id()), Action::LimitDelete)
         .target("limit", LimitId::from_uuid(l.id))
-        .before(serde_json::json!({ "description": l.describe(), "scope": scope_json(&l.scope) }))
+        .before(deleted_json(&l))
         .write(&mut tx)
         .await?;
     tx.commit().await?;

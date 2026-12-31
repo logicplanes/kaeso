@@ -558,9 +558,13 @@ function ArchiveDialog({
       onOpenChange={onOpenChange}
       tone="danger"
       title={t("project.settings.archiveTitle", "Archive project?")}
-      description={tRich("project.settings.archiveConfirmHint", "The keys of {name} stop working at once. This can't be undone; the history stays.", {
-        name: <Named>{name}</Named>,
-      })}
+      description={tRich(
+        "project.settings.archiveConfirmHint",
+        "The keys of {name} stop at once, and their limits go. This can't be undone; the history stays.",
+        {
+          name: <Named>{name}</Named>,
+        },
+      )}
       confirmLabel={t("project.settings.archiveProject", "Archive project")}
       confirmText={name}
       loading={archive.isPending}

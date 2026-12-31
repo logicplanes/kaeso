@@ -4,6 +4,7 @@ use axum::http::{Method, StatusCode};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use common::App;
+use kaeso_server::services::keys::By;
 use kaeso_testkit::services::TestServices;
 use serde_json::json;
 
@@ -352,9 +353,10 @@ async fn deleting_an_account_removes_its_picture_and_language() {
         .unwrap();
 
     let mut tx = pg.begin().await.unwrap();
-    let after = kaeso_server::services::users::delete(&mut tx, user, app.state.clock.now())
-        .await
-        .unwrap();
+    let after =
+        kaeso_server::services::users::delete(&mut tx, user, By::System(app.state.clock.now()))
+            .await
+            .unwrap();
     tx.commit().await.unwrap();
     after.run(&app.state).await;
 

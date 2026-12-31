@@ -4,7 +4,6 @@
   "keys.addToken": "Add token entry",
   "keys.archiveKey": "Archive key",
   "keys.archiveTitle": "Archive key?",
-  "keys.archiveTokenConfirm": "Apps that sign in through {name} stop at once; its history stays.",
   "keys.archived": "Key archived",
   "keys.backToKeys": "Back to keys",
   "keys.clearFilters": "Clear filters",

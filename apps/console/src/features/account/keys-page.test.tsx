@@ -229,6 +229,7 @@ describe("your API keys", () => {
     await user.click(await screen.findByRole("button", { name: "Actions for support-bot" }));
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Archive key?" });
+    expect(confirm).toHaveTextContent("Its limits go with it.");
     await user.click(within(confirm).getByRole("button", { name: "Archive key" }));
     expect(await (await notifications()).findByText("support-bot archived")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());

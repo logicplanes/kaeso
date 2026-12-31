@@ -256,7 +256,12 @@ function RemoveMemberDialog({
     mutationFn: async () => {
       await api.DELETE("/platform/v1/orgs/{org}/projects/{project}/members/{user}", { params: { path: { org, project, user: member.user.id } } });
     },
-    invalidates: [membersKey(org, project), ["orgs", org, "projects", project, "keys"], ...(self ? [["me", "memberships"], ["project-rights"]] : [])],
+    invalidates: [
+      membersKey(org, project),
+      ["orgs", org, "projects", project, "keys"],
+      ["orgs", org, "projects", project, "limits"],
+      ...(self ? [["me", "memberships"], ["project-rights"]] : []),
+    ],
     onSuccess: () => {
       if (self) {
         toast(t("project.members.left", "You left the project"));
@@ -275,8 +280,8 @@ function RemoveMemberDialog({
       title={self ? t("project.members.leaveTitle", "Leave this project?") : t("project.members.removeTitle", "Remove from project?")}
       description={
         self
-          ? t("project.members.leaveHint", "Your keys in it are archived and stop at once; you stay in the organization.")
-          : tRich("project.members.removeHint", "{name}'s keys in this project are archived and stop at once; they stay in the organization.", {
+          ? t("project.members.leaveHint", "You stay in the organization. Your keys here are archived at once; the keys' limits go.")
+          : tRich("project.members.removeHint", "{name} stays in the organization. Their keys here are archived at once; the keys' limits go.", {
               name: <Named>{member.user.name}</Named>,
             })
       }

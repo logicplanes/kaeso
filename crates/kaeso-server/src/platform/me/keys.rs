@@ -273,7 +273,7 @@ pub async fn enable(
 #[utoipa::path(
     post,
     path = "/me/keys/{key}/archive",
-    summary = "Archives one of the user's keys. Permanent.",
+    summary = "Archives one of the user's keys with its own limits. Permanent.",
     tag = "me",
     params(("key" = ApiKeyId, Path)),
     responses((status = 200, body = KeyView))

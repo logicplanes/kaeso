@@ -94,7 +94,7 @@ Besides **Rotate**, the menu of a key's sheet has three actions:
 | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Disable | The key stops working at once. You can enable it again                                                                                                                 |
 | Enable  | A disabled key works again. A key that a person disabled is enabled only by a person, and only its owner's own disable can be undone under **API keys** in the account |
-| Archive | The key stops working for good. Its history stays                                                                                                                      |
+| Archive | The key stops working for good, and its own [limits](limits-and-budgets.md) go with it. Its history stays                                                                                                                      |
 
 **Rename** in the same menu changes the key's name, such as when it moves to another app. Its secret keeps working, and the audit log records the old and the new name. Changing your own keys needs the right **Manage own keys**, and changing anyone's keys **Manage all keys**.
 

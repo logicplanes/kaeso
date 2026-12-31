@@ -22,6 +22,7 @@ use crate::platform::pagination::{List, PageParams};
 use crate::platform::params::{Path, Query};
 use crate::platform::validate::validate_email;
 use crate::platform::views::{ManagedBy, UserView, avatar_url};
+use crate::services::keys::By;
 use crate::services::managed::Domains;
 use crate::services::users as lifecycle;
 use crate::state::AppState;
@@ -496,7 +497,7 @@ pub async fn delete(
     }
     let uid = UserId::from_uuid(target.id);
     let mut tx = state.pg.begin().await?;
-    let after = lifecycle::delete(&mut tx, uid, ctx.now).await?;
+    let after = lifecycle::delete(&mut tx, uid, By::Caller(&ctx)).await?;
     ctx.audit(None, Action::UserDelete)
         .target("user", uid)
         .write(&mut tx)

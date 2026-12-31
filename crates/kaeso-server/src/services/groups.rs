@@ -11,12 +11,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use kaeso_core::id::{GroupId, OrgId, ProjectId, UserId};
 use kaeso_store::pg::groups as store;
+use kaeso_store::pg::key_lifecycle::Whose;
 use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::platform::audit::{Action, system_event};
 use crate::platform::error::ApiResult;
+use crate::services::keys::{self, Archived, By};
 
 /// The most groups an organization keeps; sign-ins create no more beyond it.
 pub const MAX_GROUPS: i64 = 5_000;
@@ -164,12 +166,12 @@ pub struct Regranted {
     /// Everyone whose groups may have changed, whose groups group limits read again.
     members: Vec<Uuid>,
     projects: Vec<Uuid>,
-    keys: Vec<Uuid>,
+    archived: Archived,
 }
 
 impl Regranted {
     pub async fn forget(&self, state: &crate::state::AppState) {
-        crate::services::keys::forget(state, &self.keys).await;
+        self.archived.forget(state).await;
         for project in &self.projects {
             crate::services::catalogue::forget(state, *project).await;
             crate::services::limits::forget(state, *project).await;
@@ -251,7 +253,7 @@ pub async fn regrant(
     users: &[Uuid],
     now: OffsetDateTime,
 ) -> ApiResult<Regranted> {
-    use kaeso_store::pg::{key_lifecycle, limits, members};
+    use kaeso_store::pg::{limits, members};
     store::lock_org(&mut *tx, org).await?;
     let mut out = Regranted {
         org: Some(org),
@@ -356,10 +358,12 @@ pub async fn regrant(
                 continue;
             }
             members::delete_project(&mut *tx, m.project_id, user).await?;
+            let theirs = Whose::MemberOfProject {
+                project: m.project_id,
+                user,
+            };
+            let archived = keys::archive(tx, theirs, By::System(now)).await?;
             limits::delete_of_user(&mut *tx, org, Some(m.project_id), user).await?;
-            let keys =
-                key_lifecycle::archive_user_keys_in_project(&mut *tx, m.project_id, user, now)
-                    .await?;
             system_event(
                 tx,
                 Some(org_id),
@@ -368,13 +372,13 @@ pub async fn regrant(
                 None,
                 Some(json!({
                     "project": ProjectId::from_uuid(m.project_id).to_string(),
-                    "archived_keys": keys.len(),
+                    "archived_keys": archived.keys.len(),
                     "via": "groups",
                 })),
                 now,
             )
             .await?;
-            out.keys.extend(keys);
+            out.archived.extend(archived);
             out.projects.push(m.project_id);
             out.users.push(user);
         }

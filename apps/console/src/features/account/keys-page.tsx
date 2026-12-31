@@ -20,7 +20,15 @@ import { WaitingKeys } from "~/kaeso/key-provisions";
 import { findKeys, isKeySort, keySortOptions, type KeySort } from "~/kaeso/key-list";
 import { archiveKeyHint } from "~/kaeso/archive-key";
 
-const keyQueries = (key: KeyView, org: string | undefined) => [["me", "keys"], ...(org ? [["orgs", org, "projects", key.project_id, "keys"]] : [])];
+const keyQueries = (key: KeyView, org: string | undefined) => [
+  ["me", "keys"],
+  ...(org
+    ? [
+        ["orgs", org, "projects", key.project_id, "keys"],
+        ["orgs", org, "projects", key.project_id, "limits"],
+      ]
+    : []),
+];
 
 export type AccountKeysSearch = { sort?: KeySort };
 
@@ -213,7 +221,7 @@ function ArchiveKeyDialog({ k, org, open, onOpenChange }: { k: KeyView; org: str
       onOpenChange={onOpenChange}
       tone="danger"
       title={t("account.archiveKeyConfirm", "Archive key?")}
-      description={archiveKeyHint(k)}
+      description={archiveKeyHint(k, undefined)}
       confirmLabel={t("account.archiveKey", "Archive key")}
       loading={archive.isPending}
       onConfirm={() => archive.mutateAsync()}

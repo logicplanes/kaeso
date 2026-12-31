@@ -12,8 +12,6 @@
   "limits.filter": "Limits filtern",
   "limits.hard": "Hart",
   "limits.key": "Schlüssel",
-  "limits.keyArchived": "Schlüssel archiviert",
-  "limits.keyArchivedHint": "Der Schlüssel ist archiviert, daher gilt dieses Limit für keine Anfrage mehr.",
   "limits.keys": "Schlüssel",
   "limits.lastMinute": "Letzte Minute",
   "limits.level": "Ebene",

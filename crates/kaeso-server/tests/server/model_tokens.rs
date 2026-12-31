@@ -23,7 +23,7 @@ use crate::common::{
 
 const AUDIENCE: &str = "https://api.example.com/kaeso";
 
-async fn setup(capture: Option<Arc<Capture>>) -> (Env, MockIdp, String) {
+pub(crate) async fn setup(capture: Option<Arc<Capture>>) -> (Env, MockIdp, String) {
     let env = v1::env(capture, None).await;
     let idp = MockIdp::start("kaeso", "client-secret").await;
     crate::oidc::connect_org(
@@ -42,7 +42,7 @@ async fn setup(capture: Option<Arc<Capture>>) -> (Env, MockIdp, String) {
     (env, idp, path)
 }
 
-async fn add_entry(env: &Env, path: &str) -> String {
+pub(crate) async fn add_entry(env: &Env, path: &str) -> String {
     let reply = env
         .app
         .post(

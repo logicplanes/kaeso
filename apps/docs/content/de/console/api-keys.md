@@ -94,7 +94,7 @@ Neben **Rotieren** hat das Menü im Sheet eines Schlüssels drei Aktionen:
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Deaktivieren | Der Schlüssel hört sofort auf zu funktionieren. Sie können ihn wieder aktivieren                                                                                                                               |
 | Aktivieren   | Ein deaktivierter Schlüssel funktioniert wieder. Hat eine Person ihn deaktiviert, aktiviert ihn nur eine Person, und unter **API-Schlüssel** im Konto lässt sich nur das eigene Deaktivieren rückgängig machen |
-| Archivieren  | Der Schlüssel hört endgültig auf zu funktionieren. Sein Verlauf bleibt erhalten                                                                                                                                |
+| Archivieren  | Der Schlüssel hört endgültig auf zu funktionieren, und seine eigenen [Limits](limits-and-budgets.md) werden entfernt. Sein Verlauf bleibt erhalten                                                                                                                                |
 
 **Umbenennen** im selben Menü ändert den Namen des Schlüssels, etwa wenn er zu einer anderen App wechselt. Sein Secret funktioniert weiter, und das Audit-Protokoll hält den alten und den neuen Namen fest. Die eigenen Schlüssel zu ändern erfordert das Recht **Eigene Schlüssel verwalten**, die Schlüssel aller Personen zu ändern erfordert **Alle Schlüssel verwalten**.
 
