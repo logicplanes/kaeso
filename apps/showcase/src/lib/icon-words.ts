@@ -8,7 +8,7 @@ export const iconWords = {
   usage: { where: "Analytics, in the sidebar", also: ["bar-chart", "chart-bar", "align-left", "statistics"] },
   chart: { where: "Between a chart and its table", also: ["line-chart", "trending-up", "graph", "presentation-chart-line"] },
   requestLog: { where: "Request logs, in the sidebar", also: ["scroll-text", "logs", "history", "document-text"] },
-  playground: { where: "A model's and a request's way into the Playground", also: ["message-square-code", "chat-bubble", "speech-bubble", "chat"] },
+  playground: { where: "A model's and a request's way into the Playground", also: ["terminal", "command-line", "square-terminal", "console"] },
   prompt: { where: "Prompts, in the sidebar", also: ["file-text", "document-text", "template"] },
   evals: { where: "Evals, in the sidebar", also: ["flask", "beaker", "test-tube", "experiment"] },
   database: { where: "", also: ["cylinder", "circle-stack", "storage", "table"] },
