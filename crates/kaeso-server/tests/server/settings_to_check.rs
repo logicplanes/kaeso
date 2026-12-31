@@ -127,6 +127,6 @@ async fn settings_that_are_likely_a_mistake_are_listed_with_what_was_found() {
     );
     let connections = of("too_few_postgres_connections");
     assert_eq!(connections["setting"], "KAESO_POSTGRES_POOL_SIZE");
-    assert_eq!(connections["found"], "100011");
+    assert_eq!(connections["found"], "100002");
     assert!(connections["limit"].as_i64().unwrap() > 0, "{connections}");
 }

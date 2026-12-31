@@ -114,8 +114,8 @@ def test_the_gateways_connections_fit_digitaloceans_smallest_database(app_spec, 
     for spec in (app_spec, deploy_template["spec"]):
         [gateway] = [s for s in spec["services"] if s["name"] == "kaeso-gateway"]
         pool = {e["key"]: e.get("value") for e in gateway["envs"]}["KAESO_POSTGRES_POOL_SIZE"]
-        background_jobs, smallest = 11, 22
-        assert int(pool) + background_jobs <= smallest
+        beside_the_pool, smallest = 2, 22
+        assert 2 * (int(pool) + beside_the_pool) <= smallest, "two gateways, as while one takes over from the other"
 
 
 def test_the_quick_servers_install_the_newest_stable_release_unless_told_a_version():

@@ -10,6 +10,15 @@ use crate::StoreError;
 
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(300);
+
+// The connections a pool keeps however little it is used: two for the refreshes of the caches and
+// one more, so a request after a quiet minute finds one open.
+const AT_REST: u32 = 3;
+/// How often [`close_unused`] looks at a pool in a gateway.
+pub const LOOK_EVERY: Duration = Duration::from_secs(1);
+// How many looks a pool that grew has before connections are closed.
+const LOOKS: u32 = 30;
+
 // Bounds how long a pool keeps talking to one server: after a failover that left the old primary
 // up as a standby, or a DNS change, healthy connections to the old address end within this.
 pub(crate) const MAX_LIFETIME: Duration = Duration::from_secs(30 * 60);
@@ -62,6 +71,63 @@ pub fn connect(url: &SecretString, pool_size: u32, tcp: Tcp) -> Result<PgPool, S
     connector.serve(&pool);
     super::reason::watch(&pool, direct);
     Ok(pool)
+}
+
+/// Closes, until the pool is closed, the connections beyond those that were in use at once lately:
+/// each is a process at the server that keeps the memory it once needed. `IDLE_TIMEOUT` hardly ever
+/// ends one, since the pool hands out the one idle for longest, so a few statements a second go
+/// round all of them.
+pub async fn close_unused(pool: PgPool, look_every: Duration) {
+    let closed = pool.close_event();
+    tokio::pin!(closed);
+    let mut lately = Lately::default();
+    loop {
+        tokio::select! {
+            () = &mut closed => return,
+            () = tokio::time::sleep(look_every) => {}
+        }
+        let idle = u32::try_from(pool.num_idle()).unwrap_or(u32::MAX);
+        for _ in 0..lately.unused(pool.size(), idle) {
+            let Some(connection) = pool.try_acquire() else {
+                break;
+            };
+            tokio::time::timeout(PING_WAIT, connection.close())
+                .await
+                .ok();
+        }
+    }
+}
+
+// What `close_unused` saw of a pool since it last closed connections.
+#[derive(Debug, Default)]
+struct Lately {
+    size: u32,
+    in_use: u32,
+    looks: u32,
+}
+
+impl Lately {
+    // Takes one look, and says after the last of `LOOKS` how many connections weren't needed.
+    fn unused(&mut self, size: u32, idle: u32) -> u32 {
+        // A pool opens a connection only while none is idle, so one that grew used all of them.
+        let in_use = if size > self.size {
+            size
+        } else {
+            size.saturating_sub(idle)
+        };
+        self.size = size;
+        self.in_use = self.in_use.max(in_use);
+        self.looks += 1;
+        if self.looks < LOOKS {
+            return 0;
+        }
+        let unused = size.saturating_sub(self.in_use.max(AT_REST));
+        *self = Lately {
+            size: size - unused,
+            ..Lately::default()
+        };
+        unused
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -271,6 +337,20 @@ mod tests {
         assert!(!lost_connection(&sqlx::Error::RowNotFound));
         assert!(!lost_connection(&sqlx::Error::PoolTimedOut));
         assert!(!lost_connection(&sqlx::Error::ColumnNotFound("id".into())));
+    }
+
+    #[test]
+    fn connections_no_longer_in_use_at_once_are_closed_down_to_a_few() {
+        let mut lately = Lately::default();
+        let mut looks = |size, idle| (0..LOOKS).map(|_| lately.unused(size, idle)).sum::<u32>();
+        assert_eq!(looks(20, 20), 0, "it grew to 20, so 20 were in use");
+        assert_eq!(looks(20, 12), 12, "8 at once since");
+        assert_eq!(looks(8, 8), 5, "a quiet one keeps three");
+        assert_eq!(looks(3, 3), 0);
+        assert_eq!(looks(5, 5), 0, "two more were needed");
+        assert_eq!(looks(5, 5), 2);
+        assert_eq!(looks(2, 2), 0, "never more than there are");
+        assert_eq!(lately.unused(9, 0), 0, "only after the last look");
     }
 
     #[test]

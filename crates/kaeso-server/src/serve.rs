@@ -401,7 +401,10 @@ pub async fn run_until(
     crate::services::logs::spawn_writer(state.clone(), shutdown.clone(), flushing.clone());
     crate::services::otel::spawn_exporter(state.clone(), shutdown.clone(), flushing.clone());
     crate::services::response_cache::spawn_memory_watch(state.clone(), shutdown.clone());
-    state.caches.spawn_keep_warm(shutdown.clone());
+    state
+        .caches
+        .spawn_keep_warm(state.config.postgres.pool_size, shutdown.clone());
+    tokio::spawn(pg::close_unused(state.pg.clone(), pg::LOOK_EVERY));
     // As long as open requests run, which may be minutes.
     crate::services::agent_protection::spawn_reload(state.clone(), flushing.clone());
     crate::services::running::publish::spawn(state.clone(), flushing.clone());

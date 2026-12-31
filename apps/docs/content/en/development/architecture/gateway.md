@@ -31,7 +31,7 @@ sequenceDiagram
   Gateway->>Stores: Charge, log
 ```
 
-The key, the project's catalogue, limits and log settings and the provider key a request needs come from memory. Each entry is loaded from PostgreSQL, shared with other instances through Valkey, which also tells them when it changes, and loaded again at least every 30 seconds. An entry a request read within the last hour is loaded again in the background before it runs out, and of those read within the last day the 64 of each kind that were read last, so a request after a pause doesn't wait for PostgreSQL (`crates/kaeso-server/src/cache.rs`); those refreshes also keep PostgreSQL connections open, and a request looks up its project's entries beside each other while its body arrives. The `account_renewal` job renews the access tokens of ChatGPT and Grok accounts used within the last week before they are due, so no request waits for the provider's sign-in service (`crates/kaeso-server/src/services/credentials.rs`).
+The key, the project's catalogue, limits and log settings and the provider key a request needs come from memory. Each entry is loaded from PostgreSQL, shared with other instances through Valkey, which also tells them when it changes, and loaded again at least every 30 seconds. An entry a request read within the last hour is loaded again in the background before it runs out, and of those read within the last day the 64 of each kind that were read last, so a request after a pause doesn't wait for PostgreSQL (`crates/kaeso-server/src/cache.rs`); those refreshes take two PostgreSQL connections at a time, more only while many entries are due, and a request looks up its project's entries beside each other while its body arrives. The `account_renewal` job renews the access tokens of ChatGPT and Grok accounts used within the last week before they are due, so no request waits for the provider's sign-in service (`crates/kaeso-server/src/services/credentials.rs`).
 
 In a project with the [response cache](../../console/response-cache.md) on, the gateway looks the encoded request up in Valkey before it sends it. A hit is decoded from its sealed entry and encoded for the app, without the provider (`crates/kaeso-server/src/services/response_cache.rs`).
 
@@ -143,7 +143,7 @@ The task downloads `https://kpmr.kaeso.app/v1/catalogue` for the providers Kaeso
 
 ## Background jobs
 
-Every gateway runs the jobs in `crates/kaeso-server/src/jobs/mod.rs`, each first after a random wait of up to 30 seconds and then on its interval. Each job takes a PostgreSQL advisory lock, so one gateway of an install runs it at a time and the others skip that round. `kaeso_job_runs_total` counts each run by its outcome.
+Every gateway runs the jobs in `crates/kaeso-server/src/jobs/mod.rs`, each first after a random wait of up to 30 seconds and then on its interval. Each job takes a PostgreSQL advisory lock, so one gateway of an install runs it at a time and the others skip that round. One connection beside the pool holds all the locks of a gateway (`crates/kaeso-store/src/pg/advisory.rs`). `kaeso_job_runs_total` counts each run by its outcome.
 
 | Job | Every | What it does |
 | --- | --- | --- |

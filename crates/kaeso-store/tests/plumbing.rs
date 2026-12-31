@@ -488,6 +488,210 @@ async fn locks_taken_one_after_another_sign_in_once() {
     s.cleanup().await;
 }
 
+// The sessions of this test's database that hold a lock or have held one.
+async fn lock_sessions(admin: &mut sqlx::PgConnection, database: &str) -> Vec<i32> {
+    sqlx::query_scalar(
+        "SELECT pid FROM pg_stat_activity WHERE datname = $1 AND query LIKE '%advisory%' \
+         AND pid <> pg_backend_pid() ORDER BY pid",
+    )
+    .bind(database)
+    .fetch_all(admin)
+    .await
+    .unwrap()
+}
+
+#[tokio::test]
+async fn locks_held_at_once_share_one_connection() {
+    let s = TestServices::start().await;
+    let (mut admin, database) = database_of(&s).await;
+    let id = kaeso_store::pg::locks::JOBS_BASE + 90;
+    let (open, opened) = tokio::sync::watch::channel(false);
+    let held = |n: i64| {
+        let (pg, mut opened) = (s.pg.clone(), opened.clone());
+        tokio::spawn(async move {
+            kaeso_store::pg::try_with_advisory_lock(&pg, id + n, || async move {
+                opened.wait_for(|o| *o).await.unwrap();
+                Ok(())
+            })
+            .await
+        })
+    };
+    let jobs = [held(0), held(1), held(2)];
+    let locks = async |admin: &mut sqlx::PgConnection| {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND granted \
+             AND database = (SELECT oid FROM pg_database WHERE datname = $1)",
+        )
+        .bind(&database)
+        .fetch_one(admin)
+        .await
+        .unwrap()
+    };
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while locks(&mut admin).await < 3 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(lock_sessions(&mut admin, &database).await.len(), 1);
+    let again = kaeso_store::pg::try_with_advisory_lock(&s.pg, id, || async { Ok(()) }).await;
+    assert_eq!(again.unwrap(), None, "the session has it, but not twice");
+    let waits = {
+        let pg = s.pg.clone();
+        tokio::spawn(async move {
+            kaeso_store::pg::with_advisory_lock(&pg, id, || async { Ok(()) }).await
+        })
+    };
+    let other = kaeso_store::pg::try_with_advisory_lock(&s.pg, id + 3, || async { Ok(()) }).await;
+    assert_eq!(other.unwrap(), Some(()), "one that waits holds nobody up");
+    assert!(!waits.is_finished());
+    open.send_replace(true);
+    for job in jobs {
+        assert_eq!(job.await.unwrap().unwrap(), Some(()));
+    }
+    tokio::time::timeout(Duration::from_secs(10), waits)
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    assert_eq!(locks(&mut admin).await, 0);
+    assert_eq!(lock_sessions(&mut admin, &database).await.len(), 1);
+    kaeso_store::pg::close_lock_connections().await;
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while !lock_sessions(&mut admin, &database).await.is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_lock_given_up_is_free_while_others_stay_on_its_connection() {
+    let s = TestServices::start().await;
+    let (mut admin, database) = database_of(&s).await;
+    let id = kaeso_store::pg::locks::JOBS_BASE + 70;
+    let entered = std::sync::Arc::new(tokio::sync::Notify::new());
+    let held = |n: i64| {
+        let (pg, entered) = (s.pg.clone(), entered.clone());
+        tokio::spawn(async move {
+            kaeso_store::pg::with_advisory_lock(&pg, id + n, || {
+                entered.notify_one();
+                std::future::pending::<Result<(), StoreError>>()
+            })
+            .await
+        })
+    };
+    let given_up = held(0);
+    entered.notified().await;
+    let stays = held(1);
+    entered.notified().await;
+    given_up.abort();
+    given_up.await.unwrap_err();
+    // Another session, as another gateway has.
+    let free = tokio::time::timeout(Duration::from_secs(10), async {
+        while !sqlx::query_scalar::<_, bool>("SELECT pg_try_advisory_lock($1)")
+            .bind(id)
+            .fetch_one(&mut admin)
+            .await
+            .unwrap()
+        {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    });
+    free.await.unwrap();
+    assert!(!stays.is_finished());
+    assert_eq!(lock_sessions(&mut admin, &database).await.len(), 1);
+    let taken = kaeso_store::pg::try_with_advisory_lock(&s.pg, id, || async { Ok(()) }).await;
+    assert_eq!(taken.unwrap(), None, "the other gateway has it now");
+    stays.abort();
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_new_connection_takes_the_locks_once_theirs_broke() {
+    let s = TestServices::start().await;
+    let (mut admin, database) = database_of(&s).await;
+    let id = kaeso_store::pg::locks::JOBS_BASE + 80;
+    let (open, mut opened) = tokio::sync::watch::channel(false);
+    let entered = std::sync::Arc::new(tokio::sync::Notify::new());
+    let first = {
+        let (pg, entered) = (s.pg.clone(), entered.clone());
+        tokio::spawn(async move {
+            kaeso_store::pg::try_with_advisory_lock(&pg, id, || async move {
+                entered.notify_one();
+                opened.wait_for(|o| *o).await.unwrap();
+                Ok(())
+            })
+            .await
+        })
+    };
+    entered.notified().await;
+    let broken = lock_sessions(&mut admin, &database).await;
+    assert_eq!(broken.len(), 1);
+    sqlx::query("SELECT pg_terminate_backend($1, 5000)")
+        .bind(broken[0])
+        .execute(&mut admin)
+        .await
+        .unwrap();
+    for n in [0, 1] {
+        let ran = kaeso_store::pg::try_with_advisory_lock(&s.pg, id + n, || async { Ok(()) }).await;
+        assert_eq!(ran.unwrap(), Some(()));
+    }
+    open.send_replace(true);
+    first
+        .await
+        .unwrap()
+        .expect_err("its lock was gone before it ended");
+    let after = kaeso_store::pg::try_with_advisory_lock(&s.pg, id, || async { Ok(()) }).await;
+    assert_eq!(after.unwrap(), Some(()));
+    assert_eq!(lock_sessions(&mut admin, &database).await.len(), 1);
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_pool_closes_the_connections_a_burst_needed_and_keeps_a_few() {
+    let s = TestServices::start().await;
+    let pool = kaeso_store::pg::connect(&s.pg_url, 8, TCP).unwrap();
+    let mut held = Vec::new();
+    for _ in 0..8 {
+        held.push(pool.acquire().await.unwrap());
+    }
+    let look = Duration::from_millis(10);
+    let closing = tokio::spawn(kaeso_store::pg::close_unused(pool.clone(), look));
+    // The two that aren't in use go, and then all but a few, although a ping every few
+    // milliseconds goes round all of them.
+    held.truncate(6);
+    let wait = Duration::from_secs(20);
+    tokio::time::timeout(wait, async {
+        while pool.size() > 6 {
+            tokio::time::sleep(look).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(pool.size(), 6);
+    drop(held);
+    tokio::time::timeout(wait, async {
+        while pool.size() > 3 {
+            kaeso_store::pg::ping(&pool).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(2)).await;
+        }
+    })
+    .await
+    .unwrap();
+    tokio::time::sleep(look * 100).await;
+    assert_eq!(pool.size(), 3, "a request finds one open");
+    pool.close().await;
+    tokio::time::timeout(Duration::from_secs(5), closing)
+        .await
+        .unwrap()
+        .unwrap();
+    s.cleanup().await;
+}
+
 #[tokio::test]
 async fn work_under_a_lock_can_use_the_whole_pool() {
     let s = TestServices::start().await;

@@ -31,7 +31,7 @@ sequenceDiagram
   Gateway->>Stores: 计费、记录日志
 ```
 
-请求需要的密钥、项目的目录、限额和日志设置以及服务商密钥都来自内存。每个条目从 PostgreSQL 加载，通过 Valkey 与其他实例共享（Valkey 也会通知它们条目何时变化），并至少每 30 秒重新加载一次。过去一小时内被请求读取过的条目会在过期前于后台重新加载，过去一天内读取过的条目中，每种最近读取的 64 个也是如此，因此停顿之后的请求不必等待 PostgreSQL（`crates/kaeso-server/src/cache.rs`）；这些刷新也让 PostgreSQL 连接保持打开，请求在其请求体到达期间并行查找其项目的各个条目。`account_renewal` 任务会在过去一周内用过的 ChatGPT 和 Grok 账户的访问令牌到期之前为其续期，因此请求不必等待服务商的登录服务（`crates/kaeso-server/src/services/credentials.rs`）。
+请求需要的密钥、项目的目录、限额和日志设置以及服务商密钥都来自内存。每个条目从 PostgreSQL 加载，通过 Valkey 与其他实例共享（Valkey 也会通知它们条目何时变化），并至少每 30 秒重新加载一次。过去一小时内被请求读取过的条目会在过期前于后台重新加载，过去一天内读取过的条目中，每种最近读取的 64 个也是如此，因此停顿之后的请求不必等待 PostgreSQL（`crates/kaeso-server/src/cache.rs`）；这些刷新同时使用两条 PostgreSQL 连接，仅在有大量条目到期时才使用更多；请求在其请求体到达期间并行查找其项目的各个条目。`account_renewal` 任务会在过去一周内用过的 ChatGPT 和 Grok 账户的访问令牌到期之前为其续期，因此请求不必等待服务商的登录服务（`crates/kaeso-server/src/services/credentials.rs`）。
 
 在开启了[响应缓存](../../console/response-cache.md)的项目中，网关在发送编码后的请求之前，会先在 Valkey 中查找它。命中时，网关从其密封的条目中解码，再为应用编码，无需经过服务商（`crates/kaeso-server/src/services/response_cache.rs`）。
 
@@ -143,7 +143,7 @@ cargo xtask kpmr
 
 ## 后台任务
 
-每个网关都会运行 `crates/kaeso-server/src/jobs/mod.rs` 中的任务：每个任务先随机等待最多 30 秒，然后按各自的间隔运行。每个任务运行前都会获取一个 PostgreSQL advisory lock，因此一个安装中同一时间只有一个网关运行它，其他网关跳过这一轮。`kaeso_job_runs_total` 按结果统计每次运行。
+每个网关都会运行 `crates/kaeso-server/src/jobs/mod.rs` 中的任务：每个任务先随机等待最多 30 秒，然后按各自的间隔运行。每个任务运行前都会获取一个 PostgreSQL advisory lock，因此一个安装中同一时间只有一个网关运行它，其他网关跳过这一轮。一个网关的所有锁都由连接池之外的一条连接持有（`crates/kaeso-store/src/pg/advisory.rs`）。`kaeso_job_runs_total` 按结果统计每次运行。
 
 | 任务 | 间隔 | 作用 |
 | --- | --- | --- |
