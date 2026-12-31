@@ -129,7 +129,7 @@ pub fn from_headers(headers: &HeaderMap) -> (Option<ClientSession>, Option<Works
 // `session-id` is a common name, so it counts only from Codex's own user agent.
 fn codex_turn(headers: &HeaderMap) -> Option<(&str, Option<CodexTurn<'_>>)> {
     let get = |name: &HeaderName| header(headers, name);
-    get(&USER_AGENT).filter(|ua| ua.starts_with("codex_"))?;
+    codex_user_agent(headers)?;
     let session = get(&CODEX_SESSION)?;
     let turn = get(&CODEX_TURN)
         .filter(|m| m.len() <= MAX_CODEX_METADATA)
@@ -365,16 +365,22 @@ impl ClientSession {
     }
 }
 
+// Each of Codex's apps puts its own name first, as in `codex_cli_rs/0.179.0 (Mac OS 26.1.0; arm64)`,
+// `codex-tui/0.180.0 (…)`, `codex_exec/0.178.0 (…)` or `Codex Desktop/0.180.0-alpha.5 (…)`.
+fn codex_user_agent(headers: &HeaderMap) -> Option<&str> {
+    header(headers, &USER_AGENT).filter(|ua| {
+        ["codex_", "codex-tui/", "Codex "]
+            .iter()
+            .any(|name| ua.starts_with(name))
+    })
+}
+
 // Codex shows a gateway's own refusal from 0.178 on (openai/codex#66999); earlier ones read the
-// same error as a ChatGPT plan's limit. Its user agent names it and its version, as in
-// `codex_cli_rs/0.179.0 (Mac OS 26.1.0; arm64)` or `codex_exec/0.178.0 (…)`.
+// same error as a ChatGPT plan's limit.
 const CODEX_SHOWS_GATEWAY_REFUSALS: (u64, u64) = (0, 178);
 
 pub fn error_reader(headers: &HeaderMap) -> kaeso_codecs::ErrorReader {
-    let version = headers
-        .get(axum::http::header::USER_AGENT)
-        .and_then(|v| v.to_str().ok())
-        .filter(|ua| ua.starts_with("codex_"))
+    let version = codex_user_agent(headers)
         .and_then(|ua| ua.split_once('/'))
         .and_then(|(_, rest)| {
             let mut parts = rest
@@ -443,6 +449,8 @@ mod tests {
             ]),
             headers(&[("user-agent", ua.as_bytes())]),
             headers(&[("user-agent", b"codex_desktop/1.2.0")]),
+            headers(&[("user-agent", CODEX_TUI_UA)]),
+            headers(&[("user-agent", CODEX_DESKTOP_UA)]),
         ] {
             assert_eq!(error_reader(&codex), ErrorReader::Codex);
         }
@@ -453,6 +461,11 @@ mod tests {
                 ("user-agent", b"codex_exec/0.177.2 (Debian 13.0.0; x86_64)"),
             ]),
             headers(&[("originator", b"codex_exec")]),
+            headers(&[("user-agent", b"codex-tui/0.177.2 (Debian 13.0.0; x86_64)")]),
+            headers(&[(
+                "user-agent",
+                b"Codex Desktop/0.177.0-alpha.2 (Mac OS 26.1.0; arm64)",
+            )]),
             headers(&[("user-agent", b"codex-proxy/1.0")]),
             headers(&[("user-agent", b"CodexBar/3.1")]),
             headers(&[("user-agent", b"claude-cli/2.1.353 (external, cli)")]),
@@ -624,6 +637,9 @@ mod tests {
     }
 
     const CODEX_UA: &[u8] = b"codex_cli_rs/0.179.0 (Mac OS 26.1.0; arm64) Ghostty/1.2.3";
+    const CODEX_TUI_UA: &[u8] = b"codex-tui/0.180.0 (Mac OS 26.1.0; arm64) Ghostty/1.2.3";
+    const CODEX_DESKTOP_UA: &[u8] =
+        b"Codex Desktop/0.180.0-alpha.5.1 (Mac OS 26.1.0; arm64) unknown";
     const CODEX_SESSION: &[u8] = b"01a2904e-510f-7c40-ae42-2273cb9fdbbd";
 
     #[test]
@@ -646,6 +662,29 @@ mod tests {
                 request_class: Some("main".to_owned()),
             })
         );
+    }
+
+    #[test]
+    fn every_codex_app_names_its_session() {
+        for ua in [
+            CODEX_UA,
+            CODEX_TUI_UA,
+            CODEX_DESKTOP_UA,
+            b"codex_exec/0.180.0 (Debian 13.0.0; x86_64)",
+            b"codex_vscode/0.180.0 (Mac OS 26.1.0; arm64)",
+        ] {
+            let h = headers(&[("user-agent", ua), ("session-id", CODEX_SESSION)]);
+            assert_eq!(
+                ClientSession::from_headers(&h).map(|s| s.session.into_bytes()),
+                Some(CODEX_SESSION.to_vec()),
+                "{}",
+                String::from_utf8_lossy(ua)
+            );
+        }
+        for ua in [b"codex-proxy/1.0".as_slice(), b"CodexBar/3.1"] {
+            let h = headers(&[("user-agent", ua), ("session-id", CODEX_SESSION)]);
+            assert_eq!(ClientSession::from_headers(&h), None);
+        }
     }
 
     #[test]

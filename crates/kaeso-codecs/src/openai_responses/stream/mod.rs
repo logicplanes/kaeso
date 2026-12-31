@@ -603,6 +603,26 @@ impl Engine {
         }
     }
 
+    // The `response.failed` that ends a stream which broke, of the response as it started.
+    fn failed(&self, model: &str, err: &KppError) -> Node {
+        let mut response = self.start.clone().unwrap_or_else(|| {
+            response_object(
+                &format!("resp_kaeso_{}", self.created_at),
+                model,
+                "failed",
+                Node::null(),
+                Node::Arr(Vec::new()),
+                Node::null(),
+                Some((self.echo.as_slice(), self.created_at)),
+            )
+        });
+        response.insert("status", Node::str("failed"));
+        response.insert("error", Node::Val(super::error::failed_error(err)));
+        ev("response.failed")
+            .with("sequence_number", Node::Val(self.seq.into()))
+            .with("response", response)
+    }
+
     fn require_start(&self) -> Result<(), KppError> {
         if self.started {
             Ok(())

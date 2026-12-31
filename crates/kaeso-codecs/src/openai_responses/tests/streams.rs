@@ -41,7 +41,18 @@ fn every_stream_fixture_round_trips_under_every_chunking() {
             );
         }
         let ctx = EncodeCtx::new(RequestKind::Generate, kaeso_kpp::StreamMode::on(true));
-        let out = encode_stream(&whole, &ctx);
+        let mut out = encode_stream(&whole, &ctx);
+        // OpenAI may end a stream with its `error` event alone, which Codex doesn't read.
+        if let Some(StreamEvent::Error(err)) = whole.last()
+            && err.raw.as_ref().is_some_and(|raw| raw["type"] == "error")
+        {
+            let failed = b"event: response.failed\n";
+            let at = out.windows(failed.len()).position(|w| w == failed);
+            let added = out.split_off(at.unwrap_or_else(|| panic!("{name} ends without it")));
+            let added = &datas(&added)[0]["response"];
+            assert_eq!(added["status"], "failed", "{name}");
+            assert_eq!(added["error"]["message"], err.message, "{name}");
+        }
         assert_sse_eq(&name, &bytes, &out);
     }
 }
@@ -289,12 +300,70 @@ fn provider_errors_in_the_stream() {
                 .with_origin(DialectId::AnthropicMessages),
         ))
         .unwrap();
+    let sent = datas(&out);
     assert_eq!(
-        datas(&out),
-        vec![
-            json!({"type": "error", "code": "server_is_overloaded", "message": "Overloaded", "param": null, "sequence_number": 0})
+        sent[0],
+        json!({"type": "error", "code": "server_is_overloaded", "message": "Overloaded", "param": null, "sequence_number": 0})
+    );
+    assert_eq!(sent.len(), 2, "{sent:?}");
+    assert_eq!(sent[1]["type"], "response.failed");
+    assert_eq!(sent[1]["sequence_number"], 1);
+    let response = &sent[1]["response"];
+    assert_eq!(response["id"], "resp_kaeso_1800000000");
+    assert_eq!(response["created_at"], 1_800_000_000);
+    assert_eq!(response["status"], "failed");
+    assert_eq!(
+        response["error"],
+        json!({"code": "server_is_overloaded", "message": "Overloaded"})
+    );
+}
+
+// Codex reads only `response.failed`; an `error` alone ends as "stream closed before
+// response.completed", and it sends the request again.
+#[test]
+fn a_stream_that_breaks_ends_with_the_failed_response_it_started() {
+    let mut enc = OpenAiResponses::stream_encoder(&sse_ctx());
+    let mut out = enc
+        .encode(&StreamEvent::ResponseStart(ResponseStart::new(
+            "resp_1", "m",
+        )))
+        .unwrap();
+    out.extend(
+        enc.encode(&StreamEvent::Error(KppError::new(
+            ErrorKind::ContextTooLong,
+            "Too long.",
+        )))
+        .unwrap(),
+    );
+    let sent = datas(&out);
+    let types: Vec<_> = sent.iter().map(|e| e["type"].as_str().unwrap()).collect();
+    assert_eq!(
+        types,
+        [
+            "response.created",
+            "response.in_progress",
+            "error",
+            "response.failed"
         ]
     );
+    let numbers: Vec<_> = sent
+        .iter()
+        .map(|e| e["sequence_number"].as_i64().unwrap())
+        .collect();
+    assert_eq!(numbers, [0, 1, 2, 3]);
+    let mut expected = sent[0]["response"].clone();
+    expected["status"] = json!("failed");
+    expected["error"] = json!({"code": "context_length_exceeded", "message": "Too long."});
+    assert_eq!(sent[3]["response"], expected);
+    let decoded = decode_stream_chunked(&out, 7);
+    let errors: Vec<_> = decoded
+        .iter()
+        .filter_map(|e| match e {
+            StreamEvent::Error(e) => Some((e.kind.clone(), e.message.as_str())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(errors, [(ErrorKind::ContextTooLong, "Too long.")]);
 }
 
 #[test]

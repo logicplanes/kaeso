@@ -493,6 +493,245 @@ async fn a_day_that_cant_match_its_quarter_hours_is_counted_again_once() {
     assert_eq!(turn().await.0, mended.0);
 }
 
+// A token of a cheap model can cost less than the last of the nine places a table keeps, and the keys
+// of a pool take turns: one row of a quarter hour, and one for each key of the day.
+fn paid_by(env: &Env, key: u128, at: OffsetDateTime, cost: Decimal) -> UsageRow {
+    UsageRow {
+        credential_id: Some(Uuid::from_u128(key)),
+        cost,
+        ..used(env, at, 1)
+    }
+}
+
+// Each table rounds what it adds up: of two, 0.000000074 dollars for the day and 0.000000073 for the hour.
+const TOKEN: Decimal = Decimal::from_parts(365, 0, 0, false, 10);
+// Nothing for the day, and 0.000000001 for the hour.
+const LEAST: Decimal = Decimal::from_parts(4, 0, 0, false, 10);
+
+async fn cost_in(env: &Env, table: &str) -> String {
+    let sql = format!("SELECT sum(cost)::text FROM {table}");
+    sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+        .fetch_one(&env.app.state.pg)
+        .await
+        .unwrap()
+}
+
+async fn gaps(env: &Env) -> i64 {
+    sqlx::query_scalar("SELECT count(*) FROM usage_zone_gaps")
+        .fetch_one(&env.app.state.pg)
+        .await
+        .unwrap()
+}
+
+// What each provider key paid for on a day of the zone, in requests, cost and images.
+async fn keys_of(env: &Env, day: Date) -> Vec<(i64, String, i64)> {
+    sqlx::query_as(
+        "SELECT sum(requests)::bigint, sum(cost)::text, sum(images)::bigint FROM usage_zone_days WHERE day = $1 \
+         GROUP BY credential_id ORDER BY credential_id",
+    )
+    .bind(day)
+    .fetch_all(&env.app.state.pg)
+    .await
+    .unwrap()
+}
+
+async fn next_minute(env: &Env) {
+    env.app.clock.advance(Duration::MINUTE);
+    assert_eq!(step(env, "Europe/Berlin").await, Step::Settled);
+}
+
+#[tokio::test]
+async fn costs_finer_than_a_table_keeps_leave_each_provider_key_what_it_paid_for() {
+    let env = env().await;
+    settle(&env, "Europe/Berlin").await;
+    let day = date!(2026 - 12 - 30);
+    // The first key's evening, and a day of both.
+    let evening = datetime!(2026-12-29 22:45 UTC);
+    let night = datetime!(2026-12-29 23:15 UTC);
+    let mut rows = [
+        paid_by(&env, 1, evening, TOKEN),
+        paid_by(&env, 1, night, TOKEN),
+        paid_by(&env, 2, night, TOKEN),
+    ];
+    rows[2].media.images = 3;
+    add(&env, &rows).await;
+    let exact = [
+        (1, "0.000000037".to_owned(), 0),
+        (1, "0.000000036".to_owned(), 3),
+    ];
+    assert_eq!(keys_of(&env, day).await, exact);
+    let first = written(&env, day).await;
+    for _ in 0..3 {
+        next_minute(&env).await;
+        assert_eq!(keys_of(&env, day).await, exact);
+        assert_eq!(written(&env, day).await, first, "it isn't counted again");
+    }
+    // The tables of versions before keep what they kept.
+    assert_eq!(cost_in(&env, "usage_daily").await, "0.000000110");
+    assert_eq!(cost_in(&env, "usage_quarter_hours").await, "0.000000110");
+}
+
+#[tokio::test]
+async fn days_an_older_version_rounded_apart_are_counted_once_and_left_alone() {
+    let env = env().await;
+    let days = [
+        date!(2026 - 12 - 30),
+        date!(2026 - 12 - 29),
+        date!(2026 - 11 - 20),
+        date!(2026 - 10 - 02),
+    ];
+    let mut rows = Vec::new();
+    for day in days {
+        let at = day.with_hms(9, 0, 0).unwrap().assume_utc();
+        rows.extend([1, 2].map(|key| paid_by(&env, key, at, TOKEN)));
+        if day.day() % 2 == 0 {
+            rows.extend([1, 2].map(|key| UsageRow {
+                model_id: "nano".into(),
+                ..paid_by(&env, key, at, LEAST)
+            }));
+        }
+    }
+    add(&env, &rows).await;
+    assert_eq!(cost_in(&env, "usage_daily").await, "0.000000296");
+    assert_eq!(cost_in(&env, "usage_quarter_hours").await, "0.000000295");
+    settle(&env, "Europe/Berlin").await;
+    assert_eq!(cost_in(&env, "usage_zone_days").await, "0.000000295");
+    let all = async || {
+        let mut all = Vec::new();
+        for day in days {
+            all.push(written(&env, day).await);
+        }
+        all
+    };
+    let counted = all().await;
+    // Every older day has had its turn once.
+    for minute in 0..93 {
+        next_minute(&env).await;
+        assert_eq!(all().await, counted, "after {minute} minutes");
+    }
+    assert_eq!(gaps(&env).await, 0, "and none is said to differ");
+}
+
+#[tokio::test]
+async fn an_older_gateway_that_rounds_apart_has_a_day_counted_again_once_for_what_it_wrote() {
+    let env = env().await;
+    settle(&env, "Europe/Berlin").await;
+    let day = date!(2026 - 12 - 30);
+    let at = datetime!(2026-12-30 9:00 UTC);
+    let pair = |at| [1, 2].map(|key| paid_by(&env, key, at, TOKEN));
+    let least = |at| {
+        [1, 2].map(|key| UsageRow {
+            model_id: "nano".into(),
+            ..paid_by(&env, key, at, LEAST)
+        })
+    };
+    add(&env, &pair(at)).await;
+    add_the_old_way(&env, &pair(at)).await;
+    add_the_old_way(&env, &least(at)).await;
+    let before = written(&env, day).await;
+    next_minute(&env).await;
+    let counted = written(&env, day).await;
+    assert_ne!(counted, before, "what it wrote comes in");
+    assert_eq!(cost_in(&env, "usage_zone_days").await, "0.000000147");
+    assert_eq!(cost_in(&env, "usage_quarter_hours").await, "0.000000147");
+    for _ in 0..3 {
+        next_minute(&env).await;
+        assert_eq!(written(&env, day).await, counted);
+    }
+    // Once it is gone, each provider key's own figures come in as they are.
+    let mut last = pair(datetime!(2026-12-30 9:15 UTC));
+    last[1].media.images = 3;
+    add(&env, &last).await;
+    let exact = keys_of(&env, day).await;
+    assert_eq!(exact.iter().map(|k| k.2).collect::<Vec<_>>(), [0, 3]);
+    let with_more = written(&env, day).await;
+    next_minute(&env).await;
+    assert_eq!(keys_of(&env, day).await, exact);
+    assert_eq!(written(&env, day).await, with_more);
+    assert_eq!(gaps(&env).await, 0);
+}
+
+// The older gateway doesn't know the lock under which a day is counted again.
+#[tokio::test]
+async fn what_an_older_gateway_writes_while_a_day_is_counted_again_comes_in_a_minute_later() {
+    const HELD: i64 = 4711;
+    let env = env().await;
+    settle(&env, "Europe/Berlin").await;
+    // Beside the gateway's own pool, which has one connection here.
+    let pg = &env.services.pg;
+    let at = datetime!(2026-12-30 9:00 UTC);
+    add_the_old_way(&env, &[used(&env, at, 1)]).await;
+    // The day has been counted once this waits, and nothing has looked at it since.
+    for sql in [
+        format!(
+            "CREATE FUNCTION wait_here() RETURNS trigger LANGUAGE plpgsql AS \
+             $$ BEGIN PERFORM pg_advisory_xact_lock({HELD}); RETURN NULL; END $$"
+        ),
+        "CREATE TRIGGER wait_here AFTER INSERT ON usage_zone_days FOR EACH STATEMENT \
+         EXECUTE FUNCTION wait_here()"
+            .to_owned(),
+    ] {
+        sqlx::query(sqlx::AssertSqlSafe(sql))
+            .execute(pg)
+            .await
+            .unwrap();
+    }
+    let mut older = pg.acquire().await.unwrap();
+    sqlx::query("SELECT pg_advisory_lock($1)")
+        .bind(HELD)
+        .execute(&mut *older)
+        .await
+        .unwrap();
+    let meanwhile = async {
+        common::eventually("the day is counted", || async {
+            sqlx::query_scalar(
+                "SELECT EXISTS (SELECT 1 FROM pg_locks l JOIN pg_database d ON d.oid = l.database \
+                 WHERE d.datname = current_database() AND l.locktype = 'advisory' AND l.objid::bigint = $1 AND NOT l.granted)",
+            )
+            .bind(HELD)
+            .fetch_one(pg)
+            .await
+            .unwrap()
+        })
+        .await;
+        let sql = "WITH day AS (INSERT INTO usage_daily (day, org_id, project_id, model_id, provider, ingress_dialect, \
+               egress_dialect, requests, cost) VALUES ($1::timestamptz::date, $2, $3, 'late', 'openai', 'openai_chat', \
+               'openai_chat', 2, 0.02)) \
+             INSERT INTO usage_quarter_hours (quarter, org_id, project_id, model_id, provider, requests, cost) \
+             VALUES ($1, $2, $3, 'late', 'openai', 2, 0.02)";
+        sqlx::query(sql)
+            .bind(at)
+            .bind(uuid(&env.owner.org_id))
+            .bind(uuid(&env.project))
+            .execute(&mut *older)
+            .await
+            .unwrap();
+        sqlx::query("SELECT pg_advisory_unlock($1)")
+            .bind(HELD)
+            .execute(&mut *older)
+            .await
+            .unwrap();
+    };
+    let (counted, ()) = tokio::join!(step(&env, "Europe/Berlin"), meanwhile);
+    assert_eq!(counted, Step::Settled);
+    assert_eq!(
+        gaps(&env).await,
+        0,
+        "it isn't taken for a day that can't match"
+    );
+    let from = date!(2026 - 12 - 01);
+    assert_eq!(
+        by_day(&env, from, "instance").await,
+        days([("2026-12-30", 1)])
+    );
+    next_minute(&env).await;
+    assert_eq!(
+        by_day(&env, from, "instance").await,
+        days([("2026-12-30", 3)])
+    );
+    assert_eq!(gaps(&env).await, 0);
+}
+
 #[tokio::test]
 async fn an_answer_says_from_which_day_on_the_zone_holds() {
     let env = env().await;

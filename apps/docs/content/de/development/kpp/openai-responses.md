@@ -215,7 +215,7 @@ Ein `event:`-Name, der nicht dem `type` der Daten entspricht, ist der Form-Overr
 | `response.output_item.added` / `.done` (andere Item-Typen) | `BlockStart` `Unknown` / `BlockDelta` `Unknown` (das fertige Item) + `BlockStop` |
 | `response.completed`, `response.incomplete` | `ResponseDelta` (`stop`, `usage`) + `ResponseStop` (Overrides des fertigen Antwortobjekts, zum Beispiel `completed_at`). `stop` ist `ToolUse`, wenn der Stream ein `function_call`-Item angekündigt hat, auch wenn das fertige `output` es nicht aufführt: Die Responses-Route eines ChatGPT-Abos endet mit `output: []` |
 | `response.failed` | `StreamEvent::Error` (Art aus `error.code`; das Event in `raw`, unverändert zurückgespielt) |
-| `error` (`ResponseErrorEvent`, flaches `code`/`message`/`param`) | `StreamEvent::Error` (das Event in `raw`, unverändert zurückgespielt). `code`, `message`, `param` und `type` werden aus einem verschachtelten `error`-Objekt gelesen, wenn es eines gibt, sonst aus dem Event. Die Art ergibt sich aus `code` und `type` (`type: "error"` wird ignoriert) wie in der [Fehlertabelle](#fehler-errorresponse) ohne Status, sodass jeder aufgeführte Code entscheidet; sonst `ProviderError`. Ohne Meldung: `The provider reported an error in the middle of the stream.` |
+| `error` (`ResponseErrorEvent`, flaches `code`/`message`/`param`) | `StreamEvent::Error` (das Event in `raw`, unverändert zurückgespielt, mit einem `response.failed` danach, wenn der Anbieter keines gesendet hat). `code`, `message`, `param` und `type` werden aus einem verschachtelten `error`-Objekt gelesen, wenn es eines gibt, sonst aus dem Event. Die Art ergibt sich aus `code` und `type` (`type: "error"` wird ignoriert) wie in der [Fehlertabelle](#fehler-errorresponse) ohne Status, sodass jeder aufgeführte Code entscheidet; sonst `ProviderError`. Ohne Meldung: `The provider reported an error in the middle of the stream.` |
 | kein `response.created` vor dem Inhalt | ein erzeugter `ResponseStart` (leere ID und leeres Modell, Form `skip`, damit er nie zurückgeschrieben wird; das fertige Antwortobjekt trägt weiterhin die echte ID) |
 | ein bekanntes Event für ein Ausgabe-Item oder einen Part, den der Stream nie angekündigt hat, oder ohne seine Pflichtfelder | `StreamEvent::Error` (`ProviderError`, ``The provider sent a `<type>` event that refers to an output item or part it never announced, or lacks required fields.``); danach wird nichts mehr dekodiert |
 | `error`, unmittelbar gefolgt von `response.failed` | ein `StreamEvent::Error` (beide Events in `raw`, beide zurückgespielt) |
@@ -236,7 +236,21 @@ Das Kodieren von KPP-Events aus einem anderen Dialekt erzeugt die vollständige 
 
 `sequence_number` zählt ab 0. Item-IDs werden erzeugt (`msg_kaeso_…`, `fc_kaeso_…`, `ctc_kaeso_…`, `rs_kaeso_…`, `ws_kaeso_…` aus der Antwort-ID und dem Ausgabeindex). `obfuscation` wird nie erzeugt. Ein Stream ohne `ResponseStart` bekommt einen, mit der ID `resp_kaeso_<created_at>` aus `EncodeCtx::created_at`.
 
-Blöcke, die bei `ResponseStop` noch offen sind, werden zuerst geschlossen. Nach `ResponseStop` oder `Error` lehnt der Encoder weitere Lebenszyklus-Events ab. Fremde Fehler werden zu einem `error`-Event, mit dem `code` aus der Fehlerart (siehe [Fehler](#fehler-errorresponse)).
+Blöcke, die bei `ResponseStop` noch offen sind, werden zuerst geschlossen. Nach `ResponseStop` oder `Error` lehnt der Encoder weitere Lebenszyklus-Events ab. Fremde Fehler und Kaesos eigene werden zu einem `error`-Event, mit dem `code` aus der Fehlerart (siehe [Fehler](#fehler-errorresponse)), und einem `response.failed` mit der Antwort, wie sie begonnen hat.
+
+Die beiden Events sind für verschiedene Clients. OpenAIs JavaScript-SDK wirft bei `error` einen Fehler, und das Python-SDK reicht beide weiter. Codex liest nur `response.failed`; ohne dieses meldet es `stream closed before response.completed` und sendet die Anfrage bis zu fünfmal erneut. Der Code in `response.error.code` entscheidet, ob Codex es noch einmal versucht (`codex-rs/codex-api/src/sse/responses_error.rs` in openai/codex):
+
+| `KppError` | `response.error.code` | Codex |
+| --- | --- | --- |
+| ein Code eines Responses-Anbieters | dieser Code | wie bei OpenAI |
+| `Billing`, oder `retry` ist `AfterReset` | `insufficient_quota`, `credit_balance_exhausted`, `project_spend_limit_exceeded` oder `organization_spend_limit_exceeded` des Anbieters, sonst `insufficient_quota` | hört auf, mit einem eigenen Text |
+| `ContextTooLong` | `context_length_exceeded` | hört auf oder verdichtet die Unterhaltung |
+| `ContentFiltered` | `content_policy_violation` | hört auf und zeigt die Meldung |
+| `NotFound` | `model_not_found` | hört auf und zeigt die Meldung |
+| jeder andere Fehler, den ein zweiter Versuch nicht ändert, etwa `InvalidRequest`, `PermissionDenied` oder eine Wartezeit von mehr als einer Minute | `invalid_prompt` | hört auf und zeigt die Meldung |
+| `RateLimited` | `rate_limit_exceeded` | versucht es erneut, nach `response.error.headers["retry-after"]` Sekunden, wenn der Fehler eine Wartezeit hat |
+| `Overloaded` | `server_is_overloaded` | versucht es erneut, wenn `retry-after` sagt, wann |
+| `Timeout`, `ProviderError` | `server_error` | versucht es erneut |
 
 Reasoning-Blöcke anderer Dialekte werden zu Reasoning-Items mit einer `rs_kaeso_…`-ID ([Reasoning-Blobs](reasoning.md#reasoning-blobs)). Der Reasoning-Text wird als `reasoning_summary_text` der Zusammenfassung 0 gestreamt, und Zusammenfassungen behalten ihren Index. `output_item.done` trägt den Reasoning-Blob des ganzen Blocks in `encrypted_content`. Ein versiegeltes Item wird so gestreamt, wie sein Anbieter es geschickt hat, und sein `output_item.done` trägt den Blob.
 

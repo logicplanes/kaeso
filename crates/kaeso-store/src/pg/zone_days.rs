@@ -421,7 +421,11 @@ async fn mend(pool: &PgPool, run: &Run, now: OffsetDateTime) -> Result<Step, Sto
         older,
     ];
     for day in days.into_iter().flatten() {
-        if day < run.seam || gap(pool, run, day).await?.is_settled {
+        if day < run.seam {
+            continue;
+        }
+        let found = gap(pool, run, day).await?;
+        if found.is_settled {
             continue;
         }
         let mut tx = pool.begin().await?;
@@ -434,8 +438,14 @@ async fn mend(pool: &PgPool, run: &Run, now: OffsetDateTime) -> Result<Step, Sto
         )
         .execute(&mut *tx)
         .await?;
-        count(&mut tx, run, day).await?;
-        let left = gap(&mut *tx, run, day).await?;
+        // What is left comes from the statement that counts: an older gateway doesn't wait for the
+        // lock, and what it writes in between would be taken for a difference that stays.
+        let (requests, cost) = count(&mut tx, run, day).await?;
+        let left = Gap {
+            requests,
+            cost,
+            ..found
+        };
         note(&mut tx, run, day, &left).await?;
         tx.commit().await?;
         if !left.is_none() && !left.is_known {
@@ -593,8 +603,10 @@ const BY_DAY: [&str; 7] = [
 // Each row of `usage_daily` is cut where a day of the zone begins, as its quarter hours say. They
 // don't know the formats, the provider key that paid, media or what had no price: rows that differ
 // only by those share what a stretch used by their size, and such counts follow the requests.
-// Rounding what has been given out so far, not each share, keeps every sum as it was.
-async fn count(db: &mut PgConnection, run: &Run, day: Date) -> Result<(), StoreError> {
+// Rounding what has been given out so far, not each share, keeps every sum as it was. Where the rows
+// themselves have none of it, as when each cost less than a table keeps, the first gets all.
+// Answers how much more its quarter hours hold than it counted.
+async fn count(db: &mut PgConnection, run: &Run, day: Date) -> Result<(i64, Decimal), StoreError> {
     let (from, to) = run.span(day);
     let last = to
         .saturating_sub(Duration::NANOSECOND)
@@ -649,7 +661,8 @@ async fn count(db: &mut PgConnection, run: &Run, day: Date) -> Result<(), StoreE
         .map(|(c, places)| {
             format!(
                 "coalesce(round(p_{c} * sum({c}) OVER beside / nullif(sum({c}) OVER alike, 0), {places}) \
-                 - round(p_{c} * (sum({c}) OVER beside - {c}) / nullif(sum({c}) OVER alike, 0), {places}), 0) AS {c}"
+                 - round(p_{c} * (sum({c}) OVER beside - {c}) / nullif(sum({c}) OVER alike, 0), {places}), \
+                 CASE WHEN row_number() OVER beside = 1 THEN p_{c} ELSE 0 END) AS {c}"
             )
         })
         .chain(BY_DAY.iter().map(|c| {
@@ -677,12 +690,16 @@ async fn count(db: &mut PgConnection, run: &Run, day: Date) -> Result<(), StoreE
            WINDOW alike AS (PARTITION BY day, zone_day, {shared}), \
              beside AS (PARTITION BY day, zone_day, {shared} ORDER BY id), \
              whole AS (PARTITION BY id), along AS (PARTITION BY id ORDER BY zone_day NULLS FIRST) \
-           UNION ALL SELECT day, uncut, NULL, org_id, catalogue_model_id, {columns}, {measures} FROM cut WHERE uncut) \
-         INSERT INTO usage_zone_days (run, day, org_id, catalogue_model_id, {columns}, {measures}) \
+           UNION ALL SELECT day, uncut, NULL, org_id, catalogue_model_id, {columns}, {measures} FROM cut WHERE uncut), \
+         counted AS (INSERT INTO usage_zone_days (run, day, org_id, catalogue_model_id, {columns}, {measures}) \
          SELECT $5, $6, org_id, \
            (array_agg(catalogue_model_id) FILTER (WHERE catalogue_model_id IS NOT NULL))[1], {columns}, {all_sums} \
          FROM shared WHERE zone_day = $6 OR uncut AND day::timestamp AT TIME ZONE 'UTC' >= $7 AND greatest(day, $8) = $6 \
-         GROUP BY org_id, {columns} HAVING {any}",
+         GROUP BY org_id, {columns} HAVING {any} RETURNING requests, cost) \
+         SELECT (q.requests - c.requests)::bigint, q.cost - c.cost \
+         FROM (SELECT coalesce(sum(requests), 0) AS requests, coalesce(sum(cost), 0) AS cost \
+             FROM usage_quarter_hours WHERE quarter >= $9 AND quarter < $10) q, \
+           (SELECT coalesce(sum(requests), 0) AS requests, coalesce(sum(cost), 0) AS cost FROM counted) c",
         of_quarter = SHARED
             .map(|c| {
                 if IDS.contains(&c) {
@@ -712,7 +729,7 @@ async fn count(db: &mut PgConnection, run: &Run, day: Date) -> Result<(), StoreE
             .join(" OR "),
     );
     // Names of columns only; the values are bound.
-    sqlx::query(sqlx::AssertSqlSafe(sql))
+    Ok(sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(starts)
         .bind(ends)
         .bind(utc)
@@ -721,7 +738,8 @@ async fn count(db: &mut PgConnection, run: &Run, day: Date) -> Result<(), StoreE
         .bind(day)
         .bind(run.seam_start)
         .bind(run.seam)
-        .execute(db)
-        .await?;
-    Ok(())
+        .bind(from)
+        .bind(to)
+        .fetch_one(db)
+        .await?)
 }

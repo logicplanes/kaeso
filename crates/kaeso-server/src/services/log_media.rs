@@ -192,6 +192,7 @@ fn class_of(b: u8) -> u8 {
 // Counts only grow, so a text is decided once a block takes it past a limit; a block this
 // small still reads as one loop without a branch.
 const BLOCK: usize = 64;
+const FIRST_BLOCK: usize = 16;
 
 // Base64 as apps really send it: also wrapped into lines, as `base64(1)`, Ruby's `encode64`
 // and Python's `encodebytes` write it, or with a stray space. Returns it without the
@@ -199,7 +200,9 @@ const BLOCK: usize = 64;
 fn base64_of(text: &str) -> Option<Cow<'_, str>> {
     let most_spaces = text.len() / 20;
     let mut spaces = 0usize;
-    for block in text.as_bytes().chunks(BLOCK) {
+    // Its first word gives most text away.
+    let (first, rest) = text.as_bytes().split_at(text.len().min(FIRST_BLOCK));
+    for block in std::iter::once(first).chain(rest.chunks(BLOCK)) {
         let mut seen = IN_BASE64;
         for &b in block {
             let class = class_of(b);
@@ -329,6 +332,31 @@ fn sniff(data: &[u8]) -> Option<(&'static str, bool)> {
     } else {
         None
     }
+}
+
+// The first character of base64 is the first six bits of the file, so it alone rules out most
+// words. A file that `sniff` knows by what stands in its fifth to eighth byte, `ftyp`, has `Z0` there.
+fn may_start_like_a_file(base64: &str) -> bool {
+    matches!(
+        base64.as_bytes().first(),
+        Some(
+            b'i' | b'/'
+                | b'_'
+                | b'R'
+                | b'U'
+                | b'S'
+                | b'T'
+                | b'J'
+                | b'Z'
+                | b'G'
+                | b'Q'
+                | b'P'
+                | b'7'
+                | b'I'
+                | b'C'
+                | b'D'
+        )
+    ) || base64.get(6..8) == Some("Z0")
 }
 
 fn be16(data: &[u8], from: usize) -> Option<u32> {
@@ -639,6 +667,15 @@ fn swap_runs(text: &str, keep: &mut Keep) -> Option<String> {
     })
 }
 
+// `string_end` has seen whether a string has escapes, so one without isn't searched for them again.
+fn read(raw: &str, escaped: bool) -> Cow<'_, str> {
+    if escaped {
+        unescaped(raw)
+    } else {
+        Cow::Borrowed(raw)
+    }
+}
+
 fn hex4(digits: Option<&str>) -> Option<u32> {
     let digits = digits.filter(|d| d.len() == 4 && all_hex(d))?;
     u32::from_str_radix(digits, 16).ok()
@@ -647,12 +684,12 @@ fn hex4(digits: Option<&str>) -> Option<u32> {
 // A JSON string's text, read as far as it can be: an escape JSON doesn't know stays as written
 // and half of a surrogate pair becomes U+FFFD, so a string a strict parser refuses is still read.
 fn unescaped(raw: &str) -> Cow<'_, str> {
-    if !raw.contains('\\') {
+    if memchr::memchr(b'\\', raw.as_bytes()).is_none() {
         return Cow::Borrowed(raw);
     }
     let mut out = String::with_capacity(raw.len());
     let mut rest = raw;
-    while let Some(at) = rest.find('\\') {
+    while let Some(at) = memchr::memchr(b'\\', rest.as_bytes()) {
         out.push_str(rest.get(..at).unwrap_or_default());
         let after = rest.get(at + 1..).unwrap_or_default();
         let mut chars = after.chars();
@@ -748,6 +785,7 @@ struct Token {
     start: usize,
     inner_end: usize,
     end: usize,
+    escaped: bool,
 }
 
 struct Candidate<'a> {
@@ -808,13 +846,13 @@ struct Finding {
 // Media beside the type it is in is decided once the whole object has been read, since the
 // type may follow the bytes. A text source holds text and a reasoning block what its provider
 // signed, so in those only what starts like a file is one.
-fn close(frame: Frame<'_>, found: &mut Vec<Finding>) {
+fn close(frame: &mut Frame<'_>, found: &mut Vec<Finding>) {
     let declared = frame.declared.as_deref().or(frame.kind.as_deref());
     let in_media = frame
         .under
         .as_deref()
         .is_some_and(|under| MEDIA_KEYS.contains(&under));
-    for c in frame.candidates {
+    for c in std::mem::take(&mut frame.candidates) {
         let key = c.key.as_deref().unwrap_or_default();
         let media_type = if c.certain {
             Some(declared.map(str::to_owned))
@@ -880,15 +918,20 @@ fn note_type<'a>(frame: &mut Frame<'a>, key: &str, text: Cow<'a, str>) {
     }
 }
 
+// Most keys are none of these, and their first letter says so.
+fn names_a_type(key: &str) -> bool {
+    key.starts_with(['m', 'c', 'f', 't', 'k'])
+        && (TYPE_KEYS.contains(&key) || matches!(key, "format" | "type" | "kind"))
+}
+
 fn value<'a>(raw: &'a str, token: Token, stack: &mut [Frame<'a>], found: &mut Vec<Finding>) {
     let key = stack.last().and_then(Frame::current_key);
     let key_name = key.as_deref().unwrap_or_default();
-    let named_type =
-        TYPE_KEYS.contains(&key_name) || matches!(key_name, "format" | "type" | "kind");
+    let named_type = names_a_type(key_name);
     if named_type && let Some(frame) = stack.last_mut().filter(|f| f.object) {
         // A type too long to be one still says that the object holds a file.
         let text = if raw.len() <= DATA_URL_HEADER_MAX {
-            unescaped(raw)
+            read(raw, token.escaped)
         } else {
             Cow::Borrowed("")
         };
@@ -897,12 +940,14 @@ fn value<'a>(raw: &'a str, token: Token, stack: &mut [Frame<'a>], found: &mut Ve
     if raw.len() < MEDIA_MIN_CHARS {
         return;
     }
-    let text = unescaped(raw);
+    let text = read(raw, token.escaped);
     let finding = |kind| Finding { token, kind };
     if data_url(&text).is_some() {
         found.push(finding(Kind::DataUrl));
     } else if let Some(base64) = base64_of(&text) {
-        let sniffed = sniff(&head(base64.get(..64).unwrap_or(&base64)));
+        let sniffed = may_start_like_a_file(&base64)
+            .then(|| sniff(&head(base64.get(..64).unwrap_or(&base64))))
+            .flatten();
         let plain = all_hex(&base64) || (base64.starts_with('/') && sniffed.is_none());
         let listed = stack.last().is_some_and(|f| {
             !f.object && f.under.as_deref().is_some_and(|u| FILE_LISTS.contains(&u))
@@ -934,19 +979,22 @@ fn value<'a>(raw: &'a str, token: Token, stack: &mut [Frame<'a>], found: &mut Ve
     }
 }
 
-fn string_end(bytes: &[u8], from: usize) -> (usize, bool) {
+// Where the string that starts at `from` ends, whether a quote ends it, and whether it has escapes.
+fn string_end(bytes: &[u8], from: usize) -> (usize, bool, bool) {
     let mut at = from;
+    let mut escaped = false;
     while let Some(found) = bytes
         .get(at..)
         .and_then(|rest| memchr::memchr2(b'"', b'\\', rest))
     {
         at += found;
         if bytes.get(at) == Some(&b'"') {
-            return (at, true);
+            return (at, true, escaped);
         }
+        escaped = true;
         at += 2;
     }
-    (bytes.len(), false)
+    (bytes.len(), false, escaped)
 }
 
 pub(crate) struct TooDeep;
@@ -985,17 +1033,19 @@ fn find(
                 i += 1;
             }
             b'}' | b']' => {
-                if let Some(frame) = stack.pop() {
+                if let Some(frame) = stack.last_mut() {
                     close(frame, &mut found);
                 }
+                stack.truncate(stack.len().saturating_sub(1));
                 i += 1;
             }
             b'"' => {
-                let (inner_end, closed) = string_end(bytes, i + 1);
+                let (inner_end, closed, escaped) = string_end(bytes, i + 1);
                 let token = Token {
                     start: i,
                     inner_end,
                     end: if closed { inner_end + 1 } else { inner_end },
+                    escaped,
                 };
                 let raw = text.get(i + 1..inner_end).unwrap_or_default();
                 let next = bytes
@@ -1004,7 +1054,7 @@ fn find(
                     .find(|b| !b.is_ascii_whitespace());
                 match stack.last_mut().filter(|f| f.object) {
                     Some(frame) if next == Some(&b':') => {
-                        frame.key = (raw.len() <= KEY_MAX_CHARS).then(|| unescaped(raw));
+                        frame.key = (raw.len() <= KEY_MAX_CHARS).then(|| read(raw, escaped));
                     }
                     _ => value(raw, token, &mut stack, &mut found),
                 }
@@ -1013,8 +1063,8 @@ fn find(
             _ => i += 1,
         }
     }
-    while let Some(frame) = stack.pop() {
-        close(frame, &mut found);
+    while let Some(mut frame) = stack.pop() {
+        close(&mut frame, &mut found);
     }
     found.sort_by_key(|f| f.token.start);
     Ok(found)

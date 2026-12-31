@@ -5,7 +5,9 @@ import {
   getCoreRowModel,
   getSortedRowModel,
   useReactTable,
+  type CellContext,
   type ColumnDef,
+  type HeaderContext,
   type Row,
   type RowSelectionState,
   type SortingState,
@@ -57,6 +59,9 @@ declare module "@tanstack/react-table" {
     mono?: boolean | undefined;
     text?: ((row: TData, format: Formatters) => string) | undefined;
     tone?: ((row: TData) => StatusTone | undefined) | undefined;
+    /** What `col` draws as the column's head and cells. */
+    head?: ReactNode | undefined;
+    draw?: ((value: TValue, row: TData) => ReactNode) | undefined;
   }
 }
 
@@ -141,6 +146,42 @@ function rowName<T>(column: ColumnDef<T, any> | undefined, row: Row<T>, format: 
   return typeof raw === "string" && raw ? raw : undefined;
 }
 
+function SelectAll({ table }: HeaderContext<any, unknown>) {
+  const t = useUiText();
+  const all = table.getIsAllRowsSelected();
+  return (
+    <CheckboxBox
+      aria-label={t("dataTable.selectAllRows", "Select all rows")}
+      checked={all}
+      indeterminate={table.getIsSomeRowsSelected() && !all}
+      onCheckedChange={(c) => table.toggleAllRowsSelected(c)}
+    />
+  );
+}
+
+function SelectRow({ row, table }: CellContext<any, unknown>) {
+  const t = useUiText();
+  const name = rowName(nameColumn(table.options.columns.slice(1)), row, useFormatters());
+  return (
+    <CheckboxBox
+      aria-label={name ? t("dataTable.selectNamed", "Select {name}", { name }) : t("dataTable.selectRow", "Select row")}
+      checked={row.getIsSelected()}
+      disabled={!row.getCanSelect()}
+      onCheckedChange={(c) => row.toggleSelected(c)}
+    />
+  );
+}
+
+const SELECT: ColumnDef<any, any> = {
+  id: "__select",
+  size: 44,
+  enableSorting: false,
+  enableResizing: false,
+  meta: { priority: 1 },
+  header: SelectAll,
+  cell: SelectRow,
+};
+
 const FOCUSABLE = "a[href], button, input, select, textarea, [tabindex], [contenteditable=true]";
 const TEXT_ENTRY = "input:not([type=checkbox]):not([type=radio]), textarea, select, [contenteditable=true]";
 
@@ -210,38 +251,7 @@ function DataTableInner<T>(
   const anchor = useRef<{ id: string; base: RowSelectionState } | null>(null);
   const sorting = sortingProp ?? sortingInner;
   const rowSelection = selection ?? selectionInner;
-  const columns = useMemo<ColumnDef<T, any>[]>(() => {
-    if (!selectable) return userColumns;
-    return [
-      {
-        id: "__select",
-        size: 44,
-        enableSorting: false,
-        enableResizing: false,
-        meta: { priority: 1 },
-        header: ({ table }) => (
-          <CheckboxBox
-            aria-label={t("dataTable.selectAllRows", "Select all rows")}
-            checked={table.getIsAllRowsSelected()}
-            indeterminate={table.getIsSomeRowsSelected() && !table.getIsAllRowsSelected()}
-            onCheckedChange={(c) => table.toggleAllRowsSelected(c)}
-          />
-        ),
-        cell: ({ row }) => {
-          const name = rowName(nameColumn(userColumns), row, format);
-          return (
-            <CheckboxBox
-              aria-label={name ? t("dataTable.selectNamed", "Select {name}", { name }) : t("dataTable.selectRow", "Select row")}
-              checked={row.getIsSelected()}
-              disabled={!row.getCanSelect()}
-              onCheckedChange={(c) => row.toggleSelected(c)}
-            />
-          );
-        },
-      },
-      ...userColumns,
-    ];
-  }, [userColumns, selectable, t, format]);
+  const columns = useMemo<ColumnDef<T, any>[]>(() => (selectable ? [SELECT as ColumnDef<T, any>, ...userColumns] : userColumns), [userColumns, selectable]);
 
   // A row keeps the values it once read from its columns until the data is new. Columns can change alone, for example
   // when the names behind the ids they show arrive, so new columns count as new data.

@@ -666,9 +666,11 @@ pub(super) async fn hold(
     Ok(held)
 }
 
-/// The most of an event stream that is read before the reply starts: the events before the
-/// first output are small, such as a response start and pings.
-const PEEK_MOST: usize = 64 * 1024;
+/// The most of an event stream that is read before the reply starts. OpenAI's Responses API
+/// repeats a request's instructions and tools in each of `response.created`,
+/// `response.in_progress` and `response.failed`, tens of kilobytes for a coding agent and far
+/// more with many MCP tools, and the last of them may say that the request failed.
+const PEEK_MOST: usize = 4 * 1024 * 1024;
 
 async fn poll_next_now(
     chunks: &mut kaeso_upstream::ByteStream,
@@ -2503,6 +2505,69 @@ mod tests {
             "{}",
             err.message
         );
+    }
+
+    // The Responses API repeats the request's tools in each of these events.
+    fn failed_after_a_start_of(bytes: usize) -> Vec<u8> {
+        let event = |kind: &str, status: &str, error: serde_json::Value| {
+            let event = serde_json::json!({ "type": kind, "response": {
+                "id": "resp_1", "object": "response", "model": "m", "status": status,
+                "error": error, "output": [], "instructions": "i".repeat(bytes / 2),
+            }});
+            format!("event: {kind}\ndata: {event}\n\n")
+        };
+        let failure = serde_json::json!({ "code": "rate_limit_exceeded", "message": "Slow down." });
+        [
+            event("response.created", "in_progress", serde_json::Value::Null),
+            event(
+                "response.in_progress",
+                "in_progress",
+                serde_json::Value::Null,
+            ),
+            "event: response.metadata\ndata: {\"type\":\"response.metadata\"}\n\n".to_owned(),
+            event("response.failed", "failed", failure),
+        ]
+        .concat()
+        .into_bytes()
+    }
+
+    #[tokio::test]
+    async fn an_error_behind_a_long_start_fails_the_attempt() {
+        let ctx = kaeso_codecs::EgressCtx::for_kind(
+            RequestKind::Generate,
+            kaeso_kpp::StreamMode::on(false),
+        );
+        let enc_ctx =
+            kaeso_codecs::EncodeCtx::new(RequestKind::Generate, kaeso_kpp::StreamMode::on(false));
+        let decoder =
+            || kaeso_codecs::dispatch::stream_decoder(DialectId::OpenAiResponses, &ctx).unwrap();
+        let wait = Duration::from_secs(15);
+        let long = failed_after_a_start_of(1 << 20);
+        let chunks = || {
+            kaeso_upstream::ByteStream::replay(
+                long.chunks(16 << 10).map(Bytes::copy_from_slice).collect(),
+            )
+        };
+        let pass =
+            kaeso_codecs::passthrough::for_stream(DialectId::OpenAiResponses, &ctx, &enc_ctx)
+                .unwrap();
+        for found in [
+            peek(&mut chunks(), decoder(), wait).await,
+            peek_keep(&mut chunks(), decoder(), wait).await.err(),
+            peek_passthrough(&mut chunks(), pass, None, wait)
+                .await
+                .err(),
+        ] {
+            let err = found.expect("the error before any output");
+            assert_eq!(err.kind, kaeso_kpp::ErrorKind::RateLimited);
+            assert_eq!(err.message, "Slow down.");
+        }
+
+        // A start without an end isn't kept for ever; the app reads on by itself.
+        let endless = failed_after_a_start_of(3 * PEEK_MOST);
+        let (found, replayed) = peek_at(&endless).await;
+        assert!(found.is_none(), "{found:?}");
+        assert!(replayed == endless);
     }
 
     #[tokio::test]

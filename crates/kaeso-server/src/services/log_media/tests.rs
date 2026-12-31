@@ -1008,17 +1008,21 @@ mod scans {
 
     use super::*;
 
-    fn string_end_byte_by_byte(bytes: &[u8], from: usize) -> (usize, bool) {
+    fn string_end_byte_by_byte(bytes: &[u8], from: usize) -> (usize, bool, bool) {
         let mut end = from;
+        let mut escaped = false;
         let closed = loop {
             match bytes.get(end) {
-                Some(b'\\') => end += 2,
+                Some(b'\\') => {
+                    escaped = true;
+                    end += 2;
+                }
                 Some(b'"') => break true,
                 Some(_) => end += 1,
                 None => break false,
             }
         };
-        (end.min(bytes.len()), closed)
+        (end.min(bytes.len()), closed, escaped)
     }
 
     fn blob_like_byte_by_byte(text: &str) -> bool {
@@ -1092,7 +1096,11 @@ mod scans {
         fn a_string_ends_where_reading_each_byte_ends_it(text in scanned(), from in 0usize..60) {
             let bytes = text.as_bytes();
             let from = from.min(bytes.len());
-            prop_assert_eq!(string_end(bytes, from), string_end_byte_by_byte(bytes, from));
+            let (end, closed, escaped) = string_end(bytes, from);
+            prop_assert_eq!((end, closed, escaped), string_end_byte_by_byte(bytes, from));
+            if let Some(raw) = text.get(from..end) {
+                prop_assert_eq!(read(raw, escaped), unescaped(raw));
+            }
         }
 
         #[test]
@@ -1108,5 +1116,100 @@ mod scans {
                 prop_assert_eq!(contains_mark(&text, mark), contains_mark_byte_by_byte(&text, mark));
             }
         }
+    }
+}
+
+#[test]
+fn every_file_the_search_knows_by_its_start_is_expected_from_its_first_characters() {
+    let expected = |data: &[u8]| {
+        for text in [b64(data), b64(data).replace('+', "-").replace('/', "_")] {
+            if sniff(&head(&text)).is_some() {
+                assert!(may_start_like_a_file(&text), "{data:?} as {text}");
+            }
+        }
+    };
+    let starts: [&[u8]; 24] = [
+        &PNG,
+        b"\xff\xd8\xff",
+        b"GIF87a",
+        b"GIF89a",
+        b"RIFF\0\0\0\0WEBP",
+        b"II*\0",
+        b"MM\0*",
+        b"%PDF-",
+        b"PK\x03\x04",
+        b"ID3",
+        b"OggS",
+        b"fLaC",
+        b"\x1a\x45\xdf\xa3",
+        b"\0\0\0\0ftypisom",
+        b"<svg",
+        b"<?xml",
+        b"<!doctype html",
+        b"<html",
+        b"\xef\xbb\xbf<svg",
+        b"\xff\xfb",
+        b"\xff\xe3",
+        b"\xff\xf1",
+        b"\xff\xf9",
+        b"BM",
+    ];
+    for start in starts {
+        // Whatever comes before or after it, and white space of every kind before a page.
+        for b in 0..=u8::MAX {
+            expected(&[start, &[b; 24][..]].concat());
+            expected(&[&[b][..], start, &[0; 24]].concat());
+            expected(&[&[b; 4][..], b"ftypisom", &[b; 16]].concat());
+        }
+    }
+    // Every two bytes before a page, white space among them, and at the start of what `ftyp` names.
+    for (a, b) in (0..=u8::MAX).flat_map(|a| (0..=u8::MAX).map(move |b| (a, b))) {
+        expected(&[&[a, b][..], b"<svg", &[0; 24]].concat());
+        expected(&[&[a, b, b, a][..], b"ftypisom", &[0; 24]].concat());
+    }
+    for start in [&b" \n<svg"[..], b"\t\r<html", b"\x0c <?xml"] {
+        let text = b64(&[start, &[0; 24]].concat());
+        assert!(sniff(&head(&text)).is_some(), "{text}");
+    }
+}
+
+#[test]
+fn every_key_that_states_a_type_is_known_by_its_first_letter() {
+    for key in TYPE_KEYS.iter().chain(&["format", "type", "kind"]) {
+        assert!(names_a_type(key), "{key}");
+    }
+    for key in ["", "x", "text", "content", "data", "Type"] {
+        assert!(!names_a_type(key), "{key}");
+    }
+}
+
+#[test]
+fn a_space_in_the_first_characters_of_base64_counts_like_any_other() {
+    let png = b64(&PNG);
+    let spaced = format!("{} {}", &png[..8], &png[8..]);
+    assert_eq!(
+        stripped(&json!({ "b64_json": spaced }).to_string()),
+        json!({ "b64_json": png_left_out() })
+    );
+    // One space in twenty characters at the most.
+    let word = "QwErTyUi";
+    let two = format!("{word} {word}{word}{word} {word}");
+    assert_eq!(two.len(), 42);
+    assert!(base64_of(&two).is_some());
+    let three = format!("{word} {word} {word}{word} {word}");
+    assert!(base64_of(&three).is_none());
+}
+
+#[test]
+fn a_file_in_an_object_closed_by_the_wrong_bracket_is_found() {
+    let file = noise(120);
+    for text in [
+        format!(r#"{{"mimeType":"image/png","data":"{file}"],"x":1}}"#),
+        format!(r#"]}}{{"mimeType":"image/png","data":"{file}"}}"#),
+        format!(r#"[{{"mimeType":"image/png","data":"{file}""#),
+    ] {
+        let logged = off(&text).unwrap();
+        assert!(!logged.contains(&file), "{logged}");
+        assert!(logged.contains(r#""media_type":"image/png""#), "{logged}");
     }
 }

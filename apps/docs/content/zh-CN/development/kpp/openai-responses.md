@@ -215,7 +215,7 @@ order: 7
 | `response.output_item.added` / `.done`（其他 item 类型） | `BlockStart` `Unknown` / `BlockDelta` `Unknown`（最终的 item）+ `BlockStop` |
 | `response.completed`、`response.incomplete` | `ResponseDelta`（`stop`、`usage`）+ `ResponseStop`（最终回复对象的覆盖项，例如 `completed_at`）。当流中宣告过 `function_call` 项时，即使最终 `output` 未列出它，`stop` 也为 `ToolUse`：ChatGPT 套餐的 Responses 路由以 `output: []` 结束 |
 | `response.failed` | `StreamEvent::Error`（错误类型取自 `error.code`；事件存于 `raw`，原样回放） |
-| `error`（`ResponseErrorEvent`，扁平的 `code`/`message`/`param`） | `StreamEvent::Error`（事件存于 `raw`，原样回放）。有嵌套的 `error` 对象时，从中读取 `code`、`message`、`param` 和 `type`，否则从事件本身读取。错误类型取自 `code` 和 `type`（忽略 `type: "error"`），与没有状态码时的[错误表](#错误errorresponse)相同，因此每个列出的错误码都起决定作用；否则为 `ProviderError`。没有消息时：`The provider reported an error in the middle of the stream.` |
+| `error`（`ResponseErrorEvent`，扁平的 `code`/`message`/`param`） | `StreamEvent::Error`（事件存于 `raw`，原样回放；服务商没有发送 `response.failed` 时，在其后补上一个）。有嵌套的 `error` 对象时，从中读取 `code`、`message`、`param` 和 `type`，否则从事件本身读取。错误类型取自 `code` 和 `type`（忽略 `type: "error"`），与没有状态码时的[错误表](#错误errorresponse)相同，因此每个列出的错误码都起决定作用；否则为 `ProviderError`。没有消息时：`The provider reported an error in the middle of the stream.` |
 | 内容之前没有 `response.created` | 合成一个 `ResponseStart`（ID 和模型为空，带形式标记 `skip`，因此不会被写回；最终的回复对象仍带有真实 ID） |
 | 已知事件引用了流从未声明过的输出 item 或部分，或缺少必填字段 | `StreamEvent::Error`（`ProviderError`，``The provider sent a `<type>` event that refers to an output item or part it never announced, or lacks required fields.``）；之后不再解码任何内容 |
 | `error` 紧接着 `response.failed` | 一个 `StreamEvent::Error`（两个事件都存于 `raw`，都会回放） |
@@ -236,7 +236,21 @@ order: 7
 
 `sequence_number` 从 0 开始计数。item ID 是生成的（`msg_kaeso_…`、`fc_kaeso_…`、`ctc_kaeso_…`、`rs_kaeso_…`、`ws_kaeso_…`，由回复 ID 和输出索引得出）。不会生成 `obfuscation`。没有 `ResponseStart` 的流会得到一个，其 ID 为 `resp_kaeso_<created_at>`，取自 `EncodeCtx::created_at`。
 
-在 `ResponseStop` 时仍未关闭的块会先被关闭。在 `ResponseStop` 或 `Error` 之后，编码器拒绝后续的生命周期事件。外来错误变为一个 `error` 事件，`code` 取自错误类型（参见[错误](#错误errorresponse)）。
+在 `ResponseStop` 时仍未关闭的块会先被关闭。在 `ResponseStop` 或 `Error` 之后，编码器拒绝后续的生命周期事件。外来错误和 Kaeso 自己的错误变为一个 `error` 事件，`code` 取自错误类型（参见[错误](#错误errorresponse)），其后是一个 `response.failed`，带有开始时的回复对象。
+
+这两个事件面向不同的客户端。OpenAI 的 JavaScript SDK 在 `error` 处抛出错误，Python SDK 则把两者都传给应用。Codex 只读取 `response.failed`；没有它时，Codex 会报告 `stream closed before response.completed`，并最多重新发送请求五次。`response.error.code` 中的错误码决定 Codex 是否重试（openai/codex 中的 `codex-rs/codex-api/src/sse/responses_error.rs`）：
+
+| `KppError` | `response.error.code` | Codex |
+| --- | --- | --- |
+| Responses 服务商给出的错误码 | 该错误码 | 与使用 OpenAI 时相同 |
+| `Billing`，或 `retry` 为 `AfterReset` | 服务商的 `insufficient_quota`、`credit_balance_exhausted`、`project_spend_limit_exceeded` 或 `organization_spend_limit_exceeded`，否则为 `insufficient_quota` | 停止，并显示它自己的文字 |
+| `ContextTooLong` | `context_length_exceeded` | 停止，或压缩对话 |
+| `ContentFiltered` | `content_policy_violation` | 停止并显示消息 |
+| `NotFound` | `model_not_found` | 停止并显示消息 |
+| 重试也无法改变的其他错误，例如 `InvalidRequest`、`PermissionDenied` 或超过一分钟的等待 | `invalid_prompt` | 停止并显示消息 |
+| `RateLimited` | `rate_limit_exceeded` | 重试；错误带有等待时间时，在 `response.error.headers["retry-after"]` 秒之后 |
+| `Overloaded` | `server_is_overloaded` | `retry-after` 给出时间时重试 |
+| `Timeout`、`ProviderError` | `server_error` | 重试 |
 
 其他方言的推理块变为 ID 为 `rs_kaeso_…` 的推理 item（参见[推理数据块](reasoning.md#推理数据块)）。推理文本作为摘要 0 的 `reasoning_summary_text` 流式输出，各摘要保留其索引。`output_item.done` 在 `encrypted_content` 中携带整个块的推理数据块。封存的 item 按其服务商发出的样子流式输出，其 `output_item.done` 携带推理数据块。
 

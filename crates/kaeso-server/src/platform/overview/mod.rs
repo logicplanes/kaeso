@@ -196,7 +196,7 @@ pub struct OverviewModel {
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(description = "The requests and the cost of one day.")]
 pub struct OverviewDay {
-    #[doc = "The day (UTC, `YYYY-MM-DD`)."]
+    #[doc = "The day (`YYYY-MM-DD`), of the instance's time zone."]
     #[schema(example = "2026-12-01")]
     pub day: String,
     #[doc = "Its model requests, refusals included."]
@@ -207,7 +207,7 @@ pub struct OverviewDay {
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
-#[schema(description = "This calendar month (UTC), and where it leads.")]
+#[schema(description = "This calendar month in the instance's time zone, and where it leads.")]
 pub struct OverviewMonth {
     #[doc = "Model requests of the month up to now."]
     pub requests: u64,
@@ -911,8 +911,8 @@ async fn overview(
     description = "Everything the console's Overview needs in one answer. `today` and\n\
     `month` need `usage.org.view`, every cost needs `costs.org.view`, and the month's `budget`\n\
     also `org.limits.view`; a part the caller has no right to see is `null`. `needs`\n\
-    lists what waits for somebody, as far as the caller may see it. `today` is a day of the\n\
-    instance's time zone; the days of `month` are UTC. For other periods and groupings use\n\
+    lists what waits for somebody, as far as the caller may see it. `today` and the days\n\
+    of `month` are those of the instance's time zone. For other periods and groupings use\n\
     `usage`.",
     tag = "orgs",
     params(("org" = OrgId, Path)),
@@ -941,8 +941,8 @@ pub async fn org(
     description = "Everything the console's Overview needs in one answer. `today` and\n\
     `month` need `usage.view`, every cost needs `costs.view`, and the month's `budget` also\n\
     `limits.view`; a part the caller has no right to see is `null`. `needs`\n\
-    lists what waits for somebody, as far as the caller may see it. `today` is a day of the\n\
-    instance's time zone; the days of `month` are UTC. For other periods and groupings use\n\
+    lists what waits for somebody, as far as the caller may see it. `today` and the days\n\
+    of `month` are those of the instance's time zone. For other periods and groupings use\n\
     `usage`.",
     tag = "projects",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path)),
