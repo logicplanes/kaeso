@@ -48,17 +48,27 @@ function Search(props: PhoneSearchProps) {
   const [, settled] = useReducer((n: number) => n + 1, 0);
   const [failed, setFailed] = useState(false);
   const part = search.current();
+  const asking = useRef(false);
   useEffect(() => {
     if (part) return;
     let live = true;
-    search.load().then(
-      () => live && settled(),
-      () => live && setFailed(true),
-    );
+    const ask = (again: boolean) => {
+      asking.current = true;
+      search.load().then(
+        () => live && settled(),
+        () => {
+          if (!live) return;
+          if (again) return ask(false);
+          asking.current = false;
+          setFailed(true);
+        },
+      );
+    };
+    // Every further letter tries again, after an older try too that is still failing.
+    ask(asking.current);
     return () => {
       live = false;
     };
-    // Every further letter tries again.
   }, [part, props.query]);
   if (part) return <part.PhoneSearch {...props} />;
   return failed ? <PhoneNav.Note>{t("shell.menu.searchFailed", "The search couldn't be loaded. Check your connection, then type on.")}</PhoneNav.Note> : null;

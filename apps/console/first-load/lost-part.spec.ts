@@ -83,6 +83,39 @@ test("the phone menu's search finds with the next letter after the connection wa
   await tab.context().close();
 });
 
+// A connection comes back while a request from before is still failing: whoever asks then must not go down with it.
+for (const [what, name, says] of [
+  ["search", "palette-ui", LOST],
+  ["the phone menu's search", "phone-search", /^The search couldn't be loaded/],
+] as const)
+  test(`${what} opens for whoever asks while an older request for its file still fails`, async ({ browser, answers }) => {
+    const phone = name === "phone-search";
+    const { tab, back } = await without(browser, answers, `${PROJECT}/keys`, [late[name]], false, phone ? PHONE : {});
+    await tab.waitForLoadState("networkidle");
+    if (phone) await tab.getByRole("button", { name: "Open navigation" }).click();
+    const ask = (letters: string) => (phone ? menuSearch(tab).pressSequentially(letters) : tab.keyboard.press("ControlOrMeta+k"));
+    await ask("w");
+    await expect(tab.getByText(says).first()).toBeVisible({ timeout: 20_000 });
+    // The first press begins its code before the letter, and each try asks twice.
+    let [asked, fail] = [0, () => {}];
+    const failing = new Promise<void>((resolve) => (fail = resolve));
+    let older = true;
+    await tab.context().route(`**${late[name]}`, async (route) => {
+      if (!older) return route.fallback();
+      if (++asked === 2 || phone) await failing;
+      await route.fulfill({ status: 404, contentType: "text/plain", body: "" }).catch(() => {});
+    });
+    if (phone) await ask("e");
+    else await tab.keyboard.press("Control");
+    await expect.poll(() => asked).toBe(phone ? 1 : 2);
+    older = false;
+    back();
+    await ask("bhooks");
+    fail();
+    await expect(phone ? tab.getByRole("button", { name: /^Webhooks/ }) : search(tab)).toBeVisible();
+    await tab.context().close();
+  });
+
 test("one setting that couldn't load leaves the others, and comes with another try", async ({ browser, answers }) => {
   const { tab, back } = await without(browser, answers, `${PROJECT}/settings`, [late["allowed-networks"]]);
   await expect(lost(tab)).toBeVisible({ timeout: 20_000 });
