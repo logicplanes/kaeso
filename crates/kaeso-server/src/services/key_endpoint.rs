@@ -8,13 +8,13 @@ use kaeso_kpp::KppError;
 use url::Url;
 
 use crate::services::credentials::Resolved;
-use crate::state::AppState;
+use crate::state::CoreState;
 
 /// The base URL of the key's requests, `None` for a provider whose keys carry no endpoint. A key
 /// without one, which the Platform API refuses for such a provider, is an error rather than a
 /// request to the default address.
 pub fn base(
-    state: &AppState,
+    state: &CoreState,
     provider: &ProviderRef,
     credential: &Resolved,
 ) -> Result<Option<Url>, KppError> {

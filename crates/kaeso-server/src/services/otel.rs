@@ -24,7 +24,7 @@ use kaeso_core::id::{ApiKeyId, McpServerId, OrgId, ProjectId, ServiceAccountId, 
 use crate::config::OtelConfig;
 use crate::model_api::hooks::{FellBack, Outcome};
 use crate::services::response_cache::Verdict;
-use crate::state::AppState;
+use crate::state::{AppState, CoreState};
 
 /// The GenAI semantic conventions Kaeso follows, as the docs name them.
 pub const SEMCONV_GENAI_COMMIT: &str = "e6658f14c9d9ea0760825f029cb82e7673f48fab";
@@ -375,7 +375,7 @@ pub fn spawn_exporter(state: AppState, draining: CancellationToken, stop: Cancel
 }
 
 /// Sends what is left at shutdown, within `wait`; the spans it couldn't send count as dropped.
-pub async fn flush_all(state: &AppState, wait: Duration) -> usize {
+pub async fn flush_all(state: &CoreState, wait: Duration) -> usize {
     let Some(exporter) = state.otel.as_deref() else {
         return 0;
     };
@@ -399,7 +399,7 @@ pub async fn flush_all(state: &AppState, wait: Duration) -> usize {
 }
 
 /// Exports a finished model request's trace when the request is sampled.
-pub async fn record(state: &AppState, o: &Outcome) {
+pub async fn record(state: &CoreState, o: &Outcome) {
     let Some(exporter) = state.otel.as_deref() else {
         return;
     };
@@ -439,7 +439,7 @@ pub struct ToolCall<'a> {
 }
 
 /// Exports a tool call's span, `execute_tool <tool>`, when it is sampled.
-pub fn record_tool_call(state: &AppState, call: &ToolCall<'_>) {
+pub fn record_tool_call(state: &CoreState, call: &ToolCall<'_>) {
     let Some(exporter) = state.otel.as_deref() else {
         return;
     };

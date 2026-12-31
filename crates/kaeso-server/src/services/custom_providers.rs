@@ -6,15 +6,15 @@ use sqlx::PgExecutor;
 use url::Url;
 use uuid::Uuid;
 
-use crate::state::AppState;
+use crate::state::{AppState, CoreState};
 
 static BUILT_IN_ONLY: OrgProviders = OrgProviders::built_in_only();
 
-pub fn enabled(state: &AppState) -> bool {
+pub fn enabled(state: &CoreState) -> bool {
     state.config.custom_providers.enabled
 }
 
-pub fn in_effect<'a>(state: &AppState, providers: &'a OrgProviders) -> &'a OrgProviders {
+pub fn in_effect<'a>(state: &CoreState, providers: &'a OrgProviders) -> &'a OrgProviders {
     if enabled(state) {
         providers
     } else {
@@ -31,7 +31,7 @@ pub fn of_rows(rows: &[CustomProviderRow]) -> Result<OrgProviders, StoreError> {
 }
 
 pub async fn of_org(
-    state: &AppState,
+    state: &CoreState,
     db: impl PgExecutor<'_>,
     org: Uuid,
 ) -> Result<OrgProviders, StoreError> {
@@ -55,7 +55,7 @@ pub enum Reachability {
     Unknown,
 }
 
-pub async fn reachability(state: &AppState, url: &Url) -> Reachability {
+pub async fn reachability(state: &CoreState, url: &Url) -> Reachability {
     let (Some(host), Some(port)) = (url.host_str(), url.port_or_known_default()) else {
         return Reachability::Refused;
     };

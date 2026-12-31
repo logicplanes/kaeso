@@ -13,61 +13,73 @@ use sqlx::PgPool;
 use crate::cache::Caches;
 use crate::config::Config;
 
+/// What the request path needs of a gateway whatever its keys, limits and settings come from:
+/// nothing in it reaches PostgreSQL, Valkey or ClickHouse. A function that takes it can't either.
 #[derive(Clone, Debug)]
-pub struct AppState(Arc<Inner>);
+pub struct CoreState(Arc<Core>);
 
 #[derive(Debug)]
-pub struct Inner {
+pub struct Core {
     pub config: Config,
-    pub pg: PgPool,
-    pub clickhouse: Option<ClickHouse>,
-    pub valkey: Valkey,
     pub keyring: KeyRing,
     pub clock: SharedClock,
     pub server_clock: crate::services::server_clock::ServerClock,
-    pub mailer: Mailer,
-    pub caches: Caches,
-    pub model_token_jwks: crate::auth::model_tokens::Jwks,
     pub response_cache: crate::services::response_cache::Shared,
     pub kpmr: crate::services::kpmr::Kpmr,
     pub exchange_rates: crate::services::exchange_rates::Rates,
     pub upstream: kaeso_upstream::Upstream,
-    pub mcp: kaeso_upstream::mcp::McpUpstream,
-    pub public_mcp: kaeso_upstream::mcp::McpUpstream,
     pub guardrails: kaeso_upstream::mcp::McpUpstream,
-    pub limits: Arc<dyn crate::model_api::hooks::Limits>,
-    pub sink: Arc<dyn crate::model_api::hooks::Sink>,
     pub usage: crate::services::usage::Batch,
-    pub usage_days_tidied: kaeso_store::pg::zone_days::Tidied,
-    pub distrusted: crate::services::limits::Distrusted,
-    pub rebuilds: crate::services::limits::Rebuilds,
-    pub others: crate::services::limits::others::Others,
-    pub charging: crate::services::limits::Charging,
     pub logs: crate::services::logs::Buffer,
     /// The trace exporter, when `otel.endpoint` is set.
     pub otel: Option<Arc<crate::services::otel::Exporter>>,
-    /// The clients webhook deliveries go through.
-    pub webhooks: crate::services::webhooks::Http,
     pub in_flight: crate::model_api::in_flight::InFlight,
     pub running: crate::services::running::Running,
-    /// When this gateway process started, on [`Inner::clock`].
+    /// When this gateway process started, on [`Core::clock`].
     pub started_at: time::OffsetDateTime,
-    pub evals: crate::services::evals::Flights,
     pub recent_input: crate::services::recent_input::RecentInput,
     pub translating: crate::model_api::memory::Budget,
     pub availability: crate::services::availability::Recall,
     pub cooldowns: crate::services::cooldowns::Cooldowns,
     pub measurements: crate::services::measurements::Measurements,
-    pub dns: Arc<dyn crate::services::dns::TxtLookup>,
     pub accounts: crate::services::provider_accounts::Endpoints,
     pub google_tokens: crate::services::google_auth::GoogleTokens,
     pub azure_tokens: crate::services::azure_auth::AzureTokens,
+    pub provider_series: crate::metrics::ProviderSeries,
+    untrusted_proxy: OnceLock<IpAddr>,
+}
+
+/// A gateway with its stores. It leads to its [`CoreState`], so its fields are read, and it is
+/// handed to a function that takes one, as if they were its own.
+#[derive(Clone, Debug)]
+pub struct AppState(Arc<Inner>);
+
+#[derive(Debug)]
+pub struct Inner {
+    core: CoreState,
+    pub pg: PgPool,
+    pub clickhouse: Option<ClickHouse>,
+    pub valkey: Valkey,
+    pub mailer: Mailer,
+    pub caches: Caches,
+    pub model_token_jwks: crate::auth::model_tokens::Jwks,
+    pub mcp: kaeso_upstream::mcp::McpUpstream,
+    pub public_mcp: kaeso_upstream::mcp::McpUpstream,
+    pub limits: Arc<dyn crate::model_api::hooks::Limits>,
+    pub sink: Arc<dyn crate::model_api::hooks::Sink>,
+    pub usage_days_tidied: kaeso_store::pg::zone_days::Tidied,
+    pub distrusted: crate::services::limits::Distrusted,
+    pub rebuilds: crate::services::limits::Rebuilds,
+    pub others: crate::services::limits::others::Others,
+    pub charging: crate::services::limits::Charging,
+    /// The clients webhook deliveries go through.
+    pub webhooks: crate::services::webhooks::Http,
+    pub evals: crate::services::evals::Flights,
+    pub dns: Arc<dyn crate::services::dns::TxtLookup>,
     pub github_stars: crate::services::updates::GitHubStars,
     pub announcement_keys: crate::services::announcements::Keys,
-    pub provider_series: crate::metrics::ProviderSeries,
     clickhouse_migrated: AtomicBool,
     clickhouse_intercepted: AtomicBool,
-    untrusted_proxy: OnceLock<IpAddr>,
 }
 
 #[derive(Debug)]
@@ -119,17 +131,11 @@ impl AppState {
                 .ok()
         });
         let started_at = p.clock.now();
-        AppState(Arc::new(Inner {
+        let core = Core {
             config: p.config,
-            pg: p.pg,
-            clickhouse: p.clickhouse,
-            valkey: p.valkey,
             keyring: p.keyring,
             server_clock: crate::services::server_clock::ServerClock::new(p.clock.clone()),
             clock: p.clock,
-            mailer: p.mailer,
-            caches,
-            model_token_jwks: Default::default(),
             response_cache,
             kpmr: match p.kpmr {
                 Some(snapshot) => crate::services::kpmr::Kpmr::built_in(snapshot),
@@ -146,14 +152,39 @@ impl AppState {
                 crate::model_api::memory::PER_ANSWER_BYTE,
                 crate::model_api::memory::WAIT,
             )),
-            mcp: kaeso_upstream::mcp::McpUpstream::new(
-                kaeso_upstream::guard::Reach::networks(mcp_networks),
+            guardrails: kaeso_upstream::mcp::McpUpstream::new(
+                kaeso_upstream::guard::Reach::networks(guardrail_networks),
                 kaeso_upstream::guard::Lookup::default(),
                 connect_timeout,
                 concat!("kaeso-gateway/", env!("CARGO_PKG_VERSION")),
             ),
-            guardrails: kaeso_upstream::mcp::McpUpstream::new(
-                kaeso_upstream::guard::Reach::networks(guardrail_networks),
+            usage: crate::services::usage::Batch::new(journal),
+            logs: crate::services::logs::Buffer::default(),
+            otel,
+            in_flight: crate::model_api::in_flight::InFlight::default(),
+            running: crate::services::running::Running::default(),
+            started_at,
+            recent_input: crate::services::recent_input::RecentInput::default(),
+            translating,
+            availability: crate::services::availability::Recall::default(),
+            cooldowns: crate::services::cooldowns::Cooldowns::default(),
+            measurements: crate::services::measurements::Measurements::default(),
+            accounts: p.accounts.unwrap_or_default(),
+            google_tokens: crate::services::google_auth::GoogleTokens::default(),
+            azure_tokens: crate::services::azure_auth::AzureTokens::default(),
+            provider_series: crate::metrics::ProviderSeries::default(),
+            untrusted_proxy: OnceLock::new(),
+        };
+        AppState(Arc::new(Inner {
+            core: CoreState(Arc::new(core)),
+            pg: p.pg,
+            clickhouse: p.clickhouse,
+            valkey: p.valkey,
+            mailer: p.mailer,
+            caches,
+            model_token_jwks: Default::default(),
+            mcp: kaeso_upstream::mcp::McpUpstream::new(
+                kaeso_upstream::guard::Reach::networks(mcp_networks),
                 kaeso_upstream::guard::Lookup::default(),
                 connect_timeout,
                 concat!("kaeso-gateway/", env!("CARGO_PKG_VERSION")),
@@ -172,36 +203,20 @@ impl AppState {
             sink: p
                 .sink
                 .unwrap_or_else(|| Arc::new(crate::services::logs::Recorder)),
-            usage: crate::services::usage::Batch::new(journal),
             usage_days_tidied: kaeso_store::pg::zone_days::Tidied::default(),
             distrusted: crate::services::limits::Distrusted::default(),
             rebuilds: crate::services::limits::Rebuilds::default(),
             others: crate::services::limits::others::Others::default(),
             charging: crate::services::limits::Charging::default(),
-            logs: crate::services::logs::Buffer::default(),
-            otel,
             webhooks,
-            in_flight: crate::model_api::in_flight::InFlight::default(),
-            running: crate::services::running::Running::default(),
-            started_at,
             evals: crate::services::evals::Flights::default(),
-            recent_input: crate::services::recent_input::RecentInput::default(),
-            translating,
-            availability: crate::services::availability::Recall::default(),
-            cooldowns: crate::services::cooldowns::Cooldowns::default(),
-            measurements: crate::services::measurements::Measurements::default(),
             dns: p
                 .dns
                 .unwrap_or_else(|| Arc::new(crate::services::dns::SystemResolver::default())),
-            accounts: p.accounts.unwrap_or_default(),
-            google_tokens: crate::services::google_auth::GoogleTokens::default(),
-            azure_tokens: crate::services::azure_auth::AzureTokens::default(),
             github_stars: crate::services::updates::GitHubStars::default(),
             announcement_keys: crate::services::announcements::Keys::default(),
-            provider_series: crate::metrics::ProviderSeries::default(),
             clickhouse_migrated: AtomicBool::new(false),
             clickhouse_intercepted: AtomicBool::new(false),
-            untrusted_proxy: OnceLock::new(),
         }))
     }
 
@@ -220,6 +235,12 @@ impl AppState {
             .swap(intercepted, Ordering::AcqRel)
     }
 
+    pub(crate) fn set_clickhouse_migrated(&self) {
+        self.0.clickhouse_migrated.store(true, Ordering::Release);
+    }
+}
+
+impl CoreState {
     /// Notes, and says once in the log, that an address passes requests on without being a
     /// trusted proxy. On the internet anyone may write the header, so only a private one counts.
     pub(crate) fn note_proxy(&self, address: IpAddr) {
@@ -234,9 +255,19 @@ impl AppState {
     pub(crate) fn untrusted_proxy(&self) -> Option<IpAddr> {
         self.0.untrusted_proxy.get().copied()
     }
+}
 
-    pub(crate) fn set_clickhouse_migrated(&self) {
-        self.0.clickhouse_migrated.store(true, Ordering::Release);
+impl Deref for CoreState {
+    type Target = Core;
+    fn deref(&self) -> &Core {
+        &self.0
+    }
+}
+
+impl Deref for Inner {
+    type Target = CoreState;
+    fn deref(&self) -> &CoreState {
+        &self.core
     }
 }
 

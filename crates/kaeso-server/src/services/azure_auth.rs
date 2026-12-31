@@ -15,7 +15,7 @@ use time::OffsetDateTime;
 use url::Url;
 use uuid::Uuid;
 
-use crate::state::AppState;
+use crate::state::CoreState;
 
 const RENEW_BEFORE: time::Duration = time::Duration::minutes(5);
 const EXCHANGE_TIMEOUT: Duration = Duration::from_secs(30);
@@ -103,7 +103,7 @@ impl AzureTokens {
 /// The access token of a service principal key, from the cache or a new exchange. One exchange
 /// per key runs at a time: requests that arrive meanwhile wait for its token.
 pub async fn access_token(
-    state: &AppState,
+    state: &CoreState,
     credential: Uuid,
     revision: i64,
     key: &Principal,
@@ -126,7 +126,7 @@ pub async fn access_token(
     Ok(secret)
 }
 
-async fn exchange(state: &AppState, principal: &ServicePrincipal) -> Result<Granted, TokenError> {
+async fn exchange(state: &CoreState, principal: &ServicePrincipal) -> Result<Granted, TokenError> {
     let body = url::form_urlencoded::Serializer::new(String::new())
         .append_pair("client_id", principal.client_id())
         .append_pair("scope", principal.scope())

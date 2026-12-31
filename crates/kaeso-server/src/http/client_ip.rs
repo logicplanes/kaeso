@@ -5,7 +5,7 @@ use axum::http::HeaderMap;
 use axum::http::request::Parts;
 use ipnet::IpNet;
 
-use crate::state::AppState;
+use crate::state::{AppState, CoreState};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ClientIp(pub Option<IpAddr>);
@@ -26,7 +26,7 @@ impl FromRequestParts<AppState> for ClientIp {
 }
 
 /// The caller's address: the peer's, or what the trusted proxies say in `X-Forwarded-For`.
-pub fn of(state: &AppState, peer: Option<IpAddr>, headers: &HeaderMap) -> Option<IpAddr> {
+pub fn of(state: &CoreState, peer: Option<IpAddr>, headers: &HeaderMap) -> Option<IpAddr> {
     let forwarded = headers
         .get_all("x-forwarded-for")
         .iter()

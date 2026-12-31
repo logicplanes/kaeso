@@ -60,7 +60,7 @@ use crate::services::log_parts;
 use crate::services::measurements;
 use crate::services::response_cache::{self, Verdict};
 use crate::services::unbound_thinking;
-use crate::state::AppState;
+use crate::state::{AppState, CoreState};
 use crate::telemetry::Said;
 
 const MAX_ERROR_BODY: usize = 1 << 20;
@@ -949,7 +949,7 @@ pub(super) fn header_list(headers: &HeaderMap) -> HeaderList {
         .collect()
 }
 
-pub(crate) fn base_url<'a>(state: &'a AppState, provider: &'a ProviderRef) -> Option<&'a Url> {
+pub(crate) fn base_url<'a>(state: &'a CoreState, provider: &'a ProviderRef) -> Option<&'a Url> {
     match provider.custom() {
         Some(c) => Some(c.base_url()),
         None => state

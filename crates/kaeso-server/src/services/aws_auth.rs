@@ -23,7 +23,7 @@ use serde::Deserialize;
 use time::OffsetDateTime;
 
 use crate::services::credentials::Resolved;
-use crate::state::AppState;
+use crate::state::CoreState;
 
 /// The service name Bedrock's runtime signs with.
 pub const BEDROCK: &str = "bedrock";
@@ -180,7 +180,7 @@ fn is_role_arn(arn: &str) -> bool {
 
 /// How a Bedrock request of `credential` signs itself, in `region`.
 pub async fn signer(
-    state: &AppState,
+    state: &CoreState,
     credential: &Resolved,
     region: &str,
 ) -> Result<SigV4, KppError> {
@@ -195,7 +195,7 @@ pub async fn signer(
 
 /// The credentials of a key that signs with SigV4.
 pub async fn credentials(
-    state: &AppState,
+    state: &CoreState,
     credential: &Resolved,
     region: &str,
 ) -> Result<AwsCredentials, KppError> {
