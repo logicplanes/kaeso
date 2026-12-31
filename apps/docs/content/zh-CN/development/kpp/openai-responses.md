@@ -302,6 +302,7 @@ order: 7
 | `code` `400003`、`400004`、`451001`（Tencent TokenHub） | `ContextTooLong`、`NotFound`、`ContentFiltered` |
 | 400、409、422 | `InvalidRequest` |
 | `code` `missing_scope`, `insufficient_permissions`；401 且没有 `code`，消息以 `You have insufficient permissions for this operation. Missing scopes: ` 开头 | `PermissionDenied` |
+| 403，且消息以 `You have run out of credits` 开头（SpaceX） | `Billing` |
 | 401 | `Authentication` |
 | 402 | `Billing` |
 | 403 | `PermissionDenied` |

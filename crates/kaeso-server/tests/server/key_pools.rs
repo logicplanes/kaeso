@@ -516,3 +516,83 @@ async fn a_free_models_limit_sets_a_key_aside_for_that_model_and_an_empty_one_st
         "a refused key is out for every model"
     );
 }
+
+// SpaceX refuses an account without credit with 403 as well as with 402.
+#[tokio::test]
+async fn a_403_for_an_account_out_of_credit_waits_like_a_402_and_codex_hears_it_once() {
+    const EMPTY: &str = "providers/xai/out-of-credits-403";
+    let (env, _, _) = pool().await;
+    let base = format!("/orgs/{}/projects/{}", env.owner.org_id, env.project);
+    let models = env
+        .app
+        .get(&format!("{base}/models"), &env.owner.cookie)
+        .await;
+    let id = |name: &str| {
+        let models = models.body["data"].as_array().unwrap();
+        models.iter().find(|m| m["model_id"] == name).unwrap()["id"].clone()
+    };
+    env.app
+        .post(
+            &format!("{base}/aliases"),
+            json!({ "name": "sturdy", "route": { "type": "model", "model": id("gpt-4o"), "fallback": { "type": "model", "model": id("claude-haiku-4-5") } } }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    ask(&env, "Hi").await;
+    let mine = used(&env);
+
+    let r = ask(&env, &format!("Hi [mock:key-fail={mine} {EMPTY}]")).await;
+    assert_eq!(r.status, StatusCode::OK, "the pool's other key answers");
+    assert_ne!(used(&env), mine);
+
+    let both = format!("Hi [mock:key-fail={FIRST} {EMPTY}] [mock:key-fail={SECOND} {EMPTY}]");
+    env.app.clock.advance(time::Duration::minutes(5));
+    for (agent, status, code) in [
+        (
+            "codex-tui/0.180.0 (Mac OS 27.3.0; arm64)",
+            400,
+            json!("invalid_prompt"),
+        ),
+        (
+            "Codex Desktop/0.180.0-alpha.5.1 (Mac OS 27.3.0; arm64)",
+            400,
+            json!("invalid_prompt"),
+        ),
+        ("my-app/1.0", 502, Value::Null),
+    ] {
+        let r = crate::limits::call_as(
+            &env,
+            "/v1/responses",
+            &env.key,
+            json!({ "model": "gpt-4o", "input": both }),
+            &[("user-agent", agent)],
+        )
+        .await;
+        assert_eq!(r.status.as_u16(), status, "{agent}: {}", r.text());
+        assert_eq!(r.header("x-should-retry"), Some("false"), "{agent}");
+        assert_eq!(
+            r.json()["error"]["message"],
+            "The provider refused this project's provider key for billing or quota reasons. Ask an organization admin to check it under Providers."
+        );
+        assert_eq!(r.json()["error"]["code"], code, "{agent}");
+    }
+
+    env.app.clock.advance(time::Duration::minutes(5));
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(chat("sturdy", &both)),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(r.header("kaeso-model"), Some("claude-haiku-4-5"));
+
+    // Nothing lasts: once there is credit again, the same key serves the same model.
+    env.app.clock.advance(time::Duration::minutes(5));
+    let r = ask(&env, "Hi").await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(used(&env), mine);
+}

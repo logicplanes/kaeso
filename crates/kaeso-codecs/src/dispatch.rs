@@ -349,6 +349,13 @@ pub fn encode_error_for_reader(
             crate::codec::finish_error(&mut encoded, err);
             encoded
         }
+        (crate::ErrorReader::Codex, DialectId::OpenAiResponses, _)
+            if crate::openai_responses::error::is_final_own_failure(err) =>
+        {
+            let mut encoded = crate::openai_responses::error::encode_final_failure(err);
+            crate::codec::finish_error(&mut encoded, err);
+            encoded
+        }
         (_, _, Some(id)) => encode_error_for_request(dialect, err, id),
         (_, _, None) => encode_error(dialect, err),
     }

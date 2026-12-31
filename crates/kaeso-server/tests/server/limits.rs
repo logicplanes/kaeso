@@ -4227,7 +4227,7 @@ async fn replies_say_what_is_left_of_hard_budgets_and_a_refusal_says_nothing_is(
     );
 }
 
-async fn call_as(
+pub(crate) async fn call_as(
     env: &Env,
     path: &str,
     key: &str,

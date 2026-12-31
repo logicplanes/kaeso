@@ -74,7 +74,8 @@ pub(crate) fn decode_body(status: Option<u16>, body: &[u8]) -> KppError {
                 Short(text.trim(), 500)
             ),
         };
-        let mut err = KppError::new(kind_for(status, None, None), message)
+        let kind = kind_of(status, None, None, Some(&message));
+        let mut err = KppError::new(kind, message)
             .with_origin(origin)
             .with_raw(raw);
         if let Some(status) = status {

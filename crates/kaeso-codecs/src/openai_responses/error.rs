@@ -49,6 +49,9 @@ const BILLING: &[&str] = &[
 const MISSING_SCOPES: &str =
     "You have insufficient permissions for this operation. Missing scopes: ";
 
+// How SpaceX opens its refusal of an account without credit, which it sends as 402 or as 403.
+const OUT_OF_CREDITS: &str = "You have run out of credits";
+
 pub(crate) fn kind_for_code(code: &str) -> Option<ErrorKind> {
     Some(match code {
         "context_length_exceeded" => ErrorKind::ContextTooLong,
@@ -125,7 +128,8 @@ pub(crate) fn kind_for(status: Option<u16>, ty: Option<&str>, code: Option<&str>
 }
 
 /// The kind of an error with a message. The message counts only for OpenAI's 401 for a missing
-/// right where it comes without a code; a code always goes before it.
+/// right where it comes without a code, which always goes before it, and for a 403 that says the
+/// account is out of credit.
 pub(crate) fn kind_of(
     status: Option<u16>,
     ty: Option<&str>,
@@ -138,7 +142,14 @@ pub(crate) fn kind_of(
     {
         return ErrorKind::PermissionDenied;
     }
-    kind_for(status, ty, code)
+    match kind_for(status, ty, code) {
+        ErrorKind::PermissionDenied
+            if status == Some(403) && message.is_some_and(|m| m.starts_with(OUT_OF_CREDITS)) =>
+        {
+            ErrorKind::Billing
+        }
+        kind => kind,
+    }
 }
 
 pub(crate) fn decode(
@@ -184,7 +195,8 @@ pub(crate) fn decode(
                     .as_ref()
                     .and_then(|v| v.get("code"))
                     .and_then(Value::as_str);
-                KppError::new(kind_for(Some(status), None, code), message.clone())
+                let kind = kind_of(Some(status), None, code, Some(message));
+                KppError::new(kind, message.clone())
             }
             _ => {
                 let text = String::from_utf8_lossy(body);
@@ -349,6 +361,32 @@ pub(crate) fn encode_spend_limit(err: &KppError) -> EncodedError {
     }
     let body = serde_json::to_vec(&body).unwrap_or_else(|_| b"{}".to_vec());
     EncodedError::new(429, headers, body)
+}
+
+/// Whether an error is the gateway's own answer to a refused provider key or account: a server
+/// error that a retry can't change. The SDKs stop at its `x-should-retry`, which Codex doesn't
+/// read; it sends every 5xx again.
+pub(crate) fn is_final_own_failure(err: &KppError) -> bool {
+    err.kind == ErrorKind::ProviderError
+        && err.retry == Some(kaeso_kpp::Retry::Futile)
+        && err.origin.is_none()
+}
+
+/// Such a failure as Codex shows it without asking again: a 400 with the code `invalid_prompt`,
+/// whose message it shows as sent (openai/codex `codex-rs/codex-api/src/api_bridge.rs`,
+/// `InvalidPrompt`).
+pub(crate) fn encode_final_failure(err: &KppError) -> EncodedError {
+    let body = json!({
+        "error": {
+            "message": err.message,
+            "type": "invalid_request_error",
+            "param": app_param(err),
+            "code": "invalid_prompt",
+        }
+    });
+    let headers = HeaderList::new().with("content-type", "application/json");
+    let body = serde_json::to_vec(&body).unwrap_or_else(|_| b"{}".to_vec());
+    EncodedError::new(400, headers, body)
 }
 
 pub(crate) fn stream_error_event(err: &KppError) -> Value {
