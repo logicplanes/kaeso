@@ -136,6 +136,8 @@ OpenCode signs in the first time it uses the server. To sign in ahead of that, r
 
 Any MCP client that speaks Streamable HTTP and OAuth 2.1 with dynamic client registration connects the same way. A client that searches its tools before it loads them can take `?toolsets=all`; one that sends every tool with each call does better with the default list ([toolsets](#toolsets)).
 
+An agent without MCP that can run commands can use the [`kaeso` command](../cli/index.md#let-a-coding-agent-use-it) instead.
+
 ## Sign-in
 
 The agent signs in as a public OAuth client with PKCE. You decide in the console what it may do:
