@@ -5,6 +5,7 @@ import { CommandPalettePending } from "@logicplanes/kaeso-ui";
 import { whatsNewQuery } from "~/api/queries/whats-new";
 import { SignInWhenSessionEnds } from "~/auth/session-end";
 import { useSession } from "~/auth/session";
+import { AnnouncementsHost } from "./announcements-host";
 import { useWhatsNewAsked } from "./whats-new-request";
 import { ConnectionToast } from "./connection-banner";
 import { waiting } from "./palette-store";
@@ -177,6 +178,7 @@ export default function ShellListeners() {
       <LocaleSync />
       <NextPages />
       <UsageReportNoticeHost />
+      <AnnouncementsHost />
       <FeedbackHost />
     </>
   );

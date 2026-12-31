@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { instanceFeedbackQuery, updateJobsQuery, updatesQuery, usageReportQuery } from "~/api/queries/instance";
+import { instanceAnnouncementsQuery } from "~/api/queries/announcements";
 import { whatsNewQuery } from "~/api/queries/whats-new";
 import { LoadFailed } from "~/features/org/load-failed";
 import type { ReleaseToRead } from "~/kaeso/release/release-notes";
@@ -33,6 +34,7 @@ export function InstanceUpdatesPage() {
   const jobs = useInfiniteQuery(updateJobsQuery);
   const report = useQuery(usageReportQuery);
   const feedback = useQuery(instanceFeedbackQuery);
+  const announcements = useQuery(instanceAnnouncementsQuery);
   const news = useQuery(whatsNewQuery);
   const running = news.data?.running;
   return (
@@ -48,7 +50,7 @@ export function InstanceUpdatesPage() {
       ) : (
         <>
           <UpdateState u={u} onRead={onRead} />
-          <UpdateSettings u={u} />
+          <UpdateSettings u={u} announcements={announcements} />
           <UpdateHistory jobs={jobs} releases={running ? [...u.releases, running] : u.releases} onRead={(r) => onRead([r])} />
           {/* Handed down, not asked for again: a second observer mounted on a failed query retries it, which would hide the section again. */}
           {!jobs.isPending && !report.isPending && !feedback.isPending && <MaintainersSection report={report} feedback={feedback} />}

@@ -42,6 +42,7 @@ export interface MarkdownProps {
   streaming?: boolean | undefined;
   wrapCode?: boolean | undefined;
   trailing?: ReactNode | undefined;
+  pictures?: ((href: string) => string | undefined) | undefined;
   className?: string | undefined;
 }
 
@@ -50,6 +51,7 @@ interface Ctx {
   size: MarkdownSize;
   level: number;
   trailing: ReactNode;
+  pictures?: MarkdownProps["pictures"] | undefined;
 }
 
 function lexer() {
@@ -304,13 +306,17 @@ function block(t: Token, ctx: Ctx): ReactNode {
       );
     }
     case "paragraph":
-    case "text":
+    case "text": {
+      const [only, more] = (t as Tokens.Paragraph).tokens ?? [];
+      const picture = only?.type === "image" && !more && ctx.pictures?.((only as Tokens.Image).href);
+      if (picture) return <img src={picture} alt={(only as Tokens.Image).text} decoding="async" className="block h-auto w-full rounded-well" />;
       return (
         <p dir="auto">
           {inline((t as Tokens.Paragraph).tokens ?? [t])}
           {tail}
         </p>
       );
+    }
     case "list":
       return <List list={t as Tokens.List} ctx={ctx} />;
     case "code":
@@ -372,7 +378,7 @@ function block(t: Token, ctx: Ctx): ReactNode {
   }
 }
 
-const sameCtx = (a: Ctx, b: Ctx) => a.size === b.size && a.wrap === b.wrap && a.level === b.level && a.trailing === b.trailing;
+const sameCtx = (a: Ctx, b: Ctx) => a.size === b.size && a.wrap === b.wrap && a.level === b.level && a.trailing === b.trailing && a.pictures === b.pictures;
 
 const Block = memo(
   function Block({ token, ctx }: { token: Token; ctx: Ctx }) {
@@ -395,7 +401,7 @@ function finished(tokens: Token[]): Token[] {
 }
 
 export const Markdown = forwardRef<HTMLDivElement, MarkdownProps>(function Markdown(
-  { text, size = "body", tone = "default", headingLevel = 3, collapseAfter = 24_000, streaming = false, wrapCode = false, trailing, className },
+  { text, size = "body", tone = "default", headingLevel = 3, collapseAfter = 24_000, streaming = false, wrapCode = false, trailing, pictures, className },
   ref,
 ) {
   const [all, setAll] = useState(false);
@@ -411,7 +417,10 @@ export const Markdown = forwardRef<HTMLDivElement, MarkdownProps>(function Markd
     if (shown !== text) while (end > 1 && ["space", "heading", "hr"].includes(out[end - 1]?.type ?? "")) end--;
     return out.slice(0, end);
   }, [shown, text, streaming]);
-  const ctx = useMemo<Ctx>(() => ({ size, wrap: wrapCode, level: headingLevel, trailing: trailing ?? null }), [size, wrapCode, headingLevel, trailing]);
+  const ctx = useMemo<Ctx>(
+    () => ({ size, wrap: wrapCode, level: headingLevel, trailing: trailing ?? null, pictures }),
+    [size, wrapCode, headingLevel, trailing, pictures],
+  );
   const showAll = (e: MouseEvent<HTMLElement>) => {
     // The button goes, so the block the text goes on from takes the focus.
     const from = e.currentTarget.parentElement?.previousElementSibling;

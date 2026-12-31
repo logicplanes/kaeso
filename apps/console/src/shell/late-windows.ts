@@ -15,4 +15,5 @@ export const feedbackDialog = () => withLateTexts(import("./feedback-dialog"));
 export const shortcutSheet = () => withLateTexts(import("./shortcut-sheet"));
 export const usageReportNotice = () => withLateTexts(import("./usage-report-notice"));
 export const whatsNewDialog = () => withLateTexts(import("./whats-new-dialog"));
+export const announcements = () => withLateTexts(import("./announcements-dialog"));
 export const shareDialog = () => withLateTexts(import("~/kaeso/share-dialog"));

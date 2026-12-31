@@ -37,6 +37,34 @@ const QUESTION = {
 };
 
 describe("Dialog", () => {
+  it("with a picture is named by the title below it, and the picture scrolls with its text", async () => {
+    render(
+      <Dialog open title="Kaeso on your own computer" picture={{ src: "/overview.webp", alt: "The overview" }} footer={<Button>Close</Button>}>
+        <p>Your keys stay with you.</p>
+      </Dialog>,
+    );
+    await frames();
+    const dialog = screen.getByRole("dialog", { name: "Kaeso on your own computer" });
+    const picture = screen.getByRole("img", { name: "The overview" });
+    expect(picture.compareDocumentPosition(screen.getByRole("heading", { name: "Kaeso on your own computer" }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const body = picture.closest("[data-dialog-body]");
+    expect(body).not.toBeNull();
+    expect(body).toContainElement(screen.getByText("Your keys stay with you."));
+    expect(picture.closest("[data-layer-handle]"), "a finger on the picture scrolls").toBeNull();
+    expect(dialog.querySelectorAll("[data-layer-handle]"), "it is dragged away by its top").toHaveLength(1);
+  });
+
+  it("to read has the focus on its text, whatever stands at its foot", async () => {
+    render(
+      <Dialog open reading title="News" footer={<Button variant="primary">Continue</Button>}>
+        <p>A long text.</p>
+      </Dialog>,
+    );
+    await frames();
+    expect(screen.getByRole("group", { name: "News" })).toHaveFocus();
+    expect(screen.getByRole("group", { name: "News" })).toContainElement(screen.getByText("A long text."));
+  });
+
   it("opens from its trigger, closes with Escape and returns focus", async () => {
     render(
       <Dialog trigger={<Button>Create key</Button>} title="Create key" description="Applications use a key to call the gateway.">

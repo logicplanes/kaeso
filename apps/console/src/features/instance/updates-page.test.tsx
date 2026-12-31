@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { queryClient } from "~/query";
 import { signedIn } from "~/test/fixtures";
 import { available, release, updateJob, updateSettings, updates, usageReport } from "~/test/fixtures/instance-account";
 import { fill, notifications } from "~/test/fixtures/org";
@@ -1163,6 +1164,60 @@ describe("instance updates page", () => {
     await new Promise((done) => setTimeout(done, 100));
     expect(screen.getByText("The usage report couldn't load"), "it stays, and nothing asks over and over").toBeInTheDocument();
     expect(requests("GET", "instance/usage-report").length).toBeLessThan(5);
+  });
+
+  it("turns announcements off for everyone, and says what else stops them", async () => {
+    signedIn();
+    on("GET", "instance/updates", updates());
+    on("GET", "instance/updates/jobs", page([]));
+    const view = (enabled: boolean, stopped_by: string | null = null) => ({ enabled, shown: enabled && !stopped_by, stopped_by });
+    on("GET", "instance/announcements", view(true));
+    on("PATCH", "instance/announcements", view(false));
+    const { user } = await renderApp(PATH);
+    const announcements = await screen.findByRole("switch", { name: "Announcements from Kaeso" });
+    expect(announcements).toBeChecked();
+    expect(screen.getByText("Each person sees news once, when they open Kaeso.")).toBeInTheDocument();
+    on("GET", "instance/announcements", view(false));
+    await user.click(announcements);
+    expect(await screen.findByText("Nobody sees any, and none are fetched.")).toBeInTheDocument();
+    expect(requests("PATCH", "instance/announcements").map((r) => r.body)).toEqual([{ enabled: false }]);
+    for (const [by, says] of [
+      ["config", "Off in the gateway's configuration (KAESO_ANNOUNCEMENTS)."],
+      ["update_checks", "Off while release checks are off in the configuration."],
+      ["release_server", "Off: the release list comes from GitHub, which has none."],
+      ["demo", "Off on a demo install."],
+    ] as const) {
+      on("GET", "instance/announcements", view(true, by));
+      await act(() => queryClient.invalidateQueries({ queryKey: ["instance", "announcements"] }));
+      expect((await screen.findAllByText(says)).length, by).toBeGreaterThan(0);
+      const off = screen.getByRole("switch", { name: "Announcements from Kaeso" });
+      expect(off).not.toBeChecked();
+      expect(off).toHaveAttribute("aria-disabled", "true");
+    }
+  });
+
+  it("turns announcements on again", async () => {
+    signedIn();
+    on("GET", "instance/updates", updates());
+    on("GET", "instance/updates/jobs", page([]));
+    on("GET", "instance/announcements", { enabled: false, shown: false, stopped_by: null });
+    on("PATCH", "instance/announcements", { enabled: true, shown: true, stopped_by: null });
+    const { user } = await renderApp(PATH);
+    const off = await screen.findByRole("switch", { name: "Announcements from Kaeso" });
+    expect(off).not.toBeChecked();
+    await user.click(off);
+    expect(await notifications().findByText("People see announcements from Kaeso again")).toBeInTheDocument();
+    expect(requests("PATCH", "instance/announcements").map((r) => r.body)).toEqual([{ enabled: true }]);
+  });
+
+  it("shows the version and its settings though the switch for announcements can't load", async () => {
+    signedIn();
+    on("GET", "instance/updates", updates());
+    on("GET", "instance/updates/jobs", page([]));
+    on("GET", "instance/announcements", apiError(500, "internal", "Something went wrong."));
+    await renderApp(PATH);
+    expect(await screen.findByText("The switch for announcements couldn't load")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "How and when" })).toBeInTheDocument();
   });
 
   it("says when the feedback settings can't load, and keeps the usage report's switch", async () => {

@@ -307,6 +307,15 @@ final class ShellScriptTests: XCTestCase {
         XCTAssertEqual(page.string("String('data-shell-inactive' in attributes)"), "true")
     }
 
+    func testOnlyTheInstancesOwnPageLearnsThatTheAppIsOpenedAgain() throws {
+        let page = try ShellPage()
+        try page.run(ShellScript.openedEvent(at: instance))
+        XCTAssertEqual(page.json("dispatched.map(function (e) { return e.type + ' ' + e.detail.type; })"), #"["kaeso:shell opened"]"#)
+        let identityProvider = try ShellPage(origin: "https://login.example.org")
+        try identityProvider.run(ShellScript.openedEvent(at: instance))
+        XCTAssertEqual(identityProvider.json("dispatched"), "[]")
+    }
+
     // A popup runs the script of the page that opened it, which its opening puts behind another window; nothing tells it later.
     func testAPopupNeverStartsDimmed() throws {
         let popup = try ShellPage()

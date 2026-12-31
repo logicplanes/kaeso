@@ -35,8 +35,19 @@ let latest: ReturnType<typeof setTimeout> | undefined;
  * it is drawn, the notice that the gateway can't be reached has to be able to come.
  */
 export function stillAtTheLatest(): void {
+  shellAt = performance.now();
   latest ??= setTimeout(settle, AT_THE_LATEST);
 }
+
+let shellAt = 0;
+let pressedAt = 0;
+for (const press of ["pointerdown", "keydown"]) window.addEventListener(press, () => (pressedAt = performance.now()), { capture: true, passive: true });
+
+/** When the shell came to stand: a person who had to sign in was at the form until then. */
+export const shellSince = (): number => shellAt;
+
+/** Whether somebody pressed anything after that moment: they are at work. */
+export const pressedSince = (moment: number): boolean => pressedAt > moment;
 
 /**
  * Whether the page in view is whole: with nothing on its way and no bars where something is still to come. The answers alone don't

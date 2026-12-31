@@ -2544,5 +2544,10 @@
   "On a dark or a light ground": "在深色或浅色背景上",
   "Each at its smallest size": "各自的最小尺寸",
   "Kaeso's own logo, in the color of the text around it. A page or an app shows `Logo.Wordmark` with `size=\"nav\"`, alone and at the top left; `Sidebar.Brand`, `AppFrame` and `AuthLayout` bring it with them. `Logo.Mark` is the sign without the name, `Logo.Icon` the same sign cut to a square, and `<Logo />`, or `Logo.Lockup`, both together, for pictures outside an interface.": "Kaeso 自己的标志，与周围文字颜色相同。页面或应用在左上角单独显示 `size=\"nav\"` 的 `Logo.Wordmark`；`Sidebar.Brand`、`AppFrame` 和 `AuthLayout` 已自带。`Logo.Mark` 是不带名称的图形标志，`Logo.Icon` 是裁成方形的同一标志，`<Logo />`（即 `Logo.Lockup`）是两者的组合，用于界面之外的图片。",
-  "The height; the width follows. The wordmark has a size of its own for the top of a page, `size=\"nav\"`.": "高度；宽度随之变化。文字标志另有一个用于页面顶部的尺寸：`size=\"nav\"`。"
+  "The height; the width follows. The wordmark has a size of its own for the top of a page, `size=\"nav\"`.": "高度；宽度随之变化。文字标志另有一个用于页面顶部的尺寸：`size=\"nav\"`。",
+  "With a picture": "带图片",
+  "for news, whose foot holds the way out": "用于消息，关闭按钮位于底部",
+  "A large picture above the title, to the dialog's edges, 16:9, with what it shows for people who can't see it. It scrolls with the title and the text, and there is no close circle on it: the foot holds the way out.": "标题上方的大图，延伸到对话框边缘，比例为 16:9，并为看不到图片的人附上说明。它随标题和文本一起滚动，图片上没有圆形关闭按钮：关闭按钮位于底部。",
+  "Where a picture alone in its paragraph is loaded from, by the address the text gives it; without an answer it stays a link. For a text whose pictures the page itself serves. Keep the function the same between renders.": "单独成段的图片按文本中给出的地址从何处加载；没有返回值时仍为链接。适用于由页面自己提供图片的文本。请在多次渲染之间保持同一个函数。",
+  "What it holds is a text to read: its body has the focus, so the keys scroll it, and Enter presses no button by itself.": "其中是供阅读的文本：焦点位于文本上，因此按键会滚动文本，Enter 不会自行按下任何按钮。"
 }

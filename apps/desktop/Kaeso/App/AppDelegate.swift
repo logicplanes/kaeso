@@ -233,11 +233,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func open(_ id: UUID, showing: Bool = true, starting: Bool = true) {
         guard let main, let selector else { return }
         guard store[id] != nil else { return showSelector() }
+        let wasClosed = RelaunchLook.of(appHidden: NSApp.isHidden, window: main.window) == .closed
         show(locals.place(for: id, starting: starting))
         selector.hide()
         guard showing else { return }
         main.showWindow(nil)
         main.window?.makeKeyAndOrderFront(nil)
+        if wasClosed { main.currentPage?.opened() }
     }
 
     // Before the first instance the list asks how to begin. A Kaeso that is on this Mac already answers that, so the question

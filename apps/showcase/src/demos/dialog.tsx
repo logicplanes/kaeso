@@ -39,6 +39,7 @@ export const kinds = [
   { name: "To stop something", says: "with a red button that names what it does", fn: "StopSession" },
   { name: "With a search", says: "over a list that scrolls under it", fn: "WithASearch", wide: true },
   { name: "To read", says: "without buttons, since the cross closes it", fn: "ToRead", wide: true },
+  { name: "With a picture", says: "for news, whose foot holds the way out", fn: "WithAPicture", wide: true },
 ];
 export const conditions = [
   { name: "Sent too early", fn: "TooEarly", wide: true },
@@ -207,6 +208,18 @@ export function ToRead() {
         </Code>
         <CopyButton value="kaeso setup --instance https://kaeso.example.com" label="Copy the command" size="xs" />
       </span>
+    </Dialog>
+  );
+}
+export function WithAPicture() {
+  return (
+    <Dialog
+      inline
+      title="Settings have a page of their own"
+      picture={{ src: "/demos/screenshot.svg", alt: "A white settings screen" }}
+      footer={<Button variant="primary">Close</Button>}
+    >
+      <Text tone="secondary">What belongs to a project stands together, and a search finds each setting by its name.</Text>
     </Dialog>
   );
 }

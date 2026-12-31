@@ -561,5 +561,15 @@
   "instance.updates.forYou": "{time} bei Ihnen",
   "instance.updates.stillOpen": "{version}: {ended}",
   "instance.allLogs": "Alle Protokolle",
-  "instance.allOrgs": "Alle Organisationen"
+  "instance.allOrgs": "Alle Organisationen",
+  "instance.announcements.hint": "Jeder sieht Neuigkeiten einmal, beim Öffnen von Kaeso.",
+  "instance.announcements.offForGitHub": "Aus: Die Release-Liste kommt von GitHub, dort gibt es keine.",
+  "instance.announcements.offInConfig": "In der Konfiguration des Gateways aus (KAESO_ANNOUNCEMENTS).",
+  "instance.announcements.offInDemo": "In einer Demo-Installation aus.",
+  "instance.announcements.offWithChecks": "Aus, solange die Konfiguration die Release-Suche ausschaltet.",
+  "instance.announcements.title": "Ankündigungen von Kaeso",
+  "instance.announcements.turnedOff": "Ankündigungen von Kaeso sind für alle aus",
+  "instance.announcements.turnedOn": "Ankündigungen von Kaeso werden wieder gezeigt",
+  "instance.announcements.offHint": "Niemand sieht welche, und es werden keine geholt.",
+  "instance.announcements.failed": "Der Schalter für Ankündigungen konnte nicht geladen werden"
 }

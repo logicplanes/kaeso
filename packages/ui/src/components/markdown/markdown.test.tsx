@@ -78,6 +78,14 @@ describe("Markdown", () => {
     expect(c.innerHTML).not.toContain("vbscript:");
   });
 
+  it("loads the pictures it is given an address for, and only one alone in its paragraph", () => {
+    const own = (href: string) => (href.startsWith("picture:") ? `/pictures/${href.slice(8)}` : undefined);
+    render(<Markdown pictures={own} text={"![Overview](picture:abc)\n\nSee ![this](picture:abc) too.\n\n![Elsewhere](https://example.com/a.png)"} />);
+    expect(screen.getAllByRole("img")).toHaveLength(1);
+    expect(screen.getByRole("img", { name: "Overview" })).toHaveAttribute("src", "/pictures/abc");
+    expect(screen.getByRole("link", { name: /Elsewhere/ })).toHaveAttribute("href", "https://example.com/a.png");
+  });
+
   it("shows images as links and never loads them", () => {
     const c = md("![chart](https://example.com/c.png) ![x](javascript:alert(1)) ![](https://example.com/a.png)");
     expect(c.querySelector("img")).toBeNull();
