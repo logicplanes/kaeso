@@ -36,6 +36,8 @@ struct Mock {
     // Milliseconds the answer to a new key and to a key's check takes.
     slow_keys: Arc<std::sync::atomic::AtomicU64>,
     slow_checks: Arc<std::sync::atomic::AtomicU64>,
+    // An instance of 0.12.2: it names its zone, and refuses to be told whose day a key ends on.
+    before_zones: Arc<std::sync::atomic::AtomicBool>,
     // The key is made, but its answer never arrives.
     lose_answer: Arc<std::sync::atomic::AtomicBool>,
     slow_archive: Arc<std::sync::atomic::AtomicU64>,
@@ -94,7 +96,12 @@ async fn answer(
         if let Some(url) = mock.api_url.lock().unwrap().clone() {
             methods["api_url"] = url;
         }
-        return axum::Json(methods).into_response();
+        let mut reply = axum::Json(methods).into_response();
+        if mock.before_zones.load(std::sync::atomic::Ordering::SeqCst) {
+            let zone = "Europe/Berlin".parse().unwrap();
+            reply.headers_mut().insert("kaeso-time-zone", zone);
+        }
+        return reply;
     }
     let wait = if path.ends_with("/keys") {
         &mock.slow_keys
@@ -172,6 +179,16 @@ async fn answer(
                 { "id": "mod_gpt", "model_id": "gpt-5.6", "delisted_at": null, "effective": { "display_name": "GPT-5.6", "output_modalities": ["text"] } },
                 { "id": "mod_embed", "model_id": "text-embedding-3-small", "delisted_at": null, "effective": { "display_name": "Embeddings", "output_modalities": ["embedding"] } },
             ]))
+        }
+        ("POST", p)
+            if p == keys
+                && mock.before_zones.load(std::sync::atomic::Ordering::SeqCst)
+                && seen.body.get("time_zone").is_some() =>
+        {
+            let error = json!({ "type": "invalid_request", "param": "time_zone",
+                "message": "`time_zone` is not a field of this request." });
+            let refused = axum::Json(json!({ "error": error }));
+            return (StatusCode::BAD_REQUEST, refused).into_response();
         }
         ("POST", p) if p == keys => {
             let mut n = mock.keys.lock().unwrap();
@@ -497,6 +514,26 @@ async fn a_dry_run_shows_the_settings_and_makes_no_key() {
         "{planned}"
     );
     assert!(!s.home.join(".codex").exists());
+}
+
+#[tokio::test]
+async fn at_an_older_instance_a_tools_key_ends_on_a_day_of_utc_and_kaeso_says_so() {
+    let s = stand("older-zone").await;
+    let older = &s.mock.before_zones;
+    older.store(true, std::sync::atomic::Ordering::SeqCst);
+    let ran = s.run(&["setup", "codex", "--expires", "2027-03-31"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert_eq!(
+        s.mock.bodies("/keys").last().unwrap(),
+        &json!({ "name": "Codex · ada-laptop", "expires_on": "2027-03-31" })
+    );
+    assert!(
+        ran.err.contains("ends when its day starts in UTC"),
+        "{}",
+        ran.err
+    );
+    assert_eq!(*s.mock.keys.lock().unwrap(), 1, "one key is made");
+    assert_eq!(s.mock.bodies("/keys").len(), 2, "and asked for twice");
 }
 
 #[tokio::test]

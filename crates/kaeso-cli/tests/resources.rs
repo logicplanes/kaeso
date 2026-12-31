@@ -1300,6 +1300,81 @@ async fn days_and_times_are_checked_before_they_are_sent() {
     assert_eq!(bad.code, 2, "{}", bad.err);
 }
 
+// An instance of 0.12.2 names its zone with every answer too, but knows no other day than UTC's.
+#[tokio::test]
+async fn an_older_instance_still_makes_a_key_that_ends_on_a_day_and_kaeso_says_whose_day() {
+    let stand = stand("older-zone", |seen| {
+        if seen.method == "POST" && seen.body.get("time_zone").is_some() {
+            let error = json!({
+                "type": "invalid_request",
+                "message": "`time_zone` is not a field of this request.",
+                "param": "time_zone",
+            });
+            return Some(Answer {
+                status: 400,
+                kind: "application/json",
+                body: json!({ "error": error }).to_string(),
+            });
+        }
+        keys(seen)
+    })
+    .await;
+    stand.mock.in_zone("Europe/Berlin");
+    for (end, given) in [("--expires", "2027-03-31"), ("--expires-on", "2027-03-31")] {
+        let made = stand.run(&["key", "create", "Deploy", end, given]).await;
+        assert_eq!(made.code, 0, "{end}: {}", made.err);
+        assert_eq!(
+            stand.mock.last().body,
+            json!({ "name": "Deploy", "expires_on": "2027-03-31" })
+        );
+        assert!(made.out.contains(SECRET), "{}", made.out);
+        assert!(
+            made.err.contains("ends when its day starts in UTC"),
+            "{}",
+            made.err
+        );
+    }
+    let days = stand
+        .run(&["key", "create", "Deploy", "--expires", "30"])
+        .await;
+    assert_eq!(days.code, 0, "{}", days.err);
+    assert!(!days.err.contains("UTC"), "{}", days.err);
+
+    let args = ["key", "create", "Deploy", "--expires", "2027-03-31"];
+    let told = stand.run(&[&args[..], &["--json"]].concat()).await;
+    assert_eq!(told.code, 0, "{}", told.err);
+    let note: Value = serde_json::from_str(&told.err).unwrap();
+    assert_eq!(note["event"], "note", "{note}");
+}
+
+// `time_zone` is no field of a guardrail, whatever the instance's version.
+#[tokio::test]
+async fn a_refusal_of_a_time_zone_that_dates_no_key_is_told_as_it_is() {
+    let stand = stand("no-date", |seen| {
+        (seen.method == "POST").then(|| Answer {
+            status: 400,
+            kind: "application/json",
+            body: json!({ "error": {
+                "type": "invalid_request",
+                "message": "`time_zone` is not a field of this request.",
+                "param": "time_zone",
+            } })
+            .to_string(),
+        })
+    })
+    .await;
+    let body = r#"{"name":"Rules","kind":"rules","time_zone":"instance"}"#;
+    let ran = stand.run(&["guardrail", "create", "--body", body]).await;
+    assert_ne!(ran.code, 0, "{}", ran.out);
+    assert!(
+        ran.err.contains("`time_zone` is not a field"),
+        "{}",
+        ran.err
+    );
+    let sent = stand.mock.seen.lock().unwrap().clone();
+    assert_eq!(sent.iter().filter(|s| s.method == "POST").count(), 1);
+}
+
 #[tokio::test]
 async fn days_are_those_of_the_instances_zone() {
     let stand = stand("zone", |seen| {

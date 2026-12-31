@@ -1157,7 +1157,7 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
         }
         View::Secret { secret, at, fields } => {
             let reply: Value = api
-                .send(cmd.method.clone(), &path, &query, body.as_ref())
+                .send_dated(out, cmd.method.clone(), &path, &query, body.as_ref())
                 .await
                 .map_err(explained)?;
             let item = reply.pointer(at).unwrap_or(&Value::Null);

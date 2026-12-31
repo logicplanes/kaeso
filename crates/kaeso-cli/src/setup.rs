@@ -1674,7 +1674,7 @@ async fn set_up_one(
     ctx.stop.enter(Step::Making(name.clone()));
     let created: Value = run
         .api
-        .send(Method::POST, &keys, &[], Some(&body))
+        .send_dated(&ctx.out, Method::POST, &keys, &[], Some(&body))
         .await
         .map_err(|e: Failure| match e.code {
             // No answer to read doesn't mean no key.
