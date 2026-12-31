@@ -1261,6 +1261,8 @@ struct ResponsesState {
     complete: bool,
     inert: bool,
     held_error: Option<KppError>,
+    created_at: Option<Value>,
+    sequence: i64,
     tally: PassthroughTally,
 }
 
@@ -1283,6 +1285,8 @@ impl ResponsesPassthrough {
                 complete: false,
                 inert: false,
                 held_error: None,
+                created_at: None,
+                sequence: 0,
                 tally: PassthroughTally::default(),
             },
         }
@@ -1290,6 +1294,25 @@ impl ResponsesPassthrough {
 }
 
 impl ResponsesState {
+    // The `response.failed` that ends a stream which broke, with what its start said.
+    fn failed(&self, err: &KppError) -> Value {
+        serde_json::json!({
+            "type": "response.failed",
+            "sequence_number": self.sequence,
+            "response": {
+                "id": self.id,
+                "object": "response",
+                "created_at": self.created_at,
+                "status": "failed",
+                "error": crate::openai_responses::error::failed_error(err),
+                "incomplete_details": null,
+                "model": self.model,
+                "output": [],
+                "usage": null,
+            },
+        })
+    }
+
     fn process_frame(&mut self, raw: &[u8], out: &mut Vec<u8>, step: &mut PassthroughStep) {
         if self.inert {
             return;
@@ -1311,6 +1334,8 @@ impl ResponsesState {
             response: Option<&'a RawValue>,
             #[serde(default, borrow)]
             item: Option<&'a RawValue>,
+            #[serde(default, borrow)]
+            sequence_number: Option<&'a RawValue>,
         }
 
         let tap: ResponsesTap<'_> = match serde_json::from_str(&frame.data) {
@@ -1327,6 +1352,12 @@ impl ResponsesState {
                 return;
             }
         };
+
+        self.sequence = tap
+            .sequence_number
+            .and_then(|n| n.get().parse::<i64>().ok())
+            .unwrap_or(self.sequence)
+            .saturating_add(1);
 
         if let Some(mut held) = self.held_error.take() {
             if tap.ty == Some("response.failed")
@@ -1355,6 +1386,9 @@ impl ResponsesState {
                     if self.model.is_empty() && !w.model.is_empty() {
                         self.model = w.model;
                     }
+                    self.created_at = w
+                        .created_at
+                        .and_then(|at| serde_json::from_str(at.get()).ok());
                     if let Some(u_raw) = w.usage
                         && let Ok(u) =
                             crate::openai_responses::response::decode_usage(u_raw, &self.origin)
@@ -1637,9 +1671,14 @@ impl StreamPassthrough for ResponsesPassthrough {
                 }
             }
             _ => {
-                let body = crate::openai_responses::error::stream_error_event(err);
+                let mut body = crate::openai_responses::error::stream_error_event(err);
+                body["sequence_number"] = self.state.sequence.into();
+                self.state.sequence = self.state.sequence.saturating_add(1);
                 write_ev(&mut out, &body);
             }
+        }
+        if !crate::openai_responses::error::replays_failed(err) {
+            write_ev(&mut out, &self.state.failed(err));
         }
         out
     }
@@ -3574,6 +3613,38 @@ mod tests {
         let foreign = KppError::provider("foreign").with_origin(Origin::new(DialectId::OpenAiChat));
         let foreign_enc = String::from_utf8(p_err.encode_error(&foreign)).unwrap();
         assert!(foreign_enc.starts_with("event: error\ndata: "));
+        assert!(foreign_enc.contains("event: response.failed\ndata: "));
+
+        // Kaeso's own error ends the response the provider started, counting on from its events.
+        let mut p_own = for_stream(DialectId::OpenAiResponses, &ectx, &enc).unwrap();
+        let step = p_own.feed(
+            concat!(
+                "event: response.created\ndata: {\"type\":\"response.created\",\"sequence_number\":4,\"response\":{\"id\":\"r1\",\"created_at\":1791720589,\"model\":\"gpt-4o-mini\"}}\n\n",
+                "event: response.metadata\ndata: {\"type\":\"response.metadata\"}\n\n"
+            )
+            .as_bytes(),
+            &mut Vec::new(),
+        );
+        assert!(!step.saw_output && step.error.is_none());
+        let limit = KppError::new(kaeso_kpp::ErrorKind::RateLimited, "Used up.")
+            .with_retry(kaeso_kpp::Retry::AfterReset);
+        let events: Vec<Value> = String::from_utf8(p_own.encode_error(&limit))
+            .unwrap()
+            .lines()
+            .filter_map(|l| l.strip_prefix("data: "))
+            .map(|data| serde_json::from_str(data).unwrap())
+            .collect();
+        assert_eq!(
+            events,
+            [
+                serde_json::json!({"type": "error", "sequence_number": 6, "code": "insufficient_quota", "message": "Used up.", "param": null}),
+                serde_json::json!({"type": "response.failed", "sequence_number": 7, "response": {
+                    "id": "r1", "object": "response", "created_at": 1_791_720_589, "status": "failed",
+                    "error": {"code": "insufficient_quota", "message": "Used up."},
+                    "incomplete_details": null, "model": "gpt-4o-mini", "output": [], "usage": null,
+                }}),
+            ]
+        );
 
         // Error cases: invalid JSON, standalone `response.failed` (with and without response),
         // missing response on `response.completed`, invalid usage on `response.completed`, truncated.

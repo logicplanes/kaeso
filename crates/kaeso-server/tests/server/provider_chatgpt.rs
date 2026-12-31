@@ -20,6 +20,11 @@ const USAGE: &str =
 const SIGNED_OUT: &str = "The ChatGPT account of this project's OpenAI key is signed out. Ask an organization admin to sign in again under Providers.";
 const HELLO: &str = "Hi there! How can I assist you today?";
 
+const CODEX: [&str; 2] = [
+    "codex-tui/0.180.0 (Mac OS 27.3.0; arm64) ghostty/1.3.0 (codex-tui; 0.180.0)",
+    "Codex Desktop/0.180.0-alpha.5.1 (Mac OS 27.3.0; arm64) unknown (Codex Desktop; 26.1229.10412)",
+];
+
 struct Plan {
     app: App,
     oauth: MockOAuth,
@@ -39,6 +44,29 @@ impl Plan {
 
     async fn call(&self, path: &str, anthropic: bool, body: Value) -> Answer {
         call_app(&self.app, path, Some(&self.key), anthropic, Some(body)).await
+    }
+
+    // A streamed Responses request, as Codex sends its turns.
+    async fn turn(&self, model: &str, user_agent: &str) -> Answer {
+        use http_body_util::BodyExt;
+        use tower::ServiceExt;
+        let body = json!({ "model": model, "input": "Hi", "stream": true });
+        let request = Request::builder()
+            .uri("/v1/responses")
+            .method(Method::POST)
+            .header(header::AUTHORIZATION, format!("Bearer {}", self.key))
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::USER_AGENT, user_agent)
+            .body(Body::from(body.to_string()))
+            .unwrap();
+        let reply = self.app.router.clone().oneshot(request).await.unwrap();
+        let (status, headers) = (reply.status(), reply.headers().clone());
+        let body = reply.into_body().collect().await.unwrap().to_bytes();
+        Answer {
+            status,
+            headers,
+            body: body.to_vec(),
+        }
     }
 
     async fn access_token(&self) -> String {
@@ -734,6 +762,59 @@ async fn a_reached_usage_limit_answers_429_with_the_usage_page() {
             .all(|o| o.error_message.as_deref() == Some(USAGE)),
         "{logged:?}"
     );
+    p.services.cleanup().await;
+}
+
+// OpenAI repeats a request's tools in every event before the failure, more than 64 KiB for Codex.
+#[tokio::test]
+async fn a_limit_behind_a_long_start_answers_codex_with_the_usage_page_at_once() {
+    let p = plan().await;
+    p.oauth.reply_with(Reply::UsageLimitAfterLargeStart);
+    for user_agent in CODEX {
+        let r = p.turn("openai/gpt-6.2-sol", user_agent).await;
+        assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+        assert_eq!(
+            r.json()["error"],
+            json!({ "message": USAGE, "type": "usage_limit_reached", "param": null, "code": "spend_limit_reached" }),
+            "{user_agent}"
+        );
+        assert_eq!(r.header("x-should-retry"), Some("false"));
+    }
+    let r = p.turn("openai/gpt-6.2-sol", "my-app/1.0").await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+    assert_eq!(r.json()["error"]["message"], USAGE);
+    assert_eq!(r.json()["error"]["code"], "insufficient_quota");
+    assert_eq!(p.sent().len(), 3, "no request is retried");
+    p.services.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_limit_after_the_first_words_ends_the_stream_with_a_failed_response() {
+    let p = plan().await;
+    p.oauth.reply_with(Reply::UsageLimitAfterOutput);
+    for user_agent in CODEX {
+        let r = p.turn("openai/gpt-6.2-sol", user_agent).await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        let text = r.text();
+        let events: Vec<Value> = text
+            .lines()
+            .filter_map(|line| line.strip_prefix("data: "))
+            .map(|data| serde_json::from_str(data).unwrap())
+            .collect();
+        let [.., output, error, failed] = events.as_slice() else {
+            panic!("{text}");
+        };
+        assert_eq!(output["type"], "response.output_text.delta");
+        assert_eq!(error["type"], "error");
+        assert_eq!(error["message"], USAGE);
+        assert_eq!(failed["type"], "response.failed");
+        assert_eq!(failed["response"]["id"], events[0]["response"]["id"]);
+        assert_eq!(failed["response"]["status"], "failed");
+        assert_eq!(
+            failed["response"]["error"],
+            json!({ "code": "insufficient_quota", "message": USAGE })
+        );
+    }
     p.services.cleanup().await;
 }
 
@@ -1559,17 +1640,28 @@ async fn a_plan_tried_first_gives_way_to_an_api_key_when_it_cannot_answer() {
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert_eq!(counts(), (2, 3), "and waits");
 
-    p.oauth.reply_with(Reply::Text);
+    p.oauth.reply_with(Reply::UsageLimitAfterLargeStart);
     p.app.clock.advance(time::Duration::minutes(6));
+    let r = p.turn("openai/gpt-6.2-sol", CODEX[0]).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert!(r.text().contains("response.completed"), "{}", r.text());
+    assert_eq!(
+        counts(),
+        (3, 4),
+        "a plan that fails after it started its reply gives way too"
+    );
+
+    p.oauth.reply_with(Reply::Text);
+    p.app.clock.advance(time::Duration::minutes(16));
     ask().await;
-    assert_eq!(counts(), (3, 3), "after its wait the plan is back");
+    assert_eq!(counts(), (4, 4), "after its wait the plan is back");
 
     p.app.clock.advance(time::Duration::minutes(56));
     p.oauth.set_fault(Fault::SignedOut);
-    for answered in [4, 5] {
+    for answered in [5, 6] {
         let r = ask().await;
         assert_eq!(r.status, StatusCode::OK, "{}", r.text());
-        assert_eq!(counts(), (3, answered), "a signed-out plan gives way");
+        assert_eq!(counts(), (4, answered), "a signed-out plan gives way");
     }
     p.app.clock.advance(time::Duration::minutes(6));
     let r = ask().await;

@@ -5,6 +5,7 @@ use super::{EVENT_KEY, Emitted, Engine, SSE_KEY, event_extras, skipped};
 use crate::codec::{EncodeCtx, StreamEncoder};
 use crate::keepalive::{self, Pacer};
 use crate::openai_responses::DIALECT;
+use crate::openai_responses::error::replays_failed;
 use crate::openai_responses::namespaces::Namespaces;
 use crate::openai_responses::node::Node;
 use crate::openai_responses::overrides::apply;
@@ -239,6 +240,11 @@ impl Encoder {
             self.run(&start, &mut out)?;
         }
         self.run(event, &mut out)?;
+        if let StreamEvent::Error(err) = event
+            && !replays_failed(err)
+        {
+            write_obj(&mut out, &self.engine.failed(&self.model, err))?;
+        }
         Ok(out)
     }
 }
