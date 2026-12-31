@@ -145,7 +145,7 @@ export function InstanceInvitesPanel() {
             items={items}
             wrapSubtitle
             loading={invites.isPending}
-            ghost={invites.isPending && { meta: 1 }}
+            ghost={{ meta: 1 }}
             empty={
               invites.isError ? (
                 <LoadFailed query={invites} title={t("org.invites.loadFailed", "The invitations couldn't load")} size="md" />

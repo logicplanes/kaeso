@@ -154,7 +154,6 @@ function DockerMissing({ t, shell, platform, title, setsUp, cancel }: Page & { t
     <Stage title={t("docker.title")} hint={setsUp ? t("docker.hint") : t("docker.gone", { name: title })}>
       <List
         inset
-        ghost={false}
         density="comfortable"
         aria-label={t("docker.title")}
         items={WAYS[platform].map((way) => ({

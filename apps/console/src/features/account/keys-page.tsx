@@ -164,7 +164,7 @@ export function AccountKeysPage({ search }: { search: AccountKeysSearch }) {
             aria-label={t("account.yourKeys", "Your keys")}
             groups={groups}
             loading={keys.isPending}
-            ghost={keys.isPending && { meta: 1 }}
+            ghost={{ meta: 1 }}
             onOpen={(item) => {
               const key = list.find((k) => k.id === item.id);
               const org = key && where.get(key.project_id)?.org;
@@ -175,6 +175,7 @@ export function AccountKeysPage({ search }: { search: AccountKeysSearch }) {
                 <LoadFailed query={keys} title={t("account.keysFailed", "Your keys couldn't load")} size="md" />
               ) : query.trim() ? (
                 <Empty
+                  icon={icons.search}
                   title={t("keys.noneForSearch", "No keys match “{query}”", { query: query.trim() })}
                   description={t("keys.noneForSearchHint", "Search by another name or the start of a key.")}
                   actions={

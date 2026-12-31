@@ -330,15 +330,10 @@ describe("DataTable on the gutter", () => {
     rerender(<DataTable aria-label="Requests" data={[]} columns={columns} getRowId={(r) => r.id} error="Requests couldn't load" />);
     expect(screen.getByRole("heading", { name: "Requests couldn't load" }).parentElement?.parentElement).not.toHaveClass("px-gutter");
   });
-  it("keeps its head over an empty table and draws four faint rows in its own columns around the message, none in a card, whose one row it is, and none in a sheet", () => {
-    const faint = () => [...document.querySelectorAll<HTMLElement>("[role=rowgroup] [aria-hidden].grid")];
+  it("keeps its head over an empty table, with the message alone under it, and as the one row in a card", () => {
     const { rerender } = render(<DataTable aria-label="Costs" data={[]} columns={columns} getRowId={(r) => r.id} empty={<Empty title="No costs yet" />} />);
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Key", "Cost"]);
-    expect(faint()).toHaveLength(4);
-    expect(faint()[0]!.children).toHaveLength(2);
-    expect(faint()[0]!.children[1]).toHaveClass("justify-end");
-    expect(faint()[0]).toHaveClass("row-rule");
-    expect(faint()[3]!.style.opacity).toBe(String(1 / 3));
+    expect(screen.getByRole("heading", { name: "No costs yet" }).closest("[role=cell]")!.children).toHaveLength(1);
     expect(screen.getByRole("heading", { name: "No costs yet" })).toHaveClass("text-title-sm");
     expect(document.querySelector(".animate-skeleton")).toBeNull();
     rerender(
@@ -346,7 +341,6 @@ describe("DataTable on the gutter", () => {
         <DataTable aria-label="Costs" data={[]} columns={columns} getRowId={(r) => r.id} />
       </InsetContent>,
     );
-    expect(faint()).toHaveLength(0);
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Key", "Cost"]);
     expect(screen.getByText("No rows").parentElement?.parentElement).toHaveClass("min-h-48", "px-20");
     rerender(
@@ -361,7 +355,6 @@ describe("DataTable on the gutter", () => {
         <DataTable aria-label="Costs" data={[]} columns={columns} getRowId={(r) => r.id} />
       </GutterContent>,
     );
-    expect(faint()).toHaveLength(0);
     expect(screen.getByText("No rows")).toBeInTheDocument();
   });
   it("fits columns to the width inside the gutter without reserving it twice", () => {

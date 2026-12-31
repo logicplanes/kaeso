@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertDialog, AppFrame, Button, DialogScope, Empty, Link, List, Menu, SearchMenu, Select, Text, Toolbar, icons } from "@logicplanes/kaeso-ui";
+import { handsOver } from "@logicplanes/kaeso-ui/utils";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { docsPage } from "~/format/docs";
 import { api, data } from "~/api/client";
@@ -64,25 +65,28 @@ export function ServersTab({
       <AppFrame.Body
         padding="list"
         top={
-          <Toolbar aria-label={t("project.tools.serversToolbar", "Servers")}>
-            <Select
-              aria-label={t("project.tools.sort", "Sort")}
-              size="sm"
-              icon={icons.sort}
-              value={sort}
-              onValueChange={(v) => setSearch({ sort: v === "calls" || v === "used" || v === "on" ? v : undefined })}
-              options={[
-                { value: "name", label: t("project.tools.sortName", "Name") },
-                { value: "calls", label: t("project.tools.sortCalls", "Calls in 7 days") },
-                { value: "used", label: t("project.tools.sortUsed", "Last used") },
-                { value: "on", label: t("project.tools.sortOn", "Tools on") },
-              ]}
-            />
-          </Toolbar>
+          servers.data?.length !== 0 && (
+            <Toolbar aria-label={t("project.tools.serversToolbar", "Servers")}>
+              <Select
+                aria-label={t("project.tools.sort", "Sort")}
+                size="sm"
+                icon={icons.sort}
+                value={sort}
+                onValueChange={(v) => setSearch({ sort: v === "calls" || v === "used" || v === "on" ? v : undefined })}
+                options={[
+                  { value: "name", label: t("project.tools.sortName", "Name") },
+                  { value: "calls", label: t("project.tools.sortCalls", "Calls in 7 days") },
+                  { value: "used", label: t("project.tools.sortUsed", "Last used") },
+                  { value: "on", label: t("project.tools.sortOn", "Tools on") },
+                ]}
+              />
+            </Toolbar>
+          )
         }
       >
         <Servers
           org={org}
+          project={project}
           list={sorted(list, sort)}
           pending={servers.isPending}
           failed={servers.isError ? servers : undefined}
@@ -105,6 +109,7 @@ export function ServersTab({
 
 function Servers({
   org,
+  project,
   list,
   pending,
   failed,
@@ -113,6 +118,7 @@ function Servers({
   onStop,
 }: {
   org: string;
+  project: string;
   list: ProjectMcpServerView[];
   pending: boolean;
   failed: Retryable | undefined;
@@ -136,12 +142,17 @@ function Servers({
       ghost={{ leading: true, meta: 0, date: !phone, end: true }}
       empty={
         <Empty
+          ref={handsOver}
+          icon={icons.mcpServer}
           title={t("project.tools.noServers", "No servers yet")}
           description={t("project.tools.noServersHint", "Use one of your organization's MCP servers to offer its tools.")}
           actions={
-            <Link variant="action" href={docsPage("/console/mcp-servers")} external>
-              {t("project.tools.readAboutServers", "Read about MCP servers")}
-            </Link>
+            <>
+              <UseServer org={org} project={project} />
+              <Link variant="action" href={docsPage("/console/mcp-servers")} external>
+                {t("project.tools.readAboutServers", "Read about MCP servers")}
+              </Link>
+            </>
           }
         />
       }

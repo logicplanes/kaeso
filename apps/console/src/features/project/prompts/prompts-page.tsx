@@ -71,7 +71,9 @@ export function PromptsPage({ org, project, search }: { org: string; project: st
     date: phone && p.latest_version > 0 ? `${versionName(p.latest_version)}\u00a0· ${formatRelative(p.updated_at)}` : formatRelative(p.updated_at),
   }));
 
-  const bare = prompts.isSuccess && list.length === 0 && scope !== "archived";
+  // Not even an archived one, so there is nothing to choose between.
+  const nothing = prompts.data?.length === 0;
+  const bare = nothing || (prompts.isSuccess && list.length === 0 && scope !== "archived");
   const addButton = canAdd ? (
     <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
       {t("project.prompts.create", "Create prompt")}
@@ -84,7 +86,11 @@ export function PromptsPage({ org, project, search }: { org: string; project: st
         project={project}
         page={t("project.prompts.title", "Prompts")}
         path="prompts"
-        tabs={<ScopeTabs label={t("project.prompts.title", "Prompts")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />}
+        tabs={
+          !nothing && (
+            <ScopeTabs label={t("project.prompts.title", "Prompts")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />
+          )
+        }
         actions={bare ? undefined : addButton}
       />
       <AppFrame.Body padding="list">
@@ -100,13 +106,15 @@ export function PromptsPage({ org, project, search }: { org: string; project: st
             onOpen={(item) => setSearch({ prompt: item.id })}
             ghost={{ meta: 2 }}
             empty={
-              scope === "archived" ? (
+              scope === "archived" && !nothing ? (
                 <Empty
+                  icon={icons.prompt}
                   title={t("project.prompts.noneArchived", "No archived prompts")}
                   description={t("project.prompts.noneArchivedHint", "Archived prompts stay here with their versions; requests that name them are refused.")}
                 />
               ) : (
                 <Empty
+                  icon={icons.prompt}
                   title={t("project.prompts.none", "No prompts yet")}
                   description={t("project.prompts.noneHint", "Keep your prompts here, versioned, and let apps name them instead of sending the text.")}
                   actions={

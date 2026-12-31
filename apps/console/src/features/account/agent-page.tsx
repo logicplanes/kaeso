@@ -283,7 +283,7 @@ function Activity({ agent, grantable }: { agent: string; grantable: Grantable })
           wrapSubtitle
           aria-label={t("account.agentActivity", "Activity")}
           loading={activity.isPending}
-          ghost={activity.isPending && { date: false }}
+          ghost={{ date: false }}
           items={calls.map((c) => {
             const where = place(c);
             return {

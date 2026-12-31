@@ -130,7 +130,7 @@ export function SharedLinksPage({ org }: { org: string }) {
             {...(groups.length ? { groups } : { items: [] })}
             {...(demo ? {} : { onOpen: (row) => setChanging(all.find((l) => l.id === row.id)) })}
             loading={links.isPending}
-            ghost={links.isPending && { meta: 1 }}
+            ghost={{ meta: 1 }}
             empty={
               links.isError ? (
                 <LoadFailed query={links} title={t("org.shared.loadFailed", "The shared links couldn't load")} size="md" />

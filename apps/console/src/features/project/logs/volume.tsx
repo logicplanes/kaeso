@@ -29,6 +29,7 @@ export function LogVolume({
   filters,
   live,
   listed,
+  none,
   onFailed,
 }: {
   org: string;
@@ -37,6 +38,8 @@ export function LogVolume({
   live: boolean;
   /** Whether the requests under it are there, or can't be. */
   listed: boolean;
+  /** Whether there is none in the range, as the list knows it, often before the counts are in. */
+  none: boolean;
   onFailed: () => void;
 }) {
   const section = useRef<HTMLElement>(null);
@@ -54,7 +57,7 @@ export function LogVolume({
   });
   const loading = useLoading(volume);
   // A phone has no room for a chart of nothing above the sentence that says so.
-  if (!shown || volume.isError || volume.data === null || (phone && volume.data?.requests === 0)) return null;
+  if (!shown || volume.isError || volume.data === null || (phone && (none || volume.data?.requests === 0))) return null;
   const v = loading ? undefined : volume.data;
   const bars = { buckets: v?.buckets ?? [], size: v?.size ?? 0 };
   const ongoing = v?.ongoing ?? !filters.to;

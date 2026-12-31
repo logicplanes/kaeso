@@ -179,15 +179,17 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
   );
 
   const failed = servers.isError && list.length === 0;
+  const none = servers.isSuccess && list.length === 0;
   const empty = (
     <Empty
+      icon={icons.mcpServer}
       title={t("orgHome.mcp.empty", "No MCP servers yet")}
       description={t("orgHome.mcp.emptyHint", "Add a server so your projects' portals can offer its tools.")}
       actions={
         <>
           {canManage && (
             <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
-              {t("orgHome.mcp.addFirst", "Add a server")}
+              {addLabel}
             </Button>
           )}
           <Link variant="action" href={docsPage("/console/mcp-servers")} external>
@@ -205,7 +207,7 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
         page={t("orgHome.mcp.title", "MCP servers")}
         actions={
           canView &&
-          !(servers.isSuccess && list.length === 0) &&
+          !none &&
           (canManage ? (
             <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
               {addLabel}
@@ -216,7 +218,7 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
       <AppFrame.Body padding="list">
         {!canView ? (
           <Empty icon={icons.mcpServer} title={t("orgHome.mcp.hidden", "You can't see the MCP servers here")} description={needs("mcp_servers.view")} />
-        ) : phone && !failed ? (
+        ) : none || (phone && !failed) ? (
           <List
             aria-label={t("orgHome.mcp.title", "MCP servers")}
             density="comfortable"

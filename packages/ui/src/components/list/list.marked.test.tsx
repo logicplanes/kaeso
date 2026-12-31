@@ -131,10 +131,11 @@ describe("a value in a column of its own", () => {
     expect(screen.getByRole("grid").querySelectorAll(".rounded-pill")).toHaveLength(6);
   });
 
-  it("keeps its headings where they are when there is nothing to list", () => {
+  it("has no headings when there is nothing to list", () => {
     width(1000);
     render(<Tools groups={[]} ghost={{ marks: true, end: true }} empty="No tools match" />);
-    expect(screen.getAllByRole("columnheader").map((x) => x.textContent)).toEqual(["What it does", "Name", "Calls", "On"]);
+    expect(screen.getByRole("heading", { name: "No tools match" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader")).not.toBeInTheDocument();
   });
 
   it("has its badges beside the title, or on the line under it where columns have no room", () => {

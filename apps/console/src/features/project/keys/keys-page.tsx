@@ -78,7 +78,9 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
     setQuery("");
     setSearch({ owner: undefined });
   };
-  const bare = keys.isSuccess && keys.data.length === 0 && !narrowed && scope !== "archived";
+  // Not even an archived one, so there is nothing to choose between.
+  const nothing = useQuery({ ...allKeysQuery(org, project, { include_archived: true }), enabled: !owner }).data?.length === 0;
+  const bare = nothing || (keys.isSuccess && keys.data.length === 0 && !narrowed && scope !== "archived");
   const usage = useRowUsage(
     org,
     project,
@@ -211,7 +213,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
         project={project}
         page={t("keys.title", "API keys")}
         path="keys"
-        tabs={<ScopeTabs label={t("keys.keys", "Keys")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />}
+        tabs={!nothing && <ScopeTabs label={t("keys.keys", "Keys")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />}
         actions={
           <Reach opens={[CreateKeyDialog, ConnectToolsDialog]}>
             {phone ? (
@@ -314,6 +316,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
               empty={
                 owner ? (
                   <Empty
+                    icon={icons.search}
                     title={t("keys.noneForFilters", "No keys match these filters")}
                     description={t("keys.noneForFiltersHint", "Remove a filter or clear the search to see more keys.")}
                     actions={
@@ -324,6 +327,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                   />
                 ) : query.trim() ? (
                   <Empty
+                    icon={icons.search}
                     title={t("keys.noneForSearch", "No keys match “{query}”", { query: query.trim() })}
                     description={t("keys.noneForSearchHint", "Search by another name or the start of a key.")}
                     actions={
@@ -332,13 +336,15 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                       </Button>
                     }
                   />
-                ) : scope === "archived" ? (
+                ) : scope === "archived" && !nothing ? (
                   <Empty
+                    icon={icons.key}
                     title={t("keys.noneArchived", "No archived keys")}
                     description={t("keys.noneArchivedHint", "Archived keys stay here, unusable, for the audit trail.")}
                   />
                 ) : list.length > 0 ? (
                   <Empty
+                    icon={icons.key}
                     title={t("keys.noneActive", "No active keys")}
                     description={t("keys.noneActiveHint", "Disabled and expired keys are under All.")}
                     actions={
@@ -349,6 +355,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                   />
                 ) : (
                   <Empty
+                    icon={icons.key}
                     title={t("keys.none", "No keys yet")}
                     description={t("keys.noneHint", "Apps send a key with every request; each key gets its own limits and logs.")}
                     actions={

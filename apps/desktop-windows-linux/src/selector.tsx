@@ -89,7 +89,6 @@ export function Welcome({ t, shell, snapshot, local, onSetUp, onWork, onConnect 
       <Trouble t={t} snapshot={snapshot} />
       <List
         inset
-        ghost={false}
         density="comfortable"
         wrapSubtitle
         aria-label={t("selector.first.title")}
@@ -399,7 +398,6 @@ export function Selector({ t, shell, snapshot, local, onSetUp, onWork, deleting,
           inset
           aria-label={t("selector.title")}
           items={[...under, ...items]}
-          ghost={false}
           onOpen={(item) => openRow(item.id)}
           empty={
             notice ? undefined : (

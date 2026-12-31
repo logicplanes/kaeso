@@ -257,16 +257,18 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
         page={t("limits.title", "Limits")}
         path="limits"
         tabs={
-          <Tabs variant="pill" value={search.level ?? "all"} onValueChange={(v) => setLevel(v === "all" ? undefined : (v as Level))}>
-            <Tabs.List aria-label={t("limits.level", "Level")}>
-              <Tabs.Tab value="all">{common.all()}</Tabs.Tab>
-              {levelList.map((l) => (
-                <Tabs.Tab key={l.value} value={l.value}>
-                  {l.label}
-                </Tabs.Tab>
-              ))}
-            </Tabs.List>
-          </Tabs>
+          !bare && (
+            <Tabs variant="pill" value={search.level ?? "all"} onValueChange={(v) => setLevel(v === "all" ? undefined : (v as Level))}>
+              <Tabs.List aria-label={t("limits.level", "Level")}>
+                <Tabs.Tab value="all">{common.all()}</Tabs.Tab>
+                {levelList.map((l) => (
+                  <Tabs.Tab key={l.value} value={l.value}>
+                    {l.label}
+                  </Tabs.Tab>
+                ))}
+              </Tabs.List>
+            </Tabs>
+          )
         }
         actions={
           <>
@@ -331,6 +333,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
             empty={
               search.provider ? (
                 <Empty
+                  icon={icons.search}
                   title={t("limits.noneForProvider", "No limits count {provider}", { provider: providers.name(search.provider) })}
                   description={t("limits.noneForProviderHint", "A limit counts a provider when it names the provider or one of its models.")}
                   actions={
@@ -340,9 +343,10 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
                   }
                 />
               ) : level ? (
-                <Empty title={level.none} description={level.empty} />
+                <Empty icon={icons.limit} title={level.none} description={level.empty} />
               ) : (
                 <Empty
+                  icon={icons.limit}
                   title={t("limits.none", "No limits yet")}
                   description={t("limits.emptyAll", "Spend budgets and rate limits; a request must pass every one that applies.")}
                   actions={

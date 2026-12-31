@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertDialog, Banner, Button, Empty, KeyValue, Link, List, Section, Sheet, Sparkline, Status, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Banner, Button, Empty, KeyValue, Link, List, Section, Sheet, Sparkline, Status, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatNumber } from "@logicplanes/kaeso-ui/format";
 import type { Prices } from "~/format/prices";
 import { useOrgPrices } from "~/kaeso/org-prices";
@@ -124,6 +124,7 @@ export function RetiringTab({ org, project, canManage }: { org: string; project:
             : {})}
           empty={
             <Empty
+              icon={icons.model}
               title={t("models.retiring.empty", "No model of this project is retiring")}
               description={t("models.retiring.emptyHint", "When a provider announces a shutdown date for one of them, it shows here.")}
             />

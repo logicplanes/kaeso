@@ -790,6 +790,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
               filters={filters}
               live={!!live}
               listed={!loading}
+              none={nothingToExport}
               onFailed={() => setSearch({ failed: true, log: undefined })}
             />
             {filters.client_session && (

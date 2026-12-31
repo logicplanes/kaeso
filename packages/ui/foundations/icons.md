@@ -11,7 +11,7 @@ A single drawing comes from `@logicplanes/kaeso-ui/drawings`. Draw it with `Icon
 ## Rules
 
 - An icon accompanies a word or names a button that has an accessible label. Decorative icons are hidden from assistive technology.
-- No decorative icons: empty states, dialogs and badges carry words, not symbols. An empty page or sheet may show the icon its place has in the navigation, small and without a tile above the words, so it still reads as that place. Between a list's faint rows (`List` or `DataTable` with `empty`) there is none: the rows already say what the place holds.
+- No decorative icons: empty states, dialogs and badges carry words, not symbols. An empty page or sheet may show the icon its place has in the navigation, small and without a tile above the words, so it still reads as that place. So may a page's empty list (`List` with `empty`). Under a table's head (`DataTable` with `empty`) there is none: the columns already say what the place holds.
 - Icons sit quieter than their label (text secondary) and take the label's color when active.
 - Stroke icons next to text are centered on the cap height, not the box.
 - Every icon is a drawing on one 16px grid: an even line with round ends, generous corners and few shapes, a detail floating inside its outline rather than touching it. The line is 1.2 to 1.5px at every size, the weight of the medium text beside it; `Icon` sets it, never the drawing.

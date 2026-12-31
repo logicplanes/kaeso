@@ -306,8 +306,14 @@ export function Nothing() {
       <List
         aria-label="Keys"
         items={[]}
-        ghost={{ meta: 1 }}
-        empty={<Empty title="No keys yet" description="Apps send a key with every request." actions={<Button leadingIcon={icons.add}>Create key</Button>} />}
+        empty={
+          <Empty
+            icon={icons.key}
+            title="No keys yet"
+            description="Apps send a key with every request."
+            actions={<Button leadingIcon={icons.add}>Create key</Button>}
+          />
+        }
       />
     </div>
   );

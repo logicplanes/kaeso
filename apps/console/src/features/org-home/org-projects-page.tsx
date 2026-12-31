@@ -67,7 +67,9 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
     return sort === "cost" ? Number(row?.converted_cost ?? 0) : (row?.requests ?? 0);
   };
   const all = [...(projects.data ?? [])].sort((a, b) => (sort ? amount(b.id) - amount(a.id) : 0) || compareNames(a.name, b.name));
-  const bare = projects.isSuccess && all.length === 0 && scope !== "archived" && !query.trim();
+  // Not even an archived one, so there is nothing to choose between.
+  const nothing = useQuery(orgProjectsQuery(org, true)).data?.length === 0;
+  const bare = nothing || (projects.isSuccess && all.length === 0 && scope !== "archived" && !query.trim());
   const words = query.trim().toLocaleLowerCase();
   const list = all.filter((p) => (scope !== "archived" || p.archived_at) && (!words || p.name.toLocaleLowerCase().includes(words)));
   const phone = usePhone();
@@ -130,7 +132,7 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
       <OrgHeader
         org={org}
         page={t("common.projects", "Projects")}
-        tabs={<ScopeTabs label={t("common.projects", "Projects")} value={scope} onChange={setScope} />}
+        tabs={!nothing && <ScopeTabs label={t("common.projects", "Projects")} value={scope} onChange={setScope} />}
         actions={
           bare ? undefined : canCreate ? (
             <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
@@ -181,6 +183,7 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
             empty={
               words ? (
                 <Empty
+                  icon={icons.search}
                   title={t("orgHome.noProjectsMatch", "No projects match “{query}”", { query: query.trim() })}
                   description={t("orgHome.searchAnotherProject", "Search by another project name.")}
                   actions={
@@ -189,13 +192,15 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
                     </Button>
                   }
                 />
-              ) : scope === "archived" ? (
+              ) : scope === "archived" && !nothing ? (
                 <Empty
+                  icon={icons.project}
                   title={t("orgHome.noArchivedProjects", "No archived projects")}
                   description={t("orgHome.noArchivedProjectsHint", "Archived projects stay here with their history; their keys no longer work.")}
                 />
               ) : (
                 <Empty
+                  icon={icons.project}
                   title={rights.has("projects.view.all") ? t("orgHome.noProjectsYet", "No projects yet") : t("orgHome.noProjects", "No projects you can see")}
                   description={
                     rights.has("projects.view.all")

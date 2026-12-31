@@ -433,7 +433,7 @@ export default defineConfig({
             // Small helpers of Base UI and the router that every signed-in page loads and sign-in does not: a file of its own costs each about 0.1 kB, more than some hold.
             {
               name: "controls",
-              test: /([\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](keyboard|move-focus|use-scroll-fade|use-controllable)-[\w-]+|icons[\\/](menu|chevron-down|chevron-left|agent|home|more|switcher|retry))\.js$)|[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled|useTimeout|useOnMount)|react[\\/](floating-ui-react[\\/]hooks[\\/]useHoverShared|internals[\\/](useBaseUiId|serializeValue|stateAttributesMapping|TransitionStatusDataAttributes|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/](constants|composite|item[\\/](CompositeItem|useCompositeItem)|list[\\/]\w+|root[\\/](useCompositeRoot|CompositeRoot))|field-(constants|root-context|register-control)[\\/]\w+|form-context[\\/]FormContext|labelable-provider[\\/]\w+)|field[\\/](control[\\/]FieldControlDataAttributes|item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$|[\\/]@tanstack[\\/]react-router[\\/]dist[\\/]esm[\\/](useLocation|useRouterState)\.js$/,
+              test: /([\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](keyboard|move-focus|use-scroll-fade|use-controllable)-[\w-]+|icons[\\/](menu|chevron-down|chevron-left|agent|home|lock|more|switcher|retry))\.js$)|[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled|useTimeout|useOnMount)|react[\\/](floating-ui-react[\\/]hooks[\\/]useHoverShared|internals[\\/](useBaseUiId|serializeValue|stateAttributesMapping|TransitionStatusDataAttributes|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/](constants|composite|item[\\/](CompositeItem|useCompositeItem)|list[\\/]\w+|root[\\/](useCompositeRoot|CompositeRoot))|field-(constants|root-context|register-control)[\\/]\w+|form-context[\\/]FormContext|labelable-provider[\\/]\w+)|field[\\/](control[\\/]FieldControlDataAttributes|item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$|[\\/]@tanstack[\\/]react-router[\\/]dist[\\/]esm[\\/](useLocation|useRouterState)\.js$/,
               includeDependenciesRecursively: false,
             },
             // Small parts of the signed-in shell, which every page there loads and sign-in doesn't.
@@ -459,6 +459,12 @@ export default defineConfig({
             {
               name: "device-icons",
               test: /[\\/]packages[\\/]ui[\\/]dist[\\/]icons[\\/](devices|monitor)\.js$/,
+              includeDependenciesRecursively: false,
+            },
+            // Small drawings that no page loads first. A file of its own, each cost every page its name in that list, 0.5 kB together.
+            {
+              name: "drawings",
+              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]icons[\\/](arrow-up|blocked|card|check|check-circle|chevron-up|code|download|filter|info|link|mail|minus|pencil|plus|refresh|sliders|sort|stop-square|swap|trash|undo|update|upload)\.js$/,
               includeDependenciesRecursively: false,
             },
           ],

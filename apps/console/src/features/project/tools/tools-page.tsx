@@ -68,7 +68,7 @@ export function ToolsPage({ org, project, search }: { org: string; project: stri
             </Tabs.List>
           </Tabs>
         }
-        actions={tab === "servers" && <UseServer org={org} project={project} />}
+        actions={tab === "servers" && servers.data?.length !== 0 && <UseServer org={org} project={project} />}
       />
       {tab === "tools" ? (
         <ToolsTab org={org} project={project} search={search} setSearch={setSearch} />

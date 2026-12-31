@@ -22,7 +22,7 @@ import { Button } from "../button/button.js";
 import { Text } from "../text/text.js";
 import { TruncatedText } from "../text/truncated.js";
 import { Skeleton } from "../skeleton/skeleton.js";
-import { GHOSTS, cardRow, ghostAround, ghostOpacity } from "../empty/ghost.js";
+import { cardRow, pageMessage } from "../empty/place.js";
 import { scrollParent } from "../../hooks/scroll-parent.js";
 import { useLayoutWidth } from "../../hooks/use-layout-width.js";
 import { useCoarsePointer } from "../../hooks/use-coarse-pointer.js";
@@ -100,7 +100,7 @@ export interface ListGroup {
 
 type Flat = { kind: "header"; group: ListGroup; key: string } | { kind: "row"; item: ListItemData; depth: 0 | 1; lastChild: boolean; key: string };
 
-/** The shape of the rows a list draws before it has any: faint ones behind the message of an empty list, moving ones while it loads. */
+/** The shape of the rows a list draws while its own are on their way. */
 export interface ListGhost {
   /** A second line of text beside or under the title, as most rows have (default). */
   subtitle?: boolean | undefined;
@@ -155,6 +155,7 @@ export interface ListProps {
   loadingMore?: boolean | undefined;
   onLoadMore?: (() => void) | undefined;
   empty?: ReactNode | undefined;
+  /** `false` is deprecated and changes nothing: leave it out, an empty list draws its message alone. The next minor release removes it. */
   ghost?: ListGhost | false | undefined;
   "aria-label": string;
   className?: string | undefined;
@@ -182,7 +183,20 @@ function removeWidgetsFromTabOrder(root: HTMLElement) {
   }
 }
 
-export const List = forwardRef<HTMLDivElement, ListProps>(function List(
+/**
+ * The empty place is not the list that loaded, but another thing in its place, so it is a new element. What stood above the bars
+ * may go with them, such as the choice between active and archived, and nothing moves.
+ */
+export const List = forwardRef<HTMLDivElement, ListProps>(function List(props, ref) {
+  const { loading = false, items = [], groups } = props;
+  const [was, setWas] = useState({ loading, times: 0 });
+  const none = groups ? groups.every((g) => g.items.length === 0) : items.length === 0;
+  if (was.loading !== loading) setWas({ loading, times: was.times + (was.loading && none ? 1 : 0) });
+  return <Rows key={was.times} {...props} ref={ref} />;
+});
+List.displayName = "List";
+
+const Rows = forwardRef<HTMLDivElement, ListProps>(function Rows(
   {
     items,
     groups,
@@ -212,7 +226,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     loadingMore,
     onLoadMore,
     empty,
-    ghost = {},
+    ghost,
     className,
     "aria-label": ariaLabel,
     "data-force-row": forceRow,
@@ -265,12 +279,10 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   const ended = (groups?.some((g) => g.end) ?? false) || flat.some((f) => f.kind === "row" && !!f.item.end);
   const acted = !narrow && flat.some((f) => f.kind === "row" && !!f.item.actions);
   const none = groups ? groups.every((g) => g.items.length === 0) : (items ?? []).length === 0;
-  // An empty list on a page draws faint rows around its message; in a card it is the card's one row, and in a sheet or a dialog it stands alone.
-  const ghosted = none && !!empty && !loading && !!ghost && !inset && !padded;
   const headable = !!headings && (!narrow || (phone && !!headings.phone));
-  const headed = headable && (!none || ghosted);
+  const headed = headable && !none;
   const shape: RowShape = {
-    ...(ghost || undefined),
+    ...ghost,
     density,
     card: inset,
     narrow,
@@ -560,9 +572,9 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
           {headed && (
             <Headings
               headings={phone ? { title: headings.title, meta: headings.phone } : headings}
-              dated={!phone && (dated || (ghosted && ghost.date !== false))}
+              dated={!phone && dated}
               acted={acted}
-              ended={ended || (ghosted && !!ghost.end)}
+              ended={ended}
               columnWidth={columned ? columnWidth : undefined}
               selectable={boxColumn}
             />
@@ -571,13 +583,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
             <LoadingRows shape={shape} headed={headable} grouped={!!groups} />
           ) : none && empty ? (
             <div role="row">
-              <div role="gridcell">
-                {ghosted
-                  ? ghostAround(shapedRows(shape, GHOSTS.length, padded, true), <div className="max-sm:px-16">{empty}</div>)
-                  : inset
-                    ? cardRow(empty)
-                    : empty}
-              </div>
+              <div role="gridcell">{inset ? cardRow(empty) : padded ? empty : pageMessage(empty)}</div>
             </div>
           ) : null}
           {(loading && (none || flat.length === 0)) || (none && empty) ? null : virtual && VirtualRows ? (
@@ -614,7 +620,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
     </InsetContent>
   );
 });
-List.displayName = "List";
+Rows.displayName = "List.Rows";
 
 const Headed = createContext(false);
 
@@ -748,22 +754,17 @@ interface RowShape extends ListGhost {
 const TITLES = [136, 176, 112, 160];
 const LINES = [184, 128, 216, 152];
 
-function Bar({ w, ghost, faint }: { w: number; ghost?: boolean | undefined; faint?: boolean | undefined }) {
-  if (!ghost) return <Skeleton shape="line" style={{ width: w }} />;
-  return <span className={cn("h-8 rounded-bar", faint ? "bg-fill-1" : "bg-fill-2")} style={{ width: w }} />;
-}
+const Bar = ({ w }: { w: number }) => <Skeleton shape="line" style={{ width: w }} />;
 
-// Bars in the places of a row's text, each row with its rule: still ones behind an empty list's message, moving ones while
-// it loads. They give way where the row is too short for them, so the page never scrolls sideways.
-function shapedRows({ density, card, narrow, two, ...shape }: RowShape, count: number, padded: boolean, ghost = false) {
+// Bars in the places of a row's text, each row with its rule. They give way where the row is too short for them, so the page never scrolls sideways.
+function shapedRows({ density, card, narrow, two, ...shape }: RowShape, count: number, padded: boolean) {
   const roomy = density === "comfortable";
   const subtitle = shape.subtitle !== false;
-  const block = (key: number | string, size: string) =>
-    ghost ? <span key={key} className={cn("shrink-0 bg-fill-1", size)} /> : <Skeleton key={key} className={cn("shrink-0", size)} />;
+  const block = (key: number | string, size: string) => <Skeleton key={key} className={cn("shrink-0", size)} />;
   return Array.from({ length: count }, (_, i) => {
     const line = LINES[i % LINES.length]!;
     return (
-      <div key={i} aria-hidden className={card ? cn(i > 0 && "hairline-t") : pageRow(padded)} {...(ghost ? { style: { opacity: ghostOpacity(i) } } : {})}>
+      <div key={i} aria-hidden className={card ? cn(i > 0 && "hairline-t") : pageRow(padded)}>
         <div
           className={cn(
             "flex items-center gap-12",
@@ -774,14 +775,14 @@ function shapedRows({ density, card, narrow, two, ...shape }: RowShape, count: n
           {shape.marks && !narrow && <span className="w-48 shrink-0" />}
           {shape.leading && block("leading", roomy ? "size-32 rounded-avatar" : "size-20 rounded-avatar")}
           <span className={cn("flex min-w-0", two ? "flex-col gap-8" : "items-center gap-12")}>
-            <Bar ghost={ghost} w={TITLES[i % TITLES.length]! * (narrow ? 0.75 : 1)} />
-            {subtitle && <Bar ghost={ghost} faint w={narrow ? line * 0.6 : line} />}
+            <Bar w={TITLES[i % TITLES.length]! * (narrow ? 0.75 : 1)} />
+            {subtitle && <Bar w={narrow ? line * 0.6 : line} />}
           </span>
           <span className="flex-1" />
           {!narrow && Array.from({ length: shape.meta ?? 0 }, (_, m) => block(m, "h-20 w-48 rounded-code"))}
           {shape.date !== false && (
             <span className="flex shrink-0 justify-end" style={{ minWidth: narrow ? 0 : "max(112px, var(--k-list-date, 0px))" }}>
-              <Bar ghost={ghost} w={56 + (i % 3) * 8} />
+              <Bar w={56 + (i % 3) * 8} />
             </span>
           )}
           {shape.end && (

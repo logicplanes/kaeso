@@ -103,7 +103,7 @@ export function GroupsPanel({
               items={items}
               wrapSubtitle
               loading={groups.isPending}
-              ghost={groups.isPending && { meta: 2 }}
+              ghost={{ meta: 2 }}
               activeRowId={group}
               onOpen={(item) => onGroup(item.id)}
               empty={

@@ -21,7 +21,7 @@ import { Icon } from "../icon/icon.js";
 import { CheckboxBox } from "../checkbox/checkbox.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Empty } from "../empty/empty.js";
-import { GHOSTS, cardRow, ghostAround, ghostOpacity } from "../empty/ghost.js";
+import { cardRow, tableMessage } from "../empty/place.js";
 import { Button } from "../button/button.js";
 import { MoreRows } from "./more-rows.js";
 import { rowTone } from "./row-tone.js";
@@ -740,22 +740,13 @@ function DataTableInner<T>(
     );
   };
 
-  // Rows on their way and the faint ones of an empty table stand on the same rules as real rows, so nothing but the text arrives.
-  const shapes = (count: number, ghost = false) =>
+  // Rows on their way stand on the same rules as real rows, so nothing but the text arrives.
+  const shapes = (count: number) =>
     Array.from({ length: count }, (_, r) => (
-      <div
-        key={r}
-        {...(ghost ? { "aria-hidden": true } : { role: "row" })}
-        className={cn("grid", rule(r === count - 1), KAESO_DATA_TABLE_VARIANTS.density[density].classes)}
-        style={{ ...gridStyle, ...(ghost ? { opacity: ghostOpacity(r) } : {}) }}
-      >
+      <div key={r} role="row" className={cn("grid", rule(r === count - 1), KAESO_DATA_TABLE_VARIANTS.density[density].classes)} style={gridStyle}>
         {cols.map((c, i) => (
-          <div key={c.id} role={ghost ? undefined : cellRole} className={cn(cellPad(i), c.columnDef.meta?.align === "end" && "justify-end")}>
-            {ghost ? (
-              <span className="h-8 rounded-bar bg-fill-2" style={{ width: `${30 + ((r * 7 + i * 13) % 40)}%` }} />
-            ) : (
-              <Skeleton shape="line" style={{ width: `${40 + ((r * 7 + i * 13) % 45)}%` }} />
-            )}
+          <div key={c.id} role={cellRole} className={cn(cellPad(i), c.columnDef.meta?.align === "end" && "justify-end")}>
+            <Skeleton shape="line" style={{ width: `${40 + ((r * 7 + i * 13) % 45)}%` }} />
           </div>
         ))}
       </div>
@@ -843,7 +834,7 @@ function DataTableInner<T>(
                   ) : padded ? (
                     <div className="max-sm:px-16">{empty ?? <Empty size="compact" title={t("dataTable.noRows", "No rows")} />}</div>
                   ) : (
-                    ghostAround(shapes(GHOSTS.length, true), <div className="max-sm:px-16">{empty ?? <Empty title={t("dataTable.noRows", "No rows")} />}</div>)
+                    tableMessage(empty ?? <Empty title={t("dataTable.noRows", "No rows")} />)
                   )}
                 </GutterContent>
               </div>
