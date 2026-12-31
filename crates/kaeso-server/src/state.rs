@@ -13,6 +13,7 @@ use sqlx::PgPool;
 use crate::cache::Caches;
 use crate::config::Config;
 use crate::reads::{PgParts, PgReads, Reads};
+use crate::services::limits::{Counters, ValkeyCounters};
 
 /// What the request path needs of a gateway whatever its keys, limits and settings come from:
 /// PostgreSQL, Valkey and ClickHouse are out of its reach but for what [`Reads`] answers. A
@@ -33,7 +34,9 @@ pub struct Core {
     pub exchange_rates: crate::services::exchange_rates::Rates,
     pub upstream: kaeso_upstream::Upstream,
     pub guardrails: kaeso_upstream::mcp::McpUpstream,
-    pub usage: crate::services::usage::Batch,
+    pub usage: Arc<crate::services::usage::Batch>,
+    pub counters: Arc<dyn Counters>,
+    pub distrusted: crate::services::limits::Distrusted,
     pub logs: crate::services::logs::Buffer,
     /// The trace exporter, when `otel.endpoint` is set.
     pub otel: Option<Arc<crate::services::otel::Exporter>>,
@@ -73,10 +76,10 @@ pub struct Inner {
     pub limits: Arc<dyn crate::model_api::hooks::Limits>,
     pub sink: Arc<dyn crate::model_api::hooks::Sink>,
     pub usage_days_tidied: kaeso_store::pg::zone_days::Tidied,
-    pub distrusted: crate::services::limits::Distrusted,
-    pub rebuilds: crate::services::limits::Rebuilds,
-    pub others: crate::services::limits::others::Others,
-    pub charging: crate::services::limits::Charging,
+    pub(crate) valkey_counters: ValkeyCounters,
+    pub rebuilds: Arc<crate::services::limits::Rebuilds>,
+    pub others: Arc<crate::services::limits::others::Others>,
+    pub charging: Arc<crate::services::limits::Charging>,
     /// The clients webhook deliveries go through.
     pub webhooks: crate::services::webhooks::Http,
     pub evals: crate::services::evals::Flights,
@@ -145,6 +148,15 @@ impl AppState {
             clock: p.clock.clone(),
             key_failures: p.config.key_failures,
         });
+        let usage = Arc::new(crate::services::usage::Batch::new(journal));
+        let valkey_counters = ValkeyCounters::new(crate::services::limits::Parts {
+            pg: p.pg.clone(),
+            valkey: p.valkey.clone(),
+            usage: usage.clone(),
+            charging: Arc::default(),
+            rebuilds: Arc::default(),
+            others: Arc::default(),
+        });
         let core = Core {
             config: p.config,
             reads: Arc::new(pg_reads.clone()),
@@ -174,7 +186,9 @@ impl AppState {
                 connect_timeout,
                 concat!("kaeso-gateway/", env!("CARGO_PKG_VERSION")),
             ),
-            usage: crate::services::usage::Batch::new(journal),
+            usage,
+            counters: Arc::new(valkey_counters.clone()),
+            distrusted: crate::services::limits::Distrusted::default(),
             logs: crate::services::logs::Buffer::default(),
             otel,
             in_flight: crate::model_api::in_flight::InFlight::default(),
@@ -221,10 +235,10 @@ impl AppState {
                 .sink
                 .unwrap_or_else(|| Arc::new(crate::services::logs::Recorder)),
             usage_days_tidied: kaeso_store::pg::zone_days::Tidied::default(),
-            distrusted: crate::services::limits::Distrusted::default(),
-            rebuilds: crate::services::limits::Rebuilds::default(),
-            others: crate::services::limits::others::Others::default(),
-            charging: crate::services::limits::Charging::default(),
+            rebuilds: valkey_counters.rebuilds.clone(),
+            others: valkey_counters.others.clone(),
+            charging: valkey_counters.charging.clone(),
+            valkey_counters,
             webhooks,
             evals: crate::services::evals::Flights::default(),
             dns: p

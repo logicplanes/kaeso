@@ -1404,7 +1404,7 @@ pub async fn settle(state: &AppState, session: &Outcome, part: Settled, at: Offs
         session.provider_id(),
     );
     engine::build_missing(state, &caller, target, at).await;
-    let finishing = state.charging.finishing().await;
+    let finishing = state.counters.finishing().await;
     let write = state.usage.add(row(session, &caller, part, at));
     let charge = Charge {
         tokens: i(part.tokens()),
@@ -1445,7 +1445,7 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
     let mut media = media_sums(outcome);
     media.characters = media.characters.saturating_sub(i(settled.characters));
     media.audio_ms = media.audio_ms.saturating_sub(i(settled.audio_ms));
-    let finishing = state.charging.finishing().await;
+    let finishing = state.counters.finishing().await;
     let write = state.usage.add(UsageRow {
         requests: i64::from(!completes_job(outcome)),
         errors: i64::from(outcome.is_error() && !completes_job(outcome)),
