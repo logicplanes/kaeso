@@ -1585,7 +1585,7 @@ async fn a_plan_tried_first_gives_way_to_an_api_key_when_it_cannot_answer() {
 }
 
 fn codex(name: &str, model: &str) -> Value {
-    let path = kaeso_testkit::kpp_fixtures()
+    let path = kaeso_testkit::mock_provider::kpp_fixtures()
         .join("openai_responses/requests")
         .join(format!("{name}.json"));
     let mut body: Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
