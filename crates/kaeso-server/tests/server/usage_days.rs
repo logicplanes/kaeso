@@ -13,7 +13,7 @@ use kaeso_core::calendar::Zone;
 use kaeso_core::clock::Clock;
 use kaeso_store::pg::limits::{MediaSums, UsageRow, add_usage};
 use kaeso_store::pg::usage::{ToolUsageRow, add_tool_usage};
-use kaeso_store::pg::zone_days::{self, Step};
+use kaeso_store::pg::zone_days::{self, Step, Tidied};
 use rust_decimal::Decimal;
 use serde_json::Value;
 use sqlx::Row;
@@ -43,7 +43,12 @@ async fn zone_is(env: &Env, zone: &str) {
 }
 
 async fn step(env: &Env, zone: &str) -> Step {
-    zone_days::step(&env.app.state.pg, &Zone::new(zone), env.app.clock.now())
+    step_of(env, &env.app.state.usage_days_tidied, zone).await
+}
+
+async fn step_of(env: &Env, tidied: &Tidied, zone: &str) -> Step {
+    let zone = Zone::new(zone);
+    zone_days::step(&env.app.state.pg, tidied, &zone, env.app.clock.now())
         .await
         .unwrap()
 }
@@ -730,6 +735,72 @@ async fn what_an_older_gateway_writes_while_a_day_is_counted_again_comes_in_a_mi
         days([("2026-12-30", 3)])
     );
     assert_eq!(gaps(&env).await, 0);
+}
+
+// Rows of a run that ended, as a gateway leaves them that is killed before it has deleted them.
+async fn leave_rows_of_an_ended_run(env: &Env) {
+    sqlx::query(
+        "INSERT INTO usage_zone_days (run, day, org_id, project_id, model_id, provider, ingress_dialect, \
+           egress_dialect, requests) \
+         SELECT -1, day, org_id, project_id, 'ended', provider, ingress_dialect, egress_dialect, 1000 \
+         FROM usage_zone_days WHERE run > 0",
+    )
+    .execute(&env.app.state.pg)
+    .await
+    .unwrap();
+}
+
+async fn rows_of_an_ended_run(env: &Env) -> i64 {
+    let sql = "SELECT count(*) FROM usage_zone_days WHERE run <> ALL(ARRAY(SELECT run FROM usage_zone_runs))";
+    sqlx::query_scalar(sql)
+        .fetch_one(&env.app.state.pg)
+        .await
+        .unwrap()
+}
+
+// Looking for them reads every day there is, so a gateway doesn't each minute.
+#[tokio::test]
+async fn rows_of_an_ended_run_are_looked_for_once_and_gone_before_another_begins() {
+    let env = env().await;
+    let known = [
+        used(&env, datetime!(2026-10-03 12:00 UTC), 1),
+        used(&env, datetime!(2026-12-28 12:00 UTC), 2),
+    ];
+    add(&env, &known).await;
+    settle(&env, "Europe/Berlin").await;
+    let from = date!(2026 - 10 - 01);
+    let shown = days([("2026-10-03", 1), ("2026-12-28", 2)]);
+
+    leave_rows_of_an_ended_run(&env).await;
+    assert_eq!(step(&env, "Europe/Berlin").await, Step::Settled);
+    assert_eq!(rows_of_an_ended_run(&env).await, 2, "nobody looked");
+    assert_eq!(by_day(&env, from, "instance").await, shown);
+
+    // One that starts looks once.
+    let started = Tidied::default();
+    assert_eq!(step_of(&env, &started, "Europe/Berlin").await, Step::Going);
+    assert_eq!(rows_of_an_ended_run(&env).await, 0);
+
+    // Days later, the first ones are too old to be counted again: they stay as they are, alone.
+    env.app.clock.advance(Duration::days(6));
+    leave_rows_of_an_ended_run(&env).await;
+    settle(&env, "Asia/Kolkata").await;
+    assert_eq!(by_day(&env, from, "instance").await, shown);
+    assert_eq!(
+        rows_of_an_ended_run(&env).await,
+        1,
+        "the day before the seam"
+    );
+
+    // A zone that another gateway counts and that is taken back meanwhile leaves nothing either.
+    zone_is(&env, "America/New_York").await;
+    for _ in 0..20 {
+        let counted = step_of(&env, &started, "America/New_York").await;
+        assert_eq!(counted, Step::Going);
+    }
+    settle(&env, "Asia/Kolkata").await;
+    assert_eq!(by_day(&env, from, "instance").await, shown);
+    assert_eq!(rows_of_an_ended_run(&env).await, 1);
 }
 
 #[tokio::test]

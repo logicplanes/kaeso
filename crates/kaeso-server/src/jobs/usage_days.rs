@@ -15,7 +15,13 @@ pub async fn run(state: AppState) -> Result<Ran, JobError> {
     let mut steps = 0_u32;
     loop {
         let zone = kaeso_store::pg::instance::time_zone(&state.pg).await?;
-        let step = zone_days::step(&state.pg, &Zone::new(&zone), state.clock.now()).await?;
+        let step = zone_days::step(
+            &state.pg,
+            &state.usage_days_tidied,
+            &Zone::new(&zone),
+            state.clock.now(),
+        )
+        .await?;
         match step {
             Step::Going => steps += 1,
             Step::Shown => {
