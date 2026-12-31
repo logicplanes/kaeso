@@ -20,7 +20,7 @@ import {
 import { usePageTitle } from "~/shell/title";
 import { handResetAddress } from "~/features/public/reset-address";
 import { safeNext } from "~/auth/next";
-import { continueInBrowser, signsInThroughBrowser } from "~/auth/app-sign-in";
+import { appSignInAddress, continueInBrowser, signsInThroughBrowser } from "~/auth/app-sign-in";
 import { t } from "~/i18n";
 import { disabledUntil } from "~/shell/disabled-until";
 import type { Busy } from "./sign-in-steps";
@@ -60,7 +60,7 @@ export function SignInPage({
         () => undefined,
       );
   }, [SignUp]);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => appSignInAddress(next));
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [code, setCode] = useState("");

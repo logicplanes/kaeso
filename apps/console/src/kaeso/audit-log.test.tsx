@@ -121,6 +121,29 @@ describe("AuditLog", () => {
     expect(within(sheet).getByText("No before or after values are kept for this kind of change.")).toBeInTheDocument();
   });
 
+  it("names the device something was done on, with what it sent of itself in the details", async () => {
+    const phone = "Kaeso/1.0 (iPhone; iOS 27.0; iPhone 18 Pro)";
+    const ended = auditEvent({ id: "evt_end", action: "user.sessions_revoke", target_kind: "user", target_id: OTHER_USER, user_agent: phone });
+    orgLog([ended]);
+    on("GET", `${ORG_LOG}/:event`, ended);
+    const { user } = await renderApp(PATH);
+    const row = within(await table()).getAllByRole("row")[1] as HTMLElement;
+    expect(row).toHaveTextContent("Sessions ended");
+    expect(row).toHaveTextContent("iPhone 18 Pro");
+    expect(row).not.toHaveTextContent(phone);
+    await user.click(row);
+    expect(await screen.findByRole("dialog", { name: "Sessions ended" })).toHaveTextContent(`iPhone 18 Pro${phone}`);
+  });
+
+  it("names no device by a model that can't be one, as Sessions does", async () => {
+    const odd = `Kaeso/1.0 (iPhone; iOS 27.0; iPhone ${"9".repeat(200)})`;
+    orgLog([auditEvent({ id: "evt_end", action: "user.sessions_revoke", target_kind: "user", target_id: OTHER_USER, user_agent: odd })]);
+    await renderApp(PATH);
+    const row = within(await table()).getAllByRole("row")[1] as HTMLElement;
+    expect(row).toHaveTextContent("Kaeso for iPhone");
+    expect(row).not.toHaveTextContent("999");
+  });
+
   it("gives what was done and to what an equal share of the room the other columns leave", async () => {
     orgLog([
       auditEvent({ id: "evt_assign", action: "credential.assign", target_kind: "credential", target_id: "cred_openai" }),

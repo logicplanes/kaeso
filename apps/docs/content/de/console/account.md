@@ -10,7 +10,7 @@ Ihr Konto steht in den **Einstellungen** an erster Stelle, unter **Konto**: Öff
 | --- | --- |
 | Profil | Bild, Name, E-Mail-Adresse und Konto-ID, die Organisation, die das Konto verwaltet, sowie das Löschen des Kontos |
 | Sicherheit | Passwort, Zwei-Faktor-Authentifizierung, Wiederherstellungscodes und Verknüpfungen mit Single Sign-on |
-| Sitzungen | Die Browser, in denen Sie angemeldet sind |
+| Sitzungen | Die Browser und Apps, in denen Sie angemeldet sind |
 | Agenten | Die Agenten, die Sie über den [MCP-Server](../api/mcp.md) verbunden haben, mit ihren Rechten und ihrer Aktivität |
 | API-Schlüssel | Ihre eigenen Schlüssel in allen Projekten ([API-Schlüssel](api-keys.md)) |
 | Mitgliedschaften | Ihre Organisationen und deren Projekte mit Ihren Rollen sowie das Verlassen einer Organisation |
@@ -60,7 +60,7 @@ Der Identitätsanbieter einer Organisation meldet Sie erst an, wenn Ihr Konto mi
 
 ## Andere Browser abmelden
 
-**Sitzungen** listet jeden Browser, in dem Sie angemeldet sind, und wie Sie sich angemeldet haben. **Beenden** meldet einen davon ab, und **Alle abmelden** neben **Andere Sitzungen** meldet alle außer diesem ab. Das Audit-Log der Instanz verzeichnet beides als `user.sessions_revoke`, mit der Zahl der beendeten Sitzungen.
+**Sitzungen** listet jeden Browser und jede Kaeso-App, in denen Sie angemeldet sind, und wie Sie sich angemeldet haben. **Beenden** meldet einen davon ab, und **Alle abmelden** neben **Andere Sitzungen** meldet alle außer diesem ab. Das Audit-Log der Instanz verzeichnet beides als `user.sessions_revoke`, mit der Zahl der beendeten Sitzungen.
 
 Eine Sitzung endet nach 7 Tagen ohne Nutzung, spätestens nach 30 Tagen.
 

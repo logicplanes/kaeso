@@ -205,6 +205,7 @@
   "format.targetKind.update": "更新",
   "format.targetKind.user": "用户",
   "format.userAgent.apiClient": "{client}（API 客户端）",
+  "format.userAgent.app": "{device} 版 Kaeso",
   "format.userAgent.browserOnOs": "{os} 上的 {browser}",
   "format.userAgent.unknown": "未知设备",
   "format.userState.deactivated": "已停用",

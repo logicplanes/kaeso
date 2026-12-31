@@ -205,6 +205,7 @@
   "format.targetKind.update": "Update",
   "format.targetKind.user": "Benutzer",
   "format.userAgent.apiClient": "{client} (API-Client)",
+  "format.userAgent.app": "Kaeso für {device}",
   "format.userAgent.browserOnOs": "{browser} unter {os}",
   "format.userAgent.unknown": "Unbekanntes Gerät",
   "format.userState.deactivated": "Deaktiviert",

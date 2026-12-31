@@ -395,6 +395,7 @@
   "format.targetKind.user": "User",
   "format.targetKind.webhook": "Webhook",
   "format.userAgent.apiClient": "{client} (API client)",
+  "format.userAgent.app": "Kaeso for {device}",
   "format.userAgent.browserOnOs": "{browser} on {os}",
   "format.userAgent.unknown": "Unknown device",
   "format.userState.deactivated": "Deactivated",

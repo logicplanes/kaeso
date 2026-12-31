@@ -27,8 +27,10 @@ describe("sessions", () => {
     expect(await screen.findByText("This device")).toBeInTheDocument();
     const titles = screen.getAllByText(/^(Safari on macOS|Firefox on Windows|Unknown device)$/).map((n) => n.firstChild?.textContent);
     expect(titles).toEqual(["Safari on macOS", "Unknown device", "Firefox on Windows"]);
-    expect(screen.getAllByText(/^203\.0\.113\.7 · signed in .* · used /)).toHaveLength(2);
-    expect(screen.getByText(/^Unknown address · signed in /)).toBeInTheDocument();
+    expect(screen.getAllByText("203.0.113.7")).toHaveLength(2);
+    expect(screen.getAllByText(/^signed in /)).toHaveLength(3);
+    expect(screen.getAllByText(/^used /)).toHaveLength(3);
+    expect(screen.getByText("Unknown address")).toBeInTheDocument();
     expect(screen.getByText("Two-factor")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "End session" })).toHaveLength(2);
   });
@@ -60,6 +62,20 @@ describe("sessions", () => {
     await screen.findByText("This device");
     const titles = screen.getAllByText(/^(Safari on macOS|Firefox on Windows|curl \(API client\))$/).map((n) => n.firstChild?.textContent);
     expect(titles).toEqual(["Safari on macOS", "Firefox on Windows", "curl (API client)"]);
+  });
+
+  it("names Kaeso's own apps", async () => {
+    signedIn();
+    sessions([
+      sessionItem(),
+      sessionItem({ id: "ses_phone", current: false, user_agent: "Kaeso/1.0 (iPhone; iOS 27.0; iPhone 18 Pro)" }),
+      sessionItem({ id: "ses_tablet", current: false, user_agent: "Kaeso/1.0 (iPad; iPadOS 27.0; iPad Pro 13-inch (M5))" }),
+    ]);
+    const { user } = await renderApp(PATH);
+    expect(await screen.findByText("iPhone 18 Pro")).toBeInTheDocument();
+    expect(screen.getByText("iPad Pro 13-inch (M5)")).toBeInTheDocument();
+    await user.click(screen.getAllByRole("button", { name: "End session" })[0] as HTMLElement);
+    expect(within(await screen.findByRole("alertdialog", { name: "End this session?" })).getByText("iPhone 18 Pro is signed out at once.")).toBeInTheDocument();
   });
 
   it("says when the sessions couldn't load", async () => {

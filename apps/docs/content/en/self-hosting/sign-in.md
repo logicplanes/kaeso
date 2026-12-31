@@ -33,15 +33,15 @@ Some providers can't confirm a recent sign-in: they leave `auth_time` out, or ig
 
 Kaeso refuses a confirmation without a fresh sign-in with `cannot_confirm`, and notes on the connection that the provider can't confirm. The console then stops offering it, and the organization's **Security** page shows **Recent sign-in**. For an account whose organization requires single sign-on ([managed accounts](single-sign-on-accounts.md#managed-accounts)), nothing else confirms, so it can't take actions that need a recent sign-in. Kaeso forgets the note when the issuer or client id changes; other sign-ins note nothing, since without `max_age` a provider may reuse its sign-in.
 
-## The Kaeso app for Mac
+## The Kaeso apps
 
-The Kaeso app for Mac signs in through the person's default browser, not inside its own window. There, single sign-on, the identity provider's passkeys, saved passwords and password managers work as they do on the web.
+Kaeso's apps sign in through the person's browser, not inside a window of their own. There, single sign-on, the identity provider's passkeys, saved passwords and password managers work as they do on the web.
 
 The app opens the install's `/sign-in/app` page with a PKCE challenge ([RFC 7636](https://www.rfc-editor.org/rfc/rfc7636), `S256`). A signed-out browser signs in first, the usual way. The page then asks whether to open the app as that account.
 
 ```mermaid
 sequenceDiagram
-  accTitle: Signing in the Kaeso app for Mac
+  accTitle: Signing in a Kaeso app
   accDescr: The app opens the install's sign-in page in the browser with a PKCE challenge. Once the person confirms, the console asks the gateway for a one-time code and hands it to the app, which trades it with its verifier for a session of its own.
   participant App as Kaeso app
   participant Browser

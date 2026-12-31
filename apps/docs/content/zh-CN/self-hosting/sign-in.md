@@ -33,15 +33,15 @@ Kaeso 用令牌的签发时间 `iat` 来衡量它，两者都来自身份提供�
 
 Kaeso 会以 `cannot_confirm` 拒绝没有新登录的确认，并在连接上记下该身份提供商无法确认。此后控制台不再提供它，组织的**安全**页面会显示**近期登录**。对于其组织要求单点登录的账户（见[受管理的账户](single-sign-on-accounts.md#受管理的账户)），没有其他方式可以确认，因此它无法执行需要近期登录的操作。颁发者或客户端 ID 更改时，Kaeso 会忘记此记录；其他登录不会留下记录，因为请求中没有 `max_age` 时，身份提供商可以沿用自己的登录。
 
-## Mac 版 Kaeso 应用
+## Kaeso 应用
 
-Mac 版 Kaeso 应用通过用户的默认浏览器登录，而不是在自己的窗口中登录。在浏览器中，单点登录、身份提供商的通行密钥、已保存的密码和密码管理器都像在网页上一样可用。
+Kaeso 应用通过用户的浏览器登录，而不是在自己的窗口中登录。在浏览器中，单点登录、身份提供商的通行密钥、已保存的密码和密码管理器都像在网页上一样可用。
 
 应用会带着 PKCE challenge（[RFC 7636](https://www.rfc-editor.org/rfc/rfc7636)，`S256`）打开实例的 `/sign-in/app` 页面。未登录的浏览器先照常登录。随后页面会询问是否以该账户打开应用。
 
 ```mermaid
 sequenceDiagram
-  accTitle: 登录 Mac 版 Kaeso 应用
+  accTitle: 登录 Kaeso 应用
   accDescr: 应用带着 PKCE challenge 在浏览器中打开实例的登录页面。用户确认后，控制台向网关请求一个一次性代码并交给应用，应用再用它的 code verifier 换取自己的会话。
   participant App as Kaeso 应用
   participant Browser as 浏览器

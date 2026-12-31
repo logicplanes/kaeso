@@ -50,9 +50,7 @@ pub enum ChallengeMethod {
 }
 
 #[derive(Debug, Serialize, ToSchema)]
-#[schema(
-    description = "A one-time code that signs the Kaeso app for Mac in as this session's user."
-)]
+#[schema(description = "A one-time code that signs a Kaeso app in as this session's user.")]
 pub struct AppHandoff {
     #[doc = "The code for `auth/app-handoff/exchange`. It works once, within 60\n\
         seconds, with the verifier of the challenge it was made for."]
@@ -73,7 +71,7 @@ fn challenge_valid(challenge: &str) -> bool {
 #[utoipa::path(
     post,
     path = "/auth/app-handoff",
-    summary = "Makes a one-time code that signs the Kaeso app for Mac in as this\n\
+    summary = "Makes a one-time code that signs a Kaeso app in as this\n\
     session's user, for the challenge the app opened the browser with.",
     description = "The app opens `/sign-in/app` in the person's browser with a PKCE challenge; \
     once they confirm there, the console calls this and hands the code to the app at \
@@ -166,7 +164,7 @@ fn signed_in_as_other(name: &str) -> ApiError {
 #[utoipa::path(
     post,
     path = "/auth/app-handoff/exchange",
-    summary = "Signs the Kaeso app for Mac in with a code from `auth/app-handoff` and\n\
+    summary = "Signs a Kaeso app in with a code from `auth/app-handoff` and\n\
     the verifier of its challenge.",
     description = "Every refusal of a code is the same `400`, whether it is unknown, used or \
     expired, the verifier doesn't match, or the browser's session or the account has ended \

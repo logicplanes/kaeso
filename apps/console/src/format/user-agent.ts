@@ -26,8 +26,27 @@ function apiClient(ua: string): string | null {
   return name ? t("format.userAgent.apiClient", "{client} (API client)", { client: name }) : null;
 }
 
+// A native app names its device: `Kaeso/1.0 (iPad; iPadOS 27.0; iPad Pro 13-inch (M5))`.
+const APP = /^Kaeso\/\S+ \((iPhone|iPad)(?:;[^;]*)?(?:;\s*(.*))?\)$/;
+// The app for Mac shows the console in a page that names Safari before itself.
+const MAC_APP = /\bMacintosh\b.* Kaeso$/;
+// Anybody can send any model, so only what a model's name can hold is shown, up to 40 characters.
+const MODEL = /^(?:iPhone|iPad)[\w .()-]{0,34}$/;
+
+const kaesoFor = (device: string) => t("format.userAgent.app", "Kaeso for {device}", { device });
+
+/** "iPhone 18 Pro", or the app's name where it doesn't know the model. */
+function appDevice(ua: string): string | null {
+  const [, kind, model] = APP.exec(ua) ?? [];
+  if (!kind) return null;
+  return model && MODEL.test(model) ? model : kaesoFor(kind);
+}
+
 export function describeUserAgent(ua: string | null | undefined): string {
   if (!ua) return t("format.userAgent.unknown", "Unknown device");
+  const app = appDevice(ua);
+  if (app) return app;
+  if (MAC_APP.test(ua)) return kaesoFor("Mac");
   const client = apiClient(ua);
   if (client) return client;
   const browser = /Edg\//.test(ua)

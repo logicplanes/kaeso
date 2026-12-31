@@ -33,15 +33,15 @@ Manche Anbieter können keine kürzliche Anmeldung bestätigen: Sie lassen `auth
 
 Kaeso lehnt eine Bestätigung ohne frische Anmeldung mit `cannot_confirm` ab und vermerkt an der Verbindung, dass der Anbieter nicht bestätigen kann. Die Konsole bietet ihn dann nicht mehr an, und die Seite **Sicherheit** der Organisation zeigt **Kürzliche Anmeldung**. Für ein Konto, dessen Organisation Single Sign-on verlangt ([verwaltete Konten](single-sign-on-accounts.md#verwaltete-konten)), bestätigt sonst nichts; es kann Aktionen, die eine kürzliche Anmeldung verlangen, also nicht ausführen. Kaeso vergisst den Vermerk, wenn sich Issuer oder Client-ID ändern; andere Anmeldungen vermerken nichts, da ein Anbieter ohne `max_age` seine Anmeldung wiederverwenden darf.
 
-## Die Kaeso-App für den Mac
+## Die Kaeso-Apps
 
-Die Kaeso-App für den Mac meldet sich über den Standardbrowser der Person an, nicht in ihrem eigenen Fenster. Dort funktionieren Single Sign-on, die Passkeys des Identitätsanbieters, gespeicherte Passwörter und Passwortmanager wie im Web.
+Die Kaeso-Apps melden sich über den Browser der Person an, nicht in einem eigenen Fenster. Dort funktionieren Single Sign-on, die Passkeys des Identitätsanbieters, gespeicherte Passwörter und Passwortmanager wie im Web.
 
 Die App öffnet die Seite `/sign-in/app` der Installation mit einer PKCE-Challenge ([RFC 7636](https://www.rfc-editor.org/rfc/rfc7636), `S256`). Ein abgemeldeter Browser meldet sich zuerst wie gewohnt an. Danach fragt die Seite, ob die App mit diesem Konto geöffnet werden soll.
 
 ```mermaid
 sequenceDiagram
-  accTitle: Die Kaeso-App für den Mac anmelden
+  accTitle: Eine Kaeso-App anmelden
   accDescr: Die App öffnet die Anmeldeseite der Installation im Browser mit einer PKCE-Challenge. Sobald die Person bestätigt, holt die Konsole beim Gateway einen einmaligen Code und übergibt ihn der App, die ihn mit ihrem Verifier gegen eine eigene Sitzung eintauscht.
   participant App as Kaeso-App
   participant Browser

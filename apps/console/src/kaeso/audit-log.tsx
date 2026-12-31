@@ -34,6 +34,7 @@ import { auditActionLabel, auditActionOptions, rightsChangeSummary, snapshotName
 import { rightName, useCatalogue } from "./catalogue";
 import { partyText, type PartyLabel, type PartyRef } from "./party";
 import { stableJson } from "~/format/stable-json";
+import { describeUserAgent } from "~/format/user-agent";
 import { afterToday, DAY_PRESETS, pickedDay, pickerDate } from "~/format/picked-day";
 import { locale, t, type Locale } from "~/i18n";
 import { showExportProgress, startExport } from "~/shell/export-job";
@@ -44,6 +45,7 @@ import { PhoneFilters, type PhoneFilter } from "~/kaeso/phone-filters";
 import { isolated } from "~/kaeso/unseen";
 import { usePhone } from "~/shell/use-phone";
 import { NameOnItsWay } from "./by-id";
+import { NamedId } from "./named-id";
 import { PartyAvatar } from "./party-avatar";
 import { phoneLines } from "./two-lines";
 import { PageFilters } from "~/shell/settings-page";
@@ -188,7 +190,7 @@ export function AuditLog({
         (v: string) =>
           v ? (
             <Tooltip content={v}>
-              <span className="block truncate">{v}</span>
+              <span className="block truncate">{describeUserAgent(v)}</span>
             </Tooltip>
           ) : null,
       ),
@@ -589,7 +591,9 @@ function AuditEventSheet({
                   ),
               },
               ...(e.ip ? [{ label: t("kaeso.audit.ip", "IP"), value: e.ip, mono: true }] : []),
-              ...(e.user_agent ? [{ label: t("kaeso.audit.userAgent", "User agent"), value: e.user_agent }] : []),
+              ...(e.user_agent
+                ? [{ label: t("kaeso.audit.userAgent", "User agent"), value: <NamedId name={describeUserAgent(e.user_agent)} id={e.user_agent} /> }]
+                : []),
               ...(e.request_id
                 ? [
                     {

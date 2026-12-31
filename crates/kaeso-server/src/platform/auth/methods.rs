@@ -43,10 +43,15 @@ pub struct SignInMethodsView {
     #[doc = "The install is a read-only demo: `auth/demo` signs anyone in as its demo\n\
         user, and every change is refused."]
     pub demo: bool,
-    #[doc = "The install signs the Kaeso app for Mac in through the person's browser\n\
+    #[doc = "The install signs the Kaeso app in through the person's browser\n\
         (`auth/app-handoff`), where passkeys and SSO work. `false` on a read-only\n\
         demo, which signs the app in by itself."]
     pub app_handoff: bool,
+    #[doc = "The install's own address (`public_url`), an origin without a trailing slash.\n\
+        A request that changes something names it in `Origin`, whatever address the\n\
+        app reached the install at."]
+    #[schema(example = "https://kaeso.example.com")]
+    pub public_url: String,
     #[doc = "The origin apps reach the model API at when it has a hostname of its own\n\
         (`api_url`), which `kaeso setup` writes into coding tools; `null` when\n\
         that is the address of this install."]
@@ -130,6 +135,7 @@ fn install(state: &AppState, sign_up: bool, set_up: bool) -> SignInMethodsView {
         set_up,
         demo,
         app_handoff: !demo,
+        public_url: state.config.public_origin(),
         api_url: state.config.own_api_origin(),
         legal: LegalLinksView::of(state),
     }
