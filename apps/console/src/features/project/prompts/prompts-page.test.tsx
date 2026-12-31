@@ -155,14 +155,22 @@ describe("PromptsPage", () => {
     await waitFor(() => expect(within(screen.getByRole("grid", { name: "Prompts" })).getAllByRole("gridcell")).toHaveLength(3));
   });
 
-  it("offers the first prompt, and says when none is archived", async () => {
+  it("offers the first prompt, with nothing to choose between until there is one", async () => {
     signedIn();
     projectData();
     promptsApi([]);
-    const { user } = await renderApp(projectPath("prompts"));
+    await renderApp(projectPath("prompts"));
     expect(await screen.findByText("No prompts yet")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Read about prompts/ })).toHaveAttribute("href", expect.stringContaining("/console/prompts"));
-    await user.click(screen.getByRole("tab", { name: "Archived" }));
+    expect(screen.queryByRole("tab", { name: "Archived" })).not.toBeInTheDocument();
+  });
+
+  it("says when none is archived", async () => {
+    signedIn();
+    projectData();
+    promptsApi([prompt()]);
+    const { user } = await renderApp(projectPath("prompts"));
+    await user.click(await screen.findByRole("tab", { name: "Archived" }));
     expect(await screen.findByText("No archived prompts")).toBeInTheDocument();
   });
 

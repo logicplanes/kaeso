@@ -273,6 +273,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
   const empty =
     keys.length > 0 ? (
       <Empty
+        icon={icons.search}
         title={t("orgHome.noProviderKeysMatch", "No provider keys match “{query}”", { query: query.trim() })}
         description={t("orgHome.searchAnotherProvider", "Search by another provider, key or project name.")}
         actions={
@@ -283,6 +284,7 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
       />
     ) : (
       <Empty
+        icon={icons.provider}
         title={t("orgHome.noProviderKeys", "No provider keys yet")}
         description={t("orgHome.noProviderKeysHint", "A provider key lets this organization's projects call that provider's models.")}
         actions={

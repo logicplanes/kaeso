@@ -177,7 +177,7 @@ export function WebhooksPage({ org }: { org: string }) {
             aria-label={t("org.webhooks.title", "Webhooks")}
             items={items}
             loading={hooks.isPending}
-            ghost={hooks.isPending && { meta: 1 }}
+            ghost={{ meta: 1 }}
             activeRowId={open}
             onOpen={(item) => setOpen(item.id)}
             empty={<LoadFailed query={hooks} title={t("org.webhooks.loadFailed", "The webhooks couldn't load")} size="md" />}
@@ -245,7 +245,7 @@ function Deliveries({ org, webhook }: { org: string; webhook: string }) {
         aria-label={t("org.webhooks.lastDeliveries", "Last deliveries")}
         density="compact"
         loading={list.isPending}
-        ghost={!list.isError && {}}
+
         items={(list.data ?? []).map((d) => ({
           id: d.id,
           textValue: d.type,

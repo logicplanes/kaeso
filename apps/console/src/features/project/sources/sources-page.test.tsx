@@ -64,7 +64,7 @@ describe("SourcesPage", () => {
     expect(within(screen.getByRole("gridcell", { name: /calm/ })).getByRole("group", { name: /^Events a day/ })).toBeInTheDocument();
   });
 
-  it("offers to add the first source, and says when none is archived", async () => {
+  it("offers to add the first source, with nothing to choose between until there is one", async () => {
     signedIn();
     projectData();
     const { user } = await renderApp(projectPath("sources"));
@@ -72,7 +72,14 @@ describe("SourcesPage", () => {
     await user.click(screen.getAllByRole("button", { name: "Add source" }).at(-1) as HTMLElement);
     expect(await screen.findByRole("dialog", { name: /Add source/ })).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("tab", { name: "Archived" }));
+    expect(screen.queryByRole("tab", { name: "Archived" })).not.toBeInTheDocument();
+  });
+
+  it("says when none is archived", async () => {
+    signedIn();
+    projectData({ sources: [claude] });
+    const { user } = await renderApp(projectPath("sources"));
+    await user.click(await screen.findByRole("tab", { name: "Archived" }));
     expect(await screen.findByText("No archived sources")).toBeInTheDocument();
   });
 

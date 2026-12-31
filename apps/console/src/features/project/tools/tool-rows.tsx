@@ -244,6 +244,7 @@ export const ToolRows = memo(function ToolRows({ org, project, search, setSearch
       empty={
         filtering ? (
           <Empty
+            icon={icons.search}
             title={t("project.tools.noMatches", "No tools match these filters")}
             description={t("project.tools.noMatchesHint", "Clear the search and filters to see every tool.")}
             actions={
@@ -260,6 +261,7 @@ export const ToolRows = memo(function ToolRows({ org, project, search, setSearch
           />
         ) : (
           <Empty
+            icon={icons.tools}
             title={t("project.tools.empty", "No tools yet")}
             description={t("project.tools.emptyHint", "Use one of your organization's MCP servers to offer its tools here.")}
             actions={

@@ -184,7 +184,6 @@
   "orgHome.masterKey": "Master key {id}",
   "orgHome.mcp.actions": "Server actions",
   "orgHome.mcp.add": "Add server",
-  "orgHome.mcp.addFirst": "Add a server",
   "orgHome.mcp.addSecret": "Add secret",
   "orgHome.mcp.addTitle": "Add MCP server",
   "orgHome.mcp.added": "{name} added",

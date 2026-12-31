@@ -86,6 +86,7 @@ export function EvalsPage({ org, project, search, tabs }: { org: string; project
             ghost={{ meta: 2 }}
             empty={
               <Empty
+                icon={icons.evals}
                 title={t("project.evals.none", "No evals yet")}
                 description={t("project.evals.noneHint", "Send a dataset to models and prompt versions, and compare how their replies score.")}
                 actions={

@@ -124,7 +124,9 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
     };
   });
 
-  const bare = sources.isSuccess && list.length === 0 && scope !== "archived";
+  // Not even an archived one, so there is nothing to choose between.
+  const nothing = sources.data?.length === 0;
+  const bare = nothing || (sources.isSuccess && list.length === 0 && scope !== "archived");
   return (
     <>
       <ProjectHeader
@@ -132,7 +134,11 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
         project={project}
         page={t("project.sources.title", "Sources")}
         path="sources"
-        tabs={<ScopeTabs label={t("project.sources.title", "Sources")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />}
+        tabs={
+          !nothing && (
+            <ScopeTabs label={t("project.sources.title", "Sources")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />
+          )
+        }
         actions={
           bare ? undefined : canAdd ? (
             <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
@@ -153,13 +159,15 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
             onOpen={(item) => setSearch({ source: item.id })}
             ghost={{ leading: true, meta: 1 }}
             empty={
-              scope === "archived" ? (
+              scope === "archived" && !nothing ? (
                 <Empty
+                  icon={icons.source}
                   title={t("project.sources.noneArchived", "No archived sources")}
                   description={t("project.sources.noneArchivedHint", "Archived sources stay here with their requests; their keys no longer work.")}
                 />
               ) : (
                 <Empty
+                  icon={icons.source}
                   title={t("project.sources.none", "No sources yet")}
                   description={t("project.sources.noneHint", "Count the requests Claude Code, Codex or a gateway make without going through Kaeso.")}
                   actions={

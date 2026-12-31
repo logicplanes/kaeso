@@ -657,6 +657,25 @@ describe("Project › Tools › Servers", () => {
     await waitFor(() => expect(window.location.search).toBe("?server=mcp_docs"));
   });
 
+  it("offers the first server in the empty list, and the focus follows its button to the bar", async () => {
+    signedIn();
+    tools({ list: [], servers: [] });
+    on("GET", SERVERS, page([mcpServer()]));
+    const { user } = await renderApp(projectPath("tools?tab=servers"));
+    const first = within(await screen.findByRole("gridcell")).getByRole("button", { name: "Use a server" });
+    expect(screen.getAllByRole("button", { name: "Use a server" })).toEqual([first]);
+    expect(screen.queryByRole("toolbar", { name: "Servers" }), "nothing to sort").not.toBeInTheDocument();
+    on("PUT", PROJECT_SERVERS, () => {
+      on("GET", PROJECT_SERVERS, page([projectServer()]));
+      return page([projectServer()]);
+    });
+    await user.click(first);
+    await user.click(await screen.findByRole("option"));
+    expect(await screen.findByRole("toolbar", { name: "Servers" })).toBeInTheDocument();
+    expect(first).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Use a server" })).toHaveFocus());
+  });
+
   it("sorts the servers by name, calls, last use or tools on", async () => {
     signedIn();
     tools({

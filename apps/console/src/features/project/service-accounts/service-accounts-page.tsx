@@ -81,7 +81,9 @@ export function ServiceAccountsPage({ org, project, search }: { org: string; pro
     };
   });
 
-  const bare = accounts.isSuccess && list.length === 0 && scope !== "archived";
+  // Not even an archived one, so there is nothing to choose between.
+  const nothing = useQuery(serviceAccountsQuery(org, project, true)).data?.length === 0;
+  const bare = nothing || (accounts.isSuccess && list.length === 0 && scope !== "archived");
   return (
     <>
       <ProjectHeader
@@ -90,11 +92,13 @@ export function ServiceAccountsPage({ org, project, search }: { org: string; pro
         page={t("project.serviceAccounts.title", "Service accounts")}
         path="service-accounts"
         tabs={
-          <ScopeTabs
-            label={t("project.serviceAccounts.title", "Service accounts")}
-            value={scope}
-            onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })}
-          />
+          !nothing && (
+            <ScopeTabs
+              label={t("project.serviceAccounts.title", "Service accounts")}
+              value={scope}
+              onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })}
+            />
+          )
         }
         actions={
           bare ? undefined : canCreate ? (
@@ -116,8 +120,9 @@ export function ServiceAccountsPage({ org, project, search }: { org: string; pro
             onOpen={(item) => setSearch({ account: item.id })}
             ghost={{ meta: 1 }}
             empty={
-              scope === "archived" ? (
+              scope === "archived" && !nothing ? (
                 <Empty
+                  icon={icons.serviceAccount}
                   title={t("project.serviceAccounts.noneArchived", "No archived service accounts")}
                   description={t(
                     "project.serviceAccounts.noneArchivedHint",
@@ -126,6 +131,7 @@ export function ServiceAccountsPage({ org, project, search }: { org: string; pro
                 />
               ) : (
                 <Empty
+                  icon={icons.serviceAccount}
                   title={t("project.serviceAccounts.none", "No service accounts yet")}
                   description={t("project.serviceAccounts.noneHint", "Give a deployment or a pipeline keys that outlast the people who made them.")}
                   actions={

@@ -30,7 +30,7 @@ export const examples = [
   },
 ];
 export const kinds = [
-  { name: "A page's list", says: "between faint rows of its own", fn: "InList", wide: true },
+  { name: "A page's list", says: "with the place's icon, two fifths down its room", fn: "InList", wide: true },
   { name: "A section", says: "one quiet line, the action on the heading's line", fn: "InSection", wide: true },
   { name: "A settings page", says: "a card of its own, with the action in it", fn: "InSettings", wide: true },
   { name: "A page", says: "without a list, under its own icon", fn: "Page" },
@@ -46,9 +46,9 @@ export function InList() {
     <List
       aria-label="Keys"
       items={[]}
-      ghost={{ meta: 1 }}
       empty={
         <Empty
+          icon={icons.key}
           title="No keys yet"
           description="Apps send a key with every request; each key gets its own limits and logs."
           actions={

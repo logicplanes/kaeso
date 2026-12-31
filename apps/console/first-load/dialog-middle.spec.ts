@@ -69,7 +69,7 @@ test("adding an MCP server: its window opens with one field and is in the middle
   browser,
   answers,
 }) => {
-  const { tab, dialog, seen } = await openWindow(browser, answers, `${org}/mcp-servers`, "Add a server", "Add MCP server");
+  const { tab, dialog, seen } = await openWindow(browser, answers, `${org}/mcp-servers`, "Add server", "Add MCP server");
   let answer = () => {};
   const answered = new Promise<void>((resolve) => (answer = resolve));
   await tab.route("**/mcp-servers/probe", async (route) => {

@@ -306,7 +306,6 @@
   "orgHome.mcp.empty": "Noch keine MCP-Server",
   "orgHome.mcp.emptyHint": "Fügen Sie einen Server hinzu, damit die Portale Ihrer Projekte seine Tools anbieten.",
   "orgHome.mcp.fingerprints": "Prüfsummen",
-  "orgHome.mcp.addFirst": "Einen Server hinzufügen",
   "orgHome.mcp.addSecret": "Geheimnis hinzufügen",
   "orgHome.mcp.headerName": "Header",
   "orgHome.mcp.headerValue": "Wert",

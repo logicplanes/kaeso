@@ -193,7 +193,7 @@ export function PlatformKeysPage({ org, open, onOpen }: { org: string; open: str
             aria-label={t("org.platformKeys.title", "Platform keys")}
             items={items}
             loading={keys.isPending}
-            ghost={keys.isPending && { meta: 1 }}
+            ghost={{ meta: 1 }}
             activeRowId={open}
             onOpen={(item) => onOpen(item.id)}
             empty={

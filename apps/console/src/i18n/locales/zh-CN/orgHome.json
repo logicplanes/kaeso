@@ -306,7 +306,6 @@
   "orgHome.mcp.empty": "尚无 MCP 服务器",
   "orgHome.mcp.emptyHint": "添加服务器，让项目的门户提供其工具。",
   "orgHome.mcp.fingerprints": "指纹",
-  "orgHome.mcp.addFirst": "添加一个服务器",
   "orgHome.mcp.addSecret": "添加密钥",
   "orgHome.mcp.headerName": "请求头",
   "orgHome.mcp.headerValue": "值",

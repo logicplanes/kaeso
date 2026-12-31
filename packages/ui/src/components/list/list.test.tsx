@@ -70,7 +70,7 @@ describe("List", () => {
     expect(screen.getByRole("gridcell").lastElementChild).toHaveTextContent("Expires in 30 days");
   });
 
-  it("names its columns in a heading row above the rows, also over an empty list's faint rows", () => {
+  it("names its columns in a heading row above the rows, which goes with them", () => {
     const headings = { title: "Model", meta: "Price per 1M", date: "Released" };
     const { rerender } = render(<List aria-label="Models" headings={headings} items={[{ id: "a", title: "gpt-6-sol", meta: "$2 / $10", date: "Sep 2026" }]} />);
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Model", "Price per 1M", "Released"]);
@@ -80,9 +80,7 @@ describe("List", () => {
     rerender(<List aria-label="Models" headings={headings} items={[{ id: "a", title: "gpt-6-sol", meta: "$2 / $10" }]} />);
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Model", "Price per 1M"]);
     rerender(<List aria-label="Models" headings={headings} items={[]} empty="No models yet" />);
-    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Model", "Price per 1M", "Released"]);
-    expect(screen.getAllByRole("columnheader")[0]!.compareDocumentPosition(screen.getByText("No models yet")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    rerender(<List aria-label="Models" headings={headings} items={[]} empty="No models yet" ghost={false} />);
+    expect(screen.getByRole("heading", { name: "No models yet" })).toBeInTheDocument();
     expect(screen.queryByRole("columnheader")).not.toBeInTheDocument();
   });
   it("puts a leading avatar before the title", () => {
@@ -219,16 +217,13 @@ describe("List", () => {
     expect(screen.getByRole("grid", { name: "Invitations" })).toHaveClass("rounded-group");
     expect(within(screen.getByRole("grid", { name: "Invitations" })).getByText("No invitations yet")).toBeInTheDocument();
   });
-  it("draws four faint, still rows of its own shape around an empty list's message on a page, none in a card, whose one row it is, and none in a sheet", () => {
-    const faint = (c: HTMLElement) => [...c.querySelectorAll<HTMLElement>("[role=gridcell] > [aria-hidden]")];
-    const empty = <Empty title="No keys yet" description="Apps send a key with every request." />;
-    const { container, rerender } = render(<List aria-label="Keys" items={[]} empty={empty} />);
-    expect(faint(container)).toHaveLength(4);
-    const cell = screen.getByRole("heading", { name: "No keys yet" }).closest("[role=gridcell]")!;
-    expect([...cell.children].findIndex((c) => !c.hasAttribute("aria-hidden"))).toBe(2);
-    expect(faint(container)[0]).toHaveClass("px-gutter");
-    expect(faint(container)[0]!.firstElementChild).toHaveClass("h-44", "row-rule");
-    expect(faint(container).map((r) => r.style.opacity)).toEqual(["1", "1", String(2 / 3), String(1 / 3)]);
+  it("shows an empty list's message alone on a page and in a sheet, with the icon it was given, and as its one row in a card", () => {
+    const empty = <Empty icon={icons.key} title="No keys yet" description="Apps send a key with every request." />;
+    const { container, rerender } = render(<List aria-label="Keys" items={[]} ghost={{ meta: 1 }} empty={empty} />);
+    const cell = () => screen.getByRole("gridcell");
+    expect(screen.getByRole("heading", { name: "No keys yet" })).toHaveClass("text-title");
+    expect(cell().children, "nothing beside it that could be taken for a row").toHaveLength(1);
+    expect(container.querySelector("svg")).not.toBeNull();
     expect(container.querySelector(".animate-skeleton")).toBeNull();
     expect(screen.getByRole("grid", { name: "Keys" })).not.toHaveAttribute("aria-busy");
     rerender(
@@ -236,7 +231,6 @@ describe("List", () => {
         <List aria-label="Keys" items={[]} empty={empty} />
       </InsetContent>,
     );
-    expect(faint(container)).toHaveLength(0);
     expect(screen.queryByRole("heading", { name: "No keys yet" })).toBeNull();
     expect(screen.getByText("No keys yet").parentElement?.parentElement).toHaveClass("min-h-48", "px-20");
     rerender(
@@ -244,22 +238,33 @@ describe("List", () => {
         <List aria-label="Keys" items={[]} empty={empty} />
       </GutterContent>,
     );
-    expect(faint(container)).toHaveLength(0);
+    expect(cell().children).toHaveLength(1);
     expect(screen.getByRole("heading", { name: "No keys yet" })).toBeInTheDocument();
   });
-  it("shapes its faint rows like its real ones: a second line, badges, a date and a picture, or none", () => {
-    const bars = (c: HTMLElement) => c.querySelector("[role=gridcell] > [aria-hidden]")!.firstElementChild!;
-    const { container, rerender } = render(<List aria-label="Keys" items={[]} empty="No keys yet" />);
-    expect(bars(container).querySelectorAll(".rounded-bar")).toHaveLength(3);
-    for (const bar of bars(container).querySelectorAll(".rounded-bar")) expect(bar, "gives way in a short row").not.toHaveClass("shrink-0");
-    rerender(<List aria-label="Keys" items={[]} empty="No keys yet" ghost={{ subtitle: false, date: false, meta: 2, leading: true }} />);
-    expect(bars(container).querySelectorAll(".rounded-bar")).toHaveLength(1);
-    expect(bars(container).querySelectorAll(".rounded-code")).toHaveLength(2);
-    expect(bars(container).querySelectorAll(".rounded-avatar")).toHaveLength(1);
-    rerender(<List aria-label="Keys" items={[]} empty="No keys yet" ghost={false} />);
-    expect(container.querySelector("[role=gridcell] > [aria-hidden]")).toBeNull();
-    expect(screen.getByText("No keys yet")).toBeInTheDocument();
+  it("is a new element once it has loaded nothing, and stays the same when a search finds nothing", () => {
+    const list = (props: object) => <List aria-label="Keys" empty="No keys" {...props} />;
+    const { rerender } = render(list({ items: [], loading: true }));
+    const grid = () => screen.getByRole("grid");
+    const loading = grid();
+    rerender(list({ items: [], loading: false }));
+    expect(loading, "its place under what stood above the bars").not.toBeInTheDocument();
+    const empty = grid();
+    rerender(list({ items: [{ id: "a", title: "ci" }] }));
+    rerender(list({ items: [] }));
+    expect(grid()).toBe(empty);
   });
+
+  it("still takes `ghost={false}` until the next minor release, which changes nothing", () => {
+    const list = (props: object) => {
+      const { container, unmount } = render(<List aria-label="Keys" items={[]} empty="No keys yet" {...props} />);
+      const { innerHTML } = container;
+      unmount();
+      return innerHTML;
+    };
+    expect(list({ ghost: false })).toBe(list({}));
+    expect(list({ ghost: false, loading: true })).toBe(list({ loading: true }));
+  });
+
   it("loads in the shape its rows will have, on their hairlines and under the line of its headings, whose words come with the rows", () => {
     const { container, rerender } = render(<List aria-label="Keys" headings={{ title: "Key", date: "Last used" }} items={[]} loading ghost={{ meta: 1 }} />);
     const shapes = () => [...container.querySelectorAll<HTMLElement>("[aria-hidden].px-gutter > *")];

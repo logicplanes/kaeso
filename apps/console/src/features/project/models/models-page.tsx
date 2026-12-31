@@ -470,6 +470,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                   empty={
                     filtering ? (
                       <Empty
+                        icon={icons.search}
                         title={t("models.noMatches", "No models match these filters")}
                         description={t("models.noMatchesHint", "Clear the filters to see the whole catalogue.")}
                         actions={
@@ -480,6 +481,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                       />
                     ) : (
                       <Empty
+                        icon={icons.model}
                         title={t("models.empty", "No models yet")}
                         description={t("models.emptyHint", "Apps may call only the models listed here, each with its provider and price.")}
                         actions={

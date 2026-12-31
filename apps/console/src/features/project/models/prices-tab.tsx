@@ -275,6 +275,7 @@ export function PricesTab({
           onOpen={(item) => onOpen(item.id)}
           empty={
             <Empty
+              icon={icons.model}
               title={t("models.prices.empty", "No prices of the project's own")}
               description={t("models.prices.emptyHint", "Set what the project pays, such as a contract's discount; other models cost KPMR's price.")}
               actions={

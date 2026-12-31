@@ -139,7 +139,7 @@ export function GuardrailsPage({ org }: { org: string }) {
             aria-label={t("org.guardrails.title", "Guardrails")}
             items={items}
             loading={guardrails.isPending}
-            ghost={guardrails.isPending && { meta: 1 }}
+            ghost={{ meta: 1 }}
             empty={<LoadFailed query={guardrails} title={t("org.guardrails.loadFailed", "The guardrails couldn't load")} size="md" />}
           />
         )}

@@ -63,6 +63,7 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
           ghost={{ meta: 1 }}
           empty={
             <Empty
+              icon={icons.alias}
               title={t("models.alias.empty", "No aliases yet")}
               description={tRich("models.alias.emptyHint", "A name like {name} that apps send as {field}; it falls back when a model fails.", {
                 name: <Code>{t("models.alias.nameExample", "fast")}</Code>,

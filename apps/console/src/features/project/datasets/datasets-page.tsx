@@ -61,7 +61,9 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
     date: formatRelative(d.updated_at),
   }));
 
-  const bare = datasets.isSuccess && list.length === 0 && scope !== "archived";
+  // Not even an archived one, so there is nothing to choose between.
+  const nothing = datasets.data?.length === 0;
+  const bare = nothing || (datasets.isSuccess && list.length === 0 && scope !== "archived");
   const addButton = canAdd ? (
     <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
       {t("project.datasets.create", "Create dataset")}
@@ -77,10 +79,12 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
         tabs={tabs}
         actions={bare ? undefined : addButton}
       />
+      {/* The bar over the list goes with it, so the empty page is a new one and nothing moves up. */}
       <AppFrame.Body
+        key={String(nothing)}
         padding="list"
         top={
-          !(datasets.isSuccess && datasets.data.length === 0) && (
+          !nothing && (
             <Toolbar
               tabs={
                 <ScopeTabs
@@ -105,13 +109,15 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
             onOpen={(item) => setSearch({ dataset: item.id })}
             ghost={{ meta: 1 }}
             empty={
-              scope === "archived" ? (
+              scope === "archived" && !nothing ? (
                 <Empty
+                  icon={icons.evals}
                   title={t("project.datasets.noneArchived", "No archived datasets")}
                   description={t("project.datasets.noneArchivedHint", "Archived datasets stay here, unchanged, for the evals that ran on them.")}
                 />
               ) : (
                 <Empty
+                  icon={icons.evals}
                   title={t("project.datasets.none", "No datasets yet")}
                   description={t("project.datasets.noneHint", "Collect test requests with what a good reply holds, then run evals on them.")}
                   actions={

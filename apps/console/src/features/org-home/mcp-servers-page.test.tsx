@@ -205,7 +205,7 @@ describe("organization MCP servers", () => {
       return mcpServer({ id: "mcp_new", name: "mock-x", auth_method: "none", connection: null, projects: [] });
     });
     const { user } = await renderApp(PATH);
-    await user.click(await screen.findByRole("button", { name: "Add a server" }));
+    await user.click(await screen.findByRole("button", { name: "Add server" }));
     const dialog = await screen.findByRole("dialog", { name: "Add MCP server" });
     await user.type(within(dialog).getByRole("textbox", { name: "Address" }), "https://mcp.x.example/mcp");
     await user.click(within(dialog).getByRole("button", { name: "Check address" }));
@@ -223,8 +223,8 @@ describe("organization MCP servers", () => {
     const { user } = await renderApp(PATH);
     expect(await screen.findByText("No MCP servers yet")).toBeInTheDocument();
     expect(screen.getByText("Add a server so your projects' portals can offer its tools.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add server" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Add a server" }));
+    expect(screen.queryByRole("columnheader")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add server" }));
     expect(await screen.findByRole("dialog", { name: "Add MCP server" })).toBeInTheDocument();
   });
 

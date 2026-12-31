@@ -127,11 +127,13 @@ export function MembersPage({ org, project, search }: { org: string; project: st
               empty={
                 list.length === 0 ? (
                   <Empty
+                    icon={icons.members}
                     title={t("project.members.none", "No members")}
                     description={t("project.members.noneHint", "Add organization members to give them rights in this project.")}
                   />
                 ) : search.role ? (
                   <Empty
+                    icon={icons.search}
                     title={t("project.members.noneMatch", "No members match these filters")}
                     description={t("project.members.noneMatchHint", "Choose another role or clear the search to see more members.")}
                     actions={
@@ -142,6 +144,7 @@ export function MembersPage({ org, project, search }: { org: string; project: st
                   />
                 ) : (
                   <Empty
+                    icon={icons.search}
                     title={t("project.members.noneForSearch", "No members match “{query}”", { query: query.trim() })}
                     description={t("project.members.noneForSearchHint", "Search by another name or email address.")}
                     actions={

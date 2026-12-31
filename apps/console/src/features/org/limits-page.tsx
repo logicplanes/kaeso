@@ -168,7 +168,7 @@ export function OrgLimitsPage({ org }: { org: string }) {
             items={items}
             loading={limits.isPending}
             {...(canManage ? { onOpen: (item: { id: string }) => open(list.find((l) => l.id === item.id)) } : {})}
-            ghost={limits.isPending && { subtitle: false, meta: 1 }}
+            ghost={{ subtitle: false, meta: 1 }}
             empty={<LoadFailed query={limits} title={t("org.limits.loadFailed", "The organization's limits couldn't load")} size="md" />}
           />
         )}

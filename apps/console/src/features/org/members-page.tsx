@@ -200,7 +200,7 @@ function MembersPanel({
           aria-label={common.members()}
           items={items}
           loading={members.isPending}
-          ghost={members.isPending && { leading: true, meta: 1 }}
+          ghost={{ leading: true, meta: 1 }}
           activeRowId={member}
           onOpen={(item) => onOpen(item.id)}
           empty={
