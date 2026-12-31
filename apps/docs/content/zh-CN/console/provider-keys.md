@@ -105,6 +105,8 @@ ChatGPT 账户按 OpenAI 的套餐使用规则处理请求：
 - Kaeso 会省略套餐拒绝的字段：`temperature`、`top_p`、输出和工具调用的限额、`metadata`、`truncation`、用户 ID 以及其他[预览版限制](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations)。
 - 应用的输出上限依然有效：估算的输出一旦达到上限，Kaeso 就会自行结束回复，如同模型在 `max_tokens` 处停止一样，并停止套餐在该回复上的工作。
 - 图片、语音合成、转写、嵌入和 Token 计数需要 API 密钥；Kaeso 会在发送任何内容之前为该账户拒绝这些请求，并在错误中说明原因。
+- Codex 的子智能体可以正常工作：套餐的路由会拒绝智能体之间的消息，Kaeso 会把它们变成该路由接受的项（[Codex 智能体消息](../development/kpp/cross-format.md#codex-智能体消息)）。
+- 套餐在对话中接受文本、图片和文件。含有音频、生成的图片或加密工具输出的对话会转到项目的下一个密钥，例如 API 密钥；没有其他密钥时，应用会收到 OpenAI 的错误。
 - 套餐达到用量上限时，请求会转到项目的下一个密钥。没有其他密钥时，应用会收到 `429`，其中链接到 [ChatGPT 的用量设置](https://chatgpt.com/settings/usage)。
 - **检查可用性**只提供该账户在其套餐中列出的模型。
 

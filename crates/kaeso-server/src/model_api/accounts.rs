@@ -8,6 +8,7 @@ pub(super) struct Prepared {
     // The plan's route refuses the output limit, so Kaeso ends the reply there itself; the
     // app's field that set it is named in `kaeso-adapted`.
     pub(super) output_limit: Option<(u64, &'static str)>,
+    pub(super) adapted: Vec<String>,
 }
 
 pub(super) fn prepare(
@@ -24,10 +25,11 @@ pub(super) fn prepare(
                     kaeso_core::catalogue::capability::output_param(g, ingress),
                 )
             });
-            kaeso_codecs::openai_responses::for_chatgpt_plan(g);
+            let adapted = kaeso_codecs::openai_responses::for_chatgpt_plan(g)?;
             return Ok(Prepared {
                 dialect: DialectId::OpenAiResponses,
                 output_limit,
+                adapted,
             });
         }
         Request::Embed(_) => ("embeddings", "create embeddings"),
@@ -70,6 +72,22 @@ pub(crate) fn text_only(method: AuthMethod) -> bool {
 // The ChatGPT backend refuses a model the plan doesn't include with 400 and this text, so
 // Kaeso treats the model as not served to the account rather than the request as bad.
 const NOT_IN_PLAN: &str = "is not supported when using Codex with a ChatGPT account";
+
+// OpenAI's code when a conversation holds something the route of a ChatGPT plan doesn't take, such
+// as audio, a generated image or an encrypted tool output. An API key takes all of them.
+const NOT_ON_PLAN_ROUTE: &str = "subscription_sharing_unsupported_capability";
+
+/// The account's product when its plan refused what the conversation holds, so that another key of
+/// the project may answer.
+pub(super) fn refused_input(
+    account: Option<AccountSignIn>,
+    err: &KppError,
+) -> Option<&'static str> {
+    let code = err.raw.as_ref()?.pointer("/error/code")?;
+    account
+        .filter(|_| code == NOT_ON_PLAN_ROUTE)
+        .map(|a| a.product)
+}
 
 pub(super) fn account_error(account: Option<AccountSignIn>, err: KppError) -> KppError {
     if let Some(limited) = plan_limit(account, &err) {
@@ -179,6 +197,22 @@ mod tests {
         assert_eq!(
             (key.kind, key.status),
             (ErrorKind::InvalidRequest, Some(400))
+        );
+    }
+
+    #[test]
+    fn only_an_accounts_refusal_of_the_input_asks_for_another_key() {
+        let said = |code: &str| {
+            refused("Remove unsupported content or use an API key instead.")
+                .with_raw(serde_json::json!({ "error": { "code": code } }))
+        };
+        let input = said(NOT_ON_PLAN_ROUTE);
+        assert_eq!(refused_input(Some(CHATGPT), &input), Some("ChatGPT"));
+        assert_eq!(refused_input(None, &input), None);
+        assert_eq!(refused_input(Some(CHATGPT), &said("invalid_value")), None);
+        assert_eq!(
+            refused_input(Some(CHATGPT), &refused("Unknown parameter: `foo`.")),
+            None
         );
     }
 

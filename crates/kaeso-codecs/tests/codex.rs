@@ -1316,6 +1316,36 @@ fn xai_gets_the_root_agents_own_agent_messages_as_its_own() {
     assert!(text.starts_with("Message Type: NEW_TASK"), "{own}");
 }
 
+// Codex 0.180 keeps only the messages an agent received, so what a subagent answered after the root
+// agent's calls, or the task a forked subagent got after its parent's, is never the agent's own.
+#[test]
+fn what_a_codex_agent_received_is_a_user_message_also_after_an_answer() {
+    let from_to = |author: &str, recipient: &str, text: &str| json!({ "type": "agent_message", "id": format!("amsg_{text}"), "author": author, "recipient": recipient, "content": [{ "type": "input_text", "text": text }] });
+    for received in [
+        vec![
+            from_to("/root/a", "/root", "first answer"),
+            from_to("/root/b", "/root", "second answer"),
+        ],
+        vec![
+            from_to("/root/a", "/root", "an answer the parent got"),
+            from_to("/root", "/root/b", "the forked subagent's task"),
+            from_to("/root", "/root/b", "its next task"),
+        ],
+    ] {
+        let mut body = xai_request("codex-multi-agent-root");
+        let input = body["input"].as_array_mut().unwrap();
+        input.truncate(5);
+        input.extend(received.iter().cloned());
+        let req = decode_as(R, &body);
+        let (sent, _) = sent_with(R, &req, xai(&req));
+        let messages: Vec<(String, String)> = items(&sent).split_off(5);
+        assert_eq!(messages.len(), received.len());
+        assert!(messages.iter().all(|(_, role)| role == "user"), "{sent}");
+        let (sent, _) = sent_with(A, &req, EgressCtx::new(&req));
+        assert_eq!(roles(&sent["messages"]).last(), Some(&"user"), "{sent}");
+    }
+}
+
 #[test]
 fn openai_gets_codex_agent_messages_as_sent() {
     for name in ["codex-multi-agent", "codex-multi-agent-root"] {

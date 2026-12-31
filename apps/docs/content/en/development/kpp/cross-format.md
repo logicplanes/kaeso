@@ -233,11 +233,19 @@ OpenAI gets the items as sent. Responses providers without freeform tools, such 
 
 When Codex runs subagents, the agents write to each other with `agent_message` input items: the root agent's task to a subagent (`NEW_TASK`) and each agent's answers, with an `author` and a `recipient` path such as `/root/request_path`. Only OpenAI reads them. Every other provider, in every format, gets each as a message:
 
-- **Role.** A message the requesting agent wrote is an `assistant` message, and one it received is a `user` message. The requesting agent is the recipient of the first agent message when nothing before it came from the model (a subagent's first request), and its author otherwise (the root agent).
+- **Role.** Codex keeps the messages an agent received, and a forked subagent also those its parent received before the fork, so each is a `user` message. Older versions, such as 0.165, also kept what the root agent wrote to a subagent: a message whose author a later agent message is addressed to is an `assistant` message.
 - **Text.** The message's `input_text` and `output_text` parts, and its `encrypted_content` parts, which Codex fills with the task's plain text. Codex's own header (`Message Type: …`, `Sender: …`) stays at the start; without one, the text starts with `Message from <author> to <recipient>:`.
 - **Left out.** The item's `id`, which only OpenAI can resolve. Each message is named in the reply's `kaeso-adapted` header, such as `agent message amsg_…`.
 
-An `encrypted_content` that is ciphertext, one unbroken run of base64, can be read only at OpenAI, so it is `Unsupported` everywhere else, as is a part of another type. Fixtures: `openai_responses/providers/xai/requests/codex-multi-agent.json` (a subagent's first request) and `codex-multi-agent-root.json` (the root agent's later turn).
+An `encrypted_content` that is ciphertext, one unbroken run of base64, can be read only at OpenAI, so it is `Unsupported` everywhere else, as is a part of another type. OpenAI encrypts what a GPT model writes into the parameters Codex marks `encrypted: true`, the `message` of `spawn_agent`, `send_message` and `followup_task`.
+
+An OpenAI API key gets the items as sent. The route of a ChatGPT plan refuses them, so for a provider key that is a ChatGPT account each becomes items that route takes, in the same place:
+
+- **Readable text** is a message, as above.
+- **Ciphertext** stays encrypted. OpenAI also reads it in the arguments of a call to one of Codex's `collaboration` tools, so it goes as the `message` of a `send_message` call with a `call_id` made from the item's `id`, followed by the call's output, `Delivered.`, and a `user` message with Codex's header that points to the call. A message the agent wrote itself is the call and its output only.
+- **The same bytes on every turn.** Nothing in the converted items depends on the time or the request, so the prompt cache keeps the conversation's beginning.
+
+Fixtures: `openai_responses/providers/xai/requests/codex-multi-agent.json` (a subagent's first request) and `codex-multi-agent-root.json` (the root agent's later turn), and with ciphertext `openai_responses/requests/codex-subagent-encrypted-task.json` and `codex-root-agent-messages.json`.
 
 ## Codex text from outside
 

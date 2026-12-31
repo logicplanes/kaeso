@@ -105,6 +105,8 @@ A ChatGPT account serves requests under OpenAI's rules for plan usage:
 - Kaeso leaves out the fields a plan refuses: `temperature`, `top_p`, the output and tool call limits, `metadata`, `truncation`, user ids and the other [preview limitations](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations).
 - Kaeso still keeps a reply to the app's output limit: it ends the reply itself once the estimated output reaches the limit, as the model would at `max_tokens`, and stops the plan's work on it.
 - Images, speech, transcriptions, embeddings and token counts need an API key; Kaeso refuses them for the account before anything is sent, and the error says so.
+- Codex's subagents work: Kaeso turns the messages between agents, which the plan's route refuses, into items it takes ([Codex agent messages](../development/kpp/cross-format.md#codex-agent-messages)).
+- A plan takes text, images and files in a conversation. One with audio, a generated image or an encrypted tool output moves to the project's next key, such as an API key; without another key, apps get OpenAI's error.
 - When the plan's usage limit is reached, requests move to the project's next key. Without another key, apps get a `429` that links to [ChatGPT's usage settings](https://chatgpt.com/settings/usage).
 - **Check availability** offers only the models the account lists for its plan.
 
