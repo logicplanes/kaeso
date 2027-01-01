@@ -38,19 +38,19 @@ describe("the gateway's messages", () => {
     }
   });
 
-  it.each(["de", "zh-CN"] as const)("uses the gateway's precise error type even when its wording changes in %s", async (language) => {
+  it.each(["en", "de", "zh-CN"] as const)("keeps the gateway's error type and original words when its wording changes in %s", async (language) => {
     await speak(language);
-    for (const [type, key] of [
-      ["recent_sign_in_required", "errors.recentSignIn"],
-      ["other_sign_in_required", "errors.otherSignIn"],
-      ["org_scheduled_for_deletion", "errors.orgReadOnly"],
-      ["session_not_carried", "errors.sessions.notCarried"],
+    for (const [type, status, key] of [
+      ["recent_sign_in_required", 403, "errors.recentSignIn"],
+      ["other_sign_in_required", 403, "errors.otherSignIn"],
+      ["org_scheduled_for_deletion", 409, "errors.orgReadOnly"],
+      ["session_not_carried", 409, "errors.sessions.notCarried"],
     ] as const) {
-      const expected = (await errorFromResponse(failure(englishErrors[key]))).message;
-      expect(expected).not.toBe(englishErrors[key]);
       const message = "A revised explanation.";
-      const response = new Response(JSON.stringify({ error: { type, message } }), { status: 403 });
-      expect(await errorFromResponse(response)).toMatchObject({ type, message: expected, said: message });
+      const expected = language === "en" ? message : (await errorFromResponse(failure(englishErrors[key], status))).message;
+      expect(expected).not.toBe(englishErrors[key]);
+      const response = new Response(JSON.stringify({ error: { type, message } }), { status });
+      expect(await errorFromResponse(response)).toMatchObject({ type, status, message: expected, said: message });
     }
   });
 
