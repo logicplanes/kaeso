@@ -2174,8 +2174,20 @@ function apply(rules: Compiled[], text: string): string | undefined {
   return undefined;
 }
 
-export function translateMessage(message: string): string {
-  return apply(compiled().messages, message) ?? message;
+// Only errors for which the Platform API type names a single refusal, without parameters.
+const byType = new Map<string, ErrorKey>([
+  ["recent_sign_in_required", "errors.recentSignIn"],
+  ["other_sign_in_required", "errors.otherSignIn"],
+  ["org_scheduled_for_deletion", "errors.orgReadOnly"],
+  ["session_not_carried", "errors.sessions.notCarried"],
+]);
+
+export function translateMessage(message: string, type?: string): string {
+  const key = type && byType.get(type);
+  const rules = compiled().messages;
+  const exact = key && rules.find((r) => r.key === key);
+  if (exact) return exact.text({});
+  return apply(rules, message) ?? message;
 }
 
 export function knownMessage(message: string): string | undefined {

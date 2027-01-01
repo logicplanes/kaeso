@@ -38,6 +38,22 @@ describe("the gateway's messages", () => {
     }
   });
 
+  it.each(["en", "de", "zh-CN"] as const)("keeps the gateway's error type and original words when its wording changes in %s", async (language) => {
+    await speak(language);
+    for (const [type, status, key] of [
+      ["recent_sign_in_required", 403, "errors.recentSignIn"],
+      ["other_sign_in_required", 403, "errors.otherSignIn"],
+      ["org_scheduled_for_deletion", 409, "errors.orgReadOnly"],
+      ["session_not_carried", 409, "errors.sessions.notCarried"],
+    ] as const) {
+      const message = "A revised explanation.";
+      const expected = language === "en" ? message : (await errorFromResponse(failure(englishErrors[key], status))).message;
+      expect(expected).not.toBe(englishErrors[key]);
+      const response = new Response(JSON.stringify({ error: { type, message } }), { status });
+      expect(await errorFromResponse(response)).toMatchObject({ type, status, message: expected, said: message });
+    }
+  });
+
   it("are shown in German with the values the gateway wrote", async () => {
     await speak("de");
     expect((await errorFromResponse(failure("Too many failed sign-ins; try again in 15 minutes or use a sign-in link.", 429))).message).toBe(
