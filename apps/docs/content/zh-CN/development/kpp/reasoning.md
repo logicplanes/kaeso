@@ -62,6 +62,7 @@ Anthropic 对其思考块签名，OpenAI 对其推理 item 加密，Gemini 则�
 Claude Code 会在每个请求中发送 `output_config.effort` 和自适应思考，Codex 会发送 `reasoning.effort`，且无法按模型关闭。如果拒绝这些设置，这些应用就无法使用任何没有推理强度等级的模型。因此，网关会省略以下设置，而不是拒绝请求：
 
 - 发给目录条目未列出推理强度等级或不支持推理的模型的 `none` 以外的推理强度；
+- 发给 Amazon Bedrock 上通过 [Converse](bedrock-converse.md) 回答的模型的 `none` 以外的推理强度，无论其目录条目列出哪些等级：那里的每个模型家族都用自己的字段接收推理强度，而 Kaeso 尚不写入这些字段。列出等级的模型（Claude Opus 4.5 和 4.6、Claude Sonnet 4.6 以及 Amazon Nova 2 Lite）只有在请求开启思考时才会思考，因此会不经思考直接回答。无论是否思考，[Claude 的推理强度](https://platform.claude.com/docs/en/build-with-claude/effort)还决定 Claude 写多少内容、调用多少工具。未指定时，这些 Claude 模型以 `high` 回答，因此 `low` 不会节省任何费用。在别名路由中，只要请求之后能[回退](../../concepts/alias-routes.md#回退)到接受该推理强度的模型，该步骤就会改为拒绝它；
 - 发给不支持推理的模型的自适应思考，因为自适应思考允许模型不经思考直接回答。
 
 模型的回答与没有该设置时相同。每个被省略的设置都会以应用中的字段名出现在回复的 `kaeso-left-out` 响应头中，例如 `output_config.effort` 或 `thinking`，也会记录在网关日志中；记录的请求正文保留应用的设置。网关在编码之前执行这一步，因此同一格式内也适用。

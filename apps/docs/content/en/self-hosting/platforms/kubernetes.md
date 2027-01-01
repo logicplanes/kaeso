@@ -322,7 +322,7 @@ kubectl --namespace kaeso logs job/kaeso-migrate --container migrate
 
 ## Usage spool
 
-Each gateway journals the usage it hasn't written to PostgreSQL yet in its [usage spool](../configuration.md#usage-spool), mounted at `/var/lib/kaeso/spool`, so a gateway container the kernel stops for running out of memory loses at most its last 50 milliseconds of usage. By default that is an `emptyDir`, which outlives a gateway container that restarts in its pod but not a pod a rollout replaces. To keep it across rollouts, create a ReadWriteMany PersistentVolumeClaim for every gateway to mount and name it:
+Each gateway journals the usage it hasn't written to PostgreSQL yet in its [usage spool](../configuration.md#usage-spool), mounted at `/var/lib/kaeso/spool`. If the kernel stops the container for running out of memory, usage still in memory can be lost. Recovery needs the journal on disk. By default that is an `emptyDir`, which outlives a gateway container that restarts in its pod but not a pod a rollout replaces. To keep it across rollouts, create a ReadWriteMany PersistentVolumeClaim for every gateway to mount and name it:
 
 ```yaml title="values.yaml"
 gateway:

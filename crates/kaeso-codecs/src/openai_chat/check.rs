@@ -145,7 +145,10 @@ fn check_generate(r: &GenerateRequest, profile: &ChatProfile) -> Result<(), KppE
                 "reasoning",
             ));
         }
+        // `default` is a level of its own that Qwen models at Groq list, and the one the gateway fits
+        // every effort to where a model lists no other.
         if let Some(ReasoningEffort::Other(value)) = &reasoning.effort
+            && value != "default"
             && !reasoning.extras.is_from(DIALECT)
         {
             return Err(unsupported(

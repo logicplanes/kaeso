@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+use super::capability::EffortAt;
 use crate::id::{ApiKeyId, CatalogueModelId, ServiceAccountId, UserId};
 
 pub const MAX_STEPS: usize = 32;
@@ -2069,6 +2070,34 @@ impl Planned<'_> {
             .find(|e| e.on.contains(&why))
             .map(|e| e.to)
     }
+}
+
+/// Whether a request whose effort the model at `at` can't be asked for reaches a later model that
+/// takes it. `effort` says what becomes of the effort at a model, and nothing for one the route
+/// passes, which is unknown or not the caller's to use. A model that refuses the effort is left only
+/// by its exit for that, one that answers without it by any.
+pub fn effort_taken_later(
+    plan: &[Planned<'_>],
+    at: usize,
+    effort: impl Fn(CatalogueModelId) -> Option<EffortAt>,
+) -> bool {
+    let next = |p: &Planned<'_>| p.next(Failure::Unsupported);
+    let mut reached: BTreeSet<usize> = plan.get(at).and_then(next).into_iter().collect();
+    // Every exit leads forward.
+    for (i, planned) in plan.iter().enumerate().skip(at + 1) {
+        if !reached.contains(&i) {
+            continue;
+        }
+        match effort(planned.step.model) {
+            Some(EffortAt::Taken) => return true,
+            Some(EffortAt::Unwritten) => reached.extend(next(planned)),
+            Some(EffortAt::LeftOut) => reached.extend(planned.exits.iter().map(|e| e.to)),
+            None => {
+                reached.insert(i + 1);
+            }
+        }
+    }
+    false
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

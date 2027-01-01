@@ -217,7 +217,13 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
                     </Button>
                   )}
                   {canManage && (
-                    <Button size="sm" variant="danger-secondary" onClick={() => setDisconnecting(true)}>
+                    <Button
+                      size="sm"
+                      variant="danger-secondary"
+                      disabled={security.require_sso}
+                      {...(security.require_sso ? { disabledReason: t("org.sso.disconnectRequired", "Single sign-on is required; turn that off first") } : {})}
+                      onClick={() => setDisconnecting(true)}
+                    >
                       {t("org.sso.disconnect", "Disconnect")}
                     </Button>
                   )}
@@ -335,7 +341,7 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
         />
       )}
       <DialogScope open={disconnecting}>
-        <DisconnectDialog org={org} required={security.require_sso} open={disconnecting} onOpenChange={setDisconnecting} />
+        <DisconnectDialog org={org} open={disconnecting} onOpenChange={setDisconnecting} />
       </DialogScope>
     </Section>
   );
@@ -387,7 +393,7 @@ function useMovedToOwnRedirect() {
   }, []);
 }
 
-function DisconnectDialog({ org, required, open, onOpenChange }: { org: string; required: boolean; open: boolean; onOpenChange: (open: boolean) => void }) {
+function DisconnectDialog({ org, open, onOpenChange }: { org: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   const disconnect = useApiMutation({
     mutationFn: async () => {
       await api.DELETE("/platform/v1/orgs/{org}/security/sso", { params: { path: { org } } });
@@ -405,11 +411,7 @@ function DisconnectDialog({ org, required, open, onOpenChange }: { org: string; 
       onOpenChange={onOpenChange}
       tone="danger"
       title={t("org.sso.disconnectConfirm", "Disconnect identity provider?")}
-      description={
-        required
-          ? t("org.sso.disconnectRequiredHint", "Required single sign-on turns off too; members sign in with a password or a sign-in link again.")
-          : t("org.sso.disconnectHint", "Members sign in with a password or a sign-in link again.")
-      }
+      description={t("org.sso.disconnectHint", "Members sign in with a password or a sign-in link again.")}
       confirmLabel={t("org.sso.disconnect", "Disconnect")}
       loading={disconnect.isPending}
       onConfirm={() => disconnect.mutateAsync()}

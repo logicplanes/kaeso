@@ -4,6 +4,27 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.12.6] - 2027-01-01
+
+### Changed
+
+- An empty list shows its page's icon, what is missing and the button that adds the first, without faint rows ([#2512](https://github.com/logicplanes/kaeso/pull/2512))
+- Dependencies updated ([#2520](https://github.com/logicplanes/kaeso/pull/2520))
+
+#### Gateway
+
+- A stream's first bytes no longer wait for a second task to start ([#2463](https://github.com/logicplanes/kaeso/pull/2463))
+
+#### UI library
+
+- The request log and the Playground have their former icons back ([#2516](https://github.com/logicplanes/kaeso/pull/2516))
+
+### Fixed
+
+- Encrypted reasoning goes back only to the provider it came from ([#2508](https://github.com/logicplanes/kaeso/pull/2508))
+- Settings of Codex that a model can't take no longer stop the request ([#2515](https://github.com/logicplanes/kaeso/pull/2515))
+- While single sign-on is required, disconnecting the identity provider says to turn that off first ([#2518](https://github.com/logicplanes/kaeso/pull/2518))
+
 ## [0.12.5] - 2026-12-31
 
 ### Added
@@ -3467,7 +3488,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.5...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.6...HEAD
+[0.12.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.6
 [0.12.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.5
 [0.12.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.4
 [0.12.3]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.3

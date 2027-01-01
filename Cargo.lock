@@ -2851,7 +2851,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-bench"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "bytes",
  "clap",
@@ -2869,7 +2869,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-cli"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -2905,7 +2905,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-codecs"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -2921,7 +2921,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-core"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "aho-corasick",
  "base64 0.23.1",
@@ -2952,7 +2952,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-crypto"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "aes-gcm",
  "argon2",
@@ -2975,7 +2975,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-file"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "ipnet",
  "kaeso-core",
@@ -2993,7 +2993,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-instance"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -3018,7 +3018,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-instances"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "apple-native-keyring-store",
  "keyring-core",
@@ -3034,7 +3034,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-kpp"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -3046,7 +3046,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-mail"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "image",
  "insta",
@@ -3067,7 +3067,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-mcp"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "base64 0.23.1",
  "proptest",
@@ -3078,7 +3078,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-notices"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "serde",
  "serde_json",
@@ -3086,7 +3086,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-server"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "aws-lc-rs",
  "axum",
@@ -3160,7 +3160,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-setup"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "jsonc-parser",
  "kaeso-instances",
@@ -3175,7 +3175,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-store"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "base64 0.23.1",
  "clickhouse",
@@ -3206,7 +3206,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-testkit"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "aws-lc-rs",
  "axum",
@@ -3237,7 +3237,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-update"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
@@ -3254,7 +3254,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-updater"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "aws-lc-rs",
  "axum",
@@ -3287,7 +3287,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-upstream"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -3354,7 +3354,7 @@ checksum = "a4933f3f57a8e9d9da04db23fb153356ecaf00cbd14aee46279c33dc80925c37"
 
 [[package]]
 name = "kpp-conformance"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "axum",
  "kaeso-codecs",
@@ -4003,8 +4003,9 @@ checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 
 [[package]]
 name = "openidconnect"
-version = "4.1.0"
-source = "git+https://github.com/ramosbugs/openidconnect-rs?rev=b2ed575efc89cce89a7e6dfc8a51362d9fa98fd4#b2ed575efc89cce89a7e6dfc8a51362d9fa98fd4"
+version = "4.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a0d5d0d1dcb0b07959991891afa299963e1642cd35dba72a4721da5a2401b8d7"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -7536,7 +7537,7 @@ checksum = "66fee0b777b0f5ac1c69bb06d361268faafa61cd4682ae064a171c16c433e9e4"
 
 [[package]]
 name = "xtask"
-version = "0.12.5"
+version = "0.12.6"
 dependencies = [
  "base64 0.23.1",
  "clap",

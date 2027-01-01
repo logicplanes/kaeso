@@ -14,6 +14,8 @@ const DEEPSEEK: &str = "deepseek.v3.2";
 const CLAUDE: &str = "us.anthropic.claude-sonnet-5";
 const NOVA: &str = "amazon.nova-pro-v1:0";
 const GPT: &str = "openai.gpt-6-sol";
+// Lists effort levels, which Kaeso can't write for Converse yet.
+const OPUS: &str = "anthropic.claude-opus-4-6-v1";
 
 fn error(name: &str) -> String {
     format!("[mock:error=../providers/amazon-bedrock/errors/{name}]")
@@ -39,17 +41,52 @@ async fn env() -> Env {
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
     assert_eq!(r.body["location"], REGION);
     for model in [DEEPSEEK, CLAUDE, NOVA, GPT] {
-        let r = env
-            .app
-            .post(
-                &format!("/orgs/{}/projects/{}/models", env.owner.org_id, env.project),
-                json!({ "provider": "amazon-bedrock", "model_id": model }),
-                Some(&env.owner.cookie),
-            )
-            .await;
-        assert_eq!(r.status, StatusCode::CREATED, "{model}: {:?}", r.body);
+        add_model(&env, model).await;
     }
     env
+}
+
+fn project(env: &Env) -> String {
+    format!("/orgs/{}/projects/{}", env.owner.org_id, env.project)
+}
+
+async fn add_model(env: &Env, model: &str) {
+    let r = env
+        .app
+        .post(
+            &format!("{}/models", project(env)),
+            json!({ "provider": "amazon-bedrock", "model_id": model }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{model}: {:?}", r.body);
+}
+
+// An alias that tries the models in turn.
+async fn alias(env: &Env, name: &str, models: &[&str]) {
+    let listed = env
+        .app
+        .get(&format!("{}/models", project(env)), &env.owner.cookie)
+        .await;
+    let mut route = Value::Null;
+    for model in models.iter().rev() {
+        let of = |m: &&Value| m["model_id"] == *model;
+        let entry = listed.body["data"].as_array().unwrap().iter().find(of);
+        let mut step = json!({ "type": "model", "model": entry.unwrap()["id"] });
+        if !route.is_null() {
+            step["fallback"] = route;
+        }
+        route = step;
+    }
+    let r = env
+        .app
+        .post(
+            &format!("{}/aliases", project(env)),
+            json!({ "name": name, "route": route }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
 }
 
 #[tokio::test]
@@ -178,6 +215,156 @@ async fn bedrock_refusals_of_the_key_are_refused_keys_on_both_routes_and_token_c
     )
     .await;
     assert!(r.estimated_count() > 0);
+}
+
+#[tokio::test]
+async fn a_model_behind_converse_takes_no_effort_and_a_count_names_what_it_goes_without() {
+    let env = env().await;
+    add_model(&env, OPUS).await;
+    let listed = env
+        .app
+        .get(
+            &format!("{}/playground/models", project(&env)),
+            &env.owner.cookie,
+        )
+        .await;
+    let models = listed.body["data"].as_array().unwrap();
+    let of = |model: &str| models.iter().find(|m| m["model_id"] == model).unwrap();
+    assert_eq!(of(OPUS)["reasoning"], true);
+    assert_eq!(
+        of(OPUS)["efforts"],
+        json!(["low", "medium", "high", "max"]),
+        "as the catalogue lists them"
+    );
+    for (model, takes) in [
+        (OPUS, false),
+        (NOVA, false),
+        (DEEPSEEK, false),
+        (CLAUDE, true),
+    ] {
+        assert_eq!(of(model)["takes_effort"], takes, "{model}");
+    }
+
+    let body = json!({
+        "model": OPUS, "input": "Hello",
+        "reasoning": { "effort": "high" }, "service_tier": "flex",
+    });
+    let r = call(
+        &env,
+        "/v1/responses/input_tokens",
+        Some(&env.key),
+        false,
+        Some(body),
+    )
+    .await;
+    assert!(r.estimated_count() > 0);
+    assert_eq!(
+        r.header("kaeso-left-out"),
+        Some("reasoning.effort, service_tier")
+    );
+}
+
+#[tokio::test]
+async fn a_route_falls_back_for_an_effort_converse_cant_take_only_while_a_later_step_takes_it() {
+    const RESPONSES: &str = "/v1/responses";
+    const COUNT: &str = "/v1/responses/input_tokens";
+    let env = env().await;
+    add_model(&env, OPUS).await;
+    alias(&env, "leads-to-one", &[OPUS, CLAUDE]).await;
+    alias(&env, "past-one-without", &[OPUS, NOVA, CLAUDE]).await;
+    alias(&env, "alone", &[OPUS]).await;
+    alias(&env, "leads-to-none", &[OPUS, NOVA]).await;
+    alias(&env, "last", &[CLAUDE, OPUS]).await;
+    let ask = async |path: &str, model: &str, fields: Value| {
+        let mut body = json!({ "model": model, "input": "Hello" });
+        for (name, value) in fields.as_object().unwrap() {
+            body[name] = value.clone();
+        }
+        let r = call(&env, path, Some(&env.key), false, Some(body)).await;
+        assert_eq!(r.status, StatusCode::OK, "{model}: {}", r.text());
+        r
+    };
+    let effort = json!({ "reasoning": { "effort": "high" }, "service_tier": "flex" });
+    let tier = json!({ "service_tier": "flex" });
+    let off = json!({ "reasoning": { "effort": "none" } });
+    let persistent = json!({ "reasoning": { "effort": "disabled" } });
+    let without = Some("reasoning.effort, service_tier");
+
+    // Again with two keys in the project's pool for the provider.
+    for keys in 1..=2 {
+        for path in [RESPONSES, COUNT] {
+            let before = env.mock.received().len();
+            let r = ask(path, "leads-to-one", effort.clone()).await;
+            assert_eq!(r.header("kaeso-model"), Some(CLAUDE), "{path}, {keys}");
+            assert_eq!(r.header("kaeso-left-out"), Some("service_tier"), "{path}");
+            let route = r.header("kaeso-route").unwrap();
+            assert!(route.contains(&format!("{OPUS}\";status=400")), "{route}");
+            for sent in env.mock.received().iter().skip(before) {
+                assert!(!sent.path.starts_with("/model/"), "{}", sent.path);
+            }
+            for alone in [OPUS, "alone", "leads-to-none"] {
+                let r = ask(path, alone, effort.clone()).await;
+                assert_eq!(r.header("kaeso-model"), Some(OPUS), "{path}, {alone}");
+                assert_eq!(r.header("kaeso-left-out"), without, "{path}, {alone}");
+            }
+            // A setting that only says how the request is served keeps no step from answering.
+            let r = ask(path, "leads-to-one", tier.clone()).await;
+            assert_eq!(r.header("kaeso-model"), Some(OPUS), "{path}");
+            assert_eq!(r.header("kaeso-left-out"), Some("service_tier"), "{path}");
+            let r = ask(path, "leads-to-one", off.clone()).await;
+            assert_eq!(r.header("kaeso-model"), Some(OPUS), "{path}");
+            assert_eq!(r.header("kaeso-left-out"), None, "{path}");
+            // Nor does Codex's persistent mode, which no later model takes either.
+            let r = ask(path, "leads-to-one", persistent.clone()).await;
+            assert_eq!(r.header("kaeso-model"), Some(OPUS), "{path}");
+            assert_eq!(r.header("kaeso-left-out"), Some("reasoning.effort"));
+        }
+        let r = ask(RESPONSES, "leads-to-one", effort.clone()).await;
+        assert_eq!(r.header("kaeso-model"), Some(CLAUDE));
+        let sent = env.mock.last().unwrap();
+        assert_eq!(sent.path, "/anthropic/v1/messages");
+        assert_eq!(sent.json()["output_config"]["effort"], "high");
+        if keys == 1 {
+            let second = json!({
+                "provider": "amazon-bedrock", "name": "Second", "location": REGION,
+                "secret": "ABSKa2Flc28tdGVzdC1jcmVkZW50aWFsLTAwMDI=",
+            });
+            let r = add_key(&env, second).await;
+            assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+            let listed = env.app.get(&credentials(&env), &env.owner.cookie).await;
+            for key in listed.body["data"].as_array().unwrap() {
+                if key["provider"] != "amazon-bedrock" {
+                    continue;
+                }
+                let r = env
+                    .app
+                    .call(
+                        Method::PUT,
+                        &format!(
+                            "{}/{}/projects",
+                            credentials(&env),
+                            key["id"].as_str().unwrap()
+                        ),
+                        Some(json!({ "projects": [env.project] })),
+                        Some(&env.owner.cookie),
+                    )
+                    .await;
+                assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+            }
+        }
+    }
+
+    // On the way to the model that takes it, one that lists no levels answers without it.
+    let r = ask(RESPONSES, "past-one-without", effort.clone()).await;
+    assert_eq!(r.header("kaeso-model"), Some(NOVA));
+    assert_eq!(r.header("kaeso-left-out"), without);
+    // The last step, once the first is overloaded.
+    let overloaded = format!("Hello [mock:fail={CLAUDE} overloaded]");
+    let mut fields = effort.clone();
+    fields["input"] = json!(overloaded);
+    let r = ask(RESPONSES, "last", fields).await;
+    assert_eq!(r.header("kaeso-model"), Some(OPUS));
+    assert_eq!(r.header("kaeso-left-out"), without);
 }
 
 #[tokio::test]

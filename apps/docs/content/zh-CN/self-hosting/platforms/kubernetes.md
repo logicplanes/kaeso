@@ -322,7 +322,7 @@ kubectl --namespace kaeso logs job/kaeso-migrate --container migrate
 
 ## 用量暂存区
 
-每个网关会把尚未写入 PostgreSQL 的用量记录在它的[用量暂存区](../configuration.md#用量暂存区)中，挂载在 `/var/lib/kaeso/spool`，因此因内存耗尽被内核终止的网关容器最多丢失最后 50 毫秒的用量。默认这是一个 `emptyDir`：在 Pod 内重启的网关容器仍能用到它，但滚动更新替换掉的 Pod 则不能。要在滚动更新之间保留它，请创建一个供所有网关挂载的 ReadWriteMany PersistentVolumeClaim，并指定它：
+每个网关会把尚未写入 PostgreSQL 的用量记录在它的[用量暂存区](../configuration.md#用量暂存区)中，挂载在 `/var/lib/kaeso/spool`。如果内核因内存耗尽而终止容器，仅保存在内存中的用量可能会丢失。恢复用量需要保留磁盘上的日志。默认这是一个 `emptyDir`：在 Pod 内重启的网关容器仍能用到它，但滚动更新替换掉的 Pod 则不能。要在滚动更新之间保留它，请创建一个供所有网关挂载的 ReadWriteMany PersistentVolumeClaim，并指定它：
 
 ```yaml title="values.yaml"
 gateway:

@@ -13,6 +13,7 @@ use kaeso_codecs::gemini::GeminiAction;
 use kaeso_codecs::{EgressCtx, EncodeCtx, HeaderList, dispatch};
 use kaeso_core::assembler::Replaced;
 use kaeso_core::catalogue::Entry;
+use kaeso_core::catalogue::capability::EffortAt;
 use kaeso_core::catalogue::resolve::{Access, Alias, Catalogue, ResolveError, Resolved, Via};
 use kaeso_core::catalogue::route::{self, Failure as RouteFailure};
 use kaeso_core::catalogue::{Availability, Effective, capability};
@@ -2091,6 +2092,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
                 model: &model,
                 timeout: None,
                 retries: models.retries,
+                effort_later: false,
             };
             in_box(|| tries(state, rec, &sh, entry, &app_req, step, &mut fell))
                 .await
@@ -2426,20 +2428,23 @@ fn begin_attempt(rec: &mut Recording) {
 }
 
 /// A step as it is tried: where it sits in its route and what it calls, for its entries in the
-/// request log, its own timeout and how many times it may try its model again.
+/// request log, its own timeout, how many times it may try its model again and whether a later step
+/// takes an effort this one's model can't ([`effort_later`]).
 #[derive(Clone, Copy)]
 struct StepTry<'a> {
     path: &'a str,
     model: &'a str,
     timeout: Option<u32>,
     retries: u8,
+    effort_later: bool,
 }
 
-/// One try of a step: the step's own timeout, and for a try after the first the time the step
-/// has left. A later try keeps the first's reservation and skips the response cache.
+/// One try of a step: the step's own timeout and `effort_later`, and for a try after the first the
+/// time the step has left. A later try keeps the first's reservation and skips the response cache.
 #[derive(Clone, Copy)]
 struct TryAt {
     step_timeout: Option<u32>,
+    effort_later: bool,
     again: Option<Duration>,
 }
 
@@ -2554,6 +2559,7 @@ async fn tries(
                 app_req,
                 TryAt {
                     step_timeout: step.timeout,
+                    effort_later: step.effort_later,
                     again,
                 },
                 began,
@@ -2863,8 +2869,8 @@ async fn attempt_pool(
                     (began + w).saturating_duration_since(tokio::time::Instant::now())
                 });
                 at = TryAt {
-                    step_timeout: at.step_timeout,
                     again: Some(left),
+                    ..at
                 };
             }
             done => return (done, keys),
@@ -2898,8 +2904,8 @@ async fn attempt_with(
     rec.attempt_failed(Instant::now());
     let left = at.again.or(rec.step_wait).unwrap_or(Duration::MAX);
     let at = TryAt {
-        step_timeout: at.step_timeout,
         again: Some(left.saturating_sub(began.elapsed())),
+        ..at
     };
     let (shared, own) = (Arc::clone(app_req), (**app_req).clone());
     in_box(|| attempt(state, rec, sh, entry, shared, own, at, key)).await
@@ -3014,6 +3020,7 @@ async fn attempt(
 ) -> Result<Done, Failure> {
     let TryAt {
         step_timeout,
+        effort_later,
         again,
     } = at;
     let Shared {
@@ -3103,6 +3110,10 @@ async fn attempt(
         o.router = is_router(state, entry);
         o.chosen_model = None;
         o.on_own_key = false;
+    }
+    if effort_later {
+        capability::refuse_effort(&mut req, ingress, &eff)
+            .map_err(|u| fail(Stage::Capability)(refused(u)))?;
     }
     let mut plan = capability::prepare(&mut req, ingress, &eff)
         .map_err(|u| fail(Stage::Capability)(refused(u)))?;
@@ -3595,14 +3606,22 @@ async fn attempt(
             plan.left_out.extend(fit.left_out);
         }
         let dialect = plan.dialect;
-        let tokens = off_thread(request_bytes, move || {
+        let (tokens, left_out) = off_thread(request_bytes, move || {
             let tokens = kaeso_core::estimate::input_tokens(&generate);
-            dispatch::check(dialect, &Request::Generate(generate), &ectx).map(|_| tokens)
+            let generate = Request::Generate(generate);
+            dispatch::check(dialect, &generate, &ectx)?;
+            dispatch::left_out(dialect, &generate, &ectx).map(|left_out| (tokens, left_out))
         })
         .await
         .and_then(|checked| checked)
-        .map_err(fail(Stage::Capability))?
-        .ok_or_else(|| fail(Stage::Capability)(refused(capability::cannot_estimate(&eff))))?;
+        .map_err(fail(Stage::Capability))?;
+        let tokens = tokens
+            .ok_or_else(|| fail(Stage::Capability)(refused(capability::cannot_estimate(&eff))))?;
+        for name in left_out {
+            if !plan.left_out.contains(&name) {
+                plan.left_out.push(name);
+            }
+        }
         tracing::info!(
             adapted = capability::COUNT_ESTIMATED,
             "answered a token count with Kaeso's estimate; the provider can't count"
@@ -4672,6 +4691,44 @@ async fn attempt(
     }
 }
 
+// Whether the route leads from the step at `at`, which calls `entry`, to a model that takes an effort
+// Kaeso can't ask `entry` for yet. Only the providers of Converse have such models, so only their
+// steps look further.
+fn effort_later(
+    state: &AppState,
+    sh: &Shared<'_>,
+    access: &Access<'_>,
+    plan: &[route::Planned<'_>],
+    at: usize,
+    entry: &Entry,
+) -> bool {
+    let providers = &sh.models.providers;
+    let converse = matches!(sh.kind, RequestKind::Generate | RequestKind::CountTokens)
+        && providers
+            .get(&entry.provider)
+            .is_some_and(|p| p.dialects().contains(&DialectId::BedrockConverse));
+    converse
+        && route::effort_taken_later(plan, at, |model| {
+            let entry = sh
+                .models
+                .catalogue
+                .model(model)
+                .filter(|e| access.allows(e.id))?;
+            let entry = match answered_by(state, sh.models, access, entry) {
+                Answered::Itself => entry,
+                Answered::Replacement(replacement, _) => replacement,
+                Answered::Refused(_) => return Some(EffortAt::LeftOut),
+            };
+            let eff = crate::services::catalogue::effective(state, entry, providers);
+            Some(eff.map_or(EffortAt::LeftOut, |mut eff| {
+                if let Some(native) = native_egress(&eff, sh.ingress, sh.kind) {
+                    eff.dialect = native;
+                }
+                capability::effort_at(&eff, sh.ingress)
+            }))
+        })
+}
+
 // Whether a request that moves on to `from` reaches a model it can try now. It passes models
 // as the route does: unknown ones and ones the caller may not use are passed, a held one is
 // left by its exit for the reason it is held, and a held one without such an exit would be
@@ -5114,6 +5171,7 @@ async fn route(
             model: &model,
             timeout: step.timeout_seconds,
             retries: step.retries.unwrap_or(sh.models.retries),
+            effort_later: effort_later(state, sh, &access, &plan, i, entry),
         };
         let (tried, sent) =
             in_box(|| tries(state, rec, sh, entry, &app_req, named, &mut failed)).await;
