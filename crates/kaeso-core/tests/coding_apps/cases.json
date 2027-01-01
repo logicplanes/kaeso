@@ -1,0 +1,7682 @@
+{
+ "cases": [
+  {
+   "name": "tools only in the conversation",
+   "keep": [
+    "RULES1",
+    "GO1",
+    "\"exec",
+    "wait"
+   ],
+   "input": [
+    {
+     "type": "additional_tools",
+     "id": "at_1",
+     "role": "developer",
+     "tools": [
+      {
+       "type": "namespace",
+       "name": "functions",
+       "description": "",
+       "tools": [
+        {
+         "type": "custom",
+         "name": "exec",
+         "description": "Run JavaScript",
+         "format": {
+          "type": "grammar",
+          "syntax": "lark",
+          "definition": "start: /[\\s\\S]+/"
+         }
+        },
+        {
+         "type": "function",
+         "name": "wait",
+         "description": "Waits.",
+         "strict": false,
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "cell_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "cell_id"
+          ],
+          "additionalProperties": false
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "developer",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Rules RULES1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tools only in the conversation, list without an id",
+   "keep": [
+    "RULES1",
+    "GO1",
+    "\"exec",
+    "wait"
+   ],
+   "input": [
+    {
+     "type": "additional_tools",
+     "role": "developer",
+     "tools": [
+      {
+       "type": "namespace",
+       "name": "functions",
+       "description": "",
+       "tools": [
+        {
+         "type": "custom",
+         "name": "exec",
+         "description": "Run JavaScript",
+         "format": {
+          "type": "grammar",
+          "syntax": "lark",
+          "definition": "start: /[\\s\\S]+/"
+         }
+        },
+        {
+         "type": "function",
+         "name": "wait",
+         "description": "Waits.",
+         "strict": false,
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "cell_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "cell_id"
+          ],
+          "additionalProperties": false
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "developer",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Rules RULES1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tools in the conversation, others beside",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1",
+    "exec_command"
+   ],
+   "input": [
+    {
+     "type": "additional_tools",
+     "id": "at_1",
+     "role": "developer",
+     "tools": [
+      {
+       "type": "namespace",
+       "name": "functions",
+       "description": "",
+       "tools": [
+        {
+         "type": "custom",
+         "name": "exec",
+         "description": "Run JavaScript",
+         "format": {
+          "type": "grammar",
+          "syntax": "lark",
+          "definition": "start: /[\\s\\S]+/"
+         }
+        },
+        {
+         "type": "function",
+         "name": "wait",
+         "description": "Waits.",
+         "strict": false,
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "cell_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "cell_id"
+          ],
+          "additionalProperties": false
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "developer message between turns",
+   "keep": [
+    "GO1",
+    "DID1",
+    "NOW1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "developer",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Now NOW1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "commentary and final answer",
+   "keep": [
+    "LOOK1",
+    "DONE1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Looking LOOK1"
+      }
+     ],
+     "phase": "commentary",
+     "status": "completed",
+     "id": "msg_1"
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Done DONE1"
+      }
+     ],
+     "phase": "final_answer",
+     "status": "completed",
+     "id": "msg_2"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "partial answer",
+   "keep": [
+    "PART1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Part PART1"
+      }
+     ],
+     "phase": "partial_answer"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "replayed annotations and logprobs",
+   "keep": [
+    "SAID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Said SAID1",
+       "annotations": [],
+       "logprobs": []
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "message with encrypted content",
+   "keep": [
+    "SAID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Said SAID1"
+      }
+     ],
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "message with Codex metadata",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ],
+     "internal_chat_message_metadata_passthrough": {
+      "turn_id": "t1",
+      "create_time": 1798675889.88,
+      "content_item_kinds": [
+       "user"
+      ],
+      "content_item_metadata": [
+       {
+        "provenance": {
+         "type": "user"
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "agent message with Codex metadata",
+   "keep": [
+    "GO1",
+    "LOOK1",
+    "FOUND1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "spawn_agent",
+     "arguments": "{\"task_name\":\"a\",\"message\":\"Look LOOK1\"}",
+     "call_id": "c1",
+     "namespace": "collaboration"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": "{\"task_name\":\"/root/a\"}"
+    },
+    {
+     "type": "agent_message",
+     "id": "amsg_1",
+     "author": "/root/a",
+     "recipient": "/root",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Message Type: FINAL_ANSWER\nPayload:\nFound FOUND1"
+      }
+     ],
+     "internal_chat_message_metadata_passthrough": {
+      "turn_id": "t1",
+      "create_time": 1798675889.88
+     }
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "namespace",
+     "name": "collaboration",
+     "description": "Agents.",
+     "tools": [
+      {
+       "type": "function",
+       "name": "spawn_agent",
+       "description": "Starts an agent.",
+       "strict": false,
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "task_name": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string",
+          "encrypted": true
+         }
+        },
+        "required": [
+         "task_name",
+         "message"
+        ],
+        "additionalProperties": false
+       }
+      }
+     ]
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "reasoning with Codex metadata",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "reasoning",
+     "id": "rs_1",
+     "summary": [],
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U",
+     "internal_chat_message_metadata_passthrough": {
+      "turn_id": "t1",
+      "create_time": 1798675889.88
+     }
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "local shell call with Codex metadata",
+   "keep": [
+    "DIR1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "local_shell_call",
+     "call_id": "c1",
+     "status": "completed",
+     "action": {
+      "type": "exec",
+      "command": [
+       "ls",
+       "DIR1"
+      ],
+      "timeout_ms": null,
+      "working_directory": null,
+      "env": null,
+      "user": null
+     },
+     "internal_chat_message_metadata_passthrough": {
+      "turn_id": "t1",
+      "create_time": 1798675889.88
+     }
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "function call with Codex metadata",
+   "keep": [
+    "CMD1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "exec_command",
+     "arguments": "{\"cmd\":\"CMD1\"}",
+     "call_id": "c1",
+     "id": "fc_1",
+     "status": "completed",
+     "internal_chat_message_metadata_passthrough": {
+      "turn_id": "t1",
+      "create_time": 1798675889.88
+     }
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1",
+     "id": "fco_1"
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "function call output with Codex metadata",
+   "keep": [
+    "CMD1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "exec_command",
+     "arguments": "{\"cmd\":\"CMD1\"}",
+     "call_id": "c1",
+     "id": "fc_1",
+     "status": "completed"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1",
+     "id": "fco_1",
+     "internal_chat_message_metadata_passthrough": {
+      "turn_id": "t1",
+      "create_time": 1798675889.88
+     }
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tool search with Codex metadata",
+   "keep": [
+    "ON1",
+    "send_mail"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "tool_search_call",
+     "call_id": "c1",
+     "status": "completed",
+     "execution": "client",
+     "arguments": {
+      "query": "QUERY1"
+     },
+     "internal_chat_message_metadata_passthrough": {
+      "turn_id": "t1",
+      "create_time": 1798675889.88
+     }
+    },
+    {
+     "type": "tool_search_output",
+     "call_id": "c1",
+     "status": "completed",
+     "execution": "client",
+     "tools": [
+      {
+       "type": "namespace",
+       "name": "mcp__mail",
+       "description": "Mail.",
+       "tools": [
+        {
+         "type": "function",
+         "name": "send_mail",
+         "description": "Waits.",
+         "strict": false,
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "cell_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "cell_id"
+          ],
+          "additionalProperties": false
+         },
+         "defer_loading": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "tool_search",
+     "execution": "client",
+     "description": "Finds tools.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "query": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "query"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "found tools with Codex metadata",
+   "keep": [
+    "ON1",
+    "send_mail"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "tool_search_call",
+     "call_id": "c1",
+     "status": "completed",
+     "execution": "client",
+     "arguments": {
+      "query": "QUERY1"
+     }
+    },
+    {
+     "type": "tool_search_output",
+     "call_id": "c1",
+     "status": "completed",
+     "execution": "client",
+     "tools": [
+      {
+       "type": "namespace",
+       "name": "mcp__mail",
+       "description": "Mail.",
+       "tools": [
+        {
+         "type": "function",
+         "name": "send_mail",
+         "description": "Waits.",
+         "strict": false,
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "cell_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "cell_id"
+          ],
+          "additionalProperties": false
+         },
+         "defer_loading": true
+        }
+       ]
+      }
+     ],
+     "internal_chat_message_metadata_passthrough": {
+      "turn_id": "t1",
+      "create_time": 1798675889.88
+     }
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "tool_search",
+     "execution": "client",
+     "description": "Finds tools.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "query": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "query"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "freeform call with Codex metadata",
+   "keep": [
+    "JS1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "custom_tool_call",
+     "call_id": "c1",
+     "name": "exec",
+     "input": "text(JS1)",
+     "id": "ctc_1",
+     "status": "completed",
+     "internal_chat_message_metadata_passthrough": {
+      "turn_id": "t1",
+      "create_time": 1798675889.88
+     }
+    },
+    {
+     "type": "custom_tool_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1",
+     "name": "exec"
+    }
+   ],
+   "tools": [
+    {
+     "type": "custom",
+     "name": "exec",
+     "description": "Run JavaScript",
+     "format": {
+      "type": "grammar",
+      "syntax": "lark",
+      "definition": "start: /[\\s\\S]+/"
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "freeform call output with Codex metadata",
+   "keep": [
+    "JS1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "custom_tool_call",
+     "call_id": "c1",
+     "name": "exec",
+     "input": "text(JS1)",
+     "id": "ctc_1",
+     "status": "completed"
+    },
+    {
+     "type": "custom_tool_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1",
+     "name": "exec",
+     "internal_chat_message_metadata_passthrough": {
+      "turn_id": "t1",
+      "create_time": 1798675889.88,
+      "cell_id": "cell_1",
+      "executed_tool_calls": [
+       {
+        "name": "exec_command",
+        "arguments": "{}"
+       }
+      ],
+      "tool_calls_complete": true
+     }
+    }
+   ],
+   "tools": [
+    {
+     "type": "custom",
+     "name": "exec",
+     "description": "Run JavaScript",
+     "format": {
+      "type": "grammar",
+      "syntax": "lark",
+      "definition": "start: /[\\s\\S]+/"
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "web search with Codex metadata",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "web_search_call",
+     "id": "ws_1",
+     "status": "completed",
+     "action": {
+      "type": "search",
+      "query": "WEB1",
+      "queries": [
+       "WEB1",
+       "WEB2"
+      ]
+     },
+     "internal_chat_message_metadata_passthrough": {
+      "turn_id": "t1",
+      "create_time": 1798675889.88
+     }
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "web_search",
+     "external_web_access": true
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "generated image with Codex metadata",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "image_generation_call",
+     "id": "ig_1",
+     "status": "completed",
+     "revised_prompt": "A cat",
+     "result": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+     "internal_chat_message_metadata_passthrough": {
+      "turn_id": "t1",
+      "create_time": 1798675889.88
+     }
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "compaction summary with Codex metadata",
+   "keep": [
+    "GO1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "compaction",
+     "id": "cmp_1",
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U",
+     "internal_chat_message_metadata_passthrough": {
+      "turn_id": "t1",
+      "create_time": 1798675889.88
+     }
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "context compaction with Codex metadata",
+   "keep": [
+    "GO1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "context_compaction",
+     "id": "cmp_1",
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U",
+     "internal_chat_message_metadata_passthrough": {
+      "turn_id": "t1",
+      "create_time": 1798675889.88
+     }
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "image as data",
+   "keep": [
+    "SEE1",
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAf"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "See SEE1"
+      },
+      {
+       "type": "input_image",
+       "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+       "detail": "high"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "image detail original",
+   "keep": [
+    "SEE1",
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAf"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "See SEE1"
+      },
+      {
+       "type": "input_image",
+       "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+       "detail": "original"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "image as uploaded file",
+   "keep": [
+    "SEE1",
+    "file-abc123"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "See SEE1"
+      },
+      {
+       "type": "input_image",
+       "file_id": "file-abc123"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "why": "The file lies at OpenAI, and nobody else can load it.",
+   "gap": "Within the Responses format Kaeso sends the file's id on as it is, also to providers that can't have the file."
+  },
+  {
+   "name": "audio as data",
+   "keep": [
+    "HEAR1",
+    "SUQzBAAAAAAAI1RTU0UAAAAPAAADTG"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Hear HEAR1"
+      },
+      {
+       "type": "input_audio",
+       "audio_url": "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true,
+   "except": [
+    "anthropic_messages",
+    "bedrock_converse",
+    "openai_responses/xai"
+   ],
+   "why": "Kaeso sends these providers no audio, and the model would answer as if there were none."
+  },
+  {
+   "name": "audio as uploaded file",
+   "keep": [
+    "HEAR1",
+    "file-aud123"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Hear HEAR1"
+      },
+      {
+       "type": "input_audio",
+       "file_id": "file-aud123"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "why": "The file lies at OpenAI, and nobody else can load it.",
+   "gap": "Within the Responses format Kaeso sends the file's id on as it is, also to providers that can't have the file."
+  },
+  {
+   "name": "agent message to the root, text",
+   "keep": [
+    "GO1",
+    "LOOK1",
+    "FOUND1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "spawn_agent",
+     "arguments": "{\"task_name\":\"a\",\"message\":\"Look LOOK1\"}",
+     "call_id": "c1",
+     "namespace": "collaboration"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": "{\"task_name\":\"/root/a\"}"
+    },
+    {
+     "type": "agent_message",
+     "id": "amsg_1",
+     "author": "/root/a",
+     "recipient": "/root",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Message Type: FINAL_ANSWER\nPayload:\nFound FOUND1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "namespace",
+     "name": "collaboration",
+     "description": "Agents.",
+     "tools": [
+      {
+       "type": "function",
+       "name": "spawn_agent",
+       "description": "Starts an agent.",
+       "strict": false,
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "task_name": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string",
+          "encrypted": true
+         }
+        },
+        "required": [
+         "task_name",
+         "message"
+        ],
+        "additionalProperties": false
+       }
+      }
+     ]
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "agent message without an id",
+   "keep": [
+    "GO1",
+    "LOOK1",
+    "FOUND1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "spawn_agent",
+     "arguments": "{\"task_name\":\"a\",\"message\":\"Look LOOK1\"}",
+     "call_id": "c1",
+     "namespace": "collaboration"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": "{\"task_name\":\"/root/a\"}"
+    },
+    {
+     "type": "agent_message",
+     "author": "/root/a",
+     "recipient": "/root",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Message Type: FINAL_ANSWER\nPayload:\nFound FOUND1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "namespace",
+     "name": "collaboration",
+     "description": "Agents.",
+     "tools": [
+      {
+       "type": "function",
+       "name": "spawn_agent",
+       "description": "Starts an agent.",
+       "strict": false,
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "task_name": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string",
+          "encrypted": true
+         }
+        },
+        "required": [
+         "task_name",
+         "message"
+        ],
+        "additionalProperties": false
+       }
+      }
+     ]
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "agent task, plain",
+   "keep": [
+    "TRACE1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "agent_message",
+     "id": "amsg_1",
+     "author": "/root",
+     "recipient": "/root/a",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Message Type: NEW_TASK\nPayload:\n"
+      },
+      {
+       "type": "encrypted_content",
+       "encrypted_content": "Trace TRACE1 the path"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "namespace",
+     "name": "collaboration",
+     "description": "Agents.",
+     "tools": [
+      {
+       "type": "function",
+       "name": "spawn_agent",
+       "description": "Starts an agent.",
+       "strict": false,
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "task_name": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string",
+          "encrypted": true
+         }
+        },
+        "required": [
+         "task_name",
+         "message"
+        ],
+        "additionalProperties": false
+       }
+      }
+     ]
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "agent task, ciphertext",
+   "keep": [
+    "GO1",
+    "NEW_TASK"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "agent_message",
+     "id": "amsg_1",
+     "author": "/root",
+     "recipient": "/root/a",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Message Type: NEW_TASK\nPayload:\n"
+      },
+      {
+       "type": "encrypted_content",
+       "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "namespace",
+     "name": "collaboration",
+     "description": "Agents.",
+     "tools": [
+      {
+       "type": "function",
+       "name": "spawn_agent",
+       "description": "Starts an agent.",
+       "strict": false,
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "task_name": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string",
+          "encrypted": true
+         }
+        },
+        "required": [
+         "task_name",
+         "message"
+        ],
+        "additionalProperties": false
+       }
+      }
+     ]
+    }
+   ],
+   "why": "Only OpenAI's models can read the task, and a subagent without its task has nothing to do."
+  },
+  {
+   "name": "call with encrypted arguments",
+   "keep": [
+    "GO1",
+    "ON1",
+    "/root/a"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "spawn_agent",
+     "arguments": "{\"task_name\": \"a\", \"message\": \"gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U\"}",
+     "call_id": "c1",
+     "namespace": "collaboration",
+     "encrypted_function_args": [
+      "message"
+     ]
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": "{\"task_name\":\"/root/a\"}"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "namespace",
+     "name": "collaboration",
+     "description": "Agents.",
+     "tools": [
+      {
+       "type": "function",
+       "name": "spawn_agent",
+       "description": "Starts an agent.",
+       "strict": false,
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "task_name": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string",
+          "encrypted": true
+         }
+        },
+        "required": [
+         "task_name",
+         "message"
+        ],
+        "additionalProperties": false
+       }
+      }
+     ]
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "agent answer as a goal-like output",
+   "keep": [
+    "GO1",
+    "REPLY1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "function_call_output",
+     "id": "fco_1",
+     "name": "subagent_reply",
+     "namespace": "collaboration",
+     "output": "Reply REPLY1"
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "reasoning, encrypted",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "reasoning",
+     "id": "rs_1",
+     "summary": [],
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "reasoning without an id",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "reasoning",
+     "summary": [],
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "reasoning, summary and encrypted",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "reasoning",
+     "id": "rs_1",
+     "summary": [
+      {
+       "type": "summary_text",
+       "text": "Sum SUM1"
+      }
+     ],
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "reasoning, own text",
+   "keep": [
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "reasoning",
+     "id": "rs_1",
+     "summary": [],
+     "content": [
+      {
+       "type": "reasoning_text",
+       "text": "Think THINK1"
+      }
+     ],
+     "encrypted_content": null
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "reasoning, text parts",
+   "keep": [
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "reasoning",
+     "id": "rs_1",
+     "summary": [],
+     "content": [
+      {
+       "type": "text",
+       "text": "Think THINK1"
+      }
+     ],
+     "encrypted_content": null
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "reasoning alone at the end",
+   "keep": [
+    "GO1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "reasoning",
+     "id": "rs_1",
+     "summary": [],
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "function call and output",
+   "keep": [
+    "CMD1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "exec_command",
+     "arguments": "{\"cmd\":\"CMD1\"}",
+     "call_id": "c1",
+     "id": "fc_1",
+     "status": "completed"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1",
+     "id": "fco_1"
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "function call in a namespace",
+   "keep": [
+    "CELL1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "wait",
+     "arguments": "{\"cell_id\":\"CELL1\"}",
+     "call_id": "c1",
+     "namespace": "functions"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "namespace",
+     "name": "functions",
+     "description": "",
+     "tools": [
+      {
+       "type": "function",
+       "name": "wait",
+       "description": "Waits.",
+       "strict": false,
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "cell_id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "cell_id"
+        ],
+        "additionalProperties": false
+       }
+      }
+     ]
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "call to a tool that is gone",
+   "keep": [
+    "Q1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "old_tool",
+     "arguments": "{\"q\":\"Q1\"}",
+     "call_id": "c1"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "function call with encrypted content",
+   "keep": [
+    "CMD1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "exec_command",
+     "arguments": "{\"cmd\":\"CMD1\"}",
+     "call_id": "c1",
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1"
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "output with text and image",
+   "keep": [
+    "OUT1",
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAf"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "exec_command",
+     "arguments": "{\"cmd\":\"ls\"}",
+     "call_id": "c1"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": [
+      {
+       "type": "input_text",
+       "text": "Out OUT1"
+      },
+      {
+       "type": "input_image",
+       "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "output with an image and its detail",
+   "keep": [
+    "OUT1",
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAf"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "exec_command",
+     "arguments": "{\"cmd\":\"ls\"}",
+     "call_id": "c1"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": [
+      {
+       "type": "input_text",
+       "text": "Out OUT1"
+      },
+      {
+       "type": "input_image",
+       "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+       "detail": "original"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "output with audio",
+   "keep": [
+    "OUT1",
+    "SUQzBAAAAAAAI1RTU0UAAAAPAAADTG"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "exec_command",
+     "arguments": "{\"cmd\":\"ls\"}",
+     "call_id": "c1"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": [
+      {
+       "type": "input_text",
+       "text": "Out OUT1"
+      },
+      {
+       "type": "input_audio",
+       "audio_url": "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true,
+   "except": [
+    "anthropic_messages",
+    "bedrock_converse",
+    "gemini",
+    "openai_responses/xai"
+   ],
+   "why": "Kaeso has no place for audio in a tool result of these formats, and the model would answer as if there were none.",
+   "gap": "Grok gets it as sent, though audio in a message to Grok is refused. Nobody has recorded what Grok does with it."
+  },
+  {
+   "name": "output with uploaded audio",
+   "keep": [
+    "OUT1",
+    "file-aud123"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "exec_command",
+     "arguments": "{\"cmd\":\"ls\"}",
+     "call_id": "c1"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": [
+      {
+       "type": "input_text",
+       "text": "Out OUT1"
+      },
+      {
+       "type": "input_audio",
+       "file_id": "file-aud123"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "why": "The file lies at OpenAI, and nobody else can load it.",
+   "gap": "Within the Responses format Kaeso sends the file's id on as it is, also to providers that can't have the file."
+  },
+  {
+   "name": "output with an uploaded image",
+   "keep": [
+    "OUT1",
+    "file-abc123"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "exec_command",
+     "arguments": "{\"cmd\":\"ls\"}",
+     "call_id": "c1"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": [
+      {
+       "type": "input_text",
+       "text": "Out OUT1"
+      },
+      {
+       "type": "input_image",
+       "file_id": "file-abc123"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "why": "The file lies at OpenAI, and nobody else can load it.",
+   "gap": "Within the Responses format Kaeso sends the file's id on as it is, also to providers that can't have the file."
+  },
+  {
+   "name": "output with encrypted content",
+   "keep": [
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "exec_command",
+     "arguments": "{\"cmd\":\"ls\"}",
+     "call_id": "c1"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": [
+      {
+       "type": "input_text",
+       "text": "Out OUT1"
+      },
+      {
+       "type": "encrypted_content",
+       "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "goal",
+   "keep": [
+    "GOAL1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "function_call_output",
+     "id": "fco_1",
+     "name": "goal_objective",
+     "namespace": "codex",
+     "output": "Goal GOAL1"
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "goal, call id null",
+   "keep": [
+    "GOAL1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "function_call_output",
+     "call_id": null,
+     "name": "goal_objective",
+     "output": "Goal GOAL1"
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "hook output with parts and image",
+   "keep": [
+    "HOOK1",
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAf"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "function_call_output",
+     "name": "hook",
+     "output": [
+      {
+       "type": "input_text",
+       "text": "Hook HOOK1"
+      },
+      {
+       "type": "input_image",
+       "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "hook output, ciphertext",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "function_call_output",
+     "name": "hook",
+     "output": [
+      {
+       "type": "encrypted_content",
+       "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "freeform call and output",
+   "keep": [
+    "JS1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "custom_tool_call",
+     "call_id": "c1",
+     "name": "exec",
+     "input": "text(JS1)",
+     "id": "ctc_1",
+     "status": "completed"
+    },
+    {
+     "type": "custom_tool_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1",
+     "name": "exec"
+    }
+   ],
+   "tools": [
+    {
+     "type": "custom",
+     "name": "exec",
+     "description": "Run JavaScript",
+     "format": {
+      "type": "grammar",
+      "syntax": "lark",
+      "definition": "start: /[\\s\\S]+/"
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "freeform output with an id",
+   "keep": [
+    "JS1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "custom_tool_call",
+     "call_id": "c1",
+     "name": "exec",
+     "input": "text(JS1)",
+     "id": "ctc_1",
+     "status": "completed"
+    },
+    {
+     "type": "custom_tool_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1",
+     "name": "exec",
+     "id": "ctco_1"
+    }
+   ],
+   "tools": [
+    {
+     "type": "custom",
+     "name": "exec",
+     "description": "Run JavaScript",
+     "format": {
+      "type": "grammar",
+      "syntax": "lark",
+      "definition": "start: /[\\s\\S]+/"
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "freeform call with encrypted content",
+   "keep": [
+    "JS1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "custom_tool_call",
+     "call_id": "c1",
+     "name": "exec",
+     "input": "text(JS1)",
+     "id": "ctc_1",
+     "status": "completed",
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+    },
+    {
+     "type": "custom_tool_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1",
+     "name": "exec"
+    }
+   ],
+   "tools": [
+    {
+     "type": "custom",
+     "name": "exec",
+     "description": "Run JavaScript",
+     "format": {
+      "type": "grammar",
+      "syntax": "lark",
+      "definition": "start: /[\\s\\S]+/"
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "second output of a freeform call",
+   "keep": [
+    "JS1",
+    "OUT1",
+    "NOTE1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "custom_tool_call",
+     "call_id": "c1",
+     "name": "exec",
+     "input": "text(JS1)",
+     "id": "ctc_1",
+     "status": "completed"
+    },
+    {
+     "type": "custom_tool_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1"
+    },
+    {
+     "type": "custom_tool_call_output",
+     "call_id": "c1",
+     "name": "exec",
+     "output": "Note NOTE1"
+    }
+   ],
+   "tools": [
+    {
+     "type": "custom",
+     "name": "exec",
+     "description": "Run JavaScript",
+     "format": {
+      "type": "grammar",
+      "syntax": "lark",
+      "definition": "start: /[\\s\\S]+/"
+     }
+    }
+   ],
+   "everywhere": true,
+   "except": [
+    "openai_responses/openai"
+   ]
+  },
+  {
+   "name": "freeform call in a namespace",
+   "keep": [
+    "JS1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "custom_tool_call",
+     "call_id": "c1",
+     "name": "exec",
+     "input": "text(JS1)",
+     "namespace": "functions"
+    },
+    {
+     "type": "custom_tool_call_output",
+     "call_id": "c1",
+     "output": [
+      {
+       "type": "input_text",
+       "text": "Out OUT1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "namespace",
+     "name": "functions",
+     "description": "",
+     "tools": [
+      {
+       "type": "custom",
+       "name": "exec",
+       "description": "Run JavaScript",
+       "format": {
+        "type": "grammar",
+        "syntax": "lark",
+        "definition": "start: /[\\s\\S]+/"
+       }
+      },
+      {
+       "type": "function",
+       "name": "wait",
+       "description": "Waits.",
+       "strict": false,
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "cell_id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "cell_id"
+        ],
+        "additionalProperties": false
+       }
+      }
+     ]
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "freeform output with image",
+   "keep": [
+    "OUT1",
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAf"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "custom_tool_call",
+     "call_id": "c1",
+     "name": "exec",
+     "input": "text(JS1)"
+    },
+    {
+     "type": "custom_tool_call_output",
+     "call_id": "c1",
+     "output": [
+      {
+       "type": "input_text",
+       "text": "Out OUT1"
+      },
+      {
+       "type": "input_image",
+       "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "custom",
+     "name": "exec",
+     "description": "Run JavaScript",
+     "format": {
+      "type": "grammar",
+      "syntax": "lark",
+      "definition": "start: /[\\s\\S]+/"
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "freeform output with audio",
+   "keep": [
+    "OUT1",
+    "SUQzBAAAAAAAI1RTU0UAAAAPAAADTG"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "custom_tool_call",
+     "call_id": "c1",
+     "name": "exec",
+     "input": "text(JS1)"
+    },
+    {
+     "type": "custom_tool_call_output",
+     "call_id": "c1",
+     "output": [
+      {
+       "type": "input_text",
+       "text": "Out OUT1"
+      },
+      {
+       "type": "input_audio",
+       "audio_url": "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "custom",
+     "name": "exec",
+     "description": "Run JavaScript",
+     "format": {
+      "type": "grammar",
+      "syntax": "lark",
+      "definition": "start: /[\\s\\S]+/"
+     }
+    }
+   ],
+   "everywhere": true,
+   "except": [
+    "anthropic_messages",
+    "bedrock_converse",
+    "gemini",
+    "openai_responses/xai"
+   ],
+   "why": "Kaeso has no place for audio in a tool result of these formats, and the model would answer as if there were none.",
+   "gap": "Grok gets it as sent, though audio in a message to Grok is refused. Nobody has recorded what Grok does with it."
+  },
+  {
+   "name": "freeform output with encrypted content",
+   "keep": [
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "custom_tool_call",
+     "call_id": "c1",
+     "name": "exec",
+     "input": "text(JS1)"
+    },
+    {
+     "type": "custom_tool_call_output",
+     "call_id": "c1",
+     "output": [
+      {
+       "type": "input_text",
+       "text": "Out OUT1"
+      },
+      {
+       "type": "encrypted_content",
+       "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "custom",
+     "name": "exec",
+     "description": "Run JavaScript",
+     "format": {
+      "type": "grammar",
+      "syntax": "lark",
+      "definition": "start: /[\\s\\S]+/"
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "freeform call after the tool is gone",
+   "keep": [
+    "JS1",
+    "OUT1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "custom_tool_call",
+     "call_id": "c1",
+     "name": "exec",
+     "input": "text(JS1)"
+    },
+    {
+     "type": "custom_tool_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "local shell call",
+   "keep": [
+    "DIR1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "local_shell_call",
+     "call_id": "c1",
+     "status": "completed",
+     "action": {
+      "type": "exec",
+      "command": [
+       "ls",
+       "DIR1"
+      ],
+      "timeout_ms": null,
+      "working_directory": null,
+      "env": null,
+      "user": null
+     }
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "local shell call with everything it can name",
+   "keep": [
+    "DIR1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "local_shell_call",
+     "call_id": "c1",
+     "status": "completed",
+     "action": {
+      "type": "exec",
+      "command": [
+       "ls",
+       "DIR1"
+      ],
+      "timeout_ms": 1000,
+      "working_directory": "/work",
+      "env": {
+       "LANG": "C"
+      },
+      "user": "dev"
+     }
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "local shell call with only an id",
+   "keep": [
+    "DIR1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "local_shell_call",
+     "call_id": null,
+     "status": "completed",
+     "action": {
+      "type": "exec",
+      "command": [
+       "ls",
+       "DIR1"
+      ],
+      "timeout_ms": null,
+      "working_directory": null,
+      "env": null,
+      "user": null
+     },
+     "id": "lsh_1"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "lsh_1",
+     "output": "Out OUT1"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "local shell call with encrypted content",
+   "keep": [
+    "DIR1",
+    "OUT1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "local_shell_call",
+     "call_id": "c1",
+     "status": "completed",
+     "action": {
+      "type": "exec",
+      "command": [
+       "ls",
+       "DIR1"
+      ],
+      "timeout_ms": null,
+      "working_directory": null,
+      "env": null,
+      "user": null
+     },
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c1",
+     "output": "Out OUT1"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tool search by the client",
+   "keep": [
+    "ON1",
+    "send_mail"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "tool_search_call",
+     "call_id": "c1",
+     "status": "completed",
+     "execution": "client",
+     "arguments": {
+      "query": "QUERY1"
+     }
+    },
+    {
+     "type": "tool_search_output",
+     "call_id": "c1",
+     "status": "completed",
+     "execution": "client",
+     "tools": [
+      {
+       "type": "namespace",
+       "name": "mcp__mail",
+       "description": "Mail.",
+       "tools": [
+        {
+         "type": "function",
+         "name": "send_mail",
+         "description": "Waits.",
+         "strict": false,
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "cell_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "cell_id"
+          ],
+          "additionalProperties": false
+         },
+         "defer_loading": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "tool_search",
+     "execution": "client",
+     "description": "Finds tools.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "query": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "query"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tool search with ids",
+   "keep": [
+    "ON1",
+    "send_mail"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "tool_search_call",
+     "call_id": "c1",
+     "execution": "client",
+     "arguments": {
+      "query": "QUERY1"
+     },
+     "id": "tsc_1"
+    },
+    {
+     "type": "tool_search_output",
+     "call_id": "c1",
+     "status": "completed",
+     "execution": "client",
+     "tools": [
+      {
+       "type": "namespace",
+       "name": "mcp__mail",
+       "description": "Mail.",
+       "tools": [
+        {
+         "type": "function",
+         "name": "send_mail",
+         "description": "Waits.",
+         "strict": false,
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "cell_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "cell_id"
+          ],
+          "additionalProperties": false
+         },
+         "defer_loading": true
+        }
+       ]
+      }
+     ],
+     "id": "tso_1"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "tool_search",
+     "execution": "client",
+     "description": "Finds tools.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "query": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "query"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tool search with encrypted content",
+   "keep": [
+    "ON1",
+    "send_mail"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "tool_search_call",
+     "call_id": "c1",
+     "status": "completed",
+     "execution": "client",
+     "arguments": {
+      "query": "QUERY1"
+     },
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+    },
+    {
+     "type": "tool_search_output",
+     "call_id": "c1",
+     "status": "completed",
+     "execution": "client",
+     "tools": [
+      {
+       "type": "namespace",
+       "name": "mcp__mail",
+       "description": "Mail.",
+       "tools": [
+        {
+         "type": "function",
+         "name": "send_mail",
+         "description": "Waits.",
+         "strict": false,
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "cell_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "cell_id"
+          ],
+          "additionalProperties": false
+         },
+         "defer_loading": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "tool_search",
+     "execution": "client",
+     "description": "Finds tools.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "query": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "query"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "found tool called",
+   "keep": [
+    "CELL1",
+    "OUT1",
+    "send_mail"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "tool_search_call",
+     "call_id": "c1",
+     "status": "completed",
+     "execution": "client",
+     "arguments": {
+      "query": "QUERY1"
+     }
+    },
+    {
+     "type": "tool_search_output",
+     "call_id": "c1",
+     "status": "completed",
+     "execution": "client",
+     "tools": [
+      {
+       "type": "namespace",
+       "name": "mcp__mail",
+       "description": "Mail.",
+       "tools": [
+        {
+         "type": "function",
+         "name": "send_mail",
+         "description": "Waits.",
+         "strict": false,
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "cell_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "cell_id"
+          ],
+          "additionalProperties": false
+         },
+         "defer_loading": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "function_call",
+     "name": "send_mail",
+     "arguments": "{\"cell_id\":\"CELL1\"}",
+     "call_id": "c2",
+     "namespace": "mcp__mail"
+    },
+    {
+     "type": "function_call_output",
+     "call_id": "c2",
+     "output": "Out OUT1"
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "tool_search",
+     "execution": "client",
+     "description": "Finds tools.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "query": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "query"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tool search by the server",
+   "keep": [
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go"
+      }
+     ]
+    },
+    {
+     "type": "tool_search_call",
+     "call_id": null,
+     "status": "completed",
+     "execution": "server",
+     "arguments": {
+      "query": "QUERY1"
+     }
+    },
+    {
+     "type": "tool_search_output",
+     "call_id": null,
+     "status": "completed",
+     "execution": "server",
+     "tools": [
+      {
+       "type": "namespace",
+       "name": "mcp__mail",
+       "description": "Mail.",
+       "tools": [
+        {
+         "type": "function",
+         "name": "send_mail",
+         "description": "Waits.",
+         "strict": false,
+         "parameters": {
+          "type": "object",
+          "properties": {
+           "cell_id": {
+            "type": "string"
+           }
+          },
+          "required": [
+           "cell_id"
+          ],
+          "additionalProperties": false
+         },
+         "defer_loading": true
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "web search: search",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "web_search_call",
+     "id": "ws_1",
+     "status": "completed",
+     "action": {
+      "type": "search",
+      "query": "WEB1",
+      "queries": [
+       "WEB1",
+       "WEB2"
+      ]
+     }
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "web_search",
+     "external_web_access": true
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "web search: open page",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "web_search_call",
+     "id": "ws_1",
+     "status": "completed",
+     "action": {
+      "type": "open_page",
+      "url": "https://kaeso.example.com/WEB1"
+     }
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "web_search",
+     "external_web_access": true
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "web search: find in page",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "web_search_call",
+     "id": "ws_1",
+     "status": "completed",
+     "action": {
+      "type": "find_in_page",
+      "url": "https://kaeso.example.com/WEB1",
+      "pattern": "PAT1"
+     }
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "web_search",
+     "external_web_access": true
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "web search: other action",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "web_search_call",
+     "id": "ws_1",
+     "status": "completed",
+     "action": {
+      "type": "other"
+     }
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "web_search",
+     "external_web_access": true
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "web search: no action",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "web_search_call",
+     "id": "ws_1",
+     "status": "completed"
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "web_search",
+     "external_web_access": true
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "web search: nothing but its type",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "web_search_call"
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "web_search",
+     "external_web_access": true
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "web search: search without its words",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "web_search_call",
+     "action": {
+      "type": "search"
+     }
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "web_search",
+     "external_web_access": true
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "web search: open page without its address",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "web_search_call",
+     "action": {
+      "type": "open_page"
+     }
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "web_search",
+     "external_web_access": true
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "web search: find in page without its words",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "web_search_call",
+     "action": {
+      "type": "find_in_page"
+     }
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "web_search",
+     "external_web_access": true
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "web search with encrypted content",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "web_search_call",
+     "id": "ws_1",
+     "status": "completed",
+     "action": {
+      "type": "search",
+      "query": "WEB1",
+      "queries": [
+       "WEB1",
+       "WEB2"
+      ]
+     },
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "web_search",
+     "external_web_access": true
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "generated image",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "image_generation_call",
+     "id": "ig_1",
+     "status": "completed",
+     "revised_prompt": "A cat",
+     "result": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "generated image, nothing but the picture",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "image_generation_call",
+     "status": "completed",
+     "result": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "generated image with encrypted content",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "image_generation_call",
+     "id": "ig_1",
+     "status": "completed",
+     "revised_prompt": "A cat",
+     "result": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "compaction summary",
+   "keep": [
+    "GO1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "compaction",
+     "id": "cmp_1",
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "compaction summary without an id",
+   "keep": [
+    "GO1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "compaction",
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "compaction, older name",
+   "keep": [
+    "GO1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "compaction_summary",
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "context compaction",
+   "keep": [
+    "GO1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "context_compaction",
+     "id": "cmp_1",
+     "encrypted_content": "gAAAAABrNZ21QkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2UQkFzZTY0Q2lwaGVydGV4dFdpdGhvdXRBU3BhY2U"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "context compaction, empty",
+   "keep": [
+    "GO1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "context_compaction"
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "compaction asked for",
+   "keep": [
+    "GO1",
+    "DID1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "compaction_trigger"
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "why": "Codex asks for a summary only OpenAI can write, and ends the turn without one. It asks a provider it knows by the name OpenAI; for any other it writes the summary itself."
+  },
+  {
+   "name": "effort changed on the way",
+   "keep": [
+    "GO1",
+    "DID1",
+    "ON1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    },
+    {
+     "type": "message",
+     "role": "assistant",
+     "content": [
+      {
+       "type": "output_text",
+       "text": "Did DID1"
+      }
+     ]
+    },
+    {
+     "type": "configuration_update",
+     "reasoning": {
+      "effort": "high"
+     }
+    },
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "On ON1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tool: function",
+   "keep": [
+    "GO1",
+    "exec_command"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tool: function loaded later",
+   "keep": [
+    "GO1",
+    "exec_command"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     },
+     "defer_loading": true
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tool: namespace",
+   "keep": [
+    "GO1",
+    "exec",
+    "wait"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "namespace",
+     "name": "functions",
+     "description": "",
+     "tools": [
+      {
+       "type": "custom",
+       "name": "exec",
+       "description": "Run JavaScript",
+       "format": {
+        "type": "grammar",
+        "syntax": "lark",
+        "definition": "start: /[\\s\\S]+/"
+       }
+      },
+      {
+       "type": "function",
+       "name": "wait",
+       "description": "Waits.",
+       "strict": false,
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "cell_id": {
+          "type": "string"
+         }
+        },
+        "required": [
+         "cell_id"
+        ],
+        "additionalProperties": false
+       }
+      }
+     ]
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tool: encrypted parameter",
+   "keep": [
+    "GO1",
+    "spawn_agent"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "namespace",
+     "name": "collaboration",
+     "description": "Agents.",
+     "tools": [
+      {
+       "type": "function",
+       "name": "spawn_agent",
+       "description": "Starts an agent.",
+       "strict": false,
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "task_name": {
+          "type": "string"
+         },
+         "message": {
+          "type": "string",
+          "encrypted": true
+         }
+        },
+        "required": [
+         "task_name",
+         "message"
+        ],
+        "additionalProperties": false
+       }
+      }
+     ]
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tool: freeform with a grammar",
+   "keep": [
+    "GO1",
+    "exec"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "custom",
+     "name": "exec",
+     "description": "Run JavaScript",
+     "format": {
+      "type": "grammar",
+      "syntax": "lark",
+      "definition": "start: /[\\s\\S]+/"
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tool: freeform loaded later",
+   "keep": [
+    "GO1",
+    "exec"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "custom",
+     "name": "exec",
+     "description": "Run JavaScript",
+     "format": {
+      "type": "grammar",
+      "syntax": "lark",
+      "definition": "start: /[\\s\\S]+/"
+     },
+     "defer_loading": true
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tool: freeform text",
+   "keep": [
+    "GO1",
+    "note"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "custom",
+     "name": "note",
+     "description": "d",
+     "format": {
+      "type": "text"
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tool: tool search",
+   "keep": [
+    "GO1",
+    "tool_search"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "tool_search",
+     "execution": "client",
+     "description": "Finds tools.",
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "query": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "query"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tool: web search, all options",
+   "keep": [
+    "GO1",
+    "web_search"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "web_search",
+     "external_web_access": true,
+     "indexed_web_access": true,
+     "filters": {
+      "allowed_domains": [
+       "kaeso.example.com"
+      ]
+     },
+     "user_location": {
+      "type": "approximate",
+      "country": "DE"
+     },
+     "search_context_size": "high",
+     "search_content_types": [
+      "text",
+      "image"
+     ]
+    }
+   ],
+   "everywhere": true,
+   "except": [
+    "anthropic_messages",
+    "bedrock_converse",
+    "gemini",
+    "openai_chat",
+    "openai_responses/hetzner",
+    "openai_responses/xai"
+   ],
+   "why": "Codex asked for indexed pages only, and a live search is more than was allowed."
+  },
+  {
+   "name": "tool: web search, cached",
+   "keep": [
+    "GO1",
+    "exec_command"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "web_search",
+     "external_web_access": false
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "tool: web search, nothing but its type",
+   "keep": [
+    "GO1",
+    "exec_command"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    },
+    {
+     "type": "web_search"
+    }
+   ],
+   "everywhere": true
+  },
+  {
+   "name": "field: those of every request",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "stream": true,
+    "store": false,
+    "include": [
+     "reasoning.encrypted_content"
+    ],
+    "tool_choice": "auto",
+    "prompt_cache_key": "k"
+   },
+   "everywhere": true
+  },
+  {
+   "name": "field: parallel_tool_calls",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "parallel_tool_calls": true
+   },
+   "everywhere": true
+  },
+  {
+   "name": "field: parallel_tool_calls false",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "parallel_tool_calls": false
+   },
+   "everywhere": true
+  },
+  {
+   "name": "field: service_tier",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "service_tier": "priority"
+   },
+   "everywhere": true,
+   "except": [
+    "openai_chat/openai"
+   ],
+   "gap": "OpenAI's Chat Completions takes it too, but Kaeso doesn't write it there yet. Left out, it would be lost on the way to the provider it is meant for."
+  },
+  {
+   "name": "field: service_tier flex",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "service_tier": "flex"
+   },
+   "everywhere": true,
+   "except": [
+    "openai_chat/openai"
+   ],
+   "gap": "OpenAI's Chat Completions takes it too, but Kaeso doesn't write it there yet. Left out, it would be lost on the way to the provider it is meant for."
+  },
+  {
+   "name": "field: service_tier default",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "service_tier": "default"
+   },
+   "everywhere": true,
+   "except": [
+    "anthropic_messages",
+    "bedrock_converse",
+    "gemini",
+    "openai_chat"
+   ],
+   "why": "It asks for standard processing where a project's setting could choose another tier. Codex never sends it."
+  },
+  {
+   "name": "field: stream_options",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "stream_options": {
+     "reasoning_summary_delivery": "sequential_cutoff"
+    }
+   },
+   "everywhere": true
+  },
+  {
+   "name": "field: include output.encrypted_content",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "include": [
+     "reasoning.encrypted_content",
+     "output.encrypted_content"
+    ]
+   },
+   "everywhere": true
+  },
+  {
+   "name": "field: prompt_cache_options",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "prompt_cache_key": "k",
+    "prompt_cache_options": {
+     "ttl": "30m"
+    }
+   },
+   "everywhere": true,
+   "except": [
+    "openai_chat/openai"
+   ],
+   "gap": "OpenAI's Chat Completions takes it too, but Kaeso doesn't write it there yet. Left out, it would be lost on the way to the provider it is meant for."
+  },
+  {
+   "name": "field: text.verbosity",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "text": {
+     "verbosity": "low"
+    }
+   },
+   "everywhere": true
+  },
+  {
+   "name": "field: text.format",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "text": {
+     "format": {
+      "type": "json_schema",
+      "strict": true,
+      "name": "codex_output_schema",
+      "schema": {
+       "type": "object",
+       "properties": {
+        "a": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "a"
+       ],
+       "additionalProperties": false
+      }
+     }
+    }
+   },
+   "everywhere": true,
+   "except": [
+    "bedrock_converse"
+   ],
+   "gap": "Converse takes a JSON schema in `outputConfig.textFormat`, but Kaeso doesn't write it there yet. Left out, the answer could lack the form the app reads."
+  },
+  {
+   "name": "field: reasoning",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "reasoning": {
+     "effort": "low",
+     "summary": "auto"
+    }
+   },
+   "everywhere": true
+  },
+  {
+   "name": "field: client_metadata",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "client_metadata": {
+     "x-codex-turn-metadata": "{}"
+    }
+   },
+   "everywhere": true
+  },
+  {
+   "name": "field: access_programs",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "access_programs": {
+     "cyber": "standard"
+    }
+   },
+   "everywhere": true,
+   "except": [
+    "openai_chat/openai"
+   ],
+   "why": "Kaeso knows no place for it in OpenAI's Chat Completions. Left out, it would be lost on the way to the provider it is meant for."
+  },
+  {
+   "name": "field: request_country",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "request_country": "DE"
+   },
+   "everywhere": true,
+   "except": [
+    "openai_chat/openai"
+   ],
+   "why": "Kaeso knows no place for it in OpenAI's Chat Completions. Left out, it would be lost on the way to the provider it is meant for."
+  },
+  {
+   "name": "field: reasoning.context",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "reasoning": {
+     "effort": "medium",
+     "context": "all_turns"
+    }
+   },
+   "everywhere": true
+  },
+  {
+   "name": "field: reasoning effort none",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "reasoning": {
+     "effort": "none"
+    }
+   },
+   "everywhere": true,
+   "except": [
+    "anthropic_messages",
+    "bedrock_converse"
+   ],
+   "gap": "Kaeso asks for no thinking there, but a model that thinks unasked, such as Claude Opus 5.5, still does, and `kaeso-left-out` doesn't name the effort."
+  },
+  {
+   "name": "field: reasoning effort minimal",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "reasoning": {
+     "effort": "minimal"
+    }
+   },
+   "everywhere": true
+  },
+  {
+   "name": "field: reasoning effort max",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "reasoning": {
+     "effort": "max"
+    }
+   },
+   "everywhere": true
+  },
+  {
+   "name": "field: reasoning effort disabled",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "reasoning": {
+     "effort": "disabled"
+    }
+   },
+   "everywhere": true
+  },
+  {
+   "name": "field: reasoning effort xhigh",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "tools": [
+    {
+     "type": "function",
+     "name": "exec_command",
+     "description": "Runs a command.",
+     "strict": false,
+     "parameters": {
+      "type": "object",
+      "properties": {
+       "cmd": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "cmd"
+      ],
+      "additionalProperties": false
+     }
+    }
+   ],
+   "fields": {
+    "reasoning": {
+     "effort": "xhigh",
+     "summary": "auto"
+    }
+   },
+   "everywhere": true
+  },
+  {
+   "name": "field: tool_choice without tools",
+   "keep": [
+    "GO1"
+   ],
+   "input": [
+    {
+     "type": "message",
+     "role": "user",
+     "content": [
+      {
+       "type": "input_text",
+       "text": "Go GO1"
+      }
+     ]
+    }
+   ],
+   "everywhere": true,
+   "fields": {
+    "tool_choice": "auto"
+   }
+  }
+ ]
+}
