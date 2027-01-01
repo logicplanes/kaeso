@@ -9,10 +9,10 @@ use serde_json::{Value, json};
 const XAI_SECRET: &str = "xai-test-xai-credential-0001";
 
 async fn env() -> Env {
-    with_models(common::v1::env(None, None).await).await
+    with_models(common::v1::env(None, None).await, json!({})).await
 }
 
-async fn with_models(env: Env) -> Env {
+async fn with_models(env: Env, overrides: Value) -> Env {
     let org = &env.owner.org_id;
     let r = env
         .app
@@ -24,7 +24,7 @@ async fn with_models(env: Env) -> Env {
         .await;
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
     for model in [
-        json!({ "provider": "xai", "model_id": "grok-4.3" }),
+        json!({ "provider": "xai", "model_id": "grok-4.3", "overrides": overrides }),
         json!({
             "provider": "xai",
             "model_id": "grok-4.20-0309-non-reasoning",
@@ -61,6 +61,8 @@ async fn interrupted(status: &str, stream: bool) {
             Some(&[("KAESO_PROVIDERS_XAI_BASE_URL", &url), common::RACING]),
         )
         .await,
+        // Grok can reason beyond max_tokens, so the reservation includes its model limit.
+        json!({ "output_limit": 256 }),
     )
     .await;
     env.capture = capture;
@@ -122,12 +124,16 @@ async fn interrupted(status: &str, stream: bool) {
         reader.get_mut().write_all(reply.as_bytes()).await.unwrap();
         reader.get_mut().shutdown().await.unwrap();
     };
+    let check = async {
+        let r = request.await;
+        assert_eq!(r.status, StatusCode::BAD_GATEWAY, "{}", r.text());
+        r
+    };
     let (r, ()) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
-        tokio::join!(request, provider)
+        tokio::join!(check, provider)
     })
     .await
     .unwrap();
-    assert_eq!(r.status, StatusCode::BAD_GATEWAY, "{}", r.text());
     assert_eq!(
         r.json()["error"]["message"],
         "The connection to the provider failed before the response was complete."
