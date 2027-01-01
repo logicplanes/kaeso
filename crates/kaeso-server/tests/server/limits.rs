@@ -3019,7 +3019,7 @@ pub(crate) fn capped(text: &str, max_tokens: u64) -> Value {
     json!({ "model": "claude-haiku-4-5", "max_tokens": max_tokens, "messages": [{ "role": "user", "content": text }] })
 }
 
-fn worst(body: &Value) -> i64 {
+pub(crate) fn worst(body: &Value) -> i64 {
     let bytes = serde_json::to_vec(body).unwrap().len() as u64;
     let input = kaeso_core::estimate::tokens_of_bytes(bytes);
     i64::try_from(input + body["max_tokens"].as_u64().unwrap()).unwrap()
