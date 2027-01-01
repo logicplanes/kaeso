@@ -148,6 +148,76 @@ fn reads_effort_changes(eff: &Effective) -> bool {
     eff.dialect == DialectId::OpenAiResponses && eff.provider.responses().openai_items
 }
 
+// Codex's persistent mode, which isn't a level of any model and doesn't mean `none` either. A custom
+// provider may know it, and in other formats the value is a mistake.
+fn persistent_mode(effort: &ReasoningEffort, ingress: DialectId, eff: &Effective) -> bool {
+    ingress == DialectId::OpenAiResponses
+        && eff.provider.custom().is_none()
+        && effort.as_wire() == PERSISTENT_EFFORT
+}
+
+/// What becomes of an effort an app asks for at a model.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EffortAt {
+    /// The model takes it, or the nearest level it has.
+    Taken,
+    /// The model has effort levels, but Kaeso can't write one for it yet: a step of a route refuses
+    /// it for a later model that takes one ([`refuse_effort`]).
+    Unwritten,
+    /// The model lists no levels, so it answers without one.
+    LeftOut,
+}
+
+pub fn effort_at(eff: &Effective, ingress: DialectId) -> EffortAt {
+    if eff.fields.reasoning != Some(true) {
+        return EffortAt::LeftOut;
+    }
+    if !effort_levels(eff, ingress).is_empty() {
+        return EffortAt::Taken;
+    }
+    if eff.fields.efforts.as_ref().is_some_and(|e| !e.is_empty()) {
+        EffortAt::Unwritten
+    } else {
+        EffortAt::LeftOut
+    }
+}
+
+/// Refuses an effort that is [`EffortAt::Unwritten`] at this model, for a step of a route from which
+/// a request reaches a model that takes it ([`super::route::effort_taken_later`]). The effort changes
+/// the answer, so such a route falls back; elsewhere [`prepare`] leaves the effort out.
+///
+/// # Errors
+///
+/// When the request asks for such an effort, one other than `none` and Codex's persistent mode, which
+/// every model answers without.
+pub fn refuse_effort(
+    req: &mut Request,
+    ingress: DialectId,
+    eff: &Effective,
+) -> Result<(), Unsupported> {
+    let (Request::Generate(g) | Request::CountTokens(g)) = req else {
+        return Ok(());
+    };
+    if effort_at(eff, ingress) != EffortAt::Unwritten {
+        return Ok(());
+    }
+    apply_effort_changes(g);
+    match g.reasoning.as_ref().and_then(|r| r.effort.as_ref()) {
+        None | Some(ReasoningEffort::None) => Ok(()),
+        Some(effort) if persistent_mode(effort, ingress, eff) => Ok(()),
+        Some(effort) => Err(refuse(
+            "effort",
+            Some(reasoning_param(g, ingress, "effort")),
+            format!(
+                "Kaeso can't ask `{}` for the effort `{}` through {} yet.",
+                eff.model_id,
+                effort.as_wire(),
+                eff.dialect.display_name()
+            ),
+        )),
+    }
+}
+
 pub fn cannot_estimate(eff: &Effective) -> Unsupported {
     refuse(
         "token counting",
@@ -681,17 +751,12 @@ fn leave_out_reasoning(
         return left_out;
     };
     let reasons = eff.fields.reasoning == Some(true);
-    // Codex's persistent mode, which isn't a level of any model and doesn't mean `none` either. A
-    // custom provider may know it, and in other formats the value is a mistake.
-    let persistent = |e: &ReasoningEffort| {
-        ingress == DialectId::OpenAiResponses
-            && eff.provider.custom().is_none()
-            && e.as_wire() == PERSISTENT_EFFORT
-    };
     let mut effort_gone = false;
     if r.effort.as_ref().is_some_and(|e| {
         *e != ReasoningEffort::None
-            && (!reasons || persistent(e) || effort_levels(eff, ingress).is_empty())
+            && (!reasons
+                || persistent_mode(e, ingress, eff)
+                || effort_levels(eff, ingress).is_empty())
     }) {
         r.effort = None;
         effort_gone = true;
@@ -1334,7 +1399,16 @@ fn kpp_turns_thinking_on(g: &GenerateRequest, ingress: DialectId, eff: &Effectiv
             || (r.summary.is_some() && r.effort.is_none() && eff.fields.reasoning == Some(true)))
 }
 
+/// The effort levels a request can ask the model for. Through Converse there are none, whatever the
+/// catalogue lists: each model family takes its effort in a field of its own there, which Kaeso
+/// doesn't write yet. The models that list levels think only when they are asked to, so they answer
+/// without thinking. Claude's effort also governs how much it writes and how many tools it calls, with
+/// or without thinking (<https://platform.claude.com/docs/en/build-with-claude/effort>): without one,
+/// Claude Opus 4.5 and 4.6 and Claude Sonnet 4.6 answer at `high`, and a lower one saves nothing.
 pub fn effort_levels(eff: &Effective, ingress: DialectId) -> Vec<String> {
+    if eff.dialect == DialectId::BedrockConverse {
+        return Vec::new();
+    }
     let mut levels = eff.fields.efforts.clone().unwrap_or_default();
     if eff.dialect == DialectId::AnthropicMessages
         && eff.fields.adaptive_thinking == Some(false)

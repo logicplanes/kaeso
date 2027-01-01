@@ -374,6 +374,17 @@ pub fn check(dialect: DialectId, req: &Request, ctx: &EgressCtx) -> Result<(), K
     dispatch!(dialect, check(req, ctx))?
 }
 
+/// What `dialect` leaves out of a request that is checked but not sent, by the app's names, as
+/// [`EgressCtx::left_out`] holds it for one that is encoded. What the Messages encoder decides only as
+/// it writes the conversation's thinking isn't in it.
+pub fn left_out(
+    dialect: DialectId,
+    req: &Request,
+    ctx: &EgressCtx,
+) -> Result<Vec<String>, KppError> {
+    crate::adapt::for_target(req, dialect, ctx).map(|adapted| adapted.left_out)
+}
+
 pub fn encode_request(
     dialect: DialectId,
     req: &Request,

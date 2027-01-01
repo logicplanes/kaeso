@@ -85,6 +85,7 @@ export interface ParameterPanelProps {
   defaults?: Pick<PlaygroundParameters, "temperature" | "topP"> | undefined;
   instructions?: boolean | undefined;
   sampling?: boolean | undefined;
+  /** The efforts to offer, `true` for all of them. An empty list offers the summary alone. */
   reasoning?: ReasoningEffort[] | boolean | undefined;
   maxOutputTokensLimit?: number | undefined;
   text?: boolean | undefined;
@@ -263,31 +264,31 @@ const PanelBody = forwardRef<HTMLDivElement, PanelBodyProps>(function PanelBody(
         />
       )}
       {shownEfforts.length > 0 && (
-        <>
-          <Select
-            label={t("parameterPanel.reasoningEffort", "Reasoning effort")}
+        <Select
+          label={t("parameterPanel.reasoningEffort", "Reasoning effort")}
+          size="sm"
+          fullWidth
+          disabled={disabled}
+          value={value.reasoningEffort ?? "default"}
+          options={[{ value: "default", label: t("parameterPanel.modelDefault", "Model default") }, ...shownEfforts]}
+          onValueChange={(v: string) => set({ reasoningEffort: v === "default" ? undefined : (v as ReasoningEffort) })}
+        />
+      )}
+      {reasoning !== false && (
+        <Field label={t("parameterPanel.reasoningSummary", "Reasoning summary")} disabled={disabled}>
+          <Segmented
             size="sm"
             fullWidth
-            disabled={disabled}
-            value={value.reasoningEffort ?? "default"}
-            options={[{ value: "default", label: t("parameterPanel.modelDefault", "Model default") }, ...shownEfforts]}
-            onValueChange={(v: string) => set({ reasoningEffort: v === "default" ? undefined : (v as ReasoningEffort) })}
+            value={value.reasoningSummary ?? "auto"}
+            options={[
+              { value: "auto", label: t("parameterPanel.summaryAuto", "Auto") },
+              { value: "concise", label: t("parameterPanel.summaryConcise", "Concise") },
+              { value: "detailed", label: t("parameterPanel.summaryDetailed", "Detailed") },
+              { value: "off", label: t("parameterPanel.summaryOff", "Off") },
+            ]}
+            onValueChange={(v) => set({ reasoningSummary: v === "auto" ? undefined : (v as ReasoningSummary) })}
           />
-          <Field label={t("parameterPanel.reasoningSummary", "Reasoning summary")} disabled={disabled}>
-            <Segmented
-              size="sm"
-              fullWidth
-              value={value.reasoningSummary ?? "auto"}
-              options={[
-                { value: "auto", label: t("parameterPanel.summaryAuto", "Auto") },
-                { value: "concise", label: t("parameterPanel.summaryConcise", "Concise") },
-                { value: "detailed", label: t("parameterPanel.summaryDetailed", "Detailed") },
-                { value: "off", label: t("parameterPanel.summaryOff", "Off") },
-              ]}
-              onValueChange={(v) => set({ reasoningSummary: v === "auto" ? undefined : (v as ReasoningSummary) })}
-            />
-          </Field>
-        </>
+        </Field>
       )}
       {image?.sizes && (
         <Select

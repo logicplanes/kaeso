@@ -18,7 +18,7 @@ use super::request::{ENCRYPTED, NO_OBJECT, OBJECT};
 use super::server_items::SUMMARIES;
 use crate::adapt::Draft;
 use crate::codec::EgressCtx;
-use crate::cross::{is_openai_family, openai_encrypted};
+use crate::cross::{cache_setting_crosses, is_openai_family, openai_encrypted};
 use crate::wire::entries_of;
 
 // Codex's record of an item: its turn, when it was written, and what its parts are.
@@ -38,6 +38,18 @@ const CONFIGURATION_UPDATE: &str = "configuration_update";
 // Which of its earlier reasoning a model from GPT-5.6 on sees again. Codex asks for all of it under
 // any name of the provider.
 const CONTEXT: &str = "context";
+
+// How fast OpenAI answers and for what price. Codex asks for `flex` whatever the model, and for
+// `priority`, its fast mode, only where the model's entry in its catalogue lists that tier.
+const TIER: &str = "service_tier";
+// Standard processing where a project's setting could choose another tier. Codex never sends it, and
+// it is refused as from any other app.
+const STANDARD_TIER: &str = "default";
+// How long OpenAI keeps the cache of a request. Codex names no other setting of it.
+const CACHE: &str = "prompt_cache_options";
+// Programs of OpenAI's that a person chose, which Codex sends by default only to the provider with the
+// id `openai`, and the country of a ChatGPT sign-in, for a provider named OpenAI with no key of its own.
+const FOR_OPENAI: [&str; 2] = ["access_programs", "request_country"];
 
 const LOST_ARGUMENT: &str = "[This text is encrypted, and only OpenAI's models can read it.]";
 
@@ -192,6 +204,7 @@ fn without_ciphertext(arguments: &RawJson, names: &[String]) -> Option<RawJson> 
 /// reasoning come. A note takes the place of an argument that is encrypted, and an effort changed in
 /// the conversation becomes the request's ([`apply_effort_changes`]). The setting
 /// `reasoning.context` stays with OpenAI's models at any Responses provider ([`keeps_context`]).
+/// Some settings stay with every Responses provider and go no further ([`without_settings`]).
 pub(crate) fn left_out(d: &mut Draft<'_>, target: DialectId, ctx: &EgressCtx) {
     let responses = target == DIALECT;
     if responses && ctx.responses_profile.openai_items {
@@ -229,6 +242,46 @@ pub(crate) fn left_out(d: &mut Draft<'_>, target: DialectId, ctx: &EgressCtx) {
     }
     if !(responses && keeps_context(&d.get().model, ctx)) {
         without_context(d);
+    }
+    if !responses {
+        without_settings(d, target, ctx);
+    }
+}
+
+// These are meant for OpenAI, whatever model answers, and none crosses into another format, also where
+// the provider has tiers of its own: they have prices of their own, and a spend budget reads a tier
+// only in the provider's format. Claude's cache follows [`CACHE`] instead. On the way to OpenAI itself,
+// for a model it serves through Chat Completions, they stay refused rather than vanish.
+fn without_settings(d: &mut Draft<'_>, target: DialectId, ctx: &EgressCtx) {
+    if target == DialectId::OpenAiChat && ctx.provider.as_deref() == Some("openai") {
+        return;
+    }
+    let extras = &d.get().extras;
+    if !extras.is_from(DIALECT) {
+        return;
+    }
+    let goes = |key: &str, value: &RawJson| match key {
+        TIER => value
+            .parse::<String>()
+            .is_ok_and(|tier| tier != STANDARD_TIER),
+        CACHE => !cache_setting_crosses(DIALECT, target, "request", key),
+        _ => FOR_OPENAI.contains(&key),
+    };
+    let gone: Vec<String> = extras
+        .fields
+        .iter()
+        .filter(|(key, value)| goes(key, value))
+        .map(|(key, _)| key.clone())
+        .collect();
+    if gone.is_empty() {
+        return;
+    }
+    let fields = &mut d.edit().extras.fields;
+    for key in &gone {
+        fields.shift_remove(key);
+    }
+    for key in gone {
+        d.leave_out(key);
     }
 }
 

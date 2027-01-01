@@ -62,7 +62,7 @@ A chat model in the same comparison gets the same text and images as its prompt.
 | System instructions | Instructions sent before the conversation |
 | Temperature, Top P | Sampling, sent only to models that accept temperature |
 | Max output tokens | The longest reply |
-| Reasoning effort | How much a reasoning model thinks, from **None** to **Max** |
+| Reasoning effort | How much a reasoning model thinks, from **None** to **Max**, in the steps the chosen models take |
 | Reasoning summary | Whether a reasoning model's thinking is summarized: **Auto**, **Concise**, **Detailed** or **Off** |
 
 For media models, **Parameters** shows only what the chosen models take:

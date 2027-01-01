@@ -68,6 +68,7 @@ export function playgroundModel(overrides: Partial<PlaygroundModel> = {}): Playg
     display_name: "GPT-5.4 mini",
     reasoning: false,
     efforts: [],
+    takes_effort: false,
     temperature: true,
     input_price: "0.75",
     output_price: "4.5",

@@ -18,6 +18,12 @@ describe("ParameterPanel reasoning and limits", () => {
     expect(onChange).toHaveBeenLastCalledWith({ reasoningEffort: "low", reasoningSummary: "detailed" });
   });
 
+  it("offers the summary alone for a model that takes no effort", () => {
+    render(<ParameterPanel layout="panel" value={{}} onValueChange={vi.fn()} reasoning={[]} />);
+    expect(screen.queryByRole("combobox", { name: "Reasoning effort" })).toBeNull();
+    expect(screen.getByRole("radio", { name: "Detailed" })).toBeInTheDocument();
+  });
+
   it("returns effort and summary to the model default", async () => {
     const onChange = vi.fn();
     render(<ParameterPanel value={{ reasoningEffort: "high", reasoningSummary: "off" }} onValueChange={onChange} reasoning />);
