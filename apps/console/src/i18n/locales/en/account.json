@@ -12,6 +12,7 @@
   "account.about.installedWith": "Installed with",
   "account.about.kaesoVersion": "Version",
   "account.about.license": "MIT License",
+  "account.about.local": "The Kaeso app or kaeso up",
   "account.about.openGitHub": "Open GitHub",
   "account.about.report": "Report a problem",
   "account.about.reportHint": "GitHub opens with these details filled in; without an account, copy them for whoever runs Kaeso.",

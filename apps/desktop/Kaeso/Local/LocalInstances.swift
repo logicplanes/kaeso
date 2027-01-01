@@ -207,6 +207,22 @@ final class LocalInstances {
         return [runs, updates, looks, [.delete]].filter { !$0.isEmpty }
     }
 
+    // What the install's own console may set and ask for here. One with an updater of its own is in its console's hands.
+    func install(of id: UUID) -> ShellInstall? {
+        guard let instance = store[id], let name = instance.install, let install = host[name], install.updater != true else { return nil }
+        return ShellInstall(automatic: instance.updatesItself == true)
+    }
+
+    func updates(_ id: UUID, automatically automatic: Bool) {
+        if install(of: id) != nil { store.setUpdatesItself(id, automatic) }
+    }
+
+    // The newest release, which the command looks for anew: the console may know of one before the list here does.
+    func update(_ id: UUID) {
+        guard install(of: id) != nil, let name = store[id]?.install, host.works[name] == nil else { return }
+        host.update(name)
+    }
+
     // Nil for what is no switch.
     func isOn(_ command: LocalCommand, for instance: Instance) -> Bool? {
         command == .updateAutomatically ? instance.updatesItself == true : nil

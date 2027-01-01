@@ -109,6 +109,15 @@ final class ShellMessageTests: XCTestCase {
         XCTAssertNil(message(["type": "updates", "mode": "manual"]))
     }
 
+    func testAnInstallsUpdatesTakeOnlyAChoiceAndNoVersion() {
+        XCTAssertEqual(message(["type": "install", "automatic": true]), .install(automatic: true))
+        XCTAssertEqual(message(["type": "install", "automatic": false]), .install(automatic: false))
+        XCTAssertNil(message(["type": "install", "automatic": NSNumber(value: 1)]))
+        XCTAssertNil(message(["type": "install"]))
+        XCTAssertEqual(message(["type": "update-install", "name": "work", "version": "0.1.0"]), .updateInstall)
+        XCTAssertTrue(ShellMessage.install(automatic: true).needsInstanceOrigin && ShellMessage.updateInstall.needsInstanceOrigin)
+    }
+
     func testCheckForUpdatesNeedsNothingElse() {
         XCTAssertEqual(message(["type": "check-for-updates"]), .checkForUpdates)
         XCTAssertEqual(message(["type": "check-for-updates", "automatic": true]), .checkForUpdates)

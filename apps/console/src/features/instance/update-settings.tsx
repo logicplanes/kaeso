@@ -9,9 +9,11 @@ import { t } from "~/i18n";
 import { SavedSelect } from "~/kaeso/saved-select";
 import { SavedSwitch } from "~/kaeso/saved-switch";
 import { useSaved } from "~/kaeso/use-saved";
+import { chooseInstallUpdates, useDesktopInstall } from "~/shell/desktop";
 import { SettingsLoading } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 import { AnnouncementsRow, announcementsHint } from "./announcements-row";
+import { onOwnComputer } from "./update-status";
 import { WEEKDAYS, windowForReader } from "./update-when";
 
 type SettingsChange = {
@@ -63,10 +65,37 @@ export function UpdateSettings({ u, announcements }: { u: UpdatesView; announcem
   const yours = windowForReader(s);
   const helm = u.installed_with === "helm";
   const noUpdater = u.updater.state === "not_installed";
+  const app = useDesktopInstall();
+  const ownComputer = onOwnComputer(u, app);
   return (
-    <Section spacing="settings" title={helm ? t("instance.updates.channel", "Releases") : t("instance.updates.howAndWhen", "How and when")}>
+    <Section
+      spacing="settings"
+      title={helm || (ownComputer && !app) ? t("instance.updates.channel", "Releases") : t("instance.updates.howAndWhen", "How and when")}
+    >
       <SettingsGroup>
-        {!helm && (
+        {ownComputer && app && (
+          <SettingsRow
+            title={t("instance.updates.mode", "How updates install")}
+            description={
+              app.automatic
+                ? t("instance.updates.appNote", "The app installs them once it has been in the background for 10 minutes.")
+                : t("instance.updates.manualNote", "Nothing installs until an admin presses Update now.")
+            }
+            control={
+              <Segmented
+                aria-label={t("instance.updates.mode", "How updates install")}
+                size="sm"
+                value={app.automatic ? "automatic" : "manual"}
+                onValueChange={(next) => chooseInstallUpdates(next === "automatic")}
+                options={[
+                  { value: "automatic", label: t("instance.updates.automatic", "Automatically") },
+                  { value: "manual", label: t("instance.updates.manual", "Manually") },
+                ]}
+              />
+            }
+          />
+        )}
+        {!helm && !ownComputer && (
           <SettingsRow
             title={t("instance.updates.mode", "How updates install")}
             description={
@@ -79,7 +108,7 @@ export function UpdateSettings({ u, announcements }: { u: UpdatesView; announcem
             control={<Mode value={s.mode} noUpdater={noUpdater} save={(mode) => save.mutateAsync({ mode })} />}
           />
         )}
-        {!helm && s.mode === "automatic" && (
+        {!helm && !ownComputer && s.mode === "automatic" && (
           <SettingsRow
             title={t("instance.updates.window", "Update window")}
             description={t("instance.updates.windowNote", "Kaeso may be away for a minute; times are {zone}.", { zone: timezone })}

@@ -77,7 +77,7 @@ Die Liste der Instanzen zeigt, was jede Installation tut: **Läuft**, **Angehalt
 | **Im Explorer anzeigen** oder **Im Dateimanager zeigen** | den Ordner mit den Einstellungen der Installation zu öffnen |
 | **Löschen …** | die Installation mit all ihren Daten zu löschen. Die App lässt Sie ihren Namen eingeben |
 
-Ist **Updates automatisch installieren** an, installiert die App ein Update, sobald sie 10 Minuten im Hintergrund war und nichts anderes im Gange ist. Kaeso startet dafür neu, und Anfragen, die gerade laufen, brechen ab; ob ein anderes Programm welche sendet, kann die App nicht sehen. Unter Linux mit Docker Engine hat eine Installation stattdessen einen [eigenen Updater](../self-hosting/upgrades.md), und die Wahl steht in ihrer Konsole unter **Einstellungen** › **Instanz** › **Updates**.
+Ist **Updates automatisch installieren** an, installiert die App ein Update, sobald sie 10 Minuten im Hintergrund war und nichts anderes im Gange ist. Kaeso startet dafür neu, und Anfragen, die gerade laufen, brechen ab; ob ein anderes Programm welche sendet, kann die App nicht sehen. In der App hat auch die Konsole der Installation diese Wahl und **Jetzt aktualisieren**, unter **Einstellungen** › **Instanz** › **Updates**. Unter Linux mit Docker Engine hat eine Installation stattdessen einen [eigenen Updater](../self-hosting/upgrades.md), und die Wahl auf dieser Seite gilt für ihn.
 
 Die App nutzt den [Befehl `kaeso`](../cli/local.md), den sie mitbringt, daher kennen beide dieselben Installationen: Was Sie mit `kaeso up` einrichten, zeigt die App, und umgekehrt. In den Pfad Ihres Terminals legt die App `kaeso` nicht; [installieren Sie dafür den Befehl](../cli/install.md).
 

@@ -333,6 +333,8 @@ pub enum InstalledWith {
     Compose,
     /// The Helm chart.
     Helm,
+    /// The Kaeso app or `kaeso up`, on somebody's own computer.
+    Local,
 }
 
 #[derive(Debug, Deserialize)]

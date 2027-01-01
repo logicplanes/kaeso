@@ -1918,6 +1918,37 @@ async fn a_major_release_waits_for_an_admin_even_in_the_window() {
     s.cleanup().await;
 }
 
+// On Linux, `kaeso up` sets up the updater beside an install too, and the window opens as anywhere else.
+#[tokio::test]
+async fn an_install_on_a_persons_computer_says_so_and_keeps_its_updaters_window() {
+    let (_, url) = github(stable()).await;
+    let (_updater, updater_url) = updater().await;
+    let local = ("KAESO_UPDATES_INSTALLED_WITH", "local");
+    for (with_updater, env) in [
+        (false, vec![local]),
+        (
+            true,
+            vec![
+                local,
+                ("KAESO_UPDATER_URL", updater_url.as_str()),
+                ("KAESO_UPDATER_TOKEN", token()),
+            ],
+        ),
+    ] {
+        let s = TestServices::start().await;
+        let mut env = env;
+        env.push(("KAESO_UPDATES_RELEASES_URL", url.as_str()));
+        env.push(("KAESO_UPDATES_CHECK", "true"));
+        let app = App::start_with(&s, &env).await;
+        let owner = app.setup().await;
+        let view = app.get("/instance/updates", &owner.cookie).await;
+        assert_eq!(view.body["installed_with"], "local", "{:?}", view.body);
+        let next = &view.body["settings"]["next_auto_update_at"];
+        assert_eq!(!next.is_null(), with_updater, "{:?}", view.body);
+        s.cleanup().await;
+    }
+}
+
 #[tokio::test]
 async fn where_nothing_installs_by_itself_the_window_does_nothing() {
     let (gh, url) = github(stable()).await;

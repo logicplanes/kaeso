@@ -18,18 +18,28 @@
   };
   whenRoot((root) => root.setAttribute("data-shell", "__PLATFORM__"));
   // A copy a package manager updates has no updates, and only the instance's own pages hear about them.
-  const initial = window.location.origin === __ORIGIN__ ? __UPDATES__ : null;
+  const own = window.location.origin === __ORIGIN__;
+  const initial = own ? __UPDATES__ : null;
   let updates;
   const choose = (u) => {
     updates = Object.freeze({ automatic: u.automatic === true, version: String(u.version) });
   };
   if (initial) choose(initial);
+  // An install the app runs here and updates itself, as it has no updater of its own.
+  let install;
+  const keep = (i) => {
+    install = i && typeof i.automatic === "boolean" ? Object.freeze({ automatic: i.automatic }) : undefined;
+  };
+  if (own) keep(__INSTALL__);
   Object.defineProperty(window, "kaesoShell", {
     value: Object.freeze({
       platform: "__PLATFORM__",
       post: (message) => post(message),
       get updates() {
         return updates;
+      },
+      get install() {
+        return install;
       },
     }),
     enumerable: false,
@@ -50,6 +60,7 @@
   window.addEventListener("__EVENT__", (e) => {
     if (e.detail && e.detail.type === "toggle-sidebar") toggleSidebar();
     if (e.detail && e.detail.type === "updates" && updates) choose(e.detail);
+    if (e.detail && e.detail.type === "install" && own) keep(e.detail);
   });
   document.addEventListener(
     "click",

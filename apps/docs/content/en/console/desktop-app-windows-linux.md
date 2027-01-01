@@ -77,7 +77,7 @@ The list of instances shows what each install does: **Running**, **Stopped** or 
 | **Show in File Explorer** or **Show in Files** | Open the folder with the install's settings |
 | **Delete…** | Delete the install with all of its data. The app asks you to type its name |
 
-With **Install updates automatically** on, the app installs an update once it has been in the background for 10 minutes and nothing else is under way. Kaeso restarts for it, and requests running at that moment end; the app can't see whether another program sends some. On Linux with Docker Engine, an install has an [updater of its own](../self-hosting/upgrades.md) instead, and the choice is in its console, under **Settings** › **Instance** › **Updates**.
+With **Install updates automatically** on, the app installs an update once it has been in the background for 10 minutes and nothing else is under way. Kaeso restarts for it, and requests running at that moment end; the app can't see whether another program sends some. Inside the app, the install's console has the same choice and **Update now** under **Settings** › **Instance** › **Updates**. On Linux with Docker Engine, an install has an [updater of its own](../self-hosting/upgrades.md) instead, and the choice on that page is the updater's.
 
 The app uses the [`kaeso` command](../cli/local.md) it carries, so both know the same installs: what you set up with `kaeso up` shows in the app, and the other way around. The app doesn't put `kaeso` on your terminal's path; [install the command](../cli/install.md) for that.
 

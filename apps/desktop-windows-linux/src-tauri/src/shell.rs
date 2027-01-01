@@ -43,6 +43,8 @@ pub enum ShellMessage {
     OpenLink(Url),
     Updates { automatic: bool },
     CheckForUpdates,
+    Install { automatic: bool },
+    UpdateInstall,
 }
 
 // Only a copy that installs its own updates hands these to the page; the console's Desktop page shows its choice from them.
@@ -50,6 +52,13 @@ pub enum ShellMessage {
 pub struct ShellUpdates {
     pub automatic: bool,
     pub version: String,
+}
+
+// An install the app runs here and updates itself, as it has no updater of its own; the console's Updates page then
+// offers what the updater would.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ShellInstall {
+    pub automatic: bool,
 }
 
 impl ShellMessage {
@@ -73,6 +82,10 @@ impl ShellMessage {
                 automatic: body.get("automatic")?.as_bool()?,
             }),
             "check-for-updates" => Some(Self::CheckForUpdates),
+            "install" => Some(Self::Install {
+                automatic: body.get("automatic")?.as_bool()?,
+            }),
+            "update-install" => Some(Self::UpdateInstall),
             _ => None,
         }
     }
@@ -119,14 +132,21 @@ pub fn bridge_pattern(instance: &Url) -> String {
 }
 
 // Runs before the page's own code, in the main frame only: a frame inside the console never gets the bridge.
-pub fn script(platform: Platform, origin: &Url, updates: Option<&ShellUpdates>) -> String {
+pub fn script(
+    platform: Platform,
+    origin: &Url,
+    updates: Option<&ShellUpdates>,
+    install: Option<ShellInstall>,
+) -> String {
     let updates = serde_json::to_string(&updates).unwrap_or_else(|_| "null".into());
+    let install = serde_json::to_string(&install).unwrap_or_else(|_| "null".into());
     let origin = Value::from(origin.origin().ascii_serialization()).to_string();
     include_str!("shell.js")
         .replace("__PLATFORM__", platform.name())
         .replace("__EVENT__", EVENT)
         .replace("__ORIGIN__", &origin)
         .replace("__UPDATES__", &updates)
+        .replace("__INSTALL__", &install)
 }
 
 fn dispatch(detail: &Value) -> String {
@@ -151,6 +171,17 @@ pub fn updates_event(updates: &ShellUpdates, instance: &Url) -> String {
             "type": "updates",
             "automatic": updates.automatic,
             "version": updates.version,
+        })),
+    )
+}
+
+// Without a choice once the app no longer updates it, such as after an updater of its own was turned on.
+pub fn install_event(install: Option<ShellInstall>, instance: &Url) -> String {
+    at_instance(
+        instance,
+        &dispatch(&serde_json::json!({
+            "type": "install",
+            "automatic": install.map(|install| install.automatic),
         })),
     )
 }
@@ -261,20 +292,23 @@ mod tests {
     #[test]
     fn the_script_names_its_platform() {
         let origin = Url::parse("https://kaeso.example.com/console").unwrap();
-        let script = script(Platform::Windows, &origin, None);
+        let script = script(Platform::Windows, &origin, None, None);
         assert!(script.contains(r#"root.setAttribute("data-shell", "windows")"#));
         assert!(script.contains(r#"platform: "windows""#));
         assert!(script.contains(r#"window.addEventListener("kaeso:shell""#));
-        assert!(script.contains(
-            r#"const initial = window.location.origin === "https://kaeso.example.com" ? null : null;"#
-        ));
+        assert!(
+            script
+                .contains(r#"const own = window.location.origin === "https://kaeso.example.com";"#)
+        );
         assert!(
             !script.contains("__PLATFORM__")
                 && !script.contains("__EVENT__")
                 && !script.contains("__ORIGIN__")
                 && !script.contains("__UPDATES__")
         );
-        assert!(super::script(Platform::Linux, &origin, None).contains(r#"platform: "linux""#));
+        assert!(
+            super::script(Platform::Linux, &origin, None, None).contains(r#"platform: "linux""#)
+        );
     }
 
     #[test]
@@ -284,16 +318,47 @@ mod tests {
             version: "1.4.2".into(),
         };
         let origin = Url::parse("http://127.0.0.1:8080/").unwrap();
-        let script = script(Platform::Linux, &origin, Some(&updates));
+        let script = script(
+            Platform::Linux,
+            &origin,
+            Some(&updates),
+            Some(ShellInstall { automatic: true }),
+        );
         assert!(
-            script.contains(
-                r#"const initial = window.location.origin === "http://127.0.0.1:8080" ? {"automatic":false,"version":"1.4.2"} : null;"#
-            ),
+            script
+                .contains(r#"const initial = own ? {"automatic":false,"version":"1.4.2"} : null;"#),
+            "{script}"
+        );
+        assert!(
+            script.contains(r#"if (own) keep({"automatic":true});"#),
             "{script}"
         );
         assert_eq!(
             updates_event(&updates, &origin),
             r#"if (window.location.origin === "http://127.0.0.1:8080") { window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: {"automatic":false,"type":"updates","version":"1.4.2"} })); }"#
+        );
+    }
+
+    #[test]
+    fn an_install_the_app_updates_is_asked_for_by_its_own_page_without_a_name_or_version() {
+        assert_eq!(
+            ShellMessage::read(&json!({ "type": "install", "automatic": true })),
+            Some(ShellMessage::Install { automatic: true })
+        );
+        assert_eq!(
+            ShellMessage::read(&json!({ "type": "install", "automatic": 1 })),
+            None
+        );
+        let asked = ShellMessage::read(
+            &json!({ "type": "update-install", "name": "work", "version": "0.1.0" }),
+        );
+        assert_eq!(asked, Some(ShellMessage::UpdateInstall));
+        assert!(asked.unwrap().needs_instance_origin());
+        let origin = Url::parse("http://localhost:8080").unwrap();
+        assert!(install_event(None, &origin).contains(r#""automatic":null"#));
+        assert!(
+            install_event(Some(ShellInstall { automatic: false }), &origin)
+                .starts_with(r#"if (window.location.origin === "http://localhost:8080") {"#)
         );
     }
 

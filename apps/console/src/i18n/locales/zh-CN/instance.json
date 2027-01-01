@@ -571,5 +571,13 @@
   "instance.announcements.turnedOff": "已为所有人关闭来自 Kaeso 的公告",
   "instance.announcements.turnedOn": "用户将再次看到来自 Kaeso 的公告",
   "instance.announcements.offHint": "不向任何人显示公告，也不获取公告。",
-  "instance.announcements.failed": "无法加载公告开关"
+  "instance.announcements.failed": "无法加载公告开关",
+  "instance.updates.appNote": "应用在后台运行 10 分钟后会安装更新。",
+  "instance.updates.computerTitle": "在运行 Kaeso 的电脑的终端中",
+  "instance.updates.aboutLocal": "更多更新方式",
+  "instance.updates.majorLocal": "它可能改变您的应用所依赖的内容。请先阅读升级指南。",
+  "instance.updates.stepsLocal": "途中的某个版本需要它。升级指南会说明是哪一步。",
+  "instance.updates.nextApp": "应用在后台运行 10 分钟后会安装它",
+  "instance.updates.nextRestarts": "等您处理；Kaeso 会为此重启",
+  "instance.updates.nextComputer": "在运行 Kaeso 的电脑上更新；不会从这里安装"
 }

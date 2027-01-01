@@ -3,7 +3,8 @@ import type { ReleaseView, UpdatesView, UpdateWeekday } from "~/api/generated/ty
 import { weekdayName } from "~/format/time-zones";
 import { dayKey, inZone, yearOf } from "~/format/zone";
 import { t } from "~/i18n";
-import { installsByItself, skipped } from "./update-status";
+import type { DesktopInstall } from "~/shell/desktop";
+import { appInstalls, installsByItself, onOwnComputer, skipped } from "./update-status";
 
 export const WEEKDAYS: UpdateWeekday[] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
@@ -69,8 +70,13 @@ export function updatingSince(at: string, now: Date = new Date()): string {
 }
 
 /** What happens next with the newest release, if nobody does anything. */
-export function nextText(u: UpdatesView, latest: ReleaseView, failed: boolean): string {
+export function nextText(u: UpdatesView, latest: ReleaseView, failed: boolean, app?: DesktopInstall): string {
   if (u.installed_with === "helm") return t("instance.updates.nextHelm", "Updated with Helm; nothing installs from here");
+  if (appInstalls(u, app)) return t("instance.updates.nextApp", "The app installs it once it has been in the background for 10 minutes");
+  if (onOwnComputer(u, app))
+    return app
+      ? t("instance.updates.nextRestarts", "Waits for you; Kaeso restarts for it")
+      : t("instance.updates.nextComputer", "Updated on the computer it runs on; nothing installs from here");
   if (u.manual === "major") return t("instance.updates.nextMajor", "Waits for you; it never installs by itself");
   if (u.manual || u.updater.state === "outdated") return t("instance.updates.nextSteps", "Waits for you");
   if (u.updater.state === "not_installed") return t("instance.updates.nextNoUpdater", "This install has no updater");

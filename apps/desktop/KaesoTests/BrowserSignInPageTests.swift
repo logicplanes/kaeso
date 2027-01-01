@@ -208,6 +208,12 @@ final class RecordingPageDelegate: InstancePageDelegate {
     var updateChecks = 0
     func pageChecksForUpdates(_ page: InstancePage) { updateChecks += 1 }
 
+    var installChoices: [Bool] = []
+    func page(_ page: InstancePage, updatesItsInstallAutomatically automatic: Bool) { installChoices.append(automatic) }
+
+    var installUpdates = 0
+    func pageUpdatesItsInstall(_ page: InstancePage) { installUpdates += 1 }
+
     func pageRequestsBrowserSignIn(_ page: InstancePage, recent: Bool) {
         browserSignIns += 1
         onBrowserSignIn(page, recent)
