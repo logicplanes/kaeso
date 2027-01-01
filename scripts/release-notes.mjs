@@ -10,6 +10,8 @@ export const CHANGELOG_URL = "https://kaeso.app/changelog";
 const MAX_TOKENS = 64000;
 const REQUEST_TIMEOUT = 600_000;
 const DEADLINE = 900_000;
+// Long enough for a draft that goes well. One that goes on and on would leave no time for a second try.
+const DRAFT_DEADLINE = 360_000;
 const BODY_LIMIT = 4000;
 const FILE_LIMIT = 50;
 const SUMMARY_LIMIT = 1200;
@@ -373,7 +375,7 @@ export function factsOf(collected, changelog, version = null) {
   };
 }
 
-export async function ask(client, facts, model = MODEL, earlier = null, signal = AbortSignal.timeout(DEADLINE)) {
+export async function ask(client, facts, model = MODEL, earlier = null, signal = AbortSignal.timeout(DEADLINE), effort = "high") {
   const messages = [{ role: "user", content: prompt(facts) }];
   if (earlier)
     messages.push({ role: "assistant", content: JSON.stringify(earlier.output) }, { role: "user", content: earlier.message ?? correction(earlier.problems) });
@@ -383,7 +385,7 @@ export async function ask(client, facts, model = MODEL, earlier = null, signal =
       max_tokens: MAX_TOKENS,
       system: SYSTEM,
       messages,
-      output_config: { effort: "high", format: { type: "json_schema", schema: SCHEMA } },
+      output_config: { effort, format: { type: "json_schema", schema: SCHEMA } },
     },
     { signal },
   );
@@ -557,7 +559,10 @@ export async function write({ collected, changelog, version = null, client, mode
   }
   try {
     const signal = AbortSignal.timeout(DEADLINE);
-    let output = await ask(client, facts, model, null, signal);
+    let output = await ask(client, facts, model, null, AbortSignal.any([signal, AbortSignal.timeout(DRAFT_DEADLINE)])).catch((error) => {
+      notify("notice", `The release notes are written a second time, with less thinking, since the first try failed: ${error.message}`);
+      return ask(client, facts, model, null, signal, "medium");
+    });
     let problems = check(output, facts);
     if (problems.length) {
       output = await ask(client, facts, model, { output, problems }, signal);

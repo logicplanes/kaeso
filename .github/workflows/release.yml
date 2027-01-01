@@ -702,7 +702,17 @@ jobs:
             exit 1
           fi
           docker buildx imagetools create "${annotations[@]}" "${tags[@]}" "${sources[@]}"
-          digest="$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)"
+          # The registry may not know a tag yet in the second after it took it.
+          digest=""
+          for wait in 0 2 5 10 20 30; do
+            sleep "$wait"
+            digest="$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -r '.digest // empty')" && [[ -n "$digest" ]] && break
+            digest=""
+          done
+          if [[ -z "$digest" ]]; then
+            echo "::error::$IMAGE:$VERSION was pushed, but the registry doesn't show it."
+            exit 1
+          fi
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
           mkdir -p "$RUNNER_TEMP/published"
           echo "$digest" > "$RUNNER_TEMP/published/${IMAGE##*/kaeso-}"

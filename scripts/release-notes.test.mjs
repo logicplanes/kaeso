@@ -207,13 +207,38 @@ const fallsBack = async (reply, reason) => {
   assert.match(notices[0][1], reason);
 };
 
-test("a refusal, a cut-off answer, an answer that isn't JSON and an API error fall back to the deterministic notes", async () => {
-  await fallsBack(answer(valid(), "refusal"), /stopped with refusal/);
-  await fallsBack(answer(valid(), "max_tokens"), /stopped with max_tokens/);
-  await fallsBack(answer("{ not json"), /not JSON/);
-  await fallsBack(() => {
+const fallsBackAfterTwo = async (reply, reason) => {
+  const { lines, notices, calls } = await run(reply);
+  assert.equal(lines, null);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(
+    notices.map(([kind]) => kind),
+    ["notice", "warning"],
+  );
+  for (const [, message] of notices) assert.match(message, reason);
+};
+
+test("a refusal, a cut-off answer, an answer that isn't JSON and an API error, twice each, fall back to the deterministic notes", async () => {
+  await fallsBackAfterTwo(answer(valid(), "refusal"), /stopped with refusal/);
+  await fallsBackAfterTwo(answer(valid(), "max_tokens"), /stopped with max_tokens/);
+  await fallsBackAfterTwo(answer("{ not json"), /not JSON/);
+  await fallsBackAfterTwo(() => {
     throw new Error("503 Service Unavailable");
   }, /503 Service Unavailable/);
+});
+
+test("a first draft that fails is written once more with less thinking, and the second one is rendered", async () => {
+  const replies = [answer(valid(), "max_tokens"), answer(valid()), answer(valid())];
+  const { lines, notices, calls } = await run(() => replies.shift());
+  assert.deepEqual(lines, expected);
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0][0], "notice");
+  assert.match(notices[0][1], /written a second time.*the model stopped with max_tokens/);
+  assert.deepEqual(
+    calls.map(({ params }) => params.output_config.effort),
+    ["high", "medium", "high"],
+  );
+  assert.deepEqual(calls[1].params.messages, calls[0].params.messages);
 });
 
 test("notes that break the rules go back to the model once with the problems, and its corrected answer is rendered", async () => {
@@ -229,7 +254,7 @@ test("notes that break the rules go back to the model once with the problems, an
   assert.deepEqual(earlier, { role: "assistant", content: JSON.stringify(first) });
   assert.equal(problems.role, "user");
   assert.equal(problems.content, correction(["Fixed topic 1 entry 1 is longer than 800 characters"]));
-  assert.equal(calls[1].options.signal, calls[0].options.signal);
+  assert.equal(calls[2].options.signal, calls[1].options.signal);
 });
 
 test("notes that still break the rules after the correction fall back, after two requests", async () => {
@@ -265,7 +290,7 @@ test("valid notes go back to the model once for an editor's review against the p
   assert.deepEqual(question, calls[0].params.messages[0]);
   assert.deepEqual(draft, { role: "assistant", content: JSON.stringify(valid()) });
   assert.deepEqual(review, { role: "user", content: REVIEW });
-  assert.equal(calls[1].options.signal, calls[0].options.signal);
+  assert.notEqual(calls[1].options.signal, calls[0].options.signal);
   assert.ok(lines.includes(`- Streams behind proxies stay open while the model thinks, with keep-alive events. ([#11](${repo}/pull/11))`));
 });
 
