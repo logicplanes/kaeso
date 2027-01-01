@@ -492,7 +492,7 @@ jobs:
             fuzz
           save-if: ${{ github.ref == 'refs/heads/dev' }}
       - if: ${{ !cancelled() }}
-        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87
         with:
           tool: sqlx-cli
       - if: ${{ !cancelled() }}
@@ -528,7 +528,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87
         with:
           tool: cargo-llvm-cov
       - run: cargo coverage-kpp --locked
@@ -637,7 +637,7 @@ jobs:
         with:
           key: published-crates
           save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87
         with:
           tool: cargo-semver-checks
       - name: Both crates package and would publish
@@ -706,7 +706,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           save-if: ${{ github.ref == 'refs/heads/dev' && matrix.shard == 1 }}
-      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87
         with:
           tool: cargo-llvm-cov,cargo-nextest
       - run: docker compose -f deploy/compose.dev.yaml up -d --wait
@@ -826,7 +826,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87
         with:
           tool: osv-scanner@2.8.0
       - run: osv-scanner scan source --recursive .
@@ -1759,7 +1759,7 @@ jobs:
             apps/desktop-windows-linux/src-tauri
             .
           save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df
+      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87
         with:
           tool: cargo-deny
       - name: Every dependency has an allowed licence and no known advisory
