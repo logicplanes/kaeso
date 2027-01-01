@@ -72,7 +72,7 @@ export function updatingSince(at: string, now: Date = new Date()): string {
 /** What happens next with the newest release, if nobody does anything. */
 export function nextText(u: UpdatesView, latest: ReleaseView, failed: boolean, app?: DesktopInstall): string {
   if (u.installed_with === "helm") return t("instance.updates.nextHelm", "Updated with Helm; nothing installs from here");
-  if (appInstalls(u, app)) return t("instance.updates.nextApp", "The app installs it once it has been in the background for 10 minutes");
+  if (appInstalls(u, app)) return t("instance.updates.nextApp", "The app installs it after 10 minutes in the background");
   if (onOwnComputer(u, app))
     return app
       ? t("instance.updates.nextRestarts", "Waits for you; Kaeso restarts for it")

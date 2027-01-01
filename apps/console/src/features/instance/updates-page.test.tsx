@@ -848,8 +848,8 @@ describe("instance updates page", () => {
       expect(screen.queryByText("Update window")).not.toBeInTheDocument();
       await user.click(mode.getByRole("radio", { name: "Automatically" }));
       expect(posted).toContainEqual({ type: "install", automatic: true });
-      expect(await screen.findByText("The app installs them once it has been in the background for 10 minutes.")).toBeInTheDocument();
-      expect(within(await head()).getByText("The app installs it once it has been in the background for 10 minutes")).toBeInTheDocument();
+      expect(await screen.findByText("The app installs them after 10 minutes in the background.")).toBeInTheDocument();
+      expect(within(await head()).getByText("The app installs it after 10 minutes in the background")).toBeInTheDocument();
       expect(within(await head()).getByRole("button", { name: "Update now" })).toBeInTheDocument();
       expect(within(screen.getByRole("navigation", { name: "Settings" })).queryByText("New"), "nothing waits for a person").not.toBeInTheDocument();
       await user.click(mode.getByRole("radio", { name: "Manually" }));

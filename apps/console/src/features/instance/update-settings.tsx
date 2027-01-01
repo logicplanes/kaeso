@@ -78,7 +78,7 @@ export function UpdateSettings({ u, announcements }: { u: UpdatesView; announcem
             title={t("instance.updates.mode", "How updates install")}
             description={
               app.automatic
-                ? t("instance.updates.appNote", "The app installs them once it has been in the background for 10 minutes.")
+                ? t("instance.updates.appNote", "The app installs them after 10 minutes in the background.")
                 : t("instance.updates.manualNote", "Nothing installs until an admin presses Update now.")
             }
             control={

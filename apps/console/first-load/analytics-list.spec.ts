@@ -225,7 +225,8 @@ for (const width of [1440, 1000])
     browser,
     answers,
   }) => {
-    test.setTimeout(120_000);
+    // Every wait below has a limit of its own. All 60 switches together take WebKit one to two minutes, by the machine.
+    test.setTimeout(240_000);
     const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
     const tab = await context.newPage();
     tab.setDefaultTimeout(10_000);
