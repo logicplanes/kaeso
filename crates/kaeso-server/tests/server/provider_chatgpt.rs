@@ -15,8 +15,7 @@ use kaeso_testkit::oauth::{Fault, MockOAuth, Reply};
 use kaeso_testkit::services::TestServices;
 use serde_json::{Value, json};
 
-const USAGE: &str =
-    "Your ChatGPT plan's usage limit is reached. Review it at https://chatgpt.com/settings/usage.";
+const USAGE: &str = "Your ChatGPT plan has reached a usage limit, or Kaeso has used up its share of the plan. See when it resets, or change Kaeso's share, at https://chatgpt.com/settings/usage.";
 const SIGNED_OUT: &str = "The ChatGPT account of this project's OpenAI key is signed out. Ask an organization admin to sign in again under Providers.";
 const HELLO: &str = "Hi there! How can I assist you today?";
 

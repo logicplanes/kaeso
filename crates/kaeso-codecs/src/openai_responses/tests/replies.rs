@@ -188,6 +188,10 @@ fn error_kinds_of_the_fixtures() {
         ErrorKind::Billing
     );
     assert_eq!(
+        kind("subscription-sharing-workplace-limit-429", 429),
+        ErrorKind::Billing
+    );
+    assert_eq!(
         kind("codex-spend-limit-reached-429", 429),
         ErrorKind::Billing
     );
@@ -272,7 +276,7 @@ fn codex_reads_a_final_refusal_of_kaesos_own_in_its_gateway_shape_and_other_apps
 
     let plan = KppError::new(
         ErrorKind::RateLimited,
-        "Your ChatGPT plan's usage limit is reached. Review it at https://chatgpt.com/codex/settings/usage.",
+        "Your ChatGPT plan has reached a usage limit, or Kaeso has used up its share of the plan. See when it resets, or change Kaeso's share, at https://chatgpt.com/settings/usage.",
     )
     .with_status(429)
     .with_retry(kaeso_kpp::Retry::AfterReset);

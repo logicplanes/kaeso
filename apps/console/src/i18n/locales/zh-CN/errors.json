@@ -665,7 +665,7 @@
   "errors.modelApi.accountNoImages": "{product} 账户无法生成图片。请改为在此项目中使用 {provider} 的 API 密钥。",
   "errors.modelApi.accountNoSpeech": "{product} 账户无法生成语音。请改为在此项目中使用 {provider} 的 API 密钥。",
   "errors.modelApi.accountNoTranscription": "{product} 账户无法转写音频。请改为在此项目中使用 {provider} 的 API 密钥。",
-  "errors.modelApi.planUsageLimit": "您的 {product} 套餐已达到用量上限。请在 {url} 查看。",
+  "errors.modelApi.planUsageLimit": "您的 {product} 套餐已达到用量上限，或 Kaeso 已用完其在该套餐中的份额。请在 {url} 查看何时重置，或更改 Kaeso 的份额。",
   "errors.accountNeedsApiKey": "{provider} 的 {api} 需要 API 密钥；此项目为其使用的密钥是 {product} 账户。",
   "errors.accountNoApiAccess": "此 {product} 套餐不含 API 访问权限；请改为添加 API 密钥。",
   "errors.modelApi.accountNoApiAccess": "此项目 {provider} 密钥的 {product} 套餐不含 API 访问权限。请组织管理员在“服务商”中添加 API 密钥。",

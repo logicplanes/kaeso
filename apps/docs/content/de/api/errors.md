@@ -406,7 +406,7 @@ Das `Content-Encoding` des Bodys ist weder `gzip`, `x-gzip` noch `zstd`, oder es
 #### 429
 
 - Ein Ratenlimit oder Budget ist erreicht, oder die Anfrage könnte mehr kosten, als davon übrig ist, und die Meldung nennt es. Bei einem aufgebrauchten Budget nennt sie, wann es zurückgesetzt wird, und `Retry-After` ebenso.
-- Das Abo eines Kontos hat sein Nutzungslimit erreicht. Die Meldung verlinkt die Nutzungsseite des Abos.
+- Das Abo eines Kontos hat ein Nutzungslimit erreicht, oder Kaeso hat seinen Anteil am Abo verbraucht. Die Meldung verlinkt die Nutzungsseite des Abos.
 - Von Ihrer Adresse kamen zu viele Anfragen mit unbekannten Schlüsseln.
 
 #### 500

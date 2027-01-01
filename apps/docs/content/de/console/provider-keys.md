@@ -107,7 +107,8 @@ Ein ChatGPT-Konto bedient Anfragen nach den Regeln von OpenAI für die Nutzung v
 - Bilder, Sprachausgabe, Transkriptionen, Embeddings und Token-Zählungen brauchen einen API-Schlüssel; für das Konto lehnt Kaeso sie ab, bevor etwas gesendet wird, und der Fehler sagt das.
 - Subagenten von Codex funktionieren: Kaeso macht aus den Nachrichten zwischen den Agenten, die die Route des Abos ablehnt, Items, die sie annimmt ([Agentennachrichten von Codex](../development/kpp/codex.md#agentennachrichten)).
 - Ein Abo nimmt in einem Gespräch Text, Bilder und Dateien an. Ein Gespräch mit Audio, einem erzeugten Bild oder einer verschlüsselten Tool-Ausgabe geht zum nächsten Schlüssel des Projekts, etwa einem API-Schlüssel; ohne weiteren Schlüssel erhalten Apps den Fehler von OpenAI.
-- Ist das Nutzungslimit des Abos erreicht, gehen Anfragen zum nächsten Schlüssel des Projekts. Ohne weiteren Schlüssel erhalten Apps eine `429`, die auf die [Nutzungseinstellungen von ChatGPT](https://chatgpt.com/settings/usage) verweist.
+- ChatGPT begrenzt, wie viel der wöchentlichen Nutzung des Abos jede App verbrauchen darf. Um den Anteil von Kaeso zu ändern, öffnen Sie in ChatGPT **Settings > Usage** und wählen unter **App limits** bei Kaeso **Manage limits**. Kaeso kann diesen Anteil nicht sehen. In einem Workspace von ChatGPT Business kann auch ein Admin ein Limit setzen, das nur ein Admin erhöhen kann.
+- Erreicht das Abo ein Nutzungslimit oder ist der Anteil von Kaeso verbraucht, gehen Anfragen zum nächsten Schlüssel des Projekts. Ohne weiteren Schlüssel erhalten Apps eine `429`, die beide Ursachen nennt und auf die [Nutzungseinstellungen von ChatGPT](https://chatgpt.com/settings/usage) verweist.
 - **Verfügbarkeit prüfen** bietet nur die Modelle an, die das Konto für sein Abo listet.
 
 ### Mit einem Grok-Konto anmelden

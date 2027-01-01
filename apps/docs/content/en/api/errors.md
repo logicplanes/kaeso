@@ -406,7 +406,7 @@ The body's `Content-Encoding` is not `gzip`, `x-gzip` or `zstd`, or names more t
 #### 429
 
 - A rate limit or budget is reached, or the request could cost more than what's left of one, and the message names it. For a used-up budget, the message says when it resets, and so does `Retry-After`.
-- An account's plan reached its usage limit. The message links to the plan's usage page.
+- An account's plan reached a usage limit, or Kaeso used up its share of the plan. The message links to the plan's usage page.
 - Too many requests with unknown keys came from your address.
 
 #### 500

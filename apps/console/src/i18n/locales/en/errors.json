@@ -683,7 +683,7 @@
   "errors.modelApi.notAtThisAddress": "This address doesn't serve the model API; send requests to {api_origin}.",
   "errors.modelApi.notCached": "No cached reply answers this request, and `only-if-cached` keeps it from the provider.",
   "errors.modelApi.permissionRefused": "The provider doesn't allow this request with this project's provider key, for example for this model, plan or region. Ask an organization admin to check it under Providers.",
-  "errors.modelApi.planUsageLimit": "Your {product} plan's usage limit is reached. Review it at {url}.",
+  "errors.modelApi.planUsageLimit": "Your {product} plan has reached a usage limit, or Kaeso has used up its share of the plan. See when it resets, or change Kaeso's share, at {url}.",
   "errors.modelApi.platformKey": "Org platform keys manage Kaeso through the Platform API and cannot call models. Use a project API key.",
   "errors.modelApi.platformOnly": "This API key has Platform API access only. Create a key with inference access to call models.",
   "errors.modelApi.prepare": "Kaeso cannot prepare the call to the provider.",

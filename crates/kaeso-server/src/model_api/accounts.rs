@@ -109,11 +109,15 @@ pub(super) fn plan_limit(account: Option<AccountSignIn>, err: &KppError) -> Opti
     match account.and_then(|a| a.usage_url.map(|url| (a.product, url))) {
         Some((product, url)) if err.kind == ErrorKind::Billing => {
             // A plan's usage limit lasts until the plan resets, hours later; a wait the provider
-            // named still holds the account that long.
+            // named still holds the account that long. OpenAI's code doesn't say whether the plan
+            // or only Kaeso's share of it is used up, so the message names both
+            // (https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery).
             let mut limited = error(
                 ErrorKind::RateLimited,
                 429,
-                format!("Your {product} plan's usage limit is reached. Review it at {url}."),
+                format!(
+                    "Your {product} plan has reached a usage limit, or Kaeso has used up its share of the plan. See when it resets, or change Kaeso's share, at {url}."
+                ),
             )
             .with_retry(kaeso_kpp::Retry::AfterReset);
             limited.retry_after = err.retry_after;
