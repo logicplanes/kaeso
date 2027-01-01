@@ -53,7 +53,7 @@ export async function errorFromResponse(response: Response): Promise<ApiError> {
     return new ApiError({
       type: error.type as ErrorType,
       status: response.status,
-      message: await translateGatewayMessage(error.message),
+      message: await translateGatewayMessage(error.message, error.type),
       param: error.param ?? null,
       requestId,
       right: error.right ?? null,
@@ -73,6 +73,6 @@ export async function errorFromResponse(response: Response): Promise<ApiError> {
 
 export const networkError = () => new ApiError({ type: "network", status: 0, message: t("common.unreachable", "Can't reach the gateway; try again.") });
 
-export async function translateGatewayMessage(message: string): Promise<string> {
-  return locale() === "en" ? message : (await import("~/i18n/translated")).gatewayMessage(message);
+export async function translateGatewayMessage(message: string, type?: string): Promise<string> {
+  return locale() === "en" ? message : (await import("~/i18n/translated")).gatewayMessage(message, type);
 }

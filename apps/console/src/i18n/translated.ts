@@ -66,12 +66,13 @@ export const errorTexts = (): Promise<boolean> => {
 export const lateTexts = (): Promise<boolean> => partTexts("late");
 
 /** A gateway message in the console's language, or as the gateway wrote it when the translations can't load. */
-export async function gatewayMessage(message: string): Promise<string> {
+export async function gatewayMessage(message: string, type?: string): Promise<string> {
   // Everyone who opens the console signed out gets this one, which is no reason to load the others.
-  if (message === "Sign in first.") return t("errors.signInFirst", "Sign in first.");
+  if ((!type || type === "authentication") && message === "Sign in first.") return t("errors.signInFirst", "Sign in first.");
   try {
     const { loadGatewayErrors } = await import("~/api/gateway-rules");
-    return (await loadGatewayErrors()).rules.translateMessage(message);
+    const { rules, language } = await loadGatewayErrors();
+    return rules.translateMessage(message, language ? type : undefined);
   } catch {
     return message;
   }
