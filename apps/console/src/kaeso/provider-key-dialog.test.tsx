@@ -1751,6 +1751,23 @@ describe("ProviderKeyDialog", () => {
     ]);
   });
 
+  it("closes a waiting tab instead of opening the provider after the dialog is gone", async () => {
+    const { tab } = newTab();
+    let respond: (attempt: unknown) => void = () => {};
+    on("POST", `${CREDENTIALS}/oauth`, () => new Promise((resolve) => (respond = resolve)));
+    const { user, dialog, unmount } = await open();
+    await choose(user, dialog, "OpenAI");
+    await user.click(within(dialog).getByRole("radio", { name: /^ChatGPT account/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await user.type(await within(dialog).findByRole("textbox", { name: "Name" }), "Plan");
+    await user.click(within(dialog).getByRole("button", { name: "Continue with ChatGPT" }));
+    await waitFor(() => expect(requests("POST", `${CREDENTIALS}/oauth`)).toHaveLength(1));
+    unmount();
+    await act(async () => respond(ATTEMPT));
+    await waitFor(() => expect(tab.close).toHaveBeenCalledTimes(1));
+    expect(tab.location.href).toBe("");
+  });
+
   it("drops a sign-in that was still starting when its name changed", async () => {
     const { tab } = newTab();
     let respond: (attempt: unknown) => void = () => {};
@@ -2075,6 +2092,22 @@ describe("ProviderKeyDialog", () => {
     expect(within(dialog).getByRole("status")).toHaveTextContent("This sign-in ended; get a new code to try again.");
     await later(30000);
     expect(polled()).toHaveLength(3);
+  });
+
+  it("keeps the key form open when an earlier device check succeeds after switching methods", async () => {
+    let answer: (reply: unknown) => void = () => undefined;
+    on("POST", `${CREDENTIALS}/oauth/:attempt`, () => new Promise((resolve) => (answer = resolve)));
+    const { dialog, onClose } = await waitingForGrok();
+    await later(5000);
+    expect(polled()).toHaveLength(1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Back" }));
+    await later(0);
+    fireEvent.click(within(dialog).getByRole("radio", { name: /^API key/ }));
+    await later(0);
+    answer(grokKey);
+    await later(0);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(within(dialog).getByRole("radio", { name: /^API key/ })).toHaveAttribute("aria-checked", "true");
   });
 
   it("drops a Grok check that was still on its way when the name changed", async () => {

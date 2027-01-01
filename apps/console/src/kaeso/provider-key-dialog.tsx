@@ -44,7 +44,14 @@ function methodOf(replace: CredentialView | undefined): Method {
   if (isAws(replace.auth_method)) return replace.auth_method;
   return "account";
 }
-type Begin = { tab: Window | null; inputs: number };
+type Begin = { tab: Window | null };
+type SignIn = {
+  started: AccountAttempt;
+  blocked: boolean;
+  every: number;
+  deadline: number;
+  ended: boolean;
+};
 
 function keyHelp(provider: ProviderView | undefined): ReactNode {
   if (!provider) return t("kaeso.providerKey.help", "Paste the provider's API key.");
@@ -127,20 +134,22 @@ export function ProviderKeyDialog({
   const [gatewayId, setGatewayId] = useState("");
   const [endpoint, setEndpoint] = useState("");
   const unsaved = useEdited([name, secret, aws, principal, accountId, gatewayId, endpoint]);
-  const [attempt, setAttempt] = useState<AccountAttempt | null>(null);
-  const [blocked, setBlocked] = useState(false);
+  const [signIn, setSignIn] = useState<SignIn | null>(null);
+  const attempt = signIn?.started;
   const [callback, setCallback] = useState("");
-  const inputs = useRef(0);
+  const [now, setNow] = useState(() => Date.now());
+  // Mutation callbacks can outlive the dialog or arrive after a different sign-in started.
+  const active = useRef<Begin | string | null>(null);
+  const cancel = () => {
+    if (active.current && typeof active.current !== "string") active.current.tab?.close();
+    active.current = null;
+  };
+  useEffect(() => cancel, []);
   const forgetAttempt = () => {
-    inputs.current += 1;
-    setAttempt(null);
+    cancel();
+    setSignIn(null);
     setCallback("");
   };
-  const [every, setEvery] = useState(0);
-  const [polls, setPolls] = useState(0);
-  const [ended, setEnded] = useState<"ended" | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-  const [deadline, setDeadline] = useState(0);
   const chosen = provider ?? "";
   const label = provider ? providers.name(provider) : "";
   const known = provider ? providers.get(provider) : undefined;
@@ -164,7 +173,7 @@ export function ProviderKeyDialog({
   const scopes = entraId?.scopes ?? [];
   const chosenLocation = location ?? serviceAccount?.default_location ?? "";
   const device = attempt?.device ?? null;
-  const left = attempt ? deadline - now : 0;
+  const left = signIn ? signIn.deadline - now : 0;
   const current = provider ? keys.find((k) => k.provider === provider && k.is_default) : undefined;
   const choices = useMemo(
     () =>
@@ -185,22 +194,25 @@ export function ProviderKeyDialog({
         }),
       );
     },
-    onSuccess: (started, { tab, inputs: asked }) => {
-      if (asked !== inputs.current) {
-        tab?.close();
-        return;
-      }
-      setAttempt(started);
+    onSuccess: (started, request) => {
+      if (request !== active.current) return;
+      active.current = started.attempt;
+      const { tab } = request;
+      const received = receivedAt();
       setCallback("");
-      setBlocked(!tab);
-      setEnded(null);
-      setNow(Date.now());
-      setDeadline(Date.now() + started.expires_in * 1000);
-      setEvery(started.device?.interval ?? 0);
+      setNow(received);
+      setSignIn({ started, blocked: !tab, ended: false, deadline: received + started.expires_in * 1000, every: started.device?.interval ?? 0 });
       if (tab && started.authorize_url) tab.location.href = started.authorize_url;
     },
-    onError: (_error, { tab }) => tab?.close(),
+    onSettled: (_started, error, request) => {
+      if (error && request === active.current) cancel();
+    },
   });
+  const start = (tab: Window | null) => {
+    const request = { tab };
+    active.current = request;
+    begin.mutate(request);
+  };
   const added = (k: CredentialView) => {
     setSecret("");
     setCallback("");
@@ -216,12 +228,6 @@ export function ProviderKeyDialog({
     onSaved?.(k);
     onClose();
   };
-  const answered = (answer: CredentialView | AccountPending, received: number) => {
-    if (!pending(answer)) return added(answer);
-    setEvery(answer.interval);
-    setDeadline(received + answer.expires_in * 1000);
-    setPolls((n) => n + 1);
-  };
   const poll = useApiMutation({
     mutationFn: async (at: string) => {
       const answer = replace
@@ -235,27 +241,29 @@ export function ProviderKeyDialog({
       return { answer, received: receivedAt() };
     },
     invalidates: [["orgs", org, "credentials"]],
-    onSuccess: ({ answer, received }, at) => {
-      if (at === attempt?.attempt || !pending(answer)) answered(answer, received);
+    onSuccess: ({ answer, received }, asked) => {
+      if (asked !== active.current) return;
+      if (!pending(answer)) return added(answer);
+      setSignIn((s) => s && { ...s, every: answer.interval, deadline: received + answer.expires_in * 1000 });
     },
-    onSettled: (_answer, error, at) => {
-      if (!error || at !== attempt?.attempt) return;
-      if (isApiError(error) && error.status === 400) setEnded("ended");
-      else setPolls((n) => n + 1);
+    onSettled: (_answer, error, asked) => {
+      if (!error || asked !== active.current) return;
+      const ended = isApiError(error) && error.status === 400;
+      setSignIn((s) => s && { ...s, ended });
     },
   });
-  const state: DeviceState = ended ?? (left <= 0 ? "expired" : "waiting");
+  const state: DeviceState = signIn?.ended ? "ended" : left <= 0 ? "expired" : "waiting";
   const waiting = signingIn && !!device && state === "waiting";
   const check = poll.mutate;
   useEffect(() => {
-    if (!waiting || !attempt) return;
+    if (!waiting || !signIn) return;
     const tick = window.setInterval(() => setNow(Date.now()), 1000);
-    const next = window.setTimeout(() => check(attempt.attempt), every * 1000);
+    const next = window.setTimeout(() => check(signIn.started.attempt), signIn.every * 1000);
     return () => {
       window.clearInterval(tick);
       window.clearTimeout(next);
     };
-  }, [waiting, attempt, every, polls, check]);
+  }, [waiting, signIn, check]);
   const save = useApiMutation({
     mutationFn: async () => {
       if (signingIn && attempt && replace)
@@ -599,7 +607,7 @@ export function ProviderKeyDialog({
     loading: begin.isPending,
     disabled: nameMissing,
     ...(nameMissing ? { disabledReason: t("kaeso.providerKey.nameBlocked", "Give the key a name") } : {}),
-    onClick: () => begin.mutate({ tab: null, inputs: inputs.current }),
+    onClick: () => start(null),
   };
   const deviceStep: DialogStep = {
     id: "account",
@@ -625,7 +633,7 @@ export function ProviderKeyDialog({
             device={device}
             product={product}
             left={left}
-            every={every}
+            every={signIn?.every ?? 0}
             state={state}
             renew={
               <Button size="sm" {...askForCode}>
@@ -656,13 +664,13 @@ export function ProviderKeyDialog({
           loading={begin.isPending}
           disabled={nameMissing}
           {...(nameMissing ? { disabledReason: t("kaeso.providerKey.nameBlocked", "Give the key a name") } : {})}
-          onClick={() => begin.mutate({ tab: openBlankTab(), inputs: inputs.current })}
+          onClick={() => start(openBlankTab())}
         >
           {t("kaeso.providerKey.continueWith", "Continue with {product}", { product })}
         </Button>
         {attempt?.authorize_url && (
           <>
-            {blocked && (
+            {signIn?.blocked && (
               <Link href={attempt.authorize_url} variant="action" external>
                 {t("kaeso.providerKey.openSignIn", "Open the {product} sign-in page", { product })}
               </Link>
