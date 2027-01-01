@@ -135,7 +135,7 @@ describe("an announcement", () => {
     expect(await screen.findByRole("dialog", { name: "While it was closed" })).toBeInTheDocument();
   });
 
-  it("leads with each button to its own page, and the next one begins at its top with the dialog in focus", async () => {
+  it("leads with each button to its own page and stays, and the next one begins at its top with the dialog in focus", async () => {
     const [one, two] = ["one", "two"].map((n) => announcement(n, { button: { label: `Button ${n}`, url: `https://example.com/${n}` } })) as [
       ReturnType<typeof announcement>,
       ReturnType<typeof announcement>,
@@ -146,17 +146,20 @@ describe("an announcement", () => {
     expect(within(dialog).getByRole("group", { name: "one" }), "the keys scroll the text, and Enter leads nowhere").toHaveFocus();
     const followed: string[] = [];
     const follow = (event: MouseEvent) => {
-      const link = (event.target as Element).closest("a");
       event.preventDefault();
-      queueMicrotask(() => followed.push(String(link?.href)));
+      followed.push(String((event.target as Element).closest("a")?.href));
     };
     document.addEventListener("click", follow);
     const top = vi.fn();
     Element.prototype.scrollTo = top;
     await user.click(within(dialog).getByRole("link", { name: /Button one/ }));
-    const next = await screen.findByRole("dialog", { name: "two" });
     document.removeEventListener("click", follow);
     expect(followed).toEqual(["https://example.com/one"]);
+    await settled();
+    expect(screen.getByRole("dialog", { name: "one" })).toBeInTheDocument();
+    expect(seen(one)).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: "Next" }));
+    const next = await screen.findByRole("dialog", { name: "two" });
     expect(within(next).getByRole("group", { name: "two" })).toHaveFocus();
     expect(top).toHaveBeenCalledWith(0, 0);
     expect(within(next).getByRole("link", { name: /Button two/ })).toHaveAttribute("href", "https://example.com/two");
@@ -245,12 +248,18 @@ describe("an announcement", () => {
     expect(within(dialog).getByRole("presentation")).toHaveAttribute("src", `/platform/v1/me/announcements/pictures/${HASH}`);
   });
 
-  it("closes behind the last one's button, which counts as an answer", async () => {
+  it("waits until somebody closes it: a press beside it and its link leave it open and unseen", async () => {
     const only = announcement("Only", { button: { label: "Go", url: "https://example.com/" } });
     announced(only);
     const { user } = await renderApp(PATH);
     const dialog = await screen.findByRole("dialog", { name: "Only" });
     await user.click(within(dialog).getByRole("link", { name: /Go/ }));
+    for (const beside of document.querySelectorAll("[data-base-ui-inert], [role=presentation]")) await user.click(beside);
+    await user.click(document.body);
+    await settled();
+    expect(screen.getByRole("dialog", { name: "Only" })).toBeInTheDocument();
+    expect(seen(only)).toHaveLength(0);
+    await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await waitFor(() => expect(seen(only)).toHaveLength(1));
   });

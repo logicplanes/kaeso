@@ -10,7 +10,7 @@ It is for news alone. New releases stay under **Updates** and in **What's new in
 
 ## When it shows
 
-- **Once a person.** Whoever closed it, went on with **Next** or pressed its button has seen it, in every browser and app they sign in to. Whoever only closed the tab sees it again.
+- **Once a person.** Whoever closed it or went on with **Next** has seen it, in every browser and app they sign in to. Until then it stays open: a press beside it doesn't close it, and neither does its button, which opens a page in a tab of its own. Whoever only closed the tab sees it again.
 - **Only when they open Kaeso.** In a browser that is the first tab of the console, not one opened beside it; in the app for Windows or Linux it is when it starts, and in the app for Mac also when its closed window opens again. An announcement that arrives while someone works waits until they open Kaeso the next time, and so does one that comes after they have already clicked or typed.
 - **After everything else.** When **What's new in Kaeso** or the question about the usage report shows, the announcement waits for the next time.
 - **Until its last day.** Each one ends on a day its maintainers choose. After that nobody sees it, and the gateway deletes it.

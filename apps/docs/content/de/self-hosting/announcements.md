@@ -10,7 +10,7 @@ Hier kommen nur Neuigkeiten. Neue Releases bleiben unter **Updates** und in **Ne
 
 ## Wann sie erscheinen
 
-- **Einmal für jede Person.** Wer sie geschlossen, mit **Weiter** weitergeblättert oder ihren Button gedrückt hat, hat sie gesehen, in jedem Browser und jeder App, in der er angemeldet ist. Wer nur den Tab geschlossen hat, sieht sie noch einmal.
+- **Einmal für jede Person.** Wer sie geschlossen oder mit **Weiter** weitergeblättert hat, hat sie gesehen, in jedem Browser und jeder App, in der er angemeldet ist. Bis dahin bleibt sie offen: Ein Klick daneben schließt sie nicht, und auch ihr Button nicht, der eine Seite in einem eigenen Tab öffnet. Wer nur den Tab geschlossen hat, sieht sie noch einmal.
 - **Nur beim Öffnen von Kaeso.** Im Browser ist das der erste Tab der Konsole, nicht einer, der daneben geöffnet wird; in der App für Windows oder Linux, wenn sie startet, und in der App für Mac auch, wenn ihr geschlossenes Fenster wieder aufgeht. Eine Ankündigung, die mitten in der Arbeit ankommt, wartet, bis die Person Kaeso das nächste Mal öffnet, ebenso eine, die erst nach einem Klick oder Tastendruck kommt.
 - **Nach allem anderen.** Wenn **Neu in Kaeso** oder die Frage nach dem Nutzungsbericht erscheint, wartet die Ankündigung auf das nächste Mal.
 - **Bis zu ihrem letzten Tag.** Jede endet an einem Tag, den die Entwickler festlegen. Danach sieht sie niemand mehr, und das Gateway löscht sie.
