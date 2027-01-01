@@ -27,6 +27,8 @@ export interface ProjectPage {
   icon: IconData;
   path: string;
   right: string;
+  /** Rights that open the page too, for what is the person's own on it. */
+  ownRights?: readonly string[];
   /** The letter that opens the page after `g`; the shortcuts, the palette, the sidebar and the shortcut sheet all read it. */
   key: string;
   group: ProjectGroup;
@@ -79,7 +81,16 @@ export const PROJECT_PAGES: ProjectPage[] = [
   },
   // Datasets are a tab of Evals, so the entry shows to whoever may see datasets; the runs tab needs `evals.view` too.
   { id: "evals", label: () => t("shell.page.evals", "Evals"), icon: icons.evals, path: "evals", right: "datasets.view", key: "j", group: "use" },
-  { id: "keys", label: () => t("shell.page.apiKeys", "API keys"), icon: icons.key, path: "keys", right: "keys.all.view", key: "k", group: "gateway" },
+  {
+    id: "keys",
+    label: () => t("shell.page.apiKeys", "API keys"),
+    icon: icons.key,
+    path: "keys",
+    right: "keys.all.view",
+    ownRights: ["keys.own.create", "keys.own.manage"],
+    key: "k",
+    group: "gateway",
+  },
   { id: "models", label: () => t("common.models", "Models"), icon: icons.model, path: "models", right: "models.view", key: "m", group: "gateway" },
   { id: "prompts", label: () => t("shell.page.prompts", "Prompts"), icon: icons.prompt, path: "prompts", right: "prompts.view", key: "n", group: "gateway" },
   { id: "tools", label: () => t("shell.page.tools", "Tools"), icon: icons.tools, path: "tools", right: "tools.view", key: "t", group: "gateway" },
@@ -122,6 +133,11 @@ export const PROJECT_PAGES: ProjectPage[] = [
     group: "administration",
   },
 ];
+
+export const mayOpen = (page: ProjectPage, rights: Pick<ReadonlySet<string>, "has">): boolean =>
+  [page.right, ...(page.ownRights ?? [])].some((right) => rights.has(right));
+
+export const mayOpenKeys = (rights: Pick<ReadonlySet<string>, "has">): boolean => PROJECT_PAGES.some((p) => p.id === "keys" && mayOpen(p, rights));
 
 export const projectPath = (org: string, project: string) => `/orgs/${org}/projects/${project}`;
 

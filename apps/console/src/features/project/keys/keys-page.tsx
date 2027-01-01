@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AppFrame, Button, Combobox, Empty, icons, KeyDisplay, Link, List, Menu, Select, Text, Toolbar, type ListGroup } from "@logicplanes/kaeso-ui";
-import { allKeysQuery, keyFilter } from "~/api/queries/keys";
+import { keyFilter } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { accessLabel, keyStateLabel } from "~/format/labels";
 import { expiryDue, expiryText } from "./expiry";
@@ -11,6 +11,7 @@ import { ScopeTabs } from "~/kaeso/scope-tabs";
 import { LoadFailed } from "~/features/org/load-failed";
 import { ProjectHeader } from "~/shell/project-header";
 import { Reach, onPress } from "~/shell/on-press";
+import { useKeyReads } from "./key-reads";
 import { KeyBody, KeySheet } from "./key-sheet";
 import { asKeyState, serviceAccountName, usePartyLabel } from "./party";
 import { useProjectRights } from "~/auth/rights";
@@ -46,11 +47,13 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
   const rights = useProjectRights(org, project);
   const [creating, setCreating] = useState(!!search.create);
   const [connecting, setConnecting] = useState(false);
-  const owner = search.owner;
+  const reads = useKeyReads(org, project);
+  const { everyones } = reads;
+  const owner = everyones ? search.owner : undefined;
   const scope = search.scope ?? "active";
-  const keys = useQuery(allKeysQuery(org, project, keyFilter({ owner, archived: scope !== "active" })));
-  const seesMembers = rights.has("project.members.view");
-  const seesAccounts = rights.has("service_accounts.view");
+  const keys = useQuery(reads.list(keyFilter({ owner, archived: scope !== "active" })));
+  const seesMembers = everyones && rights.has("project.members.view");
+  const seesAccounts = everyones && rights.has("service_accounts.view");
   const members = useQuery({ ...projectMembersQuery(org, project), enabled: seesMembers });
   const accounts = useQuery({ ...serviceAccountsQuery(org, project), enabled: seesAccounts });
   // The owner filter takes its place from the first frame, so the sort and the search beside it never move when the lists arrive.
@@ -79,7 +82,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
     setSearch({ owner: undefined });
   };
   // Not even an archived one, so there is nothing to choose between.
-  const nothing = useQuery({ ...allKeysQuery(org, project, { include_archived: true }), enabled: !owner }).data?.length === 0;
+  const nothing = useQuery({ ...reads.list({ include_archived: true }), enabled: !owner }).data?.length === 0;
   const bare = nothing || (keys.isSuccess && keys.data.length === 0 && !narrowed && scope !== "archived");
   const usage = useRowUsage(
     org,
@@ -119,13 +122,14 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                     {accessLabel("platform")}
                   </Text>
                 )}
-                {who.waits ? (
-                  <NameOnItsWay />
-                ) : (
-                  <Text variant="small" tone="secondary" truncate>
-                    {who.name}
-                  </Text>
-                )}
+                {everyones &&
+                  (who.waits ? (
+                    <NameOnItsWay />
+                  ) : (
+                    <Text variant="small" tone="secondary" truncate>
+                      {who.name}
+                    </Text>
+                  ))}
               </span>
             ) : (
               <KeyDisplay redacted={tail} state={asKeyState(k.state)} stateBadge={false} copy={false} />
@@ -136,8 +140,8 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
               usage.cells(k.id, k.name)
             ) : (
               <span className="flex items-center gap-24">
-                {!owners && picture}
-                {owners && (
+                {everyones && !owners && picture}
+                {everyones && owners && (
                   <span className="flex w-140 min-w-0 items-center gap-8">
                     {picture}
                     {who.waits ? (
@@ -198,7 +202,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
   );
 
   const more = [
-    ...(rights.has("keys.all.view")
+    ...(everyones
       ? [{ label: t("keys.identityProviderTokens", "Identity provider tokens"), icon: icons.session, run: () => setSearch({ tokenEntry: "all" }) }]
       : []),
     ...(!bare && rights.has("keys.own.create")
@@ -301,10 +305,10 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
               activeRowId={search.key}
               onOpen={(item) => setSearch({ key: item.id })}
               headings={{
-                title: t("keys.heading.key", "Key"),
+                title: everyones ? t("keys.heading.key", "Key") : t("account.yourKeys", "Your keys"),
                 meta: (
                   <span className="flex items-center gap-24">
-                    {owners && <span className="w-140">{t("keys.heading.owner", "Owner")}</span>}
+                    {everyones && owners && <span className="w-140">{t("keys.heading.owner", "Owner")}</span>}
                     {usage.headings}
                     {!tight && <span className="w-140 text-right">{t("keys.heading.expires", "Expires")}</span>}
                   </span>

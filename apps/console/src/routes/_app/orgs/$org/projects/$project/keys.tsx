@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { allKeysQuery, keyFilter } from "~/api/queries/keys";
+import { keyFilter } from "~/api/queries/keys";
 import { unlessShown } from "~/api/unless-shown";
 import { modelTokensQuery } from "~/api/queries/model-tokens";
+import { loadedProjectRights, useProjectRights } from "~/auth/rights";
+import { sessionQuery } from "~/auth/session";
+import { keyReads } from "~/features/project/keys/key-reads";
 import { KeyBody } from "~/features/project/keys/key-sheet";
 import { KeysPage, type KeysSearch } from "~/features/project/keys/keys-page";
 import { ModelTokensPage } from "~/features/project/keys/model-tokens";
@@ -23,12 +26,14 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/keys")({
     return { owner, archived: !!scope, tokens: !!tokenEntry };
   },
   loader: async ({ context, params, deps, cause, location }) => {
-    if (deps.tokens) {
+    const rights = loadedProjectRights(context.queryClient, params.org, params.project);
+    if (deps.tokens && rights.has("keys.all.view")) {
       await Promise.all([ModelTokensPage.preload(), context.queryClient.prefetchQuery(modelTokensQuery(params.org, params.project))]);
       return;
     }
     if (keysSearch(location.search).key) KeyBody.preload();
-    const keys = allKeysQuery(params.org, params.project, keyFilter(deps));
+    const session = await context.queryClient.ensureQueryData(sessionQuery);
+    const keys = keyReads(params.org, params.project, rights, session.user.id).list(keyFilter(deps));
     await unlessShown(context.queryClient, cause, keys, keys.queryKey.slice(0, -1));
   },
   component: Keys,
@@ -37,6 +42,7 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/keys")({
 function Keys() {
   const { org, project } = Route.useParams();
   const search = Route.useSearch({ select: keysSearch, structuralSharing: true });
-  if (search.tokenEntry) return <ModelTokensPage org={org} project={project} tokenId={search.tokenEntry} />;
+  const everyones = useProjectRights(org, project).has("keys.all.view");
+  if (search.tokenEntry && everyones) return <ModelTokensPage org={org} project={project} tokenId={search.tokenEntry} />;
   return <KeysPage org={org} project={project} search={search} />;
 }

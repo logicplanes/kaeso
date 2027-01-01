@@ -13,6 +13,7 @@ import {
   signedOut,
   user as person,
   whoAmI,
+  without,
 } from "~/test/fixtures";
 import { credential, notifications } from "~/test/fixtures/org";
 import { available, key } from "~/test/fixtures/instance-account";
@@ -43,7 +44,7 @@ const names = (part: HTMLElement) =>
 
 describe("the sidebar in a project", () => {
   it("lists the project's pages the person holds rights for under its name", async () => {
-    signedIn({ projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "keys.all.view" && r !== "project.audit_log.view") });
+    signedIn({ projectRights: without("keys.all.view", "keys.own.create", "keys.own.manage", "project.audit_log.view") });
     on("GET", "orgs/:org/projects/:project/limits", page([]));
     await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
@@ -713,6 +714,34 @@ describe("creating from the sidebar", () => {
     signedIn({ projectRights: ["limits.view"] });
     await act(() => queryClient.invalidateQueries());
     await waitFor(() => expect(within(nav).queryByRole("button", { name: /^Create/ })).not.toBeInTheDocument());
+  });
+
+  it("leads to the keys page, creates a key and says when one expires for someone who sees only their own keys", async () => {
+    signedIn({ projectRights: ["limits.view", "keys.own.create"] });
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    on("GET", "me/keys", page([key({ project_id: PROJECT, state: "active", expires_at: new Date(Date.now() + 86_400_000).toISOString() })]));
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    const link = await within(nav).findByRole("link", { name: "API keys: one of your keys expires within 7 days" }, { timeout: 4000 });
+    expect(link).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}/keys`);
+    await user.click(within(nav).getByRole("button", { name: "Create key" }));
+    expect(await screen.findByRole("dialog", { name: "Create key" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${PROJECT}/keys`);
+  });
+
+  it("keeps the keys page as the project's last one, and a key under Recent, for someone who sees only their own keys", async () => {
+    signedIn({ projectRights: ["limits.view", "keys.own.create"] });
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const href = `/orgs/${ORG}/projects/${PROJECT}/keys`;
+    window.localStorage.setItem("kaeso:areas", JSON.stringify({ [ORG]: { project: `${PROJECT}/keys` } }));
+    window.localStorage.setItem("kaeso:recent", JSON.stringify([{ kind: "key", id: "key_web", label: "checkout-web", href: `${href}?key=key_web` }]));
+    window.localStorage.setItem("kaeso:last", JSON.stringify({ org: ORG, project: PROJECT }));
+    const { router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    expect(await within(nav).findByRole("link", { name: "checkout-web" })).toHaveAttribute("href", `${href}?key=key_web`);
+    window.localStorage.setItem("kaeso:areas", JSON.stringify({ [ORG]: { project: `${PROJECT}/keys` } }));
+    await act(() => router.navigate({ href: `/orgs/${ORG}/projects` }));
+    await waitFor(() => expect(within(railOf(nav)).getByRole("link", { name: "Project" })).toHaveAttribute("href", href));
   });
 
   it("creates a project from the heading of the projects, only for people who may", async () => {

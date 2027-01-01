@@ -3,16 +3,16 @@ import { useQuery } from "@tanstack/react-query";
 import { Button, Skeleton } from "@logicplanes/kaeso-ui";
 import type { CatalogueModelView } from "~/api/generated/types";
 import { orgCredentialsQuery } from "~/api/queries/credentials";
-import { allKeysQuery } from "~/api/queries/keys";
 import { catalogueQuery } from "~/api/queries/models";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { useProjectRights } from "~/auth/rights";
 import { useOrgRights } from "~/auth/session";
+import { useKeyReads } from "~/features/project/keys/key-reads";
 import { t } from "~/i18n";
 import { Late } from "~/shell/late";
 import { lazyReady } from "~/shell/lazy-ready";
 import { Missing } from "~/shell/missing";
-import { orgPath, projectPath } from "~/shell/pages";
+import { mayOpenKeys, orgPath, projectPath } from "~/shell/pages";
 
 // Its code comes only where somebody may see it: most who open an overview are long past their first request.
 const FirstExample = lazyReady(() => import("./first-example").then((m) => m.FirstExample));
@@ -98,7 +98,7 @@ function useExample(asks: boolean): boolean {
 function useProjectFirst(org: string, project: string, rests: boolean, never: boolean): First {
   const rights = useProjectRights(org, project);
   const models = useQuery({ ...catalogueQuery(org, project), enabled: rests && rights.has("models.view") });
-  const keys = useQuery({ ...allKeysQuery(org, project), enabled: rests && rights.has("keys.all.view") });
+  const keys = useQuery({ ...useKeyReads(org, project).list(), enabled: rests && mayOpenKeys(rights) });
   const example = useExample(rests);
   const base = projectPath(org, project);
   const step = () => {
