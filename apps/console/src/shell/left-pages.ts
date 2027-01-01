@@ -4,7 +4,7 @@ import { projectRightsQuery, useOrgRights, useSession } from "~/auth/session";
 import { readStoredJson, writeStored } from "~/storage";
 import type { LeftPages } from "./app-sidebar";
 import { AREAS_KEY, placeOf } from "./areas";
-import { ORG_AREA_PAGES, PROJECT_PAGES, orgPath, projectPath } from "./pages";
+import { ORG_AREA_PAGES, PROJECT_PAGES, mayOpen, orgPath, projectPath } from "./pages";
 import { FIRST_SETTINGS, lastSettings, settingsPageAt, useSettingsGroups, type SettingsGroup } from "./settings-groups";
 
 // Names of the console's own pages, a project's behind its id, never addresses: an organization's two areas under its id, the
@@ -42,7 +42,7 @@ export function useLeftPages(org: string | undefined, project: string | undefine
     leave(org, project, groups, pathname);
     const own = org ? storedOf(org) : undefined;
     const home = ORG_AREA_PAGES.find((p) => p.path === own?.home && rights.has(p.right));
-    const page = PROJECT_PAGES.find((p) => `${project}/${p.path}` === own?.project && (!may || may.has(p.right)));
+    const page = PROJECT_PAGES.find((p) => `${project}/${p.path}` === own?.project && (!may || mayOpen(p, may)));
     const settings = lastSettings(groups, pathname);
     onLeft({
       ...(org && home?.path ? { home: `${orgPath(org)}/${home.path}` } : {}),

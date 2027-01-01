@@ -398,6 +398,15 @@ describe("a project's overview", () => {
     expect(await screen.findByRole("heading", { name: "Nothing needs you" })).toBeInTheDocument();
   });
 
+  it("asks for a key of their own of who sees only their own keys", async () => {
+    on("GET", OF_PROJECT, overview({ today: nothing }));
+    projectData({ models: [catalogueModel()] });
+    on("GET", "me/keys", page([]));
+    withRights(ALL_ORG_RIGHTS, { projectRights: without("keys.all.view", "keys.all.create") });
+    await renderApp(projectPath());
+    expect(await screen.findByRole("link", { name: "Create key" })).toHaveAttribute("href", projectPath("keys?create=true"));
+  });
+
   it("sends the first request to any model where none answers in text, and leads to the playground", async () => {
     const drawn = catalogueModel({ model_id: "gpt-image-2.6-flare" });
     projectData({ models: [{ ...drawn, effective: { ...drawn.effective, output_modalities: ["image"] } }], keys: [apiKey()] });

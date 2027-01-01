@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryKey } from "@tanstack/react-query";
 import { api, data } from "../client";
 import { fresh } from "../fresh";
 import type { CallerAddress, KeyView, Me, NotificationSettings, SessionListItem, SsoLinks } from "../generated/types";
@@ -23,7 +23,7 @@ export const mySessionsQuery = queryOptions({
 
 export const myKeysQuery = (includeArchived: boolean) =>
   queryOptions({
-    queryKey: ["me", "keys", { includeArchived }],
+    queryKey: ["me", "keys", { includeArchived }] as QueryKey,
     queryFn: (): Promise<KeyView[]> =>
       allPages(async (after) =>
         data(await api.GET("/platform/v1/me/keys", { params: { query: { limit: 100, include_archived: includeArchived, ...(after ? { after } : {}) } } })),

@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryKey } from "@tanstack/react-query";
 import { api, data } from "../client";
 import { fresh } from "../fresh";
 import type { KeyView } from "../generated/types";
@@ -42,7 +42,7 @@ const unarchivedKeys = (keys: KeyView[]): KeyView[] => keys.filter((k) => k.stat
 
 export const allKeysQuery = (org: string, project: string, { include_archived, ...owner }: KeyFilter = {}) =>
   queryOptions({
-    queryKey: ["orgs", org, "projects", project, "keys", "all", owner],
+    queryKey: ["orgs", org, "projects", project, "keys", "all", owner] as QueryKey,
     staleTime: fresh.moving,
     queryFn: (): Promise<KeyView[]> =>
       wholeList(async (page) =>

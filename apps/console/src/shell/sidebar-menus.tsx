@@ -17,7 +17,7 @@ import { anyLegalLink } from "./legal-links";
 import { docsPage } from "~/format/docs";
 import { desktopShell, switchInstance } from "./desktop";
 import { ProjectPicture } from "~/kaeso/project-picture";
-import { PROJECT_PAGES, orgPath, projectPath } from "./pages";
+import { PROJECT_PAGES, mayOpen, orgPath, projectPath } from "./pages";
 import { forgetRecent, pinRecent, useRecent, type RecentEntity, type RecentIcons } from "./recent";
 import type { LeftPages, MarkedPages } from "./app-sidebar";
 import { placeOf } from "./areas";
@@ -193,8 +193,8 @@ export function useShownRecent(org: string, project?: string): RecentEntity[] {
   return recent.filter((r) => {
     const [, , inOrg, , inProject, page] = r.href.split(/[/?]/);
     if (inOrg !== org || !inProject || (project && inProject !== project)) return false;
-    const right = PROJECT_PAGES.find((p) => p.path === page)?.right;
-    return !!right && (requestLogs || r.kind !== "request") && (everywhere.has(right) || loadedProjectRights(client, org, inProject).has(right));
+    const at = PROJECT_PAGES.find((p) => p.path === page);
+    return !!at && (requestLogs || r.kind !== "request") && (mayOpen(at, everywhere) || mayOpen(at, loadedProjectRights(client, org, inProject)));
   });
 }
 
@@ -299,7 +299,7 @@ export function GatewayCreate({ org, project }: { org: string; project: string }
           label: t("shell.create.key", "Create key"),
           icon: icons.key,
           href: `${base}/keys?create=true`,
-          allowed: may("keys.all.view", "keys.own.create", "keys.all.create"),
+          allowed: rights.has("keys.own.create") || rights.has("keys.all.create"),
         },
         { label: t("shell.create.models", "Add models"), icon: icons.model, href: `${base}/models?add=true`, allowed: may("models.view", "models.manage") },
         { label: t("shell.create.alias", "Create alias"), icon: icons.alias, href: `${base}/models/aliases/new`, allowed: may("models.view", "models.manage") },

@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { setViewAs } from "~/auth/view-as";
-import { ALL_PROJECT_RIGHTS, ORG, OTHER_PROJECT, PROJECT, membership, myMembership, project, signedIn, user as person, whoAmI } from "~/test/fixtures";
+import { ORG, OTHER_PROJECT, PROJECT, membership, myMembership, project, signedIn, user as person, whoAmI, without } from "~/test/fixtures";
 import { key } from "~/test/fixtures/instance-account";
 import { security, sso } from "~/test/fixtures/org";
 import { apiKey, limit, projectData } from "~/test/fixtures/project";
@@ -35,7 +35,7 @@ describe("the console's menu on a phone", () => {
   beforeEach(asPhone);
 
   it("shows the project's pages the person may open, in their groups, and marks the one they are on", async () => {
-    signedIn({ projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "keys.all.view") });
+    signedIn({ projectRights: without("keys.all.view", "keys.own.create", "keys.own.manage") });
     await open();
     await waitFor(() => expect(list().getByRole("link", { name: "Limits" })).toHaveAttribute("aria-current", "page"));
     expect(list().getAllByRole("link", { current: "page" })).toHaveLength(1);

@@ -58,6 +58,8 @@ Das Mitglied erhält in beiden Fällen eine E-Mail ohne das Geheimnis. Einen Sch
 
 **Aktiv** listet die Schlüssel, die funktionieren, **Archiviert** die archivierten und **Alle** jeden Schlüssel, auch deaktivierte und abgelaufene. **Inhaber der Schlüssel** über der Liste zeigt die Schlüssel eines Mitglieds oder Dienstkontos.
 
+Mit dem Recht **Alle Schlüssel ansehen** listet die Seite die Schlüssel aller. Nur mit **Eigene Schlüssel erstellen** oder **Eigene Schlüssel verwalten** listet sie Ihre eigenen Schlüssel im Projekt.
+
 Das Suchfeld findet Schlüssel nach Name oder nach dem Teil des Schlüssels, den die Liste zeigt, und **Sortieren** ordnet sie nach **Name**, **Zuletzt verwendet** oder **Läuft zuerst ab**. `/` springt zur Suche. Ihre eigenen Schlüssel unter **Einstellungen** › **Konto** › **API-Schlüssel** haben dieselbe Suche und Sortierung.
 
 Mit dem Recht, die Nutzung zu sehen, zeigt jeder Schlüssel auch seine Anfragen der letzten 30 Tage, mit dem Recht, Kosten zu sehen, auch deren Kosten. Diese Zahlen erscheinen ab 1.280 Pixeln Fensterbreite; ab 1.440 Pixeln kommt eine Linie der letzten 14 Tage dazu. Auf einem Smartphone zeigt jeder Schlüssel seine Kosten oder, ohne das Recht, Kosten zu sehen, seine Anfragen; läuft ein Schlüssel innerhalb von 14 Tagen ab, steht das an der Stelle der letzten Verwendung.
