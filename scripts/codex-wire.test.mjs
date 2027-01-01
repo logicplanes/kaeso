@@ -93,6 +93,13 @@ pub fn process(event: Event) -> Result<Option<Out>, Error> {
   assert.deepEqual(events(source, "process"), ["error", "response.completed", "response.incomplete", "codex.metadata", "response.in_progress"]);
 });
 
+test("reads a long line of strings that is no arm in no time", () => {
+  const source = `pub fn process() {\n        "."${'\t"."'.repeat(30)};\n        "one" => {}\n}`;
+  const start = performance.now();
+  assert.deepEqual(events(source, "process"), ["one"]);
+  assert.ok(performance.now() - start < 1000);
+});
+
 test("stops when Codex moved or renamed what it reads", () => {
   assert.throws(() => variants(ITEMS, "InputItem"), /enum InputItem is there 0 times/);
   assert.throws(() => variants(ITEMS, "ResponseItem", "pub struct Other {}"), /enum ImageReference is there 0 times|struct Compaction is there 0 times/);

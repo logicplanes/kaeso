@@ -127,7 +127,7 @@ export function fields(text, name) {
 /** The kinds of stream events a function matches. */
 export function events(text, name) {
   const body = block(text, text.indexOf("{", find(text, new RegExp(String.raw`^pub fn ${name}\b`, "gm"), `fn ${name}`)));
-  const names = [...body.matchAll(/^ {8}(?=["|])((?:\s*\|?\s*"[\w.]+")+)\s*=>/gm)].flatMap((m) => [...m[1].matchAll(/"([\w.]+)"/g)].map((n) => n[1]));
+  const names = [...body.matchAll(/^ {8}(?=["|])((?:\s*(?:\|\s*)?"[\w.]+")+)\s*=>/gm)].flatMap((m) => [...m[1].matchAll(/"([\w.]+)"/g)].map((n) => n[1]));
   if (names.length === 0) throw new Error(`fn ${name} matches no events`);
   return names;
 }
