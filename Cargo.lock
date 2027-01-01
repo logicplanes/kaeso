@@ -4003,8 +4003,9 @@ checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 
 [[package]]
 name = "openidconnect"
-version = "4.1.0"
-source = "git+https://github.com/ramosbugs/openidconnect-rs?rev=b2ed575efc89cce89a7e6dfc8a51362d9fa98fd4#b2ed575efc89cce89a7e6dfc8a51362d9fa98fd4"
+version = "4.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a0d5d0d1dcb0b07959991891afa299963e1642cd35dba72a4721da5a2401b8d7"
 dependencies = [
  "base64 0.22.1",
  "chrono",
