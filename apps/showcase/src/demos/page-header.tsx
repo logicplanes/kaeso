@@ -127,7 +127,7 @@ export function Equal() {
             <Button size="sm" leadingIcon={icons.download}>
               Export
             </Button>
-            <Button size="sm" icon={icons.list} aria-label="Add to dataset" />
+            <Button size="sm" icon={icons.database} aria-label="Add to dataset" />
           </>
         }
       />

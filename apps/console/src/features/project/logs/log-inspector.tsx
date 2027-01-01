@@ -135,7 +135,7 @@ export function LogInspector({
                 <Button
                   size="sm"
                   variant="ghost"
-                  icon={icons.list}
+                  icon={icons.database}
                   aria-label={t("logs.inspector.addToDataset", "Add to a dataset")}
                   disabled={!e || !hasRequestContent(e, readsContent)}
                   {...(e && !hasRequestContent(e, readsContent) ? { disabledReason: notLogged() } : {})}
