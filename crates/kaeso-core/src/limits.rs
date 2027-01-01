@@ -1129,9 +1129,9 @@ impl WorstCase {
         request: &kaeso_kpp::Request,
         body_bytes: usize,
         prices: &Fields,
-        provider: &crate::providers::ProviderRef,
+        served_by: (&crate::providers::ProviderRef, &str),
     ) -> WorstCase {
-        WorstCase::continuing(request, body_bytes, 0, prices, provider)
+        WorstCase::continuing(request, body_bytes, 0, prices, served_by)
     }
 
     /// As [`WorstCase::continuing`] for a request the provider may run further model calls
@@ -1143,7 +1143,7 @@ impl WorstCase {
         body_bytes: usize,
         earlier: u64,
         prices: &Fields,
-        provider: &crate::providers::ProviderRef,
+        served_by: (&crate::providers::ProviderRef, &str),
         run: crate::cost::ProviderRun,
         input_limit: Option<u64>,
     ) -> WorstCase {
@@ -1154,8 +1154,15 @@ impl WorstCase {
                 .map(|c| c.max(crate::cost::LONG_CONTEXT_TOKENS));
             prices.to_mut().context_limit = window;
         }
-        let worst =
-            WorstCase::bounded(request, body_bytes, earlier, &prices, provider, input_limit);
+        let worst = WorstCase::bounded(
+            request,
+            body_bytes,
+            earlier,
+            &prices,
+            served_by,
+            input_limit,
+            run.calls == 1,
+        );
         if run.searches == 0 && !run.long_context {
             return worst;
         }
@@ -1197,9 +1204,9 @@ impl WorstCase {
         body_bytes: usize,
         earlier: u64,
         prices: &Fields,
-        provider: &crate::providers::ProviderRef,
+        served_by: (&crate::providers::ProviderRef, &str),
     ) -> WorstCase {
-        WorstCase::bounded(request, body_bytes, earlier, prices, provider, None)
+        WorstCase::bounded(request, body_bytes, earlier, prices, served_by, None, false)
     }
 
     // A prompt holds no more tokens than the context window, or than the model's input limit
@@ -1209,8 +1216,10 @@ impl WorstCase {
         body_bytes: usize,
         earlier: u64,
         prices: &Fields,
-        provider: &crate::providers::ProviderRef,
+        (provider, model): (&crate::providers::ProviderRef, &str),
         input_limit: Option<u64>,
+        // Whether the provider is known to run no tool for the request.
+        one_call: bool,
     ) -> WorstCase {
         match request {
             kaeso_kpp::Request::Image(r) => return WorstCase::of_images(r, prices),
@@ -1239,13 +1248,24 @@ impl WorstCase {
             _ => within_input(crate::estimate::tokens_of_bytes(bytes).saturating_add(earlier)),
         };
         let prices = &crate::cost::prices_for_prompt(prices, input);
-        let limit_holds =
-            !(provider.reasoning_beyond_output_limit() && prices.reasoning == Some(true));
+        // Grok 5 keeps to the limit except in a request with a server-side tool or a file, which
+        // an earlier turn the provider keeps may have brought:
+        // https://docs.grok.com/developers/grok-5-beta#important-details
+        let holds_reasoning = |g: &kaeso_kpp::GenerateRequest| {
+            let needs = g.required_capabilities();
+            let files = needs.pdf || needs.text_documents;
+            provider.reasoning_within_output_limit(model) && one_call && earlier == 0 && !files
+        };
+        let limit_holds = |g| {
+            prices.reasoning != Some(true)
+                || !provider.reasoning_beyond_output_limit()
+                || holds_reasoning(g)
+        };
         let output = match request {
             kaeso_kpp::Request::Generate(g) => g
                 .sampling
                 .max_output_tokens
-                .filter(|_| limit_holds)
+                .filter(|_| limit_holds(g))
                 .map(u64::from)
                 .or(prices.output_limit)
                 .or(context)
@@ -2251,10 +2271,10 @@ mod tests {
         assert!(validate_usd(&rate).is_ok());
     }
 
-    fn openai() -> &'static crate::providers::ProviderRef {
+    fn openai() -> (&'static crate::providers::ProviderRef, &'static str) {
         static OPENAI: std::sync::LazyLock<crate::providers::ProviderRef> =
             std::sync::LazyLock::new(|| crate::provider::provider("openai").unwrap().into());
-        &OPENAI
+        (&OPENAI, "gpt-5.6")
     }
 
     fn priced(input: &str, output: &str) -> Fields {
@@ -3258,13 +3278,20 @@ mod tests {
     }
 
     #[test]
-    fn a_reasoning_model_whose_provider_leaves_reasoning_out_of_the_limit_holds_its_own_output_limit()
-     {
-        let xai = &crate::providers::ProviderRef::from(crate::provider::provider("xai").unwrap());
+    fn a_reasoning_model_whose_limit_leaves_reasoning_out_holds_its_own_output_limit() {
+        let spacex = crate::providers::ProviderRef::from(crate::provider::provider("xai").unwrap());
+        let xai = (&spacex, "grok-4.7");
         let mut prices = priced("1", "5");
         prices.reasoning = Some(true);
-        let w = WorstCase::of(&generate(Some(60)), 4000, &prices, xai);
-        assert_eq!(w.tokens, 1000 + 64_000);
+        for model in [
+            "grok-4.3",
+            "grok-4.5",
+            "grok-4.7",
+            "grok-4.20-0309-reasoning",
+        ] {
+            let w = WorstCase::of(&generate(Some(60)), 4000, &prices, (&spacex, model));
+            assert_eq!(w.tokens, 1000 + 64_000, "{model}");
+        }
         prices.reasoning = Some(false);
         assert_eq!(
             WorstCase::of(&generate(Some(60)), 4000, &prices, xai).tokens,
@@ -3275,6 +3302,62 @@ mod tests {
             WorstCase::of(&generate(Some(60)), 4000, &prices, openai()).tokens,
             1060
         );
+    }
+
+    #[test]
+    fn a_grok_5_request_holds_the_limit_it_asks_for_unless_spacex_runs_a_tool_or_reads_a_file() {
+        let spacex = crate::providers::ProviderRef::from(crate::provider::provider("xai").unwrap());
+        let mut prices = priced("1", "5");
+        prices.reasoning = Some(true);
+        prices.context_limit = Some(576_000);
+        let held = |model, g: &kaeso_kpp::GenerateRequest, earlier| {
+            let request = kaeso_kpp::Request::Generate(g.clone());
+            let egress = DialectId::OpenAiResponses;
+            let run = crate::cost::provider_run(&request, egress, spacex.responses(), &prices);
+            let served_by = (&spacex, model);
+            let run = run.unwrap_or_default();
+            WorstCase::running(&request, 4000, earlier, &prices, served_by, run, None).output
+        };
+        let kaeso_kpp::Request::Generate(plain) = generate(Some(60)) else {
+            unreachable!()
+        };
+        for model in ["grok-5-beta", "grok-5"] {
+            assert_eq!(held(model, &plain, 0), 60, "{model}");
+        }
+        assert_eq!(held("grok-4.7", &plain, 0), 64_000);
+
+        let mut uncapped = plain.clone();
+        uncapped.sampling.max_output_tokens = None;
+        let mut function = plain.clone();
+        let tool = kaeso_kpp::FunctionTool::new("get_weather", None);
+        function.tools = vec![kaeso_kpp::ToolDef::Function(tool)];
+        let hosted = |ty: &str| {
+            let raw =
+                kaeso_kpp::RawJson::from_serialize(&serde_json::json!({ "type": ty })).unwrap();
+            let mut g = plain.clone();
+            g.tools = vec![kaeso_kpp::ToolDef::Unknown(kaeso_kpp::RawItem::new(
+                DialectId::OpenAiResponses,
+                raw,
+            ))];
+            g
+        };
+        let mut file = plain.clone();
+        let source = kaeso_kpp::Source::Url("https://example.com/report.pdf".into());
+        let document = kaeso_kpp::Block::Document(kaeso_kpp::DocumentBlock::new(source));
+        file.messages = vec![kaeso_kpp::Message::new(
+            kaeso_kpp::Role::User,
+            vec![document],
+        )];
+        assert_eq!(held("grok-5-beta", &function, 0), 60, "the app runs it");
+        for (why, g, earlier) in [
+            ("no limit", &uncapped, 0),
+            ("a web search", &hosted("web_search"), 0),
+            ("an X search", &hosted("x_search"), 0),
+            ("a file", &file, 0),
+            ("a conversation SpaceX keeps", &plain, 900),
+        ] {
+            assert_eq!(held("grok-5-beta", g, earlier), 64_000, "{why}");
+        }
     }
 
     #[test]
@@ -3345,6 +3428,7 @@ mod tests {
     fn a_rerank_holds_the_queries_its_provider_counts_besides_its_tokens() {
         let cohere: crate::providers::ProviderRef =
             crate::provider::provider("cohere").unwrap().into();
+        let cohere = (&cohere, "rerank-v3.5");
         let per_query = Fields {
             unit_prices: Some(vec![crate::catalogue::UnitPrice {
                 per: "query".into(),
@@ -3361,12 +3445,10 @@ mod tests {
                 vec![kaeso_kpp::RerankDocument::new("d"); documents],
             ))
         };
-        let nano = |r: &kaeso_kpp::Request, p: &crate::providers::ProviderRef| {
-            WorstCase::of(r, 4000, &per_query, p).nano_usd
-        };
-        assert_eq!(nano(&rerank(100), &cohere), 2_000_000);
+        let nano = |r: &kaeso_kpp::Request, p| WorstCase::of(r, 4000, &per_query, p).nano_usd;
+        assert_eq!(nano(&rerank(100), cohere), 2_000_000);
         assert_eq!(
-            nano(&rerank(250), &cohere),
+            nano(&rerank(250), cohere),
             6_000_000,
             "Cohere bills a search unit for every 100 documents"
         );
@@ -3375,7 +3457,7 @@ mod tests {
             input_price: Some(dec!(1)),
             ..per_query.clone()
         };
-        let w = WorstCase::of(&rerank(250), 4000, &both, &cohere);
+        let w = WorstCase::of(&rerank(250), 4000, &both, cohere);
         assert_eq!(w.nano_usd, 6_000_000 + w.tokens * 1_000);
         assert!(w.bounded);
     }

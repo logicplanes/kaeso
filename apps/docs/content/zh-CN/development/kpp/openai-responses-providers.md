@@ -41,7 +41,7 @@ OpenAI 以外的服务商使用 [OpenAI Responses](openai-responses.md) 时各�
 | 输入 item 类型（请求） | 仅 `XAI_INPUT_ITEMS`（`xai_input_items()`） | SpaceX 以 422 拒绝其他类型，并列出它接受的类型（`errors/recorded-codex-agent-message.json`）；它也接受该列表遗漏的 `custom_tool_call_output`（`responses/recorded-codex-gpt-history.json`）。`additional_tools` item 变为请求的工具或被省略（[对话中的 Codex 工具](codex.md#对话中的工具)）。Codex 的 `agent_message` 和没有 `call_id` 的 `function_call_output` 变为消息，`custom_tool_call`、`local_shell_call` 及其输出变为函数调用及其输出（参见 [Codex 工具历史](codex.md#工具历史)），[Codex 工具搜索](codex.md#工具搜索)的 item 也是如此。由 OpenAI 加密的 `compaction` item 变为一条消息（[压缩过的对话与生成的图片](codex.md#压缩过的对话与生成的图片)）；其他类型在发送前即为 `Unsupported`。 |
 | 没有工具的请求中的 `tool_choice`（请求） | 省略 | SpaceX 拒绝它（`A tool_choice was set on the request but no tools were specified`），Codex 的辅助调用会这样发送（[省略的工具](cross-format.md#省略的工具)）。 |
 | `presence_penalty`（请求） | extras | SpaceX 会忽略它，并回显 `0.0`。 |
-| `max_output_tokens`（请求） | `sampling.max_output_tokens` | SpaceX 只把它用于可见输出，不用于推理 token（Responses 参考），与 [Chat Completions](openai-chat-model-makers.md#spacex) 相同。 |
+| `max_output_tokens`（请求） | `sampling.max_output_tokens` | SpaceX 只把它用于可见输出，不用于推理 token（Responses 参考），与 [Chat Completions](openai-chat-model-makers.md#spacex) 相同。对于 Grok 5，它[也计入推理和工具调用](https://docs.grok.com/developers/model-capabilities/text/best-practices#output-length)，因此网关预留请求所要求的上限（`REASONING_WITHIN_OUTPUT_LIMIT`）。对于带有服务端工具或文件的请求，SpaceX [不应用该上限](https://docs.grok.com/developers/grok-5-beta#important-details)；这些请求以及延续 SpaceX 所保存对话的请求，都预留模型自身的输出上限。 |
 | `{"error": "<message>"}` | `KppError` | 见[错误表](openai-responses.md#错误errorresponse)。 |
 
 ## Hetzner

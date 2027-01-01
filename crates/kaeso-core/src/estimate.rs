@@ -511,7 +511,7 @@ impl OutputCap {
         self
     }
 
-    // For a provider whose output limit leaves out reasoning, as xAI's does.
+    // For a model whose output limit leaves out reasoning, as that of xAI's Grok 4 models does.
     #[must_use]
     pub fn of_visible_output(mut self) -> OutputCap {
         self.visible_only = true;

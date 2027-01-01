@@ -20,7 +20,7 @@ A transcription, a translation or a voice change holds the longest its uploaded 
 
 The input counts at the highest of the model's input and cache prices, at its long-context prices when the estimated input is longer than a tier's threshold. A web search, and the `context-1m-…` beta on a shorter window, hold the highest of all of them ([web searches and long context](#web-searches-and-long-context)). When a request asks for Anthropic's one-hour cache, that includes the one-hour cache write price ([models and aliases](../console/models-and-aliases.md#change-a-models-values)).
 
-SpaceX's limit leaves reasoning out, so a request to a SpaceX reasoning model holds the model's own output limit. A ChatGPT account can't send an output limit, so a request through one holds the model's own too. Under a budget, a request holds at least what an average request cost in the period, or in the 30 days before.
+The limit of SpaceX's reasoning models before Grok 5 leaves reasoning out, so a request to one of them holds the model's own output limit. A ChatGPT account can't send an output limit, so a request through one holds the model's own too. Under a budget, a request holds at least what an average request cost in the period, or in the 30 days before.
 
 Kaeso refuses a request that could cost more than what's left of a hard budget or a token rate, even with nothing else running. The message asks for fewer output tokens, or for shorter audio when audio sets the cost: a transcription, a translation, a voice change or a chat request billed by length. Under a token rate that has room for the request once older requests leave the minute, the message says when to retry instead. To run more requests side by side under a small budget, send a lower output limit.
 

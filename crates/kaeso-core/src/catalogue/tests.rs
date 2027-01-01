@@ -8,7 +8,9 @@ use kaeso_kpp::{
 use rust_decimal_macros::dec;
 use uuid::Uuid;
 
-use super::capability::{EffortAt, effort_at, effort_levels, model_info, prepare, refuse_effort};
+use super::capability::{
+    EffortAt, effort_at, effort_levels, fit_responses, model_info, prepare, refuse_effort,
+};
 use super::resolve::{
     Access, AccessLevel, Alias, Catalogue, ResolveError, Resolved, UnreadableAlias, Via, spelling,
 };
@@ -3897,6 +3899,65 @@ fn agent_platform_models_go_in_the_format_of_their_family_and_count_where_it_cou
         openai.provider.count_tokens_for(DialectId::OpenAiChat),
         Some(DialectId::OpenAiResponses),
         "a provider without routes counts in its one format"
+    );
+}
+
+// As KPMR states Grok 5 Beta from https://docs.grok.com/developers/grok-5-beta: always reasoning, without
+// `xhigh`, over the Responses API only and with other prices for long prompts.
+fn grok_5() -> Effective {
+    let json = catalogue(
+        r#"{"xai":{"id":"xai","models":{"grok-5-beta":{"id":"grok-5-beta","kind":"generation","status":"preview","family":"grok","modalities":{"input":["text","image"],"output":["text"]},"limits":{"context":576000,"output":128000},"pricing":{"unit":"usd_per_million_tokens","input":"1","output":"3","cache_read":"0.1","tiers":[{"context_above":256000,"input":"2","output":"6","cache_read":"0.2"}]},"capabilities":{"tool_call":true,"structured_output":true,"temperature":true,"attachments":true,"reasoning":true},"reasoning":{"efforts":["low","medium","high","max"]},"gateway":{"egress_dialect":"openai_responses","router":false}}}}}"#,
+    );
+    let snap = kpmr::parse(&json, &crate::provider::known_ids())
+        .unwrap()
+        .catalogue;
+    let e = entry("xai", "grok-5-beta");
+    effective(&e, &snap, &OrgProviders::default()).unwrap()
+}
+
+#[test]
+fn grok_5_gets_only_the_efforts_it_takes_and_its_own_price_step() {
+    let eff = grok_5();
+    assert_eq!(eff.dialect, DialectId::OpenAiResponses);
+    for (asked, sent) in [
+        ("none", "low"),
+        ("medium", "medium"),
+        ("xhigh", "high"),
+        ("max", "max"),
+    ] {
+        let mut g = GenerateRequest::new("grok-5-beta");
+        g.messages = vec![Message::user("Hi")];
+        g.reasoning = Some(ReasoningConfig {
+            effort: Some(ReasoningEffort::from_wire(asked)),
+            ..ReasoningConfig::default()
+        });
+        let mut req = Request::Generate(g);
+        prepare(&mut req, DialectId::OpenAiChat, &eff).unwrap();
+        let Request::Generate(g) = req else {
+            unreachable!()
+        };
+        let effort = g.reasoning.unwrap().effort.unwrap();
+        assert_eq!(effort.as_wire(), sent, "{asked}");
+    }
+    let output = |prompt| crate::cost::prices_for_prompt(&eff.fields, prompt).output_price;
+    assert_eq!(output(255_999), Some(dec!(3)));
+    assert_eq!(output(256_001), Some(dec!(6)));
+}
+
+#[test]
+fn a_short_output_limit_counts_reasoning_only_where_the_model_does() {
+    let cap = |eff: &Effective| {
+        let mut g = GenerateRequest::new("m");
+        g.sampling.max_output_tokens = Some(5);
+        let fit = fit_responses(&mut g, DialectId::OpenAiChat, eff, None);
+        assert_eq!(g.sampling.max_output_tokens, Some(16));
+        fit.cap.unwrap().cache_key()
+    };
+    let five = crate::estimate::OutputCap::new(5);
+    assert_eq!(cap(&grok_5()), five.cache_key());
+    assert_eq!(
+        cap(&eff(&entry("xai", "grok-4.7"))),
+        five.of_visible_output().cache_key()
     );
 }
 
