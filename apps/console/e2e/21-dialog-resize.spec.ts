@@ -140,7 +140,8 @@ const traceOf = ({ samples }: Motion, key: "h" | "w") => samples.map((x) => `${M
 function timeToReach(easing: string, progress: number) {
   const [x1 = 0, y1 = 0, x2 = 1, y2 = 1] = (easing.match(/-?[\d.]+/g) ?? []).map(Number);
   const bezier = (a: number, b: number, t: number) => 3 * (1 - t) ** 2 * t * a + 3 * (1 - t) * t ** 2 * b + t ** 3;
-  for (let i = 0; i <= 1000; i++) if (bezier(y1, y2, i / 1000) >= progress) return bezier(x1, x2, i / 1000);
+  // Steps this small are never more than a hundredth of a millisecond off.
+  for (let i = 0; i <= 100_000; i++) if (bezier(y1, y2, i / 100_000) >= progress) return bezier(x1, x2, i / 100_000);
   return 1;
 }
 
@@ -191,8 +192,9 @@ function expectSmooth(motion: Motion, key: "h" | "w") {
   expect(duration).toBeGreaterThan(0);
   expect(Math.abs((samples.at(-1)?.[key] ?? 0) - (samples[0]?.[key] ?? 0)), trace).toBeGreaterThan(8);
   expect(travelTime(motion, key), trace).toBeGreaterThanOrEqual(animationTime(motion, key) / 2);
-  // A runner that stalls can paint no frame during a whole animation; only then does a jump look the same.
-  if (inFlight(motion, key) === 0) expect(travelTime(motion, key), trace).toBeGreaterThanOrEqual(duration);
+  // A runner that stalls can paint no frame during a whole animation; only then does a jump look the same. The curve comes within
+  // a pixel of its end, where the travel counts as over, well before the animation has run out.
+  if (inFlight(motion, key) === 0) expect(travelTime(motion, key), trace).toBeGreaterThanOrEqual(animationTime(motion, key));
   expect(stepsBack(motion, key), trace).toBe(0);
 }
 
