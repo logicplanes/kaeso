@@ -35,25 +35,40 @@ export const useSidebarMenus = (): Menus | undefined => useSidebarMenusAgain(fal
 
 const OPENING_KEYS = new Set(["Enter", " ", "ArrowDown", "ArrowUp"]);
 
+/**
+ * Opens a menu that was pressed before its code was there as soon as it is. A press still going on by then opens it at its end,
+ * like any other: opened before, the same press's click would close it again.
+ */
 export function OpensWhenReady({ ready, children }: { ready: boolean; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
-  const held = useRef(false);
-  useEffect(() => {
-    if (!ready || !held.current) return;
-    held.current = false;
+  const held = useRef<"down" | "over">(undefined);
+  const open = () => {
+    held.current = undefined;
     box.current?.querySelector("button")?.click();
+  };
+  useEffect(() => {
+    if (ready && held.current === "over") open();
   }, [ready]);
-  const hold = (e: SyntheticEvent) => {
-    if (ready) return;
+  const hold = (e: SyntheticEvent, press: "down" | "over") => {
     e.preventDefault();
     e.stopPropagation();
-    held.current = true;
+    held.current = press;
   };
-  const holdKey = (e: SyntheticEvent & { key: string }) => {
-    if (OPENING_KEYS.has(e.key)) hold(e);
+  const down = (e: SyntheticEvent) => {
+    // A new press belongs to the button, whatever became of the one before.
+    if (e.type === "pointerdown") held.current = undefined;
+    if (!ready || held.current === "down") hold(e, "down");
+  };
+  const click = (e: SyntheticEvent) => {
+    if (ready && held.current !== "down") return;
+    hold(e, "over");
+    if (ready) open();
+  };
+  const key = (e: SyntheticEvent & { key: string }) => {
+    if (!ready && OPENING_KEYS.has(e.key)) hold(e, "over");
   };
   return (
-    <div ref={box} className="contents" onPointerDownCapture={hold} onMouseDownCapture={hold} onClickCapture={hold} onKeyDownCapture={holdKey}>
+    <div ref={box} className="contents" onPointerDownCapture={down} onMouseDownCapture={down} onClickCapture={click} onKeyDownCapture={key}>
       {children}
     </div>
   );
