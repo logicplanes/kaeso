@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryKey } from "@tanstack/react-query";
 import { api, data } from "~/api/client";
 import { ApiError } from "~/api/errors";
 import { fresh } from "~/api/fresh";
@@ -28,14 +28,16 @@ export function keyReads(org: string, project: string, rights: ReadonlySet<strin
       mine ? myProjectKeysQuery(project, filter.include_archived) : allKeysQuery(org, project, everyones ? filter : { ...filter, user }),
     one: (key: string) =>
       queryOptions({
-        queryKey: ["orgs", org, "projects", project, "keys", "one", key],
+        // Kept apart, so a key read with the right to see everyone's never shows where only a person's own may.
+        queryKey: ["orgs", org, "projects", project, "keys", "one", key, ...(everyones ? [] : [{ user }])] as QueryKey,
         queryFn: async (): Promise<KeyView> => {
-          if (!mine) return data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/keys/{key}", { params: { path: { org, project, key } } }));
-          const own = data(await api.GET("/platform/v1/me/keys/{key}", { params: { path: { key } } }));
-          // `me/keys` answers for every project, where the project's own route knows only its keys.
-          if (own.project_id !== project)
+          const found = mine
+            ? data(await api.GET("/platform/v1/me/keys/{key}", { params: { path: { key } } }))
+            : data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/keys/{key}", { params: { path: { org, project, key } } }));
+          // `me/keys` answers for every project, and the project's own route for everyone's keys: to the administrator who views as somebody.
+          if (found.project_id !== project || !(everyones || (found.principal.kind === "user" && found.principal.id === user)))
             throw new ApiError({ type: "not_found", status: 404, message: t("keys.notFound", "This key doesn't exist or was removed.") });
-          return own;
+          return found;
         },
       }),
   };

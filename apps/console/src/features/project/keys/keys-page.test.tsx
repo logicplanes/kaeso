@@ -8,6 +8,7 @@ import { setViewAs, viewAsMember } from "~/auth/view-as";
 import { apiError, on, requests } from "~/test/network";
 import { asPhone, onScreen } from "~/test/phone";
 import { renderApp } from "~/test/render";
+import { queryClient } from "~/query";
 
 const KEYS = "orgs/:org/projects/:project/keys";
 const keyRequests = () => requests("GET", KEYS).map((r) => Object.fromEntries(r.query));
@@ -533,25 +534,30 @@ describe("KeysPage", () => {
       expect(requests("GET", "orgs/:org/projects/:project/identity-provider-tokens")).toHaveLength(0);
     });
 
+    const asGrace = viewAsMember(
+      ORG,
+      { id: OTHER_USER, name: "Grace Hopper", email: "grace@example.com", state: "active" },
+      memberRights({
+        user_id: OTHER_USER,
+        projects: [
+          {
+            project: { id: PROJECT, name: "Checkout assistant", avatar_url: null },
+            role: { id: "role_own", kind: "custom", name: "Own keys" },
+            rights: OWN.map((right) => ({ right, sources: [{ kind: "role" }] })),
+            removed: [],
+          },
+        ],
+      }),
+    );
+
+    const withKeys = (...keys: ReturnType<typeof apiKey>[]) => {
+      projectData({ keys });
+      on("GET", `${KEYS}/:key`, ({ params }: { params: Record<string, string> }) => keys.find((k) => k.id === params.key));
+    };
+
     it("shows an administrator who views as them their keys, not the administrator's own", async () => {
       onTestFinished(() => setViewAs(null));
-      setViewAs(
-        viewAsMember(
-          ORG,
-          { id: OTHER_USER, name: "Grace Hopper", email: "grace@example.com", state: "active" },
-          memberRights({
-            user_id: OTHER_USER,
-            projects: [
-              {
-                project: { id: PROJECT, name: "Checkout assistant", avatar_url: null },
-                role: { id: "role_own", kind: "custom", name: "Own keys" },
-                rights: OWN.map((right) => ({ right, sources: [{ kind: "role" }] })),
-                removed: [],
-              },
-            ],
-          }),
-        ),
-      );
+      setViewAs(asGrace);
       signedIn();
       projectData({ keys: [apiKey({ name: "graces-key", principal: { kind: "user", id: OTHER_USER } })] });
       on("GET", "me/keys", listed([apiKey({ name: "admins-key" })]));
@@ -561,6 +567,38 @@ describe("KeysPage", () => {
       expect(requests("GET", "me/keys")).toHaveLength(0);
       expect(screen.queryByText("admins-key")).not.toBeInTheDocument();
       expect(keyRequests().every((q) => q.user === OTHER_USER)).toBe(true);
+    });
+
+    it("opens only their keys for an administrator who views as them", async () => {
+      onTestFinished(() => setViewAs(null));
+      setViewAs(asGrace);
+      signedIn();
+      withKeys(
+        apiKey({ id: "key_grace", name: "graces-key", principal: { kind: "user", id: OTHER_USER } }),
+        apiKey({ id: "key_admin", name: "admins-key" }),
+        apiKey({ id: "key_robot", name: "robots-key", principal: { kind: "service_account", id: OTHER_USER } }),
+      );
+      const { router } = await renderApp(projectPath("keys?key=key_grace"));
+      expect(await screen.findByRole("dialog", { name: "graces-key" })).toBeInTheDocument();
+      for (const key of ["key_admin", "key_robot"]) {
+        await act(() => router.navigate({ href: projectPath(`keys?key=${key}`) }));
+        expect(await screen.findByText("This key doesn't exist or was removed.")).toBeInTheDocument();
+        expect(screen.queryByRole("dialog", { name: /admins-key|robots-key/ })).not.toBeInTheDocument();
+        await act(() => router.navigate({ href: projectPath("keys") }));
+        await waitFor(() => expect(screen.queryByText("This key doesn't exist or was removed.")).not.toBeInTheDocument());
+      }
+    });
+
+    it("doesn't show a key the administrator opened before viewing as them", async () => {
+      onTestFinished(() => setViewAs(null));
+      signedIn();
+      withKeys(apiKey({ id: "key_admin", name: "admins-key" }));
+      await renderApp(projectPath("keys?key=key_admin"));
+      expect(await screen.findByRole("dialog", { name: "admins-key" })).toBeInTheDocument();
+      act(() => setViewAs(asGrace));
+      await act(() => queryClient.invalidateQueries());
+      expect(await screen.findByText("This key doesn't exist or was removed.")).toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "admins-key" })).not.toBeInTheDocument();
     });
   });
 
