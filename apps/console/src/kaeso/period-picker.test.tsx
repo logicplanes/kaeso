@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setFormatTimeZone } from "@logicplanes/kaeso-ui/format";
 import { renderUi } from "~/test/render";
 import { PeriodPicker } from "./period-picker";
@@ -15,6 +15,10 @@ async function open(period?: "7d") {
 }
 
 describe("PeriodPicker", () => {
+  // The year stands only beside days of another one.
+  beforeEach(() => vi.setSystemTime(new Date("2026-10-15T12:00:00Z")));
+  afterEach(() => vi.useRealTimers());
+
   it("shows the chosen days and picks a named period", async () => {
     const { user, dialog, onChange } = await open();
     expect(screen.getByRole("button", { name: "1 Oct – 7 Oct", description: "Period" })).toBeInTheDocument();
@@ -42,8 +46,6 @@ describe("PeriodPicker", () => {
   });
 
   describe("ends on the install's day, which usage counts by, whatever day it is in UTC", () => {
-    afterEach(() => vi.useRealTimers());
-
     async function pickUntil(zone: string, now: string, last: string) {
       setFormatTimeZone(zone);
       vi.setSystemTime(new Date(now));
