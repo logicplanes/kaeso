@@ -23,7 +23,7 @@ function clientOfTaso(spec) {
     : Object.keys(tasoExports)
         .filter((k) => k.endsWith("*") && at.startsWith(k.slice(0, -1)))
         .sort((a, b) => b.length - a.length)[0];
-  const file = tasoExports[key]?.import?.replace("*", at.slice(key.length - 1));
+  const file = tasoExports[key]?.import?.replaceAll("*", at.slice(key.length - 1));
   return !!file && readFileSync(join(taso, file), "utf8").startsWith('"use client";');
 }
 const REACT_LIBRARIES = /^(react|react-dom|@base-ui\/react|@tanstack\/react-[\w-]+|react-day-picker)(\/|$)/;
