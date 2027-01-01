@@ -18,14 +18,14 @@
   <br>
 </div>
 
-<a href="https://kaeso.app/benchmarks/0.12.2">
+<a href="https://kaeso.app/benchmarks/0.12.7">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/numbers-dark.svg">
-    <img alt="53 providers behind one API, 8,100 requests per second on two cores with request logs off, 1.3 ms added at p99 with 16 clients, MIT licensed with no paid edition" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/numbers-light.svg" width="100%">
+    <img alt="53 providers behind one API, 8,407 requests per second on two cores with request logs off, 1.7 ms added at p99 with 16 clients, MIT licensed with no paid edition" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/numbers-light.svg" width="100%">
   </picture>
 </a>
 
-<p align="center"><sub>Kaeso 0.12.2 with request logs off, against a mock provider. <a href="https://kaeso.app/benchmarks/0.12.2">The benchmark</a>.</sub></p>
+<p align="center"><sub>Kaeso 0.12.7 with request logs off, against a mock provider. <a href="https://kaeso.app/benchmarks/0.12.7">The benchmark</a>.</sub></p>
 
 <br>
 
@@ -107,16 +107,16 @@ Models, prices and limits come from [KPMR](https://kpmr.kaeso.app), the Kaeso Pr
 
 ## Speed
 
-At full load, Kaeso 0.12.2 is level with Agentgateway 1.8.1: 8,100 and 8,073 requests a second on two CPU cores, with overlapping rounds. Agentgateway and GoModel deliver the first token sooner and need less memory, and Kaeso needs PostgreSQL and Valkey beside it.
+At full load, Agentgateway 1.9.0 is ahead of Kaeso 0.12.7: 8,841 and 8,407 requests a second on two CPU cores. Agentgateway and GoModel also deliver the first token sooner and need less memory, and Kaeso needs PostgreSQL and Valkey beside it.
 
 <a href="https://kaeso.app/benchmarks">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/benchmark-dark.svg">
-    <img alt="Requests per second on two cores: Kaeso 0.12.2 8,100; Agentgateway 8,073; Kaeso with request logs on 6,422; GoModel 4,828; Bifrost 2,335; LiteLLM Rust 681; Portkey 676; LiteLLM Python 89" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/benchmark-light.svg" width="100%">
+    <img alt="Requests per second on two cores: Agentgateway 8,841; Kaeso 0.12.7 8,407; Kaeso with request logs on 6,646; GoModel 4,672; Bifrost 2,308; LiteLLM Rust 675; Portkey 665; LiteLLM Python 86" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/benchmark-light.svg" width="100%">
   </picture>
 </a>
 
-<sub>Requests per second of Kaeso 0.12.2 and other gateways on BerriAI's <a href="https://github.com/BerriAI/ai-gateway-bench">ai-gateway-bench</a> with 64 clients, each gateway on two dedicated cores, median of three rounds on 30 December 2026, run by Kaeso's author. <a href="https://kaeso.app/benchmarks/0.12.2">Every gateway's settings, image digests, raw data and how to rerun it</a>. Every release is also measured against the one before it: <a href="https://github.com/logicplanes/kaeso-benchmarks">release benchmarks</a>.</sub>
+<sub>Requests per second of Kaeso 0.12.7 and other gateways on BerriAI's <a href="https://github.com/BerriAI/ai-gateway-bench">ai-gateway-bench</a> with 64 clients, each gateway on two dedicated cores, median of three rounds on 1 January 2027, run by Kaeso's author. <a href="https://kaeso.app/benchmarks/0.12.7">Every gateway's settings, image digests, raw data and how to rerun it</a>. Every release is also measured against the one before it: <a href="https://github.com/logicplanes/kaeso-benchmarks">release benchmarks</a>.</sub>
 
 Kaeso 0.12.2 serves 68% more requests a second than 0.8.0 with request logs off and 51% more with them on. That gain came with 0.10.7: 0.12.2 shows no speed difference from it.
 
@@ -127,7 +127,7 @@ Kaeso 0.12.2 serves 68% more requests a second than 0.8.0 with request logs off 
   </picture>
 </a>
 
-<sub>The same benchmark, mean of 20 paired rounds. It ran on another machine, where the load had more CPUs, so its numbers don't compare with the chart above. <a href="https://kaeso.app/benchmarks/0.12.2-paired">The run, with request logs on too</a>.</sub>
+<sub>The same benchmark, mean of 20 paired rounds on 30 December 2026. It ran on another machine, where the load had more CPUs, so its numbers don't compare with the chart above. <a href="https://kaeso.app/benchmarks/0.12.2-paired">The run, with request logs on too</a>.</sub>
 
 ## Trust
 
