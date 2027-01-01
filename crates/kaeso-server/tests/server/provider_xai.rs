@@ -9,7 +9,10 @@ use serde_json::{Value, json};
 const XAI_SECRET: &str = "xai-test-xai-credential-0001";
 
 async fn env() -> Env {
-    let env = common::v1::env(None, None).await;
+    with_models(common::v1::env(None, None).await).await
+}
+
+async fn with_models(env: Env) -> Env {
     let org = &env.owner.org_id;
     let r = env
         .app
@@ -39,6 +42,117 @@ async fn env() -> Env {
         assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
     }
     env
+}
+
+// Deliver the headers and one complete chunk, then close without the final chunk. A clean
+// end of a short event stream is a different failure, in the decoder.
+async fn interrupted(status: &str, stream: bool) {
+    use common::v1::{Capture, ChargedCapture};
+    use std::sync::Arc;
+    use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let capture = Arc::new(Capture::default());
+    let sink = Arc::new(ChargedCapture(capture.clone()));
+    let mut env = with_models(
+        common::v1::env_sunk(
+            sink,
+            Some(&[("KAESO_PROVIDERS_XAI_BASE_URL", &url), common::RACING]),
+        )
+        .await,
+    )
+    .await;
+    env.capture = capture;
+    let full = crate::limits::capped("Hi", 512);
+    let other = || {
+        call(
+            &env,
+            "/v1/messages",
+            Some(&env.key),
+            true,
+            Some(full.clone()),
+        )
+    };
+    let budget = crate::limits::limit(
+        &env,
+        json!({ "level": "project", "kind": "token_budget", "period": "day", "amount": crate::limits::worst(&full) }),
+    )
+    .await;
+    let mut body = chat("grok-4.3", "Hi");
+    body["max_tokens"] = json!(3);
+    body["stream"] = json!(stream);
+    let request = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(body),
+    );
+    let provider = async {
+        let (conn, _) = listener.accept().await.unwrap();
+        let mut reader = BufReader::new(conn);
+        let mut length = None;
+        loop {
+            let mut line = String::new();
+            assert!(reader.read_line(&mut line).await.unwrap() > 0);
+            if line == "\r\n" {
+                break;
+            }
+            if let Some(size) = line.to_ascii_lowercase().strip_prefix("content-length:") {
+                length = Some(size.trim().parse::<usize>().unwrap());
+            }
+        }
+        let mut bytes = vec![0; length.unwrap()];
+        reader.read_exact(&mut bytes).await.unwrap();
+        let sent: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(sent["stream"], true);
+        // This request needs the entire budget. It fits only once the first reservation is gone.
+        let blocked = other().await;
+        assert_eq!(
+            blocked.status,
+            StatusCode::TOO_MANY_REQUESTS,
+            "{}",
+            blocked.text()
+        );
+        assert_eq!(blocked.header("retry-after"), Some("1"));
+        let reply = format!(
+            "HTTP/1.1 {status}\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\nX-Request-Id: cut-reply\r\nConnection: close\r\n\r\n4\r\n: \n\n\r\n"
+        );
+        reader.get_mut().write_all(reply.as_bytes()).await.unwrap();
+        reader.get_mut().shutdown().await.unwrap();
+    };
+    let (r, ()) = tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        tokio::join!(request, provider)
+    })
+    .await
+    .unwrap();
+    assert_eq!(r.status, StatusCode::BAD_GATEWAY, "{}", r.text());
+    assert_eq!(
+        r.json()["error"]["message"],
+        "The connection to the provider failed before the response was complete."
+    );
+    let outcomes = env.outcomes().await;
+    let mut sent = outcomes.iter().filter(|o| o.status != 429);
+    let outcome = sent.next().unwrap();
+    assert!(sent.next().is_none());
+    assert_eq!(outcome.upstream_request_id.as_deref(), Some("cut-reply"));
+    assert_eq!(outcome.status, 502);
+    assert!(outcome.fallbacks.is_empty());
+    assert!(!kaeso_server::services::usage::served(outcome));
+    crate::limits::used(&env, budget["id"].as_str().unwrap(), "0").await;
+    let allowed = other().await;
+    assert_eq!(allowed.status, StatusCode::OK, "{}", allowed.text());
+}
+
+#[tokio::test]
+async fn a_break_while_gathering_a_capped_reply_releases_the_budget() {
+    interrupted("200 OK", false).await;
+}
+
+#[tokio::test]
+async fn a_break_in_a_streamed_error_body_releases_the_budget() {
+    interrupted("503 Service Unavailable", true).await;
 }
 
 fn sent(env: &Env) -> Option<(String, Option<String>, Value)> {

@@ -686,6 +686,14 @@ impl Failure {
         }
     }
 
+    fn at(served: &Served, account: bool, stage: Stage) -> impl FnOnce(KppError) -> Failure + '_ {
+        move |err| Failure {
+            served: served.clone(),
+            account,
+            ..Failure::new(err, stage)
+        }
+    }
+
     pub fn logged(&self) -> &KppError {
         self.provider_said.as_ref().unwrap_or(&self.err)
     }
@@ -3000,6 +3008,111 @@ fn with_left(timeouts: Timeouts, left: Duration, stream: bool) -> Timeouts {
     }
 }
 
+fn attempt_model(
+    state: &AppState,
+    entry: &Entry,
+    providers: &OrgProviders,
+    ingress: DialectId,
+    kind: RequestKind,
+) -> Result<Effective, Failure> {
+    let mut eff = crate::services::catalogue::effective(state, entry, providers).ok_or_else(|| {
+        let turned_off = providers
+            .get(&entry.provider)
+            .is_some_and(|p| p.custom().is_some());
+        if turned_off {
+            return Failure::new(
+                error(
+                    ErrorKind::ProviderError,
+                    500,
+                    format!(
+                        "Custom providers are turned off on this install, so `{}` cannot be called.",
+                        entry.provider
+                    ),
+                )
+                .with_retry(kaeso_kpp::Retry::Futile),
+                Stage::CustomProvidersOff,
+            );
+        }
+        Failure::new(
+            error(
+                ErrorKind::ProviderError,
+                500,
+                format!("The provider `{}` is not available.", entry.provider),
+            )
+            .with_retry(kaeso_kpp::Retry::Futile),
+            Stage::Setup,
+        )
+    })?;
+    if let Some(native) = native_egress(&eff, ingress, kind) {
+        eff.dialect = native;
+    }
+    Ok(eff)
+}
+
+fn attempt_base<'a>(
+    state: &'a AppState,
+    provider: &'a ProviderRef,
+    credential: &credentials::Resolved,
+    account: Option<AuthMethod>,
+    platform: Option<&'a Url>,
+    regional: Option<&'a Url>,
+    from_root: bool,
+) -> Result<std::borrow::Cow<'a, Url>, (Stage, KppError)> {
+    use std::borrow::Cow;
+    let missing = || {
+        (
+            Stage::Setup,
+            error(
+                ErrorKind::ProviderError,
+                500,
+                "No base URL is configured for this provider.",
+            )
+            .with_retry(kaeso_kpp::Retry::Futile),
+        )
+    };
+    let keyed = crate::services::key_endpoint::base(state, provider, credential)
+        .map_err(|e| (Stage::Credential, e))?;
+    let base = if let Some(method) = account {
+        Cow::Owned(
+            state
+                .accounts
+                .hosts(method)
+                .and_then(|hosts| hosts.api_base().ok())
+                .ok_or_else(missing)?,
+        )
+    } else if let Some(base) = platform.or(regional) {
+        Cow::Borrowed(base)
+    } else if let Some(base) = keyed {
+        Cow::Owned(base)
+    } else {
+        Cow::Borrowed(base_url(state, provider).ok_or_else(missing)?)
+    };
+    Ok(if from_root {
+        Cow::Owned(super::media::host_root(&base))
+    } else {
+        base
+    })
+}
+
+async fn response_bytes(body: ResponseBody) -> Result<Bytes, UpstreamError> {
+    match body {
+        ResponseBody::Full(bytes) => Ok(bytes),
+        ResponseBody::Stream(mut chunks) => {
+            let mut buf = Vec::new();
+            while let Some(chunk) = chunks.next().await {
+                let chunk = chunk?;
+                // The beginning says what went wrong, also of a body that is one line.
+                let room = MAX_ERROR_BODY.saturating_sub(buf.len());
+                buf.extend_from_slice(chunk.get(..room).unwrap_or(&chunk));
+                if chunk.len() > room {
+                    break;
+                }
+            }
+            Ok(Bytes::from(buf))
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 #[inline(never)]
 async fn attempt(
@@ -3031,38 +3144,7 @@ async fn attempt(
     } = *sh;
     let retained = |copies: u64| sh.retained(copies);
     begin_attempt(rec);
-    let mut eff = crate::services::catalogue::effective(state, entry, &models.providers).ok_or_else(|| {
-        let turned_off = models
-            .providers
-            .get(&entry.provider)
-            .is_some_and(|p| p.custom().is_some());
-        if turned_off {
-            return Failure::new(
-                error(
-                    ErrorKind::ProviderError,
-                    500,
-                    format!(
-                        "Custom providers are turned off on this install, so `{}` cannot be called.",
-                        entry.provider
-                    ),
-                )
-                .with_retry(kaeso_kpp::Retry::Futile),
-                Stage::CustomProvidersOff,
-            );
-        }
-        Failure::new(
-            error(
-                ErrorKind::ProviderError,
-                500,
-                format!("The provider `{}` is not available.", entry.provider),
-            )
-            .with_retry(kaeso_kpp::Retry::Futile),
-            Stage::Setup,
-        )
-    })?;
-    if let Some(native) = native_egress(&eff, ingress, kind) {
-        eff.dialect = native;
-    }
+    let eff = attempt_model(state, entry, &models.providers, ingress, kind)?;
     let served = Served {
         model: Some(eff.model_id.clone()),
         provider: Some(eff.provider.id().to_owned()),
@@ -3074,19 +3156,7 @@ async fn attempt(
         lifecycle: lifecycle_headers(state, entry),
     };
     // `fail(stage)` is made for every step that may fail; only a failure takes a copy of `served`.
-    let fail = |stage: Stage| {
-        let served = &served;
-        move |err: KppError| Failure {
-            err,
-            served: served.clone(),
-            stage,
-            provider_said: None,
-            dropped: false,
-            not_found_in_request: false,
-            renewed: false,
-            account: false,
-        }
-    };
+    let fail = |stage| Failure::at(&served, false, stage);
     {
         let o = rec.outcome();
         o.catalogue_model_id = Some(entry.id);
@@ -3748,19 +3818,7 @@ async fn attempt(
         adapted: ectx.adapted.clone(),
         ..served.clone()
     };
-    let fail = |stage: Stage| {
-        let served = &served;
-        move |err: KppError| Failure {
-            err,
-            served: served.clone(),
-            stage,
-            provider_said: None,
-            dropped: false,
-            not_found_in_request: false,
-            renewed: false,
-            account: account.is_some(),
-        }
-    };
+    let fail = |stage| Failure::at(&served, account.is_some(), stage);
     let cut_key = output_cap.as_ref().map(OutputCap::cache_key);
     // A retry or a stored response goes to its provider, which an answer from the cache would
     // skip; a stored one is counted as passing the cache by.
@@ -3853,58 +3911,16 @@ async fn attempt(
         ),
         None => None,
     };
-    let keyed = crate::services::key_endpoint::base(state, &eff.provider, &credential)
-        .map_err(fail(Stage::Credential))?;
-    let account_base = match account {
-        Some(a) => Some(
-            state
-                .accounts
-                .hosts(a.method)
-                .map(crate::services::provider_accounts::Hosts::api_base)
-                .and_then(Result::ok)
-                .ok_or_else(|| {
-                    fail(Stage::Setup)(
-                        error(
-                            ErrorKind::ProviderError,
-                            500,
-                            "No base URL is configured for this provider.",
-                        )
-                        .with_retry(kaeso_kpp::Retry::Futile),
-                    )
-                })?,
-        ),
-        None => None,
-    };
-    let base = match (&account_base, &platform, &regional) {
-        (Some(base), _, _)
-        | (None, Some(crate::services::agent_platform::Egress { base, .. }), _)
-        | (None, None, Some(crate::services::regional::Egress { base, .. })) => base,
-        (None, None, None) => match &keyed {
-            Some(base) => base,
-            None => base_url(state, &eff.provider).ok_or_else(|| {
-                fail(Stage::Setup)(
-                    error(
-                        ErrorKind::ProviderError,
-                        500,
-                        "No base URL is configured for this provider.",
-                    )
-                    .with_retry(kaeso_kpp::Retry::Futile),
-                )
-            })?,
-        },
-    };
-    let rooted;
-    let base = match media {
-        Some(i) if i.from_root => {
-            rooted = super::media::host_root(base);
-            &rooted
-        }
-        _ if eff.provider.from_host_root(plan.dialect) => {
-            rooted = super::media::host_root(base);
-            &rooted
-        }
-        _ => base,
-    };
+    let base = attempt_base(
+        state,
+        &eff.provider,
+        &credential,
+        account.map(|a| a.method),
+        platform.as_ref().map(|p| &p.base),
+        regional.as_ref().map(|r| &r.base),
+        media.is_some_and(|m| m.from_root) || eff.provider.from_host_root(plan.dialect),
+    )
+    .map_err(|(stage, err)| fail(stage)(err))?;
     let provider = eff.provider.metric_label();
     // No provider bills a token count.
     if kind != RequestKind::CountTokens {
@@ -3970,7 +3986,7 @@ async fn attempt(
     };
     let auth = if sigv4.is_some() { None } else { auth };
     let sending = state.upstream.send(Call {
-        base_url: base,
+        base_url: &base,
         auth,
         guard: guard_for(&eff.provider),
         credential: secret,
@@ -4055,19 +4071,7 @@ async fn attempt(
             .and_then(|a| a.sealed_state(&state.keyring, &resp.headers)),
         ..served.clone()
     };
-    let fail = |stage: Stage| {
-        let served = &served;
-        move |err: KppError| Failure {
-            err,
-            served: served.clone(),
-            stage,
-            provider_said: None,
-            dropped: false,
-            not_found_in_request: false,
-            renewed: false,
-            account: account.is_some(),
-        }
-    };
+    let fail = |stage| Failure::at(&served, account.is_some(), stage);
     let billed = match plan.dialect {
         DialectId::ElevenLabs => kaeso_codecs::elevenlabs::billed_characters(&resp.headers),
         DialectId::Deepgram => kaeso_codecs::deepgram::billed_characters(&resp.headers),
@@ -4419,29 +4423,13 @@ async fn attempt(
             Ok(Done::Streaming(resp))
         }
         body => {
-            let bytes = match body {
-                ResponseBody::Full(b) => b,
-                ResponseBody::Stream(mut s) => {
-                    let mut buf = Vec::new();
-                    while let Some(chunk) = s.next().await {
-                        let chunk = chunk.map_err(|e| {
-                            count_upstream_error(transport_kind(&e), provider);
-                            Failure {
-                                dropped: dropped(&e),
-                                not_found_in_request: false,
-                                ..fail(Stage::Upstream)(upstream_error(&e))
-                            }
-                        })?;
-                        // The beginning says what went wrong, also of a body that is one line.
-                        let room = MAX_ERROR_BODY.saturating_sub(buf.len());
-                        buf.extend_from_slice(chunk.get(..room).unwrap_or(&chunk));
-                        if chunk.len() > room {
-                            break;
-                        }
-                    }
-                    Bytes::from(buf)
+            let bytes = response_bytes(body).await.map_err(|e| {
+                count_upstream_error(transport_kind(&e), provider);
+                Failure {
+                    dropped: dropped(&e),
+                    ..fail(Stage::Upstream)(upstream_error(&e))
                 }
-            };
+            })?;
             if !success {
                 let status = if (400..600).contains(&status) {
                     status
@@ -4576,7 +4564,7 @@ async fn attempt(
             let (status, headers, bytes) = match dispatch::pending_task(dialect, kind, &bytes) {
                 Some(task) => {
                     let asked = super::media::Asked {
-                        base,
+                        base: &base,
                         auth,
                         guard: guard_for(&eff.provider),
                         credential: secret,
