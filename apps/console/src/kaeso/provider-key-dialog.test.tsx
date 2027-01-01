@@ -1751,6 +1751,31 @@ describe("ProviderKeyDialog", () => {
     ]);
   });
 
+  it("keeps a second ChatGPT sign-in open when saving the first one finishes", async () => {
+    newTab();
+    let finish: (reply: unknown) => void = () => undefined;
+    on("POST", `${CREDENTIALS}/oauth`, answers(ATTEMPT, { ...ATTEMPT, attempt: "second" }));
+    on("POST", `${CREDENTIALS}/oauth/:attempt`, () => new Promise((resolve) => (finish = resolve)));
+    const { user, dialog, onClose } = await open();
+    await choose(user, dialog, "OpenAI");
+    await user.click(within(dialog).getByRole("radio", { name: /^ChatGPT account/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await user.type(await within(dialog).findByRole("textbox", { name: "Name" }), "Plan");
+    const start = within(dialog).getByRole("button", { name: "Continue with ChatGPT" });
+    await user.click(start);
+    await user.click(await within(dialog).findByRole("textbox", { name: "Address of the page" }));
+    await user.paste(CALLBACK);
+    const add = within(dialog).getByRole("button", { name: "Add account" });
+    await user.click(add);
+    await waitFor(() => expect(polled()).toHaveLength(1));
+    await user.click(start);
+    await waitFor(() => expect(requests("POST", `${CREDENTIALS}/oauth`)).toHaveLength(2));
+    await act(async () => finish(plan));
+    await waitFor(() => expect(add).not.toHaveAttribute("aria-busy", "true"));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(await within(dialog).findByRole("textbox", { name: "Address of the page" })).toHaveValue("");
+  });
+
   it("closes a waiting tab instead of opening the provider after the dialog is gone", async () => {
     const { tab } = newTab();
     let respond: (attempt: unknown) => void = () => {};
@@ -2092,6 +2117,23 @@ describe("ProviderKeyDialog", () => {
     expect(within(dialog).getByRole("status")).toHaveTextContent("This sign-in ended; get a new code to try again.");
     await later(30000);
     expect(polled()).toHaveLength(3);
+  });
+
+  it("leaves a declined code ended when an earlier check reports an outage", async () => {
+    let finish: (reply: unknown) => void = () => undefined;
+    const slow = new Promise((resolve) => (finish = resolve));
+    on("POST", `${CREDENTIALS}/oauth/:attempt`, answers(slow, apiError(400, "invalid_request", "You declined the sign-in at Grok; start again.")));
+    const { dialog } = await waitingForGrok();
+    await later(5000);
+    expect(polled()).toHaveLength(1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add account" }));
+    await later(0);
+    expect(within(dialog).getByRole("status")).toHaveTextContent("This sign-in ended");
+    finish(apiError(503, "unavailable", "Grok can't be reached right now; try again shortly."));
+    await later(0);
+    await later(30000);
+    expect(polled()).toHaveLength(2);
+    expect(within(dialog).getByRole("status")).toHaveTextContent("This sign-in ended");
   });
 
   it("keeps the key form open when an earlier device check succeeds after switching methods", async () => {

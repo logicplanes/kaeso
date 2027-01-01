@@ -209,6 +209,7 @@ export function ProviderKeyDialog({
     },
   });
   const start = (tab: Window | null) => {
+    forgetAttempt();
     const request = { tab };
     active.current = request;
     begin.mutate(request);
@@ -249,7 +250,7 @@ export function ProviderKeyDialog({
     onSettled: (_answer, error, asked) => {
       if (!error || asked !== active.current) return;
       const ended = isApiError(error) && error.status === 400;
-      setSignIn((s) => s && { ...s, ended });
+      setSignIn((s) => s && { ...s, ended: s.ended || ended });
     },
   });
   const state: DeviceState = signIn?.ended ? "ended" : left <= 0 ? "expired" : "waiting";
@@ -265,18 +266,18 @@ export function ProviderKeyDialog({
     };
   }, [waiting, signIn, check]);
   const save = useApiMutation({
-    mutationFn: async () => {
-      if (signingIn && attempt && replace)
+    mutationFn: async (asked: string | null) => {
+      if (asked && replace)
         return data(
           await api.POST("/platform/v1/orgs/{org}/credentials/{credential}/oauth/{attempt}", {
-            params: { path: { org, credential: replace.id, attempt: attempt.attempt } },
+            params: { path: { org, credential: replace.id, attempt: asked } },
             body: { callback_url: callback.trim() },
           }),
         );
-      if (signingIn && attempt)
+      if (asked)
         return data(
           await api.POST("/platform/v1/orgs/{org}/credentials/oauth/{attempt}", {
-            params: { path: { org, attempt: attempt.attempt } },
+            params: { path: { org, attempt: asked } },
             body: { callback_url: callback.trim() },
           }),
         );
@@ -336,7 +337,8 @@ export function ProviderKeyDialog({
       );
     },
     invalidates: [["orgs", org, "credentials"]],
-    onSuccess: (answer) => {
+    onSuccess: (answer, asked) => {
+      if (asked !== null && asked !== active.current) return;
       if (!pending(answer)) added(answer);
     },
   });
@@ -845,7 +847,7 @@ export function ProviderKeyDialog({
               : t("kaeso.providerKey.add", "Add key")
       }
       submitting={save.isPending}
-      onSubmit={() => provider && ready && (signingIn && !pastes && attempt ? poll.mutate(attempt.attempt) : save.mutate())}
+      onSubmit={() => provider && ready && (signingIn && !pastes && attempt ? poll.mutate(attempt.attempt) : save.mutate(attempt?.attempt ?? null))}
       steps={steps}
       counted={!!provider}
     />
