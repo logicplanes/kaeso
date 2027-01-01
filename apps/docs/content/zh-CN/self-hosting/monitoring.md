@@ -86,6 +86,7 @@ services:
 - `kaeso_log_buffer_rows`、`kaeso_log_buffer_bytes`：缓冲区持续增长：ClickHouse 不接受写入。
 - `kaeso_log_rows_dropped_total`、`kaeso_clickhouse_write_failures_total`：任何增长：日志行已丢失或面临丢失。
 - `kaeso_otel_spans_total{outcome}`：发给[追踪 collector](#追踪) 的 span：`exported`，导出失败时为 `failed`，因缓冲区已满、collector 拒绝或关闭而丢失的为 `dropped`。`dropped` 增长时：检查 collector 和 `KAESO_OTEL_ENDPOINT`。
+- `kaeso_usage_journal_sync_seconds`：从收到第一条新用量通知到日志成功同步的时间，包括收集数据和写入磁盘的时间，可能超过 50 毫秒的收集间隔。写入失败的次数单独统计。
 - `kaeso_usage_journal_failures_total`：任何增长：网关无法把用量日志写入[用量暂存区](configuration.md#用量暂存区)，例如磁盘已满，日志行 `cannot write the usage journal` 会给出文件夹。用量仍会写入 PostgreSQL，但期间被终止的网关会丢失这些用量。
 - `kaeso_usage_rows_dropped_total`：任何增长：PostgreSQL 永久拒绝了用量记录，日志行 `a usage row cannot be recorded` 会说明原因；或者网关在 PostgreSQL 无法连接时停止，且没有[用量暂存区](configuration.md#用量暂存区)可以保存这些用量。
 - `kaeso_usage_rows_spooled_total`、`kaeso_usage_rows_replayed_total`：正在停止的网关因 PostgreSQL 未接收而保存到[用量暂存区](configuration.md#用量暂存区)的用量，以及正在启动的网关从暂存区写入的用量。停止过程很少持续到被抓取；它的日志行 `waits in the spool` 会给出行数。
