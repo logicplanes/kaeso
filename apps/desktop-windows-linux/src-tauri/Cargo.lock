@@ -2215,7 +2215,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-instances"
-version = "0.12.6"
+version = "0.12.7"
 dependencies = [
  "apple-native-keyring-store",
  "keyring-core",

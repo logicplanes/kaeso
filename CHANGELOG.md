@@ -4,6 +4,37 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.12.7] - 2027-01-01
+
+Usage journal batching now counts time spent waiting behind a previous write, and operators can track successful sync latency. ChatGPT limit errors say the plan has reached a usage limit or Kaeso has used up its share, and a Business member limit is no longer treated as a rate limit that passes within minutes. An earlier provider sign-in no longer closes the key form after you switch methods, and table checkboxes select the right row after a removal.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.12.6...v0.12.7](https://github.com/logicplanes/kaeso/compare/v0.12.6...v0.12.7)
+
+### Changed
+
+- What adds requests to a dataset now shows the dataset icon in the bar of Request logs, in that page's menu on a phone, and on the button at the top of a request. New datasets and items keep the plus icon, and uploads keep the arrow. ([#2517](https://github.com/logicplanes/kaeso/pull/2517))
+- Builds now use the published `openidconnect` 4.1.1 release instead of a Git patch, removing its source exception. Providers and the sign-in flow stay unchanged, and the dependency still uses `rsa` 0.10. ([#2523](https://github.com/logicplanes/kaeso/pull/2523))
+
+#### Console
+
+- The console ships smaller route preload lists in its entry script. File names, fallback stylesheets and stylesheet order stay unchanged. ([#2524](https://github.com/logicplanes/kaeso/pull/2524))
+
+### Fixed
+
+- Usage journal batching now counts time spent waiting behind the previous write toward the batching interval, so usage already waiting does not add another 50 ms delay. Operators can track successful sync latency with `kaeso_usage_journal_sync_seconds`, and the configuration, architecture, Kubernetes, upgrade and monitoring guides in all three languages explain what can be recovered after an abrupt stop; a slow disk or an unavailable database can extend the time at risk. The journal format, locks, sync calls, replay and transaction IDs stay unchanged. ([#2525](https://github.com/logicplanes/kaeso/pull/2525))
+- ChatGPT limit errors now say the plan has reached a usage limit or Kaeso has used up its share, and point to ChatGPT's usage settings to check the reset or change the share. For limits Kaeso already knew, only the words change: status, error code, `Retry-After` and the wait in alias routes stay as they are; as before, requests move to the project's next key at either limit, and a request log written before the update keeps the old sentence, which the console shows in English. A ChatGPT Business member limit set by a workspace admin, which Kaeso took for a rate limit that passes within minutes, now gets the same message, tells apps not to retry, and treats the account like any other at its plan's limit. ([#2533](https://github.com/logicplanes/kaeso/pull/2533))
+
+#### Console
+
+- Switching to an API key while a device check is in flight keeps the form and its current inputs open when the old check succeeds; closing the dialog while a browser sign-in starts also closes its blank tab, which a late reply cannot navigate. Only the active attempt can advance this dialog: a declined code stays ended when an overlapping check reports an outage, and completing a previous ChatGPT save no longer closes a second sign-in. A completed credential still refreshes the list, and closing a form does not revoke a credential already saved on the server. ([#2526](https://github.com/logicplanes/kaeso/pull/2526))
+- The console uses precise Platform API error types to keep messages for recent sign-in, a different sign-in method, an organization scheduled for deletion and a session the gateway cannot stop translated when English wording changes. Older responses and errors with several meanings still use the existing translation rules; English and the original diagnostic message stay unchanged. ([#2527](https://github.com/logicplanes/kaeso/pull/2527))
+
+#### UI library
+
+- Table checkboxes select the right row after a row is removed from a table with positional IDs, and update their disabled state when a row's eligibility changes. When a page clears the selection, Shift and the arrows start at the focused row; passing back an equal selection as a new object still lets a range shrink. Selection still respects the table's row predicate, and the public component API is unchanged. ([#2529](https://github.com/logicplanes/kaeso/pull/2529))
+
 ## [0.12.6] - 2027-01-01
 
 ### Changed
@@ -3488,7 +3519,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.6...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.7...HEAD
+[0.12.7]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.7
 [0.12.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.6
 [0.12.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.5
 [0.12.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.4
