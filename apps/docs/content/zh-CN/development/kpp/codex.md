@@ -106,6 +106,19 @@ Codex 根据服务商的名称决定发送什么。如果服务商名为 `OpenAI
 
 Fixtures：`openai_responses/requests/codex-named-openai.json` 和 `codex-named-openai-gpt.json`。
 
+## 只属于 Responses API 的设置
+
+无论由哪个模型回答，Codex 可以发送的某些设置都是为 OpenAI 准备的。所有 Responses API 服务商都原样收到它们。在其他所有格式中，请求会去掉这些设置后继续发送，`kaeso-left-out` 会逐一列出：
+
+- **`service_tier`** 在设置 `service_tier = "flex"` 时为 `flex`，对任何模型都是如此；在 Codex 的快速模式下为 `priority`，但仅限于 Codex 模型目录中的条目列出该层级的模型。模型以其服务商的标准速度和标准价格回答，因此快速模式在那里不会更快，`flex` 也不会更便宜。对于自己也有这类层级的服务商（例如 Groq 的 `flex`），Kaeso 同样不会转发它，因为它们的价格不同。Codex 从不发送的 `default` 仍为 `Unsupported`（[中性值](sampling.md#中性值)）。
+- **`prompt_cache_options`** 规定 OpenAI 保留提示缓存多久。对 Claude 不会省略，而是决定其缓存的保留时间（[缓存提示](cross-format.md#缓存提示)）。
+- **`access_programs`** 列出用户选择的 OpenAI 计划。默认情况下，Codex 只把它发给 ID 为 `openai` 的服务商。
+- **`request_country`** 只在使用 ChatGPT 登录时发送，且只发给名为 `OpenAI`、没有自己密钥的服务商。
+
+对于 OpenAI 自己通过 Chat Completions 提供的模型（例如 `gpt-5-search-api`），Kaeso 仍会拒绝这些设置（`Unsupported`）：如果在那里省略，它们就会在发往其目标服务商的途中丢失。
+
+在 Amazon Bedrock 上通过 Converse 回答的模型也不会收到推理强度（[没有推理强度等级的模型](reasoning.md#没有推理强度等级的模型)）。只要之后有模型接受该推理强度，别名路由就会为它回退，但不会因为省略上述设置而回退。
+
 ## 每次只调用一个工具
 
 对于目录中没有的模型，Codex 会发送 `parallel_tool_calls: false`。Gemini、Amazon Bedrock 以及配置文件拒绝该字段的 Chat Completions 服务商没有这种设置。因此，Responses 格式的请求会在系统提示词末尾加上一句话，要求每次只调用一个工具，`kaeso-adapted` 会列出 `parallel_tool_calls`。没有工具的请求会省略该字段，并在 `kaeso-left-out` 中列出。来自其他格式的应用时，`false` 在这些服务商处仍为 `Unsupported`，因为服务商无法保证。

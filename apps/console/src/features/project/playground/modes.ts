@@ -5,7 +5,7 @@ import { t } from "~/i18n";
 import { DECISION_IMAGES, filesFor, type TurnFile } from "./attachments";
 import { asks, decisionRun } from "./decisions";
 import { mediaRun, type MediaContext } from "./media";
-import { requestFor } from "./request";
+import { requestFor, takesEffort } from "./request";
 import type { Mode, Turn } from "./responses";
 import type { Sent } from "./use-threads";
 
@@ -49,10 +49,11 @@ export function panelOptions(chosen: readonly PlaygroundModel[]): PanelOptions {
   const images = chosen.flatMap((m) => (m.mode === "image" && m.image ? [m.image] : []));
   const speakers = chosen.filter((m) => m.mode === "speech");
   const reasoners = texts.filter((m) => m.reasoning);
+  const takers = reasoners.filter(takesEffort);
   const efforts: ReasoningEffort[] | boolean = reasoners.length
-    ? reasoners.some((m) => m.efforts.length === 0)
+    ? takers.some((m) => m.efforts.length === 0)
       ? true
-      : EFFORTS.filter((e) => reasoners.some((m) => m.efforts.includes(e)))
+      : EFFORTS.filter((e) => takers.some((m) => m.efforts.includes(e)))
     : false;
   const image: ImageParameterOptions | undefined = images.length
     ? {

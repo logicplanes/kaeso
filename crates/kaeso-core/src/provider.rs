@@ -2091,6 +2091,7 @@ pub const PROVIDERS: &[Provider] = &[
             .max_tokens()
             .system_role()
             .without_end_user()
+            .without_cache_key()
             .reasoning_fields(&["reasoning_content"])
             .refusing(&[
                 "audio",
@@ -4022,6 +4023,7 @@ pub const PROVIDERS: &[Provider] = &[
         chat: ChatProfile::compatible("Baidu Qianfan")
             .system_role()
             .end_user_as_user()
+            .without_cache_key()
             .thinking_type()
             .with_video_url()
             .reasoning_fields(&["reasoning_content"])

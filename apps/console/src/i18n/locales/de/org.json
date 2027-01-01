@@ -403,7 +403,7 @@
   "org.sso.disconnect": "Trennen",
   "org.sso.disconnectConfirm": "Identitätsanbieter trennen?",
   "org.sso.disconnectHint": "Mitglieder melden sich wieder mit Passwort oder Anmeldelink an.",
-  "org.sso.disconnectRequiredHint": "Auch die SSO-Pflicht wird abgeschaltet; Mitglieder melden sich wieder mit Passwort oder Anmeldelink an.",
+  "org.sso.disconnectRequired": "Single Sign-on ist Pflicht; schalten Sie das zuerst aus",
   "org.sso.disconnected": "Identitätsanbieter getrennt",
   "org.sso.domainExample": "example.com",
   "org.sso.domainUnverified": "Diesen TXT-Eintrag unter {name} anlegen, dann bestätigen.",

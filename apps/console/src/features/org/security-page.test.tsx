@@ -387,16 +387,34 @@ describe("connecting an identity provider", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   });
 
-  it("warns that disconnecting turns the requirement off too, and says why it failed", async () => {
+  it("keeps Disconnect blocked while single sign-on is required, with the reason, until that is turned off", async () => {
     signedIn();
     serveSecurity(security({ sso: sso(), require_sso: true }));
-    on("DELETE", "orgs/:org/security/sso", apiError(409, "conflict", "The provider is still in use."));
+    on("PUT", "orgs/:org/security/require-sso", () => {
+      serveSecurity(security({ sso: sso() }));
+      return security({ sso: sso() });
+    });
+    const { user } = await renderApp(PATH);
+    const disconnect = await screen.findByRole("button", { name: "Disconnect" });
+    expect(disconnect).toHaveAttribute("aria-disabled", "true");
+    await hoverReason(user, disconnect, "Single sign-on is required; turn that off first");
+    await user.click(disconnect);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: "Require single sign-on" }));
+    await waitFor(() => expect(disconnect).not.toHaveAttribute("aria-disabled", "true"));
+    await user.click(disconnect);
+    expect(await screen.findByRole("alertdialog", { name: "Disconnect identity provider?" })).toBeInTheDocument();
+  });
+
+  it("says why disconnecting failed when single sign-on became required meanwhile", async () => {
+    signedIn();
+    serveSecurity(security({ sso: sso() }));
+    on("DELETE", "orgs/:org/security/sso", apiError(409, "conflict", "SSO is required in this organization; stop requiring it first."));
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Disconnect" }));
     const confirm = await screen.findByRole("alertdialog", { name: "Disconnect identity provider?" });
-    expect(within(confirm).getByText("Required single sign-on turns off too; members sign in with a password or a sign-in link again.")).toBeInTheDocument();
     await user.click(within(confirm).getByRole("button", { name: "Disconnect" }));
-    expect((await notifications().findAllByText("The provider is still in use.")).length).toBeGreaterThan(0);
+    expect((await notifications().findAllByText("SSO is required in this organization; stop requiring it first.")).length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   });
 });

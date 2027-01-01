@@ -131,6 +131,7 @@ pub const CLICKHOUSE_WRITE_FAILURES: &str = "kaeso_clickhouse_write_failures_tot
 pub const USAGE_ROWS_DROPPED: &str = "kaeso_usage_rows_dropped_total";
 pub const USAGE_ROWS_SPOOLED: &str = "kaeso_usage_rows_spooled_total";
 pub const USAGE_ROWS_REPLAYED: &str = "kaeso_usage_rows_replayed_total";
+pub const USAGE_JOURNAL_SYNC: &str = "kaeso_usage_journal_sync_seconds";
 pub const USAGE_JOURNAL_FAILURES: &str = "kaeso_usage_journal_failures_total";
 pub const MEDIA_JOBS_GIVEN_UP: &str = "kaeso_media_jobs_given_up_total";
 pub const VALKEY_FAILURES: &str = "kaeso_valkey_failures_total";
@@ -271,6 +272,11 @@ pub fn describe() {
     describe_counter!(
         USAGE_ROWS_REPLAYED,
         "Usage rows from the spool that this gateway added to PostgreSQL."
+    );
+    describe_histogram!(
+        USAGE_JOURNAL_SYNC,
+        Unit::Seconds,
+        "Time from the first notification of new usage through a successful journal sync."
     );
     describe_counter!(
         USAGE_JOURNAL_FAILURES,

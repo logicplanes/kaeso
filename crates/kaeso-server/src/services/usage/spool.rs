@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
 
@@ -10,6 +10,7 @@ use kaeso_store::pg::usage::ToolUsageRow;
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use time::{Date, OffsetDateTime};
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -26,7 +27,7 @@ const STOPPED: &str = "usage-";
 // it runs: a gateway that starts reads only the folders of gateways that are gone.
 const FOLDER: &str = "journal-";
 const LOCK: &str = "lock";
-// Rows wait this long at most before they are on disk; a gateway killed meanwhile loses them.
+// Batch small writes without starting a fresh wait after a slow sync.
 const JOURNAL_EVERY: Duration = Duration::from_millis(50);
 // A file is written under a name no reader lists and renamed once it is complete; one left behind
 // by a gateway that was killed while writing is this old at the least.
@@ -314,7 +315,9 @@ pub struct Journal {
     // released however the gateway ends.
     lock: Mutex<Option<std::fs::File>>,
     files: tokio::sync::Mutex<Files>,
-    pending: AtomicBool,
+    opened: Instant,
+    // Nanoseconds since opening plus one, so even a first wake at time zero is distinguishable from idle.
+    pending: AtomicU64,
     wake: tokio::sync::Notify,
     stop: CancellationToken,
     spawned: AtomicBool,
@@ -351,7 +354,8 @@ impl Journal {
             dir,
             lock: Mutex::new(Some(lock)),
             files: tokio::sync::Mutex::new(Files::default()),
-            pending: AtomicBool::new(false),
+            opened: Instant::now(),
+            pending: AtomicU64::new(0),
             wake: tokio::sync::Notify::new(),
             stop: CancellationToken::new(),
             spawned: AtomicBool::new(false),
@@ -366,8 +370,38 @@ impl Journal {
     // Called for every row counted: a read first, so requests on many threads don't all write
     // one shared flag.
     pub(super) fn wake(&self) {
-        if !self.pending.load(Ordering::Acquire) && !self.pending.swap(true, Ordering::AcqRel) {
+        if self.pending.load(Ordering::Acquire) != 0 {
+            return;
+        }
+        let since = u64::try_from(self.opened.elapsed().as_nanos())
+            .unwrap_or(u64::MAX)
+            .saturating_add(1);
+        if self
+            .pending
+            .compare_exchange(0, since, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+        {
             self.wake.notify_one();
+        }
+    }
+
+    fn started(&self, pending: u64) -> Option<Instant> {
+        pending
+            .checked_sub(1)
+            .map(|ns| self.opened + Duration::from_nanos(ns))
+    }
+
+    async fn wait_for_batch(&self) {
+        loop {
+            self.wake.notified().await;
+            // A flush may already have taken the rows that woke us.
+            if let Some(first) = self.started(self.pending.load(Ordering::Acquire)) {
+                let deadline = first + JOURNAL_EVERY;
+                if deadline > Instant::now() {
+                    tokio::time::sleep_until(deadline).await;
+                }
+                return;
+            }
         }
     }
 
@@ -401,7 +435,7 @@ impl Journal {
     }
 
     async fn pass(&self, files: &mut Files, batch: &Batch) -> std::io::Result<()> {
-        self.pending.store(false, Ordering::Release);
+        let first = self.started(self.pending.swap(0, Ordering::AcqRel));
         let writes = batch.unjournaled();
         if files.closed || writes.is_empty() {
             return Ok(());
@@ -419,6 +453,8 @@ impl Journal {
             files.tainted.extend(ids);
             metrics::counter!(crate::metrics::USAGE_JOURNAL_FAILURES).increment(1);
             tracing::warn!(error = %e, dir = %self.dir.display(), "cannot write the usage journal; usage a killed gateway had counted since its last write would be lost");
+        } else if let Some(first) = first {
+            metrics::histogram!(crate::metrics::USAGE_JOURNAL_SYNC).record(first.elapsed());
         }
         appended
     }
@@ -507,8 +543,7 @@ fn sync_dir(dir: &Path) -> std::io::Result<()> {
     std::fs::File::open(dir)?.sync_all()
 }
 
-/// Starts the task that puts what the gateway counts on disk, at most `JOURNAL_EVERY` after it
-/// was counted. It holds the journal's lock as long as it runs.
+/// The task holds the journal's lock while it runs, including while it waits for disk.
 pub fn spawn_journal(state: &AppState) {
     let Some(journal) = state.usage.journal().cloned() else {
         return;
@@ -524,11 +559,7 @@ pub fn spawn_journal(state: &AppState) {
         loop {
             tokio::select! {
                 () = journal.stop.cancelled() => return,
-                () = journal.wake.notified() => {}
-            }
-            tokio::select! {
-                () = journal.stop.cancelled() => return,
-                () = tokio::time::sleep(JOURNAL_EVERY) => {}
+                () = journal.wait_for_batch() => {}
             }
             let Some(state) = AppState::upgrade(&gateway) else {
                 return;
@@ -914,6 +945,50 @@ mod tests {
             taken.pieces().iter().map(|p| p.id).collect::<Vec<_>>(),
             "a split gets the ids the gateway's split would"
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn rows_that_waited_for_a_slow_sync_do_not_wait_another_interval() {
+        let spool = Folder::new();
+        let batch = Batch::new(Some(Journal::open(&spool.0).unwrap()));
+        let journal = batch.journal().unwrap();
+        batch.add(usage_row("first", 1));
+        let start = Instant::now();
+        journal.wait_for_batch().await;
+        assert!(start.elapsed() >= JOURNAL_EVERY);
+        journal.sync(&batch).await.unwrap();
+
+        batch.add(usage_row("second", 1));
+        tokio::time::advance(JOURNAL_EVERY * 2).await;
+        batch.add(usage_row("third", 1));
+        let ready = Instant::now();
+        journal.wait_for_batch().await;
+        assert_eq!(ready.elapsed(), Duration::ZERO);
+        journal.sync(&batch).await.unwrap();
+        let files = spool.jsonl();
+        assert_eq!(files.len(), 1);
+        let lines = std::fs::read_to_string(&files[0]).unwrap();
+        assert_eq!(lines.lines().count(), 2);
+        assert!(lines.contains("second") && lines.contains("third"));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_flush_before_the_writer_wakes_does_not_shorten_the_next_batch() {
+        let spool = Folder::new();
+        let batch = Batch::new(Some(Journal::open(&spool.0).unwrap()));
+        let journal = batch.journal().unwrap();
+        batch.add(usage_row("first", 1));
+        journal.sync(&batch).await.unwrap();
+        tokio::time::advance(JOURNAL_EVERY).await;
+        assert!(
+            tokio::time::timeout(JOURNAL_EVERY * 2, journal.wait_for_batch())
+                .await
+                .is_err()
+        );
+        let start = Instant::now();
+        batch.add(usage_row("second", 1));
+        journal.wait_for_batch().await;
+        assert!(start.elapsed() >= JOURNAL_EVERY);
     }
 
     #[tokio::test]

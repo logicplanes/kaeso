@@ -1662,3 +1662,71 @@ fn labels_are_short_lowercase_words() {
         assert!(!valid_label(bad), "{bad}");
     }
 }
+
+#[test]
+fn an_effort_is_kept_for_a_later_step_only_where_the_route_leads_to_one_that_takes_it() {
+    // Models 1 and 2 can't be asked for an effort yet, 3 and 4 answer without one, 5 takes it and
+    // 9 isn't the caller's to use.
+    let effort = |model: CatalogueModelId| {
+        [
+            (vec![1, 2], EffortAt::Unwritten),
+            (vec![3, 4], EffortAt::LeftOut),
+            (vec![5], EffortAt::Taken),
+        ]
+        .into_iter()
+        .find_map(|(models, at)| models.iter().any(|n| id(*n) == model).then_some(at))
+    };
+    let chain = |models: &[u128], on: &[&str]| {
+        let mut step = None;
+        for n in models.iter().rev() {
+            let mut model = json!({ "type": "model", "model": m(*n), "fall_back_on": on });
+            if let Some(fallback) = step {
+                model["fallback"] = fallback;
+            }
+            step = Some(model);
+        }
+        route(step.unwrap())
+    };
+    let kept = |step: &Step, at: usize| {
+        let w = World::new();
+        effort_taken_later(&step.plan(&w.facts()), at, effort)
+    };
+    let default = ["unavailable", "limited", "unsupported"];
+    for (models, at, expected) in [
+        (vec![1, 5], 0, true),
+        (vec![1], 0, false),
+        (vec![5, 1], 1, false),
+        (vec![1, 2, 5], 0, true),
+        (vec![1, 2, 5], 1, true),
+        (vec![1, 2], 0, false),
+        (vec![1, 3], 0, false),
+        (vec![1, 3, 4, 5], 0, true),
+        (vec![1, 9, 5], 0, true),
+        (vec![1, 9], 0, false),
+    ] {
+        let step = chain(&models, &default);
+        assert_eq!(kept(&step, at), expected, "{models:?} from {at}");
+    }
+    // Without that exit a step's own refusal would end the route.
+    assert!(!kept(&chain(&[1, 5], &["unavailable"]), 0));
+    let ends_at_the_second = route(json!({
+        "type": "model", "model": m(1),
+        "fallback": { "type": "model", "model": m(2), "fall_back_on": ["unavailable"],
+            "fallback": { "type": "model", "model": m(5) } },
+    }));
+    assert!(!kept(&ends_at_the_second, 0));
+
+    let best = route(json!({
+        "type": "best", "by": "cost", "fall_back_on": ["unsupported"],
+        "branches": [
+            { "step": { "type": "model", "model": m(1), "fall_back_on": ["unavailable"],
+                "fallback": { "type": "model", "model": m(5) } } },
+            { "step": { "type": "model", "model": m(2) } },
+        ],
+        "fallback": { "type": "model", "model": m(3) },
+    }));
+    assert!(
+        !kept(&best, 0),
+        "a refusal passes the step's own fallback, which alone takes the effort"
+    );
+}
