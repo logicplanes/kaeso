@@ -322,7 +322,7 @@ kubectl --namespace kaeso logs job/kaeso-migrate --container migrate
 
 ## Nutzungs-Spool
 
-Jedes Gateway protokolliert die Nutzung, die es noch nicht nach PostgreSQL geschrieben hat, in seinem [Nutzungs-Spool](../configuration.md#nutzungs-spool), eingebunden unter `/var/lib/kaeso/spool`, sodass ein Gateway-Container, den der Kernel wegen Speichermangels beendet, höchstens die Nutzung seiner letzten 50 Millisekunden verliert. Standardmäßig ist das ein `emptyDir`, das einen Gateway-Container überdauert, der in seinem Pod neu startet, aber keinen Pod, den ein Rollout ersetzt. Um ihn über Rollouts hinweg zu behalten, legen Sie einen ReadWriteMany-PersistentVolumeClaim an, den jedes Gateway einbindet, und nennen Sie ihn:
+Jedes Gateway protokolliert die Nutzung, die es noch nicht nach PostgreSQL geschrieben hat, in seinem [Nutzungs-Spool](../configuration.md#nutzungs-spool), eingebunden unter `/var/lib/kaeso/spool`. Beendet der Kernel den Container wegen Speichermangels, kann die Nutzung verloren gehen, die nur im Arbeitsspeicher steht. Für die Wiederherstellung muss das Journal auf der Festplatte erhalten bleiben. Standardmäßig ist das ein `emptyDir`, das einen Gateway-Container überdauert, der in seinem Pod neu startet, aber keinen Pod, den ein Rollout ersetzt. Um ihn über Rollouts hinweg zu behalten, legen Sie einen ReadWriteMany-PersistentVolumeClaim an, den jedes Gateway einbindet, und nennen Sie ihn:
 
 ```yaml title="values.yaml"
 gateway:
