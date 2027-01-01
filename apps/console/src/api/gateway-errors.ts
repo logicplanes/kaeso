@@ -1843,7 +1843,13 @@ const messages = (): Rule[] => [
   rule("errors.modelApi.accountNoDecisions", (v) =>
     t("errors.modelApi.accountNoDecisions", "A {product} account can't make decisions. Use an API key for {provider} in this project instead.", v),
   ),
-  rule("errors.modelApi.planUsageLimit", (v) => t("errors.modelApi.planUsageLimit", "Your {product} plan's usage limit is reached. Review it at {url}.", v)),
+  rule("errors.modelApi.planUsageLimit", (v) =>
+    t(
+      "errors.modelApi.planUsageLimit",
+      "Your {product} plan has reached a usage limit, or Kaeso has used up its share of the plan. See when it resets, or change Kaeso's share, at {url}.",
+      v,
+    ),
+  ),
   rule("errors.modelApi.accountNoApiAccess", (v) =>
     t(
       "errors.modelApi.accountNoApiAccess",

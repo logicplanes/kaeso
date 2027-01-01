@@ -107,7 +107,8 @@ A ChatGPT account serves requests under OpenAI's rules for plan usage:
 - Images, speech, transcriptions, embeddings and token counts need an API key; Kaeso refuses them for the account before anything is sent, and the error says so.
 - Codex's subagents work: Kaeso turns the messages between agents, which the plan's route refuses, into items it takes ([Codex agent messages](../development/kpp/codex.md#agent-messages)).
 - A plan takes text, images and files in a conversation. One with audio, a generated image or an encrypted tool output moves to the project's next key, such as an API key; without another key, apps get OpenAI's error.
-- When the plan's usage limit is reached, requests move to the project's next key. Without another key, apps get a `429` that links to [ChatGPT's usage settings](https://chatgpt.com/settings/usage).
+- ChatGPT limits how much of the plan's weekly usage each app may take. To change Kaeso's share, open **Settings > Usage** in ChatGPT and choose **Manage limits** for Kaeso under **App limits**. Kaeso can't see this share. In a ChatGPT Business workspace, an admin can set a limit too, which only an admin can raise.
+- When the plan reaches a usage limit or Kaeso's share is used up, requests move to the project's next key. Without another key, apps get a `429` that names both causes and links to [ChatGPT's usage settings](https://chatgpt.com/settings/usage).
 - **Check availability** offers only the models the account lists for its plan.
 
 ### Sign in with a Grok account

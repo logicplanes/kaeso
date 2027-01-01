@@ -665,7 +665,7 @@
   "errors.modelApi.accountNoImages": "Ein {product}-Konto kann keine Bilder erstellen. Stattdessen in diesem Projekt einen API-Schlüssel für {provider} verwenden.",
   "errors.modelApi.accountNoSpeech": "Ein {product}-Konto kann keine Sprachausgabe erstellen. Stattdessen in diesem Projekt einen API-Schlüssel für {provider} verwenden.",
   "errors.modelApi.accountNoTranscription": "Ein {product}-Konto kann kein Audio transkribieren. Stattdessen in diesem Projekt einen API-Schlüssel für {provider} verwenden.",
-  "errors.modelApi.planUsageLimit": "Das Nutzungslimit Ihres {product}-Abos ist erreicht. Prüfen Sie es unter {url}.",
+  "errors.modelApi.planUsageLimit": "Ihr {product}-Abo hat ein Nutzungslimit erreicht, oder Kaeso hat seinen Anteil am Abo verbraucht. Unter {url} sehen Sie, wann es zurückgesetzt wird, und können den Anteil von Kaeso ändern.",
   "errors.accountNeedsApiKey": "Die {api} von {provider} braucht einen API-Schlüssel; der Schlüssel dieses Projekts dafür ist ein {product}-Konto.",
   "errors.accountNoApiAccess": "Dieses {product}-Abo hat keinen API-Zugang; fügen Sie stattdessen einen API-Schlüssel hinzu.",
   "errors.modelApi.accountNoApiAccess": "Das {product}-Abo des {provider}-Schlüssels dieses Projekts hat keinen API-Zugang. Einen Admin der Organisation bitten, unter Anbieter einen API-Schlüssel hinzuzufügen.",

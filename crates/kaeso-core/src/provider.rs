@@ -888,6 +888,8 @@ impl KeyEndpoint {
 pub struct AccountSignIn {
     pub method: AuthMethod,
     pub product: &'static str,
+    /// Where a person sees when the plan resets and changes the share of it Kaeso may use; the
+    /// error at a usage limit says so.
     pub usage_url: Option<&'static str>,
     pub experimental: bool,
 }

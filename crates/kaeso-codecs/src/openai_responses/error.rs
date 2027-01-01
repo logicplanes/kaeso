@@ -31,6 +31,9 @@ const BILLING: &[&str] = &[
     "billing_hard_limit_reached",
     "billing_not_active",
     "subscription_sharing_usage_limit_exceeded",
+    // The limit an admin of a ChatGPT Business workspace set for a member. OpenAI's guide doesn't
+    // list it; OpenCode and pi know it (`fixtures/openai_responses/errors/README.md`).
+    "subscription_sharing_workplace_individual_usage_limit_exceeded",
     // Moonshot's 429 for an empty balance or a disabled account:
     // https://platform.kimi.ai/docs/api/errors
     "exceeded_current_quota_error",

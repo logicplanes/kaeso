@@ -107,7 +107,8 @@ ChatGPT 账户按 OpenAI 的套餐使用规则处理请求：
 - 图片、语音合成、转写、嵌入和 Token 计数需要 API 密钥；Kaeso 会在发送任何内容之前为该账户拒绝这些请求，并在错误中说明原因。
 - Codex 的子智能体可以正常工作：套餐的路由会拒绝智能体之间的消息，Kaeso 会把它们变成该路由接受的项（[Codex 智能体消息](../development/kpp/codex.md#智能体消息)）。
 - 套餐在对话中接受文本、图片和文件。含有音频、生成的图片或加密工具输出的对话会转到项目的下一个密钥，例如 API 密钥；没有其他密钥时，应用会收到 OpenAI 的错误。
-- 套餐达到用量上限时，请求会转到项目的下一个密钥。没有其他密钥时，应用会收到 `429`，其中链接到 [ChatGPT 的用量设置](https://chatgpt.com/settings/usage)。
+- ChatGPT 会限制每个应用可以使用多少套餐的每周用量。要更改 Kaeso 的份额，请在 ChatGPT 中打开 **Settings > Usage**，然后在 **App limits** 下为 Kaeso 选择 **Manage limits**。Kaeso 无法看到该份额。在 ChatGPT Business 工作区中，管理员也可以设置上限，只有管理员才能提高它。
+- 套餐达到用量上限或 Kaeso 的份额用完时，请求会转到项目的下一个密钥。没有其他密钥时，应用会收到 `429`，其中说明这两种原因并链接到 [ChatGPT 的用量设置](https://chatgpt.com/settings/usage)。
 - **检查可用性**只提供该账户在其套餐中列出的模型。
 
 ### 使用 Grok 账户登录
