@@ -20,6 +20,9 @@ const AGENT: &str = "agent-7c2e";
 
 async fn env() -> Env {
     let e = common::v1::env(None, None).await;
+    // The middle of an hour: every request moves the clock by a second, and the timelines by hour
+    // expect them all in one bucket.
+    crate::videos::at(&e, time::macros::time!(12:30));
     e.app
         .state
         .clickhouse
