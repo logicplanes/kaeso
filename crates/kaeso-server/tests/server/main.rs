@@ -44,6 +44,7 @@ mod evals;
 mod exchange_rates;
 mod feedback;
 mod files_arrive_whole;
+mod first_bytes;
 mod further_models;
 mod gateway_overhead;
 mod gemini_apps;

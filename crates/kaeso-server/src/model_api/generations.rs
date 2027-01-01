@@ -212,6 +212,7 @@ pub(super) async fn create(
     pipeline::serve(
         state,
         Incoming {
+            http1: false,
             ingress: D,
             kind: RequestKind::Image,
             headers: parts.headers,

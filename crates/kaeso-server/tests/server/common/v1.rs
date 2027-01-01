@@ -422,9 +422,12 @@ pub fn chat(model: &str, text: &str) -> Value {
     json!({ "model": model, "messages": [{ "role": "user", "content": text }] })
 }
 
+// Over HTTP/2: only there may whoever holds the reply leave it unread. Over HTTP/1.1 the connection
+// asks for the rest of a stream right after its first bytes.
 pub async fn open_stream(env: &Env, path: &str, anthropic: bool, body: &Value) -> (String, Body) {
     let req = Request::builder()
         .uri(path)
+        .version(axum::http::Version::HTTP_2)
         .method("POST")
         .header("content-type", "application/json");
     let req = if anthropic {

@@ -172,6 +172,7 @@ pub(super) async fn call(
     pipeline::serve(
         state,
         Incoming {
+            http1: parts.version < axum::http::Version::HTTP_2,
             ingress: call.action.dialect(),
             kind: call.action.kind(),
             headers,
@@ -225,6 +226,7 @@ pub(super) async fn decide(
     pipeline::serve(
         state,
         Incoming {
+            http1: false,
             ingress: DialectId::GeminiDecisions,
             kind: RequestKind::Decide,
             headers,

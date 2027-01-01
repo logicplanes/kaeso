@@ -284,6 +284,10 @@ impl Taken {
 // for all of it, so it reads its provider only this far ahead of an app that stops reading.
 const READ_AHEAD: u64 = 64 * 1024;
 
+// More first bytes than this may wait for a slow app before the connection asks for the next, and
+// the stream's rest mustn't.
+const FIRST_AHEAD: u64 = 32 * 1024;
+
 // A binary reply (audio, not events) has no way to carry an error in the body, so a provider that
 // fails after its first bytes ends the response as an error instead of as a clean, short file.
 #[derive(Clone, Debug, Default)]
@@ -299,11 +303,46 @@ impl Aborted {
     }
 }
 
-struct StreamBody {
+/// The rest of a stream, which starts once the connection has written the stream's first bytes, so
+/// that they don't wait for another core to wake up. It also starts when the app leaves before
+/// that: the pump then ends the stream as for any app that left.
+pub(super) struct Rest(Option<Box<dyn FnOnce() + Send>>);
+
+impl Rest {
+    fn new(start: impl FnOnce() + Send + 'static) -> Rest {
+        Rest(Some(Box::new(start)))
+    }
+
+    fn start(&mut self) {
+        if let Some(start) = self.0.take() {
+            start();
+        }
+    }
+}
+
+impl Drop for Rest {
+    fn drop(&mut self) {
+        self.start();
+    }
+}
+
+// Where a stream's first bytes are on their way to the app.
+enum First {
+    Waits(Rest),
+    // The connection has them, and writes them once it finds nothing more to add.
+    Given(Rest),
+    // It was told that there is nothing more for now, so by its next question it has written them,
+    // or as much as the app takes: the rest never waits for an app that doesn't read.
+    Written(Rest),
+    Over,
+}
+
+pub(super) struct StreamBody {
     rx: Receiver<Bytes>,
     taken: Taken,
     aborted: Aborted,
     done: bool,
+    first: First,
 }
 
 impl hyper::body::Body for StreamBody {
@@ -316,6 +355,18 @@ impl hyper::body::Body for StreamBody {
     ) -> Poll<Option<Result<hyper::body::Frame<Self::Data>, Self::Error>>> {
         if self.done {
             return Poll::Ready(None);
+        }
+        match std::mem::replace(&mut self.first, First::Over) {
+            First::Waits(rest) | First::Given(rest) if !self.rx.is_empty() => {
+                self.first = First::Given(rest);
+            }
+            First::Given(rest) => {
+                self.first = First::Written(rest);
+                cx.waker().wake_by_ref();
+                return Poll::Pending;
+            }
+            First::Waits(mut rest) | First::Written(mut rest) => rest.start(),
+            First::Over => {}
         }
         match self.rx.poll_recv(cx) {
             Poll::Ready(Some(bytes)) => {
@@ -337,13 +388,21 @@ impl hyper::body::Body for StreamBody {
     }
 }
 
-fn body(rx: Receiver<Bytes>, taken: Taken, aborted: Aborted) -> Body {
-    Body::new(StreamBody {
-        rx,
-        taken,
-        aborted,
-        done: false,
-    })
+impl StreamBody {
+    fn new(rx: Receiver<Bytes>, taken: Taken, aborted: Aborted) -> StreamBody {
+        StreamBody {
+            rx,
+            taken,
+            aborted,
+            done: false,
+            first: First::Over,
+        }
+    }
+
+    pub(super) fn then(mut self, rest: Option<Rest>) -> Body {
+        self.first = rest.map_or(First::Over, First::Waits);
+        Body::new(self)
+    }
 }
 
 // A binary reply's handler waits for its first bytes (`None`) before it answers, or for the error
@@ -563,7 +622,7 @@ pub(super) enum Mode {
 /// an attempt that fails before any output drops it, and nothing outside has seen it.
 pub(super) struct SetUp {
     tx: Sender<Bytes>,
-    body: Option<Body>,
+    body: Option<StreamBody>,
     taken: Taken,
     aborted: Aborted,
     asm: Option<Assembler>,
@@ -577,7 +636,7 @@ impl SetUp {
         let (taken, aborted) = (Taken::default(), Aborted::default());
         SetUp {
             tx,
-            body: Some(body(rx, taken.clone(), aborted.clone())),
+            body: Some(StreamBody::new(rx, taken.clone(), aborted.clone())),
             taken,
             aborted,
             asm: None,
@@ -599,8 +658,8 @@ impl SetUp {
     }
 
     /// The reply's body, which the pump fills.
-    pub(super) fn body(&mut self) -> Body {
-        self.body.take().unwrap_or_default()
+    pub(super) fn body(&mut self) -> Option<StreamBody> {
+        self.body.take()
     }
 
     /// For a reply that isn't an event stream: answers `None` with its first bytes, or the error
@@ -2221,10 +2280,10 @@ impl Pump {
     }
 }
 
-/// Pushes any already-decoded or already-buffered SSE chunks into `tx` before the response is
-/// returned so the HTTP layer writes headers and the first bytes together without a task hop;
-/// spawns the pump only when more chunks or async finalization remain.
-pub(super) async fn start(parts: Parts, rec: Recording) {
+/// Puts the events already read or already here into the reply before it is returned, so the HTTP
+/// layer writes headers and first bytes together. What remains of the stream, if anything, is for
+/// the reply's body to start.
+pub(super) async fn start(parts: Parts, rec: Recording) -> Option<Rest> {
     let state = rec.state().clone();
     let mut pump = Pump::new(parts, rec);
     let pending = if let Some(init) = pump.passthrough_initial.take() {
@@ -2246,8 +2305,17 @@ pub(super) async fn start(parts: Parts, rec: Recording) {
         && pump.engine.has_final_usage(&pump.tally)
     {
         super::in_box(|| pump.finalize(pending)).await;
+        None
     } else {
-        state.in_flight.spawn(pump.run(pending));
+        let ahead = pump.app.ahead();
+        // Counted from here, so a gateway that stops waits for it.
+        let open = state.in_flight.token();
+        let rest = Rest::new(move || {
+            state.in_flight.spawn(pump.run(pending));
+            drop(open);
+        });
+        // Dropping the rest starts it.
+        (ahead <= FIRST_AHEAD).then_some(rest)
     }
 }
 
@@ -2433,7 +2501,7 @@ mod tests {
     async fn a_stream_reads_on_once_its_app_takes_what_waits() {
         use http_body_util::BodyExt;
         let (mut app, rx, _cut) = writer(32);
-        let mut body = body(rx, app.taken.clone(), Aborted::default());
+        let mut body = StreamBody::new(rx, app.taken.clone(), Aborted::default()).then(None);
         assert!(app.wait_for_app().await, "nothing waits yet");
         queue_read_ahead(&mut app).await;
         let (more, frame) = tokio::join!(app.wait_for_app(), body.frame());
@@ -2686,7 +2754,7 @@ mod tests {
         use http_body_util::BodyExt;
         let (tx, rx) = tokio::sync::mpsc::channel(4);
         let taken = Taken::default();
-        let mut body = body(rx, taken.clone(), Aborted::default());
+        let mut body = StreamBody::new(rx, taken.clone(), Aborted::default()).then(None);
         tx.send(Bytes::from_static(b"data: one\n\n")).await.unwrap();
         tx.send(Bytes::from_static(b"data: [DONE]\n\n"))
             .await
@@ -2702,12 +2770,63 @@ mod tests {
         );
     }
 
+    // Polls once, as a connection does that writes what it has whenever it is told to wait.
+    fn ask(body: &mut Body) -> Poll<Option<Bytes>> {
+        let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+        hyper::body::Body::poll_frame(std::pin::Pin::new(body), &mut cx)
+            .map(|frame| frame.map(|f| f.unwrap().into_data().unwrap()))
+    }
+
+    #[test]
+    fn the_rest_of_a_stream_starts_once_its_first_bytes_are_written() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let stream = |first: &[&'static str]| {
+            let (tx, rx) = tokio::sync::mpsc::channel(4);
+            for bytes in first {
+                tx.try_send(Bytes::from_static(bytes.as_bytes())).unwrap();
+            }
+            let started = Arc::new(AtomicBool::new(false));
+            let starts = started.clone();
+            let rest = Rest::new(move || {
+                starts.store(true, Ordering::SeqCst);
+                // An app that left already takes nothing more.
+                let _ = tx.try_send(Bytes::from_static(b"rest"));
+            });
+            let body = StreamBody::new(rx, Taken::default(), Aborted::default()).then(Some(rest));
+            (body, move || started.load(Ordering::SeqCst))
+        };
+        let gives = |bytes: &'static str| Poll::Ready(Some(Bytes::from_static(bytes.as_bytes())));
+
+        let (mut body, started) = stream(&["one", "two"]);
+        assert_eq!(ask(&mut body), gives("one"));
+        assert_eq!(ask(&mut body), gives("two"));
+        assert!(!started(), "the connection hasn't written them yet");
+        assert_eq!(ask(&mut body), Poll::Pending, "so it writes them now");
+        assert!(!started());
+        assert_eq!(ask(&mut body), gives("rest"));
+        assert!(started());
+        assert_eq!(ask(&mut body), Poll::Ready(None));
+
+        let (mut body, started) = stream(&[]);
+        assert_eq!(ask(&mut body), gives("rest"), "nothing to write first");
+        assert!(started());
+
+        let (body, started) = stream(&["one"]);
+        assert!(!started());
+        drop(body);
+        assert!(started(), "an app that left before its first bytes");
+        let (mut body, started) = stream(&["one"]);
+        assert_eq!(ask(&mut body), gives("one"));
+        drop(body);
+        assert!(started(), "an app that left with its first bytes");
+    }
+
     #[tokio::test]
     async fn stream_body_reports_aborted_when_channel_closes_with_abort_set() {
         use http_body_util::BodyExt;
         let (tx, rx) = tokio::sync::mpsc::channel(4);
         let aborted = Aborted::default();
-        let mut body = body(rx, Taken::default(), aborted.clone());
+        let mut body = StreamBody::new(rx, Taken::default(), aborted.clone()).then(None);
         tx.send(Bytes::from_static(b"audio")).await.unwrap();
         aborted.set();
         drop(tx);

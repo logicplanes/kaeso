@@ -166,6 +166,7 @@ async fn call(
     let seen: Arc<Mutex<Option<Refused>>> = Arc::new(Mutex::new(None));
     let noted = seen.clone();
     let incoming = Incoming {
+        http1: false,
         ingress: DialectId::OpenAiChat,
         kind: kaeso_kpp::RequestKind::Generate,
         headers,
