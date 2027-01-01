@@ -51,7 +51,7 @@ const exactly = (text: string, chars: Record<string, number>, usual: (ch: string
 
 /** A column of figures in a table of many, exactly as wide as it needs: its sort arrow stands in the padding beside it. */
 export function figureWidth(header: string, values: Iterable<string>, min: number): number {
-  let widest = exactly(header, HEADER_CHARS, (ch) => (/[\p{Lu}\d]/u.test(ch) ? 8 : 7.2), HEADER.wide);
+  let widest = exactly(header, HEADER_CHARS, (ch) => (/\p{Lu}/u.test(ch) ? 9.3 : /\d/.test(ch) ? 8 : 7.2), HEADER.wide);
   for (const text of values)
     widest = Math.max(
       widest,

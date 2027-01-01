@@ -307,9 +307,9 @@ pub fn usage() -> Group {
                 "top",
                 t("NUMBER", "ANZAHL", "数量"),
                 t(
-                    "How many groups are listed, 1 to 20; by default 7",
-                    "Wie viele Gruppen aufgeführt werden, 1 bis 20; ohne Angabe 7",
-                    "列出的分组数，1 到 20；默认 7",
+                    "How many groups are listed, 1 to 500; by default 7",
+                    "Wie viele Gruppen aufgeführt werden, 1 bis 500; ohne Angabe 7",
+                    "列出的分组数，1 到 500；默认 7",
                 ),
             )
             .int(),

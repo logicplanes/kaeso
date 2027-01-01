@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { ALL_PROJECT_RIGHTS, ORG, PROJECT, membership, signedIn, whoAmI } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
 import { listed, projectData } from "~/test/fixtures/project";
@@ -151,6 +151,8 @@ describe("keyboard shortcuts", () => {
   });
 
   it("shows every shortcut with a question mark, with only the go-to keys that work outside a project", async () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    onTestFinished(() => void vi.restoreAllMocks());
     signedIn();
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
     await ready();

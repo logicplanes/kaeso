@@ -409,7 +409,7 @@ async fn what_was_never_counted_is_no_growth() {
 #[tokio::test]
 async fn a_long_period_lists_fewer_groups_and_the_rest_is_other() {
     let env = env().await;
-    let ids = projects(&env, 12).await;
+    let ids = projects(&env, 30).await;
     let rows: Vec<Used> = ids
         .iter()
         .zip(1..)
@@ -425,20 +425,20 @@ async fn a_long_period_lists_fewer_groups_and_the_rest_is_other() {
             .filter_map(|g| g["sum"]["requests"].as_i64())
             .sum();
         assert_eq!(s["total"]["sum"]["requests"], listed);
-        assert_eq!(s["groups_total"], 12);
+        assert_eq!(s["groups_total"], 30);
         (s["steps"].as_array().unwrap().len(), groups.len())
     };
-    // 12,000 cells: with parts 5 groups of 401 days, without them all 12, and 6 of 1931 weeks.
-    assert_eq!(sizes("by=project&top=20&from=2025-11-23").await, (401, 12));
+    // 12,000 cells with parts: 5 groups of 401 days. 50,000 without: all 30, and 25 of 1931 weeks.
+    assert_eq!(sizes("by=project&top=500&from=2025-11-23").await, (401, 30));
     let with_parts = "by=project&then=model&then_top=12&top=20&from=2025-11-23";
     assert_eq!(sizes(with_parts).await, (401, 5));
     assert_eq!(
-        sizes("by=project&top=20&step=month&from=2016-01-01").await,
-        (132, 12)
+        sizes("by=project&top=500&step=month&from=2016-01-01").await,
+        (132, 30)
     );
     assert_eq!(
-        sizes("by=project&top=20&step=week&from=1990-01-01").await,
-        (1931, 6)
+        sizes("by=project&top=500&step=week&from=1990-01-01").await,
+        (1931, 25)
     );
     assert_eq!(
         refusal(&env, "by=project&from=2025-11-22").await,
@@ -508,11 +508,11 @@ async fn a_split_adds_up_to_what_usage_says_and_refuses_what_it_cannot_split() {
             "`then` splits by something other than `by` and time.",
         ),
         (
-            "by=model&then=key&then_top=13",
+            "by=model&then=key&then_top=501",
             "`then_top` is out of range.",
         ),
         ("by=model&top=0", "`top` is out of range."),
-        ("by=model&top=21", "`top` is out of range."),
+        ("by=model&top=501", "`top` is out of range."),
         (
             "by=model&top_by=name",
             "Use `requests`, `tokens`, `errors` or `cost`.",
@@ -528,6 +528,36 @@ async fn a_split_adds_up_to_what_usage_says_and_refuses_what_it_cannot_split() {
     ] {
         assert_eq!(refusal(&env, query).await, message, "{query}");
     }
+}
+
+#[tokio::test]
+async fn a_group_that_is_asked_for_is_listed_however_small_it_is() {
+    let env = env().await;
+    let ids = projects(&env, 6).await;
+    let rows: Vec<Used> = ids
+        .iter()
+        .zip(1..)
+        .map(|(p, n)| used(p, on("2026-12-24"), 10 * n, "0"))
+        .collect();
+    add(&env, &rows).await;
+    let listed = async |also: &str| {
+        let query = format!("by=project&top=3&from=2026-12-24&to=2026-12-24{also}");
+        let s = split(&env, &query).await;
+        assert_eq!(s["groups_total"], 6);
+        let groups = s["groups"].as_array().unwrap();
+        let keys: Vec<String> = groups
+            .iter()
+            .map(|g| g["key"].as_str().unwrap().to_owned())
+            .collect();
+        (keys, s["other"]["sum"]["requests"].as_i64().unwrap())
+    };
+    let of = |places: [usize; 3]| places.map(|i| ids[i].clone()).to_vec();
+    assert_eq!(listed("").await, (of([5, 4, 3]), 60));
+    let smallest = format!("&also={}", ids[0]);
+    assert_eq!(listed(&smallest).await, (of([5, 4, 0]), 90));
+    let largest = format!("&also={}", ids[5]);
+    assert_eq!(listed(&largest).await, (of([5, 4, 3]), 60));
+    assert_eq!(listed("&also=nobody").await, (of([5, 4, 3]), 60));
 }
 
 #[tokio::test]
@@ -900,6 +930,13 @@ async fn apps_and_kinds_of_failure_are_split_from_the_request_log() {
         Value::Null,
         "the totals alone have it"
     );
+
+    let smallest = groups[1]["key"].as_str().unwrap();
+    let asked: String = url::form_urlencoded::byte_serialize(smallest.as_bytes()).collect();
+    let one = split(&env, &format!("by=client&top=1&also={asked}&{period}")).await;
+    assert_eq!(one["groups"].as_array().unwrap().len(), 1);
+    assert_eq!(one["groups"][0]["key"], smallest);
+    assert_eq!(one["other"]["sum"], first["sum"]);
 
     let kinds = split(&env, &format!("by=error_kind&top_by=errors&top=2&{period}")).await;
     let failed: Vec<Value> = kinds["groups"]

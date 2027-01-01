@@ -1,3 +1,4 @@
+import { toastApiError } from "~/api/toast-error";
 import { USD } from "~/format/currency";
 import { t } from "~/i18n";
 import { csvText, saveCsv } from "~/kaeso/csv";
@@ -5,22 +6,19 @@ import { keyOf } from "./split";
 import { columnsOf, figuresOf, headOf, mediaOf, unknown, type ColumnId, type SplitListProps } from "./split-list";
 import { splitName } from "./words";
 
-/** Saves the board as a spreadsheet; its own file, as few who look at a board take it with them. */
-export const saveBoard = (name: string, board: Parameters<typeof boardCsv>[0]): void => saveCsv(name, boardCsv(board));
+type Board = Omit<SplitListProps, "onOpen" | "opens" | "reaches">;
+
+/** Saves the board as a spreadsheet, with `everyOne` in place of those it shows; its own file, as few who look at a board take it with them. */
+export async function saveBoard(name: string, board: Board, everyOne?: Promise<Pick<Board, "groups" | "other">>): Promise<void> {
+  try {
+    saveCsv(name, boardCsv({ ...board, ...(await everyOne) }));
+  } catch (error) {
+    toastApiError(error);
+  }
+}
 
 /** The board's groups with every column, for a spreadsheet, whose figures aren't rounded. */
-export function boardCsv({
-  groups,
-  other,
-  whole,
-  by,
-  nameOf,
-  measure,
-  counted,
-  money,
-  showCost,
-  timed,
-}: Omit<SplitListProps, "onOpen" | "opens" | "reaches">): string {
+export function boardCsv({ groups, other, whole, by, nameOf, measure, counted, money, showCost, timed }: Board): string {
   const { value } = figuresOf(whole, measure, counted, money);
   const all = [...groups, ...(other ? [other.group] : [])];
   const ids = columnsOf(

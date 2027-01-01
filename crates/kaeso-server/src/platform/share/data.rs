@@ -1086,6 +1086,7 @@ pub(crate) async fn compute(
         let ask = SplitInto {
             by: SplitBy::Total(group),
             top: GROUPS,
+            also: None,
             then: then.map(|then| {
                 SplitBy::Total(match then {
                     "project" => GroupBy::Project,
@@ -1188,7 +1189,7 @@ async fn steps(
         days: (*from, *to),
         step,
         zone: zone.clone(),
-        split: ask,
+        split: ask.clone(),
         times: false,
         filter,
     };

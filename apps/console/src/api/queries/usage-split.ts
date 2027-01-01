@@ -20,6 +20,8 @@ export interface SplitAsk {
   then?: SplitBy;
   top: number;
   then_top?: number;
+  /** A group that is listed however small it is, as one of the `top`. */
+  also?: string;
   top_by: "requests" | "tokens" | "errors" | "cost";
   /** Asks for the response times too, from the request log. */
   times?: true;

@@ -23,23 +23,24 @@ use super::error::{ApiError, ApiResult};
 use super::logs::{log_store, unavailable as logs_unavailable};
 use super::usage::{
     ProjectFilter, Scope, USAGE_UNAVAILABLE, UsageFilter, UsageMedia, UsageOf, asked_days, count,
-    grouping, ids_of, org_scope, parse_day, project_scope, public_key,
+    grouping, ids_of, org_scope, parse_day, project_scope, public_key, stored_key,
 };
 use crate::platform::params::{Path, Query};
 use crate::services::exchange_rates::Money;
 use crate::state::AppState;
 
 const TOP: u32 = 7;
-const MOST: u32 = 20;
-const MOST_PARTS: u32 = 12;
+const MOST: u32 = 500;
 const MOST_DAYS: i64 = 400;
 const MOST_HOURLY_DAYS: i64 = 7;
 const MOST_STEPS: i64 = 2000;
 // What only the request log knows is read from every single request.
 const MOST_LOG_DAYS: i64 = 90;
 const TIMES_DEADLINE: std::time::Duration = std::time::Duration::from_secs(5);
-// Listed groups and parts times steps: what one answer holds, however long the period is.
+// Listed groups and parts times steps: what one answer holds, however long the period is. One list
+// may be longer than a board of groups with their parts.
 const MOST_CELLS: i64 = 12_000;
+const MOST_CELLS_OF_A_LIST: i64 = 50_000;
 
 #[derive(Debug, Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -67,14 +68,19 @@ pub struct UsageSplitQuery {
         `by=project`."]
     #[param(example = "model")]
     pub then: Option<String>,
-    #[doc = "How many parts of each group are listed, 1 to 12; default 7. All others are its\n\
+    #[doc = "How many parts of each group are listed, 1 to 500; default 7. All others are its\n\
         `other`."]
-    #[param(minimum = 1, maximum = 12)]
+    #[param(minimum = 1, maximum = 500)]
     pub then_top: Option<u32>,
-    #[doc = "How many groups are listed, 1 to 20; default 7. All others are `other`. An answer holds\n\
-        at most 12,000 steps of groups and parts, so a long period in short steps lists fewer."]
-    #[param(minimum = 1, maximum = 20)]
+    #[doc = "How many groups are listed, 1 to 500; default 7. All others are `other`. An answer holds\n\
+        at most 50,000 steps of groups, or of one group's parts, and 12,000 where several groups\n\
+        have parts, so a long period in short steps lists fewer."]
+    #[param(minimum = 1, maximum = 500)]
     pub top: Option<u32>,
+    #[doc = "A group, by its `key`, that is listed however small it is, as one of the `top`. A key no\n\
+        group has changes nothing."]
+    #[param(example = "openai/gpt-5")]
+    pub also: Option<String>,
     #[doc = "`true` adds `answer_time` to every group and part, from the request log; it takes a\n\
         moment longer."]
     pub times: Option<bool>,
@@ -591,7 +597,12 @@ impl Period {
     // How many groups and parts of each can be listed: more steps leave room for fewer.
     fn fit(&self, split: &mut SplitInto) {
         let steps = i64::try_from(self.steps.len()).unwrap_or(i64::MAX).max(1);
-        let most = MOST_CELLS / steps;
+        let is_a_list = split.then.is_none() || split.top == 1;
+        let most = if is_a_list {
+            MOST_CELLS_OF_A_LIST
+        } else {
+            MOST_CELLS
+        } / steps;
         let rows = |s: &SplitInto| {
             // Beside its parts each group has a row of its own and one for all others.
             let each = s.then.map_or(1, |_| i64::from(s.then_top) + 2);
@@ -857,10 +868,12 @@ impl SplitBy {
 }
 
 /// Which groups are listed, and which parts of each.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct SplitInto {
     pub by: SplitBy,
     pub top: u32,
+    /// The stored key of a group that is listed however small it is.
+    pub also: Option<String>,
     pub then: Option<SplitBy>,
     pub then_top: u32,
     pub top_by: TopBy,
@@ -876,6 +889,7 @@ impl SplitInto {
         Some(Split {
             by: self.by.total()?,
             top: self.top,
+            also: self.also.clone(),
             then,
             then_top: self.then_top,
             top_by: self.top_by,
@@ -890,6 +904,7 @@ impl SplitInto {
         Some(LogSplit {
             by: self.by.log()?,
             top: self.top,
+            also: self.also.clone(),
             then,
             then_top: self.then_top,
             top_by: self.top_by,
@@ -917,7 +932,7 @@ fn split_of(q: &UsageSplitQuery, scope: Scope) -> ApiResult<SplitInto> {
         ));
     }
     let then_top = q.then_top.unwrap_or(TOP);
-    if !(1..=MOST_PARTS).contains(&then_top) {
+    if !(1..=MOST).contains(&then_top) {
         return Err(ApiError::invalid("then_top", "`then_top` is out of range."));
     }
     let top = q.top.unwrap_or(TOP);
@@ -936,9 +951,14 @@ fn split_of(q: &UsageSplitQuery, scope: Scope) -> ApiResult<SplitInto> {
             ));
         }
     };
+    let also = q.also.as_deref().map(|key| match by.total() {
+        Some(by) => stored_key(ids_of(by), key),
+        None => key.to_owned(),
+    });
     Ok(SplitInto {
         by,
         top,
+        also,
         then,
         then_top,
         top_by,
@@ -1001,7 +1021,7 @@ async fn of_totals(
     state: &AppState,
     of: &UsageOf,
     read: SplitDays,
-    split: Split,
+    split: &Split,
     tool_calls: bool,
     filter: &store::Filter,
     money: &Money,
@@ -1172,7 +1192,7 @@ pub(crate) async fn split(
     let hourly = period.step == UsageStep::Hour;
     let is_daily_only = |by| matches!(by, GroupBy::Route | GroupBy::BilledTo);
     if hourly
-        && totals.is_some_and(|s| {
+        && totals.as_ref().is_some_and(|s| {
             is_daily_only(s.by)
                 || s.then.is_some_and(is_daily_only)
                 || filter.route.is_some()
@@ -1203,7 +1223,7 @@ pub(crate) async fn split(
     let tool_calls =
         split.by == SplitBy::Total(GroupBy::Project) && !filter.narrows_requests() && !hourly;
     let tool_calls = tool_calls && totals.is_some();
-    let (read, calls, media) = match totals {
+    let (read, calls, media) = match &totals {
         Some(totals) => {
             let read = period.read(before);
             of_totals(state, &of, read, totals, tool_calls, filter, money)

@@ -35073,26 +35073,36 @@
           {
             "name": "then_top",
             "in": "query",
-            "description": "How many parts of each group are listed, 1 to 12; default 7. All others are its\n`other`.",
+            "description": "How many parts of each group are listed, 1 to 500; default 7. All others are its\n`other`.",
             "required": false,
             "schema": {
               "type": "integer",
               "format": "int32",
-              "maximum": 12,
+              "maximum": 500,
               "minimum": 1
             }
           },
           {
             "name": "top",
             "in": "query",
-            "description": "How many groups are listed, 1 to 20; default 7. All others are `other`. An answer holds\nat most 12,000 steps of groups and parts, so a long period in short steps lists fewer.",
+            "description": "How many groups are listed, 1 to 500; default 7. All others are `other`. An answer holds\nat most 50,000 steps of groups, or of one group's parts, and 12,000 where several groups\nhave parts, so a long period in short steps lists fewer.",
             "required": false,
             "schema": {
               "type": "integer",
               "format": "int32",
-              "maximum": 20,
+              "maximum": 500,
               "minimum": 1
             }
+          },
+          {
+            "name": "also",
+            "in": "query",
+            "description": "A group, by its `key`, that is listed however small it is, as one of the `top`. A key no\ngroup has changes nothing.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "openai/gpt-5"
           },
           {
             "name": "times",
@@ -38663,26 +38673,36 @@
           {
             "name": "then_top",
             "in": "query",
-            "description": "How many parts of each group are listed, 1 to 12; default 7. All others are its\n`other`.",
+            "description": "How many parts of each group are listed, 1 to 500; default 7. All others are its\n`other`.",
             "required": false,
             "schema": {
               "type": "integer",
               "format": "int32",
-              "maximum": 12,
+              "maximum": 500,
               "minimum": 1
             }
           },
           {
             "name": "top",
             "in": "query",
-            "description": "How many groups are listed, 1 to 20; default 7. All others are `other`. An answer holds\nat most 12,000 steps of groups and parts, so a long period in short steps lists fewer.",
+            "description": "How many groups are listed, 1 to 500; default 7. All others are `other`. An answer holds\nat most 50,000 steps of groups, or of one group's parts, and 12,000 where several groups\nhave parts, so a long period in short steps lists fewer.",
             "required": false,
             "schema": {
               "type": "integer",
               "format": "int32",
-              "maximum": 20,
+              "maximum": 500,
               "minimum": 1
             }
+          },
+          {
+            "name": "also",
+            "in": "query",
+            "description": "A group, by its `key`, that is listed however small it is, as one of the `top`. A key no\ngroup has changes nothing.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "openai/gpt-5"
           },
           {
             "name": "times",
