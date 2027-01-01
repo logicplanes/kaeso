@@ -116,7 +116,7 @@ At full load, Agentgateway 1.9.0 is ahead of Kaeso 0.12.7: 8,841 and 8,407 reque
   </picture>
 </a>
 
-<sub>Requests per second of Kaeso 0.12.7 and other gateways on BerriAI's <a href="https://github.com/BerriAI/ai-gateway-bench">ai-gateway-bench</a> with 64 clients, each gateway on two dedicated cores, median of three rounds on 1 January 2027, run by Kaeso's author. <a href="https://kaeso.app/benchmarks/0.12.7">Every gateway's settings, image digests, raw data and how to rerun it</a>. Every release is also measured against the one before it: <a href="https://github.com/logicplanes/kaeso-benchmarks">release benchmarks</a>.</sub>
+<sub>Requests per second of Kaeso 0.12.7 and other gateways on BerriAI's <a href="https://github.com/BerriAI/ai-gateway-bench">ai-gateway-bench</a> with 64 clients, each gateway on two dedicated cores, median of three rounds on 1 January 2027, run by Kaeso's author. <a href="https://kaeso.app/benchmarks/0.12.7">Every gateway's settings, image digests, raw data and how to rerun it</a>. Kaeso's releases are also measured against each other: <a href="https://github.com/logicplanes/kaeso-benchmarks">release benchmarks</a>.</sub>
 
 Kaeso 0.12.2 serves 68% more requests a second than 0.8.0 with request logs off and 51% more with them on. That gain came with 0.10.7: 0.12.2 shows no speed difference from it.
 

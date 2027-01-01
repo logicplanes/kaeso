@@ -120,7 +120,7 @@ Bei jedem Wert dieser Tabelle überschneiden sich die Runden von 0.12.7 und 0.12
 
 - **Neben anderen Gateways:** [0.12.2](https://kaeso.app/de/benchmarks/0.12.2), [0.10.5](https://kaeso.app/de/benchmarks/0.10.5), [0.10.4](https://kaeso.app/de/benchmarks/0.10.4), [0.10.3](https://kaeso.app/de/benchmarks/0.10.3), [0.10.2](https://kaeso.app/de/benchmarks/0.10.2), [0.8.0](https://kaeso.app/de/benchmarks/0.8.0), [0.7.9](https://kaeso.app/de/benchmarks/0.7.9), [0.7.5](https://kaeso.app/de/benchmarks/0.7.5), [0.7.4](https://kaeso.app/de/benchmarks/0.7.4), [0.7.3](https://kaeso.app/de/benchmarks/0.7.3), [0.7.2](https://kaeso.app/de/benchmarks/0.7.2) und [0.7.0](https://kaeso.app/de/benchmarks/0.7.0). Sie liefen auf anderen Maschinen desselben Typs.
 - **Kaesos Versionen über 20 gepaarte Runden:** [0.11.1](https://kaeso.app/de/benchmarks/0.11.1) und [0.10.7](https://kaeso.app/de/benchmarks/0.10.7).
-- **Jedes Release gegen das vorige:** [kaeso.app/benchmarks/releases](https://kaeso.app/de/benchmarks/releases), gemessen mit Kaesos eigenem Benchmark; seine Berichte stehen in [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks).
+- **Release gegen Release:** [kaeso.app/benchmarks/releases](https://kaeso.app/de/benchmarks/releases), gemessen mit Kaesos eigenem Benchmark; seine Berichte stehen in [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks).
 
 Alle bleiben mit ihren Skripten und Rohdaten veröffentlicht.
 

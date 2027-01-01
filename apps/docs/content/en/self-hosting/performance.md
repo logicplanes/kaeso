@@ -120,7 +120,7 @@ In every value of this table, the rounds of 0.12.7 and 0.12.2 overlap, so this r
 
 - **Beside other gateways:** [0.12.2](https://kaeso.app/benchmarks/0.12.2), [0.10.5](https://kaeso.app/benchmarks/0.10.5), [0.10.4](https://kaeso.app/benchmarks/0.10.4), [0.10.3](https://kaeso.app/benchmarks/0.10.3), [0.10.2](https://kaeso.app/benchmarks/0.10.2), [0.8.0](https://kaeso.app/benchmarks/0.8.0), [0.7.9](https://kaeso.app/benchmarks/0.7.9), [0.7.5](https://kaeso.app/benchmarks/0.7.5), [0.7.4](https://kaeso.app/benchmarks/0.7.4), [0.7.3](https://kaeso.app/benchmarks/0.7.3), [0.7.2](https://kaeso.app/benchmarks/0.7.2) and [0.7.0](https://kaeso.app/benchmarks/0.7.0). They ran on other machines of the same type.
 - **Kaeso's versions over 20 paired rounds:** [0.11.1](https://kaeso.app/benchmarks/0.11.1) and [0.10.7](https://kaeso.app/benchmarks/0.10.7).
-- **Every release against the one before:** [kaeso.app/benchmarks/releases](https://kaeso.app/benchmarks/releases), measured by Kaeso's own benchmark, with its reports in [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks).
+- **Release against release:** [kaeso.app/benchmarks/releases](https://kaeso.app/benchmarks/releases), measured by Kaeso's own benchmark, with its reports in [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks).
 
 All of them stay published with their scripts and raw results.
 

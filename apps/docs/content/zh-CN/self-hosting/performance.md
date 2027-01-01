@@ -120,7 +120,7 @@ Kaeso 0.12.2、0.10.7 和 0.8.0 的已发布镜像在 20 轮配对测试中相�
 
 - **与其他网关一同测试：** [0.12.2](https://kaeso.app/zh-CN/benchmarks/0.12.2)、[0.10.5](https://kaeso.app/zh-CN/benchmarks/0.10.5)、[0.10.4](https://kaeso.app/zh-CN/benchmarks/0.10.4)、[0.10.3](https://kaeso.app/zh-CN/benchmarks/0.10.3)、[0.10.2](https://kaeso.app/zh-CN/benchmarks/0.10.2)、[0.8.0](https://kaeso.app/zh-CN/benchmarks/0.8.0)、[0.7.9](https://kaeso.app/zh-CN/benchmarks/0.7.9)、[0.7.5](https://kaeso.app/zh-CN/benchmarks/0.7.5)、[0.7.4](https://kaeso.app/zh-CN/benchmarks/0.7.4)、[0.7.3](https://kaeso.app/zh-CN/benchmarks/0.7.3)、[0.7.2](https://kaeso.app/zh-CN/benchmarks/0.7.2) 和 [0.7.0](https://kaeso.app/zh-CN/benchmarks/0.7.0)。它们运行在其他同型号机器上。
 - **Kaeso 各版本的 20 轮配对测试：** [0.11.1](https://kaeso.app/zh-CN/benchmarks/0.11.1) 和 [0.10.7](https://kaeso.app/zh-CN/benchmarks/0.10.7)。
-- **每个版本对比前一个版本：** [kaeso.app/benchmarks/releases](https://kaeso.app/zh-CN/benchmarks/releases)，由 Kaeso 自己的基准测试测得，报告位于 [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks)。
+- **版本之间的对比：** [kaeso.app/benchmarks/releases](https://kaeso.app/zh-CN/benchmarks/releases)，由 Kaeso 自己的基准测试测得，报告位于 [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks)。
 
 所有测试连同脚本和原始结果仍然公开。
 
