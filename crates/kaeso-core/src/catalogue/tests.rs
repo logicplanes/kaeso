@@ -3927,10 +3927,9 @@ fn grok_5_gets_only_the_efforts_it_takes_and_its_own_price_step() {
     ] {
         let mut g = GenerateRequest::new("grok-5-beta");
         g.messages = vec![Message::user("Hi")];
-        g.reasoning = Some(ReasoningConfig {
-            effort: Some(ReasoningEffort::from_wire(asked)),
-            ..ReasoningConfig::default()
-        });
+        let mut reasoning = ReasoningConfig::default();
+        reasoning.effort = Some(ReasoningEffort::from_wire(asked));
+        g.reasoning = Some(reasoning);
         let mut req = Request::Generate(g);
         prepare(&mut req, DialectId::OpenAiChat, &eff).unwrap();
         let Request::Generate(g) = req else {

@@ -3312,7 +3312,7 @@ mod tests {
         prices.context_limit = Some(576_000);
         let held = |model, g: &kaeso_kpp::GenerateRequest, earlier| {
             let request = kaeso_kpp::Request::Generate(g.clone());
-            let egress = DialectId::OpenAiResponses;
+            let egress = kaeso_kpp::DialectId::OpenAiResponses;
             let run = crate::cost::provider_run(&request, egress, spacex.responses(), &prices);
             let served_by = (&spacex, model);
             let run = run.unwrap_or_default();
@@ -3336,7 +3336,7 @@ mod tests {
                 kaeso_kpp::RawJson::from_serialize(&serde_json::json!({ "type": ty })).unwrap();
             let mut g = plain.clone();
             g.tools = vec![kaeso_kpp::ToolDef::Unknown(kaeso_kpp::RawItem::new(
-                DialectId::OpenAiResponses,
+                kaeso_kpp::DialectId::OpenAiResponses,
                 raw,
             ))];
             g
