@@ -14,7 +14,7 @@ vi.mock("virtual:kaeso-catalog/de", async (importOriginal) => {
 });
 
 const refused = async (message: string) =>
-  (await errorFromResponse(new Response(JSON.stringify({ error: { type: "unauthenticated", message } }), { status: 401 }))).message;
+  (await errorFromResponse(new Response(JSON.stringify({ error: { type: "authentication", message } }), { status: 401 }))).message;
 const ENDED = "Your session has ended; sign in again.";
 
 it("the gateway's errors load their texts with the first error past being signed out, again after a failure, and with each language after it", async () => {
