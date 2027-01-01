@@ -24,7 +24,7 @@ function AnnouncementsDialog({ announcements, open, onClose }: { announcements: 
   const [address, setAddress] = useState(picturesNow);
   const inText = useCallback((href: string) => (href.startsWith("picture:") ? address(href.slice("picture:".length)) : undefined), [address]);
   const picture = shown.picture && address(shown.picture);
-  // Whoever answers has seen it; whoever closes the tab instead, or whose answer doesn't arrive, gets it again.
+  // Whoever closes it or goes on has seen it; whoever closes the tab instead, or whose answer doesn't arrive, gets it again.
   const seen = () => void api.POST("/platform/v1/me/announcements/{id}/seen", { params: { path: { id: shown.id } }, keepalive: true }).catch(() => undefined);
   // Each one is read from its beginning.
   const dialog = useRef<HTMLDivElement>(null);
@@ -34,23 +34,22 @@ function AnnouncementsDialog({ announcements, open, onClose }: { announcements: 
     text?.scrollTo(0, 0);
     text?.focus({ preventScroll: true });
   }, [index]);
-  const go = () => {
-    if (last) return onClose();
+  const close = () => {
+    seen();
+    onClose();
+  };
+  const next = () => {
+    seen();
     setAddress(picturesNow);
     setIndex(index + 1);
-  };
-  const answer = () => {
-    seen();
-    go();
   };
   return (
     <Dialog
       ref={dialog}
       open={open}
-      onOpenChange={() => {
-        seen();
-        onClose();
-      }}
+      onOpenChange={close}
+      // It waits for an answer: a press beside it is none, and neither is its link, which opens in a tab of its own.
+      persistent
       size={picture ? "md" : "sm"}
       title={shown.title}
       {...(picture ? { picture: { src: picture, alt: shown.picture_description ?? "" } } : {})}
@@ -69,7 +68,7 @@ function AnnouncementsDialog({ announcements, open, onClose }: { announcements: 
             <Button
               variant={link ? "secondary" : "primary"}
               // The second click of two on Next answers nothing.
-              onClick={(e) => e.detail < 2 && answer()}
+              onClick={(e) => e.detail < 2 && close()}
             >
               {t("shell.announcements.close", "Close")}
             </Button>
@@ -82,17 +81,12 @@ function AnnouncementsDialog({ announcements, open, onClose }: { announcements: 
               target="_blank"
               rel="noopener noreferrer"
               trailingIcon={icons.externalLink}
-              // The browser follows the link after this: by then it mustn't be the next one's.
-              onClick={() => {
-                seen();
-                setTimeout(go);
-              }}
             >
               {shown.button.label}
             </Button>
           )}
           {!last && (
-            <Button variant="primary" onClick={answer}>
+            <Button variant="primary" onClick={next}>
               {t("shell.announcements.next", "Next")}
             </Button>
           )}
