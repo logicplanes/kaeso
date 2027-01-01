@@ -229,7 +229,8 @@ describe("PricesTab", () => {
   });
 
   it("cancels a scheduled price before it starts", async () => {
-    setUp({ list: [priced({ scheduled: [version({ id: "price_02", starts_at: "2027-01-01T00:00:00Z", prices: null, percent: "80" })] })] });
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
+    setUp({ list: [priced({ scheduled: [version({ id: "price_02", starts_at: tomorrow, prices: null, percent: "80" })] })] });
     on("DELETE", `${PRICES}/:price`, { cancelled: true });
     const { user } = await renderApp(projectPath("models?tab=prices"));
     await user.click(await screen.findByRole("gridcell", { name: /claude-sonnet-4-5/ }));
