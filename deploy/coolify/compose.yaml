@@ -120,7 +120,7 @@ services:
       retries: 30
 
   clickhouse:
-    image: clickhouse/clickhouse-server:26.3.79.6-alpine@sha256:54ca961b1102d35fae7d226e7917efced0cdfc110b94a12ea44e3bc8812668ca
+    image: clickhouse/clickhouse-server:26.3.85.2-alpine@sha256:fe95c7062720a9b15ba202a45be06e496df605d23e9680c58896fce77c6e1015
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETUID]
