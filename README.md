@@ -38,11 +38,15 @@
 
 ## Run
 
+**On a server**, with Docker:
+
 ```sh
 curl -fsSL https://kaeso.app/install.sh | sh
 ```
 
-Kaeso starts with PostgreSQL, ClickHouse and Valkey on any Linux server or computer with Docker, then prints the link that creates the first user ([quick start](https://docs.kaeso.app/get-started/quick-start)). Or start it on a platform:
+Kaeso starts with PostgreSQL, ClickHouse and Valkey, then prints the link that creates the first user ([quick start](https://docs.kaeso.app/get-started/quick-start)).
+
+**On a platform:**
 
 <p>
   <a href="https://render.com/deploy?repo=https://github.com/logicplanes/kaeso/tree/prod"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/badges/deploy-to-render-dark.svg"><img alt="Deploy to Render" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/badges/deploy-to-render-light.svg"></picture></a>
@@ -54,25 +58,24 @@ Kaeso starts with PostgreSQL, ClickHouse and Valkey on any Linux server or compu
   <a href="https://docs.kaeso.app/self-hosting/platforms/kubernetes"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/badges/install-on-kubernetes-dark.svg"><img alt="Install on Kubernetes" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/badges/install-on-kubernetes-light.svg"></picture></a>
 </p>
 
-Also on [Railway](https://docs.kaeso.app/self-hosting/platforms/railway), [Fly.io](https://docs.kaeso.app/self-hosting/platforms/fly), [Coolify](https://docs.kaeso.app/self-hosting/platforms/coolify), [Dokploy](https://docs.kaeso.app/self-hosting/platforms/dokploy) and [CapRover](https://docs.kaeso.app/self-hosting/platforms/caprover), and on your own computer with [`kaeso up`](https://docs.kaeso.app/cli/local).
+Also on [Railway](https://docs.kaeso.app/self-hosting/platforms/railway), [Fly.io](https://docs.kaeso.app/self-hosting/platforms/fly), [Coolify](https://docs.kaeso.app/self-hosting/platforms/coolify), [Dokploy](https://docs.kaeso.app/self-hosting/platforms/dokploy) and [CapRover](https://docs.kaeso.app/self-hosting/platforms/caprover).
 
 <sub>The DigitalOcean button carries a referral code; [its guide](https://docs.kaeso.app/self-hosting/platforms/digitalocean) also has the path without one.</sub>
 
-## Command
+**On your own computer**, the [Kaeso app](https://kaeso.app/desktop) for Mac, Windows and Linux sets it up and runs it, without a terminal. It needs Docker too, and says where to get it.
 
-```sh
-curl -fsSL https://kaeso.app/install-cli.sh | sh
-```
+<p>
+<a href="https://kaeso.app/desktop">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/apps/docs/content/en/console/images/mac-app-setting-up.dark.webp">
+    <img alt="The Kaeso app for Mac sets up a Kaeso: Docker runs, the newest version is found, and the download shows how long it still takes" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/apps/docs/content/en/console/images/mac-app-setting-up.webp" width="100%">
+  </picture>
+</a>
+</p>
 
-`kaeso` is one command for every Kaeso you use; it needs no server and no Docker. The line above installs it on macOS and Linux, and so does Homebrew with `brew install logicplanes/tap/kaeso`. On Windows, run this in PowerShell:
+## Connect
 
-```powershell
-irm https://kaeso.app/install-cli.ps1 | iex
-```
-
-Then `kaeso login kaeso.example.com` signs you in, and [`kaeso setup`](https://docs.kaeso.app/cli/setup) connects Claude Code, Codex, OpenCode and Gemini CLI. [Every download, updating and removing it](https://docs.kaeso.app/cli/install).
-
-## Call
+Apps keep their OpenAI, Anthropic, Gemini or ElevenLabs SDK and change the address:
 
 ```python
 from openai import OpenAI
@@ -80,54 +83,70 @@ client = OpenAI(base_url="https://kaeso.example.com/v1", api_key="sk-kso-…")
 print(client.responses.create(model="claude-haiku-5-5", input="Hello").output_text)
 ```
 
-Apps keep their OpenAI, Anthropic, Gemini or ElevenLabs SDK, and Kaeso [translates](https://docs.kaeso.app/concepts/format-translation) for each of the [53 providers](https://docs.kaeso.app/concepts/supported-providers) and your own vLLM, Ollama, LM Studio or llama.cpp.
+Kaeso [translates](https://docs.kaeso.app/concepts/format-translation) for each of the [53 providers](https://docs.kaeso.app/concepts/supported-providers) and for [your own models](https://docs.kaeso.app/console/model-servers) on vLLM, Ollama, LM Studio or llama.cpp.
 
-Models, prices and limits come from [KPMR](https://kpmr.kaeso.app), the Kaeso Provider & Model Registry, which anyone can read without a key or an account.
+Claude Code, Codex, OpenCode and Gemini CLI connect through the `kaeso` command, each with a key of its own:
+
+```sh
+curl -fsSL https://kaeso.app/install-cli.sh | sh
+kaeso setup --instance kaeso.example.com
+```
+
+The command itself needs no server and no Docker. [Homebrew and Windows](https://docs.kaeso.app/cli/install) have it too.
+
+## Route
+
+An app asks for `support`, and the [route](https://docs.kaeso.app/concepts/alias-routes) picks the model: by condition, by share, and the next one when a provider fails.
+
+<p>
+<a href="https://docs.kaeso.app/concepts/alias-routes">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/route-dark.webp">
+    <img alt="A route named support: requests of enterprise customers go to Claude Sonnet 5.5 and fall back to GPT-6 Sol; of the others, 80% of the callers get Claude Haiku 5.5 with GPT-5.4 mini behind it, and 20% GPT-5.4 mini" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/route-light.webp" width="100%">
+  </picture>
+</a>
+</p>
+
+## Measure
+
+What every project, model and person costs, today, this month or since the start, down to the [single request](https://docs.kaeso.app/console/request-logs).
+
+<p>
+<a href="https://demo.kaeso.app">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/analytics-dark.webp">
+    <img alt="Kaeso's Analytics: $194.00 in the last 30 days, 92% more than five weeks earlier, with a tile for each project and the models it used, sized by their cost" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/analytics-light.webp" width="100%">
+  </picture>
+</a>
+</p>
+
+Prices, limits and models come from [KPMR](https://kpmr.kaeso.app), the Kaeso Provider & Model Registry, which anyone can read without a key or an account.
 
 ## Control
 
-<table>
-  <tr>
-    <td width="50%" valign="top"><a href="https://docs.kaeso.app/concepts/alias-routes"><b>Routes</b></a><br>Fallbacks, retries, weighted splits and key pools</td>
-    <td width="50%" valign="top"><a href="https://docs.kaeso.app/console/limits-and-budgets"><b>Budgets</b></a><br>Hard or soft, per organization, project, member or key</td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><a href="https://docs.kaeso.app/console/guardrails"><b>Guardrails</b></a><br>Mask secrets and personal data, or ask your own service</td>
-    <td width="50%" valign="top"><a href="https://docs.kaeso.app/console/request-logs"><b>Logs</b></a><br>Cost and timing, content only where you allow it</td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><a href="https://docs.kaeso.app/console/members-and-roles"><b>Sign-in</b></a><br>Single sign-on, SCIM, roles and audit logs</td>
-    <td width="50%" valign="top"><a href="https://docs.kaeso.app/concepts/mcp-portal"><b>MCP portal</b></a><br>Your MCP servers for claude.ai, ChatGPT and any client</td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top"><a href="https://docs.kaeso.app/console/evals"><b>Evals</b></a><br>Versioned prompts, datasets and scores</td>
-    <td width="50%" valign="top"><a href="https://kaeso.app/desktop"><b>Apps</b></a><br>Kaeso for Mac, Windows and Linux, and the <a href="https://docs.kaeso.app/cli"><code>kaeso</code> command</a></td>
-  </tr>
-</table>
+- **[Budgets and rate limits](https://docs.kaeso.app/console/limits-and-budgets)**, hard or soft, per organization, project, member or key
+- **[Guardrails](https://docs.kaeso.app/console/guardrails)** that mask secrets and personal data, or ask your own service
+- **[Agent protection](https://docs.kaeso.app/console/agent-protection)** that slows down or stops a coding agent when it goes in circles
+- **[MCP portal](https://docs.kaeso.app/concepts/mcp-portal)** with your MCP servers for claude.ai, ChatGPT and any other client
+- **[Single sign-on](https://docs.kaeso.app/console/single-sign-on)**, SCIM, [roles](https://docs.kaeso.app/console/members-and-roles) and audit logs
+- **[Prompts](https://docs.kaeso.app/console/prompts)**, [datasets](https://docs.kaeso.app/console/datasets) and [evals](https://docs.kaeso.app/console/evals), with versions and scores
+
+All of it is under the MIT license. There is no paid edition.
 
 ## Speed
 
-At full load, Agentgateway 1.9.0 is ahead of Kaeso 0.12.7: 8,841 and 8,407 requests a second on two CPU cores. Agentgateway and GoModel also deliver the first token sooner and need less memory, and Kaeso needs PostgreSQL and Valkey beside it.
-
+<p>
 <a href="https://kaeso.app/benchmarks">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/benchmark-dark.svg">
     <img alt="Requests per second on two cores: Agentgateway 8,841; Kaeso 0.12.7 8,407; Kaeso with request logs on 6,646; GoModel 4,672; Bifrost 2,308; LiteLLM Rust 675; Portkey 665; LiteLLM Python 86" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/benchmark-light.svg" width="100%">
   </picture>
 </a>
+</p>
 
-<sub>Requests per second of Kaeso 0.12.7 and other gateways on BerriAI's <a href="https://github.com/BerriAI/ai-gateway-bench">ai-gateway-bench</a> with 64 clients, each gateway on two dedicated cores, median of three rounds on 1 January 2027, run by Kaeso's author. <a href="https://kaeso.app/benchmarks/0.12.7">Every gateway's settings, image digests, raw data and how to rerun it</a>. Kaeso's releases are also measured against each other: <a href="https://github.com/logicplanes/kaeso-benchmarks">release benchmarks</a>.</sub>
+<sub>Requests per second on two dedicated cores with 64 clients, in BerriAI's <a href="https://github.com/BerriAI/ai-gateway-bench">ai-gateway-bench</a>; median of three rounds on 1 January 2027, run by Kaeso's author. <a href="https://kaeso.app/benchmarks/0.12.7">Settings, image digests, raw data and how to rerun it</a>.</sub>
 
-Kaeso 0.12.2 serves 68% more requests a second than 0.8.0 with request logs off and 51% more with them on. That gain came with 0.10.7: 0.12.2 shows no speed difference from it.
-
-<a href="https://kaeso.app/benchmarks/0.12.2-paired">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/versions-dark.svg">
-    <img alt="Requests per second on two shared vCPUs, request logs off: Kaeso 0.12.2 7,323; Kaeso 0.10.7 7,203; Kaeso 0.8.0 4,357" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/versions-light.svg" width="100%">
-  </picture>
-</a>
-
-<sub>The same benchmark, mean of 20 paired rounds on 30 December 2026. It ran on another machine, where the load had more CPUs, so its numbers don't compare with the chart above. <a href="https://kaeso.app/benchmarks/0.12.2-paired">The run, with request logs on too</a>.</sub>
+Agentgateway 1.9.0 is ahead of Kaeso 0.12.7 at full load. Agentgateway and GoModel also deliver the first token sooner and need less memory, and Kaeso needs PostgreSQL and Valkey beside it. How Kaeso's own versions compare is under [benchmarks](https://kaeso.app/benchmarks).
 
 ## Trust
 
