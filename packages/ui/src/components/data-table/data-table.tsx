@@ -769,6 +769,13 @@ function DataTableInner<T>(
       </div>
     ));
 
+  const messageRow = (message: ReactNode) => (
+    <div role="row">
+      <div role={cellRole} aria-colspan={cols.length} className="block">
+        <GutterContent>{inset ? cardRow(message) : padded || error ? <div className="max-sm:px-16">{message}</div> : tableMessage(message)}</GutterContent>
+      </div>
+    </div>
+  );
   const failed = !!error && (
     <Empty
       size={padded ? "compact" : "md"}
@@ -835,27 +842,11 @@ function DataTableInner<T>(
           }}
         >
           {error ? (
-            <div role="row">
-              <div role={cellRole} aria-colspan={cols.length} className="block">
-                <GutterContent>{inset ? cardRow(failed) : <div className="max-sm:px-16">{failed}</div>}</GutterContent>
-              </div>
-            </div>
+            messageRow(failed)
           ) : loading && rows.length === 0 ? (
             shapes(8)
           ) : rows.length === 0 ? (
-            <div role="row">
-              <div role={cellRole} aria-colspan={cols.length} className="block">
-                <GutterContent>
-                  {inset ? (
-                    cardRow(empty ?? <Empty title={t("dataTable.noRows", "No rows")} />)
-                  ) : padded ? (
-                    <div className="max-sm:px-16">{empty ?? <Empty size="compact" title={t("dataTable.noRows", "No rows")} />}</div>
-                  ) : (
-                    tableMessage(empty ?? <Empty title={t("dataTable.noRows", "No rows")} />)
-                  )}
-                </GutterContent>
-              </div>
-            </div>
+            messageRow(empty ?? <Empty size={padded ? "compact" : undefined} title={t("dataTable.noRows", "No rows")} />)
           ) : virtual && !printing ? (
             <div className="relative" style={{ height: virtualizer.getTotalSize() }}>
               {virtualizer.getVirtualItems().map((v) => renderRow(rows[v.index]!, v.index, Math.round(v.start - scrollMargin)))}

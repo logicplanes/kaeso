@@ -51,6 +51,21 @@ describe("DataTable", () => {
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retried).toBe(1);
   });
+  it("spans the selection column too when a load error gives way to an empty grid", () => {
+    const grid = (error?: string) => (
+      <GutterContent>
+        <DataTable aria-label="Costs" data={[]} columns={columns} selectable error={error} />
+      </GutterContent>
+    );
+    const { rerender } = render(grid("The costs couldn't load"));
+    const cell = () => screen.getByRole("gridcell");
+    expect(cell()).toHaveAttribute("aria-colspan", "3");
+    expect(within(cell()).getByRole("alert")).toHaveTextContent("The costs couldn't load");
+    rerender(grid());
+    expect(cell()).toHaveAttribute("aria-colspan", "3");
+    expect(cell()).toHaveTextContent("No rows");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
   it("colors a cell's text with the column's tone for that row", () => {
     const toned = [col.text<Row>({ id: "key", header: "Key", size: 160, tone: (r) => (r.id === "c" ? "danger" : undefined) }, (r) => r.key)];
     render(<DataTable aria-label="Keys" data={rows} columns={toned} getRowId={(r) => r.id} />);
