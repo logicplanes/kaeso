@@ -34,6 +34,30 @@ test("the menu under one's picture has feedback, the way to another instance and
   await context.close();
 });
 
+test("a menu whose code comes while its button is still held down opens, and stays open when the button is let go", async ({ browser, answers }) => {
+  const context = await browser.newContext();
+  const tab = await context.newPage();
+  await signedInAs(tab, answers, () => ({}));
+  let send = () => {};
+  const held = new Promise<void>((resolve) => (send = resolve));
+  await context.route(/\/assets\/sidebar-menus-/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await tab.goto(`${ORIGIN}${ORG}/projects`);
+  await tab.getByRole("button", { description: "Sign out and more" }).hover();
+  await tab.mouse.down();
+  const came = tab.waitForResponse(/\/assets\/sidebar-menus-/);
+  send();
+  await came;
+  // The code runs and the sidebar is drawn again while the button is down.
+  await tab.waitForTimeout(500);
+  await tab.mouse.up();
+  await tab.waitForTimeout(500);
+  await expect(tab.getByRole("menu").getByRole("menuitem", { name: "Sign out" })).toBeVisible();
+  await context.close();
+});
+
 const PEOPLE: Record<string, { path: string; of: (session: Person) => Partial<Person>; memberships?: unknown[] }> = {
   "an owner": { path: `${ORG}/projects`, of: () => ({}) },
   "a guest with few rights": {
