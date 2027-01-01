@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 use axum::Json;
 use axum::extract::State;
 use kaeso_core::calendar::Zone;
@@ -326,6 +328,34 @@ pub(super) fn public_key(ids: Ids, key: String) -> String {
             _ => key,
         },
     }
+}
+
+/// What `public_key` was made from. A name that stands for no id stays as it is, which no group has.
+pub(super) fn stored_key(ids: Ids, key: &str) -> String {
+    fn id<T: FromStr>(s: &str, uuid: impl Fn(&T) -> Uuid) -> Option<String> {
+        s.parse().ok().map(|id| uuid(&id).to_string())
+    }
+    let none = || Some(Uuid::nil().to_string());
+    let source = |s: &str| id(s, SourceId::uuid);
+    match (ids, key) {
+        (Ids::Plain, _) => None,
+        (Ids::Project, _) => id(key, ProjectId::uuid),
+        (Ids::Key, "playground") | (Ids::Source, "gateway") | (Ids::Credential, "none") => none(),
+        (Ids::Key, _) => match key.strip_prefix("source:") {
+            Some(s) => source(s).map(|u| format!("source:{u}")),
+            None => id(key, ApiKeyId::uuid),
+        },
+        (Ids::Source, _) => source(key),
+        (Ids::Credential, _) => id(key, kaeso_core::id::CredentialId::uuid),
+        (Ids::Member, _) => match key.split_once(':') {
+            Some(("user", s)) => id(s, UserId::uuid).map(|u| format!("user:{u}")),
+            Some(("service_account", s)) => {
+                id(s, ServiceAccountId::uuid).map(|u| format!("service_account:{u}"))
+            }
+            _ => None,
+        },
+    }
+    .unwrap_or_else(|| key.to_owned())
 }
 
 // Embeddings and rerank requests have no prompt cache, so their routes have no hit rate.
@@ -1023,4 +1053,34 @@ pub async fn project_timeline(
     Query(f): Query<UsageFilter>,
 ) -> ApiResult<Json<List<TimelineBucket>>> {
     timeline(&state, &ctx, project_scope(&ctx)?, &q, &f).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_groups_name_leads_back_to_the_key_it_is_stored_by() {
+        let id = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+        let nil = Uuid::nil().to_string();
+        for (ids, key) in [
+            (Ids::Plain, "openai/gpt-5".to_owned()),
+            (Ids::Project, id.to_owned()),
+            (Ids::Key, id.to_owned()),
+            (Ids::Key, nil.clone()),
+            (Ids::Key, format!("source:{id}")),
+            (Ids::Source, id.to_owned()),
+            (Ids::Source, nil.clone()),
+            (Ids::Credential, id.to_owned()),
+            (Ids::Credential, nil),
+            (Ids::Member, format!("user:{id}")),
+            (Ids::Member, format!("service_account:{id}")),
+            (Ids::Member, String::new()),
+        ] {
+            let name = public_key(ids, key.clone());
+            assert!(ids == Ids::Plain || key.is_empty() || name != key);
+            assert_eq!(stored_key(ids, &name), key);
+        }
+        assert_eq!(stored_key(Ids::Project, "checkout"), "checkout");
+    }
 }

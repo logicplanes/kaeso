@@ -132,6 +132,8 @@ describe("SplitList", () => {
       .slice(1)
       .map((r) => [...r.children].map((c) => c.textContent));
     expect(checkout?.[1]).toBe("€10.00+200 unknown");
+    // The column has room for what isn't known too, which is longer than the amount.
+    expect(screen.getAllByRole("row")[1]?.style.gridTemplateColumns).toMatch(/^minmax\(184px, 1fr\) 120px /);
     expect(checkout?.[4]).toBe("€0.013");
     expect(checkout?.at(-1)).toBe("4 images");
     expect([search?.[1], search?.[4], search?.at(-1)]).toEqual(["Unknown", "–", "–"]);

@@ -18,8 +18,9 @@ export function useSteps(): (next: BoardSearch, how?: "step" | "back") => void {
   return (next, how) => {
     if (how === "back") {
       const { search, state } = router.latestLocation;
-      const behind = (state.steps ?? []).lastIndexOf(JSON.stringify({ ...boardSearch(search), ...next }));
-      if (behind >= 0) return router.history.go(behind - (state.steps ?? []).length);
+      const steps = state.steps ?? [];
+      const behind = steps.lastIndexOf(JSON.stringify({ ...boardSearch(search), ...next }));
+      if (behind >= 0) return router.history.go(behind - steps.length);
     }
     let before: BoardSearch = {};
     void router.navigate({

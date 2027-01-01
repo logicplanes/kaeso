@@ -458,6 +458,51 @@ describe("Analytics", () => {
     expect(await files[0]?.text()).toMatch(/Checkout assistant,proj_[a-z0-9]+,30\.00,/);
   });
 
+  it("names every one in the spreadsheet, also those the board keeps together, and says so when they can't be had", async () => {
+    const all = [PROJECT, "proj_b", "proj_c"].map((key, i) => ({ key, cost: 30 - i }));
+    on("GET", ORG_SPLIT, ({ query }: { query: URLSearchParams }) =>
+      query.get("top") === "500" ? usageSplit(all) : usageSplit(all.slice(0, 1), { other: part({ key: "", cost: 57 }), groups_total: 3 }),
+    );
+    const { user } = await org();
+    await screen.findByText("2 others");
+    const files: Blob[] = [];
+    vi.spyOn(URL, "createObjectURL").mockImplementation((b) => (files.push(b as Blob), "blob:csv"));
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    await waitFor(() => expect(files).toHaveLength(1));
+    const rows = ((await files[0]?.text()) ?? "").trim().split(/\r?\n/);
+    expect(rows.slice(1).map((r) => r.split(",")[1])).toEqual([PROJECT, "proj_b", "proj_c"]);
+    queryClient.clear();
+    on("GET", ORG_SPLIT, apiError(500, "internal", "The database is away."));
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    expect((await screen.findAllByText("The database is away.")).length).toBeGreaterThan(0);
+    expect(files).toHaveLength(1);
+  });
+
+  it("names every part of an opened one in the spreadsheet, and how many more there are than one answer holds", async () => {
+    const parts = ["a", "b", "c"].map((key, i) => ({ key: `lab/${key}`, name: `Model ${key}`, cost: 9 - i }));
+    const beyond = part({ key: "", cost: 3 });
+    on("GET", ORG_SPLIT, ({ query }: { query: URLSearchParams }) => {
+      const answer = usageSplit([{ key: PROJECT, cost: 30, groups: query.get("then_top") === "500" ? parts : parts.slice(0, 1) }]);
+      answer.groups = answer.groups.map((g) => ({ ...g, other: beyond, groups_total: 5 }));
+      return answer;
+    });
+    const { user } = await org("", `&open=${PROJECT}`);
+    await screen.findByText("Model a");
+    const files: Blob[] = [];
+    vi.spyOn(URL, "createObjectURL").mockImplementation((b) => (files.push(b as Blob), "blob:csv"));
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    await waitFor(() => expect(files).toHaveLength(1));
+    expect(
+      ((await files[0]?.text()) ?? "")
+        .trim()
+        .split(/\r?\n/)
+        .slice(1)
+        .map((r) => r.split(",")[0]),
+    ).toEqual(["Model a", "Model b", "Model c", "2 others"]);
+  });
+
   it.each([
     ["reliability", "", { metric: "errors" }],
     ["efficiency", "", { metric: "tokens", view: "list" }],
