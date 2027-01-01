@@ -280,13 +280,16 @@ for (const width of [1440, 1000])
         return `the head ${at + 1}`;
       },
       async () => {
-        const remove = button(/^Remove the/);
+        const remove = button("Remove the Models filter");
         if (await remove.count()) {
-          await remove.first().click();
+          await remove.click();
+          await expect(button("Add filter")).toBeVisible();
           return "without the filter";
         }
         await from("Add filter", "Models");
         await tab.getByRole("option").nth(2).click();
+        // Two switches can come back to back. Wait for the chosen value on the chip, even while the figures are on their way.
+        await expect(button(/^Models is /)).toBeVisible();
         return "a filter";
       },
     ];
