@@ -573,7 +573,7 @@
   "instance.announcements.offHint": "不向任何人显示公告，也不获取公告。",
   "instance.announcements.failed": "无法加载公告开关",
   "instance.updates.appNote": "应用在后台运行 10 分钟后会安装更新。",
-  "instance.updates.computerTitle": "在运行 Kaeso 的电脑的终端中",
+  "instance.updates.computerTitle": "在其所在的电脑上",
   "instance.updates.aboutLocal": "更多更新方式",
   "instance.updates.majorLocal": "它可能改变您的应用所依赖的内容。请先阅读升级指南。",
   "instance.updates.stepsLocal": "途中的某个版本需要它。升级指南会说明是哪一步。",

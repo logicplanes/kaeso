@@ -390,7 +390,7 @@
   "instance.updates.checked": "Checked {when}",
   "instance.updates.checksOff": "Release checks are off in the configuration",
   "instance.updates.composeByHand": "Download the compose.yaml of Kaeso {version} over the install's.",
-  "instance.updates.computerTitle": "In a terminal, on the computer it runs on",
+  "instance.updates.computerTitle": "On its own computer",
   "instance.updates.confirmHint": "Kaeso may be unavailable for up to a minute; apps then get an error that asks them to try again.",
   "instance.updates.confirmTitle": "Update to Kaeso {version}?",
   "instance.updates.day": "Day",

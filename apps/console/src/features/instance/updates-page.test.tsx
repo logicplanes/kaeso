@@ -890,7 +890,7 @@ describe("instance updates page", () => {
       history();
       await renderApp(PATH);
       const card = await head();
-      expect(within(card).getByText("In a terminal, on the computer it runs on")).toBeInTheDocument();
+      expect(within(card).getByText("On its own computer")).toBeInTheDocument();
       expect(card.textContent).toContain("kaeso update");
       expect(within(card).getByText("Updated on the computer it runs on; nothing installs from here")).toBeInTheDocument();
       expect(within(card).getByRole("link", { name: /More ways to update it/ })).toHaveAttribute("href", "https://docs.kaeso.app/cli/local#update-it");

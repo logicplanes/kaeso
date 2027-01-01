@@ -52,7 +52,7 @@ function wayOnOwnComputer(u: UpdatesView, latest: ReleaseView, app: DesktopInsta
       ? {}
       : {
           command: {
-            title: t("instance.updates.computerTitle", "In a terminal, on the computer it runs on"),
+            title: t("instance.updates.computerTitle", "On its own computer"),
             code: latest.prerelease ? `kaeso update --version ${latest.version}` : "kaeso update",
           },
           docs: { href: LOCAL_DOCS, label: t("instance.updates.aboutLocal", "More ways to update it") },

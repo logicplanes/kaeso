@@ -234,6 +234,7 @@ export function UpdateState({ u, onRead }: { u: UpdatesView; onRead: Read }) {
       );
     }
     if (latest) {
+      const now = updateNow(byApp ? !app.automatic : manual(u), t("instance.updates.updateNow", "Update now"));
       const others = u.releases.filter((r) => r.version !== latest.version).map((r) => r.version);
       return (
         <Card
@@ -249,10 +250,16 @@ export function UpdateState({ u, onRead }: { u: UpdatesView; onRead: Read }) {
             version={latest.version}
             from={u.current}
             action={
-              <>
-                {way?.guide && <Guide href={way.guide} />}
-                {(byApp || !way?.guide) && updateNow(byApp ? !app.automatic : manual(u), t("instance.updates.updateNow", "Update now"))}
-              </>
+              way?.guide && byApp ? (
+                <>
+                  <Guide href={way.guide} />
+                  {now}
+                </>
+              ) : way?.guide ? (
+                <Guide href={way.guide} />
+              ) : (
+                now
+              )
             }
           >
             {silent && (

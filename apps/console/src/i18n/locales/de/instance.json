@@ -573,7 +573,7 @@
   "instance.announcements.offHint": "Niemand sieht welche, und es werden keine geholt.",
   "instance.announcements.failed": "Der Schalter für Ankündigungen konnte nicht geladen werden",
   "instance.updates.appNote": "Die App installiert sie, sobald sie 10 Minuten im Hintergrund war.",
-  "instance.updates.computerTitle": "Im Terminal auf dem Computer, auf dem Kaeso läuft",
+  "instance.updates.computerTitle": "Auf seinem Computer",
   "instance.updates.aboutLocal": "Weitere Wege zum Update",
   "instance.updates.majorLocal": "Sie kann ändern, worauf sich Ihre Apps verlassen. Lesen Sie zuerst die Upgrade-Anleitung.",
   "instance.updates.stepsLocal": "Ein Release auf dem Weg verlangt ihn. Welcher es ist, sagt die Upgrade-Anleitung.",
