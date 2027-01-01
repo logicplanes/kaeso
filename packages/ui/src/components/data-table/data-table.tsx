@@ -117,7 +117,7 @@ export function fitColumns(columns: FitColumn[], width: number, reserve = 48): {
   const full = kept.reduce((a, c) => a + c.size, reserve);
   let least = kept.reduce((a, c) => a + (c.grow ? growMin(c) : c.size), 0);
   if (least > width && kept.some((c) => c.grow)) {
-    const last = kept[kept.length - 1];
+    const last = kept.at(-1);
     for (const c of [...kept].reverse()) {
       if (least <= width) break;
       if (c.grow || c.fixed || c === last) continue;
@@ -193,10 +193,48 @@ function cellWidgets(row: HTMLElement): HTMLElement[] {
 
 function headTargets(head: HTMLElement | null): HTMLElement[] {
   if (!head) return [];
-  return [...head.querySelectorAll<HTMLElement>("[role=columnheader]")].flatMap((th) => {
-    const target = th.querySelector<HTMLElement>("[role=checkbox], button") ?? th.querySelector<HTMLElement>("[role=separator]");
-    return target ? [target] : [];
-  });
+  return [...head.querySelectorAll<HTMLElement>("[role=columnheader]")].flatMap(
+    (th) => th.querySelector<HTMLElement>("[role=checkbox], button") ?? th.querySelector<HTMLElement>("[role=separator]") ?? [],
+  );
+}
+
+function useCurrent<T>(value: T) {
+  const ref = useRef(value);
+  ref.current = value;
+  return ref;
+}
+
+function watchTabStops(el: HTMLElement, update: () => void) {
+  const observer = new MutationObserver(update);
+  observer.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ["tabindex"] });
+  return () => observer.disconnect();
+}
+
+function tabStops(el: HTMLElement, owner?: HTMLElement) {
+  for (const widget of el.querySelectorAll<HTMLElement>(FOCUSABLE)) {
+    const index = widget === owner ? "0" : "-1";
+    if (widget.getAttribute("tabindex") !== index) widget.setAttribute("tabindex", index);
+  }
+}
+
+interface SelectionRange {
+  id: string;
+  base: RowSelectionState;
+  applied: RowSelectionState;
+}
+
+// A controlled table can get a fresh object for the same selection, or a new selection from outside the table.
+function sameSelection(a: RowSelectionState, b: RowSelectionState) {
+  return a === b || Object.keys({ ...a, ...b }).every((key) => a[key] === b[key]);
+}
+
+function extendRange<T>(rows: Row<T>[], previous: SelectionRange | null, selection: RowSelectionState, from: number, to: number): SelectionRange {
+  const found = previous && sameSelection(previous.applied, selection) ? rows.findIndex((r) => r.id === previous.id) : -1;
+  const start = found < 0 ? from : found;
+  const base = found < 0 ? selection : previous!.base;
+  const applied = { ...base };
+  for (const row of rows.slice(Math.min(start, to), Math.max(start, to) + 1)) if (row.getCanSelect()) applied[row.id] = true;
+  return { id: rows[start]!.id, base, applied };
 }
 
 const growMin = (c: { size: number; minWidth: number | undefined }) => Math.min(c.size, c.minWidth ?? DATA_TABLE_GROW_MIN);
@@ -248,7 +286,7 @@ function DataTableInner<T>(
   const [focusRow, setFocusRow] = useState(0);
   const [zone, setZone] = useState<"head" | "body">("body");
   const [headStop, setHeadStop] = useState(0);
-  const anchor = useRef<{ id: string; base: RowSelectionState } | null>(null);
+  const anchor = useRef<SelectionRange | null>(null);
   const sorting = sortingProp ?? sortingInner;
   const rowSelection = selection ?? selectionInner;
   const columns = useMemo<ColumnDef<T, any>[]>(() => (selectable ? [SELECT as ColumnDef<T, any>, ...userColumns] : userColumns), [userColumns, selectable]);
@@ -298,29 +336,27 @@ function DataTableInner<T>(
     const fit = fitColumns(fitInput, width, inset ? 48 : 0);
     return `${fit.tight ? "!" : ""}${fit.overflow ? ">" : ""}|${fit.hidden.join(" ")}`;
   };
-  const hiddenForRef = useRef(hiddenFor);
-  hiddenForRef.current = hiddenFor;
+  const hiddenForRef = useCurrent(hiddenFor);
   const [hiddenKey, setHiddenKey] = useState("|");
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
     return observeResize([el], ([e]) => setHiddenKey(hiddenForRef.current(Math.round(e?.contentRect.width ?? 0))));
-  }, []);
+  }, [hiddenForRef]);
   useLayoutEffect(() => {
     if (root.current) setHiddenKey(hiddenForRef.current(Math.round(contentWidth(root.current))));
-  }, [fitKey]);
+  }, [fitKey, hiddenForRef]);
   const [mode = "", hiddenIds = ""] = hiddenKey.split("|");
   const tight = mode.includes("!");
   const overflow = mode.includes(">");
   const hidden = useMemo(() => new Set(hiddenIds.split(" ").filter(Boolean)), [hiddenIds]);
-  const onHiddenRef = useRef(onHiddenColumnsChange);
-  onHiddenRef.current = onHiddenColumnsChange;
+  const onHiddenRef = useCurrent(onHiddenColumnsChange);
   useLayoutEffect(() => {
     onHiddenRef.current?.([...hidden]);
-  }, [hidden]);
+  }, [hidden, onHiddenRef]);
   const cols = leaf.filter((c) => !hidden.has(c.id));
   const trackMin = (c: (typeof cols)[number]) =>
-    c.columnDef.meta?.grow ? (tight ? growMin({ size: c.getSize(), minWidth: c.columnDef.meta.minWidth }) : c.getSize()) : c.getSize();
+    tight && c.columnDef.meta?.grow ? growMin({ size: c.getSize(), minWidth: c.columnDef.meta.minWidth }) : c.getSize();
   const printing = usePrinting();
   // Nobody scrolls to the last column on paper: the cells stand 12px closer there, and the columns that grow give way first.
   const template = cols
@@ -333,7 +369,7 @@ function DataTableInner<T>(
     )
     .join(" ");
   const gridStyle: CSSProperties = { gridTemplateColumns: template, minWidth: printing ? 0 : cols.reduce((a, c) => a + trackMin(c), 0) };
-  const pinEnd = overflow && cols.length > 1 && !cols[cols.length - 1]?.columnDef.meta?.grow;
+  const pinEnd = overflow && cols.length > 1 && !cols.at(-1)?.columnDef.meta?.grow;
 
   const rows = table.getRowModel().rows;
   // A header wider than its table only scrolls sideways; with no rows, the empty state says enough.
@@ -402,8 +438,7 @@ function DataTableInner<T>(
     if (now) now.focus();
     else requestAnimationFrame(() => line()?.focus());
   };
-  const focusAt = (i: number) => {
-    const next = Math.max(0, Math.min(rows.length - 1, i));
+  const focusAt = (next: number) => {
     setZone("body");
     setFocusRow(next);
     focusLine(next);
@@ -411,50 +446,37 @@ function DataTableInner<T>(
 
   const [landing, setLanding] = useState<string | null>(null);
   const ids = useMemo(() => rows.map((r) => r.id), [rows]);
-  const land = useRef(() => {});
-  land.current = () => {
-    const i = landing === null ? -1 : rows.findIndex((r) => r.id === landing);
+  const land = useCurrent(() => {
+    const i = landing === null ? -1 : ids.indexOf(landing);
     if (i >= 0) focusLine(i);
-  };
-  useLayoutEffect(() => land.current(), [landing]);
+  });
+  useLayoutEffect(() => land.current(), [landing, land]);
 
   const focusHead = (i: number) => {
     const targets = headTargets(head.current);
-    const target = targets[Math.max(0, Math.min(targets.length - 1, i))];
+    const at = Math.max(0, Math.min(targets.length - 1, i));
+    const target = targets[at];
     if (!target) return false;
     setZone("head");
-    setHeadStop(targets.indexOf(target));
+    setHeadStop(at);
     target.focus();
     return true;
   };
-  const rovingHead = useRef(() => {});
-  rovingHead.current = () => {
+  const rovingHead = useCurrent(() => {
+    if (!head.current) return;
     const targets = headTargets(head.current);
-    const own = Math.min(headStop, targets.length - 1);
-    for (const el of head.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []) {
-      const tabindex = targets.indexOf(el) === own && !bodyZone ? "0" : "-1";
-      if (el.getAttribute("tabindex") !== tabindex) el.setAttribute("tabindex", tabindex);
-    }
-  };
+    tabStops(head.current, bodyZone ? undefined : targets[Math.min(headStop, targets.length - 1)]);
+  });
   useLayoutEffect(() => rovingHead.current());
-  useLayoutEffect(() => {
-    const el = head.current;
-    if (!el) return;
-    const observer = new MutationObserver(() => rovingHead.current());
-    observer.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ["tabindex"] });
-    return () => observer.disconnect();
-  }, []);
+  useLayoutEffect(() => (head.current ? watchTabStops(head.current, () => rovingHead.current()) : undefined), [rovingHead]);
   useLayoutEffect(() => {
     const el = body.current;
     if (!el || !focusable) return;
     const quiet = () => {
-      for (const line of el.querySelectorAll<HTMLElement>("[data-row-index]"))
-        for (const w of line.querySelectorAll<HTMLElement>(FOCUSABLE)) if (w.getAttribute("tabindex") !== "-1") w.setAttribute("tabindex", "-1");
+      for (const line of el.querySelectorAll<HTMLElement>("[data-row-index]")) tabStops(line);
     };
     quiet();
-    const observer = new MutationObserver(quiet);
-    observer.observe(el, { subtree: true, childList: true, attributes: true, attributeFilter: ["tabindex"] });
-    return () => observer.disconnect();
+    return watchTabStops(el, quiet);
   }, [focusable]);
   useScrollFadeX(body, "[role=row]");
 
@@ -486,15 +508,6 @@ function DataTableInner<T>(
     }
   };
 
-  const page = () => Math.max(1, Math.floor((getScrollElement()?.clientHeight ?? 400) / rowHeight) - 1);
-  const selectRange = (from: number, to: number) => {
-    const found = anchor.current ? rows.findIndex((r) => r.id === anchor.current?.id) : -1;
-    if (found < 0) anchor.current = { id: rows[from]!.id, base: rowSelection };
-    const start = found < 0 ? from : found;
-    const next = { ...anchor.current?.base };
-    for (const r of rows.slice(Math.min(start, to), Math.max(start, to) + 1)) if (r.getCanSelect()) next[r.id] = true;
-    table.setRowSelection(next);
-  };
   const onRowKeyDown = (e: KeyboardEvent<HTMLDivElement>, row: Row<T>, i: number) => {
     const line = e.currentTarget;
     const target = e.target as HTMLElement;
@@ -527,13 +540,16 @@ function DataTableInner<T>(
       }
       return;
     }
-    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: rows.length - 1, PageDown: i + page(), PageUp: i - page() }[e.key];
+    const page = Math.max(1, Math.floor((getScrollElement()?.clientHeight ?? 400) / rowHeight) - 1);
+    const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: rows.length - 1, PageDown: i + page, PageUp: i - page }[e.key];
     if (to !== undefined) {
       e.preventDefault();
       if (e.key === "ArrowUp" && !e.shiftKey && to < 0 && focusHead(headStop)) return;
       const next = Math.max(0, Math.min(rows.length - 1, to));
-      if (e.shiftKey && selectable) selectRange(i, next);
-      else anchor.current = null;
+      if (e.shiftKey && selectable) {
+        anchor.current = extendRange(rows, anchor.current, rowSelection, i, next);
+        table.setRowSelection(anchor.current.applied);
+      } else anchor.current = null;
       focusAt(next);
     } else if (e.shiftKey) {
       return;
@@ -557,7 +573,7 @@ function DataTableInner<T>(
   };
 
   // The virtualizer renders the table again for every scroll event, but a row's cells change only
-  // with its data, the columns shown and whether it is active or selected. A row hands back the
+  // with its data, the columns shown, its actions and its selection state. A row hands back the
   // cells it drew last time, so React skips them instead of drawing every visible row again. They
   // are kept by the row's data, not its Row: new data, such as one row more, makes every Row anew.
   const cellDeps = [columns, cols.map((c) => c.id).join(" "), inset, pinEnd, stickyFirstColumn, onRaised, cellRole, !!onRowClick];
@@ -567,11 +583,12 @@ function DataTableInner<T>(
 
   const renderRow = (row: Row<T>, i: number, top?: number) => {
     const active = row.id === activeRowId;
-    const selected = !!selectable && row.getIsSelected();
-    const on = active || selected;
+    const selected = selectable ? row.getIsSelected() : undefined;
+    const on = active || !!selected;
     const last = i === rows.length - 1;
     const opening = opens(row.original);
-    const state = `${active} ${selected} ${inset && last} ${opening}`;
+    // A cached checkbox belongs to one row ID. With positional IDs the same object can move to another ID.
+    const state = `${active} ${selected} ${inset && last} ${opening} ${selectable && row.getCanSelect()} ${row.id}`;
     const data: object = Object(row.original) === row.original ? (row.original as object) : row;
     const kept = drawnRows.get(data);
     const cells = kept?.state === state ? kept.cells : drawCells(row, on, last, opening);
@@ -580,7 +597,7 @@ function DataTableInner<T>(
       <div
         role="row"
         aria-rowindex={i + 2}
-        aria-selected={selectable ? row.getIsSelected() : undefined}
+        aria-selected={selected}
         aria-current={active || undefined}
         data-active={active || undefined}
         data-fresh={freshRowIds?.has(row.id) || undefined}
