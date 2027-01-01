@@ -142,7 +142,7 @@ cargo run --release -p kaeso-bench --no-default-features -- compare \
 
 ## Release benchmark
 
-Every stable release is benchmarked against the stable release before it, on a DigitalOcean droplet made for the run and destroyed afterwards. The results are in the [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks) repository: `X.Y.Z/benchmark.json` and `X.Y.Z/benchmark.md` for each version, and a table of every version in its README.
+A stable release can be benchmarked against the stable release before it, on a DigitalOcean droplet made for the run and destroyed afterwards. The maintainer decides which releases are measured. The results are in the [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks) repository: `X.Y.Z/benchmark.json` and `X.Y.Z/benchmark.md` for each measured version, and a table of them in its README.
 
 ```mermaid
 sequenceDiagram

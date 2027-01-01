@@ -142,7 +142,7 @@ cargo run --release -p kaeso-bench --no-default-features -- compare \
 
 ## 版本基准测试
 
-每个稳定版本都会与它之前的稳定版本进行基准测试对比，运行在一台为本次运行创建、结束后销毁的 DigitalOcean Droplet 上。结果位于 [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks) 仓库：每个版本的 `X.Y.Z/benchmark.json` 和 `X.Y.Z/benchmark.md`，以及其 README 中列出所有版本的表格。
+稳定版本可以与它之前的稳定版本进行基准测试对比，由维护者决定测量哪些版本。测试运行在一台为本次运行创建、结束后销毁的 DigitalOcean Droplet 上。结果位于 [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks) 仓库：每个测量过的版本的 `X.Y.Z/benchmark.json` 和 `X.Y.Z/benchmark.md`，以及其 README 中列出这些版本的表格。
 
 ```mermaid
 sequenceDiagram
