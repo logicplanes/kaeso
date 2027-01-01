@@ -177,12 +177,12 @@
   "/de/components/waterfall": { "hash": "1tQFZOYhOERg3MQZyN6WVY", "date": "2026-12-29" },
   "/de/for-agents": { "hash": "RRTGLXuVfBKq8riCHw-0Ck", "date": "2026-12-29" },
   "/de/icons": { "hash": "lF9R0PzF4xo92SS57LOz-v", "date": "2026-12-31" },
-  "/de/installation": { "hash": "Zk5R2OdFcRb_ILO4bWa8MD", "date": "2026-12-28" },
+  "/de/installation": { "hash": "MlIr7jAFhVWbbgR8cauHMg", "date": "2027-01-01" },
   "/de/moving-up": { "hash": "82GDgsU-_e_yEsVYGBbYNn", "date": "2026-12-29" },
   "/de/theming": { "hash": "SYZP6mKeQBpSFvnRcJ62Z3", "date": "2026-12-28" },
   "/for-agents": { "hash": "d-0BaGvfbj6KDQiq4QVZeq", "date": "2027-01-01" },
   "/icons": { "hash": "49zd-x4wWdb4gAPNE1jz3f", "date": "2026-12-31" },
-  "/installation": { "hash": "NiygjFjwukCKVw8Kpiz6wy", "date": "2026-12-28" },
+  "/installation": { "hash": "IARMclvz_ads1N9FDRY31R", "date": "2027-01-01" },
   "/moving-up": { "hash": "m1uPXX0U_XChE2HnpnIZzD", "date": "2026-12-29" },
   "/theming": { "hash": "BbLAx0uLcbns981DHHGbaX", "date": "2026-12-28" },
   "/zh-CN": { "hash": "IBMPZl-bW5eQtjPr8sptpb", "date": "2026-12-31" },
@@ -275,7 +275,7 @@
   "/zh-CN/components/waterfall": { "hash": "MWP9O9pp8axk4yav8BShD6", "date": "2026-12-29" },
   "/zh-CN/for-agents": { "hash": "0Dy1wal2K6jaFQMXavyo3n", "date": "2026-12-29" },
   "/zh-CN/icons": { "hash": "vEs2FgSWWak9r2SKshL7IE", "date": "2026-12-31" },
-  "/zh-CN/installation": { "hash": "HzZ7vOmtxYXzGyv8R7YCkR", "date": "2026-12-28" },
+  "/zh-CN/installation": { "hash": "cOKsVlEwP6NxB0EJDBY9io", "date": "2027-01-01" },
   "/zh-CN/moving-up": { "hash": "AlL85GgmQe6YticCfRrgVG", "date": "2026-12-29" },
   "/zh-CN/theming": { "hash": "lBESEbSWXZqGeg1yISdch5", "date": "2026-12-28" }
 }
