@@ -4407,6 +4407,11 @@ pub fn charge_header(id: &str) -> Option<(&'static str, &'static str)> {
     (id == "orcarouter").then_some(("x-orcarouter-include-cost", "true"))
 }
 
+// Models that count reasoning in their output limit although their provider has
+// `reasoning_beyond_output_limit`:
+// https://docs.grok.com/developers/model-capabilities/text/best-practices#output-length
+const REASONING_WITHIN_OUTPUT_LIMIT: &[(&str, &str)] = &[("xai", "grok-5*")];
+
 impl Provider {
     pub fn provider_id(&self) -> ProviderId {
         ProviderId(self.id.to_owned())
@@ -4428,6 +4433,12 @@ impl Provider {
         self.context_window_messages
             .iter()
             .any(|overflow| message.contains(overflow))
+    }
+
+    pub fn reasoning_within_output_limit(&self, model: &str) -> bool {
+        REASONING_WITHIN_OUTPUT_LIMIT
+            .iter()
+            .any(|(id, pattern)| *id == self.id && glob(pattern, model))
     }
 
     pub fn route(&self, model: &str) -> Option<DialectId> {

@@ -911,6 +911,11 @@ impl ProviderRef {
             .is_some_and(|p| p.reasoning_beyond_output_limit)
     }
 
+    pub fn reasoning_within_output_limit(&self, model: &str) -> bool {
+        self.built_in()
+            .is_some_and(|p| p.reasoning_within_output_limit(model))
+    }
+
     pub fn listing(&self) -> crate::provider::ModelListing {
         self.built_in()
             .map_or(crate::provider::ModelListing::Complete, |p| p.listing)
