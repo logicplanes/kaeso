@@ -21,6 +21,7 @@ const model = (patch: Partial<PlaygroundModel> = {}): PlaygroundModel => ({
   display_name: "GPT-5.4 mini",
   reasoning: false,
   efforts: [],
+  takes_effort: false,
   temperature: true,
   input_price: "0.75",
   output_price: "4.5",
@@ -53,13 +54,24 @@ describe("requestFor", () => {
   });
 
   it("asks a reasoning model for a summary, and for an effort it lists", () => {
-    const reasoner = model({ reasoning: true, efforts: ["low", "high"], temperature: false });
+    const reasoner = model({ reasoning: true, efforts: ["low", "high"], takes_effort: true, temperature: false });
     expect(requestFor(reasoner, [], "Q", { temperature: 1, reasoningEffort: "high" })).toMatchObject({ reasoning: { effort: "high", summary: "auto" } });
     expect(requestFor(reasoner, [], "Q", { temperature: 1 })).not.toHaveProperty("temperature");
     expect(requestFor(reasoner, [], "Q", { reasoningEffort: "max", reasoningSummary: "detailed" }).reasoning).toEqual({ summary: "detailed" });
     expect(requestFor(reasoner, [], "Q", { reasoningSummary: "off" })).not.toHaveProperty("reasoning");
-    expect(requestFor(model({ reasoning: true }), [], "Q", { reasoningEffort: "max" }).reasoning).toEqual({ effort: "max", summary: "auto" });
     expect(requestFor(reasoner, [], "Q", { reasoningEffort: "high", reasoningSummary: "off" }).reasoning).toEqual({ effort: "high" });
+  });
+
+  it("asks for no effort when the model takes none, whatever it lists, and for any when an older gateway doesn't say", () => {
+    const { takes_effort: _, ...older } = model({ reasoning: true });
+    const asked = (takes_effort: boolean | null, efforts: string[]) =>
+      requestFor({ ...older, efforts, ...(takes_effort === null ? {} : { takes_effort }) } as PlaygroundModel, [], "Q", { reasoningEffort: "max" }).reasoning;
+    for (const listed of [[], ["high"], ["high", "max"]]) {
+      expect(asked(false, listed)).toEqual({ summary: "auto" });
+      const taken = listed.length === 1 ? { summary: "auto" } : { effort: "max", summary: "auto" };
+      expect(asked(true, listed)).toEqual(taken);
+      expect(asked(null, listed)).toEqual(taken);
+    }
   });
 });
 

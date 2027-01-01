@@ -13,9 +13,9 @@ pub(crate) fn of_responses(r: &GenerateRequest) -> Option<&RawJson> {
 
 pub(crate) fn left_out(d: &mut Draft<'_>, target: DialectId, chat: &ChatProfile) {
     let lost = match target {
-        DialectId::AnthropicMessages => true,
+        DialectId::OpenAiResponses => false,
         DialectId::OpenAiChat => !chat.request.verbosity,
-        _ => false,
+        _ => true,
     };
     if lost && of_responses(d.get()).is_some() {
         d.leave_out(RESPONSES_VERBOSITY.to_owned());

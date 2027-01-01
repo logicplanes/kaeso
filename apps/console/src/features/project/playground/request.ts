@@ -6,6 +6,9 @@ import { historyItems, type Turn } from "./responses";
 
 export const modelRef = (m: Pick<PlaygroundModel, "provider" | "model_id">) => `${m.provider}/${m.model_id}`;
 
+/** Whether the model can be asked for an effort. An older gateway doesn't say, and its models are offered one as before. */
+export const takesEffort = (m: Partial<Pick<PlaygroundModel, "takes_effort">>) => m.takes_effort !== false;
+
 export function requestFor(
   m: PlaygroundModel,
   turns: readonly Turn[],
@@ -13,7 +16,8 @@ export function requestFor(
   p: PlaygroundParameters,
   files?: readonly TurnFile[],
 ): PlaygroundRequest {
-  const effort = p.reasoningEffort && (m.efforts.length === 0 || m.efforts.includes(p.reasoningEffort)) ? p.reasoningEffort : undefined;
+  const offered = takesEffort(m) && (m.efforts.length === 0 || m.efforts.includes(p.reasoningEffort ?? ""));
+  const effort = offered ? p.reasoningEffort : undefined;
   const summary = p.reasoningSummary === "off" ? undefined : (p.reasoningSummary ?? "auto");
   const reasoning = m.reasoning && (effort || summary) ? { ...(effort ? { effort } : {}), ...(summary ? { summary } : {}) } : null;
   return {

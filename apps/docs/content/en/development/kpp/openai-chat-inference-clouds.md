@@ -413,7 +413,7 @@ Sources: Qianfan's [chat](https://cloud.baidu.com/doc/qianfan-api/s/wmwbl48n4) a
 | `max_completion_tokens`, `max_tokens` | `max_output_tokens` | Both count thinking and answer. |
 | `choices[].flag`, `ban_round`, `search_results`, `delta_tag` | extras | Qianfan's safety marks and web-search sources; round-trip for Chat apps. |
 | `web_search`, `penalty_score`, `enable_thinking`, `thinking_budget`, `metadata` | extras | Sent as a Chat app wrote them. |
-| `logprobs`, `top_logprobs`, `logit_bias`, `store`, `service_tier`, `prompt_cache_key`, `prompt_cache_retention`, `verbosity`, `modalities`, `audio`, `prediction`, `web_search_options`, `functions`, `function_call` | refused | Not in the reference, and Qianfan doesn't document whether it refuses undeclared fields. |
+| `logprobs`, `top_logprobs`, `logit_bias`, `store`, `service_tier`, `prompt_cache_key`, `prompt_cache_retention`, `verbosity`, `modalities`, `audio`, `prediction`, `web_search_options`, `functions`, `function_call` | refused | Not in the reference, and Qianfan doesn't document whether it refuses undeclared fields. A Responses app's `prompt_cache_key` is left out (`without_cache_key()`). |
 | errors in OpenAI's envelope with Qianfan's `code`; BCE gateway errors as `{"requestId", "code", "message"}` | `KppError` | `tokens_too_long` and `characters_too_long` are a context too long, `account_overdue` a billing error, `model_offline` not found. A fake key gets 401 `invalid_iam_token` on chat and 429 `OverRateLimit` on the listing (`errors/recorded-*`). |
 | `GET /models` with Qianfan's `status`, `pricing`, `features` and `endpoints` | `ModelList` | Needs a key; partial, as deployed services aren't listed (`models/list-doc`). |
 

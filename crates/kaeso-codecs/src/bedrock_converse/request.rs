@@ -153,7 +153,8 @@ fn check_sampling(r: &GenerateRequest) -> Result<(), KppError> {
 }
 
 // Each model family turns reasoning on with fields of its own in `additionalModelRequestFields`,
-// which Kaeso doesn't write yet; a request that asks for none goes as it is.
+// which Kaeso doesn't write yet; a request that asks for none goes as it is. The gateway has left an
+// effort out before (`effort_levels` in `kaeso-core`), so what it refuses is `thinking`.
 fn check_reasoning(r: &GenerateRequest) -> Result<(), KppError> {
     let Some(c) = &r.reasoning else {
         return Ok(());

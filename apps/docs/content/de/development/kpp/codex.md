@@ -106,6 +106,19 @@ Unter jedem Namen des Anbieters sendet Codex im Persistent-Modus den Effort `dis
 
 Fixtures: `openai_responses/requests/codex-named-openai.json` und `codex-named-openai-gpt.json`.
 
+## Einstellungen, die bei der Responses API bleiben
+
+Manche Einstellungen, die Codex senden kann, sind für OpenAI gedacht, egal welches Modell antwortet. Jeder Anbieter der Responses API bekommt sie wie gesendet. In jedem anderen Format geht die Anfrage ohne sie weiter, und `kaeso-left-out` nennt jede:
+
+- **`service_tier`** ist `flex` mit `service_tier = "flex"`, egal bei welchem Modell, und `priority` im Fast-Modus von Codex, nur bei einem Modell, dessen Eintrag im Modellkatalog von Codex diese Stufe nennt. Das Modell antwortet mit der Standardgeschwindigkeit und zum Standardpreis seines Anbieters: Der Fast-Modus ist dort also nicht schneller und `flex` nicht billiger. Auch an Anbieter mit eigenen Stufen dieser Art, etwa `flex` bei Groq, gibt Kaeso es nicht weiter, weil deren Preise andere sind. `default`, das Codex nie sendet, bleibt `Unsupported` ([neutrale Werte](sampling.md#neutrale-werte)).
+- **`prompt_cache_options`** legt fest, wie lange OpenAI den Prompt-Cache hält. Bei Claude fällt es nicht weg, sondern bestimmt die Dauer von dessen Cache ([Cache-Hinweise](cross-format.md#cache-hinweise)).
+- **`access_programs`** nennt Programme von OpenAI, die eine Person gewählt hat. Codex sendet es ohne weitere Einstellung nur an den Anbieter mit der ID `openai`.
+- **`request_country`** geht nur bei einer Anmeldung mit ChatGPT mit, an einen Anbieter namens `OpenAI` ohne eigenen Schlüssel.
+
+Gegenüber OpenAI selbst lehnt Kaeso sie weiterhin ab (`Unsupported`), wenn es ein Modell über Chat Completions aufruft, etwa `gpt-5-search-api`: Dort weggelassen, gingen sie auf dem Weg zu dem Anbieter verloren, für den sie gedacht sind.
+
+Ein Modell auf Amazon Bedrock, das über Converse antwortet, bekommt außerdem keinen Effort ([Modelle ohne Aufwandsstufen](reasoning.md#modelle-ohne-aufwandsstufen)). Eine Alias-Route weicht für diesen Effort aus, solange ein späteres Modell ihn annimmt, nicht aber für eine Einstellung oben, die wegfällt.
+
 ## Ein Tool-Aufruf nach dem anderen
 
 Codex sendet `parallel_tool_calls: false` für jedes Modell, das sein Katalog nicht nennt. Gemini, Amazon Bedrock und die Chat-Completions-Anbieter, deren Profil das Feld ablehnt, haben keine solche Einstellung. Eine Anfrage im Responses-Format bekommt daher am Ende des System-Prompts einen Satz, der um einen Aufruf nach dem anderen bittet, und `kaeso-adapted` nennt `parallel_tool_calls`. Eine Anfrage ohne Tools geht ohne das Feld hinaus, und `kaeso-left-out` nennt es. Von einer App in einem anderen Format bleibt `false` dort `Unsupported`, weil der Anbieter es nicht zusagen kann.

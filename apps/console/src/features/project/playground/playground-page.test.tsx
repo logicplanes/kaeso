@@ -20,6 +20,7 @@ const claude = playgroundModel({
   display_name: "Claude Opus 5.5",
   reasoning: true,
   efforts: ["low", "high"],
+  takes_effort: true,
   temperature: false,
 });
 const reply = (text: string) =>
@@ -374,7 +375,15 @@ describe("PlaygroundPage", () => {
 
   it("shows how long a model reasoned and offers every effort when it lists none", async () => {
     signedIn();
-    const thinker = playgroundModel({ id: "cm_t", model: "thinker", model_id: "thinker-1", display_name: "Thinker", reasoning: true, efforts: [] });
+    const thinker = playgroundModel({
+      id: "cm_t",
+      model: "thinker",
+      model_id: "thinker-1",
+      display_name: "Thinker",
+      reasoning: true,
+      efforts: [],
+      takes_effort: true,
+    });
     on("GET", MODELS, page([thinker]));
     on("POST", RESPONSES, () =>
       eventStream(
@@ -400,6 +409,18 @@ describe("PlaygroundPage", () => {
     await user.click(within(dialog).getByRole("combobox", { name: "Reasoning effort" }));
     expect(await screen.findByRole("option", { name: "Max" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "None" })).toBeInTheDocument();
+  });
+
+  it("offers the reasoning summary alone for a model that takes no effort, though it lists some", async () => {
+    signedIn();
+    on("GET", MODELS, page([playgroundModel({ id: "cm_t", model_id: "thinker-1", reasoning: true, efforts: ["low", "high"], takes_effort: false })]));
+    const { user } = await renderApp(PLAYGROUND);
+
+    await screen.findByText("thinker-1");
+    await user.click(screen.getByRole("button", { name: "Parameters" }));
+    const dialog = await screen.findByRole("dialog", { name: "Parameters" });
+    expect(within(dialog).getByRole("radio", { name: "Detailed" })).toBeInTheDocument();
+    expect(within(dialog).queryByRole("combobox", { name: "Reasoning effort" })).toBeNull();
   });
 
   it("stops a reply and keeps what arrived", async () => {

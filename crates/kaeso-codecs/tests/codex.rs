@@ -4476,3 +4476,142 @@ fn an_argument_openai_encrypted_leaves_a_note_in_its_call() {
         }
     }
 }
+
+// The settings Codex can send that are OpenAI's alone.
+fn with_settings(tier: &str) -> Value {
+    let mut body = codex_without_reasoning("codex-goal");
+    let settings = json!({
+        "service_tier": tier,
+        "prompt_cache_options": {"ttl": "30m"},
+        "access_programs": {"program": "example"},
+        "request_country": "DE",
+    });
+    let fields = body.as_object_mut().unwrap();
+    fields.extend(settings.as_object().unwrap().clone());
+    body
+}
+
+const SETTINGS: [&str; 4] = [
+    "service_tier",
+    "prompt_cache_options",
+    "access_programs",
+    "request_country",
+];
+
+#[test]
+fn settings_only_responses_has_are_left_out_and_named_for_every_other_format() {
+    for tier in ["priority", "flex", "a-tier-to-come"] {
+        let body = with_settings(tier);
+        let req = decode(&body);
+        for (name, target, ctx) in everywhere_but_openai(&req) {
+            let (sent, left_out) = sent_with(target, &req, ctx);
+            let named: Vec<&str> = SETTINGS
+                .into_iter()
+                .filter(|s| left_out.iter().any(|l| l == s))
+                .collect();
+            if target == R {
+                assert!(named.is_empty(), "{name}: {left_out:?}");
+                for setting in SETTINGS {
+                    assert_eq!(sent[setting], body[setting], "{name}: {setting}");
+                }
+                continue;
+            }
+            // Claude's cache is kept for as long as the setting asks instead.
+            let cached = target == A;
+            assert_eq!(sent.to_string().contains(r#""ttl":"1h""#), cached, "{name}");
+            let want: Vec<&str> = SETTINGS
+                .into_iter()
+                .filter(|s| !(cached && *s == "prompt_cache_options"))
+                .collect();
+            assert_eq!(named, want, "{name}: {tier}");
+            for setting in SETTINGS {
+                assert!(sent.get(setting).is_none(), "{name}: {setting}: {sent}");
+            }
+        }
+    }
+}
+
+#[test]
+fn openai_its_plan_and_custom_providers_get_codexs_settings_as_sent() {
+    let body = with_settings("priority");
+    let req = decode(&body);
+    let mut plan = req.clone();
+    let Request::Generate(g) = &mut plan else {
+        panic!()
+    };
+    kaeso_codecs::openai_responses::for_chatgpt_plan(g).unwrap();
+    for (name, req, ctx) in [
+        ("OpenAI", &req, openai(&req)),
+        ("a ChatGPT plan", &plan, openai(&plan)),
+        ("a custom provider", &req, custom_openai(&req)),
+    ] {
+        let (sent, left_out) = sent_with(R, req, ctx);
+        for setting in SETTINGS {
+            assert_eq!(sent[setting], body[setting], "{name}: {setting}");
+            assert!(!left_out.iter().any(|l| l == setting), "{name}");
+        }
+    }
+}
+
+#[test]
+fn settings_codex_does_not_send_are_still_refused_in_other_formats() {
+    for (setting, value) in [
+        ("service_tier", json!("default")),
+        ("service_tier", json!({"tier": "priority"})),
+        ("prompt_cache_retention", json!("24h")),
+        ("max_tool_calls", json!(3)),
+    ] {
+        let mut body = codex_without_reasoning("codex-goal");
+        body[setting] = value.clone();
+        let req = decode(&body);
+        for (name, target, mut ctx) in everywhere_but_openai(&req) {
+            if target == R || (target == A && setting == "prompt_cache_retention") {
+                continue;
+            }
+            let e = send(target, &req, &mut ctx).unwrap_err();
+            assert_eq!(e.unsupported_feature(), Some(setting), "{name}: {value}");
+        }
+    }
+}
+
+#[test]
+fn openai_itself_through_chat_completions_refuses_codexs_settings_instead_of_losing_them() {
+    let body = |setting: &str| {
+        let mut body = json!({"model": "gpt-5-search-api", "input": "Hi"});
+        body[setting] = with_settings("flex")[setting].clone();
+        body
+    };
+    for setting in SETTINGS {
+        let req = decode(&body(setting));
+        let e = send(C, &req, &mut openai(&req)).unwrap_err();
+        assert_eq!(e.unsupported_feature(), Some(setting));
+        // A provider of the organization's own has OpenAI's format too, and may serve any model.
+        let (sent, left_out) = sent_with(C, &req, EgressCtx::new(&req).with_provider("acme"));
+        assert!(sent.get(setting).is_none(), "{sent}");
+        assert_eq!(left_out, [setting]);
+    }
+}
+
+#[test]
+fn an_effort_of_default_reaches_chat_completions_and_an_unknown_one_is_refused() {
+    let groq = |effort: &str| {
+        let req = decode(&json!({"model": "m", "input": "Hi", "reasoning": {"effort": effort}}));
+        let mut ctx = EgressCtx::new(&req).with_chat_profile(ChatProfile::compatible("Groq"));
+        send(C, &req, &mut ctx)
+    };
+    assert_eq!(groq("default").unwrap()["reasoning_effort"], "default");
+    let e = groq("a-level-to-come").unwrap_err();
+    assert!(e.message.contains("a-level-to-come"), "{}", e.message);
+}
+
+#[test]
+fn a_request_that_is_only_counted_names_the_same_settings_as_one_that_is_sent() {
+    let req = decode(&with_settings("flex"));
+    for (name, target, ctx) in everywhere_but_openai(&req) {
+        let counted = dispatch::left_out(target, &req, &ctx).unwrap();
+        let (_, sent) = sent_with(target, &req, ctx);
+        assert_eq!(counted, sent, "{name}");
+        let tier = counted.iter().any(|name| name == "service_tier");
+        assert_eq!(tier, target != R, "{name}: {counted:?}");
+    }
+}

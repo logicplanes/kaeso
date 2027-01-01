@@ -54121,6 +54121,7 @@
                 "aliases",
                 "reasoning",
                 "efforts",
+                "takes_effort",
                 "temperature",
                 "input_modalities",
                 "price_tiers",
@@ -54290,6 +54291,10 @@
                 "reasoning": {
                   "type": "boolean",
                   "description": "Whether the model reasons: the Playground offers reasoning effort\nand summaries only then."
+                },
+                "takes_effort": {
+                  "type": "boolean",
+                  "description": "Whether a request can ask it for a reasoning effort, whatever `efforts`\nlists."
                 },
                 "temperature": {
                   "type": "boolean",
@@ -62753,6 +62758,7 @@
           "aliases",
           "reasoning",
           "efforts",
+          "takes_effort",
           "temperature",
           "input_modalities",
           "price_tiers",
@@ -62922,6 +62928,10 @@
           "reasoning": {
             "type": "boolean",
             "description": "Whether the model reasons: the Playground offers reasoning effort\nand summaries only then."
+          },
+          "takes_effort": {
+            "type": "boolean",
+            "description": "Whether a request can ask it for a reasoning effort, whatever `efforts`\nlists."
           },
           "temperature": {
             "type": "boolean",
