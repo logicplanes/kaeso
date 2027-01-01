@@ -7,7 +7,7 @@
       "name": "MIT",
       "identifier": "MIT"
     },
-    "version": "0.12.5"
+    "version": "0.12.6"
   },
   "paths": {
     "/platform/v1/auth/app-handoff": {
@@ -44097,7 +44097,7 @@
           "version": {
             "type": "string",
             "description": "The Kaeso version this gateway runs.",
-            "example": "0.12.5"
+            "example": "0.12.6"
           }
         },
         "additionalProperties": false
@@ -45172,7 +45172,7 @@
           "version": {
             "type": "string",
             "description": "`details.version` of a feedback: the Kaeso version this gateway runs.",
-            "example": "0.12.5"
+            "example": "0.12.6"
           }
         }
       },
@@ -70808,7 +70808,7 @@
           "version": {
             "type": "string",
             "description": "The gateway version.",
-            "example": "0.12.5"
+            "example": "0.12.6"
           }
         }
       },
@@ -72339,7 +72339,7 @@
           "current": {
             "type": "string",
             "description": "The version the gateway runs.",
-            "example": "0.12.5"
+            "example": "0.12.6"
           },
           "github_stars": {
             "type": [
@@ -72545,7 +72545,7 @@
           "version": {
             "type": "string",
             "description": "The Kaeso version the gateway runs.",
-            "example": "0.12.5"
+            "example": "0.12.6"
           }
         },
         "additionalProperties": false
@@ -73827,7 +73827,7 @@
           "current": {
             "type": "string",
             "description": "The version the gateway runs.",
-            "example": "0.12.5"
+            "example": "0.12.6"
           },
           "releases": {
             "type": "array",
