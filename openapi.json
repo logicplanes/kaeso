@@ -47735,7 +47735,8 @@
         "description": "How Kaeso was installed, which decides the commands that update it.",
         "enum": [
           "compose",
-          "helm"
+          "helm",
+          "local"
         ]
       },
       "InstanceAgentPolicy": {
@@ -72373,7 +72374,7 @@
           },
           "installed_with": {
             "$ref": "#/components/schemas/InstalledWith",
-            "description": "How Kaeso was installed: `compose` (the installer or Docker Compose) or `helm`, whose installs update with `helm upgrade`."
+            "description": "How Kaeso was installed: `compose` (the installer or Docker Compose), `helm`, whose installs update with `helm upgrade`, or `local` (the Kaeso app or `kaeso up`), whose installs update with the app or `kaeso update`."
           },
           "job": {
             "oneOf": [

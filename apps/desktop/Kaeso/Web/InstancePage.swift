@@ -11,6 +11,8 @@ protocol InstancePageDelegate: AnyObject {
     func page(_ page: InstancePage, choosesSidebar style: String?, transparency: Double?)
     func page(_ page: InstancePage, choosesAutomaticUpdates automatic: Bool)
     func pageChecksForUpdates(_ page: InstancePage)
+    func page(_ page: InstancePage, updatesItsInstallAutomatically automatic: Bool)
+    func pageUpdatesItsInstall(_ page: InstancePage)
     func pageRequestsBrowserSignIn(_ page: InstancePage, recent: Bool)
 }
 
@@ -234,6 +236,10 @@ final class InstancePage: NSView {
         webView.evaluateJavaScript(ShellScript.updatesEvent(updates, at: instance.url))
     }
 
+    func apply(_ install: ShellInstall?) {
+        webView.evaluateJavaScript(ShellScript.installEvent(install, at: instance.url))
+    }
+
     // The page went on behind the closed window, so only the app knows that somebody opens Kaeso again.
     func opened() {
         webView.evaluateJavaScript(ShellScript.openedEvent(at: instance.url))
@@ -367,6 +373,10 @@ final class InstancePage: NSView {
             delegate?.page(self, choosesAutomaticUpdates: automatic)
         case .checkForUpdates:
             delegate?.pageChecksForUpdates(self)
+        case .install(let automatic):
+            delegate?.page(self, updatesItsInstallAutomatically: automatic)
+        case .updateInstall:
+            delegate?.pageUpdatesItsInstall(self)
         case .switchInstance:
             delegate?.pageRequestsSwitch(self)
         case .browserSignIn(let recent):

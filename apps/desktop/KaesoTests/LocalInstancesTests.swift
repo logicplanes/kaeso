@@ -224,6 +224,24 @@ final class LocalInstancesTests: XCTestCase {
         XCTAssertEqual(locals.commands(for: store.add(url: URL(string: "https://kaeso.example.com")!)), [])
     }
 
+    func testItsOwnConsoleUpdatesAnInstallWithoutAnUpdater() async {
+        await found(("local", "running", 8080, nil))
+        let id = store.instances[0].id
+        XCTAssertEqual(locals.install(of: id), ShellInstall(automatic: false))
+        locals.updates(id, automatically: true)
+        XCTAssertEqual(locals.install(of: id), ShellInstall(automatic: true))
+        locals.update(id)
+        await asked(.update(.usual, stepsByHandDone: false))
+        locals.update(id)
+        XCTAssertEqual(directed.requests.filter { $0 == .update(.usual, stepsByHandDone: false) }.count, 1, "one is under way")
+
+        let elsewhere = store.add(url: URL(string: "https://kaeso.example.com")!)
+        XCTAssertNil(locals.install(of: elsewhere.id))
+        locals.updates(elsewhere.id, automatically: true)
+        locals.update(elsewhere.id)
+        XCTAssertNil(store[elsewhere.id]?.updatesItself)
+    }
+
     func testTheAPIAddressIsTheOneAppsUse() async {
         await found(("local", "running", 8080, nil))
         locals.pasteboard = NSPasteboard(name: NSPasteboard.Name("kaeso.tests.\(UUID().uuidString)"))

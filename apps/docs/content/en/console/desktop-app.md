@@ -79,6 +79,8 @@ Control-click it in the selector, or open the **Instance** menu while you use it
 - **Show in Finder** shows the folder with its settings.
 - **Delete…** asks you to type its name first.
 
+Its console has **Update now** and the same choice under **Settings** › **Instance** › **Updates** while you use it in the app. The app shows how the update goes, then opens the console again.
+
 > [!WARNING]
 > **Delete…** removes this Kaeso's users, keys, settings and request logs for good. Nothing brings them back.
 

@@ -967,7 +967,7 @@ fn broke(state: &str) -> bool {
 // one without the updater updates by hand.
 pub fn installs_by_itself(state: &AppState) -> bool {
     state.config.updates.check
-        && state.config.updates.installed_with == crate::config::InstalledWith::Compose
+        && state.config.updates.installed_with != crate::config::InstalledWith::Helm
         && updater::of(state).is_some()
 }
 

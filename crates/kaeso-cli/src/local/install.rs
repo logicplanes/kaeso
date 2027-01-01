@@ -193,6 +193,7 @@ pub(super) fn env_file(settings: &Settings) -> String {
         format!("VALKEY_PASSWORD={valkey}"),
         "KAESO_MAIL_TRANSPORT=log".to_owned(),
         "KAESO_SEARCH_ENGINES=false".to_owned(),
+        LOCAL.to_owned(),
         format!("EDGE_SUBNET={}", settings.subnet),
     ];
     if let Some(updater) = &settings.updater {
@@ -209,6 +210,19 @@ pub(super) fn env_file(settings: &Settings) -> String {
 // Only this machine reaches a local install: it answers in plain HTTP.
 pub(super) fn override_file(port: u16) -> String {
     format!("services:\n  caddy:\n    ports: !override\n      - \"127.0.0.1:{port}:80\"\n")
+}
+
+// Its console then names this command for updates instead of the installer. A release whose compose.yaml doesn't hand the
+// setting on yet never sees it.
+const LOCAL: &str = "KAESO_UPDATES_INSTALLED_WITH=local";
+
+// For an install from before the setting; `None` where it is set, to whatever it is.
+pub(super) fn said_local(env: &str) -> Option<String> {
+    let set = env.lines().any(|line| {
+        line.trim_start()
+            .starts_with("KAESO_UPDATES_INSTALLED_WITH=")
+    });
+    (!set).then(|| env.lines().chain([LOCAL]).collect::<Vec<_>>().join("\n") + "\n")
 }
 
 pub(super) fn with_subnet(env: &str, subnet: &str) -> String {
@@ -364,7 +378,7 @@ mod tests {
     fn the_settings_file_names_the_project_the_address_and_the_passwords() {
         assert_eq!(
             env_file(&settings(None)),
-            "COMPOSE_PROJECT_NAME=kaeso-work\nKAESO_DOMAIN=:80\nKAESO_PUBLIC_URL=http://localhost:8081\nKAESO_SMTP_FROM=\"Kaeso <kaeso@localhost>\"\nPOSTGRES_PASSWORD=a\nPOSTGRES_SUPERUSER_PASSWORD=b\nCLICKHOUSE_PASSWORD=c\nVALKEY_PASSWORD=d\nKAESO_MAIL_TRANSPORT=log\nKAESO_SEARCH_ENGINES=false\nEDGE_SUBNET=10.83.30.0/24\n"
+            "COMPOSE_PROJECT_NAME=kaeso-work\nKAESO_DOMAIN=:80\nKAESO_PUBLIC_URL=http://localhost:8081\nKAESO_SMTP_FROM=\"Kaeso <kaeso@localhost>\"\nPOSTGRES_PASSWORD=a\nPOSTGRES_SUPERUSER_PASSWORD=b\nCLICKHOUSE_PASSWORD=c\nVALKEY_PASSWORD=d\nKAESO_MAIL_TRANSPORT=log\nKAESO_SEARCH_ENGINES=false\nKAESO_UPDATES_INSTALLED_WITH=local\nEDGE_SUBNET=10.83.30.0/24\n"
         );
         let with = env_file(&settings(Some(Updater {
             token: "t".into(),
@@ -446,6 +460,19 @@ mod tests {
         assert!(subnet_free("10.83.30.0/24", &["10.84.0.0/16".to_owned()]));
         assert!(!subnet_free("10.83.30.0/24", &["10.83.0.0/16".to_owned()]));
         assert!(subnet_free("10.83.30.0/33", &["10.83.0.0/16".to_owned()]));
+    }
+
+    #[test]
+    fn an_older_install_says_at_its_next_update_that_this_command_brings_them() {
+        assert_eq!(
+            said_local("A=1\nB=2\n").as_deref(),
+            Some("A=1\nB=2\nKAESO_UPDATES_INSTALLED_WITH=local\n")
+        );
+        assert_eq!(
+            said_local("A=1\nKAESO_UPDATES_INSTALLED_WITH=compose\n"),
+            None
+        );
+        assert_eq!(said_local(&env_file(&settings(None))), None);
     }
 
     #[test]

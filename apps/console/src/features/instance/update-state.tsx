@@ -10,9 +10,10 @@ import type { ReleaseToRead } from "~/kaeso/release/release-notes";
 import { OnAsk } from "~/kaeso/on-ask";
 import { lazyReady } from "~/shell/lazy-ready";
 import { t } from "~/i18n";
+import { updateInstall, useDesktopInstall, type DesktopInstall } from "~/shell/desktop";
 import { PageHead } from "~/shell/settings-page";
 import { listOf } from "~/format/list";
-import { manual, outcomeShown } from "./update-status";
+import { manual, onOwnComputer, outcomeShown } from "./update-status";
 import { nextText, outSince, updatingSince, whenChecked } from "./update-when";
 import { checkErrorText, jobResult } from "./update-words";
 import { endedText, OutcomeLine, UpdateOutcome, UpdaterSaid } from "./update-outcome";
@@ -104,7 +105,7 @@ function WayBlock({ way }: { way: Way }) {
           </Text>
         </div>
       )}
-      <CodeBlock title={way.codeTitle} lang="bash" code={way.code} collapseAfter={0} wrap />
+      {way.command && <CodeBlock title={way.command.title} lang="bash" code={way.command.code} collapseAfter={0} wrap />}
       {way.docs && (
         <span>
           <Link variant="action" href={way.docs.href} external>
@@ -146,6 +147,7 @@ export function UpdateStateLoading() {
 export function UpdateState({ u, onRead }: { u: UpdatesView; onRead: Read }) {
   const { job, release, away, follow } = useFollowed(u);
   const [asking, setAsking] = useState(false);
+  const app = useDesktopInstall();
   const latest = u.latest;
   const running = job?.state === "running" ? job : null;
   const ended = job && !running ? job : u.job;
@@ -156,7 +158,8 @@ export function UpdateState({ u, onRead }: { u: UpdatesView; onRead: Read }) {
   const newer = !!past && !!latest && latest.version !== past.to;
   const failed = newer ? null : past;
   const open = newer && past.state !== "failed" && past.state !== "rolled_back" ? past : null;
-  const way = latest && wayToUpdate(u, latest);
+  const way = latest && wayToUpdate(u, latest, app);
+  const byApp = !!app && !latest?.prerelease && onOwnComputer(u, app);
   const check = <CheckLine small u={u} />;
   const silent = u.updater.state === "unreachable" && u.installed_with !== "helm" && !u.manual && (
     <Status tone="warning">{t("instance.updates.updaterSilent", "The updater doesn't answer")}</Status>
@@ -164,8 +167,8 @@ export function UpdateState({ u, onRead }: { u: UpdatesView; onRead: Read }) {
 
   const updateNow = (primary: boolean, label: string, icon = icons.update) =>
     latest &&
-    u.can_apply && (
-      <Button variant={primary ? "primary" : "secondary"} leadingIcon={icon} onClick={() => setAsking(true)}>
+    (byApp || u.can_apply) && (
+      <Button variant={primary ? "primary" : "secondary"} leadingIcon={icon} onClick={() => (byApp ? updateInstall() : setAsking(true))}>
         {label}
       </Button>
     );
@@ -215,7 +218,7 @@ export function UpdateState({ u, onRead }: { u: UpdatesView; onRead: Read }) {
           state="failed"
           foot={
             <>
-              <span>{latest ? nextText(u, latest, failed.state === "failed") : guide ? t("instance.updates.nextSteps", "Waits for you") : ""}</span>
+              <span>{latest ? nextText(u, latest, failed.state === "failed", app) : guide ? t("instance.updates.nextSteps", "Waits for you") : ""}</span>
               {check}
             </>
           }
@@ -231,13 +234,14 @@ export function UpdateState({ u, onRead }: { u: UpdatesView; onRead: Read }) {
       );
     }
     if (latest) {
+      const now = updateNow(byApp ? !app.automatic : manual(u), t("instance.updates.updateNow", "Update now"));
       const others = u.releases.filter((r) => r.version !== latest.version).map((r) => r.version);
       return (
         <Card
           state="out"
           foot={
             <>
-              <span>{nextText(u, latest, false)}</span>
+              <span>{nextText(u, latest, false, app)}</span>
               {check}
             </>
           }
@@ -245,7 +249,18 @@ export function UpdateState({ u, onRead }: { u: UpdatesView; onRead: Read }) {
           <Head
             version={latest.version}
             from={u.current}
-            action={way?.guide ? <Guide href={way.guide} /> : updateNow(manual(u), t("instance.updates.updateNow", "Update now"))}
+            action={
+              way?.guide && byApp ? (
+                <>
+                  <Guide href={way.guide} />
+                  {now}
+                </>
+              ) : way?.guide ? (
+                <Guide href={way.guide} />
+              ) : (
+                now
+              )
+            }
           >
             {silent && (
               <>
@@ -288,8 +303,8 @@ export function UpdateState({ u, onRead }: { u: UpdatesView; onRead: Read }) {
   );
 }
 
-function updaterText(u: UpdatesView): string | null {
-  if (u.installed_with === "helm" || manual(u)) return null;
+function updaterText(u: UpdatesView, app: DesktopInstall | undefined): string | null {
+  if (u.installed_with === "helm" || manual(u) || onOwnComputer(u, app)) return null;
   if (u.updater.state === "not_installed") return t("instance.updates.noUpdater", "The updater is off; run the installer with --updater to turn it on.");
   if (u.updater.state === "unreachable") return t("instance.updates.updaterDown", "The updater doesn't answer; check that its container runs.");
   return null;
@@ -298,7 +313,7 @@ function updaterText(u: UpdatesView): string | null {
 function UpToDate({ u, onRead }: { u: UpdatesView; onRead: Read }) {
   const news = useQuery(whatsNewQuery);
   const running = news.data?.running;
-  const updater = updaterText(u);
+  const updater = updaterText(u, useDesktopInstall());
   const { error, last_success_at: last } = u.check;
   return (
     <PageHead>

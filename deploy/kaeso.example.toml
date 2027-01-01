@@ -83,7 +83,7 @@ check = true
 channel = "stable"
 mode = "automatic"
 releases_url = "https://update.kaeso.app/v1/releases.json"
-# `helm` on an install from the Helm chart, which sets it.
+# `helm` on an install from the Helm chart and `local` on one from the Kaeso app or `kaeso up`, which set it.
 installed_with = "compose"
 
 [updater]

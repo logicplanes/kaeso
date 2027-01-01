@@ -43,6 +43,13 @@ struct ShellUpdates: Equatable, Sendable {
     var json: String { "{\"automatic\":\(automatic),\"version\":\(ShellScript.literal(version))}" }
 }
 
+// An install the app runs on this Mac and updates itself, as it has no updater of its own.
+struct ShellInstall: Equatable, Sendable {
+    var automatic: Bool
+
+    var json: String { "{\"automatic\":\(automatic)}" }
+}
+
 struct ShellFrame: Equatable, Sendable {
     var present = false
     var collapsed = false
@@ -65,6 +72,8 @@ enum ShellMessage: Equatable, Sendable {
     case appearance(sidebar: String?, transparency: Double?)
     case updates(automatic: Bool)
     case checkForUpdates
+    case install(automatic: Bool)
+    case updateInstall
     case browserSignIn(recent: Bool)
 
     init?(_ body: Any) {
@@ -93,20 +102,29 @@ enum ShellMessage: Equatable, Sendable {
             guard sidebar != nil || amount != nil else { return nil }
             self = .appearance(sidebar: sidebar, transparency: amount)
         case "updates":
-            // A JavaScript boolean arrives as a CFBoolean; a number or a string isn't a choice.
-            guard let value = body["automatic"] as? NSNumber, CFGetTypeID(value) == CFBooleanGetTypeID() else { return nil }
-            self = .updates(automatic: value.boolValue)
+            guard let automatic = Self.choice(body["automatic"]) else { return nil }
+            self = .updates(automatic: automatic)
         case "check-for-updates": self = .checkForUpdates
+        case "install":
+            guard let automatic = Self.choice(body["automatic"]) else { return nil }
+            self = .install(automatic: automatic)
+        case "update-install": self = .updateInstall
         case "browser-sign-in": self = .browserSignIn(recent: body["recent"] as? Bool ?? false)
         default: return nil
         }
+    }
+
+    // A JavaScript boolean arrives as a CFBoolean; a number or a string isn't a choice.
+    private static func choice(_ value: Any?) -> Bool? {
+        guard let value = value as? NSNumber, CFGetTypeID(value) == CFBooleanGetTypeID() else { return nil }
+        return value.boolValue
     }
 
     // Only the instance's own pages may steer the app or move its window; any page, a sign-in included, may set its colors.
     var needsInstanceOrigin: Bool {
         switch self {
         case .theme: false
-        case .drag, .frame, .switchInstance, .appearance, .updates, .checkForUpdates, .browserSignIn: true
+        case .drag, .frame, .switchInstance, .appearance, .updates, .checkForUpdates, .install, .updateInstall, .browserSignIn: true
         }
     }
 }
@@ -124,7 +142,7 @@ enum ShellScript {
     // The console's policy allows styles only from its own origin; a constructed sheet is outside that rule.
     // The script runs in every page the window shows, a single sign-on's included; only the instance's own pages learn the
     // app's version and update choice. Without an instance no page is its own.
-    static func source(geometry: ShellGeometry, appearance: ShellAppearance, updates: ShellUpdates? = nil, instance: URL? = nil, active: Bool = true, bare: Bool = false, stylesheet: String = stylesheet) -> String {
+    static func source(geometry: ShellGeometry, appearance: ShellAppearance, updates: ShellUpdates? = nil, install: ShellInstall? = nil, instance: URL? = nil, active: Bool = true, bare: Bool = false, stylesheet: String = stylesheet) -> String {
         """
         (() => {
           if (window.kaesoShell) return;
@@ -145,6 +163,9 @@ enum ShellScript {
           let updates;
           const choose = (u) => { updates = Object.freeze({ automatic: u.automatic === true, version: String(u.version) }); };
           \(updates.map { "if (own) choose(\($0.json));" } ?? "")
+          let install;
+          const keep = (i) => { install = typeof i.automatic === "boolean" ? Object.freeze({ automatic: i.automatic }) : undefined; };
+          \(install.map { "if (own) keep(\($0.json));" } ?? "")
           const place = (g) => {
             // A movement has one measure: with another one, as of a new zoom, the card is there at once.
             if (placed && (placed.rail !== g.rail || placed.inset !== g.inset)) settle();
@@ -302,6 +323,7 @@ enum ShellScript {
               post: (message) => post(message),
               get appearance() { return appearance; },
               get updates() { return updates; },
+              get install() { return install; },
             }),
             enumerable: false,
             configurable: false,
@@ -331,6 +353,7 @@ enum ShellScript {
               lay();
             }
             if (e.detail.type === "updates" && updates) choose(e.detail);
+            if (e.detail.type === "install" && own) keep(e.detail);
             if (e.detail.type === "toggle-sidebar") {
               if (e.detail.pointer) root.setAttribute("data-k-pointer", "");
               toggleSidebar(e.detail.pointer);
@@ -535,6 +558,11 @@ enum ShellScript {
 
     static func updatesEvent(_ updates: ShellUpdates, at instance: URL) -> String {
         atInstance(instance, dispatch("{\"type\":\"updates\",\"automatic\":\(updates.automatic),\"version\":\(literal(updates.version))}"))
+    }
+
+    // Nil once the app no longer updates it, such as after an updater of its own was turned on.
+    static func installEvent(_ install: ShellInstall?, at instance: URL) -> String {
+        atInstance(instance, dispatch("{\"type\":\"install\",\"automatic\":\(install.map { "\($0.automatic)" } ?? "null")}"))
     }
 
     static func openedEvent(at instance: URL) -> String {

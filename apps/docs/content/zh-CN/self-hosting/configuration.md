@@ -439,7 +439,7 @@ SMTP 密码。
 
 `updates.installed_with` · 文本 · 默认值 `compose`
 
-Kaeso 的安装方式：`compose`（使用安装脚本或 Docker Compose），或由 [Helm chart](platforms/kubernetes.md) 设置的 `helm`。控制台的**更新**页面会显示对应的更新命令。
+Kaeso 的安装方式：`compose`（使用安装脚本或 Docker Compose）、由 [Helm chart](platforms/kubernetes.md) 设置的 `helm`，或由 Kaeso 应用和 [`kaeso up`](../cli/local.md) 设置的 `local`。控制台的**更新**页面会显示对应的更新命令。
 
 #### `KAESO_USAGE_REPORT`
 

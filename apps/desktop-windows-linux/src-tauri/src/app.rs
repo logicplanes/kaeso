@@ -28,7 +28,7 @@ use crate::policy::{self, Navigation, NewWindow};
 use crate::probe::{self, Problem};
 use crate::question::{self, Question};
 use crate::settings::{Settings, WindowFrame, zoom_step};
-use crate::shell::{self, Platform, ShellMessage, ShellUpdates, Theme};
+use crate::shell::{self, Platform, ShellInstall, ShellMessage, ShellUpdates, Theme};
 use crate::sign_in::{Attempt, Outcome};
 use crate::text::Locale;
 use crate::{downloads, layout, local, updates};
@@ -630,6 +630,7 @@ fn create_page(
             kaeso.platform,
             &known.url,
             shell_updates(app).as_ref(),
+            shell_install(app, id),
         ))
         .zoom_hotkeys_enabled(false)
         .devtools(cfg!(debug_assertions))
@@ -639,11 +640,13 @@ fn create_page(
             move |page, load| {
                 // The script a page starts with was written when its web view was made; a reload may follow a newer
                 // choice. Another site's page, such as an identity provider's, never hears it.
-                if load.event() == PageLoadEvent::Finished
-                    && address::same_origin(load.url(), &own)
-                    && let Some(updates) = shell_updates(page.app_handle())
+                if load.event() == PageLoadEvent::Finished && address::same_origin(load.url(), &own)
                 {
-                    let _ = page.eval(shell::updates_event(&updates, &own));
+                    if let Some(updates) = shell_updates(page.app_handle()) {
+                        let _ = page.eval(shell::updates_event(&updates, &own));
+                    }
+                    let install = shell_install(page.app_handle(), id);
+                    let _ = page.eval(shell::install_event(install, &own));
                 }
             }
         })
@@ -853,6 +856,27 @@ fn choose_updates(app: &AppHandle, automatic: bool) {
             .is_ok_and(|url| address::same_origin(&url, &known.url))
         {
             let _ = page.eval(shell::updates_event(&chosen, &known.url));
+        }
+    }
+}
+
+fn shell_install(app: &AppHandle, id: Uuid) -> Option<ShellInstall> {
+    local::updated_here(app, id).map(|_| ShellInstall {
+        automatic: updates_local(app, id),
+    })
+}
+
+// The command finds an install only after its page has begun, and the choice is also made in the app's own list.
+pub fn tell_installs(app: &AppHandle) {
+    for (id, page) in pages(app) {
+        let Some(known) = instance(app, id) else {
+            continue;
+        };
+        if page
+            .url()
+            .is_ok_and(|url| address::same_origin(&url, &known.url))
+        {
+            let _ = page.eval(shell::install_event(shell_install(app, id), &known.url));
         }
     }
 }
@@ -1234,6 +1258,8 @@ fn shell_post(app: AppHandle, webview: Webview, message: Value) {
         ShellMessage::BrowserSignIn { recent } if in_front => sign_in(&app, id, recent),
         ShellMessage::Updates { automatic } => choose_updates(&app, automatic),
         ShellMessage::CheckForUpdates if in_front => run(&app, Command::Updates),
+        ShellMessage::Install { automatic } => local::set_automatic(&app, id, automatic),
+        ShellMessage::UpdateInstall if in_front => local::update(&app, id),
         ShellMessage::OpenLink(link)
             if in_front
                 && policy::opens_in_browser(&link, webview.url().ok().as_ref(), &known.url) =>

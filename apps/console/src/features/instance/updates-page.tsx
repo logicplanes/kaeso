@@ -6,12 +6,14 @@ import { whatsNewQuery } from "~/api/queries/whats-new";
 import { LoadFailed } from "~/features/org/load-failed";
 import type { ReleaseToRead } from "~/kaeso/release/release-notes";
 import { OnAsk } from "~/kaeso/on-ask";
+import { useDesktopInstall } from "~/shell/desktop";
 import { lazyReady } from "~/shell/lazy-ready";
 import { t } from "~/i18n";
 import { InstancePage } from "./instance-page";
 import { MaintainersSection } from "./maintainers-section";
 import { UpdateHistory, UpdateHistoryLoading } from "./update-history";
 import { UpdateSettings, UpdateSettingsLoading } from "./update-settings";
+import { onOwnComputer } from "./update-status";
 import { UpdateState, UpdateStateLoading } from "./update-state";
 
 const ReleaseNotes = lazyReady(() => import("~/kaeso/release/release-notes").then((m) => m.ReleaseNotes));
@@ -32,6 +34,7 @@ export function InstanceUpdatesPage() {
   // All asked for at once, shown from top to bottom: a section waits until the one above has its height, or it would be
   // pushed away just as somebody presses something in it.
   const jobs = useInfiniteQuery(updateJobsQuery);
+  const app = useDesktopInstall();
   const report = useQuery(usageReportQuery);
   const feedback = useQuery(instanceFeedbackQuery);
   const announcements = useQuery(instanceAnnouncementsQuery);
@@ -51,7 +54,10 @@ export function InstanceUpdatesPage() {
         <>
           <UpdateState u={u} onRead={onRead} />
           <UpdateSettings u={u} announcements={announcements} />
-          <UpdateHistory jobs={jobs} releases={running ? [...u.releases, running] : u.releases} onRead={(r) => onRead([r])} />
+          {/* Only the updater writes it, so an install on somebody's own computer has one only from a time it had an updater. */}
+          {(!onOwnComputer(u, app) || !!jobs.data?.pages[0]?.data.length) && (
+            <UpdateHistory jobs={jobs} releases={running ? [...u.releases, running] : u.releases} onRead={(r) => onRead([r])} />
+          )}
           {/* Handed down, not asked for again: a second observer mounted on a failed query retries it, which would hide the section again. */}
           {!jobs.isPending && !report.isPending && !feedback.isPending && <MaintainersSection report={report} feedback={feedback} />}
         </>

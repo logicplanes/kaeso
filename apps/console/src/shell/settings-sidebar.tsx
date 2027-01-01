@@ -7,6 +7,7 @@ import { prefetchSettingsLink } from "~/api/queries/settings-prefetch";
 import { waitsForAdmin } from "~/features/instance/update-status";
 import { useMemberships, useSession } from "~/auth/session";
 import { t } from "~/i18n";
+import { useDesktopInstall } from "./desktop";
 import { readLast } from "./last";
 import { isUnder, lastSettings, settingsPath, useSettingsGroups, type SettingsGroup } from "./settings-groups";
 import type { SettingsPage } from "./settings-pages";
@@ -23,6 +24,7 @@ const matches = (query: string[], group: SettingsGroup, page: SettingsPage) => {
 export function SettingsPanel() {
   const params = useShellParams();
   const session = useSession();
+  const app = useDesktopInstall();
   const memberships = useMemberships();
   const all = useSettingsGroups(params.org ?? readLast()?.org ?? memberships[0]?.org_id);
   const [query, setQuery] = useState("");
@@ -49,7 +51,7 @@ export function SettingsPanel() {
     if (words && best) void navigate({ href: best.href });
   };
   const trailing = (p: SettingsPage): ReactNode =>
-    p.id === "updates" && updates.data && waitsForAdmin(updates.data) ? <Badge tone="info">{t("shell.settings.updateNew", "New")}</Badge> : undefined;
+    p.id === "updates" && updates.data && waitsForAdmin(updates.data, app) ? <Badge tone="info">{t("shell.settings.updateNew", "New")}</Badge> : undefined;
   const prefetch = (e: SyntheticEvent) => {
     const href = (e.target as Element).closest("a")?.getAttribute("href");
     if (href) prefetchSettingsLink(queryClient, href);

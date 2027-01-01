@@ -13,7 +13,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     var onSwitchInstance: () -> Void = {}
     var onOpenInstance: (UUID) -> Void = { _ in }
-    var locals: LocalInstances?
+    var locals: LocalInstances? {
+        didSet {
+            locals?.host.$installs
+                .sink { [weak self] _ in
+                    DispatchQueue.main.async { self?.placePages() }
+                }
+                .store(in: &subscriptions)
+        }
+    }
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
     var pasteboard = NSPasteboard.general
     var findPasteboard = NSPasteboard(name: .find)
@@ -96,6 +104,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         var geometry: ShellGeometry
         var appearance: ShellAppearance
         var updates: ShellUpdates?
+        var install: ShellInstall?
         var active: Bool
         var bare: Bool
     }
@@ -279,6 +288,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         for (id, page) in pages where list.first(where: { $0.id == id })?.url != page.instance.url { discard(id) }
         if case .install(let id) = local, !ids.contains(id) { leaveLocal() }
         if currentPage != nil || local != nil { refreshChrome() }
+        DispatchQueue.main.async { [weak self] in self?.placePages() }
     }
 
     private func appearanceChanged() {
@@ -592,14 +602,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     private func sync(_ page: InstancePage) {
         let id = page.instance.id
-        let next = ShellState(geometry: geometry(of: id, zoom: page.webView.pageZoom), appearance: appearance.shellState, updates: updates?.shellState, active: window.map(isInFront) ?? true, bare: !page.recovery.expectsConsole)
+        let next = ShellState(geometry: geometry(of: id, zoom: page.webView.pageZoom), appearance: appearance.shellState, updates: updates?.shellState, install: locals?.install(of: id), active: window.map(isInFront) ?? true, bare: !page.recovery.expectsConsole)
         let last = sent[id]
         guard last != next else { return }
         if last?.geometry != next.geometry { page.place(next.geometry) }
         if last?.appearance != next.appearance { page.apply(next.appearance) }
         if last?.updates != next.updates, let choice = next.updates { page.apply(choice) }
+        if last?.install != next.install { page.apply(next.install) }
         if last?.active != next.active { page.dim(!next.active) }
-        page.refreshShellScript(geometry: next.geometry, appearance: next.appearance, updates: next.updates, active: next.active, bare: next.bare)
+        page.refreshShellScript(geometry: next.geometry, appearance: next.appearance, updates: next.updates, install: next.install, active: next.active, bare: next.bare)
         sent[id] = next
     }
 
@@ -985,6 +996,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     func pageChecksForUpdates(_ page: InstancePage) {
         if updates != nil { checkForUpdates() }
+    }
+
+    func page(_ page: InstancePage, updatesItsInstallAutomatically automatic: Bool) {
+        locals?.updates(page.instance.id, automatically: automatic)
+    }
+
+    func pageUpdatesItsInstall(_ page: InstancePage) {
+        if page === currentPage { locals?.update(page.instance.id) }
     }
 
     func pageRequestsSwitch(_ page: InstancePage) {

@@ -97,6 +97,7 @@ export function AboutPage() {
 }
 
 const AUTHOR = "Devin Oldenburg";
+const COMPOSE = "Docker Compose";
 
 // Two of them in a third make one line where there is room, and a line each on a phone.
 const Words = ({ children }: { children: ReactNode }) => <div className="flex flex-wrap justify-center gap-x-20 gap-y-14 sm:gap-x-28">{children}</div>;
@@ -117,7 +118,9 @@ interface ReportProps {
 function Report({ open, onOpenChange, running, installedWith }: ReportProps) {
   const { copied, copy } = useCopy(2000);
   const { browser, system } = browserInfo(navigator.userAgent, navigator.maxTouchPoints);
-  const install = installedWith && (installedWith === "helm" ? t("account.about.helm", "Helm on Kubernetes") : "Docker Compose");
+  const install =
+    installedWith &&
+    { compose: COMPOSE, helm: t("account.about.helm", "Helm on Kubernetes"), local: t("account.about.local", "The Kaeso app or kaeso up") }[installedWith];
   const client = browser && system ? t("account.about.browserOn", "{browser} on {system}", { browser, system }) : (browser ?? system);
   const items = [
     running && { label: t("account.about.kaesoVersion", "Version"), value: running },
@@ -129,7 +132,10 @@ function Report({ open, onOpenChange, running, installedWith }: ReportProps) {
   const form = new URLSearchParams({
     template: "bug_report.yml",
     version: !running || running === consoleVersion ? consoleVersion : `${running}, console ${consoleVersion}`,
-    environment: [installedWith && (installedWith === "helm" ? "Helm on Kubernetes" : "Docker Compose"), [browser, system].filter(Boolean).join(" on ")]
+    environment: [
+      installedWith && { compose: COMPOSE, helm: "Helm on Kubernetes", local: "The Kaeso app or kaeso up" }[installedWith],
+      [browser, system].filter(Boolean).join(" on "),
+    ]
       .filter(Boolean)
       .join(", "),
   });

@@ -11,6 +11,7 @@ import { useOrgRights, useSession } from "~/auth/session";
 import { waitsForAdmin } from "~/features/instance/update-status";
 import { t } from "~/i18n";
 import type { MarkedPages } from "./app-sidebar";
+import { useDesktopInstall } from "./desktop";
 
 // Nobody asked for these, so one that fails says nothing. Asked once a page has loaded, never in a round of its own, and no more often than the pages themselves would ask.
 const CALM = { staleTime: fresh.settled, refetchOnWindowFocus: false, refetchOnReconnect: false, meta: { quiet: true } } as const;
@@ -35,6 +36,7 @@ const expiresSoon = (keys: KeyView[] | undefined, project: string, now = Date.no
 /** Which pages need the person, and why. */
 export function Marks({ org, project, onMarks }: { org: string; project: string | undefined; onMarks: (marks: MarkedPages) => void }) {
   const session = useSession();
+  const app = useDesktopInstall();
   const orgRights = useOrgRights(org);
   const rights = useProjectRights(org, project ?? "");
   const [late, setLate] = useState(false);
@@ -67,7 +69,7 @@ export function Marks({ org, project, onMarks }: { org: string; project: string 
                 : t("shell.mark.providerNoAccess", "a provider account has no API access"),
         }
       : {}),
-    ...(updates && waitsForAdmin(updates) ? { updates: t("shell.mark.update", "a new version is ready") } : {}),
+    ...(updates && waitsForAdmin(updates, app) ? { updates: t("shell.mark.update", "a new version is ready") } : {}),
   };
   const said = JSON.stringify(found);
   useEffect(() => onMarks(JSON.parse(said) as MarkedPages), [said, onMarks]);
