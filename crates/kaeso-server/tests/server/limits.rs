@@ -1078,6 +1078,62 @@ async fn parallel_transcriptions_never_overrun_a_spend_budget() {
     used(&env, lim, "0.009").await;
 }
 
+#[tokio::test]
+async fn a_token_rate_takes_a_grok_5_request_by_its_own_output_limit() {
+    let env = common::v1::env(None, None).await;
+    let r = env
+        .app
+        .post(
+            &format!("/orgs/{}/credentials", env.owner.org_id),
+            json!({ "provider": "xai", "name": "SpaceX", "secret": "xai-test-output-limit-00000000000000" }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    add_model(&env, "xai", "grok-4.7").await;
+    let r = env
+        .app
+        .post(
+            &format!("{}/models", base(&env)),
+            json!({
+                "provider": "xai", "model_id": "grok-5-beta", "custom": true,
+                "overrides": {
+                    "input_modalities": ["text"], "output_modalities": ["text"],
+                    "context_limit": 576000, "output_limit": 128000, "reasoning": true,
+                    "input_price": "1", "output_price": "3", "egress_dialect": "openai_responses"
+                }
+            }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    limit(&env, json!({ "level": "key", "key": id, "kind": "token_rate", "period": "minute", "amount": 10000 })).await;
+    let ask = |model: &'static str, max: Option<u64>| {
+        let mut body = json!({ "model": model, "input": "Hi" });
+        if let Some(max) = max {
+            body["max_output_tokens"] = json!(max);
+        }
+        call(&env, "/v1/responses", Some(&secret), false, Some(body))
+    };
+    let r = ask("grok-5-beta", Some(1000)).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    for (model, max) in [("grok-5-beta", None), ("grok-4.7", Some(1000))] {
+        let r = ask(model, max).await;
+        assert_eq!(
+            r.status,
+            StatusCode::TOO_MANY_REQUESTS,
+            "{model}: {}",
+            r.text()
+        );
+        assert_eq!(
+            r.json()["error"]["message"],
+            "This request could exceed this key's token rate of 10000 tokens per minute; ask for fewer output tokens.",
+            "{model}"
+        );
+    }
+}
+
 // QwenCloud bills its ASR models by the second of audio at chat completions too.
 #[tokio::test]
 async fn parallel_chat_requests_billed_by_their_audio_never_overrun_a_spend_budget() {
