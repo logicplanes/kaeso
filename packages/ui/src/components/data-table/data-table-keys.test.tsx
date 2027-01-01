@@ -1,6 +1,6 @@
 import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DataTable } from "./data-table.js";
 import { col } from "./columns.js";
@@ -241,6 +241,57 @@ describe("DataTable keyboard model", () => {
 describe("DataTable ranges and pages", () => {
   const selected = () => screen.getAllByRole("row", { selected: true }).map((r) => within(r).getAllByRole("gridcell")[2]?.textContent);
   const table = () => <DataTable aria-label="Keys" data={rows} columns={columns} getRowId={(r) => r.id} selectable onRowClick={() => undefined} />;
+
+  it("uses the current row index when an existing object moves in a table without row IDs", async () => {
+    const user = userEvent.setup();
+    const changed = vi.fn();
+    const view = (data: Row[]) => <DataTable aria-label="Keys" data={data} columns={columns} selectable onSelectionChange={changed} />;
+    const { rerender } = render(view(rows));
+    rerender(view(rows.slice(1)));
+    await user.click(screen.getByRole("checkbox", { name: "Select ci-runner" }));
+    expect(changed).toHaveBeenLastCalledWith({ 0: true });
+    expect(selected()).toEqual(["ci-runner"]);
+  });
+
+  it("updates the checkbox when the same row becomes unavailable and then available again", async () => {
+    const user = userEvent.setup();
+    const view = (blocked: boolean) => (
+      <DataTable aria-label="Keys" data={rows} columns={columns} getRowId={(r) => r.id} selectable canSelectRow={(r) => !blocked || r.id !== "b"} />
+    );
+    const { rerender } = render(view(false));
+    const box = () => screen.getByRole("checkbox", { name: "Select ci-runner" });
+    rerender(view(true));
+    expect(box()).toHaveAttribute("aria-disabled", "true");
+    act(() => row("ci-runner").focus());
+    await user.keyboard(" ");
+    expect(screen.queryAllByRole("row", { selected: true })).toHaveLength(0);
+    rerender(view(false));
+    expect(row("ci-runner")).toHaveFocus();
+    await user.click(box());
+    expect(selected()).toEqual(["ci-runner"]);
+  });
+
+  it("starts a fresh range after the application clears a controlled selection", async () => {
+    const user = userEvent.setup();
+    const changed = vi.fn();
+    const view = (selection: Record<string, boolean>) => (
+      <DataTable aria-label="Keys" data={rows} columns={columns} getRowId={(r) => r.id} selectable selection={selection} onSelectionChange={changed} />
+    );
+    const { rerender } = render(view({}));
+    row("checkout-web").focus();
+    await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
+    expect(changed).toHaveBeenLastCalledWith({ a: true, b: true });
+    rerender(view({ a: true, b: true }));
+    await user.keyboard("{Shift>}{ArrowUp}{/Shift}");
+    expect(changed).toHaveBeenLastCalledWith({ a: true });
+    rerender(view({ a: true }));
+    await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
+    rerender(view({ a: true, b: true }));
+    rerender(view({}));
+    expect(row("ci-runner")).toHaveFocus();
+    await user.keyboard("{Shift>}{ArrowDown}{/Shift}");
+    expect(changed).toHaveBeenLastCalledWith({ b: true, c: true });
+  });
 
   it("shrinks a range when Shift and an arrow turn back toward where it began", async () => {
     const user = userEvent.setup();
