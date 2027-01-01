@@ -1,13 +1,12 @@
 import { useCallback, useMemo } from "react";
 import { useFormatters } from "../../i18n/formatters.js";
-import { cn } from "../../utils/cn.js";
-import { figures } from "../../utils/figures.js";
-import { Badge } from "../badge/badge.js";
-import type { CommandListGroup, CommandListItem } from "../command-list/command-list.js";
-import { Highlight } from "../combobox/highlight.js";
+import { cn } from "@logicplanes/taso/utils";
+import { figures, Highlight } from "@logicplanes/taso/parts";
+import { Badge } from "@logicplanes/taso/badge";
+import type { CommandListGroup, CommandListItem } from "@logicplanes/taso/parts";
 import { CapabilityIcons, ProviderBadge, providerName, type Capability } from "../kaeso/identity.js";
 import { modelMaker } from "../kaeso/model-makers.js";
-import { useLocale, useUiText } from "../../i18n/context.js";
+import { useLocale, useUiText } from "@logicplanes/taso/i18n";
 
 export interface ModelPickerOption {
   value: string;

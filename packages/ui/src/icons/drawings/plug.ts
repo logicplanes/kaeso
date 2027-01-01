@@ -1,4 +1,4 @@
-import type { IconData } from "../../components/icon/icon.js";
+import type { IconData } from "@logicplanes/taso/icon";
 
 export const Plug: IconData = [
   ["path", { d: "M5.37 4.5V1.29M10.63 4.5V1.29M8 12.38V15" }],

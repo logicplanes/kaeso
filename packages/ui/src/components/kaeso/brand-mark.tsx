@@ -1,7 +1,6 @@
 import { forwardRef, useState, type CSSProperties } from "react";
-import { cn } from "../../utils/cn.js";
-import { lightToo } from "../../utils/light-too.js";
-import { lazyModule, useLazyModule } from "../../utils/lazy-module.js";
+import { cn, lazyModule } from "@logicplanes/taso/utils";
+import { lightToo, useLazyModule } from "@logicplanes/taso/parts";
 import { useProviderMarkOf } from "../../utils/provider-marks.js";
 import { BRAND_KEYS, BRAND_ROOMS } from "./brand-keys.js";
 import type { ProviderMark } from "./provider-marks.js";

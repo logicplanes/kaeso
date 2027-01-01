@@ -1,9 +1,9 @@
 import { forwardRef, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { useUiText } from "../../i18n/context.js";
+import { cn } from "@logicplanes/taso/utils";
+import { useUiText } from "@logicplanes/taso/i18n";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon } from "../icon/icon.js";
-import { Button } from "../button/button.js";
+import { Icon } from "@logicplanes/taso/icon";
+import { Button } from "@logicplanes/taso/button";
 
 export const KAESO_PARAMETER_LIST_VARIANTS = {} as const;
 export const KAESO_PARAMETER_LIST_DEFAULT_VARIANTS = {} as const;

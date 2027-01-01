@@ -5,7 +5,7 @@ import { useState } from "react";
 import { MediaResponse } from "./media-response.js";
 import { ParameterPanel, type PlaygroundParameters } from "./parameter-panel.js";
 import { ResponseMetrics } from "./response-metrics.js";
-import { Button } from "../button/button.js";
+import { Button } from "@logicplanes/taso/button";
 
 const PIXEL = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
 const footer = <ResponseMetrics duration={2400} cost="0.04" />;

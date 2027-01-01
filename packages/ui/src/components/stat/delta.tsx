@@ -1,7 +1,7 @@
 import { forwardRef } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { RollingNumber } from "./rolling-number.js";
-import { useLocale, useUiText, type UiText } from "../../i18n/context.js";
+import { type UiText, useLocale, useUiText } from "@logicplanes/taso/i18n";
 
 export const KAESO_DELTA_VARIANTS = {
   tone: {

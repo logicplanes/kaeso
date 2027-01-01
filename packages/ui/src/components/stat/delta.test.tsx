@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import { Delta, deltaLabel, pointsLabel } from "./delta.js";
-import { englishText } from "../../i18n/context.js";
+import { englishText } from "@logicplanes/taso/i18n";
 
 describe("Delta", () => {
   it("says 100% less only where nothing is left", () => {

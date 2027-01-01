@@ -1,12 +1,10 @@
 import { forwardRef, useContext, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { useIndicator } from "../../hooks/use-indicator.js";
-import { cn } from "../../utils/cn.js";
-import { observeResize } from "../../utils/observe-resize.js";
-import { figures } from "../../utils/figures.js";
-import { Skeleton } from "../skeleton/skeleton.js";
-import { useLocale, useUiText } from "../../i18n/context.js";
+import { figures, observeResize, useIndicator } from "@logicplanes/taso/parts";
+import { cn } from "@logicplanes/taso/utils";
+import { Skeleton } from "@logicplanes/taso/skeleton";
+import { useLocale, useUiText } from "@logicplanes/taso/i18n";
 import { changeLabel, Delta } from "../stat/delta.js";
-import { Tooltip } from "../tooltip/tooltip.js";
+import { Tooltip } from "@logicplanes/taso/tooltip";
 import type { Change } from "./dashboard.js";
 import { LeadAlone } from "./lead-alone.js";
 import { SwapValue, textOf } from "./swap-value.js";

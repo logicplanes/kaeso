@@ -3,7 +3,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppFrame } from "./app-frame.js";
 import { Sidebar } from "../sidebar/sidebar.js";
-import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { lazyModulesSettled } from "@logicplanes/taso/parts";
 
 const loads = vi.hoisted(() => ({ attempts: [] as { arrive: () => void; fail: () => void }[] }));
 vi.mock("./nav-sheet.js", async (importOriginal) => {

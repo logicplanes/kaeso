@@ -1,6 +1,6 @@
 import { forwardRef, useMemo, type ReactNode } from "react";
 import { encode } from "uqr";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { Skeleton } from "../skeleton/index.js";
 
 export const KAESO_QR_CODE_VARIANTS = {

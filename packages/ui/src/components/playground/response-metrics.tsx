@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useState, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { plainFormatters, type Formatters } from "../../format/index.js";
-import { useUiText } from "../../i18n/context.js";
+import { useUiText } from "@logicplanes/taso/i18n";
 import { useFormatters } from "../../i18n/formatters.js";
 
 export const KAESO_RESPONSE_METRICS_VARIANTS = {} as const;

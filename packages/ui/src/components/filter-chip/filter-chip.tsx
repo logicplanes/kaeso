@@ -1,20 +1,12 @@
 import { forwardRef, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
-import { useCompact } from "../../hooks/use-compact.js";
-import { useCutOff } from "../../hooks/use-cut-off.js";
-import { rowItems } from "../../utils/arrow-focus.js";
-import { cn } from "../../utils/cn.js";
-import { mergeRefs } from "../../utils/merge-refs.js";
-import { Icon, type IconData } from "../icon/icon.js";
+import { cn, useCompact } from "@logicplanes/taso/utils";
+import { itemMatch, LateList, MENU_ICON, mergeRefs, PickerPopover, type PickerPopoverProps, rowItems, TruncatedText, useCutOff } from "@logicplanes/taso/parts";
+import { Icon, type IconData } from "@logicplanes/taso/icon";
 import { icons } from "../../icons/vocabulary.js";
-import { Menu } from "../menu/menu.js";
-import { MENU_ICON } from "../menu/styles.js";
-import { LateList } from "../command-list/late-list.js";
-import type { CommandListGroup, CommandListItem } from "../command-list/command-list.js";
-import { itemMatch } from "../command-list/match.js";
-import { PickerPopover, type PickerPopoverProps } from "../command-list/picker-popover.js";
-import { TruncatedText } from "../text/truncated.js";
-import { Tooltip } from "../tooltip/tooltip.js";
-import { useLocale, useUiText } from "../../i18n/context.js";
+import { Menu } from "@logicplanes/taso/menu";
+import type { CommandListGroup, CommandListItem } from "@logicplanes/taso/parts";
+import { Tooltip } from "@logicplanes/taso/tooltip";
+import { useLocale, useUiText } from "@logicplanes/taso/i18n";
 
 export const KAESO_FILTER_CHIP_VARIANTS = {
   size: {

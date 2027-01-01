@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it } from "vitest";
-import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { lazyModulesSettled } from "@logicplanes/taso/parts";
 import { AppSidebar } from "../app-sidebar/app-sidebar.js";
 import { PageHeader } from "../page-header/page-header.js";
-import { TooltipProvider } from "../tooltip/tooltip-provider.js";
+import { TooltipProvider } from "@logicplanes/taso/tooltip";
 import { AppFrame } from "./app-frame.js";
 
 const later = () => act(() => new Promise((r) => setTimeout(r, 700)));

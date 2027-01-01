@@ -1,10 +1,10 @@
 import { forwardRef, type MouseEvent } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { useUiText } from "../../i18n/context.js";
-import { Button } from "../button/button.js";
-import { Icon } from "../icon/icon.js";
-import { TruncatedText } from "../text/truncated.js";
+import { useUiText } from "@logicplanes/taso/i18n";
+import { Button } from "@logicplanes/taso/button";
+import { Icon } from "@logicplanes/taso/icon";
+import { TruncatedText } from "@logicplanes/taso/parts";
 import { PictureButton } from "../thumbnail/picture.js";
 import { Thumbnail } from "../thumbnail/thumbnail.js";
 

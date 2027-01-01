@@ -4,10 +4,10 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppFrame } from "../app-frame/app-frame.js";
 import { PageHeader } from "./page-header.js";
-import { Tabs } from "../tabs/tabs.js";
+import { Tabs } from "@logicplanes/taso/tabs";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Button } from "../button/button.js";
+import { Button } from "@logicplanes/taso/button";
 import { icons } from "../../icons/vocabulary.js";
 import { phone } from "../../../test/phone.js";
 

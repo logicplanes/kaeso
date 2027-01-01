@@ -1,2 +1,6 @@
-export { DatePicker, DateRangePicker, KAESO_DATE_PICKER_DEFAULT_VARIANTS, KAESO_DATE_PICKER_VARIANTS } from "./date-picker.js";
-export type { DatePickerProps, DateRange, DateRangePickerProps, DateRangePreset } from "./date-picker.js";
+export * from "@logicplanes/taso/date-picker";
+/** @deprecated `@logicplanes/taso/date-picker` gives these out, starting with `TASO_`; the next minor release removes the names here. */
+export {
+  TASO_DATE_PICKER_DEFAULT_VARIANTS as KAESO_DATE_PICKER_DEFAULT_VARIANTS,
+  TASO_DATE_PICKER_VARIANTS as KAESO_DATE_PICKER_VARIANTS,
+} from "@logicplanes/taso/date-picker";

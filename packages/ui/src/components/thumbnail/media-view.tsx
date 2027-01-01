@@ -1,11 +1,10 @@
 import { forwardRef, useState } from "react";
-import { useHydrating } from "../../hooks/use-hydrating.js";
-import { useUiText } from "../../i18n/context.js";
-import { cn } from "../../utils/cn.js";
+import { TruncatedText, useHydrating } from "@logicplanes/taso/parts";
+import { useUiText } from "@logicplanes/taso/i18n";
+import { cn } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { Button } from "../button/button.js";
-import { Icon } from "../icon/icon.js";
-import { TruncatedText } from "../text/truncated.js";
+import { Button } from "@logicplanes/taso/button";
+import { Icon } from "@logicplanes/taso/icon";
 import { PictureButton } from "./picture.js";
 
 export const KAESO_MEDIA_VIEW_VARIANTS = {

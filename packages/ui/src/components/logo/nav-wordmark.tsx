@@ -1,5 +1,5 @@
 import { forwardRef, type SVGAttributes } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { wordmark } from "./paths.js";
 
 export interface NavWordmarkProps extends Omit<SVGAttributes<SVGSVGElement>, "children"> {

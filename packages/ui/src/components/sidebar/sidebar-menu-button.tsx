@@ -1,5 +1,5 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
-import { LazyMenu } from "./sidebar-state.js";
+import { LazyMenu } from "@logicplanes/taso/parts";
 
 // Its own component, so the tooltip and the menu each hand their props to the one button.
 export const MenuButton = forwardRef<

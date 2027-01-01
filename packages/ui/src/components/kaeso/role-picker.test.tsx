@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Field } from "../field/field.js";
+import { Field } from "@logicplanes/taso/field";
 import { EffectiveAccess } from "./effective-access.js";
 import { RolePicker, type RoleOption } from "./role-picker.js";
 

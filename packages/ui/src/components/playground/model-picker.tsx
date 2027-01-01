@@ -1,18 +1,26 @@
 import { forwardRef, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { useUiText } from "../../i18n/context.js";
+import { useUiText } from "@logicplanes/taso/i18n";
 import { useFormatters } from "../../i18n/formatters.js";
-import { useCutOff } from "../../hooks/use-cut-off.js";
+import {
+  CHIP_ROWS,
+  chipClass,
+  chipCross,
+  itemMatch,
+  LateList,
+  mergeRefs,
+  PickerPopover,
+  PickerTrigger,
+  SCATTERED,
+  TruncatedText,
+  useCutOff,
+} from "@logicplanes/taso/parts";
 import { icons } from "../../icons/vocabulary.js";
-import { cn } from "../../utils/cn.js";
-import { mergeRefs } from "../../utils/merge-refs.js";
-import { LateList } from "../command-list/late-list.js";
-import type { CommandListGroup } from "../command-list/command-list.js";
-import { PickerPopover, PickerTrigger } from "../command-list/picker-popover.js";
-import { Icon } from "../icon/icon.js";
-import { Switch } from "../switch/switch.js";
-import { KAESO_SELECT_VARIANTS, Select } from "../select/select.js";
-import { itemMatch, SCATTERED } from "../command-list/match.js";
-import { useFieldControl, type FieldWrapProps } from "../field/use-field-control.js";
+import { cn } from "@logicplanes/taso/utils";
+import type { CommandListGroup } from "@logicplanes/taso/parts";
+import { Icon } from "@logicplanes/taso/icon";
+import { Switch } from "@logicplanes/taso/switch";
+import { Select, TASO_SELECT_VARIANTS } from "@logicplanes/taso/select";
+import { type FieldWrapProps, useFieldControl } from "@logicplanes/taso/field";
 import { ProviderBadge } from "../kaeso/identity.js";
 import {
   NO_PROVIDERS,
@@ -28,15 +36,13 @@ import {
   type ModelPickerProvider,
   type RowLook,
 } from "./model-groups.js";
-import { CHIP_ROWS, chipClass, chipCross } from "../input/chip.js";
-import { TruncatedText } from "../text/truncated.js";
 
 const SELECT_APPEARANCE = { ghost: "header", default: "default" } as const;
 
 export const KAESO_MODEL_PICKER_VARIANTS = {
   appearance: {
-    ghost: { classes: KAESO_SELECT_VARIANTS.appearance.header.classes, description: "Transparent until hovered: a column header (default)" },
-    default: { classes: KAESO_SELECT_VARIANTS.appearance.default.classes, description: "A pill with a text input's ring: a form or toolbar" },
+    ghost: { classes: TASO_SELECT_VARIANTS.appearance.header.classes, description: "Transparent until hovered: a column header (default)" },
+    default: { classes: TASO_SELECT_VARIANTS.appearance.default.classes, description: "A pill with a text input's ring: a form or toolbar" },
   },
 } as const;
 export const KAESO_MODEL_PICKER_DEFAULT_VARIANTS = { appearance: "ghost" } as const;

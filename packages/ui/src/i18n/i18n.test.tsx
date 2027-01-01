@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { formatMessage } from "./message.js";
+import { formatMessage } from "@logicplanes/taso/i18n";
 import { LocaleProvider, loadUiMessages, matchUiLocale, preferredUiLocale, resolveUiLocale, useUiText } from "./index.js";
 import { formatDate, formatNumber } from "../format/index.js";
 import en from "./locales/en.js";

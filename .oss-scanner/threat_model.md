@@ -78,7 +78,7 @@ Most: `crates/kaeso-server` (model API, Platform API, rights, sessions, MCP port
 
 Less: `crates/kaeso-mail`, `crates/kaeso-update`, `crates/kaeso-core` outside rights and limits.
 
-Out of scope: `crates/kaeso-testkit` (mock provider, mock identity provider, test databases), `crates/kaeso-bench`, `crates/kpp-conformance`, `crates/xtask`, `e2e/`, `fuzz/` itself, `scripts/`, `.github/`, `apps/showcase` and `apps/docs` (static sites built from content the maintainers write; markup injection through what the docs site renders stays in scope), and `deploy/` cloud templates other than `deploy/compose.yaml` and the Dockerfiles.
+Out of scope: `crates/kaeso-testkit` (mock provider, mock identity provider, test databases), `crates/kaeso-bench`, `crates/kpp-conformance`, `crates/xtask`, `e2e/`, `fuzz/` itself, `scripts/`, `.github/`, `apps/workbench` (never published) and `apps/docs` (a static site built from content the maintainers write; markup injection through what the docs site renders stays in scope), and `deploy/` cloud templates other than `deploy/compose.yaml` and the Dockerfiles.
 
 ## How to exercise it in this image
 

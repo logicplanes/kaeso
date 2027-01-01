@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { icons } from "../../icons/vocabulary.js";
-import { SidebarSheetContext } from "../sidebar/sidebar-context.js";
+import { SidebarSheetContext } from "@logicplanes/taso/parts";
 import { PhoneNavPending } from "../phone-nav-pending/phone-nav-pending.js";
 import { PhoneNav } from "./phone-nav.js";
 

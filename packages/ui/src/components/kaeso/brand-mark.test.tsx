@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Button } from "../button/button.js";
-import { TooltipProvider } from "../tooltip/tooltip-provider.js";
+import { Button } from "@logicplanes/taso/button";
+import { TooltipProvider } from "@logicplanes/taso/tooltip";
 import { ClientLogo } from "./client-logo.js";
 import { useHasClientLogo, type ClientMark } from "./client-marks.js";
 import { KAESO_PROVIDER_BADGE_VARIANTS, ProviderBadge } from "./identity.js";
 import { SourceBadge } from "./source-badge.js";
-import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { lazyModulesSettled } from "@logicplanes/taso/parts";
 import { ProviderMarksProvider } from "../../utils/provider-marks.js";
 
 vi.mock("./brand-keys.js", () => ({

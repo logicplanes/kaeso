@@ -1,0 +1,38 @@
+---
+import Base from "~/layouts/Base.astro";
+import { demos } from "~/lib/demos";
+const pages = Object.values(demos).sort((a, b) => a.title.localeCompare(b.title));
+---
+
+<Base title="All components">
+  <main class="min-h-dvh bg-panel text-fg">
+    <div class="mx-auto flex w-full max-w-960 flex-col gap-24 px-gutter py-48 md:px-40">
+      <h1 class="text-title-lg font-semibold">Kaeso's own components</h1>
+      <ul class="flex flex-col">
+        {pages.map((page) => (
+          <li class="flex flex-wrap items-baseline justify-between gap-x-24 gap-y-4 py-12 hairline-b">
+            {page.part ? (
+              <span class="text-body font-medium">{page.title}</span>
+            ) : (
+              <a href={`/components/${page.slug}`} class="text-body font-medium hover:underline focus-ring">
+                {page.title}
+              </a>
+            )}
+            <span class="flex gap-16 text-small text-fg-secondary">
+              {page.examples.length > 0 && (
+                <a href={`/components/${page.slug}/examples`} class="hover:text-fg focus-ring" aria-label={`Examples of ${page.title}`}>
+                  Examples
+                </a>
+              )}
+              {page.hasStates && (
+                <a href={`/components/${page.slug}/states`} class="hover:text-fg focus-ring" aria-label={`States of ${page.title}`}>
+                  States
+                </a>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </main>
+</Base>

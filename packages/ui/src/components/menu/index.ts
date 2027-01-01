@@ -1,3 +1,3 @@
-export { KAESO_MENU_DEFAULT_VARIANTS, KAESO_MENU_VARIANTS, Menu } from "./menu.js";
-export type { MenuCheckboxItemProps, MenuContentProps, MenuItemProps, MenuLinkItemProps, MenuProps } from "./menu.js";
-export * as menuStyles from "./styles.js";
+export * from "@logicplanes/taso/menu";
+/** @deprecated `@logicplanes/taso/menu` gives these out, starting with `TASO_`; the next minor release removes the names here. */
+export { TASO_MENU_DEFAULT_VARIANTS as KAESO_MENU_DEFAULT_VARIANTS, TASO_MENU_VARIANTS as KAESO_MENU_VARIANTS } from "@logicplanes/taso/menu";

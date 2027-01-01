@@ -1,7 +1,8 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 const UI = "@logicplanes/kaeso-ui";
+const TASO = "@logicplanes/taso";
 
 const exported = (code: string) =>
   [...code.matchAll(/export \{([^}]*)\}/g)].flatMap((m) =>
@@ -49,22 +50,62 @@ export function uiImports(code: string, entries: Map<string, string>): string[] 
   return [...atOnce, ...later];
 }
 
-/** The library's scripts, as paths in its `dist`, that none of these entries leads to, whether at once or later. */
+/** Taso's `dist`, as the library finds it. */
+function tasoDist(dist: string): string | undefined {
+  const at = join(dist, "../node_modules", TASO, "dist");
+  return existsSync(at) ? realpathSync(at) : undefined;
+}
+
+const parts = (list = "") =>
+  list
+    .split(",")
+    .map((part) => part.trim().split(/\s+as\s+/))
+    .filter(([name]) => name);
+
+/** The file each name comes from that an entry only passes on. */
+function passedOn(code: string): Map<string, string> {
+  const local = new Map<string, string>();
+  for (const [, list, from = ""] of code.matchAll(/import\s*\{([^}]*)\}\s*from\s*["'](\.[^"']+)["']/g))
+    for (const [name = "", as = name] of parts(list)) local.set(as, from);
+  const given = new Map<string, string>();
+  for (const [, list, from] of code.matchAll(/export\s*\{([^}]*)\}(?:\s*from\s*["'](\.[^"']+)["'])?/g))
+    for (const [name = "", as = name] of parts(list)) {
+      const file = from ?? local.get(name);
+      if (file) given.set(as, file);
+    }
+  return given;
+}
+
+/** The library's scripts and Taso's, as paths from the library's `dist`, that none of these entries leads to, whether at once or later. */
 export function unusedUiParts(dist: string, used: Iterable<string>): string[] {
+  const taso = tasoDist(dist);
+  const entryFile = (entry: string) => {
+    const [library, at = dist] = entry === TASO || entry.startsWith(`${TASO}/`) ? [TASO, taso] : [UI, dist];
+    const name = entry === library ? "index" : entry.slice(library.length + 1);
+    const file = [`${name}.js`, `components/${name}.js`].map((f) => join(at, f)).find((f) => existsSync(f));
+    if (!file) throw new Error(`ui-parts: ${entry} is no entry of ${at}`);
+    return file;
+  };
   const reached = new Set<string>();
   const follow = (file: string) => {
     if (reached.has(file)) return;
     reached.add(file);
-    for (const [, next = ""] of readFileSync(file, "utf8").matchAll(/(?:from|import)\s*\(?\s*["'`](\.[^"'`]+\.js)["'`]/g)) follow(resolve(dirname(file), next));
+    const code = readFileSync(file, "utf8");
+    for (const [, next = ""] of code.matchAll(/(?:from|import)\s*\(?\s*["'`](\.[^"'`]+\.js)["'`]/g)) follow(resolve(dirname(file), next));
+    // Some of Taso's entries pass on many parts, so what counts is the names taken from them.
+    for (const [, list, entry = ""] of code.matchAll(/(?:\{([^}]*)\}\s*from|from|import)\s*\(?\s*["'`](@logicplanes\/taso(?:\/[\w/-]+)?)["'`]/g)) {
+      const at = entryFile(entry);
+      if (list === undefined) follow(at);
+      else {
+        const given = passedOn(readFileSync(at, "utf8"));
+        for (const [name = ""] of parts(list)) follow(resolve(dirname(at), given.get(name) ?? at));
+      }
+    }
   };
-  for (const entry of used) {
-    const name = entry === UI ? "index" : entry.slice(UI.length + 1);
-    const file = [`${name}.js`, `components/${name}.js`].map((f) => join(dist, f)).find((f) => existsSync(f));
-    if (!file) throw new Error(`ui-parts: ${entry} is no entry of ${dist}`);
-    follow(file);
-  }
-  return ["chunks", "components", "components/kaeso", "components/charts", "components/dashboard"]
-    .flatMap((dir) => scripts(join(dist, dir)).map((f) => join(dist, dir, f)))
+  for (const entry of used) follow(entryFile(entry));
+  return [dist, ...(taso ? [taso] : [])]
+    .flatMap((at) => ["chunks", "components", "components/kaeso", "components/charts", "components/dashboard"].map((dir) => join(at, dir)))
+    .flatMap((dir) => scripts(dir).map((f) => join(dir, f)))
     .filter((file) => !reached.has(file))
     .map((file) => relative(dist, file));
 }

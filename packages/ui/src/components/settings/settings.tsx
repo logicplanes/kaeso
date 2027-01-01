@@ -14,14 +14,10 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { cn } from "../../utils/cn.js";
-import { PlateContent } from "../../utils/inset.js";
-import { mergeRefs } from "../../utils/merge-refs.js";
-import { NewTabNote, isExternalHref, useLinkComponent } from "../../utils/link-provider.js";
+import { cn, isExternalHref, useLinkComponent } from "@logicplanes/taso/utils";
+import { isCompactRowControl, mergeRefs, NewTabNote, PlateContent, RowDescription } from "@logicplanes/taso/parts";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon, type IconData } from "../icon/icon.js";
-import { isCompactRowControl } from "../../utils/row-control.js";
-import { RowDescription } from "../../utils/row-description.js";
+import { Icon, type IconData } from "@logicplanes/taso/icon";
 
 export const KAESO_SETTINGS_VARIANTS = {
   row: {

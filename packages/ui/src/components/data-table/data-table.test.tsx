@@ -3,8 +3,9 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DATA_TABLE_GROW_MIN, DataTable, fitColumns } from "./data-table.js";
 import { col } from "./columns.js";
-import { GutterContent, InsetContent } from "../../utils/inset.js";
-import { Empty } from "../empty/empty.js";
+import { GutterContent } from "@logicplanes/taso/parts";
+import { InsetContent } from "@logicplanes/taso/utils";
+import { Empty } from "@logicplanes/taso/empty";
 
 type Row = { id: string; key: string; cost: string };
 const rows: Row[] = [

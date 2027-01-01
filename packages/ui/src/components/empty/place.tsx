@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Empty, EmptyPlace } from "./empty.js";
+import { Empty } from "@logicplanes/taso/empty";
+import { EmptyPlace } from "@logicplanes/taso/parts";
 
 const worded = (message: ReactNode) => (typeof message === "string" ? <Empty title={message} /> : message);
 

@@ -3,17 +3,16 @@ import type { ReactNode } from "react";
 import { render, screen } from "@testing-library/react";
 import { LocaleProvider, useFormatters, type UiMessages } from "./index.js";
 import { formatRelative, formatUSD, setFormatLocale } from "../format/index.js";
-import de from "./locales/de.js";
-import zhCN from "./locales/zh-CN.js";
-import { Dialog } from "../components/dialog/dialog.js";
-import { Calendar } from "../components/calendar/calendar.js";
-import { DateRangePicker } from "../components/date-picker/date-picker.js";
-import { Input } from "../components/input/input.js";
+import { de, zhCN } from "../../test/messages.js";
+import { Dialog } from "@logicplanes/taso/dialog";
+import { Calendar } from "@logicplanes/taso/calendar";
+import { DateRangePicker } from "@logicplanes/taso/date-picker";
+import { Input } from "@logicplanes/taso/input";
 import { List } from "../components/list/list.js";
-import { CopyButton } from "../components/copy-button/copy-button.js";
-import { TableOfContents } from "../components/toc/toc.js";
+import { CopyButton } from "@logicplanes/taso/copy-button";
+import { TableOfContents } from "@logicplanes/taso/toc";
 import { RightsMatrix } from "../components/kaeso/rights.js";
-import { Kbd } from "../components/kbd/kbd.js";
+import { Kbd } from "@logicplanes/taso/kbd";
 
 const languages: [string, UiMessages][] = [
   ["de", de],

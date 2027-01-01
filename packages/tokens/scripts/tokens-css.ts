@@ -23,16 +23,5 @@ ${dark.map((l) => `    ${l}`).join("\n")}
 ${dark.map((l) => `  ${l}`).join("\n")}
   }
 }
-
-@media (prefers-contrast: more) {
-  ${themeSelectors.systemDark}, [data-theme] {
-    --k-line: var(--k-line-strong);
-    --k-line-subtle: var(--k-line-strong);
-    --k-text-secondary: var(--k-text);
-    --k-text-tertiary: var(--k-text);
-    --k-code-comment: var(--k-text);
-    --k-code-punctuation: var(--k-text);
-  }
-}
 `;
 }

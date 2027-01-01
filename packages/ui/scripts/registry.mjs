@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import docgen from "react-docgen-typescript";
 import { variantProblems } from "./variant-exports.mjs";
 import { objectAssignName } from "./component-names.mjs";
+import { taso, withDescriptions, withTaso } from "./taso-registry.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const src = join(root, "src");
@@ -24,6 +25,8 @@ for (const [kind, dir] of groups) {
   }
 }
 
+/** Props of other packages stay out; Taso's are Kaeso's own here. */
+const foreign = (file) => file.includes("node_modules") && !file.includes("/@logicplanes/taso/");
 const parser = docgen.withCustomConfig(join(root, "tsconfig.json"), {
   savePropValueAsString: true,
   shouldExtractLiteralValuesFromEnum: true,
@@ -31,21 +34,22 @@ const parser = docgen.withCustomConfig(join(root, "tsconfig.json"), {
   skipChildrenPropWithoutDoc: false,
   componentNameResolver: objectAssignName,
   propFilter: (prop) => {
-    if (!prop.parent) return !prop.declarations?.some((d) => d.fileName.includes("node_modules"));
-    return !prop.parent.fileName.includes("node_modules");
+    if (!prop.parent) return !prop.declarations?.some((d) => foreign(d.fileName));
+    return !foreign(prop.parent.fileName);
   },
 });
 const parsed = parser.parse(files.map((f) => f.file));
 
-const missingDocs = entries.filter((e) => !existsSync(join(e.dir, "docs.ts"))).map((e) => `${relative(root, e.dir)}/docs.ts is missing`);
+const missingDocs = entries.filter((e) => !taso.has(e.entry) && !existsSync(join(e.dir, "docs.ts"))).map((e) => `${relative(root, e.dir)}/docs.ts is missing`);
 if (missingDocs.length) fail(missingDocs);
 
 const dataScript = `(async () => {
 const entries = ${JSON.stringify(entries.map((e) => `${e.kind}/${e.entry}`))};
+const described = new Set(${JSON.stringify(entries.filter((e) => existsSync(join(e.dir, "docs.ts"))).map((e) => `${e.kind}/${e.entry}`))});
 const { variantExport } = await import(${JSON.stringify(join(root, "scripts/variant-exports.mjs"))});
-const out = { variants: {}, docs: {}, components: {}, common: (await import(${JSON.stringify(join(src, "component-docs.ts"))})).COMMON_PROP_DOCS };
+const out = { variants: {}, docs: {}, components: {}, common: (await import("@logicplanes/taso/parts")).COMMON_PROP_DOCS };
 for (const e of entries) {
-  out.docs[e] = (await import(${JSON.stringify(`${src}/`)} + e + "/docs.ts")).docs;
+  out.docs[e] = described.has(e) ? (await import(${JSON.stringify(`${src}/`)} + e + "/docs.ts")).docs : {};
   const m = await import(${JSON.stringify(`${src}/`)} + e + "/index.ts");
   out.components[e] = Object.entries(m)
     .filter(([k, v]) => /^[A-Z]/.test(k) && !/^[A-Z0-9_]+$/.test(k) && (typeof v === "function" || (typeof v === "object" && v !== null && typeof v.$$typeof === "symbol")))
@@ -54,7 +58,7 @@ for (const e of entries) {
     const found = variantExport(k);
     if (!found) continue;
     const target = (out.variants[found.component] ??= { entry: e });
-    if (found.part === "variants") target.variants = Object.fromEntries(Object.entries(v).map(([axis, keys]) => [axis, Object.fromEntries(Object.entries(keys).map(([key, val]) => [key, val.description]))]));
+    if (found.part === "variants") target.variants = Object.fromEntries(Object.entries(v).map(([axis, keys]) => [axis, Object.fromEntries(Object.entries(keys).map(([key, val]) => [key, val.description ?? null]))]));
     else target.defaults = Object.fromEntries(Object.entries(v).map(([axis, value]) => [axis, String(value)]));
   }
 }
@@ -63,6 +67,7 @@ process.stdout.write(JSON.stringify(out));
 `;
 const tsx = join(root, "node_modules/.bin/tsx");
 const data = JSON.parse(execFileSync(tsx, ["--eval", dataScript], { cwd: root, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
+for (const [component, v] of Object.entries(data.variants)) data.variants[component] = withDescriptions(component, v);
 const invalidVariants = variantProblems(data.variants);
 if (invalidVariants.length) fail(invalidVariants);
 
@@ -88,6 +93,7 @@ for (const d of parsed) {
   const doc = data.docs[key]?.[d.displayName];
   documented.add(`${key}/${d.displayName}`);
   if (!doc) {
+    if (taso.get(f.entry)?.components.some((c) => c.name === d.displayName)) continue;
     problems.push(`${where} has no entry`);
     continue;
   }
@@ -116,7 +122,7 @@ for (const d of parsed) {
 }
 for (const [key, names] of Object.entries(data.components)) {
   for (const name of names) {
-    if (!documented.has(`${key}/${name}`))
+    if (!documented.has(`${key}/${name}`) && !taso.get(key.split("/")[1])?.components.some((c) => c.name === name))
       problems.push(`${relative(root, join(src, key, "index.ts"))}: ${name} is exported but has no entry in docs.ts; document it or stop exporting it`);
   }
 }
@@ -128,16 +134,19 @@ for (const [key, docs] of Object.entries(data.docs)) {
 if (problems.length) fail(problems);
 
 const components = [];
-for (const [key, list] of byEntry) {
-  const [kind, entry] = key.split("/");
+for (const { kind, entry } of entries) {
+  const key = `${kind}/${entry}`;
+  const list = byEntry.get(key) ?? [];
   const v = Object.entries(data.variants).filter(([, x]) => x.entry === key);
-  components.push({
-    entry,
-    kind,
-    import: `@logicplanes/kaeso-ui/${entry}`,
-    components: list.sort((a, b) => a.name.localeCompare(b.name)),
-    variants: Object.fromEntries(v.map(([name, x]) => [name, { axes: x.variants ?? {}, defaults: x.defaults ?? {} }])),
-  });
+  components.push(
+    withTaso({
+      entry,
+      kind,
+      import: `@logicplanes/kaeso-ui/${entry}`,
+      components: list.sort((a, b) => a.name.localeCompare(b.name)),
+      variants: Object.fromEntries(v.map(([name, x]) => [name, { axes: x.variants ?? {}, defaults: x.defaults ?? {} }])),
+    }),
+  );
 }
 components.sort((a, b) => a.entry.localeCompare(b.entry));
 

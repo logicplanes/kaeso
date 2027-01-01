@@ -4657,14 +4657,14 @@
       "kind": "font",
       "owner": "Geist Mono",
       "product": "Geist Mono",
-      "source": "Latin and Latin Extended subsets of Geist Mono from Fontsource's variable build, cut to the weights 400 to 700 by scripts/interface-fonts.py.",
+      "source": "Latin and Latin Extended subsets of Geist Mono from Fontsource's variable build, cut to the weights 400 to 700 in @logicplanes/taso.",
       "files": [
         {
-          "file": "packages/ui/src/styles/fonts/geist-mono-latin-wght-normal.woff2",
+          "file": "@logicplanes/taso/dist/fonts/geist-mono-latin-wght-normal.woff2",
           "sha256": "95ef5929337619349230724b52cc467e986e852dbf5e80b146d4fa5c446396f5"
         },
         {
-          "file": "packages/ui/src/styles/fonts/geist-mono-latin-ext-wght-normal.woff2",
+          "file": "@logicplanes/taso/dist/fonts/geist-mono-latin-ext-wght-normal.woff2",
           "sha256": "58e31a3840c8b356a4842f768b86158630c0a53ca8737cb1c95e60ff924ae144"
         }
       ],
@@ -4694,14 +4694,14 @@
       "kind": "font",
       "owner": "Inter",
       "product": "Inter",
-      "source": "Latin and Latin Extended subsets of Inter from Fontsource's variable build, cut to the weights 400 to 700 by scripts/interface-fonts.py.",
+      "source": "Latin and Latin Extended subsets of Inter from Fontsource's variable build, cut to the weights 400 to 700 in @logicplanes/taso.",
       "files": [
         {
-          "file": "packages/ui/src/styles/fonts/inter-latin-opsz-normal.woff2",
+          "file": "@logicplanes/taso/dist/fonts/inter-latin-opsz-normal.woff2",
           "sha256": "b56437380cf085795e9a2b08685649770060868cda019bcc7f04d6137482bd03"
         },
         {
-          "file": "packages/ui/src/styles/fonts/inter-latin-ext-opsz-normal.woff2",
+          "file": "@logicplanes/taso/dist/fonts/inter-latin-ext-opsz-normal.woff2",
           "sha256": "ff06351d65ec10dac075a75a727d123cc6a6949a731a572732e2415808fef920"
         }
       ],

@@ -1,6 +1,6 @@
 # @logicplanes/kaeso-tokens
 
-Kaeso's design tokens: CSS variables, the Tailwind CSS v4 theme, TypeScript constants and JSON. Pure white and pure black canvases, a tint-free grey ramp, and color only for data, status and providers' marks. `@logicplanes/kaeso-ui` is built on them; use them directly where the components cannot go, such as emails or native code.
+Kaeso's design tokens: CSS variables, the Tailwind CSS v4 theme, TypeScript constants and JSON. Pure white and pure black canvases, a tint-free grey ramp, and color only for data, status and providers' marks. They are [Taso's tokens](https://taso-ui.com) with the few only Kaeso has, such as its providers' marks. `@logicplanes/kaeso-ui` is built on them; use them directly where the components cannot go, such as emails or native code.
 
 ## Install
 
@@ -15,7 +15,7 @@ pnpm add @logicplanes/kaeso-tokens
 | `@logicplanes/kaeso-tokens/tokens.json` | Every token, resolved per mode, for build tools                                             |
 | `@logicplanes/kaeso-tokens`             | The same values as TypeScript constants                                                     |
 
-How light and dark work: [ui.kaeso.app/theming](https://ui.kaeso.app/theming). `@logicplanes/kaeso-ui` ships every value as `ai/tokens.md` and the rules for using them in `foundations/tokens.md`.
+How light and dark work: [taso-ui.com/theming](https://taso-ui.com/theming). `@logicplanes/kaeso-ui` ships every value as `ai/tokens.md` and the rules for using them in `foundations/tokens.md`.
 
 ## License
 

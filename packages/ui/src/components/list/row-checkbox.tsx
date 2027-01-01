@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { cn } from "../../utils/cn.js";
-import { lazyModule, useLazyModuleRetried } from "../../utils/lazy-module.js";
+import { cn, lazyModule } from "@logicplanes/taso/utils";
+import { useLazyModuleRetried } from "@logicplanes/taso/parts";
 
-const checkbox = lazyModule(() => import("../checkbox/checkbox.js"), { base: () => import.meta.url });
+const checkbox = lazyModule(() => import("./checkbox-box.js"), { base: () => import.meta.url });
 
 export function RowCheckbox({ checked, onToggle, "aria-label": ariaLabel }: { checked: boolean; onToggle: () => void; "aria-label": string }) {
   const [mod, retry] = useLazyModuleRetried(checkbox, true);

@@ -1,7 +1,7 @@
 import { forwardRef, useState, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { useUiText } from "../../i18n/context.js";
-import { lazyModule, useLazyModuleRetried } from "../../utils/lazy-module.js";
+import { cn, lazyModule } from "@logicplanes/taso/utils";
+import { useUiText } from "@logicplanes/taso/i18n";
+import { useLazyModuleRetried } from "@logicplanes/taso/parts";
 
 // A picture is there before anybody opens it, and most places for one are empty.
 const pictureWindow = lazyModule(() => import("./picture-window.js"), { base: () => import.meta.url });

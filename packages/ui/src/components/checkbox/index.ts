@@ -1,9 +1,8 @@
+export * from "@logicplanes/taso/checkbox";
+/** @deprecated `@logicplanes/taso/checkbox` gives these out, starting with `TASO_`; the next minor release removes the names here. */
 export {
-  Checkbox,
-  CheckboxGroup,
-  KAESO_CHECKBOX_DEFAULT_VARIANTS,
-  KAESO_CHECKBOX_GROUP_DEFAULT_VARIANTS,
-  KAESO_CHECKBOX_GROUP_VARIANTS,
-  KAESO_CHECKBOX_VARIANTS,
-} from "./checkbox.js";
-export type { CheckboxGroupProps, CheckboxProps } from "./checkbox.js";
+  TASO_CHECKBOX_DEFAULT_VARIANTS as KAESO_CHECKBOX_DEFAULT_VARIANTS,
+  TASO_CHECKBOX_GROUP_DEFAULT_VARIANTS as KAESO_CHECKBOX_GROUP_DEFAULT_VARIANTS,
+  TASO_CHECKBOX_GROUP_VARIANTS as KAESO_CHECKBOX_GROUP_VARIANTS,
+  TASO_CHECKBOX_VARIANTS as KAESO_CHECKBOX_VARIANTS,
+} from "@logicplanes/taso/checkbox";

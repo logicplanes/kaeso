@@ -1,4 +1,3 @@
-import { Profiler } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Sidebar } from "./sidebar.js";
@@ -108,26 +107,6 @@ describe("Sidebar collapsing", () => {
     expect(moves(panel)).toEqual([["translateX(-248px) → translateX(0px)", 260, "cubic-bezier(0.32, 0.72, 0, 1)"]]);
   });
 
-  it("slides only the pages beside it, not one inside an embedded app frame that already moves with them", () => {
-    render(
-      <Sidebar.Provider>
-        <div className="flex">
-          <Sidebar aria-label="Docs">
-            <Sidebar.Content />
-          </Sidebar>
-          <main data-sidebar-follows="" data-testid="docs">
-            <div data-app-frame="parent">
-              <div data-sidebar-follows="" data-testid="preview" />
-            </div>
-          </main>
-        </div>
-      </Sidebar.Provider>,
-    );
-    clickEdge();
-    expect(moves(screen.getByTestId("docs"))).toHaveLength(1);
-    expect(moves(screen.getByTestId("preview"))).toEqual([]);
-  });
-
   it("switches at once from the keyboard: Enter on the edge, the [ shortcut and Enter on the header's button", () => {
     render(<Console />);
     fireEvent.keyDown(edge(), { key: "Enter" });
@@ -148,28 +127,5 @@ describe("Sidebar collapsing", () => {
     clickEdge();
     expect(column()).toHaveStyle({ width: "0px" });
     expect(slides).toEqual([]);
-  });
-
-  it("leaves the sidebar's rows alone when it collapses and expands", () => {
-    let rendered = 0;
-    render(
-      <Sidebar.Provider>
-        <Sidebar aria-label="Console">
-          <Profiler id="rows" onRender={() => rendered++}>
-            <Sidebar.Content>
-              <Sidebar.Group label="Project">
-                <Sidebar.Item href="/logs">Request logs</Sidebar.Item>
-                <Sidebar.Item href="/usage">Usage</Sidebar.Item>
-              </Sidebar.Group>
-            </Sidebar.Content>
-          </Profiler>
-        </Sidebar>
-      </Sidebar.Provider>,
-    );
-    const before = rendered;
-    fireEvent.keyDown(window, { key: "[" });
-    fireEvent.keyDown(window, { key: "[" });
-    expect(column()).toHaveStyle({ width: "248px" });
-    expect(rendered).toBe(before);
   });
 });

@@ -1,7 +1,7 @@
 import { forwardRef, type ReactNode } from "react";
 import { CSPProvider } from "@base-ui/react/csp-provider";
 import { ScrollArea as BaseScrollArea } from "@base-ui/react/scroll-area";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 
 export const KAESO_SCROLL_AREA_VARIANTS = {
   orientation: {

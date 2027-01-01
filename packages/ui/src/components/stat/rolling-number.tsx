@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useRef, type CSSProperties } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 
 export const KAESO_ROLLING_NUMBER_VARIANTS = {} as const;
 export const KAESO_ROLLING_NUMBER_DEFAULT_VARIANTS = {} as const;

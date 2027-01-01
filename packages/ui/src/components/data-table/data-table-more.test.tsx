@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DataTable } from "./data-table.js";
 import { col } from "./columns.js";
-import { InsetContent } from "../../utils/inset.js";
+import { InsetContent } from "@logicplanes/taso/utils";
 
 type Row = { id: string; key: string; requests: number };
 const rows: Row[] = [

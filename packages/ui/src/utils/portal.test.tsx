@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { PortalContainer } from "./portal-context.js";
-import { Dialog } from "../components/dialog/dialog.js";
+import { PortalContainer } from "@logicplanes/taso/utils";
+import { Dialog } from "@logicplanes/taso/dialog";
 
 describe("PortalContainer", () => {
   it("receives overlays that are open on first render", async () => {

@@ -9,7 +9,7 @@ import {
   type DefaultThemeGroupIds,
 } from "tailwind-merge";
 import { lengths, radius, shadow, type } from "@logicplanes/kaeso-tokens";
-import { cn, kaesoMergeConfig } from "./cn.js";
+import { cn, tasoMergeConfig } from "@logicplanes/taso/parts";
 import { kaesoUtilities, sourceClasses } from "../../test/class-names.js";
 
 const colors = [
@@ -174,7 +174,7 @@ describe("cn's Kaeso merger against the full tailwind-merge configuration", () =
     return out;
   };
 
-  it("finds the classes the library, the console, the documentation and the showcase use", () => {
+  it("finds the classes the library, the console, the documentation and the workbench use", () => {
     expect(utilities.length).toBeGreaterThan(800);
     expect(utilities).toEqual(expect.arrayContaining(["px-16", "hover:bg-fill-1", "material-primary", "rounded-pill", "not-focus:sr-only", "text-body"]));
     expect(lists.length).toBeGreaterThan(1000);
@@ -186,7 +186,7 @@ describe("cn's Kaeso merger against the full tailwind-merge configuration", () =
 
   it("reads variants and the important mark the same way", () => {
     const parsing = (c: Config<string, string>) => ({ prefix: c.prefix, parse: c.experimentalParseClassName, ordered: [...c.orderSensitiveModifiers].sort() });
-    expect(parsing(kaesoMergeConfig())).toEqual(parsing(fullConfig()));
+    expect(parsing(tasoMergeConfig())).toEqual(parsing(fullConfig()));
     const variants = [...new Set(["", ...utilities.map(variantsOf)])];
     const unordered = new Map(variants.map((v) => [v, modifiersOf(v).sort().join(" ")]));
     function* across() {
@@ -208,7 +208,7 @@ describe("cn's Kaeso merger against the full tailwind-merge configuration", () =
       merge,
       place: placer(config, arbitrary),
     });
-    const ours = merger("ours", kaesoMergeConfig(), cn);
+    const ours = merger("ours", tasoMergeConfig(), cn);
     const full = merger("full", fullConfig(), fullMerge);
     expect([ours, full].map((m) => samples.map(m.place))).toEqual(
       [ours, full].map(() => [

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Button } from "../button/button.js";
-import { Dialog } from "../dialog/dialog.js";
+import { Button } from "@logicplanes/taso/button";
+import { Dialog } from "@logicplanes/taso/dialog";
 import { SecretReveal, sdkSnippets } from "./moments.js";
 
 const SECRET = "sk-kso-8rZzM2dDGU5seMyY0G3TFPuTZjhQWXaUQACHBZyM6RMZJQYn";

@@ -1,4 +1,4 @@
-import type { IconData } from "../../components/icon/icon.js";
+import type { IconData } from "@logicplanes/taso/icon";
 
 export const Agent: IconData = [
   ["path", { d: "M1.87 9.75a6.13 6.13 0 0 1 12.25 0v1.46a3.21 3.21 0 0 1-3.21 3.21h-5.83a3.21 3.21 0 0 1-3.21-3.21z" }, "body"],

@@ -1,12 +1,10 @@
 import { forwardRef, Fragment, useId, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { figures } from "../../utils/figures.js";
-import { useControllable } from "../../utils/use-controllable.js";
-import { useField } from "../field/field.js";
-import { CARD_ROWS } from "../radio/choice-row.js";
-import { Radio, RadioGroup } from "../radio/radio.js";
-import { Select } from "../select/select.js";
-import { useUiText } from "../../i18n/context.js";
+import { cn, useControllable } from "@logicplanes/taso/utils";
+import { CARD_ROWS, figures } from "@logicplanes/taso/parts";
+import { useField } from "@logicplanes/taso/field";
+import { Radio, RadioGroup } from "@logicplanes/taso/radio";
+import { Select } from "@logicplanes/taso/select";
+import { useUiText } from "@logicplanes/taso/i18n";
 
 export const KAESO_ROLE_PICKER_VARIANTS = {
   appearance: {

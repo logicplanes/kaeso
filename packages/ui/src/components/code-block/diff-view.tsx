@@ -1,17 +1,12 @@
 import { forwardRef, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon } from "../icon/icon.js";
-import { CopyButton } from "../copy-button/copy-button.js";
-import { useOnPlate } from "../../utils/inset.js";
-import { useHydrating } from "../../hooks/use-hydrating.js";
-import { useUiText } from "../../i18n/context.js";
-import { useScrollFadeX } from "../../hooks/use-scroll-fade.js";
-import { Text } from "../text/text.js";
-import { highlight, highlightNow, type CodeLang, type CodeToken } from "./highlighter.js";
-import { codeToneClass } from "./tones.js";
-import { INDENT } from "./indent.js";
-import { numberWidth } from "./numbers.js";
+import { Icon } from "@logicplanes/taso/icon";
+import { CopyButton } from "@logicplanes/taso/copy-button";
+import { type CodeToken, codeToneClass, highlightNow, INDENT, numberWidth, useHydrating, useOnPlate, useScrollFadeX } from "@logicplanes/taso/parts";
+import { useUiText } from "@logicplanes/taso/i18n";
+import { Text } from "@logicplanes/taso/text";
+import { type CodeLang, highlight } from "@logicplanes/taso/code-block";
 import { diffLines, diffStats, foldUnchanged, largestLineNumber, unifiedDiff, type DiffKind, type DiffLine } from "./diff.js";
 
 export const KAESO_DIFF_VIEW_VARIANTS = {

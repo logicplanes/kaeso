@@ -1,4 +1,3 @@
-export { Field, Fieldset, KAESO_FIELD_DEFAULT_VARIANTS, KAESO_FIELD_VARIANTS, useField } from "./field.js";
-export type { FieldContextValue, FieldProps, FieldsetProps } from "./field.js";
-export { useFieldControl } from "./use-field-control.js";
-export type { FieldWrapProps } from "./use-field-control.js";
+export * from "@logicplanes/taso/field";
+/** @deprecated `@logicplanes/taso/field` gives these out, starting with `TASO_`; the next minor release removes the names here. */
+export { TASO_FIELD_DEFAULT_VARIANTS as KAESO_FIELD_DEFAULT_VARIANTS, TASO_FIELD_VARIANTS as KAESO_FIELD_VARIANTS } from "@logicplanes/taso/field";

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { observeResize } from "../utils/observe-resize.js";
+import { observeResize } from "@logicplanes/taso/parts";
 
 export function useScrollMargin(ref: RefObject<HTMLElement | null>, getScrollElement: () => HTMLElement | null, count: number, enabled = true) {
   const [margin, setMargin] = useState(0);

@@ -15,27 +15,23 @@
       "entry": [
         "src/components/*/index.ts",
         "src/components/kaeso/{identity,moments,usage,rights}.tsx",
-        "src/components/charts/{timeseries,bar,sparkline,donut,heatmap,gauge,sankey}.tsx",
+        "src/components/charts/{bar,donut,heatmap,sankey,share-bar,sparkline,timeseries}.{ts,tsx}",
         "scripts/*.mjs",
-        "src/component-docs.ts",
         "src/**/docs.ts",
-        "src/icons/groups.ts",
         "src/styles/{styles,tailwind}.css"
       ],
       "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.mjs", "test/**/*.ts"],
       "ignoreDependencies": ["@tailwindcss/vite"]
     },
-    "apps/showcase": {
+    "apps/workbench": {
       "entry": [
-        "src/pages/**/*.{astro,ts,mdx}",
-        "src/layouts/{DocPage,ExamplesPage,StatesPage}.astro",
-        "src/components/Preview.astro",
+        "src/pages/**/*.astro",
+        "src/layouts/{ComponentPage,ExamplesPage,StatesPage}.astro",
+        "src/components/{Preview,Specimen}.astro",
         "src/demos/*.tsx",
-        "src/guides/code/*.{ts,tsx}",
-        "src/lib/{icon-meanings,icon-words,places}.ts",
         "scripts/*.mjs"
       ],
-      "project": ["src/**/*.{ts,tsx,astro,mdx,css}", "scripts/**/*.mjs", "e2e/**/*.ts"]
+      "project": ["src/**/*.{ts,tsx,astro,css}", "scripts/**/*.mjs", "e2e/**/*.ts"]
     },
     "apps/console": {
       "entry": ["src/routes/**/*.tsx", "stack/*.mjs", "first-load/*.spec.ts"],

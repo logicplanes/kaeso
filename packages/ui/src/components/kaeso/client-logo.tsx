@@ -1,7 +1,7 @@
 import { forwardRef } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon } from "../icon/icon.js";
+import { Icon } from "@logicplanes/taso/icon";
 import { BrandPicture, coversEdge, fitting, tileFor, useBrandMark } from "./brand-mark.js";
 import type { ClientMark } from "./client-marks.js";
 

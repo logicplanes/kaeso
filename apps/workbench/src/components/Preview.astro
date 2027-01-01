@@ -1,0 +1,19 @@
+---
+import type { DemoExample } from "~/lib/demos";
+interface Props {
+  example: DemoExample;
+}
+const { example } = Astro.props;
+---
+
+<section data-preview id={`ex-${example.id}`}>
+  <div class="mb-16 flex flex-col gap-4">
+    <h2 class="text-body-lg font-semibold text-fg">{example.title}</h2>
+    {example.description && <p class="max-w-prose text-body text-fg-secondary text-pretty">{example.description}</p>}
+  </div>
+  <div class="overflow-hidden rounded-group shadow-frame">
+    <div class="pv-stage bg-panel text-fg" style={`min-height:${example.minHeight ?? 200}px`}>
+      <slot />
+    </div>
+  </div>
+</section>

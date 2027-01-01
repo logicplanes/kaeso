@@ -5,20 +5,14 @@ import { useLayoutEffect, useState } from "react";
 import { screenOf } from "../../../test/phone.js";
 import type { Screen } from "../../../test/screen.js";
 import { icons } from "../../icons/vocabulary.js";
-import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { lazyModulesSettled } from "@logicplanes/taso/parts";
 import { AppFrame } from "../app-frame/app-frame.js";
-import { Menu } from "../menu/menu.js";
+import { Menu } from "@logicplanes/taso/menu";
 import { PageHeader } from "../page-header/page-header.js";
 import { AppSidebar } from "./app-sidebar.js";
 
-vi.mock("../../utils/when-idle.js", () => ({
-  whenIdle: (run: () => void) => {
-    const timer = setTimeout(run);
-    return () => clearTimeout(timer);
-  },
-}));
-await import("../tooltip/tooltip-root.js");
-await import("../sidebar/sidebar-menu.js");
+vi.stubGlobal("requestIdleCallback", (run: () => void) => setTimeout(run));
+vi.stubGlobal("cancelIdleCallback", (id: number) => clearTimeout(id));
 await import("./app-sidebar-picker.js");
 await import("./app-sidebar-feel.js");
 

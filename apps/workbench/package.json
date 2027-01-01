@@ -1,0 +1,49 @@
+{
+  "name": "kaeso-workbench",
+  "version": "0.12.9",
+  "private": true,
+  "type": "module",
+  "description": "Every state of Kaeso's own components, for working on them and for their browser tests.",
+  "license": "MIT",
+  "author": "Devin Oldenburg",
+  "homepage": "https://kaeso.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/logicplanes/kaeso.git",
+    "directory": "apps/workbench"
+  },
+  "bugs": {
+    "url": "https://github.com/logicplanes/kaeso/issues"
+  },
+  "scripts": {
+    "gen": "node scripts/gen-pages.mjs",
+    "dev": "node scripts/gen-pages.mjs && astro dev",
+    "build": "node scripts/gen-pages.mjs && astro build",
+    "preview": "astro preview",
+    "lint": "oxlint --deny-warnings .",
+    "test": "node --test 'scripts/*.test.mjs'",
+    "typecheck": "node scripts/gen-pages.mjs && tsc -p tsconfig.json && tsc -p tsconfig.e2e.json",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@astrojs/react": "7.1.11",
+    "@logicplanes/kaeso-tokens": "workspace:*",
+    "@logicplanes/kaeso-ui": "workspace:*",
+    "@tailwindcss/vite": "4.3.5",
+    "astro": "7.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.5"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "@types/pngjs": "6.0.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "oxlint": "1.99.0",
+    "pngjs": "7.0.0",
+    "typescript": "6.0.3"
+  }
+}

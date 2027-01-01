@@ -1,5 +1,5 @@
 import { forwardRef, useId, type HTMLAttributes, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 
 export interface FlowCanvasPanelProps extends Omit<HTMLAttributes<HTMLElement>, "title"> {
   title: ReactNode;

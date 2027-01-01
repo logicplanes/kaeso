@@ -5,7 +5,7 @@ import { ProviderMarksProvider } from "../../utils/provider-marks.js";
 import { ModelPicker } from "../playground/model-picker.js";
 import { KAESO_PROVIDER_BADGE_VARIANTS, ModelLabel, ProviderBadge } from "./identity.js";
 import { brandMarks } from "./brands.js";
-import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { lazyModulesSettled } from "@logicplanes/taso/parts";
 import { ProviderPicker } from "./provider-picker.js";
 
 const DOCKER = "docker-model-runner";

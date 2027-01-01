@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { AppFrame, PEEK_DELAY } from "./app-frame.js";
 import { PageHeader } from "../page-header/page-header.js";
 import { Sidebar } from "../sidebar/sidebar.js";
-import { useSidebar } from "../sidebar/sidebar-state.js";
+import { useSidebar } from "@logicplanes/taso/sidebar";
 
 function wideScreen(wide: boolean) {
   vi.spyOn(window, "matchMedia").mockImplementation(

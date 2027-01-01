@@ -1,5 +1,5 @@
 import { forwardRef, type SVGAttributes } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import * as geometry from "./paths.js";
 import { NavWordmark } from "./nav-wordmark.js";
 

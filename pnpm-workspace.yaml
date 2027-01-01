@@ -4,6 +4,10 @@ packages:
 allowBuilds:
   esbuild: true
   sharp: true
+# pnpm waits a day before it takes a new version of a package. Taso is ours, released from its own repository.
+minimumReleaseAgeExclude:
+  - "@logicplanes/taso"
+  - "@logicplanes/taso-tokens"
 auditConfig:
   ignoreGhsas:
     # picomatch through 4.0.7 has no upstream release for GHSA-fc5q-39xc-vjpf yet, and pnpm audit checks version numbers

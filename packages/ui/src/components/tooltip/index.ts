@@ -1,5 +1,3 @@
-export { KAESO_TOOLTIP_DEFAULT_VARIANTS, KAESO_TOOLTIP_VARIANTS, Tooltip } from "./tooltip.js";
-export type { TooltipProps } from "./tooltip.js";
-export { TooltipSurface } from "./tooltip-surface.js";
-export type { TooltipSurfaceProps } from "./tooltip-surface.js";
-export { TooltipProvider } from "./tooltip-provider.js";
+export * from "@logicplanes/taso/tooltip";
+/** @deprecated `@logicplanes/taso/tooltip` gives these out, starting with `TASO_`; the next minor release removes the names here. */
+export { TASO_TOOLTIP_DEFAULT_VARIANTS as KAESO_TOOLTIP_DEFAULT_VARIANTS, TASO_TOOLTIP_VARIANTS as KAESO_TOOLTIP_VARIANTS } from "@logicplanes/taso/tooltip";

@@ -1,2 +1,2 @@
-export { THEME_STORAGE_KEY, ThemeProvider, installFocusModality, themeScript, useTheme } from "./theme-provider.js";
-export type { ResolvedTheme, ThemePreference, ThemeProviderProps } from "./theme-provider.js";
+export * from "@logicplanes/taso/theme";
+export { THEME_STORAGE_KEY, ThemeProvider, themeScript, type ThemeProviderProps } from "./theme-provider.js";

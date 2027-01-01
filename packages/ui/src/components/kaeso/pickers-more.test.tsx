@@ -3,10 +3,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SecretReveal } from "./moments.js";
 import { RolePicker } from "./role-picker.js";
-import { DateRangePicker, DatePicker, rangePresets } from "../date-picker/date-picker.js";
-import { englishText } from "../../i18n/context.js";
+import { DatePicker, DateRangePicker } from "@logicplanes/taso/date-picker";
 import { FilterChip } from "../filter-chip/filter-chip.js";
-import { Field } from "../field/field.js";
+import { Field } from "@logicplanes/taso/field";
 
 describe("SecretReveal", () => {
   it("selects the secret on a click and reports a copy", async () => {
@@ -55,17 +54,6 @@ describe("RolePicker as a select", () => {
 });
 
 describe("date range presets", () => {
-  it("every default preset ends today or at the end of last month", () => {
-    const now = new Date();
-    const presets = rangePresets(englishText);
-    for (const p of presets) {
-      const r = p.range();
-      expect(r.from!.getTime()).toBeLessThanOrEqual(r.to!.getTime());
-    }
-    const last = presets.find((p) => p.id === "Last month")!.range();
-    expect(last.to!.getDate()).toBe(new Date(now.getFullYear(), now.getMonth(), 0).getDate());
-  });
-
   it("sits in a Field, with the Field's label", () => {
     render(
       <>

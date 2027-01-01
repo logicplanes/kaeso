@@ -1,8 +1,8 @@
 import { forwardRef, type CSSProperties } from "react";
-import { cn } from "../../utils/cn.js";
-import { Icon, type IconData } from "../icon/icon.js";
-import { TruncatedText } from "../text/truncated.js";
-import { Tooltip } from "../tooltip/tooltip.js";
+import { cn } from "@logicplanes/taso/utils";
+import { Icon, type IconData } from "@logicplanes/taso/icon";
+import { TruncatedText } from "@logicplanes/taso/parts";
+import { Tooltip } from "@logicplanes/taso/tooltip";
 import { BrandPicture, tileFor, type BrandMark } from "./brand-mark.js";
 import type { ProviderMark } from "./provider-marks.js";
 

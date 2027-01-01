@@ -13,17 +13,14 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
-import { cn } from "../../utils/cn.js";
-import { mergeRefs } from "../../utils/merge-refs.js";
-import { observeResize } from "../../utils/observe-resize.js";
-import { useCutOff } from "../../hooks/use-cut-off.js";
-import { useScrollFadeX } from "../../hooks/use-scroll-fade.js";
-import { useUiText } from "../../i18n/context.js";
+import { cn } from "@logicplanes/taso/utils";
+import { mergeRefs, observeResize, useCutOff, useScrollFadeX } from "@logicplanes/taso/parts";
+import { useUiText } from "@logicplanes/taso/i18n";
 import { icons } from "../../icons/vocabulary.js";
-import { Button } from "../button/button.js";
-import { Menu } from "../menu/menu.js";
-import { Status } from "../status/status.js";
-import { Tooltip } from "../tooltip/tooltip.js";
+import { Button } from "@logicplanes/taso/button";
+import { Menu } from "@logicplanes/taso/menu";
+import { Status } from "@logicplanes/taso/status";
+import { Tooltip } from "@logicplanes/taso/tooltip";
 import { FlowPanel } from "./flow-panel.js";
 import { NODE_W, layoutFlow, type FlowCanvasEdge, type FlowCanvasNode, type FlowLayout, type Placed, type Wire } from "./layout.js";
 import { WithInspector } from "./with-inspector.js";

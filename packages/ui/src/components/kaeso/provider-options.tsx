@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import type { IconData } from "../icon/icon.js";
-import { SCATTERED, itemMatch, type Matchable } from "../command-list/match.js";
+import type { IconData } from "@logicplanes/taso/icon";
+import { itemMatch, type Matchable, SCATTERED } from "@logicplanes/taso/parts";
 import { ProviderBadge, providerName } from "./identity.js";
 
 export interface ProviderPickerOption {

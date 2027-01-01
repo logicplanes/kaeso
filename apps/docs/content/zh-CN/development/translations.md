@@ -9,8 +9,7 @@ Kaeso 向用户展示的每个词都有英语、德语和简体中文版本（`e
 | 部分 | 文案所在位置 | 检查方式 |
 | --- | --- | --- |
 | 控制台 | `apps/console/src/i18n/locales/<locale>/<area>.json` | `pnpm i18n`、`pnpm lint` |
-| UI 库 | `packages/ui/src/i18n/locales/` | 库的测试 |
-| 展示站点 | `apps/showcase/src/i18n/` 以及 `apps/showcase/src/lib/locale.tsx` 中的 `DOCS_TEXT` | `pnpm --filter kaeso-showcase gen` |
+| UI 库 | `packages/ui/src/i18n/locales/`；通用组件的文本随 [Taso](https://taso-ui.com) 提供 | 库的测试 |
 | 邮件 | `crates/kaeso-mail/src/templates.rs` 中每封邮件各一个函数 | 邮件 crate 的测试（[邮件](architecture/emails.md#语言)） |
 | 本文档 | `apps/docs/content/<locale>/` 和 `apps/docs/src/i18n/messages` | `check:content` 和类型检查（[编写文档](documentation.md#翻译)） |
 
@@ -257,18 +256,10 @@ root.render(
 - 在组件中，从 `useFormatters()` 获取格式化函数：`const { formatDate, formatUSD } = useFormatters()` 使用最近的 provider 的语言，因此同时渲染多个请求的服务器会按各自的语言格式化每个请求。在 React 之外，`createFormatters({ locale, messages })` 将它们绑定到一种语言。
 - 普通函数（`formatNumber`、`formatDate`、`formatRelative`、`formatUSD` 等）在整个页面共用一种语言：在浏览器中由 provider 设置，`setFormatLocale(locale, messages)` 在 React 之外设置。在服务器上 provider 不会改动它，因此服务端渲染的组件使用 `useFormatters`。应用自己的文本使用它自己的文案目录，`formatMessage(template, values, locale)` 以同样的方式格式化 ICU 消息。
 
-## 展示站点
-
-- 展示站点的每个页面都以每种语言构建：英文位于 `/components/button`，德文位于 `/de/components/button`，中文位于 `/zh-CN/components/button`。外框、首页网格、指南以及每个组件和属性的描述从首次绘制起就使用页面的语言。
-- 侧边栏中的语言控件会以另一种语言打开同一页面，所做的选择会被记住。英文地址先跟随记住的选择，再跟随浏览器的语言偏好；德文或中文地址始终显示该语言。`?lang=de`、`?lang=zh-CN` 和 `?lang=en` 会被记住，并重定向到该语言的地址。
-- 外框的文案位于 `DOCS_TEXT`（`apps/showcase/src/lib/locale.tsx`）。其他所有文本位于 `apps/showcase/src/i18n/de.json` 和 `zh-CN.json`，以合并空白后的英语原文为键。
-- `pnpm --filter kaeso-showcase gen` 会失败并列出每个缺少德语或中文条目的文本，因此新的描述无法只以英语发布。
-- 组件预览中的演示是代码，保持英语；名称（`Button`、`formatNumber`）和代码从不翻译。
-
 ## 检查
 
 - `pnpm i18n --write` 根据源码写出控制台的 `src/i18n/locales/en/<area>.json`，这就是翻译人员的清单；`pnpm i18n` 检查每个键都有德语和中文且占位符相同，并且没有多余的条目。它会拒绝仍是英语的译文，但名称、代码、缩写以及“Top k”等少数术语可以保留英语。它还会拒绝德语中的“du”、中文中的“你”、直双引号，以及紧挨中文字符的半角标点。`pnpm test` 也会运行这项检查。
-- UI 库的目录测试、展示站点的 `gen` 和文档站点的文案测试也会拒绝同样的问题：译文中残留的英语和非正式称呼。德语或中文邮件保留英语句子，或使用“du”或“Tokens”时，邮件 crate 的测试会失败。
+- UI 库的目录测试和文档站点的文案测试也会拒绝同样的问题：译文中残留的英语和非正式称呼。德语或中文邮件保留英语句子，或使用“du”或“Tokens”时，邮件 crate 的测试会失败。
 - `pnpm lint` 拒绝直接写在控制台中的文本：JSX 文本、文本属性（`label`、`title`、`description`、`placeholder`、`aria-label` 等）、对象的文本字段，以及以字面量写出的提示消息（规则 `kaeso/no-literal-text`）。
 - `apps/console/src/copy.test.ts` 和 `apps/console/src/toast-copy.test.ts` 按与英语相同的长度限制检查德语和中文的描述和提示消息，并留有 15% 的余量。
-- 用德语和中文、在手机和桌面宽度、两种主题下查看修改过的每个页面：在**外观**下选择语言；浏览器存储中的 `kaeso:locale` 只对登录前的页面有效。在展示站点中，查看修改过的组件的 `/de/components/<slug>/states` 和 `/zh-CN/components/<slug>/states`。
+- 用德语和中文、在手机和桌面宽度、两种主题下查看修改过的每个页面：在**外观**下选择语言；浏览器存储中的 `kaeso:locale` 只对登录前的页面有效。
