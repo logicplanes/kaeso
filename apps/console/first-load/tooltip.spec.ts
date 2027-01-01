@@ -23,6 +23,8 @@ const WAYS: Record<string, (tab: Page, opener: Locator, entry: Locator) => Promi
     await opener.focus();
     await tab.keyboard.press("Enter");
     await expect(entry).toBeVisible();
+    // The focus follows a moment after the menu shows. Keys pressed before that move between the sidebar's buttons.
+    await expect(tab.locator('[role^="menuitem"]:focus')).toBeVisible();
     await tab.keyboard.press("ArrowDown");
     await tab.keyboard.press("ArrowUp");
     await tab.keyboard.press("Enter");
