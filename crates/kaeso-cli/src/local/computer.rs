@@ -1,0 +1,418 @@
+use std::net::Ipv4Addr;
+use std::time::Duration;
+
+use clap::ArgMatches;
+use serde_json::{Value, json};
+
+use crate::commands::{Ctx, confirmed};
+use crate::error::{Code, Failure, Outcome};
+use crate::files;
+use crate::i18n::tr;
+use crate::output::Reply;
+
+use super::docker::{self, Engine, Stopped};
+use super::install::{self, Computer, Install, Override};
+use super::manage::{self, State};
+use super::progress::Database;
+use super::steps::Step;
+use super::{chosen, home, string, up, updater};
+
+const LOOKED_UP_WITHIN: Duration = Duration::from_secs(60);
+
+// Whether an install's custom providers and MCP servers reach servers on this computer. Its
+// compose.override.yaml says so itself: only what kaeso wrote there is read and written again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Access {
+    Off,
+    On(Computer),
+    ByHand,
+}
+
+impl Access {
+    pub(super) fn of(install: &Install) -> Outcome<Access> {
+        Ok(match written(install)? {
+            Some(file) => file.computer.map_or(Access::Off, Access::On),
+            None => Access::ByHand,
+        })
+    }
+
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Access::Off => "off",
+            Access::On(_) => "on",
+            Access::ByHand => "by_hand",
+        }
+    }
+
+    pub(super) fn word(self) -> String {
+        match self {
+            Access::Off => tr!(
+                "not reachable; `kaeso local servers on` allows them",
+                "nicht erreichbar; `kaeso local servers on` erlaubt sie",
+                "无法访问；可用 `kaeso local servers on` 允许"
+            ),
+            Access::On(_) => {
+                let host = install::COMPUTER;
+                tr!(
+                    "reachable at {host}",
+                    "erreichbar unter {host}",
+                    "可通过 {host} 访问"
+                )
+            }
+            Access::ByHand => tr!(
+                "as compose.override.yaml says, which was changed by hand",
+                "wie in der von Hand geänderten compose.override.yaml",
+                "以手动修改过的 compose.override.yaml 为准"
+            ),
+        }
+    }
+}
+
+fn written(install: &Install) -> Outcome<Option<Override>> {
+    let file = files::read(&install.dir.join(install::OVERRIDE_FILE))?.unwrap_or_default();
+    Ok(Override::parse(&String::from_utf8_lossy(&file)))
+}
+
+fn write(install: &Install, file: &Override) -> Outcome<()> {
+    files::replace(
+        &install.dir.join(install::OVERRIDE_FILE),
+        file.text().as_bytes(),
+    )
+}
+
+// Kaeso never connects to link-local addresses, and a public one isn't this computer. Docker
+// Desktop and Colima use private networks, OrbStack 0.250.250.254 and before that 198.19.0.0/16.
+fn is_computers(ip: Ipv4Addr) -> bool {
+    let [first, second, ..] = ip.octets();
+    ip.is_private()
+        || (first == 0 && !ip.is_unspecified())
+        || (first == 198 && (18..=19).contains(&second))
+}
+
+fn address_in(getent: &str) -> Option<Ipv4Addr> {
+    let first = getent.split_whitespace().next()?;
+    first.parse().ok().filter(|ip| is_computers(*ip))
+}
+
+// Asked in a container, as the gateway will ask. An engine in a virtual machine knows the name
+// itself, and its own gateway would be that machine. One right on this computer has to be told it.
+async fn find(install: &Install, engine: &Engine) -> Outcome<Option<Computer>> {
+    let (_, console) = up::images(install).await?;
+    let mapped = !engine.desktop;
+    let mut args = vec!["run", "--rm", "--log-driver", "none"];
+    if mapped {
+        args.extend(["--add-host", install::MAPPING]);
+    }
+    args.extend(["--entrypoint", "getent", &console]);
+    args.extend(["ahostsv4", install::COMPUTER]);
+    let ran = docker::run_within(LOOKED_UP_WITHIN, &args).await?;
+    Ok(ran
+        .filter(docker::Ran::ok)
+        .and_then(|ran| address_in(&ran.out))
+        .map(|address| Computer { address, mapped }))
+}
+
+fn not_found() -> Failure {
+    Failure::failed(tr!(
+        "This Docker doesn't say under which address containers reach this computer.",
+        "Dieses Docker nennt keine Adresse, unter der Container diesen Computer erreichen.",
+        "此 Docker 没有给出容器访问这台电脑所用的地址。"
+    ))
+}
+
+fn consequence(engine: &Engine) -> String {
+    if engine.desktop {
+        tr!(
+            "The admins of this Kaeso can then reach every server on this computer, also those that listen only on 127.0.0.1.",
+            "Die Admins dieses Kaeso können dann jeden Server auf diesem Computer erreichen, auch solche, die nur auf 127.0.0.1 lauschen.",
+            "此 Kaeso 的管理员届时可以访问这台电脑上的所有服务器，包括仅监听 127.0.0.1 的服务器。"
+        )
+    } else {
+        tr!(
+            "The admins of this Kaeso can then reach every server on this computer that doesn't listen only on 127.0.0.1.",
+            "Die Admins dieses Kaeso können dann jeden Server auf diesem Computer erreichen, der nicht nur auf 127.0.0.1 lauscht.",
+            "此 Kaeso 的管理员届时可以访问这台电脑上所有并非仅监听 127.0.0.1 的服务器。"
+        )
+    }
+}
+
+// Off without a yes: the option, or an answer at a terminal.
+pub(super) fn wanted(ctx: &Ctx, matches: &ArgMatches, engine: &Engine) -> Outcome<bool> {
+    if matches.get_flag("local-servers") {
+        return Ok(true);
+    }
+    if !ctx.out.interactive {
+        return Ok(false);
+    }
+    ctx.out.progress(&consequence(engine));
+    confirmed(&tr!(
+        "Let custom providers and MCP servers reach servers on this computer, such as LM Studio or Ollama?",
+        "Sollen eigene Anbieter und MCP-Server die Server auf diesem Computer erreichen, etwa LM Studio oder Ollama?",
+        "是否允许自定义提供商和 MCP 服务器访问这台电脑上的服务器，例如 LM Studio 或 Ollama？"
+    ))
+}
+
+// For an install that is being made: it starts either way.
+pub(super) async fn allow(ctx: &Ctx, install: &Install, engine: &Engine) -> Outcome<()> {
+    let Some(file) = written(install)? else {
+        return Ok(());
+    };
+    match find(install, engine).await? {
+        Some(computer) => write(install, &file.reaching(Some(computer))),
+        None => {
+            let name = &install.name;
+            ctx.out.note(
+                None,
+                &not_found().message,
+                Some(&tr!(
+                    "So its servers stay out of reach; try again with `kaeso local servers on -i {name}`.",
+                    "Daher bleiben seine Server unerreichbar; versuchen Sie es mit `kaeso local servers on -i {name}` erneut.",
+                    "因此其服务器仍无法访问；可用 `kaeso local servers on -i {name}` 重试。"
+                )),
+                &Value::Null,
+            );
+            Ok(())
+        }
+    }
+}
+
+// Docker can give the computer another address, and the one from before may then belong to another
+// machine. So every start asks again, and without an answer the access ends.
+pub(super) async fn follow(ctx: &Ctx, install: &Install, engine: &Engine) -> Outcome<()> {
+    let Some(file) = written(install)? else {
+        return Ok(());
+    };
+    let Some(known) = file.computer else {
+        return Ok(());
+    };
+    let found = find(install, engine).await?;
+    if found == Some(known) {
+        return Ok(());
+    }
+    write(install, &file.reaching(found))?;
+    if found.is_none() {
+        let name = &install.name;
+        ctx.out.note(
+            None,
+            &not_found().message,
+            Some(&tr!(
+                "So Kaeso \"{name}\" no longer reaches its servers; `kaeso local servers on -i {name}` allows them again.",
+                "Daher erreicht Kaeso „{name}“ seine Server nicht mehr; `kaeso local servers on -i {name}` erlaubt sie wieder.",
+                "因此 Kaeso“{name}”不再能访问其服务器；可用 `kaeso local servers on -i {name}` 重新允许。"
+            )),
+            &Value::Null,
+        );
+    }
+    Ok(())
+}
+
+fn by_hand(install: &Install, on: Option<Computer>) -> Failure {
+    let name = &install.name;
+    let failure = Failure::new(
+        Code::Conflict,
+        tr!(
+            "The compose.override.yaml of Kaeso \"{name}\" was changed by hand, so kaeso leaves it as it is.",
+            "Die compose.override.yaml von Kaeso „{name}“ wurde von Hand geändert, daher lässt kaeso sie, wie sie ist.",
+            "Kaeso“{name}”的 compose.override.yaml 已被手动修改，因此 kaeso 不会改动它。"
+        ),
+    );
+    let settings = install::NETWORKS.join(&super::comma());
+    let path = install.dir.join(install::OVERRIDE_FILE);
+    let path = path.display();
+    failure.hint(match on {
+        Some(computer) => {
+            let lines = computer.lines();
+            let lines = lines.trim_end();
+            tr!(
+                "Add this under `services:` in {path}, then run `kaeso restart -i {name}`:\n{lines}",
+                "Ergänzen Sie dies unter `services:` in {path} und führen Sie dann `kaeso restart -i {name}` aus:\n{lines}",
+                "请在 {path} 的 `services:` 下添加以下内容，然后运行 `kaeso restart -i {name}`：\n{lines}"
+            )
+        }
+        None => tr!(
+            "Take this computer's address out of {settings} in {path}, then run `kaeso restart -i {name}`.",
+            "Nehmen Sie die Adresse dieses Computers in {path} aus {settings} und führen Sie dann `kaeso restart -i {name}` aus.",
+            "请在 {path} 中从 {settings} 去掉这台电脑的地址，然后运行 `kaeso restart -i {name}`。"
+        ),
+    })
+}
+
+fn unfinished(install: &Install) -> Failure {
+    let name = &install.name;
+    Failure::new(
+        Code::Conflict,
+        tr!(
+            "Kaeso \"{name}\" isn't fully installed yet.",
+            "Kaeso „{name}“ ist noch nicht fertig installiert.",
+            "Kaeso“{name}”尚未安装完成。"
+        ),
+    )
+    .hint(tr!(
+        "Finish it with `kaeso up {name} --local-servers`.",
+        "Schließen Sie das mit `kaeso up {name} --local-servers` ab.",
+        "请用 `kaeso up {name} --local-servers` 完成安装。"
+    ))
+}
+
+fn reply(install: &Install, access: Access) -> Reply {
+    let name = &install.name;
+    let host = install::COMPUTER;
+    let (said, hint) = match access {
+        Access::On(_) => (
+            tr!(
+                "Kaeso \"{name}\" may reach servers on this computer at `{host}`, such as LM Studio at `http://{host}:1234` or Ollama at `http://{host}:11434`.",
+                "Kaeso „{name}“ darf Server auf diesem Computer unter `{host}` erreichen, etwa LM Studio unter `http://{host}:1234` oder Ollama unter `http://{host}:11434`.",
+                "Kaeso“{name}”可以通过 `{host}` 访问这台电脑上的服务器，例如位于 `http://{host}:1234` 的 LM Studio 或位于 `http://{host}:11434` 的 Ollama。"
+            ),
+            tr!(
+                "`kaeso local servers off` ends that.",
+                "`kaeso local servers off` beendet das.",
+                "可用 `kaeso local servers off` 取消。"
+            ),
+        ),
+        Access::Off => (
+            tr!(
+                "Kaeso \"{name}\" may not reach servers on this computer.",
+                "Kaeso „{name}“ darf keine Server auf diesem Computer erreichen.",
+                "Kaeso“{name}”不能访问这台电脑上的服务器。"
+            ),
+            tr!(
+                "`kaeso local servers on` allows it.",
+                "`kaeso local servers on` erlaubt es.",
+                "可用 `kaeso local servers on` 允许。"
+            ),
+        ),
+        Access::ByHand => (
+            tr!(
+                "Whether Kaeso \"{name}\" may reach servers on this computer is set by hand.",
+                "Ob Kaeso „{name}“ Server auf diesem Computer erreichen darf, ist von Hand eingestellt.",
+                "Kaeso“{name}”能否访问这台电脑上的服务器由手动设置决定。"
+            ),
+            install
+                .dir
+                .join(install::OVERRIDE_FILE)
+                .display()
+                .to_string(),
+        ),
+    };
+    Reply {
+        data: json!({
+            "name": name,
+            "local_servers": access.name(),
+            "host": host,
+            "address": match access {
+                Access::On(computer) => json!(computer.address),
+                _ => Value::Null,
+            },
+        }),
+        text: format!("{said}\n{hint}"),
+    }
+}
+
+// The address to enter, for the end of `kaeso up`.
+pub(super) fn said(install: &Install) -> Outcome<Option<String>> {
+    let access = Access::of(install)?;
+    Ok(matches!(access, Access::On(_)).then(|| reply(install, access).text))
+}
+
+pub(super) async fn servers(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
+    let install = chosen(ctx)?;
+    let Some(wanted) = string(matches, "access") else {
+        return Ok(reply(&install, Access::of(&install)?));
+    };
+    let on = wanted == "on";
+    ctx.steps.expect(&ctx.out, &Step::START);
+    let _locked = install.lock().await?;
+    if !install.dir.join(install::MASTER_KEYS_FILE).is_file() {
+        return Err(unfinished(&install));
+    }
+    let engine = docker::ready(ctx, Stopped::Starts).await?;
+    home::checked(&install, &engine).await?;
+    let computer = if on {
+        Some(find(&install, &engine).await?.ok_or_else(not_found)?)
+    } else {
+        None
+    };
+    let file = written(&install)?.ok_or_else(|| by_hand(&install, computer))?;
+    if manage::state(&manage::services(&install).await?) == State::Stopped {
+        write(&install, &file.reaching(computer))?;
+    } else {
+        let name = &install.name;
+        let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
+        ctx.out.progress(&tr!(
+            "Restarting the gateway of Kaeso \"{name}\"…",
+            "Das Gateway von Kaeso „{name}“ wird neu gestartet …",
+            "正在重启 Kaeso“{name}”的网关…"
+        ));
+        let job = held.job();
+        held.during(async {
+            write(&install, &file.reaching(computer))?;
+            if let Some(install) = up::go_on(ctx, &install, &engine, job.as_ref()).await? {
+                return Ok(install);
+            }
+            ctx.steps.enter(&ctx.out, Step::Databases);
+            up::start(ctx, install.clone(), &engine, Database::Kept).await
+        })
+        .await?;
+    }
+    let Reply { data, text } = reply(&install, Access::of(&install)?);
+    let mut text = ctx.out.done(&text);
+    if on {
+        text = format!("{text}\n{}", consequence(&engine));
+    }
+    Ok(Reply { data, text })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::net::IpAddr;
+
+    use kaeso_core::net::{is_link_local_or_metadata, is_public};
+
+    use super::*;
+
+    #[test]
+    fn the_address_of_each_engine_is_taken() {
+        for ip in [
+            "192.168.65.254",
+            "192.168.5.2",
+            "0.250.250.254",
+            "198.19.248.254",
+            "172.17.0.1",
+            "10.0.2.2",
+        ] {
+            let said = format!("{ip}  STREAM host.docker.internal\n{ip}  DGRAM\n{ip}  RAW\n");
+            assert_eq!(address_in(&said), ip.parse().ok(), "{ip}");
+        }
+    }
+
+    #[test]
+    fn nothing_but_a_private_address_is_taken_for_this_computer() {
+        for said in [
+            "",
+            "getent: unknown host",
+            "0.0.0.0 STREAM",
+            "127.0.0.1 STREAM host.docker.internal",
+            "169.254.1.2 STREAM host.docker.internal",
+            "169.254.169.254 STREAM",
+            "100.100.100.200 STREAM",
+            "168.63.129.16 STREAM",
+            "1.1.1.1 STREAM",
+            "255.255.255.255 STREAM",
+            "fd00::1 STREAM",
+        ] {
+            assert_eq!(address_in(said), None, "{said}");
+        }
+    }
+
+    #[test]
+    fn the_gateway_would_take_no_address_here_for_a_public_or_a_metadata_one() {
+        for bits in (0..=u32::MAX).step_by(65_521) {
+            let ip = Ipv4Addr::from(bits);
+            if is_computers(ip) {
+                assert!(!is_public(IpAddr::V4(ip)), "{ip}");
+                assert!(!is_link_local_or_metadata(IpAddr::V4(ip)), "{ip}");
+            }
+        }
+    }
+}

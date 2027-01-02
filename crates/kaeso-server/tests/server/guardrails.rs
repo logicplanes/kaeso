@@ -1003,7 +1003,7 @@ async fn a_private_address_is_refused_unless_the_install_allows_its_network() {
     assert_eq!(r.body["error"]["param"], "url");
     assert_eq!(
         r.body["error"]["message"],
-        "`url` points to an address this install does not allow."
+        "`127.0.0.1` is Kaeso itself; enter an address that is public or in `KAESO_GUARDRAILS_ALLOWED_NETWORKS`."
     );
 }
 

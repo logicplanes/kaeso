@@ -39,8 +39,8 @@ export function json(body: unknown, init: { status?: number; headers?: Record<st
   return new Response(JSON.stringify(body), { status: init.status ?? 200, headers: { "content-type": "application/json", ...init.headers } });
 }
 
-export function apiError(status: number, type: string, message: string, extra: { param?: string; right?: string } = {}): Response {
-  return json({ error: { type, message, param: extra.param ?? null, right: extra.right ?? null } }, { status });
+export function apiError(status: number, type: string, message: string, extra: { param?: string; right?: string; host?: string } = {}): Response {
+  return json({ error: { type, message, param: extra.param ?? null, right: extra.right ?? null, ...(extra.host ? { host: extra.host } : {}) } }, { status });
 }
 
 export function noContent(): Response {

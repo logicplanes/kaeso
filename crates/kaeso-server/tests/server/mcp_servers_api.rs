@@ -345,6 +345,11 @@ async fn addresses_and_fields_are_checked_before_anything_is_stored() {
         (
             json!({}),
             "url",
+            "`127.0.0.1` is Kaeso itself; enter an address that is public or in `KAESO_MCP_SERVERS_ALLOWED_NETWORKS`.",
+        ),
+        (
+            json!({ "url": "https://10.0.0.8/mcp" }),
+            "url",
             "`url` points to an address this install does not allow.",
         ),
         (

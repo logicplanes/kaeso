@@ -544,7 +544,7 @@ async fn addresses_a_webhook_may_not_reach_are_refused() {
     for (url, says) in [
         (
             "http://127.0.0.1:9/hook",
-            "an address this install does not allow",
+            "`127.0.0.1` is Kaeso itself; enter an address that is public or in `KAESO_WEBHOOKS_ALLOWED_NETWORKS`.",
         ),
         (
             "https://10.1.2.3/hook",

@@ -24,6 +24,7 @@ use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::json::Body;
 use crate::platform::keys::{Party, creator, creator_of};
+use crate::platform::orgs::own_address::{self, Given};
 use crate::platform::pagination::List;
 use crate::platform::params::Path;
 use crate::platform::precondition::{IfMatch, etag};
@@ -500,23 +501,36 @@ fn problem(p: Problem) -> ApiError {
     ApiError::invalid(field, message)
 }
 
-async fn check_reach(state: &AppState, url: &Url) -> ApiResult<()> {
-    match service::reachability(state, url).await {
-        Reachability::Allowed | Reachability::Unknown => Ok(()),
-        Reachability::Refused if url.scheme() == "http" => {
-            let mut https = url.clone();
-            let public = https.set_scheme("https").is_ok()
-                && service::reachability(state, &https).await == Reachability::Allowed;
-            Err(ApiError::invalid(
+async fn check_reach(state: &AppState, url: &Url, typed: &str) -> ApiResult<()> {
+    let found = service::reachability(state, url).await;
+    if found == Reachability::Refused && url.scheme() == "http" {
+        let mut https = url.clone();
+        if https.set_scheme("https").is_ok()
+            && service::reachability(state, &https).await == Reachability::Allowed
+        {
+            return Err(ApiError::invalid(
                 "base_url",
-                if public {
-                    "`base_url` uses `http` for a public address; use `https`."
-                } else {
-                    "`base_url` points to an address this install does not allow."
-                },
-            ))
+                "`base_url` uses `http` for a public address; use `https`.",
+            ));
         }
-        Reachability::Refused => Err(ApiError::invalid(
+    }
+    let own = own_address::refusal(
+        state.config.updates.installed_with,
+        &own_address::CUSTOM_PROVIDERS,
+        &Given {
+            param: "base_url",
+            typed,
+            url,
+        },
+        found,
+        &state.upstream.reach_for(url),
+        state.upstream.lookup(),
+    )
+    .await;
+    match (own, found) {
+        (Some(refusal), _) => Err(refusal),
+        (None, Reachability::Allowed | Reachability::Unknown) => Ok(()),
+        (None, Reachability::Refused) => Err(ApiError::invalid(
             "base_url",
             "`base_url` points to an address this install does not allow.",
         )),
@@ -613,6 +627,7 @@ pub async fn create(
     turned_off(&state)?;
     let org = ctx.org()?.org.id;
     let id = parse_id(&req.id)?;
+    let typed = req.base_url.clone();
     let p = CustomProvider::new(Draft {
         uuid: Uuid::now_v7(),
         id: id.clone(),
@@ -631,7 +646,7 @@ pub async fn create(
         decisions: req.decisions.map(Into::into),
     })
     .map_err(problem)?;
-    check_reach(&state, p.base_url()).await?;
+    check_reach(&state, p.base_url(), &typed).await?;
     let (kind, by) = creator_of(&ctx);
     let mut tx = state.pg.begin().await?;
     let added = store::insert(
@@ -772,7 +787,8 @@ pub async fn update(
     }
     keep_formats_in_use(&mut tx, org, &before_provider, &after_provider).await?;
     if after_provider.base_url() != before_provider.base_url() {
-        check_reach(&state, after_provider.base_url()).await?;
+        let url = after_provider.base_url();
+        check_reach(&state, url, url.as_str()).await?;
     }
     let before = view(&row, used)?;
     if !store::update(&mut *tx, org, &id, &Fields::of(&after_provider)).await? {
@@ -1137,9 +1153,7 @@ pub async fn detect(
         .map(|k| SecretString::from(k.to_owned()));
     let typed = req.base_url.trim();
     let url = custom::base_url(typed).map_err(problem)?;
-    if url.scheme() == "http" {
-        check_reach(&state, &url).await?;
-    }
+    check_reach(&state, &url, typed).await?;
     let (url, found) = match detect_at(&state, &url, key.as_ref(), fixed.clone()).await {
         Err(Failure::Unreachable) if !custom::has_scheme(typed) => {
             let mut plain = url.clone();
@@ -1155,7 +1169,7 @@ pub async fn detect(
             }
         }
         Err(Failure::AddressRefused) => {
-            return Err(check_reach(&state, &url)
+            return Err(check_reach(&state, &url, typed)
                 .await
                 .err()
                 .unwrap_or_else(|| failure(Failure::AddressRefused, &fixed)));

@@ -136,6 +136,7 @@
   "orgHome.custom.unused": "Not used yet",
   "orgHome.custom.urlNeeded": "Give the base URL, starting with https://",
   "orgHome.custom.usage": "{keys, plural, one {# key} other {# keys}} · {models, plural, one {# model} other {# models}}",
+  "orgHome.custom.useAddress": "Use {address}",
   "orgHome.customProviders": "Custom providers",
   "orgHome.default": "Default",
   "orgHome.defaultGateway": "default",

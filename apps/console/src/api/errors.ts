@@ -9,6 +9,8 @@ export class ApiError extends Error {
   readonly param: string | null;
   readonly requestId: string | null;
   readonly right: string | null;
+  /** The host that works in place of the one in the address that was refused. */
+  readonly host: string | null;
   /** The gateway's own words, before they are translated. */
   readonly said: string | null;
 
@@ -19,6 +21,7 @@ export class ApiError extends Error {
     param?: string | null;
     requestId?: string | null;
     right?: string | null;
+    host?: string | null;
     said?: string;
   }) {
     super(init.message);
@@ -28,6 +31,7 @@ export class ApiError extends Error {
     this.param = init.param ?? null;
     this.requestId = init.requestId ?? null;
     this.right = init.right ?? null;
+    this.host = init.host ?? null;
     this.said = init.said ?? null;
   }
 
@@ -48,7 +52,7 @@ export async function errorFromResponse(response: Response): Promise<ApiError> {
   } catch {
     body = null;
   }
-  const error = (body as { error?: { type?: string; message?: string; param?: string | null; right?: string | null } } | null)?.error;
+  const error = (body as { error?: { type?: string; message?: string; param?: string | null; right?: string | null; host?: string | null } } | null)?.error;
   if (error?.type && error.message) {
     return new ApiError({
       type: error.type as ErrorType,
@@ -57,6 +61,7 @@ export async function errorFromResponse(response: Response): Promise<ApiError> {
       param: error.param ?? null,
       requestId,
       right: error.right ?? null,
+      host: error.host ?? null,
       said: error.message,
     });
   }

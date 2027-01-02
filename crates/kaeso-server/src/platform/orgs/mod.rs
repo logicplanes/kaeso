@@ -9,6 +9,7 @@ pub mod limits;
 pub mod mcp_servers;
 pub mod members;
 pub mod org;
+mod own_address;
 pub mod platform_keys;
 pub mod roles;
 pub mod scim;

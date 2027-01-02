@@ -197,6 +197,7 @@
   "orgHome.custom.otherServerHint": "Kaeso erkennt die Software",
   "orgHome.custom.server": "Server",
   "orgHome.custom.serverSelectHint": "Kaeso spricht so mit ihm, wie diese Software es erwartet.",
+  "orgHome.custom.useAddress": "{address} verwenden",
   "orgHome.custom.localUrlPlaceholder": "http://host.docker.internal:{port}{path}",
   "orgHome.custom.serverHint": "Kaeso fragt ihn nach Format, Schlüsselart und Modellen; noch wird nichts gespeichert.",
   "orgHome.custom.serverNeeded": "Die Basis-URL des Servers angeben",

@@ -18,8 +18,10 @@ use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::json::Body;
 use crate::platform::keys::creator_of;
+use crate::platform::orgs::own_address::{self, Given};
 use crate::platform::pagination::List;
 use crate::platform::params::{Path, id_param};
+use crate::services::custom_providers::Reachability;
 use crate::services::webhooks as service;
 use crate::state::AppState;
 
@@ -297,7 +299,20 @@ async fn checked_url(state: &AppState, raw: &str) -> ApiResult<String> {
         )
     })?;
     if let Some(why) = service::refusal(state, &url).await {
-        return Err(ApiError::invalid("url", why));
+        let own = own_address::refusal(
+            state.config.updates.installed_with,
+            &own_address::WEBHOOKS,
+            &Given {
+                param: "url",
+                typed: raw,
+                url: &url,
+            },
+            Reachability::Refused,
+            &state.webhooks.reach_for(&url),
+            state.webhooks.lookup(),
+        )
+        .await;
+        return Err(own.unwrap_or_else(|| ApiError::invalid("url", why)));
     }
     Ok(url.to_string())
 }

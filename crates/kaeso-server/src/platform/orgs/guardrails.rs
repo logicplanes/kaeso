@@ -19,6 +19,7 @@ use crate::platform::audit::Action as Audit;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::json::Body;
 use crate::platform::keys::{Party, creator, creator_of};
+use crate::platform::orgs::own_address::{self, Given};
 use crate::platform::pagination::List;
 use crate::platform::params::{Path, id_param};
 use crate::platform::precondition::{IfMatch, etag};
@@ -226,9 +227,24 @@ async fn checked_url(state: &AppState, raw: &str) -> ApiResult<url::Url> {
             },
         )
     })?;
-    match service::reachability(state, &url).await {
-        Reachability::Allowed | Reachability::Unknown => Ok(url),
-        Reachability::Refused => Err(ApiError::invalid(
+    let found = service::reachability(state, &url).await;
+    let own = own_address::refusal(
+        state.config.updates.installed_with,
+        &own_address::GUARDRAILS,
+        &Given {
+            param: "url",
+            typed: raw,
+            url: &url,
+        },
+        found,
+        &state.guardrails.reach_for(&url),
+        state.guardrails.lookup(),
+    )
+    .await;
+    match (own, found) {
+        (Some(refusal), _) => Err(refusal),
+        (None, Reachability::Allowed | Reachability::Unknown) => Ok(url),
+        (None, Reachability::Refused) => Err(ApiError::invalid(
             "url",
             "`url` points to an address this install does not allow.",
         )),

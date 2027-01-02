@@ -20,6 +20,13 @@ pub enum ApiError {
         message: String,
         param: Option<String>,
     },
+    // Answered as `InvalidRequest`, with the host to enter in the address instead.
+    #[error("{message}")]
+    OtherHost {
+        message: String,
+        param: &'static str,
+        host: &'static str,
+    },
     #[error("{0}")]
     Authentication(String),
     #[error("{0}")]
@@ -98,7 +105,9 @@ impl ApiError {
 
     pub fn kind(&self) -> &'static str {
         match self {
-            ApiError::InvalidRequest { .. } | ApiError::MethodNotAllowed(_) => "invalid_request",
+            ApiError::InvalidRequest { .. }
+            | ApiError::OtherHost { .. }
+            | ApiError::MethodNotAllowed(_) => "invalid_request",
             ApiError::Authentication(_) => "authentication",
             ApiError::PermissionDenied(_)
             | ApiError::AddressNotAllowed(_)
@@ -119,7 +128,7 @@ impl ApiError {
 
     pub fn status(&self) -> StatusCode {
         match self {
-            ApiError::InvalidRequest { .. } => StatusCode::BAD_REQUEST,
+            ApiError::InvalidRequest { .. } | ApiError::OtherHost { .. } => StatusCode::BAD_REQUEST,
             ApiError::Authentication(_) => StatusCode::UNAUTHORIZED,
             ApiError::PermissionDenied(_)
             | ApiError::AddressNotAllowed(_)
@@ -170,6 +179,11 @@ pub struct ErrorBody {
     #[doc = "The request field at fault, when there is one."]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub param: Option<String>,
+    #[doc = "For an address that names Kaeso's own container, such as `localhost`: the\n\
+        host that leads to the computer Kaeso runs on, when Kaeso may reach it."]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[schema(example = "host.docker.internal")]
+    pub host: Option<String>,
     #[doc = "For `permission_denied`: the right the caller lacks, when one right\n\
         would allow the request (`orgs/{org}/rights/{right}/grantors` names\n\
         who can grant it)."]
@@ -186,8 +200,17 @@ impl IntoResponse for ApiError {
             .map(|id| id.to_string())
             .unwrap_or_default();
         let mut right = None;
+        let mut host = None;
         let (message, param, retry_after) = match self {
             ApiError::InvalidRequest { message, param } => (message, param, None),
+            ApiError::OtherHost {
+                message,
+                param,
+                host: h,
+            } => {
+                host = Some(h.to_owned());
+                (message, Some(param.to_owned()), None)
+            }
             ApiError::MissingRight { right: r, message } => {
                 right = Some(r.to_owned());
                 (message, None, None)
@@ -232,6 +255,7 @@ impl IntoResponse for ApiError {
                 kind: kind.to_owned(),
                 message,
                 param,
+                host,
                 right,
             },
         };
