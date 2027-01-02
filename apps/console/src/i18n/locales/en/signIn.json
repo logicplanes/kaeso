@@ -40,6 +40,7 @@
   "signIn.forgotPassword": "Forgot your password?",
   "signIn.inBrowserLead": "Sign in with your browser, where your passkeys, saved passwords and single sign-on work.",
   "signIn.linkSent": "If an account exists for {email}, a sign-in link is on its way.",
+  "signIn.linkSentContinue": "If an account exists for {email}, a sign-in link is on its way. Open it in this browser, then continue here.",
   "signIn.newHere": "New here? {link}",
   "signIn.noMethod": "There's no way to sign in with {email} on this install. Ask an administrator.",
   "signIn.otherEmail": "Use another email",

@@ -69,9 +69,8 @@ export function useMcpSignIn(org: string) {
         return;
       }
       setWaiting({ server: answer.server.id, since: answer.server.connection?.updated_at ?? null });
-      if (url) tab.show(url);
-      else tab.close();
-      setLink(tab.blocked ? url : null);
+      if (!url) tab.close();
+      setLink(url && !tab.show(url) ? url : null);
     },
     onError: (_error, { tab }) => tab.close(),
   });

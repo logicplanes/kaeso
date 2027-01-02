@@ -135,6 +135,20 @@ describe("Account › Connections", () => {
     expect(screen.getByText("Connected as @kaesoapp")).toBeInTheDocument();
   });
 
+  it("opens a sign-in of this install itself, which an app never hands to the browser", async () => {
+    const posted = inTheApp();
+    signedIn();
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => undefined);
+    const own = `${window.location.origin}/oauth/authorize?state=s`;
+    on("GET", MINE, page([person()]));
+    on("POST", ONE, { redirect_url: own, connection: person() });
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(own));
+    expect(posted.filter((m) => m["type"] === "open-link")).toEqual([]);
+    expect(screen.queryByText("Waiting for the sign-in in your browser…")).not.toBeInTheDocument();
+  });
+
   it("stops waiting for the browser when the sign-in's time is over", async () => {
     inTheApp();
     signedIn();

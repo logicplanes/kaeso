@@ -44,14 +44,22 @@ describe("an MCP server's sign-in that arrives in another browser", () => {
     const { user } = await renderApp(`${PATH}#${ANSWER}`);
     expect(await screen.findByRole("heading", { name: "Another account started this sign-in" })).toBeInTheDocument();
     expect(screen.getByText("This browser is signed in as owner@example.com. If you started it, sign in with the account you used.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", "/");
-    expect(window.sessionStorage.getItem(KEPT)).toBeNull();
+    // Reloading the page tries again.
+    expect(kept().get("state")).toBe("st_2");
 
     await user.click(screen.getByRole("button", { name: "Use another account" }));
     await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
     expect(requests("POST", "auth/logout")).toHaveLength(1);
     expect(kept().get("state")).toBe("st_2");
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("forgets the answer when the person cancels", async () => {
+    signedIn();
+    const { user } = await renderApp(`${PATH}#${ANSWER}`);
+    await user.click(await screen.findByRole("link", { name: "Cancel" }));
+    await waitFor(() => expect(window.location.pathname).not.toBe(PATH));
+    expect(window.sessionStorage.getItem(KEPT)).toBeNull();
   });
 
   it("stays when signing out fails", async () => {

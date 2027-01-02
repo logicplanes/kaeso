@@ -1,3 +1,6 @@
+/** Where an MCP server's sign-in waits for the person who started it. */
+export const SERVER_SIGN_IN = "/sign-in/server";
+
 const BASE = "https://console.invalid";
 
 export function internalPath(path: string | null | undefined): string | null {

@@ -16,6 +16,7 @@
   "signIn.emailNeeded": "请输入您的邮箱地址",
   "signIn.forgotPassword": "忘记密码？",
   "signIn.linkSent": "如果 {email} 有账户，登录链接已发出。",
+  "signIn.linkSentContinue": "如果 {email} 有账户，登录链接已发出。请在此浏览器中打开它，然后回到这里继续。",
   "signIn.newHere": "新用户？{link}",
   "signIn.noMethod": "{email} 无法在此实例登录，请联系管理员。",
   "signIn.otherEmail": "使用其他邮箱",

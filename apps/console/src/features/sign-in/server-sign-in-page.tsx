@@ -5,6 +5,7 @@ import { Button, Loader } from "@logicplanes/kaeso-ui";
 import { api } from "~/api/client";
 import type { UserView } from "~/api/generated/types";
 import { forgetFragment, takeFragments } from "~/auth/fragment";
+import { SERVER_SIGN_IN } from "~/auth/next";
 import { sessionQuery } from "~/auth/session";
 import { forgetUserData } from "~/auth/user-data";
 import { useSubmit } from "~/features/public/form";
@@ -13,7 +14,6 @@ import { PublicPage } from "~/shell/public-page";
 import { usePageTitle } from "~/shell/title";
 import { readStored, writeStored } from "~/storage";
 
-const PATH = "/sign-in/server";
 const ANSWER_KEY = "kaeso:server-sign-in";
 
 // The gateway's own page, which ends the sign-in only for the person who started it.
@@ -71,11 +71,11 @@ function SignedInFirst({ answer }: { answer: string }) {
   const navigate = useNavigate();
   const session = useQuery({ ...sessionQuery, retry: false });
   const signedOut = session.isError || (session.isSuccess && !session.data.user);
+  // Kept from the start, so that reloading the page tries again.
+  useEffect(() => keep(answer), [answer]);
   useEffect(() => {
-    if (!signedOut) return;
-    keep(answer);
-    void navigate({ to: "/sign-in", search: { next: PATH }, replace: true });
-  }, [signedOut, navigate, answer]);
+    if (signedOut) void navigate({ to: "/sign-in", search: { next: SERVER_SIGN_IN }, replace: true });
+  }, [signedOut, navigate]);
   return session.data?.user ? <OtherAccount answer={answer} user={session.data.user} /> : <Finishing />;
 }
 
@@ -89,7 +89,7 @@ function OtherAccount({ answer, user }: { answer: string; user: UserView }) {
       queryClient.clear();
       forgetUserData();
       keep(answer);
-      await navigate({ to: "/sign-in", search: { next: PATH }, replace: true });
+      await navigate({ to: "/sign-in", search: { next: SERVER_SIGN_IN }, replace: true });
     });
   return (
     <PublicPage
@@ -104,7 +104,7 @@ function OtherAccount({ answer, user }: { answer: string; user: UserView }) {
         <Button variant="primary" size="xl" fullWidth autoFocus loading={busy} disabled={busy} onClick={() => void change()}>
           {t("signIn.appOtherAccount", "Use another account")}
         </Button>
-        <Button variant="ghost" size="xl" fullWidth disabled={busy} href="/">
+        <Button variant="ghost" size="xl" fullWidth disabled={busy} href="/" onClick={() => writeStored(ANSWER_KEY, null, "session")}>
           {t("common.cancel", "Cancel")}
         </Button>
       </div>

@@ -14,6 +14,9 @@ use crate::services::mcp_connections::{self, CallbackParams, Finished, SignInErr
 use crate::services::mcp_tools;
 use crate::state::AppState;
 
+// The console's page for a sign-in that waits for its starter, or, without an answer, has ended.
+const SIGN_IN_PAGE: &str = "sign-in/server";
+
 pub async fn client_document(State(state): State<AppState>) -> Response {
     let mut r = Json(mcp_connections::client_document(&state)).into_response();
     r.headers_mut().insert(
@@ -58,7 +61,7 @@ fn sign_in_first(state: &AppState, params: &CallbackParams, next: &SecretString)
             answer.append_pair(name, value);
         }
     }
-    format!("{}#{}", endpoint(state, "sign-in/server"), answer.finish())
+    format!("{}#{}", endpoint(state, SIGN_IN_PAGE), answer.finish())
 }
 
 async fn connected(state: &AppState, f: Finished, by: uuid::Uuid) {
@@ -138,7 +141,7 @@ pub async fn callback(
         }
         Err((None, e)) => {
             tracing::warn!(error = %e, "an MCP sign-in didn't finish");
-            Redirect::to(&endpoint(&state, "?mcp_sign_in=expired")).into_response()
+            Redirect::to(&endpoint(&state, SIGN_IN_PAGE)).into_response()
         }
     }
 }

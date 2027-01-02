@@ -15,7 +15,7 @@ import { McpConnectionFacts } from "~/kaeso/mcp-connection-facts";
 import { HeaderFields } from "~/kaeso/mcp-header-fields";
 import { POLL_MS, SIGN_IN_MS, signedInSince, signInPage } from "~/kaeso/mcp-sign-in";
 import type { Word } from "~/kaeso/mcp-servers";
-import { openInBrowser, opensInBrowser } from "~/shell/desktop";
+import { openInBrowser } from "~/kaeso/sign-in-tab";
 import { PageEmpty, SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 import { tRich } from "~/i18n/rich";
@@ -78,8 +78,7 @@ export function ConnectionsPage({ search = {} }: { search?: ConnectionsSearch })
     onSuccess: (answer) => {
       const page = answer.redirect_url ? signInPage(answer.redirect_url) : null;
       if (!page) return;
-      if (!opensInBrowser()) return window.location.assign(page);
-      openInBrowser(page);
+      if (!openInBrowser(page)) return window.location.assign(page);
       setWaiting({ server: answer.connection.server, since: answer.connection.connection?.updated_at ?? null });
     },
   });

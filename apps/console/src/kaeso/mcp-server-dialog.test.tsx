@@ -279,6 +279,12 @@ describe("Add MCP server", () => {
     expect(opened).not.toHaveBeenCalled();
     expect(within(dialog).queryByRole("link", { name: /Open the sign-in page/ })).not.toBeInTheDocument();
 
+    const own = `${window.location.origin}/oauth/authorize?state=s`;
+    on("POST", `${SERVER}/connection`, { redirect_url: own, server: current });
+    await user.click(within(dialog).getByRole("button", { name: "Sign in to mock-x" }));
+    expect(await within(dialog).findByRole("link", { name: /Open the sign-in page/ })).toHaveAttribute("href", own);
+    expect(posted.filter((m) => m["type"] === "open-link")).toHaveLength(1);
+
     current = mcpServer({ id: "mcp_new", name: "mock-x", connection: mcpConnection({ account: null }) });
     expect(await within(dialog).findByText("Connected", {}, { timeout: 6000 })).toBeInTheDocument();
   });

@@ -16,6 +16,7 @@
   "signIn.emailNeeded": "Geben Sie Ihre E-Mail-Adresse ein",
   "signIn.forgotPassword": "Passwort vergessen?",
   "signIn.linkSent": "Falls ein Konto für {email} existiert, ist ein Anmeldelink unterwegs.",
+  "signIn.linkSentContinue": "Falls ein Konto für {email} existiert, ist ein Anmeldelink unterwegs. Öffnen Sie ihn in diesem Browser und machen Sie dann hier weiter.",
   "signIn.newHere": "Neu hier? {link}",
   "signIn.noMethod": "Mit {email} ist hier keine Anmeldung möglich. Bitte an einen Admin wenden.",
   "signIn.otherEmail": "Andere E-Mail verwenden",

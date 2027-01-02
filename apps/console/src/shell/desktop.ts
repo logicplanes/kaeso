@@ -50,7 +50,7 @@ export function switchInstance() {
 /** Whether a page of another site opens in the person's browser, where their passkeys, saved passwords and sign-ins are. */
 export const opensInBrowser = (): boolean => desktopShell()?.opensLinks === true;
 
-export function openInBrowser(url: string) {
+export function openLink(url: string) {
   desktopShell()?.post({ type: "open-link", url });
 }
 

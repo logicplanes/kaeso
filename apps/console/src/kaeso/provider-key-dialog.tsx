@@ -202,8 +202,8 @@ export function ProviderKeyDialog({
       const received = receivedAt();
       setCallback("");
       setNow(received);
-      setSignIn({ started, blocked: !!tab?.blocked, ended: false, deadline: received + started.expires_in * 1000, every: started.device?.interval ?? 0 });
-      if (started.authorize_url) tab?.show(started.authorize_url);
+      const shown = started.authorize_url ? tab?.show(started.authorize_url) : undefined;
+      setSignIn({ started, blocked: shown === false, ended: false, deadline: received + started.expires_in * 1000, every: started.device?.interval ?? 0 });
     },
     onSettled: (_started, error, request) => {
       if (error && request === active.current) cancel();
