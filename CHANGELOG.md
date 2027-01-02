@@ -4,6 +4,11 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+### Security
+
+- After a sign-out, single sign-on asks the identity provider to sign the person in again, with `prompt=login` and `max_age=0` over OpenID Connect and `ForceAuthn` over SAML, and an answer for another person than the address entered signs nobody in. Before, the next person at a shared computer could be signed in to the account of the one before, whose session at the provider went on. Some providers, Google among them, never ask again: there only the address entered is signed in, so sign out at the provider too on a shared computer. Linking an account asks for a new sign-in as well. See [GHSA-f23h-fwfp-x2j3](https://github.com/logicplanes/kaeso/security/advisories/GHSA-f23h-fwfp-x2j3).
+- A name that an organization's identity provider or directory supplies for an account it manages can't be changed in Kaeso, and is taken over at every single sign-on and every change over SCIM. `GET /platform/v1/me` says so in `name_managed`, and `PATCH /platform/v1/me` refuses another name with `permission_denied`. People with the same name have their address beside it in Analytics, the list of API keys and the audit log. One migration adds two columns.
+
 ## [0.12.8] - 2027-01-01
 
 Analytics lists and exports name every group within response limits, and filters offer every value for the selected period. Grok 5 requests covered by the output limit reserve the requested amount for budgets and token rates, while requests with provider-run tools, files or provider-kept conversations retain the model limit. The Kaeso app's console gains update controls for local installs without an updater; existing installs need one update through the app's instance list or `kaeso update` first.
