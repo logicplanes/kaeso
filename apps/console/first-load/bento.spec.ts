@@ -31,6 +31,11 @@ for (const [name, path] of [
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
     const tab = await context.newPage();
     await served(tab, answers);
+    // Without a release's banner over it, whose room only a second visit knows (outline.spec.ts).
+    await context.route(/\/me\/whats-new(\?|$)/, async (route) => {
+      const news = await answers.answer(route.request().url(), "GET", null);
+      await route.fulfill({ ...news, body: JSON.stringify({ ...(JSON.parse(news.body) as object), updated: false, releases: [] }) });
+    });
     let go = () => {};
     let held = new Promise<void>((resolve) => (go = resolve));
     await context.route(/\/overview(\?|$)/, async (route) => {

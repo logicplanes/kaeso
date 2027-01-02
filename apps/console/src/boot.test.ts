@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import "~/api/early";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { outlineOf } from "~/shell/page-pending";
+import { ORG_AREA_PAGES, orgPath, PROJECT_PAGES, projectPath } from "~/shell/pages";
 
 const script = readFileSync(join(process.cwd(), "src/boot.js"), "utf8");
 const html = readFileSync(join(process.cwd(), "index.html"), "utf8");
@@ -58,9 +60,127 @@ describe("what runs before the console's code is in", () => {
     // Nothing the console takes only once someone is signed in: a refusal would wait for the page after the sign-in.
     expect(open("/orgs/org_1/projects/proj_1/keys")).toEqual(["/platform/v1/me/memberships"]);
     expect(window.kaesoEarly?.has("/platform/v1/auth/session")).toBe(true);
-    expect(root.dataset["boot"]).toBe("list");
+    expect(root.dataset["boot"]).toBe("tabs filters head rows");
     open("/orgs/org_1/projects/proj_1");
     expect(root.dataset["boot"]).toBe("overview");
+  });
+
+  it("marks the outline the console itself draws for a page that takes longer, for every page", () => {
+    const [org, project] = [orgPath("org_1"), projectPath("org_1", "proj_1")];
+    const marks = Object.fromEntries(
+      [
+        "/",
+        org,
+        `${org}/`,
+        ...ORG_AREA_PAGES.filter(({ path }) => path).map(({ path }) => `${org}/${path}`),
+        ...PROJECT_PAGES.map(({ path }) => (path ? `${project}/${path}` : project)),
+        `${project}/analytics/members`,
+        "/settings",
+        "/settings/orgs/org_1/members",
+      ].map((path) => {
+        open(path);
+        expect(root.dataset["boot"], path).toBe(outlineOf(path));
+        return [path.replace(/^\/orgs\/org_1(\/projects\/proj_1)?/, (_, inside) => (inside ? "project" : "org")), root.dataset["boot"]];
+      }),
+    );
+    expect(marks).toMatchObject({
+      "/": "overview",
+      org: "overview",
+      "org/analytics": "name",
+      "org/providers": "tabs head marks rows",
+      project: "overview",
+      "project/analytics": "name",
+      "project/analytics/members": "name",
+      "project/playground": "name",
+      "project/logs": "filters",
+      "project/models": "tabs filters head group marks rows",
+      "project/keys": "tabs filters head rows",
+      "project/limits": "tabs filters group rows",
+      "project/settings": "settings",
+      "/settings/orgs/org_1/members": "settings",
+    });
+  });
+
+  it("leaves the sidebar's panel the room it will have, until the first page is drawn", async () => {
+    localStorage.clear();
+    onTestFinished(() => localStorage.clear());
+    const panel = () => [root.dataset["bootPanel"], root.style.getPropertyValue("--boot-width")];
+    const keep = (what: string, value: unknown) => localStorage.setItem(`kaeso:kaeso:sidebar:${what}`, JSON.stringify(value));
+    const drawn = async () => {
+      root.removeAttribute("data-boot");
+      await Promise.resolve();
+      expect(panel()).toEqual([undefined, ""]);
+    };
+    open("/orgs/org_1");
+    expect(panel(), "where the window has room for it").toEqual(["", "248px"]);
+    await drawn();
+    keep("width", 900);
+    open("/orgs/org_1");
+    expect(panel(), "no wider than it can be").toEqual(["", "280px"]);
+    await drawn();
+    for (const [collapsed, mark] of [
+      [true, "hidden"],
+      [false, "shown"],
+    ] as const) {
+      keep("collapsed", collapsed);
+      open("/orgs/org_1");
+      expect(panel(), "as the person chose").toEqual([mark, "280px"]);
+      await drawn();
+    }
+  });
+
+  it("takes the outline away once it is known that nobody is signed in, and keeps it when only the answer fails", async () => {
+    const answered = async (session: () => Promise<Response>) => {
+      vi.stubGlobal("fetch", session);
+      open("/orgs/org_1");
+      expect(root.dataset["boot"]).toBe("overview");
+      await new Promise((done) => setTimeout(done));
+      return root.hasAttribute("data-boot");
+    };
+    expect(await answered(() => Promise.resolve(Response.json({}, { status: 401 })))).toBe(false);
+    expect(await answered(() => Promise.resolve(Response.json({}, { status: 502 })))).toBe(true);
+    expect(await answered(() => Promise.reject(new TypeError("Failed to fetch")))).toBe(true);
+    expect(await answered(() => Promise.resolve(Response.json({ memberships: [] })))).toBe(true);
+  });
+
+  it("takes the outline away when the console fails before it has drawn anything, and not for a picture that is missing", () => {
+    onTestFinished(() => void (document.body.innerHTML = ""));
+    document.body.innerHTML = '<div id="root"></div><img />';
+    open("/orgs/org_1");
+    document.querySelector("img")?.dispatchEvent(new Event("error"));
+    expect(root).toHaveAttribute("data-boot");
+    window.dispatchEvent(new ErrorEvent("error", { message: "x is not a function" }));
+    expect(root).not.toHaveAttribute("data-boot");
+    document.body.innerHTML = '<div id="root"><main></main></div>';
+    open("/orgs/org_1");
+    window.dispatchEvent(new ErrorEvent("error", { message: "x is not a function" }));
+    expect(root).toHaveAttribute("data-boot");
+  });
+
+  it("keeps the room of a release's banner over an organization's board where one stood at the last visit", async () => {
+    onTestFinished(() => localStorage.clear());
+    open("/orgs/org_1");
+    expect(root).not.toHaveAttribute("data-boot-banner");
+    localStorage.setItem("kaeso:release-banner", "1");
+    open("/orgs/org_1/projects/proj_1");
+    expect(root).not.toHaveAttribute("data-boot-banner");
+    open("/orgs/org_1");
+    expect(root).toHaveAttribute("data-boot-banner");
+    root.removeAttribute("data-boot");
+    await Promise.resolve();
+    expect(root).not.toHaveAttribute("data-boot-banner");
+  });
+
+  it("lets the bars that come after the outline go on where its own were", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    open("/orgs/org_1");
+    root.dispatchEvent(new Event("animationstart"));
+    vi.advanceTimersByTime(700);
+    document.body.innerHTML = '<i class="animate-skeleton"></i>';
+    root.removeAttribute("data-boot");
+    await Promise.resolve();
+    expect(document.querySelector<HTMLElement>(".animate-skeleton")?.style.getPropertyValue("--k-skeleton-delay")).toBe("-700ms");
+    document.body.innerHTML = "";
   });
 
   it("does neither on the pages outside the console, such as sign-in and a shared link", () => {

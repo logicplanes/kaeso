@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import { later } from "./use-phone";
 import { Late } from "~/shell/late";
+import { wellAfterDrawn } from "./still";
+import { later } from "./use-phone";
 import { lazyReady } from "./lazy-ready";
 import { onPaletteOpen, setPaletteShown, waiting } from "./palette-store";
 
@@ -23,10 +24,7 @@ export function CommandPaletteHost() {
     setOpen(o);
   }, []);
   useEffect(() => onPaletteOpen(show), [show]);
-  useEffect(() => {
-    const t = setTimeout(preload, later());
-    return () => clearTimeout(t);
-  }, []);
+  useEffect(() => wellAfterDrawn(preload, later()), []);
   useEffect(() => {
     // In the field before the next key, which may land there already and would bring only what the field holds.
     const type = (change: (q: string) => string) => flushSync(() => setQuery(change));

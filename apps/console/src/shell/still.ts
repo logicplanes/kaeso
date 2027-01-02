@@ -13,7 +13,9 @@ let stands!: () => void;
 const drawn = new Promise<void>((resolve) => {
   stands = resolve;
 });
+let isThere = false;
 void still.then(() => stands());
+void drawn.then(() => (isThere = true));
 for (const sign of SIGNS) window.addEventListener(sign, () => settle(), { once: true, capture: true, passive: true });
 
 /**
@@ -27,6 +29,21 @@ export const whenStill = (): Promise<void> => still;
  * press at once, such as a phone's menu. The wire is free by then.
  */
 export const whenDrawn = (): Promise<void> => drawn;
+
+export const isDrawn = (): boolean => isThere;
+
+/** So many milliseconds after the first page stands: for what one of the next presses may need. Gives back what takes it off again. */
+export function wellAfterDrawn(run: () => void, ms: number): () => void {
+  let gone = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  void drawn.then(() => {
+    if (!gone) timer = setTimeout(run, ms);
+  });
+  return () => {
+    gone = true;
+    clearTimeout(timer);
+  };
+}
 
 let latest: ReturnType<typeof setTimeout> | undefined;
 

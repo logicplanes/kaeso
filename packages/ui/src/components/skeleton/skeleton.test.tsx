@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { createRef } from "react";
+import { createRef, type CSSProperties } from "react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Skeleton } from "./skeleton.js";
@@ -34,6 +34,22 @@ describe("Skeleton", () => {
       rerender(<Skeleton key="body" lines={2} />);
       expect(delay(container.firstElementChild), "a third one still counts from the first").toBe("-500ms");
       // Still by the timers of this test: the next one starts them at nought again.
+      unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("goes on from the moment one was given by the app, such as that of a shape the page had before its code came", () => {
+    vi.useFakeTimers();
+    try {
+      act(() => vi.advanceTimersByTime(3000));
+      const { container, rerender, unmount } = render(<Skeleton key="page" style={{ "--k-skeleton-delay": "-700ms" } as CSSProperties} />);
+      // As a browser says it: no more than the 260 ms in which a skeleton comes.
+      fireEvent.animationStart(container.firstElementChild!, { elapsedTime: 0.26 });
+      act(() => vi.advanceTimersByTime(300));
+      rerender(<Skeleton key="part" />);
+      expect((container.firstElementChild as HTMLElement).style.getPropertyValue("--k-skeleton-delay")).toBe("-1000ms");
       unmount();
     } finally {
       vi.useRealTimers();

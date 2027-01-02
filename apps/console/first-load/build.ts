@@ -83,6 +83,14 @@ export const shell = (() => {
   return { own: `/${own.file}`, imported: `/${imported.file}` };
 })();
 
+/** The file of the page at an address of the console. */
+export function pageOf(path: string): string {
+  const route = path.replace(/^\/orgs\/[^/]+/, "orgs/$org").replace(/\/projects\/[^/]+/, "/projects/$project");
+  const chunk = [route, `${route}/index`].map((name) => manifest[`src/routes/_app/${name}.tsx?tsr-split=component`]).find(Boolean);
+  if (!chunk) throw new Error(`The build has no file for the page at ${path}.`);
+  return `/${chunk.file}`;
+}
+
 /** Parts whose code comes after their page's, by the name of their file. */
 export const late = Object.fromEntries(
   [

@@ -23,8 +23,11 @@ describe("the release over the organization's overview", () => {
     on("GET", "orgs/:org/overview", overview());
     const { user } = await renderApp(`/orgs/${ORG}`);
     const news = await screen.findByRole("group", { name: "News" });
+    const remembered = () => window.localStorage.getItem("kaeso:release-banner");
+    expect(remembered(), "the next visit's outline keeps its room").toBe("1");
     await user.click(within(news).getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByRole("group", { name: "News" })).not.toBeInTheDocument();
+    expect(remembered()).toBeNull();
     // Nothing stays above the board, so it moves up into the banner's place.
     expect(document.querySelector(".today-page")?.firstElementChild).toHaveClass("today-board");
     cleanup();

@@ -30,7 +30,7 @@
   @container today (width < 560px) {
     flex: none;
     min-height: 0;
-    grid-template: "dial dial" 376px "need need" auto "month month" auto "one two" auto "hours hours" auto / 1fr 1fr;
+    grid-template: "dial dial" 376px "need need" minmax(128px, auto) "month month" auto "one two" auto "hours hours" auto / 1fr 1fr;
   }
 }
 /* The month and the hours share the lowest row in other parts than the rows above; on a narrower board each has its own place. */
@@ -74,6 +74,14 @@
       height: 96px;
     }
   }
+}
+/* The dial's face before it has a day: a dot for each quarter of an hour, which its path is measured in. */
+@utility today-face {
+  fill: none;
+  stroke: var(--today-usual);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 0 1;
 }
 /* The dial fills its tile unevenly, so the keyboard's ring goes round the tile. */
 @utility today-dial {

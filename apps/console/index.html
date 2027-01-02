@@ -18,15 +18,117 @@
   </head>
   <body>
     <div id="root"></div>
-    <!-- The shape of a page in a small window, until the first one is drawn (src/boot.js marks which, src/styles.css draws it). -->
+    <!-- The outline of a page, until the first one is drawn (src/boot.js marks which, src/styles.css draws it). Its board is the
+         one an overview waits in (src/kaeso/today/waiting.tsx), and its list is the one of src/shell/page-shapes.tsx, so nothing changes
+         its shape on the way.
+         Before its styles are there, as on the development server, nothing of it takes room: they show the drawing too. -->
     <div id="boot" aria-hidden="true">
       <div class="boot-bar"><i></i><i></i><i></i><i></i></div>
-      <div class="boot-figures"><span></span><span></span><span></span><span></span></div>
-      <div class="boot-chart"></div>
+      <div class="boot-tabs mx-gutter h-40 shrink-0 items-center gap-24 pb-8 pl-12">
+        <i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-40"></i>
+        <i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-64"></i>
+        <i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-56"></i>
+      </div>
+      <div class="boot-filters flex shrink-0 px-gutter py-8">
+        <i class="block h-32 w-240 animate-skeleton rounded-pill skeleton-plate skeleton-tone max-sm:w-full"></i>
+      </div>
       <div class="boot-rows">
-        <span><i></i><i></i></span><span><i></i><i></i></span><span><i></i><i></i></span><span><i></i><i></i></span><span><i></i><i></i></span
-        ><span><i></i><i></i></span><span><i></i><i></i></span><span><i></i><i></i></span><span><i></i><i></i></span><span><i></i><i></i></span
-        ><span><i></i><i></i></span><span><i></i><i></i></span>
+        <div class="boot-head px-gutter max-sm:px-0">
+          <div class="flex h-36 items-center justify-between gap-12 px-12 rule-b max-sm:mx-16 max-sm:px-0">
+            <i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-48"></i>
+            <i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-64"></i>
+          </div>
+        </div>
+        <div class="boot-group px-gutter max-sm:px-0">
+          <div class="flex h-36 items-center px-12 max-sm:px-16"><i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-96"></i></div>
+        </div>
+        <div class="px-gutter max-sm:px-0">
+          <div class="flex h-44 items-center gap-12 px-12 row-rule max-sm:h-56 max-sm:px-16">
+            <i class="boot-mark block size-20 shrink-0 animate-skeleton rounded-avatar skeleton-plate skeleton-tone"></i>
+            <span class="flex items-center gap-12 max-sm:flex-col max-sm:items-start max-sm:gap-8">
+              <i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-[136px] max-sm:w-[102px]"></i
+              ><i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-[184px] max-sm:w-[110px]"></i>
+            </span>
+            <i class="ml-auto block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-56"></i>
+          </div>
+        </div>
+        <div class="px-gutter max-sm:px-0">
+          <div class="flex h-44 items-center gap-12 px-12 row-rule max-sm:h-56 max-sm:px-16">
+            <i class="boot-mark block size-20 shrink-0 animate-skeleton rounded-avatar skeleton-plate skeleton-tone"></i>
+            <span class="flex items-center gap-12 max-sm:flex-col max-sm:items-start max-sm:gap-8">
+              <i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-[176px] max-sm:w-[132px]"></i
+              ><i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-[128px] max-sm:w-[77px]"></i>
+            </span>
+            <i class="ml-auto block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-64"></i>
+          </div>
+        </div>
+        <div class="px-gutter max-sm:px-0">
+          <div class="flex h-44 items-center gap-12 px-12 row-rule max-sm:h-56 max-sm:px-16">
+            <i class="boot-mark block size-20 shrink-0 animate-skeleton rounded-avatar skeleton-plate skeleton-tone"></i>
+            <span class="flex items-center gap-12 max-sm:flex-col max-sm:items-start max-sm:gap-8">
+              <i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-[112px] max-sm:w-[84px]"></i
+              ><i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-[216px] max-sm:w-[130px]"></i>
+            </span>
+            <i class="ml-auto block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-72"></i>
+          </div>
+        </div>
+        <div class="px-gutter max-sm:px-0">
+          <div class="flex h-44 items-center gap-12 px-12 row-rule max-sm:h-56 max-sm:px-16">
+            <i class="boot-mark block size-20 shrink-0 animate-skeleton rounded-avatar skeleton-plate skeleton-tone"></i>
+            <span class="flex items-center gap-12 max-sm:flex-col max-sm:items-start max-sm:gap-8">
+              <i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-[160px] max-sm:w-[120px]"></i
+              ><i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-[152px] max-sm:w-[91px]"></i>
+            </span>
+            <i class="ml-auto block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-56"></i>
+          </div>
+        </div>
+        <div class="px-gutter max-sm:px-0">
+          <div class="flex h-44 items-center gap-12 px-12 row-rule max-sm:h-56 max-sm:px-16">
+            <i class="boot-mark block size-20 shrink-0 animate-skeleton rounded-avatar skeleton-plate skeleton-tone"></i>
+            <span class="flex items-center gap-12 max-sm:flex-col max-sm:items-start max-sm:gap-8">
+              <i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-[136px] max-sm:w-[102px]"></i
+              ><i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-[184px] max-sm:w-[110px]"></i>
+            </span>
+            <i class="ml-auto block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-64"></i>
+          </div>
+        </div>
+        <div class="px-gutter max-sm:px-0">
+          <div class="flex h-44 items-center gap-12 px-12 row-rule max-sm:h-56 max-sm:px-16">
+            <i class="boot-mark block size-20 shrink-0 animate-skeleton rounded-avatar skeleton-plate skeleton-tone"></i>
+            <span class="flex items-center gap-12 max-sm:flex-col max-sm:items-start max-sm:gap-8">
+              <i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-[176px] max-sm:w-[132px]"></i
+              ><i class="block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-[128px] max-sm:w-[77px]"></i>
+            </span>
+            <i class="ml-auto block h-12 shrink-0 animate-skeleton rounded-bar skeleton-tone w-72"></i>
+          </div>
+        </div>
+      </div>
+      <div class="boot-board">
+        <div class="today-page flex min-h-full flex-col gap-8 px-gutter pt-8 pb-24">
+          <div class="boot-banner h-44 shrink-0 rounded-panel shadow-ring"></div>
+          <div class="today-board">
+            <div class="today-dial relative min-w-0 rounded-panel bg-fill-1 [grid-area:dial]">
+              <svg display="none" viewBox="0 0 200 200" class="absolute inset-0 m-auto h-4/5 w-4/5">
+                <circle class="today-face" cx="100" cy="100" r="92" pathLength="96" />
+              </svg>
+            </div>
+            <div class="min-w-0 rounded-panel bg-fill-1 p-20 [grid-area:need]"><i class="block h-12 w-3/5 animate-skeleton rounded-bar skeleton-tone"></i></div>
+            <div class="today-small min-w-0 rounded-panel bg-fill-1 p-20 [grid-area:one]">
+              <i class="block h-12 w-3/5 animate-skeleton rounded-bar skeleton-tone"></i>
+            </div>
+            <div class="today-small min-w-0 rounded-panel bg-fill-1 p-20 [grid-area:two]">
+              <i class="block h-12 w-3/5 animate-skeleton rounded-bar skeleton-tone"></i>
+            </div>
+            <div class="today-low">
+              <div class="today-month min-w-0 rounded-panel bg-fill-1 p-20 [grid-area:month]">
+                <i class="block h-12 w-2/5 animate-skeleton rounded-bar skeleton-tone"></i>
+              </div>
+              <div class="min-w-0 rounded-panel bg-fill-1 p-20 [grid-area:hours]">
+                <i class="block h-12 w-2/5 animate-skeleton rounded-bar skeleton-tone"></i>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
     <script type="module" src="/src/main.tsx"></script>

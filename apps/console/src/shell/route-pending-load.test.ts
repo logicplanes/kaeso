@@ -10,7 +10,7 @@ it("holds the router back until every part of a page's shape can be drawn", asyn
   const arrived = new Promise<void>((resolve) => (arrive = resolve));
   vi.doMock("./page-pending", async () => {
     await arrived;
-    return { PagePending: () => null };
+    return { ready: () => Promise.resolve(() => null) };
   });
   const { RoutePending } = await import("./route-pending-load");
   await RoutePending.preload();
@@ -30,6 +30,6 @@ it("says so when the shape's code can't be fetched, and asks for it anew the nex
   });
   const { RoutePending } = await import("./route-pending-load");
   await expect(RoutePending.until()).rejects.toThrow();
-  vi.doMock("./page-pending", () => ({ PagePending: () => null }));
+  vi.doMock("./page-pending", () => ({ ready: () => Promise.resolve(() => null) }));
   await expect(RoutePending.until()).resolves.toBeUndefined();
 });

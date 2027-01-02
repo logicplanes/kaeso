@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ProviderBadge, Skeleton } from "@logicplanes/kaeso-ui";
+import { ProviderBadge } from "@logicplanes/kaeso-ui";
 import type { Overview } from "~/api/generated/types";
 import { orgCredentialsQuery } from "~/api/queries/credentials";
 import { catalogueQuery } from "~/api/queries/models";
@@ -20,13 +20,14 @@ import { orgPath, projectPath } from "~/shell/pages";
 import { useRoom } from "~/kaeso/tiles/drawing";
 import { useLate } from "~/shell/use-loading";
 import { BigDial, figureToday, PHONE, SmallDials, writeIn } from "./dial-art";
-import { clockOf, dialOf, polar, QUARTERS, type Figure } from "./dial";
+import { clockOf, dialOf, type Figure } from "./dial";
 import { useFirst, waiting } from "./first-tile";
 import { tail } from "~/format/id-tail";
 import { HoursTile, type HourRow } from "./hours-tile";
 import { MonthTile } from "./month-tile";
 import { monthOf } from "./month";
 import { NeedsTile } from "./needs-tile";
+import { Waiting } from "./waiting";
 
 const weekday = dayFormat({ weekday: "long" });
 // How long the board waits for the words that decide its height, in milliseconds.
@@ -36,35 +37,6 @@ interface Scope {
   org: string;
   project?: string | undefined;
   showCost: boolean;
-}
-
-/** The board's own shape while its figures are on their way: the dial's face, and lines where words will stand. */
-function Waiting() {
-  const plate = "min-w-0 rounded-panel bg-fill-1";
-  return (
-    <div className="today-board" aria-busy>
-      <section className={`${plate} today-dial relative`} style={{ gridArea: "dial" }}>
-        <svg viewBox="0 0 200 200" className="absolute inset-0 m-auto h-4/5 w-4/5" aria-hidden>
-          {Array.from({ length: QUARTERS }, (_, i) => {
-            const [cx, cy] = polar(100, 92, i);
-            return <circle key={i} cx={cx} cy={cy} r={1} fill="var(--today-usual)" />;
-          })}
-        </svg>
-      </section>
-      {["need", "one", "two"].map((area) => (
-        <section key={area} className={`${plate} p-20 ${area === "need" ? "" : "today-small"}`} style={{ gridArea: area }}>
-          <Skeleton shape="line" className="w-3/5" />
-        </section>
-      ))}
-      <div className="today-low">
-        {["month", "hours"].map((area) => (
-          <section key={area} className={`${plate} p-20`} style={{ gridArea: area }}>
-            <Skeleton shape="line" className="w-2/5" />
-          </section>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 // Of a new scope, as many as a board has room for.
