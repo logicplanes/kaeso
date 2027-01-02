@@ -1,13 +1,30 @@
+import { readFileSync } from "node:fs";
 import { expect, type BrowserContextOptions, type Page } from "@playwright/test";
 import { ORIGIN, served, test } from "./answers";
 import { frames, pageOf } from "./build";
 
 const org = "/orgs/org_northwind";
 const project = `${org}/projects/proj_checkout`;
-const WINDOWS: Record<string, { options: BrowserContextOptions; stored?: Record<string, unknown> }> = {
+/** What the app for Mac puts into a page: its marks, its window's measures and its own stylesheet, which the apps people have keep. */
+const MAC = `new MutationObserver((_, seen) => {
+  const root = document.documentElement;
+  if (!root) return;
+  seen.disconnect();
+  for (const [name, value] of [["", "macos"], ["-rail", ""], ["-beside", ""], ["-card", "always"], ["-sidebar", "solid"]]) root.setAttribute("data-shell" + name, value);
+  for (const [name, value] of Object.entries({ titlebar: 52, leading: 196, rail: 52, inset: 8, corner: 18 })) root.style.setProperty("--k-shell-" + name, value + "px");
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(${JSON.stringify(readFileSync(new URL("../../desktop/Kaeso/Web/shell.css", import.meta.url), "utf8"))});
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+}).observe(document, { childList: true });`;
+
+const WINDOWS: Record<string, { options: BrowserContextOptions; stored?: Record<string, unknown>; script?: string }> = {
   phone: { options: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
   tablet: { options: { viewport: { width: 820, height: 1100 }, hasTouch: true } },
+  // Chromium's stand-in for one: like the real one it takes itself for 980px wide until the page's head has said otherwise.
+  "tablet held sideways": { options: { viewport: { width: 1180, height: 820 }, hasTouch: true, isMobile: true } },
   desktop: { options: { viewport: { width: 1440, height: 900 } } },
+  "app for Mac": { options: { viewport: { width: 1277, height: 832 } }, script: MAC },
+  "small window of the app for Mac": { options: { viewport: { width: 900, height: 832 } }, script: MAC },
   "desktop with a wide panel": { options: { viewport: { width: 1440, height: 900 } }, stored: { "kaeso:sidebar:width": 270 } },
   "desktop without the panel": { options: { viewport: { width: 1440, height: 900 } }, stored: { "kaeso:sidebar:collapsed": true } },
 };
@@ -36,9 +53,10 @@ for (const [whose, path, remembered] of [
 ] as const)
   test(`${whose} overview is outlined as its board at once, whose dial stands where the page's own will`, async ({ browser, answers, browserName }) => {
     test.skip(browserName === "webkit" && path === org, "Playwright's WebKit has forgotten at the next load what a page stored.");
-    for (const [where, { options, stored }] of Object.entries(WINDOWS)) {
+    for (const [where, { options, stored, script }] of Object.entries(WINDOWS)) {
       const context = await browser.newContext({ reducedMotion: "reduce", ...options });
       const tab = await context.newPage();
+      if (script) await tab.addInitScript({ content: script });
       await served(tab, answers);
       for (const [what, value] of Object.entries({ ...stored, ...remembered }))
         await tab.addInitScript(([key, kept]) => localStorage.setItem(key, kept), [`kaeso:${what}`, JSON.stringify(value)] as const);
@@ -96,6 +114,8 @@ for (const [path, count, row] of [
   [`${project}/logs`, 1],
   [`${project}/audit-log`, 1],
   [`${project}/evals`, 18],
+  [`${project}/prompts`, 18],
+  [`${project}/service-accounts`, 18],
   [`${project}/sources`, 24],
   [`${org}/projects`, 25, "Checkout assistant"],
   [`${org}/providers`, 26],
@@ -104,23 +124,25 @@ for (const [path, count, row] of [
     browser,
     answers,
   }) => {
-    for (const where of ["phone", "tablet", "desktop"]) {
-      const context = await browser.newContext({ reducedMotion: "reduce", ...WINDOWS[where]?.options });
+    for (const where of ["phone", "tablet", "desktop", "app for Mac", "small window of the app for Mac"]) {
+      const { options, script } = WINDOWS[where] ?? {};
+      const context = await browser.newContext({ reducedMotion: "reduce", ...options });
       const tab = await context.newPage();
+      if (script) await tab.addInitScript({ content: script });
       await served(tab, answers);
       const arrive = await heldBack(tab, /\/assets\/index-[\w-]+\.js$/);
       const open = await heldBack(tab, `**${pageOf(path)}`);
       await tab.goto(ORIGIN + path, { waitUntil: "commit" });
       await expect(tab.locator(`#boot .${count > 1 ? "boot-rows" : "boot-filters"}`), where).toBeVisible();
       const outlined = await bars(tab, "#boot");
-      expect(outlined, where).toHaveLength(where === "phone" && /keys|limits|models|evals|sources|projects$|providers/.test(path) ? count + 3 : count);
+      expect(outlined, where).toHaveLength(where === "phone" && !/members|log/.test(path) ? count + 3 : count);
       const first = await tab.locator("#boot .row-rule").first().boundingBox();
       arrive();
       await expect(tab.locator("#boot")).toHaveCount(0);
       await expect.poll(() => bars(tab, "main"), { message: where }).toEqual(outlined);
       open();
-      // A tablet's filters of the models take two lines.
-      if (row && !(where === "tablet" && path.endsWith("/models")))
+      // In a window this narrow the filters of the models take two lines.
+      if (row && !(/^tablet$|^small/.test(where) && path.endsWith("/models")))
         await expect
           .poll(async () => (await tab.locator("main [role=row]").filter({ hasText: row }).first().boundingBox())?.y, { message: `${where}: ${row}` })
           .toBe(first?.y);

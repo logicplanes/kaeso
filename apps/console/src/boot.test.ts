@@ -104,33 +104,57 @@ describe("what runs before the console's code is in", () => {
   it("leaves the sidebar's panel the room it will have, until the first page is drawn", async () => {
     localStorage.clear();
     onTestFinished(() => localStorage.clear());
-    const panel = () => [root.dataset["bootPanel"], root.style.getPropertyValue("--boot-panel")];
+    const panel = () => [root.dataset["bootPanel"], root.style.getPropertyValue("--boot-width")];
     const keep = (what: string, value: unknown) => localStorage.setItem(`kaeso:kaeso:sidebar:${what}`, JSON.stringify(value));
     const drawn = async () => {
       root.removeAttribute("data-boot");
       await Promise.resolve();
       expect(panel()).toEqual([undefined, ""]);
     };
-    vi.stubGlobal("innerWidth", 1440);
     open("/orgs/org_1");
-    expect(panel()).toEqual(["", "248px"]);
+    expect(panel(), "where the window has room for it").toEqual(["", "248px"]);
     await drawn();
     keep("width", 900);
     open("/orgs/org_1");
     expect(panel(), "no wider than it can be").toEqual(["", "280px"]);
     await drawn();
-    vi.stubGlobal("innerWidth", 1000);
+    for (const [collapsed, mark] of [
+      [true, "hidden"],
+      [false, "shown"],
+    ] as const) {
+      keep("collapsed", collapsed);
+      open("/orgs/org_1");
+      expect(panel(), "as the person chose").toEqual([mark, "280px"]);
+      await drawn();
+    }
+  });
+
+  it("takes the outline away once it is known that nobody is signed in, and keeps it when only the answer fails", async () => {
+    const answered = async (session: () => Promise<Response>) => {
+      vi.stubGlobal("fetch", session);
+      open("/orgs/org_1");
+      expect(root.dataset["boot"]).toBe("overview");
+      await new Promise((done) => setTimeout(done));
+      return root.hasAttribute("data-boot");
+    };
+    expect(await answered(() => Promise.resolve(Response.json({}, { status: 401 })))).toBe(false);
+    expect(await answered(() => Promise.resolve(Response.json({}, { status: 502 })))).toBe(true);
+    expect(await answered(() => Promise.reject(new TypeError("Failed to fetch")))).toBe(true);
+    expect(await answered(() => Promise.resolve(Response.json({ memberships: [] })))).toBe(true);
+  });
+
+  it("takes the outline away when the console fails before it has drawn anything, and not for a picture that is missing", () => {
+    onTestFinished(() => void (document.body.innerHTML = ""));
+    document.body.innerHTML = '<div id="root"></div><img />';
     open("/orgs/org_1");
-    expect(panel(), "hidden in a narrow window").toEqual([undefined, ""]);
-    await drawn();
-    keep("collapsed", false);
+    document.querySelector("img")?.dispatchEvent(new Event("error"));
+    expect(root).toHaveAttribute("data-boot");
+    window.dispatchEvent(new ErrorEvent("error", { message: "x is not a function" }));
+    expect(root).not.toHaveAttribute("data-boot");
+    document.body.innerHTML = '<div id="root"><main></main></div>';
     open("/orgs/org_1");
-    expect(panel(), "unless the person shows it").toEqual(["", "280px"]);
-    await drawn();
-    vi.stubGlobal("innerWidth", 900);
-    open("/orgs/org_1");
-    expect(panel(), "never beside a small window's page").toEqual([undefined, ""]);
-    await drawn();
+    window.dispatchEvent(new ErrorEvent("error", { message: "x is not a function" }));
+    expect(root).toHaveAttribute("data-boot");
   });
 
   it("keeps the room of a release's banner over an organization's board where one stood at the last visit", async () => {

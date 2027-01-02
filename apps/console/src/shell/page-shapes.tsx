@@ -20,12 +20,12 @@ export const SettingsShape = ({ name, bars }: Shape) => (
   </AppFrame.Settings>
 );
 
-// Built like the tabs it stands for, whose inner line a phone moves onto the gutter.
+// Built like the tabs it stands for and as tall, since a phone moves their inner line onto the gutter.
 const tabLine = (bars: Shape["bars"]) => (
   <div className="ms-12" {...bars}>
-    <div className="flex h-32 items-center gap-24">
+    <div className="flex gap-24">
       {TABS.map((w) => (
-        <Skeleton key={w} shape="line" className={w} />
+        <Skeleton key={w} shape="line" className={`my-10 ${w}`} />
       ))}
     </div>
   </div>

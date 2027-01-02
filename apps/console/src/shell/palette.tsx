@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
-
 import { Late } from "~/shell/late";
 import { wellAfterDrawn } from "./still";
 import { later } from "./use-phone";

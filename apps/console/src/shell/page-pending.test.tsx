@@ -72,7 +72,7 @@ it("draws a visit's first overview without the code of rows and cards, which com
   });
   const { ready: anew } = await import("./page-pending");
   await anew("/orgs/org_a");
-  await new Promise((done) => setTimeout(done, 20));
+  await vi.dynamicImportSettled();
   expect(fetched).not.toHaveBeenCalled();
   stands();
   await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(1));

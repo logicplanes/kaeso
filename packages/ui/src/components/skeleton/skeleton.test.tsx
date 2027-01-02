@@ -45,7 +45,8 @@ describe("Skeleton", () => {
     try {
       act(() => vi.advanceTimersByTime(3000));
       const { container, rerender, unmount } = render(<Skeleton key="page" style={{ "--k-skeleton-delay": "-700ms" } as CSSProperties} />);
-      fireEvent.animationStart(container.firstElementChild!, { elapsedTime: 0.7 });
+      // As a browser says it: no more than the 260 ms in which a skeleton comes.
+      fireEvent.animationStart(container.firstElementChild!, { elapsedTime: 0.26 });
       act(() => vi.advanceTimersByTime(300));
       rerender(<Skeleton key="part" />);
       expect((container.firstElementChild as HTMLElement).style.getPropertyValue("--k-skeleton-delay")).toBe("-1000ms");

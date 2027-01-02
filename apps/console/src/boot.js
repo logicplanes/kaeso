@@ -23,8 +23,9 @@
     document.head.append(link);
   }
   if (path !== "/" && !/^\/(orgs|settings)(\/|$)/.test(path)) return;
-  // Without the console's code there is no page on its way.
-  addEventListener("error", (e) => e.target instanceof HTMLScriptElement && root.removeAttribute("data-boot"), true);
+  // Without the console's code there is no page on its way, and none either when it fails before it has drawn anything.
+  const gone = (e) => e.target instanceof HTMLScriptElement || (!(e.target instanceof Node) && !document.querySelector("#root > *"));
+  addEventListener("error", (e) => gone(e) && root.removeAttribute("data-boot"), true);
   // The same as outlineOf() in src/shell/page-pending.tsx.
   const lists = new Map([
     ["audit-log", "filters"],
@@ -52,11 +53,11 @@
       return null;
     }
   };
-  // The sidebar's panel, as wide as the person left it, or hidden: SidebarState in the UI library.
-  if (innerWidth >= 960 && !(kept("kaeso:sidebar:collapsed") ?? innerWidth < 1080)) {
-    root.dataset.bootPanel = "";
-    root.style.setProperty("--boot-panel", `${Math.min(280, Math.max(232, kept("kaeso:sidebar:width") ?? 248))}px`);
-  }
+  // The sidebar's panel as the person left it: SidebarState in the UI library. The styles say in which windows it stands, as a tablet
+  // doesn't know its own width before the page's head is read.
+  const hidden = kept("kaeso:sidebar:collapsed");
+  root.dataset.bootPanel = hidden === null ? "" : hidden ? "hidden" : "shown";
+  root.style.setProperty("--boot-width", `${Math.min(280, Math.max(232, kept("kaeso:sidebar:width") ?? 248))}px`);
   // Over an organization's board the banner of a release, where one stood at the last visit.
   if (!path.includes("/projects/") && kept("release-banner")) root.dataset.bootBanner = "";
   // The bars of what comes after the outline go on in the same breath instead of waiting unseen again.
@@ -67,7 +68,7 @@
     watch.disconnect();
     delete root.dataset.bootPanel;
     delete root.dataset.bootBanner;
-    root.style.removeProperty("--boot-panel");
+    root.style.removeProperty("--boot-width");
     if (since !== undefined)
       for (const bar of document.querySelectorAll(".animate-skeleton"))
         bar.style.setProperty("--k-skeleton-delay", `${Math.round(since - performance.now())}ms`);
@@ -94,6 +95,8 @@
   // As long as src/api/early.ts gives them out. What nobody has taken by then is let go.
   setTimeout(() => early.forEach(({ answer }) => answer.then((response) => response.body?.cancel()).catch(() => {})), 30_000);
   const session = ask("/platform/v1/auth/session");
+  // Nobody is signed in: the sign-in comes, which looks like none of these pages.
+  session.then(({ status }) => status === 401 && root.removeAttribute("data-boot")).catch(() => {});
   const [, org, project] = /^\/orgs\/([\w-]+)(?:\/projects\/([\w-]+))?/.exec(path) ?? [];
   if (!org) return;
   const at = `/platform/v1/orgs/${org}`;

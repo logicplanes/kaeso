@@ -35,13 +35,19 @@
   }
 }
 #boot {
+  & .animate-skeleton {
+    @apply forced-colors:outline forced-colors:-outline-offset-1;
+  }
   & .boot-bar {
-    @apply relative mx-gutter flex h-52 shrink-0 animate-skeleton flex-col justify-center gap-8 pl-32;
+    @apply relative mx-gutter flex h-52 shrink-0 animate-skeleton flex-col justify-center gap-8;
+    /* Beside the panel the page's name has no button before it. */
+    padding-left: max(0px, 32px - var(--boot-panel, 0px));
     & > i {
       @apply block h-10 w-96 rounded-bar bg-fill-2;
     }
     & > i:first-child {
-      @apply absolute left-0 size-16;
+      @apply absolute left-0 h-16;
+      width: max(0px, 16px - var(--boot-panel, 0px));
     }
     & > :is(i:nth-child(2), i:last-child) {
       display: none;
@@ -54,11 +60,25 @@
     @apply min-h-0 flex-1 overflow-hidden;
   }
 }
-/* Beside the panel the page's name has no button before it. */
-:root[data-boot-panel] #boot .boot-bar {
-  padding: 0;
-  & > i:first-child {
-    display: none;
+/* The app for Mac puts the outline beside its own rail, with the gutter but without the panel (shell.css there), and its line over both. */
+:root[data-shell="macos"] #boot > :not(.boot-bar) {
+  margin-inline: calc(var(--boot-panel, 0px) - 24px) -24px;
+}
+:root[data-shell="macos"] #boot > .boot-bar {
+  margin-inline: 0;
+}
+:root[data-shell="macos"] #boot > .boot-filters {
+  margin-top: 8px;
+}
+/* The panel stands beside the page from 960px on where the person chose it, and from 1080px on where they chose nothing. */
+@media (width >= 960px) {
+  :root[data-boot-panel="shown"] {
+    --boot-panel: var(--boot-width);
+  }
+}
+@media (width >= 1080px) {
+  :root[data-boot-panel=""] {
+    --boot-panel: var(--boot-width);
   }
 }
 :root:not([data-boot-banner]) #boot .boot-banner {
@@ -80,6 +100,7 @@
 @variant phone {
   :root[data-boot] #boot {
     @apply bg-panel p-0;
+    --boot-panel: 0px;
     padding-top: env(safe-area-inset-top, 0px);
     &::before,
     &::after {
