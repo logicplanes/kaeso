@@ -47,7 +47,8 @@ export function OpensWhenReady({ ready, children }: { ready: boolean; children: 
     box.current?.querySelector("button")?.click();
   };
   useEffect(() => {
-    if (ready && held.current === "over") open();
+    // The library's own code may have come in the same draw: then the button gets what answers a press only after this effect.
+    if (ready && held.current === "over") queueMicrotask(open);
   }, [ready]);
   const hold = (e: SyntheticEvent, press: "down" | "over") => {
     e.preventDefault();
