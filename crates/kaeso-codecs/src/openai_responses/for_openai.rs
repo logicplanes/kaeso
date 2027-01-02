@@ -399,16 +399,30 @@ fn without_updates(r: &mut GenerateRequest) {
 /// reasoning leaves the effort unset.
 pub const PERSISTENT_EFFORT: &str = "disabled";
 
+/// Whether the conversation changes the effort; otherwise [`apply_effort_changes`] changes nothing.
+pub fn changes_effort(r: &GenerateRequest) -> bool {
+    r.messages.iter().any(|m| update(m).is_some())
+}
+
+/// Whether the conversation changes to [`PERSISTENT_EFFORT`]; otherwise
+/// [`settle_persistent_effort`] changes nothing.
+pub fn changes_to_persistent_effort(r: &GenerateRequest) -> bool {
+    r.messages.iter().any(to_persistent)
+}
+
+fn to_persistent(m: &Message) -> bool {
+    update(m).is_some_and(|effort| effort == PERSISTENT_EFFORT)
+}
+
 /// Makes [`PERSISTENT_EFFORT`] the request's effort when the conversation changed to it last, for the
 /// gateway to leave out, so that no effort from before the change counts. A change to it before
 /// another one goes.
 pub fn settle_persistent_effort(r: &mut GenerateRequest) {
-    let to_it = |m: &Message| update(m).is_some_and(|effort| effort == PERSISTENT_EFFORT);
     let last = r.messages.iter().rev().find(|m| update(m).is_some());
-    if last.is_some_and(to_it) {
+    if last.is_some_and(to_persistent) {
         apply_effort_changes(r);
-    } else if r.messages.iter().any(to_it) {
-        r.messages = without(std::mem::take(&mut r.messages), to_it);
+    } else if changes_to_persistent_effort(r) {
+        r.messages = without(std::mem::take(&mut r.messages), to_persistent);
     }
 }
 

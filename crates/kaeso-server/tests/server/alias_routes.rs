@@ -209,6 +209,32 @@ async fn a_route_falls_back_when_its_model_is_overloaded_in_every_format() {
     }
 }
 
+// What a step changes for its own model stays its own: the next step starts from the app's request.
+#[tokio::test]
+async fn a_step_sends_what_the_app_asked_for_whatever_the_step_before_it_changed() {
+    let env = env().await;
+    let gpt = model_id(&env, "gpt-4o").await;
+    let claude = model_id(&env, "claude-haiku-4-5").await;
+    alias(&env, "sturdy", with_fallback(&gpt, model_step(&claude))).await;
+    let mut body = messages("sturdy", "Hi [mock:fail=gpt-4o overloaded]");
+    body["max_tokens"] = json!(30_000);
+    body["stop_sequences"] = json!(["END"]);
+    let r = call(&env, "/v1/messages", Some(&env.key), true, Some(body)).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let sent: Vec<Value> = env.mock.received().iter().map(|r| r.json()).collect();
+    let [first, second] = &sent[..] else {
+        panic!("{sent:?}");
+    };
+    assert_eq!(first["model"], "gpt-4o");
+    let limit = ["max_output_tokens", "max_completion_tokens", "max_tokens"]
+        .iter()
+        .find_map(|field| first[field].as_u64());
+    assert!(limit.is_some_and(|l| l < 30_000), "{first}");
+    assert_eq!(second["model"], "claude-haiku-4-5");
+    assert_eq!(second["max_tokens"], 30_000, "{second}");
+    assert_eq!(second["stop_sequences"], json!(["END"]), "{second}");
+}
+
 #[tokio::test]
 async fn a_route_that_works_names_the_one_step_it_tried() {
     let env = env().await;

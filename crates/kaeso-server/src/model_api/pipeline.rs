@@ -2914,8 +2914,7 @@ async fn attempt_with(
     key: Option<Uuid>,
 ) -> Result<Done, Failure> {
     let began = tokio::time::Instant::now();
-    let (shared, own) = (Arc::clone(app_req), (**app_req).clone());
-    let tried = in_box(|| attempt(state, rec, sh, entry, shared, own, at, key)).await;
+    let tried = in_box(|| attempt(state, rec, sh, entry, Arc::clone(app_req), at, key)).await;
     if !matches!(&tried, Err(f) if f.renewed) {
         return tried;
     }
@@ -2925,8 +2924,7 @@ async fn attempt_with(
         again: Some(left.saturating_sub(began.elapsed())),
         ..at
     };
-    let (shared, own) = (Arc::clone(app_req), (**app_req).clone());
-    in_box(|| attempt(state, rec, sh, entry, shared, own, at, key)).await
+    in_box(|| attempt(state, rec, sh, entry, Arc::clone(app_req), at, key)).await
 }
 
 fn is_router(state: &AppState, entry: &Entry) -> bool {
@@ -3137,10 +3135,11 @@ async fn attempt(
     sh: &Shared<'_>,
     entry: &Entry,
     app_req: Arc<Request>,
-    mut req: Request,
     at: TryAt,
     member: Option<Uuid>,
 ) -> Result<Done, Failure> {
+    // What this try sends: the app's request, and from its first change on a copy of its own.
+    let mut req = Arc::clone(&app_req);
     let TryAt {
         step_timeout,
         effort_later,
@@ -3191,16 +3190,16 @@ async fn attempt(
         o.chosen_model = None;
         o.on_own_key = false;
     }
-    if effort_later {
-        capability::refuse_effort(&mut req, ingress, &eff)
+    if effort_later && capability::effort_at(&eff, ingress) == capability::EffortAt::Unwritten {
+        capability::refuse_effort(Arc::make_mut(&mut req), ingress, &eff)
             .map_err(|u| fail(Stage::Capability)(refused(u)))?;
     }
-    let mut plan = capability::prepare(&mut req, ingress, &eff)
+    let mut plan = capability::prepare_shared(&mut req, ingress, &eff)
         .map_err(|u| fail(Stage::Capability)(refused(u)))?;
     rec.outcome().egress = Some(plan.dialect);
     // A transcription model at chat completions bills the length of the audio it hears, and a
     // reranker the queries its provider counts; each step of a route sets this for its own model.
-    let heard = match &req {
+    let heard = match &*req {
         Request::Generate(g) => {
             let heard =
                 eff.transcribes_only && kaeso_core::cost::priced_by_input_length(&eff.fields);
@@ -3220,21 +3219,23 @@ async fn attempt(
     }
     // The provider gets the model's `upstream_model`, such as an Azure deployment's name, when
     // it has one.
-    let sent_model = eff.sent_model().to_owned();
-    match &mut req {
-        Request::Generate(g) | Request::CountTokens(g) => g.model.clone_from(&sent_model),
-        Request::Embed(e) => e.model.clone_from(&sent_model),
-        Request::Image(i) => i.model.clone_from(&sent_model),
-        Request::Speech(r) => r.model.clone_from(&sent_model),
-        Request::Transcription(r) => r.model.clone_from(&sent_model),
-        Request::Video(r) => r.model.clone_from(&sent_model),
-        Request::Decide(d) => d.model.clone_from(&sent_model),
-        Request::Rerank(r) => r.model.clone_from(&sent_model),
-        _ => {}
+    if req.model() != eff.sent_model() {
+        let sent_model = eff.sent_model().to_owned();
+        match Arc::make_mut(&mut req) {
+            Request::Generate(g) | Request::CountTokens(g) => g.model = sent_model,
+            Request::Embed(e) => e.model = sent_model,
+            Request::Image(i) => i.model = sent_model,
+            Request::Speech(r) => r.model = sent_model,
+            Request::Transcription(r) => r.model = sent_model,
+            Request::Video(r) => r.model = sent_model,
+            Request::Decide(d) => d.model = sent_model,
+            Request::Rerank(r) => r.model = sent_model,
+            _ => {}
+        }
     }
     let playground = rec.outcome().source == super::hooks::Source::Playground;
     let fetch = super::links::Fetch::of(&mut req, &eff.provider, &eff.model_id, playground);
-    if let Request::Image(r) = &req
+    if let Request::Image(r) = &*req
         && let Some(units) = rec.outcome().media.as_mut()
     {
         units.extended_prompt = eff
@@ -3248,7 +3249,17 @@ async fn attempt(
             .check_provider(eff.provider.id())
             .map_err(fail(Stage::Capability))?;
     }
-    if let Request::Generate(g) = &mut req
+    // Only Chat Completions asks a provider for a stream's usage.
+    if plan.dialect == DialectId::OpenAiChat
+        && let Request::Generate(g) = &*req
+        && matches!(
+            g.stream,
+            StreamMode::On {
+                include_usage: false,
+                ..
+            }
+        )
+        && let Request::Generate(g) = Arc::make_mut(&mut req)
         && let StreamMode::On { include_usage, .. } = &mut g.stream
     {
         *include_usage = true;
@@ -3359,7 +3370,10 @@ async fn attempt(
     if plan.dialect == DialectId::OpenAiResponses
         && eff.provider.responses().stores_responses
         && !keeping.as_ref().is_some_and(|k| k.records)
-        && let Request::Generate(g) = &mut req
+        && let Request::Generate(g) = &*req
+        && g.extras.is_from(DialectId::OpenAiResponses)
+        && kaeso_codecs::openai_responses::stored_state(g).store != Some(false)
+        && let Request::Generate(g) = Arc::make_mut(&mut req)
     {
         kaeso_codecs::openai_responses::without_store(g);
     }
@@ -3373,7 +3387,8 @@ async fn attempt(
                 api,
             }
         });
-        if let Request::Generate(g) = &mut req {
+        let req = Arc::make_mut(&mut req);
+        if let Request::Generate(g) = req {
             // OpenAI's API reads the change as the app wrote it, so an API key may still answer.
             plan.apply_effort_changes(g, ingress, &eff).map_err(|u| {
                 fail(Stage::NeedsApiKey {
@@ -3383,8 +3398,8 @@ async fn attempt(
                 })(refused(u))
             })?;
         }
-        let prepared = super::accounts::prepare(&mut req, a, eff.provider.name(), ingress)
-            .map_err(fail(stage))?;
+        let prepared =
+            super::accounts::prepare(req, a, eff.provider.name(), ingress).map_err(fail(stage))?;
         plan.dialect = prepared.dialect;
         plan.adapted.extend(prepared.adapted);
         if let Some((limit, field)) = prepared.output_limit {
@@ -3393,17 +3408,16 @@ async fn attempt(
         }
         rec.outcome().egress = Some(plan.dialect);
     }
-    if plan.dialect == DialectId::OpenAiResponses
-        && let Request::Generate(g) = &mut req
-    {
-        let fit =
-            kaeso_core::catalogue::capability::fit_responses(g, ingress, &eff, output_cap.take());
-        output_cap = fit.cap;
-        plan.adapted.extend(fit.adapted);
-        plan.left_out.extend(fit.left_out);
-        if output_cap.is_some() {
-            g.stream = StreamMode::on(true);
-        }
+    if plan.dialect == DialectId::OpenAiResponses && matches!(*req, Request::Generate(_)) {
+        capability::fit_shared(&mut req, |g| {
+            let fit = capability::fit_responses(g, ingress, &eff, output_cap.take());
+            output_cap = fit.cap;
+            plan.adapted.extend(fit.adapted);
+            plan.left_out.extend(fit.left_out);
+            if output_cap.is_some() {
+                g.to_mut().stream = StreamMode::on(true);
+            }
+        });
     }
     // A reply Kaeso ends itself is read as a stream, so the provider stops when Kaeso does.
     let streams_upstream = chatgpt.is_some() || output_cap.is_some();
@@ -3418,16 +3432,15 @@ async fn attempt(
         keeps_text,
     )
     .filter(|_| kind == RequestKind::Generate);
-    if let Some(c) = carry.filter(|c| !c.every)
-        && let Request::Generate(g) = &mut req
-    {
-        continuity::restore(state, c.key_id, g).await;
+    if let Some(c) = carry.filter(|c| !c.every) {
+        continuity::restore(state, c.key_id, &mut req).await;
     }
     // Reasoning put back is input the provider bills, so limits see it before admitting.
     let mut restored_bytes = sh.restored_text;
     if ingress == DialectId::OpenAiResponses
-        && let Request::Generate(g) | Request::CountTokens(g) = &mut req
+        && let Request::Generate(g) | Request::CountTokens(g) = &*req
         && kaeso_codecs::openai_responses::has_kept_reference(g)
+        && let Request::Generate(g) | Request::CountTokens(g) = Arc::make_mut(&mut req)
     {
         // A Responses provider that keeps nothing of this request can't look reasoning up by id.
         // A count stands for the generation it counts, which the provider would keep alike.
@@ -3498,9 +3511,9 @@ async fn attempt(
                 .any(|t| all.budgets_spend(caller, *t, timeouts.request, session.as_ref()))
         })
     {
-        let mut capped = req.clone();
+        let mut capped = Arc::clone(&req);
         if let Some(field) = kaeso_core::cost::cap_searches(
-            &mut capped,
+            Arc::make_mut(&mut capped),
             plan.dialect,
             eff.provider.responses(),
             &eff.fields,
@@ -3529,7 +3542,7 @@ async fn attempt(
     if !rec.admitted {
         if session.is_some() && sh.protection.is_on() {
             rec.outcome().watch_session = true;
-            if let Request::Generate(g) = &req {
+            if let Request::Generate(g) = &*req {
                 rec.outcome().agent_signals.step = kaeso_core::agent_protection::step(g);
             }
         }
@@ -3631,7 +3644,7 @@ async fn attempt(
                 worst,
                 spend_bounded,
                 unpriced,
-                sends_audio: match &req {
+                sends_audio: match &*req {
                     Request::Transcription(_) => true,
                     Request::Speech(s) => s.audio.is_some(),
                     Request::Generate(_) => heard,
@@ -3655,7 +3668,7 @@ async fn attempt(
     }
 
     if plan.estimates_count
-        && let Request::CountTokens(g) = &req
+        && let Request::CountTokens(g) = &*req
     {
         if entry.is_unavailable() {
             return Err(fail(Stage::Unserved(eff.model_id.clone()))(unserved(&eff)));
@@ -3673,9 +3686,13 @@ async fn attempt(
         if let Some(family) = &eff.family {
             ectx = ectx.with_family(family.clone());
         }
-        let mut generate = g.clone();
+        let mut generate = capability::Sent::Borrowed(g);
         // Anthropic's format needs an output limit, and OpenAI Responses refuses one below 16.
-        generate.sampling.max_output_tokens.get_or_insert(16);
+        generate
+            .to_mut()
+            .sampling
+            .max_output_tokens
+            .get_or_insert(16);
         if plan.dialect == DialectId::OpenAiResponses {
             let fit = kaeso_core::catalogue::capability::fit_responses(
                 &mut generate,
@@ -3685,7 +3702,7 @@ async fn attempt(
             );
             plan.left_out.extend(fit.left_out);
         }
-        let dialect = plan.dialect;
+        let (dialect, generate) = (plan.dialect, generate.into_owned());
         let (tokens, left_out) = off_thread(request_bytes, move || {
             let tokens = kaeso_core::estimate::input_tokens(&generate);
             let generate = Request::Generate(generate);
@@ -3905,7 +3922,9 @@ async fn attempt(
     let sent_req = if counted_at_provider(account, &eff.provider, plan.dialect) {
         Some(req)
     } else {
-        crate::off_thread::let_go(request_bytes, req);
+        if !Arc::ptr_eq(&req, &app_req) {
+            crate::off_thread::let_go(request_bytes, req);
+        }
         None
     };
     // After the response cache, which answers equal requests of different conversations.
@@ -3920,6 +3939,8 @@ async fn attempt(
             &mut encoded.headers,
         )
     });
+    // The app's request, and what was sent of it while the provider may be asked to count that. Two
+    // also when they are one: asking makes a copy, and so does another try that changes something.
     let kept = retained(1 + u64::from(sent_req.is_some()));
     let sent_bytes = encoded.body.len();
     let sent = u64::try_from(sent_bytes).unwrap_or(u64::MAX);
@@ -4140,13 +4161,12 @@ async fn attempt(
         credentials::taken(state, &credential);
     }
 
-    let started_req = Arc::clone(&app_req);
     let counter = InputCounter {
         state: state.clone(),
         credential: credential.clone(),
         provider: eff.provider.clone(),
         dialect: plan.dialect,
-        asked: sent_req.map(|req| (app_req, req)),
+        asked: sent_req,
         platform: platform.clone(),
         flags: ModelFlags::of(&plan),
         family: eff.family.clone(),
@@ -4188,8 +4208,7 @@ async fn attempt(
             })?;
             rec.replied = Some(Instant::now());
             let (mut reply, read) = reply;
-            if let Err(e) =
-                in_box(|| guard_reply(state, rec, sh, &started_req, &mut reply, None)).await
+            if let Err(e) = in_box(|| guard_reply(state, rec, sh, &app_req, &mut reply, None)).await
             {
                 record_usage(rec, &reply, counter).await;
                 return Err(fail(Stage::Guardrail)(e));
@@ -4348,7 +4367,7 @@ async fn attempt(
                 if let Some((reply, replaced)) = reply
                     && let mut reply = Reply::Generate(reply)
                     && let Err(e) = in_box(|| {
-                        guard_reply(state, rec, sh, &started_req, &mut reply, Some(&replaced))
+                        guard_reply(state, rec, sh, &app_req, &mut reply, Some(&replaced))
                     })
                     .await
                 {
@@ -4578,7 +4597,7 @@ async fn attempt(
                     eff: &eff,
                     credential: credential.id,
                     dialect,
-                    app: &started_req,
+                    app: &app_req,
                 };
                 let out = super::generations::register(state, rec, &started, generation)
                     .await
@@ -4623,7 +4642,7 @@ async fn attempt(
                     eff: &eff,
                     credential: credential.id,
                     dialect,
-                    app: &started_req,
+                    app: &app_req,
                     remix: sh.video.and_then(|v| v.remix.as_ref()),
                 };
                 let job = super::videos::register(state, rec, &started, job)
@@ -4662,8 +4681,7 @@ async fn attempt(
                     .await
                     .map_err(fail(Stage::Upstream))?;
             }
-            if let Err(e) =
-                in_box(|| guard_reply(state, rec, sh, &started_req, &mut reply, None)).await
+            if let Err(e) = in_box(|| guard_reply(state, rec, sh, &app_req, &mut reply, None)).await
             {
                 record_usage(rec, &reply, counter).await;
                 return Err(fail(Stage::Guardrail)(e));

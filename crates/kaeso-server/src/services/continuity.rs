@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use kaeso_codecs::continuity::{
     CarriedReasoning, ReasoningCollector, Resolved, Unresolved, referenced_tool_calls,
@@ -192,16 +193,22 @@ pub async fn keep(state: &AppState, key_id: Uuid, carried: &[CarriedReasoning]) 
     }
 }
 
-pub async fn restore(state: &AppState, key_id: Uuid, req: &mut GenerateRequest) -> usize {
-    if !enabled(state) {
-        return 0;
-    }
-    let ids = tool_calls_missing_reasoning(req);
+pub async fn restore(state: &AppState, key_id: Uuid, req: &mut Arc<Request>) -> usize {
+    let ids = match &**req {
+        Request::Generate(g) if enabled(state) => tool_calls_missing_reasoning(g),
+        _ => return 0,
+    };
     if ids.is_empty() {
         return 0;
     }
     let kept = lookup(state, key_id, ids).await;
-    let restored = restore_reasoning(req, &kept);
+    let restored = match &kept[..] {
+        [] => 0,
+        kept => match Arc::make_mut(req) {
+            Request::Generate(g) => restore_reasoning(g, kept),
+            _ => 0,
+        },
+    };
     count("restored", kept.len());
     restored
 }
