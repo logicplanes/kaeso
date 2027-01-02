@@ -1017,7 +1017,7 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
     }
 
     pub async fn invalidate_group(&self, group: &str) {
-        self.drop_group(group);
+        self.drop_group(group).await;
         if self
             .valkey
             .publish_invalidation(&format!("{}:{group}", self.name))
@@ -1033,8 +1033,8 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
         }
     }
 
-    fn drop_group(&self, group: &str) {
-        self.kept.drop_group(group);
+    async fn drop_group(&self, group: &str) {
+        self.kept.drop_group(group).await;
     }
 }
 
@@ -1360,7 +1360,7 @@ impl Caches {
                 Some(("ses", key)) => self.sessions.drop_local(key).await,
                 Some(("key", key)) => self.api_keys.drop_local(key).await,
                 Some(("opk", key)) => self.org_keys.drop_local(key).await,
-                Some(("cred", group)) => self.credentials.drop_group(group),
+                Some(("cred", group)) => self.credentials.drop_group(group).await,
                 Some((PROJECT_MODELS, key)) => self.project_models.drop_local(key).await,
                 Some(("plim3", key)) => self.project_limits.drop_local(key).await,
                 Some(("olim3", key)) => self.org_limits.drop_local(key).await,
@@ -1377,9 +1377,9 @@ impl Caches {
                 Some(("prv", key)) => self.prompt_versions.drop_local(key).await,
                 Some(("ptl", key)) => self.portal.drop_local(key).await,
                 Some(("ptok", key)) => self.portal_tokens.drop_local(key).await,
-                Some(("mcred", group)) => self.mcp_credentials.drop_group(group),
-                Some(("grd", group)) => self.guardrails.drop_group(group),
-                Some(("srcs", group)) => self.with_sources.drop_group(group),
+                Some(("mcred", group)) => self.mcp_credentials.drop_group(group).await,
+                Some(("grd", group)) => self.guardrails.drop_group(group).await,
+                Some(("srcs", group)) => self.with_sources.drop_group(group).await,
                 Some(("kpmr", _)) => self.kpmr_changed.notify_one(),
                 Some(("agtl", agent)) => {
                     if let Ok(id) = agent.parse() {
@@ -1589,7 +1589,7 @@ mod tests {
         assert_eq!(cache.recent("k"), None, "one entry is dropped");
 
         asked_again(&cache, "org:k").await;
-        cache.kept.drop_group("org");
+        cache.kept.drop_group("org").await;
         assert_eq!(cache.recent("org:k"), None, "its group is dropped");
 
         asked_again(&cache, "k").await;
@@ -1628,7 +1628,7 @@ mod tests {
                 .unwrap_or_else(|| panic!("kept"));
             match taken_out {
                 0 => cache.drop_local("k").await,
-                1 => cache.kept.drop_group("k"),
+                1 => cache.kept.drop_group("k").await,
                 2 => cache.kept.clear_subscribed(),
                 3 => cache.kept.clear(),
                 _ => {
@@ -1877,7 +1877,7 @@ mod tests {
             })
         };
         started.notified().await;
-        cache.drop_group("org");
+        cache.drop_group("org").await;
         release.notify_one();
         let served = loading.await.unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(
@@ -2067,7 +2067,7 @@ mod tests {
         let served = cache.get_or_refresh("org", "p:openai", refreshing).await;
         assert_eq!(served, Ok(Some(Arc::new("old".to_owned()))));
         started.notified().await;
-        cache.drop_group("org");
+        cache.drop_group("org").await;
         release.notify_one();
         let deadline = Instant::now() + Duration::from_secs(10);
         while cache.flights.lane("org:p:openai").await.try_lock().is_err() {

@@ -67,12 +67,10 @@ impl<V: Send + Sync + 'static> Kept<V> {
             memory: Cache::builder()
                 .max_capacity(capacity)
                 .time_to_live(TTL)
-                .support_invalidation_closures()
                 .build(),
             fallback: Cache::builder()
                 .max_capacity(capacity)
                 .time_to_live(UNSUBSCRIBED_TTL)
-                .support_invalidation_closures()
                 .build(),
             dropped: AtomicU64::new(0),
             recent: Recent::new(*SHARDS),
@@ -186,17 +184,33 @@ impl<V: Send + Sync + 'static> Kept<V> {
         self.fallback.invalidate(key).await;
     }
 
-    pub(super) fn drop_group(&self, group: &str) {
-        self.begin_drop();
-        for cache in [&self.memory as &dyn Groups, &self.fallback] {
-            cache.drop_group(format!("{group}:"));
+    pub(super) async fn drop_group(self: &Arc<Self>, group: &str) {
+        let (kept, prefix) = (self.clone(), format!("{group}:"));
+        // On its own, so that it goes on when the caller is gone before it is through.
+        let drops = tokio::spawn(async move {
+            kept.begin_drop();
+            drop_all_of(&kept.memory, &prefix).await;
+            drop_all_of(&kept.fallback, &prefix).await;
+            kept.recent.forget_all();
+        });
+        if drops.await.is_err() {
+            self.clear();
         }
-        self.recent.forget_all();
     }
 }
 
-// An entry dropped with others, or whose time is up, stays in the cache unseen until it is cleared
-// away. Writing over it would show it for a moment before its new value is there, so it goes first.
+// One by one. moka can drop entries by a rule too, but it may forget the rule while it clears up,
+// and then an entry that was written just before stays.
+async fn drop_all_of<T: Clone + Send + Sync + 'static>(cache: &Cache<String, T>, prefix: &str) {
+    let of_group = cache.iter().filter(|(key, _)| key.starts_with(prefix));
+    for key in of_group.map(|(key, _)| key).collect::<Vec<_>>() {
+        cache.invalidate(&*key).await;
+    }
+}
+
+// An entry dropped with all others, or whose time is up, stays in the cache unseen until it is
+// cleared away. Writing over it would show it for a moment before its new value is there, so it
+// goes first.
 async fn put<T: Clone + Send + Sync + 'static>(cache: &Cache<String, T>, key: String, entry: T) {
     if !cache.contains_key(&key) {
         cache.invalidate(&key).await;
@@ -229,21 +243,6 @@ impl<V: Send + Sync + 'static> Drops for Kept<V> {
         self.memory.invalidate_all();
         self.fallback.invalidate_all();
         self.recent.forget_all();
-    }
-}
-
-trait Groups {
-    fn drop_group(&self, prefix: String);
-}
-
-impl<T: Clone + Send + Sync + 'static> Groups for Cache<String, T> {
-    fn drop_group(&self, prefix: String) {
-        if self
-            .invalidate_entries_if(move |k, _| k.starts_with(&prefix))
-            .is_err()
-        {
-            self.invalidate_all();
-        }
     }
 }
 
@@ -529,9 +528,9 @@ mod tests {
         value
     }
 
-    async fn take_out(kept: &Kept<String>, how: u64) {
+    async fn take_out(kept: &Arc<Kept<String>>, how: u64) {
         match how {
-            0 => kept.drop_group("g"),
+            0 => kept.drop_group("g").await,
             1 => kept.clear_subscribed(),
             2 => kept.clear(),
             _ => kept.drop_one("g:k").await,
