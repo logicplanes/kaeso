@@ -4,7 +4,7 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::num::NonZeroUsize;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering, fence};
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
@@ -47,7 +47,7 @@ impl<V> Clone for Held<V> {
 pub(super) struct Kept<V: Send + Sync + 'static> {
     memory: Cache<String, Held<V>>,
     fallback: Cache<String, Arc<V>>,
-    // Moves before an entry is taken out, so that a load which began earlier isn't kept.
+    // Moves before an entry is taken out, so that what was read earlier isn't kept.
     dropped: AtomicU64,
     recent: Recent<V>,
     subscription: Arc<Subscription>,
@@ -56,6 +56,10 @@ pub(super) struct Kept<V: Send + Sync + 'static> {
 /// How often entries had been taken out when a caller began to look for one.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct Looked(u64);
+
+/// How often entries were about to be taken out when a caller began to read one from elsewhere.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) struct Dropped(u64);
 
 impl<V: Send + Sync + 'static> Kept<V> {
     pub(super) fn new(capacity: u64, subscription: Arc<Subscription>) -> Arc<Kept<V>> {
@@ -128,11 +132,20 @@ impl<V: Send + Sync + 'static> Kept<V> {
         self.memory.iter()
     }
 
-    /// Moves whenever an entry is about to be taken out.
-    pub(super) fn dropped(&self) -> u64 {
-        self.dropped.load(Ordering::Acquire)
+    /// Before a value to [`Kept::keep`] is read. Moves whenever an entry is about to be taken out.
+    pub(super) fn dropped(&self) -> Dropped {
+        Dropped(self.dropped.load(Ordering::Acquire))
     }
 
+    // The fence and the one in `keep` leave no gap between them: either the entry is there already
+    // and taken out, or the one who keeps it finds that this moved.
+    fn begin_drop(&self) {
+        self.dropped.fetch_add(1, Ordering::AcqRel);
+        fence(Ordering::SeqCst);
+    }
+
+    /// Keeps `value`, unless an entry was taken out since `dropped`: that may have been because of
+    /// a change to what the caller read, such as a credential replaced meanwhile.
     pub(super) async fn keep(
         &self,
         key: String,
@@ -140,7 +153,11 @@ impl<V: Send + Sync + 'static> Kept<V> {
         seen: Seen,
         left: Duration,
         warm: Arc<Warm<V>>,
+        dropped: Dropped,
     ) {
+        if self.dropped() != dropped {
+            return;
+        }
         if !self.subscription.still(seen) {
             return self.keep_briefly(key, value).await;
         }
@@ -151,7 +168,11 @@ impl<V: Send + Sync + 'static> Kept<V> {
             warm,
             brief: false,
         };
-        self.memory.insert(key, held).await;
+        self.memory.insert(key.clone(), held).await;
+        fence(Ordering::SeqCst);
+        if self.dropped() != dropped {
+            self.memory.invalidate(&key).await;
+        }
     }
 
     pub(super) async fn keep_briefly(&self, key: String, value: Arc<V>) {
@@ -159,14 +180,14 @@ impl<V: Send + Sync + 'static> Kept<V> {
     }
 
     pub(super) async fn drop_one(&self, key: &str) {
-        self.dropped.fetch_add(1, Ordering::AcqRel);
+        self.begin_drop();
         let _dropped = self.recent.forgets(key.to_owned());
         self.memory.invalidate(key).await;
         self.fallback.invalidate(key).await;
     }
 
     pub(super) fn drop_group(&self, group: &str) {
-        self.dropped.fetch_add(1, Ordering::AcqRel);
+        self.begin_drop();
         for cache in [&self.memory as &dyn Groups, &self.fallback] {
             cache.drop_group(format!("{group}:"));
         }
@@ -189,13 +210,13 @@ impl<V: Send + Sync + 'static> Drops for Kept<V> {
     }
 
     fn clear_subscribed(&self) {
-        self.dropped.fetch_add(1, Ordering::AcqRel);
+        self.begin_drop();
         self.memory.invalidate_all();
         self.recent.forget_all();
     }
 
     fn clear(&self) {
-        self.dropped.fetch_add(1, Ordering::AcqRel);
+        self.begin_drop();
         self.memory.invalidate_all();
         self.fallback.invalidate_all();
         self.recent.forget_all();
@@ -483,5 +504,100 @@ mod tests {
                 through.store(change, Ordering::Release);
             }
         });
+    }
+
+    fn kept() -> Arc<Kept<String>> {
+        let subscription = Arc::new(Subscription::default());
+        subscription.set(true);
+        Kept::new(1_000, subscription)
+    }
+
+    async fn keep(kept: &Kept<String>, value: u64, dropped: Dropped) -> Arc<String> {
+        let (value, seen) = (Arc::new(value.to_string()), kept.subscription.seen());
+        let warm = Warm::new();
+        kept.keep("g:k".into(), value.clone(), seen, TTL, warm, dropped)
+            .await;
+        value
+    }
+
+    async fn take_out(kept: &Kept<String>, how: u64) {
+        match how {
+            0 => kept.drop_group("g"),
+            1 => kept.clear_subscribed(),
+            2 => kept.clear(),
+            _ => kept.drop_one("g:k").await,
+        }
+    }
+
+    async fn found(kept: &Kept<String>) -> Option<Arc<String>> {
+        if let Some(value) = kept.recent("g:k") {
+            return Some(value);
+        }
+        let looked = kept.looked();
+        let held = kept.get("g:k", kept.subscription.seen()).await?;
+        kept.note("g:k", &held, looked);
+        Some(held.value)
+    }
+
+    #[tokio::test]
+    async fn what_was_read_before_an_entry_was_taken_out_is_not_kept() {
+        for subscribed in [true, false] {
+            let kept = kept();
+            for how in 0..4 {
+                kept.subscription.set(subscribed);
+                let dropped = kept.dropped();
+                take_out(&kept, how).await;
+                keep(&kept, 1, dropped).await;
+                assert_eq!(found(&kept).await, None, "{how}, {subscribed}");
+                let new = keep(&kept, 2, kept.dropped()).await;
+                assert_eq!(found(&kept).await, Some(new), "{how}, {subscribed}");
+                take_out(&kept, 2).await;
+            }
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn an_entry_taken_out_while_it_is_kept_is_gone() {
+        let kept = kept();
+        for round in 0..20_000 {
+            let dropped = kept.dropped();
+            let (keeps, takes) = (kept.clone(), kept.clone());
+            let keeps = tokio::spawn(async move { keep(&keeps, round, dropped).await });
+            let takes = tokio::spawn(async move { take_out(&takes, round % 32).await });
+            assert!(keeps.await.is_ok() && takes.await.is_ok());
+            assert_eq!(found(&kept).await, None, "round {round}");
+        }
+    }
+
+    // As above, with the cache itself: an entry leaves it before the shards are visited, or a
+    // reader could still get it there and note it again.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn nobody_finds_an_entry_after_it_was_taken_out_of_the_cache() {
+        const CHANGES: u64 = 20_000;
+        let (kept, through) = (kept(), Arc::new(AtomicU64::new(0)));
+        let readers: Vec<_> = (0..4)
+            .map(|_| {
+                let (kept, through) = (kept.clone(), through.clone());
+                tokio::spawn(async move {
+                    while through.load(Ordering::Acquire) < CHANGES {
+                        let least = through.load(Ordering::Acquire);
+                        if let Some(value) = found(&kept).await {
+                            let value: u64 = value.parse().unwrap_or_default();
+                            assert!(value >= least, "{value} after {least} was through");
+                        }
+                    }
+                })
+            })
+            .collect();
+        // A value somebody still holds must not be found either.
+        let mut alive = Vec::new();
+        for change in 1..=CHANGES {
+            alive.push(keep(&kept, change - 1, kept.dropped()).await);
+            take_out(&kept, change % 32).await;
+            through.store(change, Ordering::Release);
+        }
+        for reader in readers {
+            assert!(reader.await.is_ok());
+        }
     }
 }

@@ -17,7 +17,7 @@ use kaeso_store::valkey::{Invalidation, Valkey};
 
 mod kept;
 
-use kept::{Drops, Held, Kept};
+use kept::{Dropped, Drops, Held, Kept};
 
 pub const TTL: Duration = Duration::from_secs(30);
 
@@ -590,7 +590,7 @@ where
             match self.valkey_get(key).await {
                 Some(Shared::Found(v, left)) => {
                     let v = Arc::new(v);
-                    self.remember(key, v.clone(), seen, left).await;
+                    self.remember(key, v.clone(), seen, left, dropped).await;
                     return Ok(Some(v));
                 }
                 Some(Shared::Missing(v)) => version = Some(v),
@@ -609,8 +609,8 @@ where
             _ => true,
         };
         // An invalidation that came during the fill's round trip wins, as one during the load does.
-        if kept && self.kept.dropped() == dropped {
-            self.remember(key, value.clone(), seen, TTL).await;
+        if kept {
+            self.remember(key, value.clone(), seen, TTL, dropped).await;
         }
         drop(flight);
         Ok(Some(value))
@@ -633,9 +633,8 @@ where
         // Another instance may have refreshed the shared entry already; then it is enough.
         let version = match self.valkey_get(&key).await {
             Some(Shared::Found(value, left)) if left > self.fresh_enough() => {
-                if self.kept.dropped() == dropped {
-                    self.kept.keep(key, Arc::new(value), seen, left, warm).await;
-                }
+                let value = Arc::new(value);
+                self.kept.keep(key, value, seen, left, warm, dropped).await;
                 drop(flight);
                 return;
             }
@@ -653,8 +652,8 @@ where
                     Some(v) => self.valkey_fill(&key, &value, &v).await,
                     None => true,
                 };
-                if kept && self.kept.dropped() == dropped {
-                    self.kept.keep(key, value, seen, TTL, warm).await;
+                if kept {
+                    self.kept.keep(key, value, seen, TTL, warm, dropped).await;
                 }
             }
             Ok(Some(_)) => {}
@@ -667,9 +666,16 @@ where
         drop(flight);
     }
 
-    async fn remember(&self, key: &str, value: Arc<V>, seen: Seen, left: Duration) {
+    async fn remember(
+        &self,
+        key: &str,
+        value: Arc<V>,
+        seen: Seen,
+        left: Duration,
+        dropped: Dropped,
+    ) {
         self.kept
-            .keep(key.to_owned(), value, seen, left, Warm::new())
+            .keep(key.to_owned(), value, seen, left, Warm::new(), dropped)
             .await;
     }
 
@@ -916,7 +922,8 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
         let undisturbed = self.subscription.still(seen) && self.kept.dropped() == dropped;
         match loaded {
             Ok(Some(value)) if undisturbed => {
-                self.kept.keep(key, Arc::new(value), seen, TTL, warm).await;
+                let value = Arc::new(value);
+                self.kept.keep(key, value, seen, TTL, warm, dropped).await;
             }
             Ok(None) if undisturbed => self.kept.drop_one(&key).await,
             Ok(_) => {}
@@ -1002,13 +1009,8 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
             return Ok(None);
         };
         let value = Arc::new(value);
-        // An invalidation during the load may have dropped what it read, such as a
-        // credential replaced meanwhile: serve it to this caller only.
-        if self.kept.dropped() != dropped {
-            return Ok(Some(value));
-        }
         self.kept
-            .keep(key, value.clone(), seen, TTL, Warm::new())
+            .keep(key, value.clone(), seen, TTL, Warm::new(), dropped)
             .await;
         drop(flight);
         Ok(Some(value))
@@ -1599,7 +1601,8 @@ mod tests {
 
         asked_again(&cache, "k").await;
         let (new, seen) = (Arc::new("new".to_owned()), subscription.seen());
-        cache.remember("k", new.clone(), seen, TTL).await;
+        let dropped = cache.kept.dropped();
+        cache.remember("k", new.clone(), seen, TTL, dropped).await;
         assert_eq!(cache.recent("k"), None, "it was loaded again");
         assert_eq!(cache.cached("k").await, Some(new));
 
@@ -1629,7 +1632,8 @@ mod tests {
                 3 => cache.kept.clear(),
                 _ => {
                     let new = Arc::new("new".to_owned());
-                    cache.remember("k", new, subscription.seen(), TTL).await;
+                    let (seen, dropped) = (subscription.seen(), cache.kept.dropped());
+                    cache.remember("k", new, seen, TTL, dropped).await;
                 }
             }
             cache.kept.note("k", &held, looked);
@@ -1789,9 +1793,8 @@ mod tests {
         let cache = cache(&subscription);
         let seen = subscription.seen();
         let shared = Arc::new("read from valkey".to_owned());
-        cache
-            .remember("k", shared, seen, Duration::from_secs(5))
-            .await;
+        let (left, dropped) = (Duration::from_secs(5), cache.kept.dropped());
+        cache.remember("k", shared, seen, left, dropped).await;
         let served = cache
             .get_or_refresh("k", || async { Ok::<_, String>(Some("v1".to_owned())) })
             .await;
@@ -1827,6 +1830,7 @@ mod tests {
             Arc::new("old".to_owned()),
             seen,
             Duration::from_secs(1),
+            here.kept.dropped(),
         )
         .await;
         let loads = Arc::new(AtomicUsize::new(0));
