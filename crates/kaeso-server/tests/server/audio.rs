@@ -6,6 +6,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use common::v1::{Answer, Env, call};
 use http_body_util::BodyExt;
+use kaeso_server::services::usage::{Price, media_sums};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -953,7 +954,7 @@ async fn a_request_refused_before_the_provider_costs_nothing() {
     let (_, cost) = kaeso_server::services::usage::costed(&o);
     assert_eq!(cost, rust_decimal::Decimal::ZERO);
     assert!(kaeso_server::services::usage::cost_known(&o));
-    assert_eq!(kaeso_server::services::usage::media_sums(&o).characters, 0);
+    assert_eq!(media_sums(&o, Price::of(&o)).characters, 0);
 
     let r = elevenlabs(
         &env,
@@ -982,7 +983,7 @@ async fn a_request_refused_before_its_model_is_known_logs_no_media() {
     let o = outcome(&env).await;
     assert_eq!(o.model_id, None);
     assert_eq!(o.media, None, "{:?}", o.media);
-    assert_eq!(kaeso_server::services::usage::media_sums(&o).characters, 0);
+    assert_eq!(media_sums(&o, Price::of(&o)).characters, 0);
 }
 
 #[tokio::test]
