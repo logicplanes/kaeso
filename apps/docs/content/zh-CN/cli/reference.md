@@ -638,6 +638,7 @@ kaeso --json --events up
 | `never_back` | 安装已是更新的版本 | `installed`、`version` |
 | `update_running` | 更新器正在安装版本 | `version`、`step` |
 | `local_servers_unreachable` | 此 Docker 的容器无法访问这台电脑 | |
+| `local_servers_not_in_effect` | 选择已保存，但网关可能仍按之前的设置运行 | |
 | `cancelled` | 命令已取消 | |
 
 ## 退出码

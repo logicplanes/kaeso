@@ -64,6 +64,7 @@ pub enum Reason {
     NeverBack,
     UpdateRunning,
     LocalServersUnreachable,
+    LocalServersNotInEffect,
     Cancelled,
 }
 

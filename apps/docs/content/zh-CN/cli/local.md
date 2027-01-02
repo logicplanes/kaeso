@@ -88,10 +88,17 @@ Linux 上的 [rootless Docker](https://docs.docker.com/engine/security/rootless/
 
 Docker 自身的两项设置可以打通这条路：
 
-1. 在 `~/.config/docker/daemon.json` 中写明代表您电脑的地址：
+1. 查看此 Docker 使用哪个网络驱动。`docker version` 在 `rootlesskit` 下以 `NetworkDriver` 给出。每个驱动用各自的地址代表您的电脑：
+
+   | `NetworkDriver` | 地址 |
+   | --- | --- |
+   | `gvisor-tap-vsock` | `10.0.2.1` |
+   | `slirp4netns`、`pasta` | `10.0.2.2` |
+
+   在 `~/.config/docker/daemon.json` 中写明该地址：
 
    ```json
-   { "host-gateway-ips": ["10.0.2.2"] }
+   { "host-gateway-ips": ["10.0.2.1"] }
    ```
 
 2. 让该地址通向您的电脑。运行 `systemctl --user edit docker` 并添加：

@@ -697,6 +697,33 @@ describe("an install on this computer", () => {
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
 
+  it("asks no longer once another install has the name", async () => {
+    const { shell, tell } = show({ installs: [HERE] }, listed);
+    await menu(/servers/);
+    expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+    tell(localOf({ installs: [{ ...HERE, address: "http://localhost:9090" }] }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(shell.localSetServers).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["port_taken", /Quit it, then try again/],
+    ["did_not_start", /The logs say why/],
+    [null, /Kaeso reports/],
+  ] as const)("says that a choice may not count yet after a failure: %s", async (reason, words) => {
+    const notes = [failure("local_servers_not_in_effect")];
+    const work = working({ action: "local-servers", phase: "failed", failure: failure(reason), notes });
+    show({ installs: [HERE], work: { local: work } }, unreachable);
+    expect(await screen.findByText(words)).toHaveTextContent(/Until Kaeso restarts, what was chosen before about servers on this computer may still count/);
+  });
+
+  it("says when a start can't reach the servers here any more", async () => {
+    const steps = stepsUpTo("gateway", null, ["docker", "databases", "gateway", "answer"]);
+    const work = working({ action: "start", steps, notes: [failure("local_servers_unreachable")] });
+    show({ installs: [HERE], work: { local: work } }, connecting);
+    expect(await screen.findByText(/stay out of reach for now/)).toBeInTheDocument();
+  });
+
   it("says what its Docker leads to, and nothing of a restart while it is stopped", async () => {
     show({ check: { ...check, local_servers: "open" }, installs: [{ ...HERE, state: "stopped" }] }, listed);
     await menu(/servers/);

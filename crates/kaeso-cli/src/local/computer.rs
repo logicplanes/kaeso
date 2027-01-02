@@ -4,13 +4,16 @@ use std::time::Duration;
 
 use clap::ArgMatches;
 use serde_json::{Value, json};
+use tokio::io::AsyncReadExt;
 use tokio::net::TcpListener;
+use uuid::Uuid;
 
 use crate::commands::{Ctx, confirmed};
 use crate::error::{Code, Failure, Outcome, Reason};
 use crate::files;
 use crate::i18n::tr;
 use crate::output::Reply;
+use crate::stop::stopped;
 
 use super::docker::{self, Engine, Stopped};
 use super::install::{self, Computer, Install, Override};
@@ -21,6 +24,7 @@ use super::up::{self, TakeBack};
 use super::{chosen, home, string, updater};
 
 const LOOKED_UP_WITHIN: Duration = Duration::from_secs(60);
+const SAID_WITHIN: Duration = Duration::from_millis(500);
 
 // Whether an install's custom providers and MCP servers reach servers on this computer. Its
 // compose.override.yaml says so itself: only what kaeso wrote there is read and written again.
@@ -131,7 +135,16 @@ pub(super) fn offered(engine: Option<&Engine>) -> Option<&'static str> {
 
 // Asked in a container, as the gateway will ask. An engine in a virtual machine knows the name
 // itself, and its own gateway would be that machine. One right on this computer has to be told it.
-async fn find(install: &Install, engine: &Engine) -> Outcome<Option<Computer>> {
+async fn find(ctx: &Ctx, install: &Install, engine: &Engine) -> Outcome<Option<Computer>> {
+    let found = look_up(install, engine).await?;
+    // One that was cut off found nothing, and that says nothing about the address.
+    if ctx.stop.is_asked() {
+        return Err(stopped());
+    }
+    Ok(found)
+}
+
+async fn look_up(install: &Install, engine: &Engine) -> Outcome<Option<Computer>> {
     let (_, console) = up::images(install).await?;
     let mapped = !engine.desktop;
     let mut args = vec!["run", "--rm", "--log-driver", "none"];
@@ -163,19 +176,36 @@ async fn reaches(console: &str, address: Ipv4Addr) -> Outcome<bool> {
     let Ok(here) = server.local_addr() else {
         return Ok(false);
     };
-    let url = format!("http://{address}:{}/", here.port());
+    let asked_for = Uuid::now_v7().simple();
+    let url = format!("http://{address}:{}/{asked_for}", here.port());
+    let request = format!("GET /{asked_for} ");
     let mut args = vec!["run", "--rm", "--log-driver", "none"];
     args.extend(["--entrypoint", "wget", console]);
     args.extend(["-q", "-Y", "off", "-T", "3", "-O", "/dev/null", &url]);
     let mut asks = pin!(docker::run_within(LOOKED_UP_WITHIN, &args));
-    let came = tokio::select! {
+    tokio::select! {
         biased;
-        came = server.accept() => came.is_ok(),
+        () = heard(&server, request.as_bytes()) => {}
         ran = &mut asks => return ran.map(|_| false),
-    };
+    }
     drop(server);
     asks.await?;
-    Ok(came)
+    Ok(true)
+}
+
+// Ends once somebody asks for exactly that. Anybody can connect meanwhile, and only the container
+// knows what to ask for.
+async fn heard(server: &TcpListener, request: &[u8]) {
+    loop {
+        let Ok((mut guest, _)) = server.accept().await else {
+            return std::future::pending().await;
+        };
+        let mut said = vec![0; request.len()];
+        let read = tokio::time::timeout(SAID_WITHIN, guest.read_exact(&mut said)).await;
+        if matches!(read, Ok(Ok(_))) && said == request {
+            return;
+        }
+    }
 }
 
 fn not_found(engine: &Engine) -> Failure {
@@ -221,6 +251,7 @@ fn not_in_effect(install: &Install) -> Failure {
         "`kaeso restart -i {name}` setzt sie in Kraft.",
         "`kaeso restart -i {name}` 可使其生效。"
     ))
+    .because(Reason::LocalServersNotInEffect)
 }
 
 fn consequence(engine: &Engine) -> String {
@@ -266,7 +297,7 @@ fn note(ctx: &Ctx, failure: &Failure) {
 
 // For an install that is being made: it starts either way.
 pub(super) async fn allow(ctx: &Ctx, install: &Install, engine: &Engine) -> Outcome<()> {
-    let found = find(install, engine).await?;
+    let found = find(ctx, install, engine).await?;
     let changed = change(install, found)?;
     let name = &install.name;
     let failure = match found {
@@ -296,7 +327,7 @@ pub(super) async fn follow(ctx: &Ctx, install: &Install, engine: &Engine) -> Out
     let Access::On(known) = Access::of(install)? else {
         return Ok(());
     };
-    let found = find(install, engine).await?;
+    let found = find(ctx, install, engine).await?;
     if found == Some(known) || !change(install, found)? {
         return Ok(());
     }
@@ -447,7 +478,7 @@ pub(super) async fn servers(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let engine = docker::ready(ctx, Stopped::Starts).await?;
     home::checked(&install, &engine).await?;
     let computer = if on {
-        let found = find(&install, &engine).await?;
+        let found = find(ctx, &install, &engine).await?;
         Some(found.ok_or_else(|| not_found(&engine))?)
     } else {
         None
@@ -505,6 +536,8 @@ mod tests {
     use std::net::IpAddr;
 
     use kaeso_core::net::{is_link_local_or_metadata, is_public};
+    use tokio::io::AsyncWriteExt;
+    use tokio::net::TcpStream;
 
     use super::*;
 
@@ -540,6 +573,24 @@ mod tests {
         ] {
             assert_eq!(address_in(said), None, "{said}");
         }
+    }
+
+    #[tokio::test]
+    async fn only_who_knows_what_to_ask_for_is_heard() {
+        let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let here = server.local_addr().unwrap();
+        let say = async |said: &[u8]| {
+            let mut guest = TcpStream::connect(here).await.unwrap();
+            guest.write_all(said).await.unwrap();
+            guest
+        };
+        let within = async |time| tokio::time::timeout(time, heard(&server, b"GET /known ")).await;
+        let _silent = say(b"").await;
+        let _stranger = say(b"GET / HTTP/1.1\r\n\r\n").await;
+        assert!(within(SAID_WITHIN * 3).await.is_err());
+        let _silent = say(b"").await;
+        let _known = say(b"GET /known HTTP/1.1\r\n\r\n").await;
+        assert!(within(SAID_WITHIN * 20).await.is_ok());
     }
 
     #[test]

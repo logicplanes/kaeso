@@ -82,7 +82,7 @@ pnpm --filter kaeso-desktop app build
 
 应用使用它自带的 [`kaeso` 命令](../cli/local.md)，因此两者管理相同的部署：用 `kaeso up` 设置的部署会显示在应用中，反之亦然。应用不会把 `kaeso` 加入终端的路径；如需在终端中使用，请[安装该命令](../cli/install.md)。
 
-您在应用中设置的 Kaeso 无法访问这台电脑上的服务器（例如 LM Studio 或 Ollama），直到您允许它：在**选项**中开启**访问此电脑上的服务器**，或之后在同一菜单中开启。届时，其管理员可以访问[您电脑上的所有服务器](model-servers.md#在您自己的电脑上)。如果您手动修改过该部署文件夹中的 `compose.override.yaml`，该选项会变暗，请在该文件中更改。Linux 上的 [rootless Docker](../cli/local.md#rootless-docker) 需要先在其自身的设置中允许。
+您在应用中设置的 Kaeso 无法访问这台电脑上的服务器（例如 LM Studio 或 Ollama），直到您允许它：在**选项**中开启**访问此电脑上的服务器**，或之后在同一菜单中开启。届时，其管理员可以访问[您电脑上的所有服务器](model-servers.md#在您自己的电脑上)。如果您手动修改过该部署文件夹中的 `compose.override.yaml`，该选项会变暗，请在该文件中更改。在 Linux 上使用 rootless Docker 时，只有菜单中有此选项，并且需要先在 [Docker 自身的设置](../cli/local.md#rootless-docker)中允许。
 
 ## 添加实例
 

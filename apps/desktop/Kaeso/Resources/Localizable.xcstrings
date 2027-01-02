@@ -3652,7 +3652,7 @@
       }
     },
     "Servers on this Mac stay out of reach for now.\nYou can allow them later in the Instance menu." : {
-      "comment" : "Under the heading “Setting up Kaeso”, when Docker gives no way to them.",
+      "comment" : "Under the heading of a set-up or a start, when Docker gives no way to them.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -5007,6 +5007,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在解压…"
+          }
+        }
+      }
+    },
+    "Until Kaeso restarts, what was chosen before about servers on this Mac may still count." : {
+      "comment" : "On the page of a failure, when “Reach Servers on This Mac” was changed and the restart for it failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bis Kaeso neu startet, gilt für Server auf diesem Mac womöglich noch die vorherige Wahl."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Kaeso 重新启动之前，此前对此 Mac 上服务器的选择可能仍然有效。"
           }
         }
       }

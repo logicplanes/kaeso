@@ -258,7 +258,12 @@ final class LocalInstances {
         case .update: host.update(name)
         case .whatsNew(let version): openURL(Self.notes(of: version))
         case .updateAutomatically: store.setUpdatesItself(instance.id, instance.updatesItself != true)
-        case .reachServers(.off, let restarts): confirmServers(instance, restarts) { [weak self] in self?.host.reachServers(name, true) }
+        case .reachServers(.off, let restarts): 
+            // The yes is for the install the question named, and by then another can have its name.
+            let url = host[name]?.url
+            confirmServers(instance, restarts) { [weak self] in
+                if let self, host[name]?.url == url { host.reachServers(name, true) }
+            }
         case .reachServers(.on, _): host.reachServers(name, false)
         case .reachServers(.byHand, _): break
         case .showLogs: showLogs(instance)

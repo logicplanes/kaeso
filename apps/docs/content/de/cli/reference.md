@@ -638,6 +638,7 @@ Diese betreffen die Installation:
 | `never_back` | Die Installation ist auf einem neueren Release | `installed`, `version` |
 | `update_running` | Der Updater installiert gerade ein Release | `version`, `step` |
 | `local_servers_unreachable` | Die Container dieses Dockers können diesen Computer nicht erreichen | |
+| `local_servers_not_in_effect` | Die Wahl ist gespeichert, aber das Gateway läuft womöglich noch mit der vorherigen | |
 | `cancelled` | Der Befehl wurde abgebrochen | |
 
 ## Exit-Codes

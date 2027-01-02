@@ -52,7 +52,7 @@ struct InstallPage: View {
                     if await host.dockerArrives() { host.start(name) }
                 }
             } else {
-                FailureBody(words: words(for: trouble.failure), act: perform)
+                FailureBody(words: words(for: trouble), act: perform)
             }
         } else if stage == .opening {
             LocalHead(picture: .working, title: String(localized: "Opening “\(title)”"), text: String(localized: "“\(title)” is running on this Mac."))
@@ -61,8 +61,8 @@ struct InstallPage: View {
         }
     }
 
-    private func words(for failure: LocalFailure) -> FailureWords {
-        FailureWords(failure, at: .init(name: title, isNew: false, answers: host[name]?.state.answers ?? false, address: address, engine: host.check?.engine, freePort: nil))
+    private func words(for trouble: LocalTrouble) -> FailureWords {
+        FailureWords(trouble.failure, at: .init(name: title, isNew: false, answers: host[name]?.state.answers ?? false, address: address, engine: host.check?.engine, freePort: nil, keepsServers: trouble.serversNotInEffect))
     }
 
     private func perform(_ action: LocalAction) {
@@ -109,7 +109,7 @@ private struct ShortWork: View {
     let cancel: () -> Void
 
     var body: some View {
-        LocalHead(picture: .working, title: heading, text: work.line)
+        LocalHead(picture: .working, title: heading, text: work.serversNotice ?? work.line)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.updatesFrequently)
         if [.start, .open, .restart].contains(work.kind) {
@@ -139,7 +139,7 @@ private struct LongWork: View {
     let cancel: () -> Void
 
     var body: some View {
-        LocalHead(picture: .app, title: heading, text: String(localized: "The console opens by itself when it is done."))
+        LocalHead(picture: .app, title: heading, text: work.serversNotice ?? String(localized: "The console opens by itself when it is done."))
         StepList(work: work)
             .padding(.top, 24)
         Button(String(localized: "Cancel"), action: cancel)

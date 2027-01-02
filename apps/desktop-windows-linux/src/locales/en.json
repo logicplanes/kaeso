@@ -306,6 +306,8 @@
   "fail.steps.later": "Not now",
   "fail.updating.title": "An update is running",
   "fail.updating": "Kaeso is installing a new version right now.\nWait until it is done, then try again.",
+  "fail.serversNotYet": "Until Kaeso restarts, what was chosen before about servers on this computer may still count.",
+  "fail.serversNotYet.windows": "Until Kaeso restarts, what was chosen before about servers on this PC may still count.",
   "fail.halfway.title": "That stopped halfway",
   "fail.halfway": "What is done stays.\nTry again to go on from there.",
   "fail.delete.title": "“{name}” wasn’t deleted",

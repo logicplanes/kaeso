@@ -165,7 +165,7 @@ final class SetupModelTests: XCTestCase {
         model.act(.tryAgain)
         await until("the next try says so too") { directed.requests.count { $0 == .up(.usual, port: .first, localServers: true) } == 2 }
         directed.say(line: #"{"event":"note","reason":"local_servers_unreachable","message":"This Docker says no address.","hint":null,"details":null}"#)
-        await until("the page hears of it") { host.works[.usual]?.serversStayApart == true }
+        await until("the page hears of it") { host.works[.usual]?.serversNotice?.hasPrefix("Servers on this Mac stay out of reach") == true }
         directed.installs = [("local", "degraded", 8080, nil)]
         directed.servers = ["local": "off"]
         directed.say("did-not-start")

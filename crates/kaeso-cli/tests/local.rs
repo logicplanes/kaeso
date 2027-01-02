@@ -76,6 +76,7 @@ case "$*" in
     [ ! -f "$state/runner" ] || echo "runner1 $(cat "$state/runner")" ;;
   "ps "*) if [ -f "$state/listing" ]; then cat "$state/listing"; else listing "$4"; fi ;;
   "run --rm --log-driver none "*" --entrypoint getent "*" ahostsv4 host.docker.internal" | "run --rm --log-driver none --entrypoint getent "*" ahostsv4 host.docker.internal")
+    at lookup
     address="$(cat "$state/computer" 2>/dev/null)" || exit 2
     printf '%s  STREAM host.docker.internal\n%s  DGRAM\n%s  RAW\n' "$address" "$address" "$address" ;;
   "run --rm --log-driver none --entrypoint wget "*)

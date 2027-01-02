@@ -68,6 +68,7 @@ export type Reason =
   | "never_back"
   | "update_running"
   | "local_servers_unreachable"
+  | "local_servers_not_in_effect"
   | "cancelled";
 
 export interface Docker {

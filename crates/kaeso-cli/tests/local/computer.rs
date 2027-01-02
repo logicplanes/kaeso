@@ -1,6 +1,9 @@
+use std::process::Stdio;
+use std::time::Duration;
+
 use serde_json::{Value, json};
 
-use super::{Machine, free_port};
+use super::{Machine, Ran, events, free_port};
 
 const COMPUTER: &str = "172.17.0.1";
 
@@ -249,6 +252,50 @@ async fn a_restart_that_fails_says_that_the_choice_may_not_count_yet() {
         );
         assert_eq!(written(&machine), file, "{access}");
     }
+    machine.set("up-fails", "container kaeso-local-gateway-1 is unhealthy\n");
+    let told = events::told(&machine, &["local", "servers", "off"]).await;
+    assert!(
+        told.iter()
+            .any(|event| event["event"] == "note"
+                && event["reason"] == "local_servers_not_in_effect"),
+        "{told:?}"
+    );
+}
+
+// Ends the command as an app does, while it looks the address up.
+async fn cut_off(machine: &Machine, args: &[&str]) {
+    machine.set("at-lookup", "touch \"$state/looks-up\"; exec sleep 4\n");
+    let mut command = events::events(machine, args);
+    let mut child = command.stdin(Stdio::piped()).spawn().unwrap();
+    let input = child.stdin.take();
+    let looks_up = machine.fake.join("looks-up");
+    while !looks_up.exists() {
+        assert_eq!(child.try_wait().unwrap(), None, "it ended before it asked");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    drop(input);
+    let ran = Ran::of(child.wait_with_output().await.unwrap());
+    assert_eq!(ran.code, 11, "{}", ran.out);
+    std::fs::remove_file(machine.fake.join("at-lookup")).unwrap();
+    std::fs::remove_file(looks_up).unwrap();
+}
+
+#[tokio::test]
+async fn a_lookup_that_was_cut_off_takes_nothing_away() {
+    let (machine, port) = installed("computer-cancelled", &["--local-servers"]).await;
+    cut_off(&machine, &["restart"]).await;
+    assert_eq!(written(&machine), open(port, COMPUTER));
+
+    let machine = Machine::new("computer-cancelled-new").await;
+    machine.set("computer", COMPUTER);
+    let port = free_port();
+    let given = port.to_string();
+    let up = ["up", "--port", &given, "--local-servers"];
+    cut_off(&machine, &up).await;
+    assert!(!machine.install("local").join("master-keys").exists());
+    let again = machine.run(&up).await;
+    assert_eq!(again.code, 0, "{}", again.err);
+    assert_eq!(written(&machine), open(port, COMPUTER));
 }
 
 #[tokio::test]
@@ -314,10 +361,8 @@ mod rootless {
         assert_eq!(written(&machine), closed(port));
         assert!(!started(&machine));
 
-        let told = machine
-            .run(&["--json", "--events", "local", "servers", "on"])
-            .await;
-        let last: Value = serde_json::from_str(told.out.lines().last().unwrap()).unwrap();
+        let told = events::told(&machine, &["local", "servers", "on"]).await;
+        let last = told.last().unwrap();
         assert_eq!(last["event"], "failed");
         assert_eq!(last["error"]["reason"], "local_servers_unreachable");
     }
@@ -329,22 +374,12 @@ mod rootless {
         machine.set("computer", COMPUTER);
         let port = free_port();
         let given = port.to_string();
-        let up = machine
-            .run(&[
-                "--json",
-                "--events",
-                "up",
-                "--port",
-                &given,
-                "--local-servers",
-            ])
-            .await;
-        assert_eq!(up.code, 0, "{}", up.err);
-        let note: Value = up
-            .out
-            .lines()
-            .map(|line| serde_json::from_str::<Value>(line).unwrap())
-            .find(|line| line["reason"] == "local_servers_unreachable")
+        let up = ["up", "--port", &given, "--local-servers"];
+        let told = events::told(&machine, &up).await;
+        assert_eq!(told.last().unwrap()["event"], "done");
+        let note = told
+            .iter()
+            .find(|event| event["reason"] == "local_servers_unreachable")
             .unwrap();
         assert_eq!(note["event"], "note");
         assert_eq!(note["message"], UNREACHED);

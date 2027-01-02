@@ -638,6 +638,7 @@ These are about the install:
 | `never_back` | The install is on a newer release | `installed`, `version` |
 | `update_running` | The updater is installing a release | `version`, `step` |
 | `local_servers_unreachable` | This Docker's containers can't reach this computer | |
+| `local_servers_not_in_effect` | The choice is saved, but the gateway may still run with the one before | |
 | `cancelled` | The command was cancelled | |
 
 ## Exit codes

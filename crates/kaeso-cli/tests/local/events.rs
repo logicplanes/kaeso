@@ -155,6 +155,13 @@ async fn watch(machine: &Machine, mut command: Command, until: Until) -> Watched
     }
 }
 
+// Everything the command told until it ended by itself.
+pub(super) async fn told(machine: &Machine, args: &[&str]) -> Vec<Value> {
+    watch(machine, events(machine, args), Until::End)
+        .await
+        .events
+}
+
 fn after(seen: usize) -> String {
     format!("until [ -f \"$state/seen-{seen}\" ]; do sleep 0.02; done\n")
 }

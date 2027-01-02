@@ -88,10 +88,17 @@ Ein [Rootless-Docker](https://docs.docker.com/engine/security/rootless/) unter L
 
 Zwei Einstellungen von Docker selbst öffnen den Weg:
 
-1. Nennen Sie in `~/.config/docker/daemon.json` die Adresse, die für Ihren Computer steht:
+1. Sehen Sie nach, welchen Netzwerktreiber dieses Docker verwendet. `docker version` nennt ihn unter `rootlesskit` als `NetworkDriver`. Jeder hat eine eigene Adresse für Ihren Computer:
+
+   | `NetworkDriver` | Adresse |
+   | --- | --- |
+   | `gvisor-tap-vsock` | `10.0.2.1` |
+   | `slirp4netns`, `pasta` | `10.0.2.2` |
+
+   Nennen Sie diese Adresse in `~/.config/docker/daemon.json`:
 
    ```json
-   { "host-gateway-ips": ["10.0.2.2"] }
+   { "host-gateway-ips": ["10.0.2.1"] }
    ```
 
 2. Lassen Sie sie dorthin führen. Führen Sie `systemctl --user edit docker` aus und ergänzen Sie:

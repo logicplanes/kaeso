@@ -270,6 +270,47 @@ final class LocalInstancesTests: XCTestCase {
         XCTAssertEqual(places.last, .install(instance.id))
     }
 
+    func testAYesIsForTheInstallTheQuestionNamed() async throws {
+        var agree: (() -> Void)?
+        locals.confirmServers = { agree = $2 }
+        directed.servers = ["local": "off"]
+        await found(("local", "running", 8080, nil))
+        locals.perform(.reachServers(.off, restarts: true), on: store.instances[0])
+        await found(("local", "running", 9090, nil))
+        try XCTUnwrap(agree)()
+        XCTAssertTrue(locals.host.works.isEmpty)
+    }
+
+    func testASetUpTriedAgainFromItsPageKeepsWhatWasAllowedUntilItHasRun() async {
+        locals.host.setUp(.usual, port: .first, localServers: true)
+        for now in ["nothing yet", "off"] {
+            await until("it is under way") { directed.requests.last == .up(.usual, port: now == "off" ? nil : .first, localServers: true) }
+            directed.servers = now == "off" ? ["local": "off"] : [:]
+            directed.installs = [("local", "stopped", 8080, nil)]
+            directed.say("did-not-start")
+            await until("it fails") { locals.host.troubles[.usual] != nil }
+            locals.host.again(.usual)
+        }
+        await until("its first start has decided it") { directed.requests.last == .up(.usual, port: nil) }
+    }
+
+    func testAChoiceThatMayNotCountYetIsSaidOnTheFailuresPage() async throws {
+        directed.servers = ["local": "on"]
+        await found(("local", "running", 8080, nil))
+        locals.host.reachServers(.usual, false)
+        await asked(.localServers(.usual, on: false))
+        directed.say(line: #"{"event":"note","reason":"local_servers_not_in_effect","message":"","hint":null,"details":null}"#)
+        directed.say("did-not-start")
+        await until("it fails") { locals.host.troubles[.usual] != nil }
+        let trouble = try XCTUnwrap(locals.host.troubles[.usual])
+        XCTAssertTrue(trouble.serversNotInEffect)
+        let sentence = "Until Kaeso restarts, what was chosen before about servers on this Mac may still count."
+        XCTAssertTrue(FailureWords(trouble.failure, at: .init(name: "Local", isNew: false, address: "", keepsServers: true)).text.hasSuffix("\n\(sentence)"))
+        var unknown = LocalFailure(.other)
+        unknown.message = "Something new."
+        XCTAssertEqual(FailureWords(unknown, at: .init(name: "Local", isNew: false, address: "", keepsServers: true)).text, "\(sentence)\nKaeso reports:")
+    }
+
     func testWhatSomebodySetByHandIsExplainedAndLeftAlone() async throws {
         directed.servers = ["local": "by_hand", "work": "something_new"]
         await found(("local", "running", 8080, nil), ("work", "running", 8081, nil))

@@ -82,7 +82,7 @@ With **Install updates automatically** on, the app installs an update once it ha
 
 The app uses the [`kaeso` command](../cli/local.md) it carries, so both know the same installs: what you set up with `kaeso up` shows in the app, and the other way around. The app doesn't put `kaeso` on your terminal's path; [install the command](../cli/install.md) for that.
 
-A Kaeso you set up in the app can't reach servers on this computer, such as LM Studio or Ollama, until you allow it: with **Reach servers on this computer**, on Windows **Reach servers on this PC**, under **Options** or later in the same menu. Its admins can then reach [every server on your computer](model-servers.md#on-your-own-computer). When you changed `compose.override.yaml` in the install's folder by hand, the choice is dimmed, and you change it there. A [rootless Docker](../cli/local.md#rootless-docker) on Linux has to allow it in its own settings first.
+A Kaeso you set up in the app can't reach servers on this computer, such as LM Studio or Ollama, until you allow it: with **Reach servers on this computer**, on Windows **Reach servers on this PC**, under **Options** or later in the same menu. Its admins can then reach [every server on your computer](model-servers.md#on-your-own-computer). When you changed `compose.override.yaml` in the install's folder by hand, the choice is dimmed, and you change it there. With a rootless Docker on Linux, only the menu has the choice, and [Docker's own settings](../cli/local.md#rootless-docker) have to allow it first.
 
 ## Add an instance
 

@@ -306,6 +306,8 @@
   "fail.steps.later": "以后再说",
   "fail.updating.title": "正在更新",
   "fail.updating": "Kaeso 正在安装新版本。\n请等待完成，然后重试。",
+  "fail.serversNotYet": "在 Kaeso 重新启动之前，此前对此电脑上服务器的选择可能仍然有效。",
+  "fail.serversNotYet.windows": "在 Kaeso 重新启动之前，此前对此电脑上服务器的选择可能仍然有效。",
   "fail.halfway.title": "操作中途停止",
   "fail.halfway": "已完成的部分会保留。\n重试即可从该处继续。",
   "fail.delete.title": "未能删除“{name}”",

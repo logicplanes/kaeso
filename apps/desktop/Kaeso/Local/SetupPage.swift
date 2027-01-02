@@ -118,6 +118,7 @@ private struct Options: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.trailing, 8)
                 }
                 .toggleStyle(.switch)
                 .padding(.top, 8)
@@ -229,8 +230,7 @@ private struct Working: View {
                 ? String(localized: "Docker Desktop is starting.\nIf it asks you something, answer it in its own window.")
                 : String(localized: "\(work.engine?.name ?? "Docker") is starting. That can take a minute.")
         }
-        if work.serversStayApart { return String(localized: "Servers on this Mac stay out of reach for now.\nYou can allow them later in the Instance menu.") }
-        return String(localized: "You can close this window. It goes on meanwhile.")
+        return work.serversNotice ?? String(localized: "You can close this window. It goes on meanwhile.")
     }
 }
 

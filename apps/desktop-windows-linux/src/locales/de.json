@@ -306,6 +306,8 @@
   "fail.steps.later": "Nicht jetzt",
   "fail.updating.title": "Ein Update läuft",
   "fail.updating": "Kaeso installiert gerade eine neue Version.\nWarten Sie, bis es fertig ist, und versuchen Sie es erneut.",
+  "fail.serversNotYet": "Bis Kaeso neu startet, gilt für Server auf diesem Computer womöglich noch die vorherige Wahl.",
+  "fail.serversNotYet.windows": "Bis Kaeso neu startet, gilt für Server auf diesem PC womöglich noch die vorherige Wahl.",
   "fail.halfway.title": "Das ist mittendrin stehen geblieben",
   "fail.halfway": "Was fertig ist, bleibt.\nEin neuer Versuch macht dort weiter.",
   "fail.delete.title": "„{name}“ wurde nicht gelöscht",

@@ -105,4 +105,9 @@ extension LocalWork {
         if isStartingDocker, let engine { return String(localized: "\(engine.name) is starting. That can take a minute.") }
         return step?.doing ?? String(localized: "Getting ready…")
     }
+
+    // In place of what its page says otherwise, once it is so.
+    var serversNotice: String? {
+        serversStayApart && !cancelling ? String(localized: "Servers on this Mac stay out of reach for now.\nYou can allow them later in the Instance menu.") : nil
+    }
 }

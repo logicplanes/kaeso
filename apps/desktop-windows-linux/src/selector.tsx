@@ -173,6 +173,9 @@ export function Selector({ t, shell, snapshot, local, onSetUp, onWork, deleting,
   }, [canClose, shell]);
 
   const failed = () => toast.error(t("selector.saveFailed"));
+  // The yes is for the install the question named, so the question goes when another has its name.
+  const allowed = allowing && local.installs.find((one) => one.name === allowing.install.name);
+  const asksServers = allowed?.address === allowing?.install.address && allowed?.instance === allowing?.install.instance ? allowed : undefined;
   const setServers = ({ name }: Install, on: boolean) => {
     onWork(name);
     void shell.localSetServers(name, on);
@@ -473,7 +476,7 @@ export function Selector({ t, shell, snapshot, local, onSetUp, onWork, deleting,
           }}
         />
         <AlertDialog
-          open={allowing !== undefined}
+          open={asksServers !== undefined}
           onOpenChange={(open) => {
             if (!open) setAllowing(undefined);
           }}
@@ -482,13 +485,13 @@ export function Selector({ t, shell, snapshot, local, onSetUp, onWork, deleting,
           description={
             <>
               <span className="block">{t(local.check?.local_servers === "open" ? "local.servers.open" : "local.servers.all")}</span>
-              {allowing && runs(allowing.install) && <span className="mt-8 block">{t("local.servers.restarts")}</span>}
+              {asksServers && runs(asksServers) && <span className="mt-8 block">{t("local.servers.restarts")}</span>}
             </>
           }
           confirmLabel={t("local.servers.confirm")}
           cancelLabel={t("cancel")}
           onConfirm={() => {
-            if (allowing) setServers(allowing.install, true);
+            if (asksServers) setServers(asksServers, true);
           }}
         />
       </div>
