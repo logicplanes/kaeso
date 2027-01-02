@@ -60,7 +60,7 @@ describe("what runs before the console's code is in", () => {
     // Nothing the console takes only once someone is signed in: a refusal would wait for the page after the sign-in.
     expect(open("/orgs/org_1/projects/proj_1/keys")).toEqual(["/platform/v1/me/memberships"]);
     expect(window.kaesoEarly?.has("/platform/v1/auth/session")).toBe(true);
-    expect(root.dataset["boot"]).toBe("list");
+    expect(root.dataset["boot"]).toBe("tabs filters head rows");
     open("/orgs/org_1/projects/proj_1");
     expect(root.dataset["boot"]).toBe("overview");
   });
@@ -87,15 +87,15 @@ describe("what runs before the console's code is in", () => {
       "/": "overview",
       org: "overview",
       "org/analytics": "name",
-      "org/providers": "list",
+      "org/providers": "tabs head marks rows",
       project: "overview",
       "project/analytics": "name",
       "project/analytics/members": "name",
       "project/playground": "name",
-      "project/logs": "list",
-      "project/models": "list",
-      "project/keys": "list",
-      "project/limits": "list",
+      "project/logs": "filters",
+      "project/models": "tabs filters head group marks rows",
+      "project/keys": "tabs filters head rows",
+      "project/limits": "tabs filters group rows",
       "project/settings": "settings",
       "/settings/orgs/org_1/members": "settings",
     });

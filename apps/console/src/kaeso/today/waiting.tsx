@@ -24,7 +24,7 @@ export function Waiting() {
       <section className={`today-small ${PLATE} p-20 [grid-area:one]`}>{line("w-3/5")}</section>
       <section className={`today-small ${PLATE} p-20 [grid-area:two]`}>{line("w-3/5")}</section>
       <div className="today-low">
-        <section className={`${PLATE} p-20 [grid-area:month]`}>{line("w-2/5")}</section>
+        <section className={`today-month ${PLATE} p-20 [grid-area:month]`}>{line("w-2/5")}</section>
         <section className={`${PLATE} p-20 [grid-area:hours]`}>{line("w-2/5")}</section>
       </div>
     </div>

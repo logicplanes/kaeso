@@ -1,6 +1,6 @@
 import { expect, type BrowserContextOptions, type Page } from "@playwright/test";
 import { ORIGIN, served, test } from "./answers";
-import { frames } from "./build";
+import { frames, pageOf } from "./build";
 
 const org = "/orgs/org_northwind";
 const project = `${org}/projects/proj_checkout`;
@@ -24,6 +24,11 @@ async function heldBack(tab: Page, file: RegExp | string): Promise<() => void> {
 }
 
 const dial = (tab: Page, inside: string) => tab.locator(`${inside} .today-dial`).boundingBox();
+/** Where the board's month begins, and how tall it is. */
+const month = async (tab: Page, inside: string) => {
+  const { y = 0, height = 0 } = (await tab.locator(`${inside} .today-month`).boundingBox()) ?? {};
+  return [y, height];
+};
 
 for (const [whose, path, remembered] of [
   ["a project's", project, {}],
@@ -41,6 +46,7 @@ for (const [whose, path, remembered] of [
       await tab.goto(ORIGIN + path, { waitUntil: "commit" });
       await expect(tab.locator("#boot .today-dial"), where).toBeVisible();
       const outlined = await dial(tab, "#boot");
+      const monthly = await month(tab, "#boot");
       arrive();
       await expect(tab.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
       await expect(tab.locator("#boot")).toHaveCount(0);
@@ -49,6 +55,7 @@ for (const [whose, path, remembered] of [
       await expect.poll(() => dial(tab, "main"), { message: where }).toMatchObject(place);
       // The words in the rows below take a pixel or two of its height.
       expect(Math.abs(((await dial(tab, "main"))?.height ?? 0) - height), where).toBeLessThan(8);
+      if (where === "phone") expect(await month(tab, "main"), where).toEqual(monthly);
       expect(await tab.evaluate("document.documentElement.getAttribute('style') || ''"), where).not.toContain("--boot");
       await context.close();
     }
@@ -75,25 +82,48 @@ test("the page stays where it is on a phone while the code of its outline is sti
   await context.close();
 });
 
-test("a list's first outline has the rows that stand there until the list is in", async ({ browser, answers }) => {
-  for (const where of ["phone", "tablet", "desktop"]) {
-    const context = await browser.newContext({ reducedMotion: "reduce", ...WINDOWS[where]?.options });
-    const tab = await context.newPage();
-    await served(tab, answers);
-    const arrive = await heldBack(tab, /\/assets\/index-[\w-]+\.js$/);
-    await heldBack(tab, /\/platform\/.*\/limits(\?|$)/);
-    const bars = (inside: string) =>
-      tab.evaluate<number[][]>(`[...document.querySelectorAll("${inside} .animate-skeleton")].filter((bar) => bar.closest(".row-rule")).map((bar) => {
-        const { x, y, width, height } = bar.getBoundingClientRect();
-        return [x, y, width, height].map(Math.round);
-      })`);
-    await tab.goto(`${ORIGIN}${project}/limits`, { waitUntil: "commit" });
-    await expect(tab.locator("#boot .boot-rows"), where).toBeVisible();
-    const outlined = await bars("#boot");
-    expect(outlined).toHaveLength(18);
-    arrive();
-    await expect(tab.getByRole("heading", { level: 1, name: "Limits" })).toBeVisible();
-    await expect.poll(() => bars("main"), { message: where }).toEqual(outlined);
-    await context.close();
-  }
-});
+/** Every bar of a list's page, by where it stands. */
+const bars = (tab: Page, inside: string) =>
+  tab.evaluate<string[]>(`[...document.querySelectorAll("${inside} .animate-skeleton:not(.boot-bar)")].map((bar) => bar.getBoundingClientRect())
+    .filter(({ width }) => width).map(({ x, y, width, height }) => [x, y, width, height].map(Math.round).join(" ")).sort()`);
+
+// Each with how many bars it has beside the sidebar; a phone has those of its tabs too. `row` is the page's first one.
+for (const [path, count, row] of [
+  [`${project}/keys`, 21, "checkout-web"],
+  [`${project}/limits`, 20, "Spend budget"],
+  [`${project}/models`, 28, "Claude Sonnet 4.5"],
+  [`${project}/members`, 25],
+  [`${project}/logs`, 1],
+  [`${project}/audit-log`, 1],
+  [`${project}/evals`, 18],
+  [`${project}/sources`, 24],
+  [`${org}/projects`, 25, "Checkout assistant"],
+  [`${org}/providers`, 26],
+] as const)
+  test(`the first outline of ${path.replace(/.*\//, "")} has what stands there until the list is in, and its rows where the page has them`, async ({
+    browser,
+    answers,
+  }) => {
+    for (const where of ["phone", "tablet", "desktop"]) {
+      const context = await browser.newContext({ reducedMotion: "reduce", ...WINDOWS[where]?.options });
+      const tab = await context.newPage();
+      await served(tab, answers);
+      const arrive = await heldBack(tab, /\/assets\/index-[\w-]+\.js$/);
+      const open = await heldBack(tab, `**${pageOf(path)}`);
+      await tab.goto(ORIGIN + path, { waitUntil: "commit" });
+      await expect(tab.locator(`#boot .${count > 1 ? "boot-rows" : "boot-filters"}`), where).toBeVisible();
+      const outlined = await bars(tab, "#boot");
+      expect(outlined, where).toHaveLength(where === "phone" && /keys|limits|models|evals|sources|projects$|providers/.test(path) ? count + 3 : count);
+      const first = await tab.locator("#boot .row-rule").first().boundingBox();
+      arrive();
+      await expect(tab.locator("#boot")).toHaveCount(0);
+      await expect.poll(() => bars(tab, "main"), { message: where }).toEqual(outlined);
+      open();
+      // A tablet's filters of the models take two lines.
+      if (row && !(where === "tablet" && path.endsWith("/models")))
+        await expect
+          .poll(async () => (await tab.locator("main [role=row]").filter({ hasText: row }).first().boundingBox())?.y, { message: `${where}: ${row}` })
+          .toBe(first?.y);
+      await context.close();
+    }
+  });

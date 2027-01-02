@@ -9,12 +9,31 @@ import { readStored } from "~/storage";
 const OVERVIEW = /^\/(orgs\/[^/]+(\/projects\/[^/]+)?\/?)?$/;
 const SETTINGS = /^\/settings(\/|$)|\/settings\/?$/;
 const TOOLS = /\/projects\/[^/]+\/tools\/?$/;
-const LIST =
-  /^\/orgs\/[^/]+(\/projects\/[^/]+)?\/(audit-log|evals|keys|limits|logs|mcp-servers|members|models|projects|prompts|providers|service-accounts|sources)\/?$/;
+const PAGE = /^\/orgs\/[^/]+(?:\/projects\/[^/]+)?\/([\w-]+)\/?$/;
 
-/** What stands under a page's name while it loads: its board, its cards, rows, or nothing where none of them would be right. src/boot.js says the same of a visit's first page. */
-export const outlineOf = (path: string): "overview" | "settings" | "list" | "name" =>
-  OVERVIEW.test(path) ? "overview" : SETTINGS.test(path) ? "settings" : LIST.test(path) ? "list" : "name";
+/**
+ * A list's page, and what stands there from the top: a phone's line of tabs, the search and the filters, the columns' names, a
+ * group's name, and rows, with a mark before each. Request logs and the audit log draw a table of their own at once, and the
+ * outline leaves it to them.
+ */
+const LISTS = new Map([
+  ["audit-log", "filters"],
+  ["evals", "tabs rows"],
+  ["keys", "tabs filters head rows"],
+  ["limits", "tabs filters group rows"],
+  ["logs", "filters"],
+  ["members", "filters marks rows"],
+  ["models", "tabs filters head group marks rows"],
+  ["projects", "tabs filters marks rows"],
+  ["prompts", "tabs rows"],
+  ["providers", "tabs head marks rows"],
+  ["service-accounts", "tabs rows"],
+  ["sources", "tabs marks rows"],
+]);
+
+/** What stands under a page's name while it loads: its board, its cards, what its list has, or nothing where none of them would be right. src/boot.js says the same of a visit's first page. */
+export const outlineOf = (path: string): string =>
+  OVERVIEW.test(path) ? "overview" : SETTINGS.test(path) ? "settings" : (LISTS.get(PAGE.exec(path)?.[1] ?? "") ?? "name");
 
 let shapes: typeof import("./page-shapes") | undefined;
 const loadShapes = () => import("./page-shapes").then((m) => void (shapes = m));
@@ -42,21 +61,16 @@ export function PagePending({ early = false }: { early?: boolean }) {
   const tools = useRouterState({ select: (s) => TOOLS.test(s.location.pathname) && !(s.location.search as { tab?: string }).tab });
   if (shapes && outline === "settings") return <shapes.SettingsShape name={name} bars={bars} />;
   if (shapes && tools) return <shapes.ToolsShape name={name} bars={bars} />;
+  if (shapes && outline !== "overview" && outline !== "name") return <shapes.ListShape name={name} bars={bars} has={outline.split(" ")} />;
   return (
     <>
       <PageHeader start={<AppFrame.MenuButton />} title={name} place={"\u00a0"} />
-      {shapes && outline === "list" ? (
-        <AppFrame.Body padding="list" {...bars}>
-          <shapes.Rows />
-        </AppFrame.Body>
-      ) : (
-        <AppFrame.Body {...bars}>
-          <p role="status" className="sr-only">
-            {t("shell.loading", "Loading")}
-          </p>
-          {outline === "overview" && <OverviewWaits under={!pathname.includes("/projects/") && readStored("kaeso:release-banner") !== null} />}
-        </AppFrame.Body>
-      )}
+      <AppFrame.Body {...bars}>
+        <p role="status" className="sr-only">
+          {t("shell.loading", "Loading")}
+        </p>
+        {outline === "overview" && <OverviewWaits under={!pathname.includes("/projects/") && readStored("kaeso:release-banner") !== null} />}
+      </AppFrame.Body>
     </>
   );
 }

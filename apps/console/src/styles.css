@@ -64,11 +64,17 @@
 :root:not([data-boot-banner]) #boot .boot-banner {
   display: none;
 }
-/* Only a page of rows has rows, and only an overview its board; any other has just its name, and settings have theirs where nothing
-   can stand for it yet, except on a phone. */
+/* Only an overview has its board, and a list what src/boot.js says of it; any other page has just its name, and settings have theirs
+   where nothing can stand for it yet, except on a phone. Beside the sidebar the tabs stand on the name's own line, where nothing waits
+   for them. */
 :root[data-boot="settings"] #boot .boot-bar,
 :root:not([data-boot="overview"]) #boot .boot-board,
-:root:not([data-boot="list"]) #boot .boot-rows {
+:root:not([data-boot~="filters"]) #boot .boot-filters,
+:root:not([data-boot~="head"]) #boot .boot-head,
+:root:not([data-boot~="group"]) #boot .boot-group,
+:root:not([data-boot~="marks"]) #boot .boot-mark,
+:root:not([data-boot~="rows"]) #boot .boot-rows,
+#boot .boot-tabs {
   display: none;
 }
 @variant phone {
@@ -79,6 +85,16 @@
     &::after {
       display: none;
     }
+  }
+  :root[data-boot~="tabs"] #boot .boot-tabs {
+    display: flex;
+  }
+  /* What stands over a list starts 8px under the bar, and the list right after it. */
+  :root:is([data-boot~="filters"], [data-boot~="rows"]) #boot .boot-bar {
+    margin-bottom: 8px;
+  }
+  #boot .boot-rows {
+    padding-top: 0;
   }
   :root[data-boot] #boot .boot-bar {
     @apply flex h-48;

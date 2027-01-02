@@ -26,15 +26,25 @@
   // Without the console's code there is no page on its way.
   addEventListener("error", (e) => e.target instanceof HTMLScriptElement && root.removeAttribute("data-boot"), true);
   // The same as outlineOf() in src/shell/page-pending.tsx.
+  const lists = new Map([
+    ["audit-log", "filters"],
+    ["evals", "tabs rows"],
+    ["keys", "tabs filters head rows"],
+    ["limits", "tabs filters group rows"],
+    ["logs", "filters"],
+    ["members", "filters marks rows"],
+    ["models", "tabs filters head group marks rows"],
+    ["projects", "tabs filters marks rows"],
+    ["prompts", "tabs rows"],
+    ["providers", "tabs head marks rows"],
+    ["service-accounts", "tabs rows"],
+    ["sources", "tabs marks rows"],
+  ]);
   root.dataset.boot = /^\/(orgs\/[^/]+(\/projects\/[^/]+)?\/?)?$/.test(path)
     ? "overview"
     : /^\/settings(\/|$)|\/settings\/?$/.test(path)
       ? "settings"
-      : /^\/orgs\/[^/]+(\/projects\/[^/]+)?\/(audit-log|evals|keys|limits|logs|mcp-servers|members|models|projects|prompts|providers|service-accounts|sources)\/?$/.test(
-            path,
-          )
-        ? "list"
-        : "name";
+      : (lists.get(/^\/orgs\/[^/]+(?:\/projects\/[^/]+)?\/([\w-]+)\/?$/.exec(path)?.[1]) ?? "name");
   const kept = (what) => {
     try {
       return JSON.parse(localStorage.getItem(`kaeso:${what}`));

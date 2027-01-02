@@ -30,7 +30,7 @@
   @container today (width < 560px) {
     flex: none;
     min-height: 0;
-    grid-template: "dial dial" 376px "need need" auto "month month" auto "one two" auto "hours hours" auto / 1fr 1fr;
+    grid-template: "dial dial" 376px "need need" minmax(128px, auto) "month month" auto "one two" auto "hours hours" auto / 1fr 1fr;
   }
 }
 /* The month and the hours share the lowest row in other parts than the rows above; on a narrower board each has its own place. */
