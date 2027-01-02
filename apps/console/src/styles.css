@@ -60,15 +60,32 @@
     @apply min-h-0 flex-1 overflow-hidden;
   }
 }
-/* The app for Mac puts the outline beside its own rail, with the gutter but without the panel (shell.css there), and its line over both. */
-:root[data-shell="macos"] #boot > :not(.boot-bar) {
-  margin-inline: calc(var(--boot-panel, 0px) - 24px) -24px;
+/* The app for Mac with the page's line across its window puts the outline beside its own rail, with the gutter but without the panel,
+   until the sidebar stands (shell.css there). From then on it is placed here, over the sidebar that is there already. */
+:root[data-shell-beside][data-shell-card] #boot {
+  & > * {
+    margin-inline: calc(var(--boot-panel, 0px) - 24px) -24px;
+  }
+  & > .boot-bar {
+    margin-inline: 0;
+  }
+  & > .boot-filters {
+    margin-top: 8px;
+  }
 }
-:root[data-shell="macos"] #boot > .boot-bar {
-  margin-inline: 0;
-}
-:root[data-shell="macos"] #boot > .boot-filters {
-  margin-top: 8px;
+:root[data-boot][data-shell-beside][data-shell-card]:has([data-app-frame="screen"]) #boot {
+  padding: 0 32px 0 calc(var(--k-shell-rail) + 24px);
+  bottom: var(--k-shell-inset);
+  background: none;
+  &::before,
+  &::after,
+  & .boot-bar > :first-child {
+    display: none;
+  }
+  & .boot-bar {
+    height: var(--k-shell-titlebar);
+    padding-left: calc(var(--k-shell-leading) - var(--k-shell-rail) - 24px);
+  }
 }
 /* The panel stands beside the page from 960px on where the person chose it, and from 1080px on where they chose nothing. */
 @media (width >= 960px) {

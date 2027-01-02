@@ -100,6 +100,35 @@ test("the page stays where it is on a phone while the code of its outline is sti
   await context.close();
 });
 
+test("in the app for Mac the outline stays where it is, and nothing covers the sidebar, while the page is still on its way", async ({ browser, answers }) => {
+  for (const where of ["app for Mac", "small window of the app for Mac"]) {
+    const { options, script = "" } = WINDOWS[where] ?? {};
+    const context = await browser.newContext({ reducedMotion: "reduce", ...options });
+    const tab = await context.newPage();
+    await tab.addInitScript({ content: script });
+    await served(tab, answers);
+    const code = await heldBack(tab, /\/assets\/index-[\w-]+\.js$/);
+    const outline = await heldBack(tab, `**${frames.find(({ name }) => name === "page-pending")?.file ?? ""}`);
+    const page = await heldBack(tab, `**${pageOf(`${project}/keys`)}`);
+    await tab.goto(`${ORIGIN}${project}/keys`, { waitUntil: "commit" });
+    await expect(tab.locator("#boot .boot-rows"), where).toBeVisible();
+    const alone = await bars(tab, "#boot");
+    const name = () => tab.locator("#boot .boot-bar > :nth-child(3)").boundingBox();
+    const named = await name();
+    code();
+    await expect(tab.locator("[data-sidebar-rail]"), where).toBeVisible();
+    await expect(tab.locator("#boot"), where).toBeVisible();
+    expect(await bars(tab, "#boot"), where).toEqual(alone);
+    expect(await name(), where).toEqual(named);
+    expect(await tab.evaluate(`getComputedStyle(document.querySelector("#boot")).backgroundColor`), where).toBe("rgba(0, 0, 0, 0)");
+    outline();
+    page();
+    await expect(tab.getByRole("heading", { level: 1, name: "API keys" }), where).toBeVisible();
+    await expect(tab.locator("#boot"), where).toHaveCount(0);
+    await context.close();
+  }
+});
+
 /** Every bar of a list's page, by where it stands. */
 const bars = (tab: Page, inside: string) =>
   tab.evaluate<string[]>(`[...document.querySelectorAll("${inside} .animate-skeleton:not(.boot-bar)")].map((bar) => bar.getBoundingClientRect())
