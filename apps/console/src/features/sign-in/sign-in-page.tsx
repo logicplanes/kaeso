@@ -20,6 +20,7 @@ import {
 import { usePageTitle } from "~/shell/title";
 import { handResetAddress } from "~/features/public/reset-address";
 import { SERVER_SIGN_IN, safeNext } from "~/auth/next";
+import { sessionQuery } from "~/auth/session-queries";
 import { appSignInAddress, continueInBrowser, signsInThroughBrowser } from "~/auth/app-sign-in";
 import { t } from "~/i18n";
 import { disabledUntil } from "~/shell/disabled-until";
@@ -155,6 +156,11 @@ export function SignInPage({
       await sendMagicLink(address);
       setStep({ kind: "link-sent", message: (await loadSteps()).linkSent(address, continues) });
     });
+  const afterLink = () =>
+    run("continue", async () => {
+      await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
+      await done();
+    });
   const withSignUp = () =>
     run("sign_up", async () => {
       const { requestSignUp } = await loadSteps();
@@ -174,7 +180,7 @@ export function SignInPage({
       <PublicPage title={t("signIn.checkEmail", "Check your email")} description={step.message}>
         <div className="flex flex-col gap-8">
           {continues && (
-            <Button variant="primary" size="xl" fullWidth autoFocus onClick={() => void done()}>
+            <Button variant="primary" size="xl" fullWidth autoFocus loading={busy === "continue"} onClick={() => void afterLink()}>
               {t("common.continue", "Continue")}
             </Button>
           )}

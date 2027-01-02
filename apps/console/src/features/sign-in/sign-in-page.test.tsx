@@ -508,6 +508,9 @@ describe("other ways in", () => {
     expect(
       await screen.findByText("If an account exists for ada@example.com, a sign-in link is on its way. Open it in this browser, then continue here."),
     ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await (await notifications()).findByText("Sign in to continue.")).toBeInTheDocument();
+    expect(screen.getByText("Check your email")).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
     signedIn();
     await user.click(screen.getByRole("button", { name: "Continue" }));
