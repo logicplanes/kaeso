@@ -13,30 +13,30 @@ const COMPUTER: &str = "host.docker.internal";
 const COMMAND: &str = "kaeso local servers on";
 const LOOKED_UP_WITHIN: Duration = Duration::from_secs(2);
 
-pub struct Opens {
+pub(super) struct Opens {
     pub setting: &'static str,
     // Whether the command for an install on somebody's own computer opens it too.
     pub by_command: bool,
 }
 
-pub const CUSTOM_PROVIDERS: Opens = Opens {
+pub(super) const CUSTOM_PROVIDERS: Opens = Opens {
     setting: "KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS",
     by_command: true,
 };
-pub const MCP_SERVERS: Opens = Opens {
+pub(super) const MCP_SERVERS: Opens = Opens {
     setting: "KAESO_MCP_SERVERS_ALLOWED_NETWORKS",
     by_command: true,
 };
-pub const GUARDRAILS: Opens = Opens {
+pub(super) const GUARDRAILS: Opens = Opens {
     setting: "KAESO_GUARDRAILS_ALLOWED_NETWORKS",
     by_command: false,
 };
-pub const WEBHOOKS: Opens = Opens {
+pub(super) const WEBHOOKS: Opens = Opens {
     setting: "KAESO_WEBHOOKS_ALLOWED_NETWORKS",
     by_command: false,
 };
 
-pub struct Given<'a> {
+pub(super) struct Given<'a> {
     pub param: &'static str,
     pub typed: &'a str,
     pub url: &'a Url,
@@ -80,7 +80,7 @@ fn instead(given: &Given<'_>) -> String {
 /// What works instead of an address that names Kaeso's own container or the computer it runs on.
 /// It is told from the address as typed, the install's settings and where Docker's own name for
 /// that computer leads; nothing is connected to.
-pub async fn refusal(
+pub(super) async fn refusal(
     installed: InstalledWith,
     opens: &Opens,
     given: &Given<'_>,
