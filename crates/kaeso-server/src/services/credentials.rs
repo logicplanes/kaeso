@@ -584,7 +584,28 @@ async fn cached(
     state.reads.credential(org, project, provider, member).await
 }
 
+// An organization's credentials are dropped together, so its id comes first.
+fn names(org: OrgId, project: ProjectId, provider: &str, member: Option<Uuid>) -> (String, String) {
+    let project = project.uuid().to_string();
+    let rest = match member {
+        Some(id) => format!("{project}:{provider}:{id}"),
+        None => [&project, ":", provider].concat(),
+    };
+    (org.uuid().to_string(), rest)
+}
+
 impl PgReads {
+    pub(crate) fn recent_credential(
+        &self,
+        org: OrgId,
+        project: ProjectId,
+        provider: &str,
+        member: Option<Uuid>,
+    ) -> Option<std::sync::Arc<Resolved>> {
+        let (group, rest) = names(org, project, provider, member);
+        self.caches.credentials.recent(&group, &rest)
+    }
+
     pub(crate) async fn read_credential(
         &self,
         org: OrgId,
@@ -593,15 +614,12 @@ impl PgReads {
         member: Option<Uuid>,
     ) -> Result<std::sync::Arc<Resolved>, ResolveError> {
         let reads = self.clone();
-        let rest = match member {
-            Some(id) => format!("{}:{provider}:{id}", project.uuid()),
-            None => format!("{}:{provider}", project.uuid()),
-        };
+        let (group, rest) = names(org, project, provider, member);
         let name = provider.to_owned();
         let found = self
             .caches
             .credentials
-            .get_or_refresh(&org.uuid().to_string(), &rest, move || async move {
+            .get_or_refresh(&group, &rest, move || async move {
                 let (org, project) = (org.uuid(), project.uuid());
                 let pg = &reads.pg;
                 let row = match member {

@@ -515,6 +515,11 @@ async fn has_sources(state: &CoreState, org: Uuid) -> bool {
 }
 
 impl PgReads {
+    pub(crate) fn recent_has_sources(&self, org: Uuid) -> Option<bool> {
+        let active = self.caches.with_sources.recent(&org.to_string(), "")?;
+        Some(*active)
+    }
+
     pub(crate) async fn read_has_sources(&self, org: Uuid) -> bool {
         let (pg, group) = (self.pg.clone(), org.to_string());
         let sources = &self.caches.with_sources;

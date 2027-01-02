@@ -360,6 +360,12 @@ impl PgReads {
         Ok(found.unwrap_or_default())
     }
 
+    pub(crate) fn recent_member_groups(&self, org: Uuid, user: Uuid) -> Option<Arc<Vec<Uuid>>> {
+        self.caches
+            .member_group_ids
+            .recent(&format!("{org}:{user}"))
+    }
+
     pub(crate) async fn read_member_groups(
         &self,
         org: Uuid,

@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use std::ops::Deref;
 use std::sync::Arc;
 
-use futures::future::BoxFuture;
+use futures::future::{BoxFuture, Either, Ready, ready};
 use kaeso_core::agent_protection::Protection;
 use kaeso_core::clock::SharedClock;
 use kaeso_core::currency::RateBook;
@@ -18,18 +18,23 @@ use kaeso_store::pg::catalogue::ProjectModels;
 use kaeso_store::pg::keys::{KeyAuth, OrgKeyAuth};
 use kaeso_store::pg::log_jobs::LogSettings;
 use kaeso_store::valkey::Valkey;
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use sqlx::PgPool;
 use uuid::Uuid;
 
 use crate::auth::keys::LookupError;
-use crate::cache::Caches;
+use crate::cache::{Caches, TieredCache};
 use crate::config::KeyFailuresConfig;
 use crate::services::credentials::{ResolveError, Resolved};
 use crate::services::guardrails::{Armed, LoadError};
 use crate::services::prompts::Head;
 use crate::services::response_cache;
 
-pub type Read<'a, T, E = StoreError> = BoxFuture<'a, Result<T, E>>;
+/// An answer that is there at once, or one to wait for.
+pub type Answer<'a, T> = Either<Ready<T>, BoxFuture<'a, T>>;
+
+pub type Read<'a, T, E = StoreError> = Answer<'a, Result<T, E>>;
 
 /// Where the request path gets what an install is set up with. An answer may come from memory: who
 /// changes something sees to it that the old one is forgotten.
@@ -88,7 +93,7 @@ pub trait Reads: Debug + Send + Sync {
     fn prompt_version(&self, prompt: Uuid, version: i32) -> Read<'_, Option<Arc<Template>>>;
 
     /// Whether the organization has an active source; `false` when that can't be read.
-    fn has_sources(&self, org: Uuid) -> BoxFuture<'_, bool>;
+    fn has_sources(&self, org: Uuid) -> Answer<'_, bool>;
 
     /// The exchange rates known now, for prices written in another currency than USD.
     fn exchange_rates(&self) -> Read<'_, RateBook>;
@@ -122,13 +127,34 @@ impl Deref for PgReads {
     }
 }
 
+// What was asked for within the last second is answered from memory at once. Everything else, such
+// as loading an entry again before it runs out, happens where the answer is waited for.
+fn known<'a, T, E>(
+    recent: Option<T>,
+    wait: impl FnOnce() -> BoxFuture<'a, Result<T, E>>,
+) -> Read<'a, T, E> {
+    match recent {
+        Some(found) => Either::Left(ready(Ok(found))),
+        None => Either::Right(wait()),
+    }
+}
+
+fn of<V>(cache: &TieredCache<V>, id: Uuid) -> Option<Arc<V>>
+where
+    V: Clone + Serialize + DeserializeOwned + Send + Sync + 'static,
+{
+    cache.recent(id.hyphenated().encode_lower(&mut Uuid::encode_buffer()))
+}
+
 impl Reads for PgReads {
     fn project_key<'a>(
         &'a self,
         hash: &'a [u8],
         client: Option<IpAddr>,
     ) -> Read<'a, Option<Arc<KeyAuth>>, LookupError> {
-        Box::pin(self.read_project_key(hash, client))
+        known(self.recent_project_key(hash).map(Some), || {
+            Box::pin(self.read_project_key(hash, client))
+        })
     }
 
     fn org_key<'a>(
@@ -136,21 +162,23 @@ impl Reads for PgReads {
         hash: &'a [u8],
         client: Option<IpAddr>,
     ) -> Read<'a, Option<Arc<OrgKeyAuth>>, LookupError> {
-        Box::pin(self.read_org_key(hash, client))
+        Either::Right(Box::pin(self.read_org_key(hash, client)))
     }
 
     fn models(&self, project: Uuid) -> Read<'_, Arc<ProjectModels>> {
-        Box::pin(self.read_models(project))
+        known(of(&self.caches.project_models, project), || {
+            Box::pin(self.read_models(project))
+        })
     }
 
     fn models_now(&self, project: Uuid) -> Read<'_, Arc<ProjectModels>> {
-        Box::pin(async move {
+        Either::Right(Box::pin(async move {
             self.caches
                 .project_models
                 .invalidate(&project.to_string())
                 .await;
             self.read_models(project).await
-        })
+        }))
     }
 
     fn credential<'a>(
@@ -160,35 +188,51 @@ impl Reads for PgReads {
         provider: &'a str,
         member: Option<Uuid>,
     ) -> Read<'a, Arc<Resolved>, ResolveError> {
-        Box::pin(self.read_credential(org, project, provider, member))
+        known(
+            self.recent_credential(org, project, provider, member),
+            || Box::pin(self.read_credential(org, project, provider, member)),
+        )
     }
 
     fn project_limits(&self, project: Uuid) -> Read<'_, Arc<Vec<Limit>>> {
-        Box::pin(self.read_project_limits(project))
+        known(of(&self.caches.project_limits, project), || {
+            Box::pin(self.read_project_limits(project))
+        })
     }
 
     fn org_limits(&self, org: Uuid) -> Read<'_, Arc<Vec<Limit>>> {
-        Box::pin(self.read_org_limits(org))
+        known(of(&self.caches.org_limits, org), || {
+            Box::pin(self.read_org_limits(org))
+        })
     }
 
     fn member_groups(&self, org: Uuid, user: Uuid) -> Read<'_, Arc<Vec<Uuid>>> {
-        Box::pin(self.read_member_groups(org, user))
+        known(self.recent_member_groups(org, user), || {
+            Box::pin(self.read_member_groups(org, user))
+        })
     }
 
     fn log_settings(&self, project: Uuid) -> Read<'_, Option<LogSettings>> {
-        Box::pin(self.read_log_settings(project))
+        let recent = of(&self.caches.log_settings, project).map(|c| Some((*c).into()));
+        known(recent, || Box::pin(self.read_log_settings(project)))
     }
 
     fn response_settings(&self, project: Uuid) -> Read<'_, Option<Arc<response_cache::Cached>>> {
-        Box::pin(self.read_response_settings(project))
+        known(of(&self.caches.response_cache, project).map(Some), || {
+            Box::pin(self.read_response_settings(project))
+        })
     }
 
     fn agent_protection(&self, project: Uuid) -> Read<'_, Arc<Protection>> {
-        Box::pin(self.read_agent_protection(project))
+        known(of(&self.caches.agent_protection, project), || {
+            Box::pin(self.read_agent_protection(project))
+        })
     }
 
     fn guardrails(&self, project: Uuid) -> Read<'_, Arc<Armed>, LoadError> {
-        Box::pin(self.read_guardrails(project))
+        known(self.recent_guardrails(project), || {
+            Box::pin(self.read_guardrails(project))
+        })
     }
 
     fn prompt_head<'a>(
@@ -196,18 +240,21 @@ impl Reads for PgReads {
         project: Uuid,
         name_or_id: &'a str,
     ) -> Read<'a, Option<Arc<Head>>> {
-        Box::pin(self.read_prompt_head(project, name_or_id))
+        Either::Right(Box::pin(self.read_prompt_head(project, name_or_id)))
     }
 
     fn prompt_version(&self, prompt: Uuid, version: i32) -> Read<'_, Option<Arc<Template>>> {
-        Box::pin(self.read_prompt_version(prompt, version))
+        Either::Right(Box::pin(self.read_prompt_version(prompt, version)))
     }
 
-    fn has_sources(&self, org: Uuid) -> BoxFuture<'_, bool> {
-        Box::pin(self.read_has_sources(org))
+    fn has_sources(&self, org: Uuid) -> Answer<'_, bool> {
+        match self.recent_has_sources(org) {
+            Some(known) => Either::Left(ready(known)),
+            None => Either::Right(Box::pin(self.read_has_sources(org))),
+        }
     }
 
     fn exchange_rates(&self) -> Read<'_, RateBook> {
-        Box::pin(self.read_exchange_rates())
+        Either::Right(Box::pin(self.read_exchange_rates()))
     }
 }

@@ -289,13 +289,20 @@ pub async fn of_project(state: &CoreState, project: Uuid) -> Result<Arc<Armed>, 
     state.reads.guardrails(project).await
 }
 
+// A project's guardrails are one entry.
+const ALL: &str = "all";
+
 impl PgReads {
+    pub(crate) fn recent_guardrails(&self, project: Uuid) -> Option<Arc<Armed>> {
+        self.caches.guardrails.recent(&project.to_string(), ALL)
+    }
+
     pub(crate) async fn read_guardrails(&self, project: Uuid) -> Result<Arc<Armed>, LoadError> {
         let reads = self.clone();
         let found = self
             .caches
             .guardrails
-            .get_or_refresh(&project.to_string(), "all", move || async move {
+            .get_or_refresh(&project.to_string(), ALL, move || async move {
                 let rows = store::armed_for_project(&reads.pg, project).await?;
                 let armed = rows
                     .into_iter()

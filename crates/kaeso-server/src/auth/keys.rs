@@ -259,6 +259,13 @@ pub async fn authenticate(
 }
 
 impl PgReads {
+    pub(crate) fn recent_project_key(&self, hash: &[u8]) -> Option<Arc<KeyAuth>> {
+        self.caches
+            .api_keys
+            .recent(&hex(hash))
+            .filter(|k| secret::hashes_equal(&k.secret_hash, hash))
+    }
+
     pub(crate) async fn read_project_key(
         &self,
         hash: &[u8],
