@@ -327,7 +327,7 @@ pub fn spawn_clickhouse_migrations(state: AppState, shutdown: CancellationToken)
             let wait = match clickhouse.migrate(&state.pg).await {
                 Ok(()) => {
                     // An insert before the migrations may have kept the old columns.
-                    clickhouse.client().clear_cached_metadata().await;
+                    clickhouse.forget_columns().await;
                     state.logs.note_disk(Ok(()));
                     state.set_clickhouse_migrated();
                     if warned.is_some() {

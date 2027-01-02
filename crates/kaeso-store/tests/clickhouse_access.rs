@@ -510,3 +510,139 @@ async fn a_first_batch_of_any_size_learns_that_an_admin_fixed_the_queue() {
     limited.drop(&[]).await;
     s.cleanup().await;
 }
+
+#[path = "../src/clickhouse/encode/made.rs"]
+mod made;
+
+async fn count(ch: &ClickHouse, sql: &str) -> u64 {
+    ch.client().query(sql).fetch_one().await.unwrap()
+}
+
+// The client crate's own insert writes the same rows once more, and every column of both has to
+// read the same.
+async fn stored_alike<T>(ch: &ClickHouse, table: &str, made: made::Made, rows: &[T])
+where
+    T: clickhouse::RowOwned + clickhouse::RowWrite + Sync,
+{
+    let stored =
+        format!("SELECT groupBitXor(cityHash64(toString(tuple(*)))), count() FROM {table}");
+    let fetch = || async {
+        ch.client()
+            .query(&stored)
+            .fetch_one::<(u64, u64)>()
+            .await
+            .unwrap()
+    };
+    let ours = fetch().await;
+    assert_eq!(ours.1, rows.len() as u64, "{table} {made:?}");
+    ch.client()
+        .query(&format!("TRUNCATE TABLE {table}"))
+        .execute()
+        .await
+        .unwrap();
+    let mut insert = ch.client().insert::<T>(table).await.unwrap();
+    for row in rows {
+        insert.write(row).await.unwrap();
+    }
+    insert.end().await.unwrap();
+    assert_eq!(fetch().await, ours, "{table} {made:?}");
+    ch.client()
+        .query(&format!("TRUNCATE TABLE {table}"))
+        .execute()
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn every_table_stores_what_the_clients_own_insert_stores() {
+    use kaeso_store::clickhouse::logs::{ContentRow, LogRow, insert_contents, insert_logs};
+    use kaeso_store::clickhouse::tool_calls::{self, ToolCallContentRow, ToolCallRow};
+    use made::{Made, Maker};
+    let s = TestServices::start().await;
+    let ch = &s.clickhouse;
+    ch.migrate(&s.pg).await.unwrap();
+    for table in [
+        "request_log",
+        "request_content",
+        "tool_calls",
+        "tool_call_content",
+    ] {
+        // Made-up times lie in the past, and ClickHouse may drop expired rows at any time.
+        ch.client()
+            .query(&format!("ALTER TABLE {table} REMOVE TTL"))
+            .execute()
+            .await
+            .unwrap();
+    }
+    for (made, rows) in [(Made::Empty, 1), (Made::Full, 1), (Made::Random, 40)] {
+        let mut maker = Maker::new(made);
+        let logs: Vec<LogRow> = (0..rows).map(|_| maker.row()).collect();
+        insert_logs(ch, &logs).await.unwrap();
+        stored_alike(ch, "request_log", made, &logs).await;
+        let contents: Vec<ContentRow> = (0..rows).map(|_| maker.row()).collect();
+        insert_contents(ch, &contents).await.unwrap();
+        stored_alike(ch, "request_content", made, &contents).await;
+        let calls: Vec<ToolCallRow> = (0..rows).map(|_| maker.row()).collect();
+        tool_calls::insert_calls(ch, &calls).await.unwrap();
+        stored_alike(ch, "tool_calls", made, &calls).await;
+        let contents: Vec<ToolCallContentRow> = (0..rows).map(|_| maker.row()).collect();
+        tool_calls::insert_contents(ch, &contents).await.unwrap();
+        stored_alike(ch, "tool_call_content", made, &contents).await;
+    }
+    let parts = long_parts(3, 300_000);
+    parts::insert(ch, &parts).await.unwrap();
+    stored_alike(ch, "request_content_part", Made::Full, &parts).await;
+    s.cleanup().await;
+}
+
+// An older gateway still runs while a newer one migrates, and it read the columns before.
+#[tokio::test]
+async fn a_column_whose_type_changed_stores_no_wrong_value() {
+    use kaeso_store::clickhouse::logs::{LogRow, insert_logs};
+    let s = TestServices::start().await;
+    let ch = &s.clickhouse;
+    ch.migrate(&s.pg).await.unwrap();
+    let mut row: LogRow = made::Maker::new(made::Made::Empty).row();
+    row.expires_at = time::OffsetDateTime::now_utc()
+        .replace_nanosecond(0)
+        .unwrap()
+        + time::Duration::days(1);
+    let to = |type_name: &'static str| async move {
+        ch.client()
+            .query(&format!(
+                "ALTER TABLE request_log MODIFY COLUMN stream_keepalives {type_name}"
+            ))
+            .execute()
+            .await
+            .unwrap();
+    };
+    let rows = "SELECT count() FROM request_log";
+    insert_logs(ch, [&row]).await.unwrap();
+    for type_name in ["UInt64", "Int32", "String", "Nullable(UInt32)"] {
+        to(type_name).await;
+        let refused = insert_logs(ch, [&row]).await.unwrap_err();
+        assert!(
+            matches!(&refused, StoreError::ClickHouse(clickhouse::error::Error::BadResponse(said))
+                if said.contains("stream_keepalives")),
+            "ClickHouse refuses {type_name}: {refused}"
+        );
+        ch.forget_columns().await;
+        let refused = insert_logs(ch, [&row]).await.unwrap_err();
+        assert!(
+            matches!(&refused, StoreError::ClickHouse(clickhouse::error::Error::SchemaMismatch(said))
+                if said.contains("stream_keepalives")),
+            "Kaeso refuses {type_name}: {refused}"
+        );
+        assert_eq!(count(ch, rows).await, 1, "{type_name}");
+        to("UInt32").await;
+        ch.forget_columns().await;
+        insert_logs(ch, [&row]).await.unwrap();
+        ch.client()
+            .query("TRUNCATE TABLE request_log")
+            .execute()
+            .await
+            .unwrap();
+        insert_logs(ch, [&row]).await.unwrap();
+    }
+    s.cleanup().await;
+}
