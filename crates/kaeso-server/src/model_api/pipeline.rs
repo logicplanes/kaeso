@@ -3919,11 +3919,10 @@ async fn attempt(
         Consulted::Skip => None,
         Consulted::NotCached => return Err(fail(Stage::NotCached)(not_cached())),
     };
-    let copied = !Arc::ptr_eq(&req, &app_req);
     let sent_req = if counted_at_provider(account, &eff.provider, plan.dialect) {
         Some(req)
     } else {
-        if copied {
+        if !Arc::ptr_eq(&req, &app_req) {
             crate::off_thread::let_go(request_bytes, req);
         }
         None
@@ -3940,7 +3939,9 @@ async fn attempt(
             &mut encoded.headers,
         )
     });
-    let kept = retained(1 + u64::from(copied && sent_req.is_some()));
+    // The app's request, and what was sent of it while the provider may be asked to count that. Two
+    // also when they are one: asking makes a copy, and so does another try that changes something.
+    let kept = retained(1 + u64::from(sent_req.is_some()));
     let sent_bytes = encoded.body.len();
     let sent = u64::try_from(sent_bytes).unwrap_or(u64::MAX);
     // reqwest's redirect layer keeps a clone of the body until the provider answers, even
@@ -4160,13 +4161,12 @@ async fn attempt(
         credentials::taken(state, &credential);
     }
 
-    let started_req = Arc::clone(&app_req);
     let counter = InputCounter {
         state: state.clone(),
         credential: credential.clone(),
         provider: eff.provider.clone(),
         dialect: plan.dialect,
-        asked: sent_req.map(|req| (app_req, req)),
+        asked: sent_req,
         platform: platform.clone(),
         flags: ModelFlags::of(&plan),
         family: eff.family.clone(),
@@ -4208,8 +4208,7 @@ async fn attempt(
             })?;
             rec.replied = Some(Instant::now());
             let (mut reply, read) = reply;
-            if let Err(e) =
-                in_box(|| guard_reply(state, rec, sh, &started_req, &mut reply, None)).await
+            if let Err(e) = in_box(|| guard_reply(state, rec, sh, &app_req, &mut reply, None)).await
             {
                 record_usage(rec, &reply, counter).await;
                 return Err(fail(Stage::Guardrail)(e));
@@ -4368,7 +4367,7 @@ async fn attempt(
                 if let Some((reply, replaced)) = reply
                     && let mut reply = Reply::Generate(reply)
                     && let Err(e) = in_box(|| {
-                        guard_reply(state, rec, sh, &started_req, &mut reply, Some(&replaced))
+                        guard_reply(state, rec, sh, &app_req, &mut reply, Some(&replaced))
                     })
                     .await
                 {
@@ -4598,7 +4597,7 @@ async fn attempt(
                     eff: &eff,
                     credential: credential.id,
                     dialect,
-                    app: &started_req,
+                    app: &app_req,
                 };
                 let out = super::generations::register(state, rec, &started, generation)
                     .await
@@ -4643,7 +4642,7 @@ async fn attempt(
                     eff: &eff,
                     credential: credential.id,
                     dialect,
-                    app: &started_req,
+                    app: &app_req,
                     remix: sh.video.and_then(|v| v.remix.as_ref()),
                 };
                 let job = super::videos::register(state, rec, &started, job)
@@ -4682,8 +4681,7 @@ async fn attempt(
                     .await
                     .map_err(fail(Stage::Upstream))?;
             }
-            if let Err(e) =
-                in_box(|| guard_reply(state, rec, sh, &started_req, &mut reply, None)).await
+            if let Err(e) = in_box(|| guard_reply(state, rec, sh, &app_req, &mut reply, None)).await
             {
                 record_usage(rec, &reply, counter).await;
                 return Err(fail(Stage::Guardrail)(e));

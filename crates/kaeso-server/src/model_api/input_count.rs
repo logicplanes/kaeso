@@ -18,8 +18,8 @@ pub(super) struct InputCounter {
     pub(super) credential: Arc<Resolved>,
     pub(super) provider: ProviderRef,
     pub(super) dialect: DialectId,
-    /// The app's request and what was sent of it, one and the same when nothing was changed.
-    pub(super) asked: Option<(Arc<Request>, Arc<Request>)>,
+    /// What was sent, which is the app's own request when nothing was changed.
+    pub(super) asked: Option<Arc<Request>>,
     pub(super) platform: Option<crate::services::agent_platform::Egress>,
     pub(super) flags: super::pipeline::ModelFlags,
     pub(super) family: Option<String>,
@@ -55,8 +55,8 @@ fn with_causes(e: &UpstreamError) -> String {
 impl InputCounter {
     pub(super) async fn count(mut self) -> Input {
         let (provider, sent_bytes) = (self.provider.id().to_owned(), self.sent_bytes);
-        if let Some((app_req, req)) = self.asked.take() {
-            match self.ask_provider(app_req, req).await {
+        if let Some(sent) = self.asked.take() {
+            match self.ask_provider(sent).await {
                 Ok(n) => return Input::Counted(n),
                 Err(e) => tracing::warn!(
                     provider = %provider,
@@ -69,16 +69,14 @@ impl InputCounter {
         Input::Estimated(kaeso_core::estimate::tokens_of_bytes(bytes))
     }
 
-    async fn ask_provider(self, app_req: Arc<Request>, req: Arc<Request>) -> Result<u64, KppError> {
-        let count = |req| match Arc::unwrap_or_clone(req) {
-            Request::Generate(g) => Ok(Request::CountTokens(g)),
-            _ => Err(KppError::provider("only generations are counted")),
+    async fn ask_provider(self, sent: Arc<Request>) -> Result<u64, KppError> {
+        // The one copy this makes, and only while something else holds the app's request.
+        let Request::Generate(sent) = Arc::unwrap_or_clone(sent) else {
+            return Err(KppError::provider("only generations are counted"));
         };
-        let changed = !Arc::ptr_eq(&app_req, &req);
-        let app_req = changed.then(|| count(app_req)).transpose()?;
-        let req = count(req)?;
+        let req = Request::CountTokens(sent);
         let mut ctx = super::pipeline::egress_ctx(
-            app_req.as_ref().unwrap_or(&req),
+            &req,
             &self.provider,
             self.dialect,
             req.model(),
