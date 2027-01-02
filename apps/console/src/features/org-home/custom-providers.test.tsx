@@ -772,16 +772,17 @@ describe("custom providers", () => {
 
     await waitFor(() => expect(url()).toHaveAccessibleDescription(/is Kaeso's own container/));
     const use = within(dialog).getByRole("button", { name: "Use http://host.docker.internal:1234/v1" });
-    await user.type(url(), "/");
+    await user.clear(url());
+    await fill(user, url(), "localhost:1234");
     expect(use).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Detect settings" }));
-    const again = await within(dialog).findByRole("button", { name: "Use http://host.docker.internal:1234/v1/" });
+    const again = await within(dialog).findByRole("button", { name: "Use host.docker.internal:1234" });
 
     on("POST", DETECT, detected({ base_url: "http://host.docker.internal:1234/" }));
     await user.click(again);
 
     await waitFor(() => expect(dialog).toHaveAccessibleDescription("Step 3 of 3"));
-    expect(requests("POST", DETECT).at(-1)?.body).toMatchObject({ base_url: "http://host.docker.internal:1234/v1/" });
+    expect(requests("POST", DETECT).at(-1)?.body).toMatchObject({ base_url: "host.docker.internal:1234" });
     expect(requests("POST", LIST)).toEqual([]);
   });
 
