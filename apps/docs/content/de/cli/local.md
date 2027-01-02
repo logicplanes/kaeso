@@ -82,6 +82,42 @@ Geben Sie dann `host.docker.internal` als Host ein, etwa `http://host.docker.int
 
 Der Zugriff gilt für die eigenen Anbieter und MCP-Server der Installation. Ihre Admins können dann jeden Server auf Ihrem Computer erreichen, auch solche, die nur auf `127.0.0.1` lauschen; mit Docker Engine unter Linux bleiben diese unerreichbar. Kaeso erlaubt nur die eine Adresse des Computers. Docker kann sie ändern, daher sehen `kaeso up`, `restart` und `update` jedes Mal nach. Haben Sie die `compose.override.yaml` der Installation selbst geändert, lässt der Befehl sie unberührt und gibt die nötigen Zeilen aus.
 
+### Rootless Docker
+
+Ein [Rootless-Docker](https://docs.docker.com/engine/security/rootless/) unter Linux hält seine Container in einem eigenen Netz, und die Adresse, die es für Ihren Computer nennt, führt in dieses Netz zurück. Der Befehl probiert diese Adresse zuerst aus. Antwortet dort nichts, sagt `kaeso local servers on` das und ändert nichts, und `kaeso up --local-servers` macht ohne den Zugriff weiter.
+
+Zwei Einstellungen von Docker selbst öffnen den Weg:
+
+1. Sehen Sie nach, welchen Netzwerktreiber dieses Docker verwendet. `docker version` nennt ihn unter `rootlesskit` als `NetworkDriver`. Jeder hat eine eigene Adresse für Ihren Computer:
+
+   | `NetworkDriver` | Adresse |
+   | --- | --- |
+   | `gvisor-tap-vsock` | `10.0.2.1` |
+   | `slirp4netns`, `pasta` | `10.0.2.2` |
+
+   Nennen Sie diese Adresse in `~/.config/docker/daemon.json`:
+
+   ```json
+   { "host-gateway-ips": ["10.0.2.1"] }
+   ```
+
+2. Lassen Sie sie dorthin führen. Führen Sie `systemctl --user edit docker` aus und ergänzen Sie:
+
+   ```ini
+   [Service]
+   Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_DISABLE_HOST_LOOPBACK=false"
+   ```
+
+3. Starten Sie Docker neu und erlauben Sie den Zugriff erneut:
+
+   ```bash
+   systemctl --user restart docker
+   kaeso local servers on
+   ```
+
+> [!WARNING]
+> Mit diesen Einstellungen kann jeder Container dieses Dockers, nicht nur die von Kaeso, alle Server auf Ihrem Computer erreichen, auch solche, die nur auf `127.0.0.1` lauschen. Docker hält diesen Weg sonst geschlossen.
+
 ## Aktualisieren
 
 ```bash

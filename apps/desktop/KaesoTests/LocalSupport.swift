@@ -14,6 +14,10 @@ final class DirectedCommands {
     var check = "check-running"
     var freePort = 8080
     var installs: [(name: String, state: String, port: Int, update: String?)] = []
+    // By name, what the command says of the servers on this Mac; nothing for an install that isn't here.
+    var servers: [String: String] = [:]
+    // A command from before that choice says nothing of it.
+    var knowsServers = true
     private var working: AsyncThrowingStream<LocalPiece, any Error>.Continuation?
 
     var commands: any LocalCommands { Line(director: self) }
@@ -50,18 +54,20 @@ final class DirectedCommands {
         switch request {
         case .check where hangs, .list where hangs: break
         case .check:
-            let answer = String(decoding: Self.recording("looking/\(check).json"), as: UTF8.self)
+            let recorded = String(decoding: Self.recording("looking/\(check).json"), as: UTF8.self)
+            let answer = knowsServers ? recorded : recorded.replacing("local_servers", with: "something_else")
             sink.yield(LocalPiece(lines: Data(answer.replacing("8080", with: "\(freePort)").utf8)))
             sink.finish()
         case .list:
             let entries = installs.map { one in
                 let update = one.update.map { "\"\($0)\"" } ?? "null"
-                return #"{"name":"\#(one.name)","state":"\#(one.state)","url":"http://localhost:\#(one.port)","port":\#(one.port),"version":"1.3.0","update":\#(update)}"#
+                let servers = servers[one.name].map { #","local_servers":"\#($0)""# } ?? ""
+                return #"{"name":"\#(one.name)","state":"\#(one.state)","url":"http://localhost:\#(one.port)","port":\#(one.port),"version":"1.3.0","update":\#(update)\#(servers)}"#
             }
             sink.yield(LocalPiece(lines: Data("{\"installs\":[\(entries.joined(separator: ","))]}".utf8)))
             sink.finish()
         case .reveal: sink.finish()
-        case .up, .down, .restart, .update, .remove, .logs: working = sink
+        case .up, .down, .restart, .update, .localServers, .remove, .logs: working = sink
         }
     }
 

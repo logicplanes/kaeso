@@ -63,6 +63,8 @@ pub enum Reason {
     StepsByHand,
     NeverBack,
     UpdateRunning,
+    LocalServersUnreachable,
+    LocalServersNotInEffect,
     Cancelled,
 }
 
@@ -249,6 +251,15 @@ pub enum Engine {
     Podman,
 }
 
+// Which servers on this computer a new install could be allowed to reach: all of them, or only those that don't listen only
+// on 127.0.0.1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Reach {
+    All,
+    Open,
+}
+
 // What `local check` found. Numbers are Docker's own, and absent when it gives none.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Check {
@@ -258,6 +269,8 @@ pub struct Check {
     pub free: Option<u64>,
     pub problems: Vec<Failure>,
     pub port: Option<u16>,
+    // None when this Docker gives no way there, and from a command that doesn't know the choice.
+    pub local_servers: Option<Reach>,
 }
 
 pub(super) fn check(output: &[u8]) -> Option<Check> {
@@ -278,7 +291,17 @@ pub(super) fn check(output: &[u8]) -> Option<Check> {
             .get("port")
             .and_then(Value::as_u64)
             .and_then(|port| u16::try_from(port).ok()),
+        local_servers: body.get("local_servers").and_then(known),
     })
+}
+
+// Whether an install reaches servers on this computer. By hand, its file says so in a way only its owner can change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Access {
+    Off,
+    On,
+    ByHand,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -303,6 +326,8 @@ pub struct Install {
     pub update: Option<String>,
     // Its own updater chooses between automatic and manual updates, in the install's console.
     pub updater: bool,
+    // None before its first start, and from a command that doesn't know the choice.
+    pub local_servers: Option<Access>,
     #[serde(skip)]
     pub folder: Option<String>,
 }
@@ -345,6 +370,7 @@ fn install(body: &Value) -> Option<Install> {
             .get("updater")
             .and_then(Value::as_bool)
             .unwrap_or(false),
+        local_servers: body.get("local_servers").and_then(known),
         folder: text(body.get("directory")),
     })
 }
@@ -562,7 +588,7 @@ mod tests {
             json!({ "installs": [
                 { "name": "local", "state": "running", "url": "http://localhost:8080", "port": 8080,
                   "version": "1.4.0", "directory": "/home/ada/.config/kaeso/local", "updater": true,
-                  "update": "1.4.1", "instance": { "id": "0193f5c0-0000-7000-8000-000000000001" } },
+                  "update": "1.4.1", "local_servers": "by_hand", "instance": { "id": "0193f5c0-0000-7000-8000-000000000001" } },
                 { "name": "work", "state": "levitating", "url": "http://localhost:8081", "instance": null },
                 { "name": "../up", "state": "running", "url": "http://localhost:8082" },
                 { "name": "nowhere", "state": "running" },
@@ -575,6 +601,11 @@ mod tests {
         assert_eq!(names, ["local", "work"]);
         assert_eq!(read[0].update.as_deref(), Some("1.4.1"));
         assert!(read[0].updater);
+        assert_eq!(read[0].local_servers, Some(Access::ByHand));
+        assert_eq!(
+            read[1].local_servers, None,
+            "a command that doesn't know it"
+        );
         assert_eq!(read[1].state, InstallState::Unknown);
         let page = serde_json::to_string(&read).unwrap();
         assert!(!page.contains("/home/ada"), "{page}");

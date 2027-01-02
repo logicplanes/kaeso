@@ -27,6 +27,7 @@ const DOING: Record<Work["action"], TextKey> = {
   stop: "local.state.stopping",
   restart: "local.state.restarting",
   update: "local.state.updating",
+  "local-servers": "local.state.changing",
   remove: "local.state.deleting",
 };
 

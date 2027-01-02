@@ -10,7 +10,7 @@ use crate::output::Reply;
 use super::docker::{self, Concern, Info, Unasked};
 use super::engine::{self, Kind};
 use super::pull::megabytes;
-use super::{install, root};
+use super::{computer, install, root};
 
 // The whole answer has to come within two seconds, also from a Docker that hangs.
 const WITHIN: Duration = Duration::from_millis(1500);
@@ -255,6 +255,7 @@ pub(super) async fn check(ctx: &Ctx) -> Outcome<Reply> {
             "found": found,
             "problems": problems,
             "port": port,
+            "local_servers": computer::offered(checked.info.as_ref().map(|info| &info.engine)),
         }),
         text,
     })

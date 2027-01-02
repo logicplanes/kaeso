@@ -59,6 +59,7 @@ fn set_up(install: &str) -> Task {
     Task::SetUp {
         name: name(install),
         port: None,
+        local_servers: false,
     }
 }
 
@@ -166,6 +167,7 @@ async fn a_first_install_shows_its_steps_and_ends_with_the_link_only_its_own_pag
         .watched(Task::SetUp {
             name: name("local"),
             port: NonZeroU16::new(8080),
+            local_servers: false,
         })
         .await;
 
@@ -266,6 +268,66 @@ async fn stopping_and_updating_play_their_recordings_to_the_end() {
     };
     assert_eq!(done.version.as_deref(), Some("1.4.0"));
     assert!(steps(&seen[seen.len() - 2]).contains(&"settings:done".to_owned()));
+}
+
+#[tokio::test]
+async fn the_choice_about_servers_here_reaches_the_command_and_stays_for_the_next_try() {
+    let refused = "{\"event\":\"failed\",\"error\":{\"reason\":\"local_servers_unreachable\"}}\n";
+    let computer = Computer::with(json!({
+        "up": [{ "print": refused }],
+        "servers": [{ "print": refused }],
+    }));
+    computer.host.look().await;
+    let view = computer.view();
+    assert_eq!(view["check"]["local_servers"], "open");
+    assert_eq!(view["installs"][0]["local_servers"], "off");
+
+    let allowed = |install: &str| Task::SetUp {
+        name: name(install),
+        port: None,
+        local_servers: true,
+    };
+    let (outcome, _) = computer.watched(allowed("new")).await;
+    let Outcome::Failed(failure) = outcome else {
+        panic!("{outcome:?}")
+    };
+    assert_eq!(failure.reason, Some(Reason::LocalServersUnreachable));
+    assert_eq!(computer.view()["work"]["new"]["local_servers"], true);
+    computer.watched(allowed("local")).await;
+    for on in [true, false] {
+        let task = Task::LocalServers {
+            name: name("local"),
+            on,
+        };
+        computer.watched(task).await;
+        let work = &computer.view()["work"]["local"];
+        assert_eq!(work["action"], "local-servers");
+        assert_eq!(work["local_servers"], on);
+    }
+
+    let words = |command: &str| {
+        computer
+            .calls(command)
+            .into_iter()
+            .map(|call| serde_json::from_value::<Vec<String>>(call["arguments"].clone()).unwrap())
+            .map(|words| words.join(" "))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        words("up"),
+        [
+            "--json --events up new --no-open --no-use --local-servers",
+            "--json --events up local --no-open --no-use",
+        ],
+        "one that ran already has it decided"
+    );
+    assert_eq!(
+        words("servers"),
+        [
+            "--json --events --instance local local servers on",
+            "--json --events --instance local local servers off",
+        ]
+    );
 }
 
 #[tokio::test]

@@ -1544,6 +1544,7 @@ pub fn run_app() {
             local::local_watch,
             local::local_dismiss,
             local::local_set_automatic,
+            local::local_set_servers,
             local::local_show_log,
             local::local_follow_log,
             local::local_log_read,

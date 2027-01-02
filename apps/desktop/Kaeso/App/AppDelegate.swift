@@ -98,6 +98,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         notifications.attend()
         dock = locals.host.$works.sink { DockTile.shared.show($0.values.lazy.compactMap(\.dock).first, from: .locals) }
         locals.confirmDelete = { [weak self] instance, delete in self?.confirmDelete(instance, then: delete) }
+        locals.confirmServers = { [weak self] instance, restarts, allow in
+            guard let window = self?.questionWindow else { return }
+            ServersQuestion.alert(instance.name, restarts: restarts).beginSheetModal(for: window) { answer in
+                MainActor.assumeIsolated {
+                    if answer == .alertFirstButtonReturn { allow() }
+                }
+            }
+        }
         locals.nothingDeleted = { [weak self] instance in
             guard let window = self?.questionWindow else { return }
             DeletePrompt.nothingDeleted(instance.name).beginSheetModal(for: window)

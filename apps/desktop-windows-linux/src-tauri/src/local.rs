@@ -395,7 +395,7 @@ fn then(front: Front, watched: bool, action: Action, how: How, id: Uuid) -> Then
         // In another instance, or back in the list, a person goes on with what they do.
         Front::Selector if watched && how == How::Done => match action {
             Action::SetUp | Action::Start | Action::Update => Then::Open,
-            Action::Stop | Action::Restart | Action::Remove => Then::Stay,
+            Action::Stop | Action::Restart | Action::LocalServers | Action::Remove => Then::Stay,
         },
         Front::Connecting { instance } | Front::Problem { instance, .. } if instance == id => {
             // An install that failed to stop still answers, and its console would hide that.
@@ -752,8 +752,19 @@ pub async fn local_set_up(
     app: AppHandle,
     name: Name,
     port: Option<NonZeroU16>,
+    local_servers: bool,
 ) -> Result<(), Refusal> {
-    begin(&app, Task::SetUp { name, port })
+    let task = Task::SetUp {
+        name,
+        port,
+        local_servers,
+    };
+    begin(&app, task)
+}
+
+#[tauri::command]
+pub async fn local_set_servers(app: AppHandle, name: Name, on: bool) -> Result<(), Refusal> {
+    begin(&app, Task::LocalServers { name, on })
 }
 
 #[tauri::command]
@@ -1118,6 +1129,7 @@ mod tests {
             version: Some("1.3.0".to_owned()),
             update: update.map(str::to_owned),
             updater,
+            local_servers: None,
             folder: None,
         }
     }

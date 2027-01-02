@@ -19,10 +19,21 @@ export function snapshotOf(overrides: Partial<Snapshot> = {}): Snapshot {
   };
 }
 
-export const check: Check = { docker: "running", engine: "engine", memory: 16_000_000_000, free: null, problems: [], port: 8080 };
+export const check: Check = { docker: "running", engine: "engine", memory: 16_000_000_000, free: null, problems: [], port: 8080, local_servers: "all" };
 
 export function installed(name: string, overrides: Partial<Install> = {}): Install {
-  return { name, state: "running", instance: null, address: "http://localhost:8080", port: 8080, version: "1.4.0", update: null, updater: false, ...overrides };
+  return {
+    name,
+    state: "running",
+    instance: null,
+    address: "http://localhost:8080",
+    port: 8080,
+    version: "1.4.0",
+    update: null,
+    updater: false,
+    local_servers: "off",
+    ...overrides,
+  };
 }
 
 export function localOf(overrides: Partial<Local> = {}): Local {
@@ -40,7 +51,7 @@ export function stepsUpTo(at: StepName, amount: Step["amount"] = null, names: St
 }
 
 export function working(overrides: Partial<Work> = {}): Work {
-  return { action: "set-up", port: null, phase: "working", steps: stepsUpTo("docker"), notes: [], failure: null, ...overrides };
+  return { action: "set-up", port: null, local_servers: false, phase: "working", steps: stepsUpTo("docker"), notes: [], failure: null, ...overrides };
 }
 
 export function failure(reason: Failure["reason"], overrides: Partial<Omit<Failure, "details">> & { details?: Partial<Failure["details"]> } = {}): Failure {
@@ -91,6 +102,7 @@ export function fakeShell(overrides: Partial<Shell> = {}) {
     localWatch: vi.fn<Shell["localWatch"]>(nothing),
     localDismiss: vi.fn<Shell["localDismiss"]>(nothing),
     localSetAutomatic: vi.fn<Shell["localSetAutomatic"]>(nothing),
+    localSetServers: vi.fn<Shell["localSetServers"]>(nothing),
     localShowLog: vi.fn<Shell["localShowLog"]>(nothing),
     localReveal: vi.fn<Shell["localReveal"]>(nothing),
     localCopyApiAddress: vi.fn<Shell["localCopyApiAddress"]>(nothing),

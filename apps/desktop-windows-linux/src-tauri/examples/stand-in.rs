@@ -32,7 +32,7 @@ fn main() {
 
 fn play(folder: &Path, arguments: &[String]) {
     let known = [
-        "check", "list", "up", "down", "restart", "update", "remove", "logs",
+        "check", "list", "up", "down", "restart", "update", "remove", "logs", "servers",
     ];
     let command = known
         .into_iter()
@@ -157,6 +157,7 @@ fn crash(folder: &Path) {
     let task = Task::SetUp {
         name: Name::try_from("local".to_owned()).unwrap(),
         port: None,
+        local_servers: false,
     };
     let held = folder.join("up.held");
     runtime.block_on(async {

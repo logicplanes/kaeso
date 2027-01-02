@@ -16,7 +16,7 @@ order: 17
 6. Choose the tools projects should offer. Read-only tools are chosen, and destructive ones are marked. **Auto-approve tool changes** is on; turn it off to review each change the server makes.
 7. Choose the projects that use the server and choose **Add server**. The chosen tools are on in those projects.
 
-An address on a private network works only when the install allows its network in `mcp_servers.allowed_networks` ([configuration](../self-hosting/configuration.md)). Plain `http` works only on those networks. For a server on your own computer, `kaeso local servers on` allows its address, `host.docker.internal` ([reach servers on your computer](../cli/local.md#reach-servers-on-your-computer)).
+An address on a private network works only when the install allows its network in `mcp_servers.allowed_networks` ([configuration](../self-hosting/configuration.md)). Plain `http` works only on those networks. For a server on your own computer, the Kaeso app or `kaeso local servers on` allows its address, `host.docker.internal` ([reach servers on your computer](../cli/local.md#reach-servers-on-your-computer)).
 
 When the server's authorization server takes neither client metadata documents nor registration, the dialog asks for a client id and, for a confidential client, its secret. Register Kaeso there with the redirect URI `https://kaeso.example.com/oauth/upstream/callback`.
 

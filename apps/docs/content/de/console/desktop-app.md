@@ -59,7 +59,7 @@ Dieses Kaeso antwortet nur auf Ihrem Mac, unter einer Adresse wie `http://localh
 
 Die App und der [Befehl `kaeso`](../cli/local.md) verwalten dieselben Installationen: Eine, die Sie mit `kaeso up` angelegt haben, steht auch in der App, und der Befehl kennt die, die Sie hier einrichten. Im Terminal arbeitet `kaeso` weiter mit der [Instanz, die Sie gewählt haben](../cli/instance-list.md); `kaeso instance use local` wechselt zur neuen. In den Pfad Ihres Terminals legt die App `kaeso` nicht; [installieren Sie dafür den Befehl](../cli/install.md).
 
-Ein Kaeso, das Sie in der App eingerichtet haben, erreicht Server auf Ihrem Mac wie LM Studio oder Ollama erst, wenn Sie es mit dem Befehl `kaeso` [erlauben](model-servers.md#auf-dem-eigenen-computer).
+Ein Kaeso, das Sie in der App einrichten, erreicht Server auf Ihrem Mac wie LM Studio oder Ollama erst, wenn Sie es erlauben: mit **Server auf diesem Mac erreichen** unter **Optionen** oder [später in seinem Menü](#kaeso-auf-diesem-mac-verwalten). Seine Admins können dann [jeden Server auf Ihrem Mac](model-servers.md#auf-dem-eigenen-computer) erreichen.
 
 ### Docker holen
 
@@ -76,6 +76,7 @@ Klicken Sie es in der Auswahl bei gedrückter Ctrl-Taste an, oder öffnen Sie da
 - **Starten**, **Anhalten** und **Neu starten**. Ein angehaltenes Kaeso behält seine Daten, und auch seine Seite in der App hat einen Knopf **Starten**.
 - **Auf … aktualisieren** erscheint, wenn es ein neueres Release gibt, daneben **Neu in …**. Kaeso startet für das Update neu. Verlangt ein Release Schritte von Hand, zeigt die App sie zuerst.
 - **Updates automatisch installieren** ist aus, bis Sie es einschalten. Dann installiert die App ein neues Release von selbst, sobald sie 10 Minuten im Hintergrund war und nichts anderes im Gang ist. Kaeso startet dafür neu, und Anfragen, die in diesem Moment laufen, brechen ab. Ein Release, das Schritte von Hand verlangt, wartet auf Sie. Der Schalter fehlt, wo der [Updater](../self-hosting/upgrades.md#der-updater) von Kaeso selbst läuft.
+- **Server auf diesem Mac erreichen** lässt seine eigenen Anbieter und MCP-Server auf Server wie LM Studio oder Ollama zugreifen. Anfangs ist das aus, und vor dem Einschalten sagt die App, was es öffnet. Kaeso startet dafür neu. Haben Sie die `compose.override.yaml` in seinem Ordner von Hand geändert, ist die Wahl abgeblendet, und Sie ändern es dort.
 - **Protokolle anzeigen** öffnet ein Fenster mit den Zeilen aller Dienste, sobald sie kommen. Wählen Sie einen Dienst, suchen Sie oder sichern Sie die Zeilen in eine Datei.
 - **API-Adresse kopieren** kopiert die Adresse für Ihre Werkzeuge, etwa `http://localhost:8080/v1`.
 - **Im Finder zeigen** zeigt den Ordner mit den Einstellungen.

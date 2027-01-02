@@ -16,6 +16,7 @@ final class SetupModel: ObservableObject {
 
     @Published var name = InstallName.usual.text
     @Published var port = InstallPort.first.text
+    @Published var reachesServers = false
     @Published var showsOptions = false
     @Published var onServer = false
     @Published var domain = ""
@@ -62,6 +63,7 @@ final class SetupModel: ObservableObject {
         stopped = false
         onServer = false
         keptPort = nil
+        reachesServers = false
         // Docker can take a while to answer, and what someone typed meanwhile stays.
         let (oldName, oldPort) = (name, port)
         await host.look()
@@ -85,6 +87,11 @@ final class SetupModel: ObservableObject {
         return chosenPort == nil ? String(localized: "Use a number from 1024 to 65535.") : nil
     }
 
+    // Its first start decides whether it reaches servers on this Mac; from then on that is changed in its menu.
+    var offersServers: Bool {
+        host.check?.localServers != nil && InstallName(name).flatMap { host[$0] }?.localServers == nil
+    }
+
     private var chosenPort: InstallPort? { Int(port).flatMap(InstallPort.init) }
 
     // A name that is there already belongs to a setup that stopped halfway when it is this page's own; the command goes on from there.
@@ -96,7 +103,7 @@ final class SetupModel: ObservableObject {
         stopped = false
         if current != name { keptPort = nil }
         current = name
-        host.setUp(name, port: port)
+        host.setUp(name, port: port, localServers: reachesServers && offersServers)
     }
 
     func cancel() {

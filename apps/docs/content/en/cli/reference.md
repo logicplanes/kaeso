@@ -471,11 +471,11 @@ Alias: `ls`
 
 Lists the installs on this machine with their state, address and version. `*` marks the current instance's install.
 
-With `--json`, `update` names the newest stable release when it is newer than the installed one. The command looks it up on GitHub every six hours at most, or again after five minutes when GitHub didn't answer. It never waits longer than two seconds for it.
+With `--json`, `update` names the newest stable release when it is newer than the installed one. The command looks it up on GitHub every six hours at most, or again after five minutes when GitHub didn't answer. It never waits longer than two seconds for it. `local_servers` is what [`kaeso local servers`](#kaeso-local-servers-onoff) shows, or `null` before the first start, which decides it.
 
 #### `kaeso local check`
 
-Shows which Docker is on this machine, whether Kaeso can run in it, and the first free port from 8080. It starts nothing, answers within two seconds, and ends with 0 also when Kaeso can't run. With `--json`, `docker` has `state` (`running`, `stopped`, `missing` or `not_allowed`), `engine`, `version`, `compose`, `memory` and `free`. `found` lists the engines on this machine, and `problems` has a [`reason`](#events), `message` and `hint` for each.
+Shows which Docker is on this machine, whether Kaeso can run in it, and the first free port from 8080. It starts nothing, answers within two seconds, and ends with 0 also when Kaeso can't run. With `--json`, `docker` has `state` (`running`, `stopped`, `missing` or `not_allowed`), `engine`, `version`, `compose`, `memory` and `free`. `found` lists the engines on this machine, and `problems` has a [`reason`](#events), `message` and `hint` for each. `local_servers` says which [servers on your computer](local.md#reach-servers-on-your-computer) a new install could be allowed to reach: `all`, `open` for those that don't listen only on `127.0.0.1`, or `null` in a [rootless Docker](local.md#rootless-docker), whose own settings have to allow it first.
 
 #### `kaeso local servers [on|off]`
 
@@ -637,6 +637,8 @@ These are about the install:
 | `steps_by_hand` | The release asks for steps by hand | `version`, `notes` |
 | `never_back` | The install is on a newer release | `installed`, `version` |
 | `update_running` | The updater is installing a release | `version`, `step` |
+| `local_servers_unreachable` | This Docker's containers can't reach this computer | |
+| `local_servers_not_in_effect` | The choice is saved, but the gateway may still run with the one before | |
 | `cancelled` | The command was cancelled | |
 
 ## Exit codes

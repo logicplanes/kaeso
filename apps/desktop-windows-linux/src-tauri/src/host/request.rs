@@ -65,6 +65,7 @@ pub enum Request {
     Up {
         name: Name,
         port: Option<NonZeroU16>,
+        local_servers: bool,
     },
     // Unlike `Up` it makes no new install when this one is gone.
     Start {
@@ -79,6 +80,11 @@ pub enum Request {
     Update {
         name: Name,
         steps_read: bool,
+    },
+    // Whether the install reaches servers on this computer.
+    LocalServers {
+        name: Name,
+        on: bool,
     },
     Remove {
         name: Name,
@@ -106,10 +112,17 @@ impl Request {
             Self::Check => words(&["local", "check"]),
             Self::List => words(&["local", "list"]),
             // Without `--no-use` the person's next `kaeso` command in a terminal would go to this install instead.
-            Self::Up { name, port } => {
+            Self::Up {
+                name,
+                port,
+                local_servers,
+            } => {
                 let mut up = words(&["up", name.as_str(), "--no-open", "--no-use"]);
                 if let Some(port) = port {
                     up.extend(["--port".to_owned(), port.to_string()]);
+                }
+                if *local_servers {
+                    up.push("--local-servers".to_owned());
                 }
                 up
             }
@@ -132,6 +145,10 @@ impl Request {
                 } else {
                     words(&["update"])
                 }
+            }
+            Self::LocalServers { name, on: access } => {
+                all.extend(on(name));
+                words(&["local", "servers", if *access { "on" } else { "off" }])
             }
             Self::Remove { name } => words(&["local", "remove", name.as_str(), "--yes"]),
             Self::Logs { name, service } => {
@@ -203,6 +220,7 @@ mod tests {
                 Request::Up {
                     name: local(),
                     port: None,
+                    local_servers: false,
                 },
                 "--json --events up local --no-open --no-use",
             ),
@@ -210,8 +228,9 @@ mod tests {
                 Request::Up {
                     name: name("work"),
                     port: NonZeroU16::new(8081),
+                    local_servers: true,
                 },
-                "--json --events up work --no-open --no-use --port 8081",
+                "--json --events up work --no-open --no-use --port 8081 --local-servers",
             ),
             (
                 Request::Start { name: local() },
@@ -238,6 +257,20 @@ mod tests {
                     steps_read: true,
                 },
                 "--json --events --instance local update --yes",
+            ),
+            (
+                Request::LocalServers {
+                    name: local(),
+                    on: true,
+                },
+                "--json --events --instance local local servers on",
+            ),
+            (
+                Request::LocalServers {
+                    name: local(),
+                    on: false,
+                },
+                "--json --events --instance local local servers off",
             ),
             (
                 Request::Remove { name: local() },

@@ -49,6 +49,21 @@ final class HelperTests: XCTestCase {
         _ = try await text(Helper().start(.remove(name)))
     }
 
+    func testTheChoiceAboutServersOnThisMacReachesTheCommand() async throws {
+        let name = try XCTUnwrap(InstallName("apptest-servers"))
+        func servers() async throws -> LocalInstall.Servers? {
+            let list = try JSONDecoder().decode(LocalList.self, from: Data(try await text(Helper().start(.list)).utf8))
+            return list.installs.first { $0.name == name }?.servers
+        }
+        _ = try await text(Helper().start(.up(name, port: nil, localServers: true)))
+        let allowed = try await servers()
+        XCTAssertEqual(allowed, .on)
+        _ = try await text(Helper().start(.localServers(name, on: false)))
+        let refused = try await servers()
+        XCTAssertEqual(refused, .off)
+        _ = try await text(Helper().start(.remove(name)))
+    }
+
     // The helper reads on only then, so ten thousand lines of logs don't pile up in the app.
     func testTheHelperHearsThatLinesWereTakenOnceTheyWereUsed() async throws {
         let (output, sink) = AsyncThrowingStream.makeStream(of: LocalPiece.self)

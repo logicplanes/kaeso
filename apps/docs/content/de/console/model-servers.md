@@ -50,18 +50,18 @@ Geben Sie stattdessen `localhost` ein, nennt Kaeso die Adresse, die funktioniert
 
 #### Auf dem eigenen Computer
 
-Ein Kaeso, das die Kaeso-App oder `kaeso up` installiert hat, erreicht keinen Server auf Ihrem Computer, bis Sie es erlauben. `kaeso up` fragt beim ersten Start danach; später erledigt es dieser Befehl:
+Ein Kaeso, das die Kaeso-App oder `kaeso up` installiert hat, erreicht keinen Server auf Ihrem Computer, bis Sie es erlauben. In der App steht der Schalter beim Einrichten unter **Optionen** und später im Menü der Installation ([auf dem Mac](desktop-app.md#kaeso-auf-diesem-mac-verwalten), [unter Windows und Linux](desktop-app-windows-linux.md#eine-installation-auf-diesem-computer-verwalten)). `kaeso up` fragt beim ersten Start danach; später erledigt es dieser Befehl:
 
 ```bash
 kaeso local servers on
 ```
 
-Er erlaubt eigenen Anbietern und MCP-Servern die eine Adresse Ihres Computers und startet das Gateway neu. `kaeso local servers off` beendet das, und `kaeso local servers` zeigt, was eingestellt ist ([lokale Installationen](../cli/local.md#server-auf-ihrem-computer-erreichen)). In den Pfad Ihres Terminals legt die Kaeso-App den Befehl nicht; [installieren Sie ihn](../cli/install.md) zuerst.
+Er erlaubt eigenen Anbietern und MCP-Servern die eine Adresse Ihres Computers und startet das Gateway neu. `kaeso local servers off` beendet das, und `kaeso local servers` zeigt, was eingestellt ist ([lokale Installationen](../cli/local.md#server-auf-ihrem-computer-erreichen)).
 
 > [!WARNING]
 > Die Admins dieses Kaeso können dann jeden Server auf Ihrem Computer erreichen, auch solche, die nur auf `127.0.0.1` lauschen.
 
-Mit Docker Engine unter Linux bleibt ein Server unerreichbar, der nur auf `127.0.0.1` lauscht. Lassen Sie ihn auf mehr lauschen, etwa mit `OLLAMA_HOST=0.0.0.0` bei Ollama oder **Serve on Local Network** in LM Studio. Dann erreichen ihn auch andere Rechner in Ihrem Netz, sofern keine Firewall sie aufhält.
+Mit Docker Engine unter Linux bleibt ein Server unerreichbar, der nur auf `127.0.0.1` lauscht. Lassen Sie ihn auf mehr lauschen, etwa mit `OLLAMA_HOST=0.0.0.0` bei Ollama oder **Serve on Local Network** in LM Studio. Dann erreichen ihn auch andere Rechner in Ihrem Netz, sofern keine Firewall sie aufhält. Ein Rootless-Docker führt erst zu Ihrem Computer, wenn [seine eigenen Einstellungen es erlauben](../cli/local.md#rootless-docker).
 
 #### Auf einem Server
 

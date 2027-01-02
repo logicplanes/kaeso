@@ -72,6 +72,7 @@ Die Liste der Instanzen zeigt, was jede Installation tut: **Läuft**, **Angehalt
 | **Anhalten**, **Starten** und **Neu starten** | sie herunterzufahren und wieder zu starten. Ihre Daten bleiben |
 | **Auf X.Y.Z aktualisieren** | das neueste Release zu installieren. **Neu in X.Y.Z** zeigt dessen Hinweise. Verlangt ein Release Handarbeit, zeigt die App die Schritte, bevor sie etwas ändert |
 | **Updates automatisch installieren** | die App Updates von selbst installieren zu lassen. Anfangs ist das aus |
+| **Server auf diesem Computer erreichen** | ihre eigenen Anbieter und MCP-Server auf Server wie LM Studio oder Ollama zugreifen zu lassen. Anfangs ist das aus, und Kaeso startet dafür neu |
 | **Protokolle anzeigen** | zu lesen, was jeder Dienst protokolliert, es zu durchsuchen, zu kopieren oder zu speichern |
 | **API-Adresse kopieren** | die Adresse zu kopieren, die Ihre Apps nutzen, etwa `http://localhost:8080/v1` |
 | **Im Explorer anzeigen** oder **Im Dateimanager zeigen** | den Ordner mit den Einstellungen der Installation zu öffnen |
@@ -81,7 +82,7 @@ Ist **Updates automatisch installieren** an, installiert die App ein Update, sob
 
 Die App nutzt den [Befehl `kaeso`](../cli/local.md), den sie mitbringt, daher kennen beide dieselben Installationen: Was Sie mit `kaeso up` einrichten, zeigt die App, und umgekehrt. In den Pfad Ihres Terminals legt die App `kaeso` nicht; [installieren Sie dafür den Befehl](../cli/install.md).
 
-Ein Kaeso, das Sie in der App eingerichtet haben, erreicht Server auf diesem Computer wie LM Studio oder Ollama erst, wenn Sie es mit dem Befehl `kaeso` [erlauben](model-servers.md#auf-dem-eigenen-computer).
+Ein Kaeso, das Sie in der App einrichten, erreicht Server auf diesem Computer wie LM Studio oder Ollama erst, wenn Sie es erlauben: mit **Server auf diesem Computer erreichen**, unter Windows **Server auf diesem PC erreichen**, unter **Optionen** oder später im selben Menü. Seine Admins können dann [jeden Server auf Ihrem Computer](model-servers.md#auf-dem-eigenen-computer) erreichen. Haben Sie die `compose.override.yaml` im Ordner der Installation von Hand geändert, ist die Wahl abgeblendet, und Sie ändern es dort. Mit einem Rootless-Docker unter Linux hat nur das Menü diese Wahl, und zuerst müssen es [die Einstellungen von Docker](../cli/local.md#rootless-docker) erlauben.
 
 ## Instanz hinzufügen
 

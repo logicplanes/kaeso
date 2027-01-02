@@ -1,14 +1,19 @@
 use std::net::Ipv4Addr;
+use std::pin::pin;
 use std::time::Duration;
 
 use clap::ArgMatches;
 use serde_json::{Value, json};
+use tokio::io::AsyncReadExt;
+use tokio::net::TcpListener;
+use uuid::Uuid;
 
 use crate::commands::{Ctx, confirmed};
-use crate::error::{Code, Failure, Outcome};
+use crate::error::{Code, Failure, Outcome, Reason};
 use crate::files;
 use crate::i18n::tr;
 use crate::output::Reply;
+use crate::stop::stopped;
 
 use super::docker::{self, Engine, Stopped};
 use super::install::{self, Computer, Install, Override};
@@ -19,6 +24,7 @@ use super::up::{self, TakeBack};
 use super::{chosen, home, string, updater};
 
 const LOOKED_UP_WITHIN: Duration = Duration::from_secs(60);
+const SAID_WITHIN: Duration = Duration::from_millis(500);
 
 // Whether an install's custom providers and MCP servers reach servers on this computer. Its
 // compose.override.yaml says so itself: only what kaeso wrote there is read and written again.
@@ -69,6 +75,13 @@ impl Access {
     }
 }
 
+// For an app that offers the choice: nothing before the first start, which decides it, or when
+// nobody can read the file.
+pub(super) fn set(install: &Install) -> Option<Access> {
+    let started = install.dir.join(install::MASTER_KEYS_FILE).is_file();
+    started.then(|| Access::of(install).ok()).flatten()
+}
+
 fn written(install: &Install) -> Outcome<Option<Override>> {
     let file = files::read(&install.dir.join(install::OVERRIDE_FILE))?.unwrap_or_default();
     Ok(Override::parse(&String::from_utf8_lossy(&file)))
@@ -103,9 +116,35 @@ fn address_in(getent: &str) -> Option<Ipv4Addr> {
     first.parse().ok().filter(|ip| is_computers(*ip))
 }
 
+// One right on this computer. In a virtual machine even a rootless engine gets its address from
+// that machine, which leads here.
+fn is_rootless(engine: &Engine) -> bool {
+    engine.rootless && !engine.desktop
+}
+
+// Which servers here a new install could be allowed to reach, for an app that offers the choice:
+// `all`, or only the `open` ones that don't listen only on 127.0.0.1. Nothing where it takes other
+// settings of Docker first. What isn't known yet counts as the most.
+pub(super) fn offered(engine: Option<&Engine>) -> Option<&'static str> {
+    match engine {
+        Some(engine) if is_rootless(engine) => None,
+        Some(engine) if !engine.desktop => Some("open"),
+        _ => Some("all"),
+    }
+}
+
 // Asked in a container, as the gateway will ask. An engine in a virtual machine knows the name
 // itself, and its own gateway would be that machine. One right on this computer has to be told it.
-async fn find(install: &Install, engine: &Engine) -> Outcome<Option<Computer>> {
+async fn find(ctx: &Ctx, install: &Install, engine: &Engine) -> Outcome<Option<Computer>> {
+    let found = look_up(install, engine).await?;
+    // One that was cut off found nothing, and that says nothing about the address.
+    if ctx.stop.is_asked() {
+        return Err(stopped());
+    }
+    Ok(found)
+}
+
+async fn look_up(install: &Install, engine: &Engine) -> Outcome<Option<Computer>> {
     let (_, console) = up::images(install).await?;
     let mapped = !engine.desktop;
     let mut args = vec!["run", "--rm", "--log-driver", "none"];
@@ -115,18 +154,89 @@ async fn find(install: &Install, engine: &Engine) -> Outcome<Option<Computer>> {
     args.extend(["--entrypoint", "getent", &console]);
     args.extend(["ahostsv4", install::COMPUTER]);
     let ran = docker::run_within(LOOKED_UP_WITHIN, &args).await?;
-    Ok(ran
+    let Some(address) = ran
         .filter(docker::Ran::ok)
         .and_then(|ran| address_in(&ran.out))
-        .map(|address| Computer { address, mapped }))
+    else {
+        return Ok(None);
+    };
+    if is_rootless(engine) && !reaches(&console, address).await? {
+        return Ok(None);
+    }
+    Ok(Some(Computer { address, mapped }))
 }
 
-fn not_found() -> Failure {
-    Failure::failed(tr!(
-        "This Docker doesn't say under which address containers reach this computer.",
-        "Dieses Docker nennt keine Adresse, unter der Container diesen Computer erreichen.",
-        "此 Docker 没有给出容器访问这台电脑所用的地址。"
-    ))
+// A rootless engine names an address in any case: its bridge's, which lies in a network of its own
+// and isn't this computer, or the one it was given, which leads here only when its network lets it.
+async fn reaches(console: &str, address: Ipv4Addr) -> Outcome<bool> {
+    // On every address, since the one it was given can lead to 127.0.0.1 or to this computer's own.
+    let Ok(server) = TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)).await else {
+        return Ok(false);
+    };
+    let Ok(here) = server.local_addr() else {
+        return Ok(false);
+    };
+    let asked_for = Uuid::now_v7().simple();
+    let url = format!("http://{address}:{}/{asked_for}", here.port());
+    let request = format!("GET /{asked_for} ");
+    let mut args = vec!["run", "--rm", "--log-driver", "none"];
+    args.extend(["--entrypoint", "wget", console]);
+    args.extend(["-q", "-Y", "off", "-T", "3", "-O", "/dev/null", &url]);
+    let mut asks = pin!(docker::run_within(LOOKED_UP_WITHIN, &args));
+    tokio::select! {
+        biased;
+        () = heard(&server, request.as_bytes()) => {}
+        ran = &mut asks => return ran.map(|_| false),
+    }
+    drop(server);
+    asks.await?;
+    Ok(true)
+}
+
+// Ends once somebody asks for exactly that. Anybody can connect meanwhile, and only the container
+// knows what to ask for.
+async fn heard(server: &TcpListener, request: &[u8]) {
+    loop {
+        let Ok((mut guest, _)) = server.accept().await else {
+            return std::future::pending().await;
+        };
+        let mut said = vec![0; request.len()];
+        let read = tokio::time::timeout(SAID_WITHIN, guest.read_exact(&mut said)).await;
+        if matches!(read, Ok(Ok(_))) && said == request {
+            return;
+        }
+    }
+}
+
+fn not_found(engine: &Engine) -> Failure {
+    let failure = if is_rootless(engine) {
+        Failure::failed(tr!(
+            "The containers of this rootless Docker can't reach this computer.",
+            "Die Container dieses Rootless-Dockers können diesen Computer nicht erreichen.",
+            "此 rootless Docker 的容器无法访问这台电脑。"
+        ))
+        .hint(tr!(
+            "Docker's own settings have to allow it first. How that works, and what else it opens: https://docs.kaeso.app/cli/local#rootless-docker",
+            "Zuerst müssen es die Einstellungen von Docker erlauben. Wie das geht und was es noch öffnet: https://docs.kaeso.app/de/cli/local#rootless-docker",
+            "需要先在 Docker 自身的设置中允许。具体方法及其额外影响：https://docs.kaeso.app/zh-CN/cli/local#rootless-docker"
+        ))
+    } else {
+        Failure::failed(tr!(
+            "This Docker doesn't say under which address containers reach this computer.",
+            "Dieses Docker nennt keine Adresse, unter der Container diesen Computer erreichen.",
+            "此 Docker 没有给出容器访问这台电脑所用的地址。"
+        ))
+    };
+    failure.because(Reason::LocalServersUnreachable)
+}
+
+// What follows from it comes before what would change it.
+fn so(failure: Failure, follows: String) -> Failure {
+    let hint = match &failure.hint {
+        Some(hint) => format!("{follows} {hint}"),
+        None => follows,
+    };
+    failure.hint(hint)
 }
 
 fn not_in_effect(install: &Install) -> Failure {
@@ -141,10 +251,11 @@ fn not_in_effect(install: &Install) -> Failure {
         "`kaeso restart -i {name}` setzt sie in Kraft.",
         "`kaeso restart -i {name}` 可使其生效。"
     ))
+    .because(Reason::LocalServersNotInEffect)
 }
 
 fn consequence(engine: &Engine) -> String {
-    if engine.desktop {
+    if engine.desktop || engine.rootless {
         tr!(
             "The admins of this Kaeso can then reach every server on this computer, also those that listen only on 127.0.0.1.",
             "Die Admins dieses Kaeso können dann jeden Server auf diesem Computer erreichen, auch solche, die nur auf 127.0.0.1 lauschen.",
@@ -177,7 +288,7 @@ pub(super) fn wanted(ctx: &Ctx, matches: &ArgMatches, engine: &Engine) -> Outcom
 
 fn note(ctx: &Ctx, failure: &Failure) {
     ctx.out.note(
-        None,
+        failure.reason,
         &failure.message,
         failure.hint.as_deref(),
         &Value::Null,
@@ -186,17 +297,20 @@ fn note(ctx: &Ctx, failure: &Failure) {
 
 // For an install that is being made: it starts either way.
 pub(super) async fn allow(ctx: &Ctx, install: &Install, engine: &Engine) -> Outcome<()> {
-    let found = find(install, engine).await?;
+    let found = find(ctx, install, engine).await?;
     let changed = change(install, found)?;
     let name = &install.name;
     let failure = match found {
         Some(_) if changed => return Ok(()),
         Some(computer) => by_hand(install, Some(computer)),
-        None => not_found().hint(tr!(
-            "So its servers stay out of reach; try again with `kaeso local servers on -i {name}`.",
-            "Daher bleiben seine Server unerreichbar; versuchen Sie es mit `kaeso local servers on -i {name}` erneut.",
-            "因此其服务器仍无法访问；可用 `kaeso local servers on -i {name}` 重试。"
-        )),
+        None => so(
+            not_found(engine),
+            tr!(
+                "So its servers stay out of reach; try again with `kaeso local servers on -i {name}`.",
+                "Daher bleiben seine Server unerreichbar; versuchen Sie es mit `kaeso local servers on -i {name}` erneut.",
+                "因此其服务器仍无法访问；可用 `kaeso local servers on -i {name}` 重试。"
+            ),
+        ),
     };
     note(ctx, &failure);
     Ok(())
@@ -213,7 +327,7 @@ pub(super) async fn follow(ctx: &Ctx, install: &Install, engine: &Engine) -> Out
     let Access::On(known) = Access::of(install)? else {
         return Ok(());
     };
-    let found = find(install, engine).await?;
+    let found = find(ctx, install, engine).await?;
     if found == Some(known) || !change(install, found)? {
         return Ok(());
     }
@@ -227,11 +341,14 @@ pub(super) async fn follow(ctx: &Ctx, install: &Install, engine: &Engine) -> Out
                 "Kaeso „{name}“ erreicht die Server dieses Computers jetzt unter {address} statt {before}, wie dieses Docker angibt.",
                 "根据此 Docker 的信息，Kaeso“{name}”现在通过 {address} 而不是 {before} 访问这台电脑上的服务器。"
             )),
-            None => not_found().hint(tr!(
-                "So Kaeso \"{name}\" no longer reaches its servers; `kaeso local servers on -i {name}` allows them again.",
-                "Daher erreicht Kaeso „{name}“ seine Server nicht mehr; `kaeso local servers on -i {name}` erlaubt sie wieder.",
-                "因此 Kaeso“{name}”不再能访问其服务器；可用 `kaeso local servers on -i {name}` 重新允许。"
-            )),
+            None => so(
+                not_found(engine),
+                tr!(
+                    "So Kaeso \"{name}\" no longer reaches its servers; `kaeso local servers on -i {name}` allows them again.",
+                    "Daher erreicht Kaeso „{name}“ seine Server nicht mehr; `kaeso local servers on -i {name}` erlaubt sie wieder.",
+                    "因此 Kaeso“{name}”不再能访问其服务器；可用 `kaeso local servers on -i {name}` 重新允许。"
+                ),
+            ),
         },
     );
     Ok(())
@@ -361,7 +478,8 @@ pub(super) async fn servers(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let engine = docker::ready(ctx, Stopped::Starts).await?;
     home::checked(&install, &engine).await?;
     let computer = if on {
-        Some(find(&install, &engine).await?.ok_or_else(not_found)?)
+        let found = find(ctx, &install, &engine).await?;
+        Some(found.ok_or_else(|| not_found(&engine))?)
     } else {
         None
     };
@@ -403,7 +521,7 @@ pub(super) async fn servers(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     }
     let access = Access::of(&install)?;
     if on && access == Access::Off {
-        return Err(not_found());
+        return Err(not_found(&engine));
     }
     let Reply { data, text } = reply(&install, access);
     let mut text = ctx.out.done(&text);
@@ -418,6 +536,8 @@ mod tests {
     use std::net::IpAddr;
 
     use kaeso_core::net::{is_link_local_or_metadata, is_public};
+    use tokio::io::AsyncWriteExt;
+    use tokio::net::TcpStream;
 
     use super::*;
 
@@ -452,6 +572,42 @@ mod tests {
             "fd00::1 STREAM",
         ] {
             assert_eq!(address_in(said), None, "{said}");
+        }
+    }
+
+    #[tokio::test]
+    async fn only_who_knows_what_to_ask_for_is_heard() {
+        let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let here = server.local_addr().unwrap();
+        let say = async |said: &[u8]| {
+            let mut guest = TcpStream::connect(here).await.unwrap();
+            guest.write_all(said).await.unwrap();
+            guest
+        };
+        let within = async |time| tokio::time::timeout(time, heard(&server, b"GET /known ")).await;
+        let _silent = say(b"").await;
+        let _stranger = say(b"GET / HTTP/1.1\r\n\r\n").await;
+        assert!(within(SAID_WITHIN * 3).await.is_err());
+        let _silent = say(b"").await;
+        let _known = say(b"GET /known HTTP/1.1\r\n\r\n").await;
+        assert!(within(SAID_WITHIN * 20).await.is_ok());
+    }
+
+    #[test]
+    fn a_choice_is_offered_only_where_it_can_work_and_names_the_most_it_may_open() {
+        let engine = |desktop, rootless| Engine {
+            desktop,
+            rootless,
+            ..Engine::default()
+        };
+        for (engine, servers) in [
+            (None, Some("all")),
+            (Some(engine(true, false)), Some("all")),
+            (Some(engine(true, true)), Some("all")),
+            (Some(engine(false, false)), Some("open")),
+            (Some(engine(false, true)), None),
+        ] {
+            assert_eq!(offered(engine.as_ref()), servers, "{engine:?}");
         }
     }
 

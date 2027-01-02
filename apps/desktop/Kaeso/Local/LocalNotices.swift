@@ -34,7 +34,7 @@ final class LocalNotices {
             tell(LocalNotice(install: work.name, title: String(localized: "Kaeso is ready"), text: text))
         case .update:
             tell(LocalNotice(install: work.name, title: String(localized: "Kaeso is up to date"), text: String(localized: "“\(title)” is running on this Mac.")))
-        case .stop, .remove: break
+        case .stop, .servers, .remove: break
         }
     }
 

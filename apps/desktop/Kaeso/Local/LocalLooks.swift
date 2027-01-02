@@ -21,6 +21,13 @@ struct DockerCheck: Equatable, Sendable, Decodable {
     var docker: Docker
     var problems: [Problem]
     var port: Int
+    // Which servers on this Mac a new install could be allowed to reach. A command that doesn't know the choice says nothing.
+    var localServers: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case docker, problems, port
+        case localServers = "local_servers"
+    }
 
     var engine: DockerEngine? { docker.engine.flatMap(DockerEngine.init) }
     var hasLittleMemory: Bool { problems.contains { $0.reason == "memory_low" } }
@@ -39,6 +46,12 @@ struct LocalInstall: Equatable, Sendable, Decodable {
         var answers: Bool { self == .running || self == .degraded }
     }
 
+    // Whether it reaches servers on this Mac. By hand, its file says so in a way only its owner can change.
+    enum Servers: String, Sendable {
+        case off, on
+        case byHand = "by_hand"
+    }
+
     var name: InstallName
     var state: State
     var url: URL
@@ -46,6 +59,15 @@ struct LocalInstall: Equatable, Sendable, Decodable {
     var update: String?
     // Its own updater, which its console is in charge of.
     var updater: Bool?
+    // Nothing before its first start, which decides it.
+    var localServers: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case name, state, url, version, update, updater
+        case localServers = "local_servers"
+    }
+
+    var servers: Servers? { localServers.flatMap(Servers.init) }
 }
 
 struct LocalList: Equatable, Sendable, Decodable {

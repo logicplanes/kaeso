@@ -19,8 +19,8 @@ use uuid::Uuid;
 use child::Child;
 pub use environment::clean;
 pub use event::{
-    Amount, Check, Details, DockerState, Done, Engine, Failure, Install, InstallState, LogLine,
-    Reason, SetupLink, Step, Unit,
+    Access, Amount, Check, Details, DockerState, Done, Engine, Failure, Install, InstallState,
+    LogLine, Reach, Reason, SetupLink, Step, Unit,
 };
 use event::{Event, check, installs, log_line, read};
 use lines::Lines;
@@ -48,6 +48,7 @@ pub enum Action {
     Stop,
     Restart,
     Update,
+    LocalServers,
     Remove,
 }
 
@@ -82,6 +83,8 @@ pub struct Work {
     pub action: Action,
     // The port somebody chose for a set-up, which the next try needs again: the command keeps one only once an install has it.
     pub port: Option<std::num::NonZeroU16>,
+    // Whether somebody allowed it the servers on this computer, which the next try needs again too.
+    pub local_servers: bool,
     pub phase: Phase,
     pub steps: Vec<Shown>,
     pub notes: Vec<Failure>,
@@ -96,6 +99,13 @@ impl Work {
                 Task::SetUp { port, .. } => *port,
                 _ => None,
             },
+            local_servers: matches!(
+                task,
+                Task::SetUp {
+                    local_servers: true,
+                    ..
+                } | Task::LocalServers { on: true, .. }
+            ),
             phase: Phase::Working,
             steps: Vec::new(),
             notes: Vec::new(),
@@ -174,6 +184,7 @@ pub enum Task {
     SetUp {
         name: Name,
         port: Option<std::num::NonZeroU16>,
+        local_servers: bool,
     },
     Start {
         name: Name,
@@ -190,6 +201,10 @@ pub enum Task {
         // Nobody asked for it, so nobody waits for it.
         by_itself: bool,
     },
+    LocalServers {
+        name: Name,
+        on: bool,
+    },
     Remove {
         name: Name,
     },
@@ -203,6 +218,7 @@ impl Task {
             | Self::Stop { name }
             | Self::Restart { name }
             | Self::Update { name, .. }
+            | Self::LocalServers { name, .. }
             | Self::Remove { name } => name,
         }
     }
@@ -214,19 +230,29 @@ impl Task {
             Self::Stop { .. } => Action::Stop,
             Self::Restart { .. } => Action::Restart,
             Self::Update { .. } => Action::Update,
+            Self::LocalServers { .. } => Action::LocalServers,
             Self::Remove { .. } => Action::Remove,
         }
     }
 
     fn request(&self) -> Request {
         match self.clone() {
-            Self::SetUp { name, port } => Request::Up { name, port },
+            Self::SetUp {
+                name,
+                port,
+                local_servers,
+            } => Request::Up {
+                name,
+                port,
+                local_servers,
+            },
             Self::Start { name } => Request::Start { name },
             Self::Stop { name } => Request::Down { name },
             Self::Restart { name } => Request::Restart { name },
             Self::Update {
                 name, steps_read, ..
             } => Request::Update { name, steps_read },
+            Self::LocalServers { name, on } => Request::LocalServers { name, on },
             Self::Remove { name } => Request::Remove { name },
         }
     }
@@ -291,7 +317,7 @@ impl Entry {
             Action::SetUp => true,
             Action::Start => self.waits() || self.work.downloads(),
             Action::Update => self.work.changed_nothing(),
-            Action::Stop | Action::Restart | Action::Remove => false,
+            Action::Stop | Action::Restart | Action::LocalServers | Action::Remove => false,
         }
     }
 
@@ -650,8 +676,28 @@ impl Host {
         }
     }
 
+    // A set-up that goes on after its first start has the servers of this computer decided, and the command takes that
+    // choice only before.
+    async fn request(&self, task: &Task) -> Request {
+        let mut request = task.request();
+        if let Request::Up {
+            name,
+            local_servers: allowed @ true,
+            ..
+        } = &mut request
+        {
+            self.look().await;
+            *allowed = !self
+                .lock()
+                .installs
+                .iter()
+                .any(|install| install.name == *name && install.local_servers.is_some());
+        }
+        request
+    }
+
     async fn attempt(&self, task: &Task, stop: &Notify, changed: Changed<'_>) -> Outcome {
-        let Some((mut child, output)) = self.start(&task.request()).await else {
+        let Some((mut child, output)) = self.start(&self.request(task).await).await else {
             return Outcome::Failed(Failure::default());
         };
         let mut lines = Lines::new(output);

@@ -471,11 +471,11 @@ Alias: `ls`
 
 Listet die Installationen auf diesem Rechner mit Zustand, Adresse und Version auf. `*` markiert die Installation der aktuellen Instanz.
 
-Mit `--json` nennt `update` das neueste stabile Release, wenn es neuer ist als das installierte. Der Befehl sieht höchstens alle sechs Stunden auf GitHub nach, nach fünf Minuten erneut, wenn GitHub nicht geantwortet hat. Er wartet darauf nie länger als zwei Sekunden.
+Mit `--json` nennt `update` das neueste stabile Release, wenn es neuer ist als das installierte. Der Befehl sieht höchstens alle sechs Stunden auf GitHub nach, nach fünf Minuten erneut, wenn GitHub nicht geantwortet hat. Er wartet darauf nie länger als zwei Sekunden. `local_servers` ist, was [`kaeso local servers`](#kaeso-local-servers-onoff) zeigt, oder `null` vor dem ersten Start, der es entscheidet.
 
 #### `kaeso local check`
 
-Zeigt, welches Docker auf diesem Rechner ist, ob Kaeso darin laufen kann und welcher Port ab 8080 als erster frei ist. Der Befehl startet nichts, antwortet innerhalb von zwei Sekunden und endet auch dann mit 0, wenn Kaeso nicht laufen kann. Mit `--json` enthält `docker` die Felder `state` (`running`, `stopped`, `missing` oder `not_allowed`), `engine`, `version`, `compose`, `memory` und `free`. `found` listet die Docker-Engines dieses Rechners auf, und `problems` enthält zu jedem Problem [`reason`](#ereignisse), `message` und `hint`.
+Zeigt, welches Docker auf diesem Rechner ist, ob Kaeso darin laufen kann und welcher Port ab 8080 als erster frei ist. Der Befehl startet nichts, antwortet innerhalb von zwei Sekunden und endet auch dann mit 0, wenn Kaeso nicht laufen kann. Mit `--json` enthält `docker` die Felder `state` (`running`, `stopped`, `missing` oder `not_allowed`), `engine`, `version`, `compose`, `memory` und `free`. `found` listet die Docker-Engines dieses Rechners auf, und `problems` enthält zu jedem Problem [`reason`](#ereignisse), `message` und `hint`. `local_servers` sagt, welche [Server auf Ihrem Computer](local.md#server-auf-ihrem-computer-erreichen) eine neue Installation erreichen dürfte: `all`, `open` für solche, die nicht nur auf `127.0.0.1` lauschen, oder `null` in einem [Rootless-Docker](local.md#rootless-docker), dessen eigene Einstellungen es zuerst erlauben müssen.
 
 #### `kaeso local servers [on|off]`
 
@@ -637,6 +637,8 @@ Diese betreffen die Installation:
 | `steps_by_hand` | Das Release verlangt Handarbeit | `version`, `notes` |
 | `never_back` | Die Installation ist auf einem neueren Release | `installed`, `version` |
 | `update_running` | Der Updater installiert gerade ein Release | `version`, `step` |
+| `local_servers_unreachable` | Die Container dieses Dockers können diesen Computer nicht erreichen | |
+| `local_servers_not_in_effect` | Die Wahl ist gespeichert, aber das Gateway läuft womöglich noch mit der vorherigen | |
 | `cancelled` | Der Befehl wurde abgebrochen | |
 
 ## Exit-Codes
