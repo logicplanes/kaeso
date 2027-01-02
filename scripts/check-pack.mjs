@@ -39,6 +39,7 @@ const packages = [
       "NOTICE.md",
       "brand-assets.json",
       "README.md",
+      "MOVING.md",
       "AGENTS.md",
       "CLAUDE.md",
       "dist/fonts/LICENSE-Inter.txt",
