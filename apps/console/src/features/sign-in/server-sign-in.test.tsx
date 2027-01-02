@@ -1,6 +1,6 @@
-import { screen, waitFor } from "@testing-library/react";
+import { configure, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { signedIn, signedOut } from "~/test/fixtures";
+import { signedIn, signedOut, user as account, whoAmI } from "~/test/fixtures";
 import { notifications } from "~/test/fixtures/org";
 import { methods } from "~/test/fixtures/public";
 import { apiError, on, requests } from "~/test/network";
@@ -12,6 +12,7 @@ const KEPT = "kaeso:server-sign-in";
 const kept = () => new URLSearchParams(window.sessionStorage.getItem(KEPT) ?? "");
 
 afterEach(() => {
+  configure({ reactStrictMode: false });
   vi.restoreAllMocks();
 });
 
@@ -24,6 +25,24 @@ describe("an MCP server's sign-in that arrives in another browser", () => {
     expect(new URLSearchParams(window.location.search).get("next")).toBe(PATH);
     expect(window.location.hash).toBe("");
     expect(Object.fromEntries(kept())).toEqual({ code: "c-1/2", state: "st_2", iss: "https://auth.example.com" });
+  });
+
+  it("keeps the answer of a server that names no issuer as it came", async () => {
+    signedOut();
+    on("GET", "auth/methods", methods());
+    await renderApp(`${PATH}#code=c&state=st`);
+    await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
+    expect(Object.fromEntries(kept())).toEqual({ code: "c", state: "st" });
+  });
+
+  it("spends the answer once, also where React runs each effect twice", async () => {
+    configure({ reactStrictMode: true });
+    signedIn();
+    window.sessionStorage.setItem(KEPT, ANSWER);
+    const replace = vi.spyOn(window.location, "replace").mockImplementation(() => undefined);
+    await renderApp(PATH);
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    expect(replace.mock.calls).toEqual([[`/oauth/upstream/callback?${ANSWER}`]]);
   });
 
   it("goes back to the gateway with the answer once the person has signed in, and only once", async () => {
@@ -52,6 +71,13 @@ describe("an MCP server's sign-in that arrives in another browser", () => {
     expect(requests("POST", "auth/logout")).toHaveLength(1);
     expect(kept().get("state")).toBe("st_2");
     expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("asks for the other account without an address when this one has none", async () => {
+    signedIn({ session: whoAmI({ user: account({ email: null }) }) });
+    await renderApp(`${PATH}#${ANSWER}`);
+    expect(await screen.findByText("If you started it, sign in with the account you used.")).toBeInTheDocument();
+    expect(screen.queryByText(/This browser is signed in as/)).not.toBeInTheDocument();
   });
 
   it("forgets the answer when the person cancels", async () => {

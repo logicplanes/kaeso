@@ -799,6 +799,22 @@ describe("an MCP server's sheet", () => {
     await waitFor(() => expect(within(s).queryByText("Finish the sign-in in your browser.")).not.toBeInTheDocument(), { timeout: 5000 });
   });
 
+  it("opens nothing from a Kaeso app and waits for nothing when the sign-in can't start", async () => {
+    const posted = inTheApp();
+    const opened = vi.spyOn(window, "open");
+    signedIn();
+    serve([mcpServer()]);
+    on("POST", `${SERVER}/connection`, apiError(502, "provider_error", "The server names no OAuth sign-in Kaeso can use."));
+    const { user } = await renderApp(`${PATH}?server=mcp_x`);
+    const s = await sheet("X");
+    await user.click(await within(s).findByRole("button", { name: "Sign in again" }));
+    expect((await screen.findAllByText("The server names no OAuth sign-in Kaeso can use.")).length).toBeGreaterThan(0);
+    expect(posted.filter((m) => m["type"] === "open-link")).toEqual([]);
+    expect(opened).not.toHaveBeenCalled();
+    expect(within(s).queryByText("Finish the sign-in in your browser.")).not.toBeInTheDocument();
+    expect(within(s).getByRole("button", { name: "Sign in again" })).toBeEnabled();
+  });
+
   it("closes the new tab when the sign-in can't start", async () => {
     signedIn();
     const tab = { opener: window as unknown, location: { href: "" }, close: vi.fn() };
