@@ -70,6 +70,18 @@ kaeso status --instance work
 
 A name has 1 to 32 lowercase letters, digits and hyphens. The other commands act on the install you name with `--instance`, otherwise on the current instance's install, or on the only one.
 
+## Reach servers on your computer
+
+A new install can't reach the servers on your computer, such as LM Studio or Ollama. At the first start, `kaeso up` asks on a terminal whether it may; without an answer, without a terminal and with `--json` it stays off. `--local-servers` says yes in advance. An install you have already changes with:
+
+```bash
+kaeso local servers on
+```
+
+Enter `host.docker.internal` as the host then, such as `http://host.docker.internal:1234` for LM Studio. `kaeso local servers off` ends the access. Both restart the gateway when the install runs.
+
+The access is for the install's custom providers and MCP servers. Its admins can then reach every server on your computer, also those that listen only on `127.0.0.1`; with Docker Engine on Linux, those stay out of reach. Kaeso allows the computer's one address and no other. Docker can change that address, so every `kaeso up`, `restart` and `update` looks it up again. When you changed the install's `compose.override.yaml` yourself, the command leaves it alone and prints the lines to add.
+
 ## Update it
 
 ```bash
@@ -82,7 +94,7 @@ On Linux with Docker Engine, a new install also runs Kaeso's [updater](../self-h
 
 An install without the updater, as on a Mac or Windows, updates from its console inside the [Kaeso app](../console/desktop-app.md#manage-the-kaeso-on-this-mac): **Update now** under **Settings** › **Instance** › **Updates** has the app install the newest release. In a browser, that page names `kaeso update`.
 
-While the updater installs a release, `kaeso update`, `up`, `down`, `restart` and `local remove` wait until it is done and show its progress. When it installed the release you asked for, `kaeso update` has nothing left to do. The updater stands still while one of these commands works. It runs again when the command ends, also after an error or Ctrl+C, unless the command stopped or deleted the install.
+While the updater installs a release, `kaeso update`, `up`, `down`, `restart`, `local servers` and `local remove` wait until it is done and show its progress. When it installed the release you asked for, `kaeso update` has nothing left to do. The updater stands still while one of these commands works. It runs again when the command ends, also after an error or Ctrl+C, unless the command stopped or deleted the install.
 
 ## Run the install's Kaeso commands
 

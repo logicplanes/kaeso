@@ -289,7 +289,7 @@ pub fn commands() -> Vec<Command> {
             tr!(
                 "`on` lets its custom providers and MCP servers reach every server on this computer, `off` ends that; without it, kaeso shows what is set",
                 "`on` lässt eigene Anbieter und MCP-Server jeden Server auf diesem Computer erreichen, `off` beendet das; ohne Angabe zeigt kaeso die Einstellung",
-                "`on` 允许自定义提供商和 MCP 服务器访问这台电脑上的所有服务器，`off` 则取消；省略时显示当前设置"
+                "`on` 允许自定义服务商和 MCP 服务器访问这台电脑上的所有服务器，`off` 则取消；省略时显示当前设置"
             ),
         )
         .value_parser(["on", "off"]),

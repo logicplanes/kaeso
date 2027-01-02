@@ -204,7 +204,7 @@ curl -s "https://kaeso.example.com/platform/v1/orgs/$ORG/projects/$PROJECT/model
 
 Kaeso 会在 DNS 解析之后检查每一次连接自定义服务商的地址，而不只是在添加时检查。它会拒绝私有、环回、链路本地和云元数据地址，例如 `10.0.0.5`、`127.0.0.1` 和 `169.254.169.254`，除非实例允许该网络。明文 `http` 只能访问实例允许的网络。Kaeso 不会跟随自定义服务商的重定向，并且不通过代理调用它。
 
-添加位于此类地址的服务商会失败，提示“`base_url` 指向此实例不允许的地址。”如果某个地址之后不再被允许，发往它的请求会以 502 失败：“The custom provider `…` is at an address this install does not allow; ask its operator.”运维人员通过 `KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS` 允许网络（[配置](../self-hosting/configuration.md#自定义服务商)）。
+添加位于此类地址的服务商会失败，提示“`base_url` 指向此实例不允许的地址。”对于 `localhost` 和 `host.docker.internal`，Kaeso 会说明什么地址可用（[访问网关所在机器上的服务器](model-servers.md#访问网关所在机器上的服务器)）。如果某个地址之后不再被允许，发往它的请求会以 502 失败：“The custom provider `…` is at an address this install does not allow; ask its operator.”运维人员通过 `KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS` 允许网络（[配置](../self-hosting/configuration.md#自定义服务商)）。
 
 > [!WARNING]
 > 能够管理自定义服务商的人，决定了 Kaeso 将服务商密钥和应用的提示词发往何处。请只把此权限授予您能放心交付这两者的人。

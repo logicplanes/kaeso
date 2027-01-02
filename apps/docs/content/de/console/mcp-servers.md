@@ -16,7 +16,7 @@ order: 17
 6. Wählen Sie die Tools, die Projekte anbieten sollen. Schreibgeschützte Tools sind gewählt, destruktive sind markiert. **Tool-Änderungen automatisch freigeben** ist an; schalten Sie es aus, um jede Änderung des Servers zu prüfen.
 7. Wählen Sie die Projekte, die den Server nutzen, und wählen Sie **Server hinzufügen**. Die gewählten Tools sind in diesen Projekten an.
 
-Eine Adresse in einem privaten Netz funktioniert nur, wenn die Installation das Netz in `mcp_servers.allowed_networks` erlaubt ([Konfiguration](../self-hosting/configuration.md)). Einfaches `http` funktioniert nur in diesen Netzen.
+Eine Adresse in einem privaten Netz funktioniert nur, wenn die Installation das Netz in `mcp_servers.allowed_networks` erlaubt ([Konfiguration](../self-hosting/configuration.md)). Einfaches `http` funktioniert nur in diesen Netzen. Für einen Server auf Ihrem eigenen Computer erlaubt `kaeso local servers on` dessen Adresse, `host.docker.internal` ([Server auf Ihrem Computer erreichen](../cli/local.md#server-auf-ihrem-computer-erreichen)).
 
 Nimmt der Autorisierungsserver des Servers weder Client-Metadatendokumente noch Registrierungen an, fragt der Dialog nach einer Client-ID und, bei einem vertraulichen Client, nach seinem Geheimnis. Registrieren Sie Kaeso dort mit der Weiterleitungs-URI `https://kaeso.example.com/oauth/upstream/callback`.
 

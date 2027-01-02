@@ -204,7 +204,7 @@ curl -s "https://kaeso.example.com/platform/v1/orgs/$ORG/projects/$PROJECT/model
 
 Kaeso checks the address of every connection to a custom provider after DNS resolution, not only when you add it. It refuses private, loopback, link-local and cloud metadata addresses, such as `10.0.0.5`, `127.0.0.1` and `169.254.169.254`, unless the install allows the network. Plain `http` reaches only the networks the install allows. Kaeso follows no redirects from a custom provider and calls it without a proxy.
 
-Adding a provider at such an address fails with "`base_url` points to an address this install does not allow." When an address stops being allowed later, its requests fail with 502: "The custom provider `…` is at an address this install does not allow; ask its operator." Operators allow networks with `KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS` ([configuration](../self-hosting/configuration.md#custom-providers)).
+Adding a provider at such an address fails with "`base_url` points to an address this install does not allow." For `localhost` and `host.docker.internal`, Kaeso says what works instead ([reach a server on the gateway's machine](model-servers.md#reach-a-server-on-the-gateways-machine)). When an address stops being allowed later, its requests fail with 502: "The custom provider `…` is at an address this install does not allow; ask its operator." Operators allow networks with `KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS` ([configuration](../self-hosting/configuration.md#custom-providers)).
 
 > [!WARNING]
 > Whoever can manage custom providers decides where Kaeso sends the provider's keys and your apps' prompts. Give the right only to people you'd trust with those.

@@ -39,7 +39,33 @@ A server that can't be detected, or one behind a proxy, gets its software when y
 
 ### Reach a server on the gateway's machine
 
-The gateway runs in a container, where `localhost` is the container itself. A server on the same machine is at `host.docker.internal`, such as `http://host.docker.internal:11434` for Ollama, and must listen on more than the loopback address. Docker Desktop knows that name; on Linux, add it to the gateway in `compose.override.yaml`:
+The gateway runs in a container, where `localhost` and `127.0.0.1` are the container itself. The computer it runs on is `host.docker.internal` there:
+
+| Server | Base URL |
+| --- | --- |
+| LM Studio | `http://host.docker.internal:1234` |
+| Ollama | `http://host.docker.internal:11434` |
+
+Enter `localhost` instead, and Kaeso says which address works. When it may reach that address already, **Use http://host.docker.internal:1234** under the field fills it in and detects the settings.
+
+#### On your own computer
+
+A Kaeso that the Kaeso app or `kaeso up` installed reaches no server on your computer until you allow it. `kaeso up` asks at the first start; later, this command does it:
+
+```bash
+kaeso local servers on
+```
+
+It allows your computer's one address for custom providers and MCP servers and restarts the gateway. `kaeso local servers off` ends that, and `kaeso local servers` shows what is set ([local installs](../cli/local.md#reach-servers-on-your-computer)). The Kaeso app doesn't put the command on your terminal's path; [install it](../cli/install.md) first.
+
+> [!WARNING]
+> The admins of this Kaeso can then reach every server on your computer, also those that listen only on `127.0.0.1`.
+
+With Docker Engine on Linux, a server that listens only on `127.0.0.1` stays out of reach. Have it listen on more, such as with `OLLAMA_HOST=0.0.0.0` for Ollama or **Serve on Local Network** in LM Studio. Other machines on your network can then reach it too, unless a firewall stops them.
+
+#### On a server
+
+The server must listen on more than the loopback address. Docker Desktop knows the name `host.docker.internal`; on Linux, add it to the gateway in `compose.override.yaml`:
 
 ```yaml title="compose.override.yaml"
 services:

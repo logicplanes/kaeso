@@ -39,7 +39,33 @@ Kaeso 知道下列推理服务器与其所用格式之间的差异。指定了**
 
 ### 访问网关所在机器上的服务器
 
-网关运行在容器中，在容器里 `localhost` 指的是容器本身。同一台机器上的服务器位于 `host.docker.internal`，例如 Ollama 为 `http://host.docker.internal:11434`，并且它必须监听回环地址以外的地址。Docker Desktop 认得这个名称；在 Linux 上，请在 `compose.override.yaml` 中为网关添加它：
+网关运行在容器中，在容器里 `localhost` 和 `127.0.0.1` 指的是容器本身。网关所在的电脑在容器里叫 `host.docker.internal`：
+
+| 服务器 | 基础 URL |
+| --- | --- |
+| LM Studio | `http://host.docker.internal:1234` |
+| Ollama | `http://host.docker.internal:11434` |
+
+如果输入的是 `localhost`，Kaeso 会说明哪个地址可用。如果它已经可以访问该地址，点击输入框下方的**使用 http://host.docker.internal:1234** 即可填入并检测设置。
+
+#### 在您自己的电脑上
+
+由 Kaeso 应用或 `kaeso up` 安装的 Kaeso 在您允许之前无法访问这台电脑上的任何服务器。`kaeso up` 会在首次启动时询问；之后可使用此命令：
+
+```bash
+kaeso local servers on
+```
+
+它为自定义服务商和 MCP 服务器允许这台电脑的那一个地址，并重启网关。`kaeso local servers off` 取消允许，`kaeso local servers` 显示当前设置（[本地安装](../cli/local.md#访问您电脑上的服务器)）。Kaeso 应用不会把该命令加入终端的路径；请先[安装该命令](../cli/install.md)。
+
+> [!WARNING]
+> 此 Kaeso 的管理员届时可以访问您电脑上的所有服务器，包括仅监听 `127.0.0.1` 的服务器。
+
+在使用 Docker Engine 的 Linux 上，仅监听 `127.0.0.1` 的服务器仍无法访问。请让它监听更多地址，例如为 Ollama 设置 `OLLAMA_HOST=0.0.0.0`，或在 LM Studio 中开启 **Serve on Local Network**。这样一来，您网络中的其他机器也能访问它，除非有防火墙阻止。
+
+#### 在服务器上
+
+该服务器必须监听回环地址以外的地址。Docker Desktop 认得 `host.docker.internal` 这个名称；在 Linux 上，请在 `compose.override.yaml` 中为网关添加它：
 
 ```yaml title="compose.override.yaml"
 services:

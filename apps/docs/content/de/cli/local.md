@@ -70,6 +70,18 @@ kaeso status --instance work
 
 Ein Name hat 1 bis 32 Kleinbuchstaben, Ziffern und Bindestriche. Die anderen Befehle wirken auf die Installation, die Sie mit `--instance` nennen, sonst auf die der aktuellen Instanz oder auf die einzige.
 
+## Server auf Ihrem Computer erreichen
+
+Eine neue Installation erreicht die Server auf Ihrem Computer nicht, etwa LM Studio oder Ollama. Beim ersten Start fragt `kaeso up` in einem Terminal, ob sie das darf; ohne Antwort, ohne Terminal und mit `--json` bleibt es aus. `--local-servers` sagt im Voraus Ja. Eine vorhandene Installation ändern Sie so:
+
+```bash
+kaeso local servers on
+```
+
+Geben Sie dann `host.docker.internal` als Host ein, etwa `http://host.docker.internal:1234` für LM Studio. `kaeso local servers off` beendet den Zugriff. Läuft die Installation, starten beide das Gateway neu.
+
+Der Zugriff gilt für die eigenen Anbieter und MCP-Server der Installation. Ihre Admins können dann jeden Server auf Ihrem Computer erreichen, auch solche, die nur auf `127.0.0.1` lauschen; mit Docker Engine unter Linux bleiben diese unerreichbar. Kaeso erlaubt nur die eine Adresse des Computers. Docker kann sie ändern, daher sehen `kaeso up`, `restart` und `update` jedes Mal nach. Haben Sie die `compose.override.yaml` der Installation selbst geändert, lässt der Befehl sie unberührt und gibt die nötigen Zeilen aus.
+
 ## Aktualisieren
 
 ```bash
@@ -82,7 +94,7 @@ Unter Linux mit Docker Engine läuft in einer neuen Installation auch der [Updat
 
 Eine Installation ohne Updater, wie auf einem Mac oder unter Windows, aktualisieren Sie in ihrer Konsole in der [Kaeso-App](../console/desktop-app.md#kaeso-auf-diesem-mac-verwalten): Mit **Jetzt aktualisieren** unter **Einstellungen** › **Instanz** › **Updates** installiert die App das neueste Release. Im Browser nennt die Seite `kaeso update`.
 
-Installiert der Updater gerade ein Release, warten `kaeso update`, `up`, `down`, `restart` und `local remove`, bis er fertig ist, und zeigen seinen Fortschritt. Hat er das gewünschte Release installiert, bleibt für `kaeso update` nichts mehr zu tun. Während einer dieser Befehle arbeitet, steht der Updater still. Endet der Befehl, läuft er wieder, auch nach einem Fehler oder Strg+C, außer der Befehl hat die Installation angehalten oder gelöscht.
+Installiert der Updater gerade ein Release, warten `kaeso update`, `up`, `down`, `restart`, `local servers` und `local remove`, bis er fertig ist, und zeigen seinen Fortschritt. Hat er das gewünschte Release installiert, bleibt für `kaeso update` nichts mehr zu tun. Während einer dieser Befehle arbeitet, steht der Updater still. Endet der Befehl, läuft er wieder, auch nach einem Fehler oder Strg+C, außer der Befehl hat die Installation angehalten oder gelöscht.
 
 ## Kaeso-Befehle der Installation ausführen
 

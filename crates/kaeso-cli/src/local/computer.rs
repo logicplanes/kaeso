@@ -148,7 +148,7 @@ pub(super) fn wanted(ctx: &Ctx, matches: &ArgMatches, engine: &Engine) -> Outcom
     confirmed(&tr!(
         "Let custom providers and MCP servers reach servers on this computer, such as LM Studio or Ollama?",
         "Sollen eigene Anbieter und MCP-Server die Server auf diesem Computer erreichen, etwa LM Studio oder Ollama?",
-        "是否允许自定义提供商和 MCP 服务器访问这台电脑上的服务器，例如 LM Studio 或 Ollama？"
+        "是否允许自定义服务商和 MCP 服务器访问这台电脑上的服务器，例如 LM Studio 或 Ollama？"
     ))
 }
 

@@ -26,7 +26,7 @@ kaeso instance list --json
 
 #### `--events`
 
-开关 · 需要 `--json` · 适用于 `up`、`down`、`restart`、`update` 和 `local remove`
+开关 · 需要 `--json` · 适用于 `up`、`down`、`restart`、`update`、`local servers` 和 `local remove`
 
 每发生一件事就输出一行 JSON，供显示进度的程序使用（[事件](#事件)）。
 
@@ -433,9 +433,9 @@ Webhook 也接受[平台密钥](../api/platform-api.md#身份验证)：将 `KAES
 
 #### `kaeso up [名称]`
 
-选项：`--port`、`--version`、`--no-open`、`--no-use`、`--no-updater`
+选项：`--port`、`--version`、`--no-open`、`--no-use`、`--no-updater`、`--local-servers`
 
-启动该名称的安装，默认为 `local`；如果 Docker 未运行，会先启动 Docker。命令也会启动缺少的服务，并先清理更新留下的容器：服务另有容器时将其删除，仅有这一个时恢复其名称。数据会保留。如果更新在比 `compose.yaml` 所写更新的版本迁移数据库之后中断，命令会继续使用该版本，因为旧版本无法在这些数据库上运行。如果您在较新版本运行时放回较旧的 `compose.yaml`，且两者之间没有迁移，命令会启动较旧的版本。首次运行时会先安装 Kaeso，把它加入列表，设为当前实例，并打开设置链接。`--port` 设置端口，默认为 8080 起第一个空闲端口；`--version` 设置版本，默认为最新稳定版。`--no-open` 只输出设置链接，`--no-use` 保持当前实例不变（列表为空时除外），`--no-updater` 不启用更新器。
+启动该名称的安装，默认为 `local`；如果 Docker 未运行，会先启动 Docker。命令也会启动缺少的服务，并先清理更新留下的容器：服务另有容器时将其删除，仅有这一个时恢复其名称。数据会保留。如果更新在比 `compose.yaml` 所写更新的版本迁移数据库之后中断，命令会继续使用该版本，因为旧版本无法在这些数据库上运行。如果您在较新版本运行时放回较旧的 `compose.yaml`，且两者之间没有迁移，命令会启动较旧的版本。首次运行时会先安装 Kaeso，把它加入列表，设为当前实例，并打开设置链接。`--port` 设置端口，默认为 8080 起第一个空闲端口；`--version` 设置版本，默认为最新稳定版。`--no-open` 只输出设置链接，`--no-use` 保持当前实例不变（列表为空时除外），`--no-updater` 不启用更新器。`--local-servers` 允许新安装[访问您电脑上的服务器](local.md#访问您电脑上的服务器)；不带此选项时，命令会在终端中询问，否则保持关闭。
 
 #### `kaeso down`
 
@@ -447,7 +447,7 @@ Webhook 也接受[平台密钥](../api/platform-api.md#身份验证)：将 `KAES
 
 #### `kaeso status`
 
-显示安装是否在运行、它的地址、版本和文件夹，以及每个服务的状态：服务有多个容器时显示最差的状态，没有容器时在 JSON 中为 `missing`。安装在运行但状态异常时，命令输出相同内容并以退出码 10 结束，便于脚本判断。已停止或正在启动的安装以 0 结束；使用 `--json` 时可通过 `state` 区分。`left_over` 列出更新留下的容器，`installing` 是安装不完整期间更新器正在安装的版本。
+显示安装是否在运行、它的地址、版本和文件夹，以及每个服务的状态：服务有多个容器时显示最差的状态，没有容器时在 JSON 中为 `missing`。安装在运行但状态异常时，命令输出相同内容并以退出码 10 结束，便于脚本判断。已停止或正在启动的安装以 0 结束；使用 `--json` 时可通过 `state` 区分。`left_over` 列出更新留下的容器，`installing` 是安装不完整期间更新器正在安装的版本。`local_servers` 为 `on`、`off`，或在 `compose.override.yaml` 被手动修改过时为 `by_hand`。
 
 #### `kaeso logs [服务…]`
 
@@ -476,6 +476,10 @@ Webhook 也接受[平台密钥](../api/platform-api.md#身份验证)：将 `KAES
 #### `kaeso local check`
 
 显示本机有哪个 Docker、Kaeso 能否在其中运行，以及从 8080 起第一个空闲的端口。它不启动任何内容，在两秒内给出结果，即使 Kaeso 无法运行也以 0 结束。使用 `--json` 时，`docker` 包含 `state`（`running`、`stopped`、`missing` 或 `not_allowed`）、`engine`、`version`、`compose`、`memory` 和 `free`。`found` 列出本机的 Docker 引擎，`problems` 为每个问题给出 [`reason`](#事件)、`message` 和 `hint`。
+
+#### `kaeso local servers [on|off]`
+
+允许该安装的自定义服务商和 MCP 服务器访问您电脑上的所有服务器，或取消允许；如果安装正在运行，会重启网关（[访问您电脑上的服务器](local.md#访问您电脑上的服务器)）。不带 `on` 或 `off` 时，命令显示当前设置。使用 `--json` 时，`local_servers` 为 `on`、`off` 或 `by_hand`，`host` 是地址中要输入的名称，`address` 是唯一允许的地址。
 
 #### `kaeso local remove [名称]`
 
@@ -575,7 +579,7 @@ Kaeso 发布版本的一份副本，`kaeso upgrade` 和安装程序从这里下�
 
 ### 事件
 
-`--events` 供需要显示 `kaeso up`、`down`、`restart`、`update` 或 `local remove` 进度的程序使用。使用后，所有内容都写到标准输出，每行一个 JSON 对象：
+`--events` 供需要显示 `kaeso up`、`down`、`restart`、`update`、`local servers` 或 `local remove` 进度的程序使用。使用后，所有内容都写到标准输出，每行一个 JSON 对象：
 
 ```bash
 kaeso --json --events up

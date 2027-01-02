@@ -81,6 +81,8 @@ With **Install updates automatically** on, the app installs an update once it ha
 
 The app uses the [`kaeso` command](../cli/local.md) it carries, so both know the same installs: what you set up with `kaeso up` shows in the app, and the other way around. The app doesn't put `kaeso` on your terminal's path; [install the command](../cli/install.md) for that.
 
+A Kaeso you set up in the app can't reach servers on this computer, such as LM Studio or Ollama, until you [allow it](model-servers.md#on-your-own-computer) with the `kaeso` command.
+
 ## Add an instance
 
 An instance is one Kaeso install in the app.

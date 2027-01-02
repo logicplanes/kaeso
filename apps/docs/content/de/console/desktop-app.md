@@ -59,6 +59,8 @@ Dieses Kaeso antwortet nur auf Ihrem Mac, unter einer Adresse wie `http://localh
 
 Die App und der [Befehl `kaeso`](../cli/local.md) verwalten dieselben Installationen: Eine, die Sie mit `kaeso up` angelegt haben, steht auch in der App, und der Befehl kennt die, die Sie hier einrichten. Im Terminal arbeitet `kaeso` weiter mit der [Instanz, die Sie gewählt haben](../cli/instance-list.md); `kaeso instance use local` wechselt zur neuen. In den Pfad Ihres Terminals legt die App `kaeso` nicht; [installieren Sie dafür den Befehl](../cli/install.md).
 
+Ein Kaeso, das Sie in der App eingerichtet haben, erreicht Server auf Ihrem Mac wie LM Studio oder Ollama erst, wenn Sie es mit dem Befehl `kaeso` [erlauben](model-servers.md#auf-dem-eigenen-computer).
+
 ### Docker holen
 
 Auf einem Mac ohne Docker nennt die App Docker Desktop, OrbStack und Colima. Jeder Eintrag öffnet die Website in Ihrem Browser. Installieren und öffnen Sie eines davon, dann geht das Einrichten von selbst weiter.
