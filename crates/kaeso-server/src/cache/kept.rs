@@ -593,6 +593,8 @@ mod tests {
                             let value: u64 = value.parse().unwrap_or_default();
                             assert!(value >= least, "{value} after {least} was through");
                         }
+                        // Dropping a group needs a thread as well.
+                        tokio::task::yield_now().await;
                     }
                 })
             })
