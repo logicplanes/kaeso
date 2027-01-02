@@ -122,8 +122,17 @@ size_of_code() {
   echo "gateway-profile: the gateway's code (PGO=$mode) takes $((code / 1048576)) of the 128 MB a call on arm64 reaches"
 }
 
+# The model catalogue is the largest thing in the gateway besides its code, and a second copy of it goes unnoticed.
+catalogue_once() {
+  local copies gateway="target/$PROFILE/kaeso-instance" catalogue=crates/kaeso-core/data/kpmr.json
+  [[ -f "$gateway" ]] || return 0
+  copies="$({ grep -aoF -- "$(head -c 100 "$catalogue")" "$gateway" || true; } | wc -l)"
+  ((copies == 1)) || die "the gateway holds the model catalogue $copies times instead of once: use kpmr::EMBEDDED, and keep it a static"
+}
+
 check() {
   size_of_code
+  catalogue_once
   if [[ "$mode" == none || "$mode" == record ]]; then return; fi
   rustup component add llvm-tools
   local ran found share

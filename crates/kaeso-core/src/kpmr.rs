@@ -12,7 +12,8 @@ use time::{Date, OffsetDateTime};
 use crate::decimal;
 use crate::provider::{ProviderId, known_ids};
 
-pub const EMBEDDED: &str = include_str!("../data/kpmr.json");
+// Not a constant: each crate that uses one gets its own copy, and this is megabytes.
+pub static EMBEDDED: &str = include_str!("../data/kpmr.json");
 
 pub const DEFAULT_URL: &str = "https://kpmr.kaeso.app/v1/catalogue";
 
