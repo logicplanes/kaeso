@@ -420,6 +420,13 @@ where
             .map(|h| h.value)
     }
 
+    /// An entry [`Self::get_or_refresh`] or [`Self::cached_or_refresh`] answered with within the
+    /// last second, as long as the cache still holds it: found at once, and nothing of the rest
+    /// of a look in the cache is done.
+    pub fn recent(&self, key: &str) -> Option<Arc<V>> {
+        self.kept.recent(key)
+    }
+
     pub async fn keeps_warm(&self, key: &str) -> bool {
         self.kept
             .entry(key)
@@ -448,9 +455,11 @@ where
         E: std::fmt::Display + Send + 'static,
     {
         let seen = self.subscription.seen();
+        let looked = self.kept.looked();
         if let Some(h) = self.kept.get(key, seen).await {
             h.warm.reload_with(&load);
             self.refresh_if_due(key, seen, &h, load).await;
+            self.kept.note(key, &h, looked);
             return Ok(Some(h.value));
         }
         let reload = load.clone();
@@ -467,9 +476,11 @@ where
         E: std::fmt::Display + Send + 'static,
     {
         let seen = self.subscription.seen();
+        let looked = self.kept.looked();
         let h = self.kept.get(key, seen).await?;
         h.warm.reload_with(&load);
         self.refresh_if_due(key, seen, &h, load).await;
+        self.kept.note(key, &h, looked);
         Some(h.value)
     }
 
@@ -816,6 +827,11 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
         }
     }
 
+    /// As [`TieredCache::recent`].
+    pub fn recent(&self, group: &str, rest: &str) -> Option<Arc<V>> {
+        self.kept.recent(&[group, ":", rest].concat())
+    }
+
     pub async fn keeps_warm(&self, group: &str, rest: &str) -> bool {
         self.kept
             .entry(&format!("{group}:{rest}"))
@@ -860,8 +876,10 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
     {
         let key = format!("{group}:{rest}");
         let seen = self.subscription.seen();
+        let looked = self.kept.looked();
         if let Some(h) = self.kept.get(&key, seen).await {
             h.warm.reload_with(&load);
+            self.kept.note(&key, &h, looked);
             if h.lasts()
                 && h.until.saturating_duration_since(Instant::now()) <= self.fresh_enough()
                 && let Some(flight) = self.flights.try_board(&key).await
@@ -1386,6 +1404,8 @@ impl Caches {
 }
 
 trait Tier: Send + Sync {
+    #[cfg(test)]
+    fn name(&self) -> &'static str;
     fn due(&self) -> Vec<Due<'_>>;
     fn kept(&self) -> &dyn Drops;
 }
@@ -1394,6 +1414,11 @@ impl<V> Tier for TieredCache<V>
 where
     V: Clone + Serialize + DeserializeOwned + Send + Sync + 'static,
 {
+    #[cfg(test)]
+    fn name(&self) -> &'static str {
+        self.name
+    }
+
     fn due(&self) -> Vec<Due<'_>> {
         TieredCache::due(self)
     }
@@ -1404,6 +1429,11 @@ where
 }
 
 impl<V: Send + Sync + 'static> Tier for MemoryCache<V> {
+    #[cfg(test)]
+    fn name(&self) -> &'static str {
+        self.name
+    }
+
     fn due(&self) -> Vec<Due<'_>> {
         MemoryCache::due(self)
     }
@@ -1414,13 +1444,15 @@ impl<V: Send + Sync + 'static> Tier for MemoryCache<V> {
 }
 
 pub fn hex(bytes: &[u8]) -> String {
-    let mut s = String::with_capacity(bytes.len() * 2);
-    for b in bytes {
-        for nibble in [b >> 4, b & 0x0f] {
-            s.push(char::from_digit(u32::from(nibble), 16).unwrap_or('0'));
-        }
-    }
-    s
+    let digit = |nibble: u8| match nibble {
+        0..=9 => b'0' + nibble,
+        _ => b'a' + nibble - 10,
+    };
+    let digits = bytes
+        .iter()
+        .flat_map(|b| [digit(b >> 4), digit(b & 0x0f)])
+        .collect();
+    String::from_utf8(digits).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -1532,6 +1564,124 @@ mod tests {
             .get_or_load("k", || async { Ok::<Option<String>, String>(None) })
             .await;
         assert_eq!(missing, Ok(None));
+    }
+
+    async fn asked_again(cache: &TieredCache<String>, key: &str) {
+        let load = || async { Ok::<_, String>(Some("old".to_owned())) };
+        for _ in 0..2 {
+            let found = cache.get_or_refresh(key, load).await;
+            assert_eq!(found, Ok(Some(Arc::new("old".to_owned()))));
+        }
+        assert_eq!(cache.recent(key).as_deref(), Some(&"old".to_owned()));
+    }
+
+    #[tokio::test]
+    async fn an_entry_is_no_longer_found_at_once_as_soon_as_it_is_taken_out_or_replaced() {
+        let subscription = Arc::new(Subscription::default());
+        subscription.set(true);
+        let cache = cache(&subscription);
+
+        asked_again(&cache, "k").await;
+        cache.drop_local("k").await;
+        assert_eq!(cache.recent("k"), None, "one entry is dropped");
+
+        asked_again(&cache, "org:k").await;
+        cache.kept.drop_group("org");
+        assert_eq!(cache.recent("org:k"), None, "its group is dropped");
+
+        asked_again(&cache, "k").await;
+        cache.kept.clear_subscribed();
+        assert_eq!(cache.recent("k"), None, "changes may have been missed");
+
+        asked_again(&cache, "k").await;
+        cache.kept.clear();
+        assert_eq!(cache.recent("k"), None, "everything is dropped");
+
+        asked_again(&cache, "k").await;
+        let (new, seen) = (Arc::new("new".to_owned()), subscription.seen());
+        cache.remember("k", new.clone(), seen, TTL).await;
+        assert_eq!(cache.recent("k"), None, "it was loaded again");
+        assert_eq!(cache.cached("k").await, Some(new));
+
+        cache.drop_local("k").await;
+        asked_again(&cache, "k").await;
+        subscription.set(false);
+        assert_eq!(cache.recent("k"), None, "the subscription is lost");
+    }
+
+    #[tokio::test]
+    async fn an_entry_taken_out_while_a_caller_reads_it_is_not_found_at_once_after() {
+        let subscription = Arc::new(Subscription::default());
+        subscription.set(true);
+        let cache = cache(&subscription);
+        for taken_out in 0..5 {
+            asked_again(&cache, "k").await;
+            let looked = cache.kept.looked();
+            let held = cache
+                .kept
+                .get("k", subscription.seen())
+                .await
+                .unwrap_or_else(|| panic!("kept"));
+            match taken_out {
+                0 => cache.drop_local("k").await,
+                1 => cache.kept.drop_group("k"),
+                2 => cache.kept.clear_subscribed(),
+                3 => cache.kept.clear(),
+                _ => {
+                    let new = Arc::new("new".to_owned());
+                    cache.remember("k", new, subscription.seen(), TTL).await;
+                }
+            }
+            cache.kept.note("k", &held, looked);
+            assert_eq!(cache.recent("k"), None, "{taken_out}");
+            cache.drop_local("k").await;
+        }
+    }
+
+    #[tokio::test]
+    async fn short_lived_entries_are_never_found_at_once() {
+        let subscription = Arc::new(Subscription::default());
+        let cache = cache(&subscription);
+        let load = || async { Ok::<_, String>(Some("v".to_owned())) };
+        for subscribed in [false, true] {
+            subscription.set(subscribed);
+            cache
+                .kept
+                .keep_briefly("k".into(), Arc::new("v".to_owned()))
+                .await;
+            let found = cache.get_or_refresh("k", load).await;
+            assert_eq!(found, Ok(Some(Arc::new("v".to_owned()))));
+            assert_eq!(cache.recent("k"), None, "subscribed: {subscribed}");
+        }
+    }
+
+    // A gateway hears of a change by the name of the cache it is for. Each name takes entries out
+    // of its own cache and of no other; one nobody knows, a lost connection and a new one take
+    // them out of all.
+    #[tokio::test]
+    async fn every_cache_takes_its_entries_out_when_it_is_told_to() {
+        let caches = Caches::new(&unreachable_valkey(), &ring(), &system_clock());
+        caches.subscription.set(true);
+        let taken_out = || caches.tiers().map(|t| t.kept().taken_out());
+        for (at, tier) in caches.tiers().into_iter().enumerate() {
+            let before = taken_out();
+            let told = Invalidation::Message(format!("{}:x", tier.name()));
+            caches.apply(told).await;
+            for (n, (after, before)) in taken_out().into_iter().zip(before).enumerate() {
+                assert_eq!(after != before, n == at, "{} told, {n}", tier.name());
+            }
+        }
+        for told in [
+            Invalidation::Message("a-newer-cache:x".into()),
+            Invalidation::Disconnected,
+            Invalidation::Connected,
+        ] {
+            let (before, what) = (taken_out(), format!("{told:?}"));
+            caches.apply(told).await;
+            for (n, (after, before)) in taken_out().into_iter().zip(before).enumerate() {
+                assert_ne!(after, before, "{what}, {n}");
+            }
+        }
     }
 
     #[tokio::test]
