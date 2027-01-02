@@ -454,9 +454,7 @@ async fn authorize(
             };
             let mut response = e.into_response();
             if clear {
-                response
-                    .headers_mut()
-                    .append(header::SET_COOKIE, cookies::clear(&state));
+                cookies::end_session(&state, response.headers_mut(), state.clock.now());
             }
             response
         }

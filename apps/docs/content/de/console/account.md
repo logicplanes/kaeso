@@ -54,7 +54,7 @@ Der Identitätsanbieter einer Organisation meldet Sie erst an, wenn Ihr Konto mi
 
 1. Melden Sie sich mit Ihrem Passwort oder einem Anmeldelink an.
 2. Wählen Sie **Verknüpfen** neben der Organisation.
-3. Melden Sie sich beim Identitätsanbieter an. Sie kommen zurück zu **Sicherheit** und sind angemeldet wie zuvor.
+3. Melden Sie sich beim Identitätsanbieter an; er fragt auch, wenn Sie dort schon angemeldet sind. Manche Anbieter, darunter Google, fragen nicht; um eine andere Adresse als die Ihres Kontos zu verknüpfen, melden Sie sich zuerst dort ab. Sie kommen zurück zu **Sicherheit** und sind angemeldet wie zuvor.
 
 **Trennen** hindert den Anbieter daran, Sie anzumelden, und beendet die Sitzungen, in denen er Sie angemeldet hat, samt den Agenten und Portal-Clients, die Sie darin freigegeben haben; wie andere Sicherheitsänderungen braucht es eine kürzliche Anmeldung. Das Audit-Log der Organisation verzeichnet beides, als `user.sso_link` und `user.sso_unlink`.
 

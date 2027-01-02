@@ -75,6 +75,8 @@ Kaeso setzt die Sitzung einen Schritt später, bei einer Anfrage von seiner eige
 
 Für eine Aktion, die eine kürzliche Anmeldung verlangt, bittet Kaeso den Anbieter, die Person erneut anzumelden (`ForceAuthn="true"`). Die Antwort zählt nur, wenn ihr `AuthnInstant` höchstens 11 Minuten vor ihrem `IssueInstant` liegt, beide nach der Uhr des Anbieters. Ein Anbieter, der eine ältere Anmeldung wiederverwendet, kann nicht bestätigen, wie bei OpenID Connect ([kürzliche Anmeldungen](sign-in.md#kürzliche-anmeldungen)).
 
+Kaeso sendet `ForceAuthn` auch bei der ersten Anmeldung [nach dem Abmelden](sign-in.md#nach-dem-abmelden). Eine beim Anbieter begonnene Anmeldung geht dann einmal dorthin zurück, um die Person erneut anzumelden. Google Workspace verwendet seine eigene Anmeldung trotzdem wieder; dort geben Personen nach dem Abmelden ihre Adresse auf der Anmeldeseite von Kaeso ein.
+
 ## Okta
 
 1. Gehen Sie in der Admin Console zu **Applications** › **Applications** und wählen Sie **Create App Integration**. Wählen Sie **SAML 2.0**.

@@ -75,6 +75,8 @@ Kaeso 会晚一步设置会话：在同一浏览器中由其自身网站发出�
 
 对于需要近期登录的操作，Kaeso 会请身份提供商重新登录该用户（`ForceAuthn="true"`）。只有当答复的 `AuthnInstant` 最多早于其 `IssueInstant` 11 分钟时（两者都按身份提供商的时钟），答复才算数。沿用较早登录的身份提供商无法确认，与 OpenID Connect 相同（[近期登录](sign-in.md#近期登录)）。
 
+在[退出登录之后](sign-in.md#退出登录之后)的第一次登录中，Kaeso 也会发送 `ForceAuthn`。从身份提供商处发起的登录此时会回到那里一次，以重新登录该用户。Google Workspace 仍会沿用自己的登录，因此那里的用户在退出登录之后需在 Kaeso 的登录页面输入自己的地址。
+
 ## Okta
 
 1. 在 Admin Console 中，前往 **Applications** › **Applications**，选择 **Create App Integration**。选择 **SAML 2.0**。

@@ -1,6 +1,6 @@
 use axum::Json;
 use axum::extract::State;
-use axum::http::{StatusCode, header};
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use kaeso_core::id::{OrgId, SessionId, UserId};
 use kaeso_core::rights::OrgHolding;
@@ -254,6 +254,8 @@ pub async fn current(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Json<
     post,
     path = "/auth/logout",
     summary = "Ends this session and clears the cookie.",
+    description = "The next single sign-on in this browser asks the identity provider to sign \
+    the person in again instead of reusing its session.",
     tag = "auth",
     responses((status = 204, description = "Signed out."))
 )]
@@ -265,11 +267,9 @@ pub async fn logout(State(state): State<AppState>, ctx: Ctx) -> ApiResult<Respon
         SessionId::from_uuid(session.id),
     )
     .await?;
-    Ok((
-        StatusCode::NO_CONTENT,
-        [(header::SET_COOKIE, cookies::clear(&state))],
-    )
-        .into_response())
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    cookies::end_session(&state, response.headers_mut(), ctx.now);
+    Ok(response)
 }
 
 #[derive(Debug, Serialize, ToSchema)]

@@ -1344,5 +1344,8 @@
   "errors.usageHoursGroups": "Stunden unterscheiden `route` und `billed_to` nicht; nehmen Sie `day`.",
   "errors.usageSplitThen": "`then` teilt nach etwas anderem als `by` und der Zeit.",
   "errors.usageSplitLogRange": "Aus dem Anfrageprotokoll sind höchstens 90 Tage möglich.",
-  "errors.share.noParts": "Bei dieser Art von Link gibt es keine Teile, die sich weglassen lassen."
+  "errors.share.noParts": "Bei dieser Art von Link gibt es keine Teile, die sich weglassen lassen.",
+  "errors.ssoNotAskedAgain": "Der Identitätsanbieter hat Sie nicht erneut gefragt; melden Sie sich dort ab oder geben Sie Ihre Adresse in Kaeso ein.",
+  "errors.ssoOtherAddress": "Der Identitätsanbieter hat für eine andere Adresse geantwortet; melden Sie sich dort ab oder geben Sie diese Adresse ein.",
+  "errors.ssoLinkNeedsSignIn": "Zum Verknüpfen ist eine neue Anmeldung beim Identitätsanbieter nötig; melden Sie sich dort ab und verknüpfen Sie dann erneut."
 }

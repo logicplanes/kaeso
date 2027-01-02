@@ -307,7 +307,7 @@
           "auth"
         ],
         "summary": "Ends this session and clears the cookie.",
-        "description": "**Access:** a signed-in console session; no right is needed. Agents can't use it.",
+        "description": "The next single sign-on in this browser asks the identity provider to sign the person in again instead of reusing its session.\n\n**Access:** a signed-in console session; no right is needed. Agents can't use it.",
         "operationId": "postAuthLogout",
         "responses": {
           "204": {
@@ -644,7 +644,7 @@
           "auth"
         ],
         "summary": "The identity provider of a connection on the redirect URL every organization\nshares returns here. On success the session cookie is set and the browser goes to the\nconsole; on failure to the sign-in page with an error code in `#sso_error=`.",
-        "description": "The codes: `no_sso`, `invalid_link`, `expired`, `incomplete`, `provider_refused`, `provider_unreachable`, `answer_unverified`, `provider_incompatible`, `email_unverified`, `invalid_email`, `domain_not_allowed`, `no_verified_domain`, `deactivated`, `no_access`, `accept_invite`, `link_required`, `linked_elsewhere`, `signed_in_as_other`, `org_scheduled`, `throttled` and `failed`. `signed_in_as_other` means the browser is signed in to another account, which stays signed in; an answer for the same account replaces its session. Show your own message for each; new codes may appear, so show a general one for a code you don't know. An answer to a sign-in started with an organization's own redirect URL is refused here with `answer_unverified`.\n\n**Access:** public; no authentication.",
+        "description": "The codes: `no_sso`, `invalid_link`, `expired`, `incomplete`, `provider_refused`, `provider_unreachable`, `answer_unverified`, `provider_incompatible`, `email_unverified`, `invalid_email`, `domain_not_allowed`, `no_verified_domain`, `deactivated`, `no_access`, `accept_invite`, `link_required`, `linked_elsewhere`, `link_needs_sign_in`, `signed_in_as_other`, `not_asked_again`, `other_address`, `org_scheduled`, `throttled` and `failed`. An answer for another person than the address that was entered, or from before the last sign-out in this browser, signs nobody in: the browser goes to the provider once more, which is asked to sign the person in again. Some providers never do. Their answer then counts for the address entered; for another one the code is `other_address`, and `not_asked_again` when nobody entered an address. `signed_in_as_other` means the browser is signed in to another account, which stays signed in; an answer for the same account replaces its session. Show your own message for each; new codes may appear, so show a general one for a code you don't know. An answer to a sign-in started with an organization's own redirect URL is refused here with `answer_unverified`.\n\n**Access:** public; no authentication.",
         "operationId": "getAuthOidcCallback",
         "parameters": [
           {
@@ -731,7 +731,7 @@
           "auth"
         ],
         "summary": "Starts SSO for an org: answers with the provider's URL and sets a cookie\nthat binds the flow to this browser.",
-        "description": "With `email`, the org whose verified domain the address is at. With `org`, only an org the signed-in user is a member of; without a session, or for another org, it answers 400 and asks for `email`.\n\n**Access:** public; no authentication.",
+        "description": "With `email`, the org whose verified domain the address is at. With `org`, only an org the signed-in user is a member of; without a session, or for another org, it answers 400 and asks for `email`. After a sign-out in this browser the provider is asked to sign the person in again (`prompt=login` and `max_age=0`, or `ForceAuthn` over SAML).\n\n**Access:** public; no authentication.",
         "operationId": "postAuthOidcStart",
         "requestBody": {
           "content": {

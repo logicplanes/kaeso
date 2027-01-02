@@ -245,6 +245,13 @@ const messages = (): Rule[] => [
   rule("errors.ssoCannotConfirm", () =>
     t("errors.ssoCannotConfirm", "The identity provider can't confirm a recent sign-in; use your password or an email link."),
   ),
+  rule("errors.ssoNotAskedAgain", () =>
+    t("errors.ssoNotAskedAgain", "The identity provider didn't ask you again; sign out there or enter your address in Kaeso."),
+  ),
+  rule("errors.ssoLinkNeedsSignIn", () =>
+    t("errors.ssoLinkNeedsSignIn", "Linking needs a new sign-in at the identity provider; sign out there, then link again."),
+  ),
+  rule("errors.ssoOtherAddress", () => t("errors.ssoOtherAddress", "The identity provider answered for another address; sign out there, or enter that one.")),
   rule("errors.noOrgAccess", () => t("errors.noOrgAccess", "You have no access to this organization yet; ask an admin to invite you.")),
   rule("errors.sent.signInLink", () => t("errors.sent.signInLink", "If an account exists for this address, we sent it a sign-in link.")),
   rule("errors.sent.resetLink", () => t("errors.sent.resetLink", "If an account exists for this address, we sent it a password reset link.")),

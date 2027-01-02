@@ -79,5 +79,8 @@
   "signIn.appRecentTitle": "为 Kaeso 应用确认身份",
   "signIn.appRecentLead": "仅当 Kaeso 应用刚刚请您确认是您本人时，才以 {email} 的身份继续。",
   "signIn.appRecentConfirm": "确认",
-  "signIn.appRecentOpenedHint": "应用会从您离开的地方继续；您可以关闭此标签页。"
+  "signIn.appRecentOpenedHint": "应用会从您离开的地方继续；您可以关闭此标签页。",
+  "signIn.ssoError.notAskedAgain": "身份提供商没有要求您重新登录；请在 Kaeso 的登录页面输入您的地址，或先在身份提供商处退出登录。",
+  "signIn.ssoError.otherAddress": "身份提供商返回的是另一个地址；请在那里退出登录，或输入那个地址。",
+  "signIn.ssoError.linkNeedsSignIn": "关联账户需要在身份提供商处重新登录；请先在那里退出登录，然后再次关联。"
 }

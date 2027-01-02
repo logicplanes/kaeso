@@ -1,6 +1,6 @@
 use axum::Json;
 use axum::extract::State;
-use axum::http::{StatusCode, header};
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use kaeso_core::id::{OrgId, ProjectId, UserId};
 use kaeso_store::pg::{instance, members, users};
@@ -241,9 +241,7 @@ pub async fn delete_account(State(state): State<AppState>, ctx: Ctx) -> ApiResul
         .await?;
     tx.commit().await?;
     after.run(&state).await;
-    Ok((
-        StatusCode::NO_CONTENT,
-        [(header::SET_COOKIE, cookies::clear(&state))],
-    )
-        .into_response())
+    let mut response = StatusCode::NO_CONTENT.into_response();
+    cookies::end_session(&state, response.headers_mut(), ctx.now);
+    Ok(response)
 }

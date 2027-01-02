@@ -10,8 +10,8 @@ use kaeso_store::pg::{oidc, saml as store};
 use time::Duration;
 
 use super::oidc::{
-    Back, Begun, Flow, binding_cookie, binding_from, expired, finish, incomplete, redirect,
-    refused, take_flow,
+    Asked, Back, Begun, FLOW_LIFETIME, Flow, binding_cookie, binding_from, expired, finish,
+    incomplete, redirect, refused, take_flow,
 };
 use crate::auth::saml::{self, Certificate, Expected, NameIdFormat, Request, SamlError};
 use crate::platform::access::Ctx;
@@ -20,7 +20,6 @@ use crate::platform::params::Path;
 use crate::services::saml_metadata::{self, Refreshed};
 use crate::state::AppState;
 
-const FLOW_LIFETIME: Duration = Duration::minutes(10);
 // From the provider's POST to the same-site GET is one redirect.
 const ANSWER_LIFETIME: Duration = Duration::minutes(1);
 // A browser posts the answer as one form field; a megabyte is far beyond any assertion.
@@ -55,6 +54,7 @@ pub(super) async fn begin(
     org: OrgId,
     link: Option<UserId>,
     confirm: Option<(UserId, SessionId)>,
+    asked: Asked,
     next: Option<String>,
 ) -> ApiResult<Begun> {
     let settings = store::get(&state.pg, org.uuid())
@@ -75,6 +75,7 @@ pub(super) async fn begin(
                 "request_id": request_id,
                 "binding": crate::cache::hex(&secret::hash(&binding)),
                 "next": next,
+                "asked": asked,
                 "link_user": link.map(|u| u.to_string()),
                 "confirm_user": confirm.map(|(u, _)| u.to_string()),
                 "confirm_session": confirm.map(|(_, s)| s.to_string()),
@@ -91,7 +92,7 @@ pub(super) async fn begin(
         sp_entity_id: &entity_id(state, org),
         name_id_format: NameIdFormat::parse(&settings.name_id_format)
             .ok_or_else(|| misconfigured("name-id format"))?,
-        force_authn: confirm.is_some(),
+        force_authn: asked.afresh,
     }
     .redirect_url(&relay_state)
     .map_err(ApiError::internal)?;
@@ -196,7 +197,7 @@ async fn answer(
         None => None,
     };
     let solicited = flow.is_some();
-    let flow = flow.unwrap_or_else(|| Flow::unsolicited(org));
+    let flow = flow.unwrap_or_else(|| Flow::unsolicited(org, ctx.now));
     let outcome = match response {
         Some(response) => complete(state, ctx, &flow, solicited, &response).await,
         None => Err(incomplete()),
@@ -293,6 +294,8 @@ async fn complete(
         auth_time: verified.authenticated_at,
         issued_at: verified.issued_at,
         claims: serde_json::Value::Object(claims),
+        asked: flow.asked.clone(),
+        started_at: Some(flow.started_at),
         next: flow.back.next.clone(),
         to_page: flow.back.to_page,
         link_user: flow.link_user.map(|u| u.to_string()),
@@ -315,6 +318,11 @@ struct Answered {
     #[serde(with = "time::serde::rfc3339::option")]
     issued_at: Option<time::OffsetDateTime>,
     claims: serde_json::Value,
+    // A gateway of the last release, beside this one during an update, stores neither.
+    #[serde(default)]
+    asked: Asked,
+    #[serde(default, with = "time::serde::rfc3339::option")]
+    started_at: Option<time::OffsetDateTime>,
     next: Option<String>,
     to_page: bool,
     link_user: Option<String>,
@@ -414,13 +422,14 @@ async fn finished(
         next: answered.next.clone(),
         to_page: answered.to_page,
     };
-    let outcome = sign_in(state, ctx, org, answered).await;
+    let outcome = sign_in(state, ctx, headers, org, answered).await;
     (back, outcome)
 }
 
 async fn sign_in(
     state: &AppState,
     ctx: &Ctx,
+    headers: &HeaderMap,
     org: OrgId,
     answered: Answered,
 ) -> ApiResult<Response> {
@@ -445,6 +454,8 @@ async fn sign_in(
         org,
         link_user,
         confirm,
+        answered.asked,
+        answered.started_at.unwrap_or(ctx.now),
         Back {
             next: answered.next,
             to_page: answered.to_page,
@@ -460,7 +471,7 @@ async fn sign_in(
         access_token: String::new().into(),
         signed_by: Some(answered.signed_by),
     };
-    finish(state, ctx, &flow, connection, identity).await
+    finish(state, ctx, headers, &flow, connection, identity).await
 }
 
 // SAML profiles 4.1.4.5: a bearer assertion is taken once. Its id is remembered until it has
