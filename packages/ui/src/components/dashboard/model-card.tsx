@@ -1,8 +1,8 @@
 import { forwardRef, type CSSProperties, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { Icon } from "../icon/icon.js";
+import { cn } from "@logicplanes/taso/utils";
+import { Icon } from "@logicplanes/taso/icon";
 import { icons } from "../../icons/vocabulary.js";
-import { useUiText } from "../../i18n/context.js";
+import { useUiText } from "@logicplanes/taso/i18n";
 
 // Kaeso's squares, nested toward the light in the lower right, in a release's hue: tinted fills on a light card, faint
 // light on a dark one. The words never lie on them: they keep their own flat surface to the left. The view's right

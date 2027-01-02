@@ -1,0 +1,17 @@
+---
+import type { DemoCell } from "~/lib/demos";
+interface Props {
+  cell: DemoCell;
+}
+const { cell } = Astro.props;
+---
+
+<li class:list={["flex min-w-0 grow flex-col bg-panel", cell.wide ? "basis-full" : "basis-full sm:basis-240"]}>
+  <div class="flex min-h-120 flex-1 items-center justify-center overflow-x-auto p-24">
+    <slot />
+  </div>
+  <p class="px-20 pb-16 text-small text-fg-secondary text-pretty">
+    <span class="font-medium text-fg">{cell.name}</span>
+    {cell.says && <span> {cell.says}</span>}
+  </p>
+</li>

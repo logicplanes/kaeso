@@ -2,18 +2,18 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { List } from "./list.js";
-import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { lazyModulesSettled } from "@logicplanes/taso/parts";
 
 const checkboxGate = vi.hoisted(() => {
   let open!: () => void;
   const promise = new Promise<void>((resolve) => (open = resolve));
   return { promise, open };
 });
-vi.mock("../checkbox/checkbox.js", async (importOriginal) => {
+vi.mock("./checkbox-box.js", async (importOriginal) => {
   await checkboxGate.promise;
   return importOriginal();
 });
-await vi.importActual("../checkbox/checkbox.js");
+await vi.importActual("./checkbox-box.js");
 
 const items = ["checkout-web", "checkout-worker", "ci-runner"].map((n) => ({ id: n, title: n }));
 

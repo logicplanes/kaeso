@@ -1,15 +1,13 @@
 import { forwardRef, type ReactElement } from "react";
-import { cn } from "../../utils/cn.js";
-import { Button } from "../button/button.js";
-import { Field } from "../field/field.js";
-import { Input } from "../input/input.js";
-import { NumberInput } from "../input/number-input.js";
-import { Textarea } from "../input/textarea.js";
-import { Popover } from "../popover/popover.js";
-import { Segmented } from "../segmented/segmented.js";
-import { Select } from "../select/select.js";
-import { Slider } from "../slider/slider.js";
-import { useUiText, type UiText } from "../../i18n/context.js";
+import { cn } from "@logicplanes/taso/utils";
+import { Button } from "@logicplanes/taso/button";
+import { Field } from "@logicplanes/taso/field";
+import { Input, NumberInput, Textarea } from "@logicplanes/taso/input";
+import { Popover } from "@logicplanes/taso/popover";
+import { Segmented } from "@logicplanes/taso/segmented";
+import { Select } from "@logicplanes/taso/select";
+import { Slider } from "@logicplanes/taso/slider";
+import { type UiText, useUiText } from "@logicplanes/taso/i18n";
 import { useFormatters } from "../../i18n/formatters.js";
 
 export const KAESO_PARAMETER_PANEL_VARIANTS = {

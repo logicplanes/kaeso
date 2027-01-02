@@ -1,15 +1,13 @@
 import type { CellContext, ColumnDef, HeaderContext } from "@tanstack/react-table";
 import type { ReactNode } from "react";
 import type { Formatters } from "../../format/index.js";
-import { Status, type StatusProps } from "../status/status.js";
+import { Status, type StatusProps } from "@logicplanes/taso/status";
 import { Avatar } from "../avatar/avatar.js";
-import { Tooltip } from "../tooltip/tooltip.js";
-import { TruncatedText } from "../text/truncated.js";
-import type { StatusTone } from "../../utils/tone.js";
-import { useUiText } from "../../i18n/context.js";
+import { Tooltip } from "@logicplanes/taso/tooltip";
+import { TruncatedText, useHydrating, useUtcWhileHydrating } from "@logicplanes/taso/parts";
+import type { StatusTone } from "@logicplanes/taso/utils";
+import { useUiText } from "@logicplanes/taso/i18n";
 import { useFormatters } from "../../i18n/formatters.js";
-import { useHydrating } from "../../hooks/use-hydrating.js";
-import { useUtcWhileHydrating } from "../../hooks/use-utc-while-hydrating.js";
 import { TIME_COLUMNS } from "./time-columns.js";
 
 function time<C extends object>(column: C): C {

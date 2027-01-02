@@ -1,11 +1,21 @@
 import { createContext, forwardRef, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Button } from "../button/button.js";
-import { DIALOG_LG, DIALOG_MD, DIALOG_SM, Dialog, DialogPage, type KAESO_DIALOG_VARIANTS, PageSlots, QuietTitle, type UnsavedQuestion } from "./dialog.js";
+import { Button } from "@logicplanes/taso/button";
+import {
+  DIALOG_ANSWERS,
+  DIALOG_LG,
+  DIALOG_MD,
+  DIALOG_SM,
+  DialogPage,
+  focusDialogSection,
+  PageSlots,
+  QuietTitle,
+  refusal,
+  usePhoneSheet,
+  useRefused,
+} from "@logicplanes/taso/parts";
+import { Dialog, type TASO_DIALOG_VARIANTS, type UnsavedQuestion } from "@logicplanes/taso/dialog";
 import { pageSlot, usePages } from "./pages.js";
-import { focusDialogSection } from "./focus.js";
-import { DIALOG_ANSWERS, refusal, useRefused } from "./foot.js";
-import { usePhoneSheet } from "../../hooks/use-phone.js";
-import { useUiText } from "../../i18n/context.js";
+import { useUiText } from "@logicplanes/taso/i18n";
 
 export const KAESO_STEP_DIALOG_VARIANTS = {
   size: {
@@ -43,7 +53,7 @@ export interface StepDialogResult {
   description?: ReactNode | undefined;
   content: ReactNode;
   footer: ReactNode;
-  size?: keyof typeof KAESO_DIALOG_VARIANTS.size | undefined;
+  size?: keyof typeof TASO_DIALOG_VARIANTS.size | undefined;
 }
 
 export interface StepDialogProps {

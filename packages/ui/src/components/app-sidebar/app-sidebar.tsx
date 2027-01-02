@@ -17,23 +17,32 @@ import {
   type Ref,
   type RefObject,
 } from "react";
-import { cn } from "../../utils/cn.js";
-import { observeResize } from "../../utils/observe-resize.js";
-import { NewTabNote, useLinkComponent } from "../../utils/link-provider.js";
-import { useHiddenDescription } from "../../utils/hidden-description.js";
-import { useStoredState } from "../../hooks/use-stored-state.js";
-import { lazyModule, useLazyModule } from "../../utils/lazy-module.js";
-import { mergeRefs } from "../../utils/merge-refs.js";
-import { whenIdle } from "../../utils/when-idle.js";
-import { useUiText } from "../../i18n/context.js";
-import { Icon, type IconData } from "../icon/icon.js";
+import { cn, lazyModule, useLinkComponent } from "@logicplanes/taso/utils";
+import {
+  CollapseToggle as Toggle,
+  mergeRefs,
+  NewTabNote,
+  observeResize,
+  SIDEBAR_ROW,
+  SidebarFloatingContext,
+  SidebarSheetContext,
+  SidebarState,
+  SlideCtx,
+  useCut,
+  useHiddenDescription,
+  useLazyModule,
+  useShowsCurrent,
+  useStoredState,
+  whenIdle,
+} from "@logicplanes/taso/parts";
+import { useUiText } from "@logicplanes/taso/i18n";
+import { Icon, type IconData } from "@logicplanes/taso/icon";
 import { icons } from "../../icons/vocabulary.js";
-import { Tooltip } from "../tooltip/tooltip.js";
-import { Skeleton } from "../skeleton/skeleton.js";
-import { SidebarFloatingContext, SidebarSheetContext } from "../sidebar/sidebar-context.js";
-import { SIDEBAR_ROW, SidebarState, SlideCtx, useCut, useShowsCurrent, useSidebar, type SidebarProviderProps } from "../sidebar/sidebar-state.js";
+import { Tooltip } from "@logicplanes/taso/tooltip";
+import { Skeleton } from "@logicplanes/taso/skeleton";
+import { type SidebarProviderProps, useSidebar } from "@logicplanes/taso/sidebar";
+import { StoredAsKaeso } from "../../utils/stored-as-kaeso.js";
 import { MenuButton } from "../sidebar/sidebar-menu-button.js";
-import { CollapseToggle as Toggle } from "../sidebar/sidebar-toggle.js";
 
 export const KAESO_APP_SIDEBAR_VARIANTS = {
   area: {
@@ -104,7 +113,11 @@ function Pages({ arrives, left, children }: { arrives: boolean; left: RefObject<
 }
 
 /** Holds the sidebar's state: whether its panel is hidden, and its width. `hideBelow` hides the panel in a narrow window until the person chooses. */
-const Provider = (props: SidebarProviderProps) => <SidebarState railed {...props} />;
+const Provider = (props: SidebarProviderProps) => (
+  <StoredAsKaeso>
+    <SidebarState railed {...props} />
+  </StoredAsKaeso>
+);
 Provider.displayName = "AppSidebar.Provider";
 
 const feel = lazyModule(() => import("./app-sidebar-feel.js"), { base: () => import.meta.url });

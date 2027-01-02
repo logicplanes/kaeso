@@ -1,8 +1,8 @@
 import { forwardRef, useLayoutEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { useAppFrame, useWide } from "../app-frame/frame-context.js";
-import { Text } from "../text/text.js";
+import { Text } from "@logicplanes/taso/text";
 
 export const KAESO_PAGE_HEADER_VARIANTS = {
   size: {

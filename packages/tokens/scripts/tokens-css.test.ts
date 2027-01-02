@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { tokensCss } from "./tokens-css.ts";
 
 type Root = { theme?: string | undefined };
-type Media = { dark: boolean; contrast: boolean; print?: boolean };
+type Media = { dark: boolean; print?: boolean };
 type Rule = { media: string[]; selectors: string[]; declarations: Map<string, string>; order: number };
 
 const css = tokensCss({
@@ -46,7 +46,6 @@ function matches(selector: string, root: Root): boolean {
 function applies(media: string, env: Media): boolean {
   if (media === "screen") return !env.print;
   if (media === "(prefers-color-scheme: dark)") return env.dark;
-  if (media === "(prefers-contrast: more)") return env.contrast;
   throw new Error(`unknown media ${media}`);
 }
 
@@ -74,30 +73,19 @@ const roots: [string, Root][] = [
 describe("tokens.css", () => {
   it.each(roots)("follows the system colour scheme with %s", (_, root) => {
     for (const dark of [false, true]) {
-      expect(resolve("--k-text-tertiary", root, { dark, contrast: false })).toBe(showsDark(root, dark) ? "#777777" : "#888888");
-    }
-  });
-
-  it.each(roots)("raises tertiary text, code comments and punctuation to full contrast in light and dark with %s", (_, root) => {
-    for (const dark of [false, true]) {
-      expect(resolve("--k-text-tertiary", root, { dark, contrast: true })).toBe("var(--k-text)");
-      expect(resolve("--k-line-subtle", root, { dark, contrast: true })).toBe("var(--k-line-strong)");
-      expect(resolve("--k-code-comment", root, { dark, contrast: true })).toBe("var(--k-text)");
-      expect(resolve("--k-code-punctuation", root, { dark, contrast: true })).toBe("var(--k-text)");
-      expect(resolve("--k-text", root, { dark, contrast: true })).toBe(showsDark(root, dark) ? "#eeeeee" : "#111111");
+      expect(resolve("--k-text-tertiary", root, { dark })).toBe(showsDark(root, dark) ? "#777777" : "#888888");
     }
   });
 
   it.each(roots)("is light on paper with %s, whatever the system's colour scheme", (_, root) => {
     for (const dark of [false, true]) {
-      expect(resolve("--k-text", root, { dark, contrast: false, print: true })).toBe("#111111");
-      expect(resolve("--k-text-tertiary", root, { dark, contrast: false, print: true })).toBe("#888888");
-      expect(resolve("color-scheme", root, { dark, contrast: false, print: true })).toBe("light");
-      expect(resolve("--k-text-tertiary", root, { dark, contrast: true, print: true })).toBe("var(--k-text)");
+      expect(resolve("--k-text", root, { dark, print: true })).toBe("#111111");
+      expect(resolve("--k-text-tertiary", root, { dark, print: true })).toBe("#888888");
+      expect(resolve("color-scheme", root, { dark, print: true })).toBe("light");
     }
   });
 
   it("keeps the values that do not change between modes", () => {
-    expect(resolve("--k-radius-pill", {}, { dark: true, contrast: true })).toBe("9999px");
+    expect(resolve("--k-radius-pill", {}, { dark: true })).toBe("9999px");
   });
 });

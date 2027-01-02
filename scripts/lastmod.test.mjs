@@ -73,15 +73,15 @@ test("the command takes the release's day and nothing else, so nobody dates a pa
     assert.throws(() => releaseDay(args, "lastmod"), /usage: lastmod <the release's date, YYYY-MM-DD>\nOnly the Release workflow runs it/);
 });
 
-test("the Release workflow dates the pages of both sites after it set the version, except in a prerelease, and its Tag job takes those files", () => {
+test("the Release workflow dates the documentation's pages after it set the version, except in a prerelease, and its Tag job takes that file", () => {
   const { jobs } = parse(readFileSync(fileURLToPath(new URL("../.github/workflows/release.yml", import.meta.url)), "utf8"));
   const steps = jobs.prepare.steps;
   const at = (text) => steps.findIndex((step) => step.run?.includes(text));
   const dates = at("kaeso-docs lastmod");
   assert.ok(dates > at("version.mjs set") && dates < at("git diff >"));
   assert.equal(steps[dates].if, "needs.validate.outputs.prerelease != 'true'");
-  for (const site of ["docs", "showcase"]) assert.ok(steps[dates].run.includes(`pnpm --filter kaeso-${site} lastmod "$released"`), site);
+  assert.ok(steps[dates].run.includes('pnpm --filter kaeso-docs lastmod "$released"'));
   const tag = jobs.tag.steps.find((step) => step.run?.includes("git tag --annotate")).run;
-  assert.match(tag, /^dates=\(apps\/docs\/lastmod\.json apps\/showcase\/lastmod\.json\)$/m);
-  for (const site of ["docs", "showcase"]) assert.ok(readLastmod(fileURLToPath(new URL(`../apps/${site}/lastmod.json`, import.meta.url)))["/"], site);
+  assert.match(tag, /^dates=\(apps\/docs\/lastmod\.json\)$/m);
+  assert.ok(readLastmod(fileURLToPath(new URL("../apps/docs/lastmod.json", import.meta.url)))["/"]);
 });

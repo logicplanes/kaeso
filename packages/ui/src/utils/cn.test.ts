@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cn } from "./cn.js";
+import { cn } from "@logicplanes/taso/utils";
 
 describe("cn: the components' own merges", () => {
   it.each([
@@ -55,6 +55,10 @@ describe("cn: shadow tokens named like colors", () => {
       expect(cn(`shadow-${a}`, "shadow-none")).toBe("shadow-none");
       for (const b of Object.keys(shadow)) expect(cn(`shadow-${a}`, `shadow-${b}`)).toBe(`shadow-${b}`);
     }
+  });
+  it("treats every radius token as a radius", async () => {
+    const { radius } = await import("@logicplanes/kaeso-tokens");
+    for (const name of Object.keys(radius)) expect(cn("rounded-none", `rounded-${name}`)).toBe(`rounded-${name}`);
   });
   it("leaves the color tokens of the same names to the color utilities", () => {
     expect(cn("bg-raised", "bg-panel")).toBe("bg-panel");

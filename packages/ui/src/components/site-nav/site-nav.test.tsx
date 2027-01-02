@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { LinkProvider, type LinkComponentProps } from "../../utils/link-provider.js";
-import { SidebarSheetContext } from "../sidebar/sidebar-context.js";
+import { type LinkComponentProps, LinkProvider } from "@logicplanes/taso/utils";
+import { SidebarSheetContext } from "@logicplanes/taso/parts";
 import { PhoneNavPending } from "../phone-nav-pending/phone-nav-pending.js";
 import { SiteNav, type SiteNavFamily, type SiteNavPage, type SiteNavProps } from "./site-nav.js";
 

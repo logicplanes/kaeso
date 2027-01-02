@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
-import { LocaleProvider } from "../../i18n/provider.js";
-import de from "../../i18n/locales/de.js";
-import zh from "../../i18n/locales/zh-CN.js";
+import { LocaleProvider } from "@logicplanes/taso/i18n";
+import { de, zhCN as zh } from "../../../test/messages.js";
 import { DecisionQuestions } from "./decision-questions.js";
 import type { DecisionQuestion } from "./decision-types.js";
 

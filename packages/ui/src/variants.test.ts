@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import * as taso from "@logicplanes/taso";
+import * as parts from "@logicplanes/taso/parts";
 import * as ui from "./index.js";
 
 describe("variant exports", () => {
   const entries = Object.entries(ui).filter(([k]) => /^KAESO_.+_VARIANTS$/.test(k) && !k.endsWith("_DEFAULT_VARIANTS"));
   it("exist", () => expect(entries.length).toBeGreaterThan(50));
-  for (const [name, variants] of entries) {
+  const passedOn = new Set<unknown>([...Object.values(taso), ...Object.values(parts)]);
+  for (const [name, variants] of entries.filter(([, v]) => !passedOn.has(v))) {
     it(name, () => {
       for (const [axis, keys] of Object.entries(variants as Record<string, Record<string, { classes: string; description: string }>>)) {
         for (const [key, v] of Object.entries(keys)) {

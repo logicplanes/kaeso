@@ -3,19 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppFrame } from "../app-frame/app-frame.js";
-import { Menu } from "../menu/menu.js";
+import { Menu } from "@logicplanes/taso/menu";
 import { PageHeader } from "../page-header/page-header.js";
 import { icons } from "../../icons/vocabulary.js";
-import { SidebarFloatingContext, SidebarSheetContext } from "../sidebar/sidebar-context.js";
+import { lazyModulesSettled, SidebarFloatingContext, SidebarSheetContext } from "@logicplanes/taso/parts";
 import { AppSidebar, type AppSidebarPicker } from "./app-sidebar.js";
 import { AppSidebarSectionAction } from "../app-sidebar-section-action/app-sidebar-section-action.js";
 import { phone } from "../../../test/phone.js";
-import { lazyModulesSettled } from "../../utils/lazy-module.js";
-import { LinkProvider, type LinkComponentProps } from "../../utils/link-provider.js";
+import { type LinkComponentProps, LinkProvider } from "@logicplanes/taso/utils";
 import { AppSidebarFilter } from "../app-sidebar-filter/app-sidebar-filter.js";
 
-await import("../tooltip/tooltip-root.js");
-await import("../sidebar/sidebar-menu.js");
 await import("./app-sidebar-picker.js");
 await import("./app-sidebar-feel.js");
 

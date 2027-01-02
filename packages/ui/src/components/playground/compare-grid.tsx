@@ -12,10 +12,10 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { Button } from "../button/button.js";
-import { useUiText } from "../../i18n/context.js";
+import { Button } from "@logicplanes/taso/button";
+import { useUiText } from "@logicplanes/taso/i18n";
 
 export const KAESO_COMPARE_GRID_VARIANTS = {
   divider: {

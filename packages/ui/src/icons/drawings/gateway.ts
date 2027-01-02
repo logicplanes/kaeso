@@ -1,4 +1,4 @@
-import type { IconData } from "../../components/icon/icon.js";
+import type { IconData } from "@logicplanes/taso/icon";
 
 export const Gateway: IconData = [
   ["rect", { x: 5.58, y: 1.81, width: 4.85, height: 12.39, rx: 2.42 }, "body"],

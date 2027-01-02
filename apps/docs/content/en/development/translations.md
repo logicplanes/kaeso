@@ -9,8 +9,7 @@ Every word Kaeso shows a person exists in English, German and Simplified Chinese
 | Part | Where its words live | Checked by |
 | --- | --- | --- |
 | The console | `apps/console/src/i18n/locales/<locale>/<area>.json` | `pnpm i18n`, `pnpm lint` |
-| The UI library | `packages/ui/src/i18n/locales/` | The library's tests |
-| The showcase | `apps/showcase/src/i18n/` and `DOCS_TEXT` in `apps/showcase/src/lib/locale.tsx` | `pnpm --filter kaeso-showcase gen` |
+| The UI library | `packages/ui/src/i18n/locales/`; the words of the general components come with [Taso](https://taso-ui.com) | The library's tests |
 | Emails | One function per email in `crates/kaeso-mail/src/templates.rs` | The mail crate's tests ([emails](architecture/emails.md#languages)) |
 | This documentation | `apps/docs/content/<locale>/` and `apps/docs/src/i18n/messages` | `check:content` and the typecheck ([writing documentation](documentation.md#translating)) |
 
@@ -257,18 +256,10 @@ root.render(
 - In a component, take the formatters from `useFormatters()`: `const { formatDate, formatUSD } = useFormatters()` writes in the nearest provider's language, so a server rendering several requests at once formats each in its own. Outside React, `createFormatters({ locale, messages })` binds them to one language.
 - The plain functions (`formatNumber`, `formatDate`, `formatRelative`, `formatUSD` and others) share one language per page: in the browser the provider sets it, and `setFormatLocale(locale, messages)` sets it without React. On a server the provider leaves it alone, so server-rendered components use `useFormatters`. An app's own text uses its own catalogs, and `formatMessage(template, values, locale)` formats ICU messages the same way.
 
-## The showcase
-
-- Every showcase page is built in each language: English at `/components/button`, German at `/de/components/button`, Chinese at `/zh-CN/components/button`. The chrome, the home grid, the guides and every component and prop description are in the page's language from the first paint.
-- The sidebar's language control opens the same page in another language and is remembered. An English address follows the remembered choice, then the browser's languages; a German or Chinese address always shows that language. `?lang=de`, `?lang=zh-CN` and `?lang=en` are remembered and redirect to that language's address.
-- The chrome's words live in `DOCS_TEXT` (`apps/showcase/src/lib/locale.tsx`). All other text lives in `apps/showcase/src/i18n/de.json` and `zh-CN.json`, keyed by the English with whitespace collapsed.
-- `pnpm --filter kaeso-showcase gen` fails and lists every text without a German or Chinese entry, so a new description can't ship in English alone.
-- The demos inside component previews are code and stay English, as do names such as `Button` and `formatNumber`.
-
 ## Checking
 
 - `pnpm i18n --write` writes the console's `src/i18n/locales/en/<area>.json` from the source; that is the translators' list. `pnpm i18n` checks that every key has German and Chinese with the same placeholders and that nothing is left over. It refuses a translation that is still the English, though names, codes, acronyms and a short list of terms such as "Top k" can stay English. It also refuses "du" in German, "你" in Chinese, straight double quotes, and half-width punctuation next to Chinese characters. `pnpm test` runs the same check.
-- The UI library's catalog test, the showcase's `gen` and the documentation site's message test refuse the same: English left in a translation and an informal address. The mail crate's tests fail when a German or Chinese email keeps an English sentence or uses "du" or "Tokens".
+- The UI library's catalog test and the documentation site's message test refuse the same: English left in a translation and an informal address. The mail crate's tests fail when a German or Chinese email keeps an English sentence or uses "du" or "Tokens".
 - `pnpm lint` refuses text written straight into the console (the rule `kaeso/no-literal-text`): JSX text, text props (`label`, `title`, `description`, `placeholder`, `aria-label` and others), text fields of objects, and toasts written as literals.
 - `apps/console/src/copy.test.ts` and `apps/console/src/toast-copy.test.ts` check German and Chinese descriptions and toasts against the same length limits as English, with 15% slack.
-- Look at every page you changed in German and Chinese, at phone and desktop widths, in both themes. Choose the language under **Appearance**; `kaeso:locale` in the browser's storage sets it only for pages before sign-in. In the showcase, open a changed component's `/de/components/<slug>/states` and `/zh-CN/components/<slug>/states`.
+- Look at every page you changed in German and Chinese, at phone and desktop widths, in both themes. Choose the language under **Appearance**; `kaeso:locale` in the browser's storage sets it only for pages before sign-in.

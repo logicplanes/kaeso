@@ -70,7 +70,13 @@ updates:
     commit-message:
       prefix: pnpm
     groups:
+      # Its minor versions may break while it is 0.x, so they don't hide among the others.
+      taso:
+        patterns:
+          - "@logicplanes/taso*"
       pnpm-minor-and-patch:
+        exclude-patterns:
+          - "@logicplanes/taso*"
         update-types:
           - minor
           - patch

@@ -1,11 +1,9 @@
 import { createContext, forwardRef, useContext, type ReactNode } from "react";
-import { useLinkComponent } from "../../utils/link-provider.js";
+import { cn, useLinkComponent } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon } from "../icon/icon.js";
-import { cn } from "../../utils/cn.js";
-import { figures } from "../../utils/figures.js";
-import { RaisedContent } from "../../utils/inset.js";
-import { Skeleton } from "../skeleton/skeleton.js";
+import { Icon } from "@logicplanes/taso/icon";
+import { figures, RaisedContent } from "@logicplanes/taso/parts";
+import { Skeleton } from "@logicplanes/taso/skeleton";
 import { Delta } from "../stat/delta.js";
 import { SwapValue, textOf } from "./swap-value.js";
 import { LeadAlone } from "./lead-alone.js";

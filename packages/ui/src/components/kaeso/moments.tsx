@@ -1,10 +1,9 @@
 import { forwardRef, useId, useRef, useState, type ClipboardEvent, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { copyText } from "../../utils/copy-text.js";
+import { cn, copyText } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { Button } from "../button/button.js";
-import { CodeBlock, type CodeTab } from "../code-block/code-block.js";
-import { useUiText } from "../../i18n/context.js";
+import { Button } from "@logicplanes/taso/button";
+import { CodeBlock, type CodeTab } from "@logicplanes/taso/code-block";
+import { useUiText } from "@logicplanes/taso/i18n";
 
 export const KAESO_MOMENTS_VARIANTS = {
   secret: {

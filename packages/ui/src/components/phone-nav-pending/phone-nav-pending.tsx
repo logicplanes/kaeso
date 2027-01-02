@@ -1,5 +1,5 @@
 import { forwardRef, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { PhoneNavHead, PhoneNavLoading, SiteNavHead } from "../phone-nav/phone-nav-head.js";
 
 // A component of its own, so it is there before the menu's code is, or when that can't be loaded.

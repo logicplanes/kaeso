@@ -1,10 +1,10 @@
 import { forwardRef, useId, useState, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { figures } from "../../utils/figures.js";
+import { cn } from "@logicplanes/taso/utils";
+import { figures } from "@logicplanes/taso/parts";
 import { icons } from "../../icons/vocabulary.js";
-import { useUiText, type UiText } from "../../i18n/context.js";
+import { type UiText, useUiText } from "@logicplanes/taso/i18n";
 import { useFormatters } from "../../i18n/formatters.js";
-import { Button } from "../button/button.js";
+import { Button } from "@logicplanes/taso/button";
 import { ProbabilityBar, probabilityText } from "./probability-bar.js";
 import { ReplyFailure, ReplyFoot, keepingFocus, useEndAnnouncement } from "./reply-parts.js";
 import { kindLabel, levelLabel, optionLabel, questionName, type DecisionAnswer, type DecisionQuestion } from "./decision-types.js";

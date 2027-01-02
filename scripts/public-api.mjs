@@ -384,12 +384,19 @@ export async function compare(sides, ts) {
   }
 
   // ---- CSS
-  const css = (dir) =>
-    (existsSync(join(dir, "dist")) ? readdirSync(join(dir, "dist")) : [])
+  const sheets = (dir, seen = new Set()) => {
+    if (seen.has(dir) || !existsSync(join(dir, "dist"))) return "";
+    seen.add(dir);
+    const own = readdirSync(join(dir, "dist"))
       .filter((f) => f.endsWith(".css"))
       .map((f) => read(join(dir, "dist", f)))
-      .join("\n")
-      .replace(/\/\*[\s\S]*?\*\//g, "");
+      .join("\n");
+    // What a stylesheet imports from a package that isn't compared here, such as Taso, an app gets with it.
+    const others = new Set([...own.matchAll(/@import\s+"((?:@[\w-]+\/)?[\w-]+)\//g)].map((m) => m[1]).filter((n) => !(n in sides)));
+    const at = (n) => [join(dir, "node_modules", n), join(dir, "../..", n)].find(existsSync);
+    return [own, ...[...others].map(at).flatMap((d) => (d ? [sheets(realpathSync(d), seen)] : []))].join("\n");
+  };
+  const css = (dir) => sheets(dir).replace(/\/\*[\s\S]*?\*\//g, "");
   const names = (source, re) => new Set([...source.matchAll(re)].map((m) => m[1].replace(/\\(.)/g, "$1")));
   const walk = (dir) =>
     existsSync(dir)
@@ -480,8 +487,10 @@ function published(root, packages, version) {
     execFileSync("tar", ["-xzf", join(temp, file), "-C", old, "--strip-components=1"]);
     sides[name] = { old, now: join(root, folder) };
   }
-  for (const folder of Object.values(packages)) {
-    const from = join(root, folder, "node_modules");
+  const installed = Object.values(packages).map((folder) => join(root, folder, "node_modules"));
+  // What a package of ours uses by way of Taso now, it used itself before.
+  const taso = installed.map((from) => join(from, "@logicplanes/taso")).filter(existsSync);
+  for (const from of [...installed, ...taso.map((at) => join(realpathSync(at), "../.."))]) {
     const names = readdirSync(from).flatMap((n) => (n.startsWith(".") ? [] : n.startsWith("@") ? readdirSync(join(from, n)).map((s) => `${n}/${s}`) : [n]));
     for (const n of names) {
       if (n in packages || existsSync(join(modules, n))) continue;

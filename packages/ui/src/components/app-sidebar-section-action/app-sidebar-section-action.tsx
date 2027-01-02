@@ -1,9 +1,9 @@
 import { forwardRef, useContext, useState, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { Icon, type IconData } from "../icon/icon.js";
-import { SidebarSheetContext } from "../sidebar/sidebar-context.js";
+import { cn } from "@logicplanes/taso/utils";
+import { Icon, type IconData } from "@logicplanes/taso/icon";
+import { SidebarSheetContext } from "@logicplanes/taso/parts";
 import { MenuButton } from "../sidebar/sidebar-menu-button.js";
-import { Tooltip } from "../tooltip/tooltip.js";
+import { Tooltip } from "@logicplanes/taso/tooltip";
 
 export interface AppSidebarSectionActionProps {
   icon: IconData;

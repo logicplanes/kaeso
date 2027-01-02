@@ -1,0 +1,28 @@
+@import "tailwindcss";
+@import "../../../../packages/ui/src/styles/tailwind.css";
+@source "../";
+
+@theme {
+  --spacing-960: 960px;
+  --spacing-1200: 1200px;
+}
+
+.pv-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: safe center;
+  gap: 12px;
+  padding: 48px 32px 24px;
+  overflow: auto;
+}
+.pv-stage > *,
+.pv-stage > astro-island > * {
+  max-width: 100%;
+  min-width: 0;
+}
+@media (max-width: 767px) {
+  .pv-stage {
+    padding: 32px 16px 16px;
+  }
+}

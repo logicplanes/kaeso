@@ -5,13 +5,13 @@ import { join } from "node:path";
 import userEvent from "@testing-library/user-event";
 import { SettingsGroup, SettingsPanel, SettingsRow } from "./settings.js";
 import { Section } from "../section/section.js";
-import { Switch } from "../switch/switch.js";
-import { Button } from "../button/button.js";
-import { Combobox } from "../combobox/combobox.js";
-import { Select } from "../select/select.js";
-import { Dialog } from "../dialog/dialog.js";
-import { Field } from "../field/field.js";
-import { Input } from "../input/input.js";
+import { Switch } from "@logicplanes/taso/switch";
+import { Button } from "@logicplanes/taso/button";
+import { Combobox } from "@logicplanes/taso/combobox";
+import { Select } from "@logicplanes/taso/select";
+import { Dialog } from "@logicplanes/taso/dialog";
+import { Field } from "@logicplanes/taso/field";
+import { Input } from "@logicplanes/taso/input";
 import { icons } from "../../icons/vocabulary.js";
 
 describe("Settings", () => {

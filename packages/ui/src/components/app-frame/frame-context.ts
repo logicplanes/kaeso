@@ -1,7 +1,7 @@
 import { createContext, useContext, type RefObject } from "react";
-import { BESIDE, usePhone } from "../../hooks/use-compact.js";
-import { useMediaQuery } from "../../hooks/use-phone.js";
-import { useSidebar } from "../sidebar/sidebar-state.js";
+import { BESIDE } from "@logicplanes/taso/parts";
+import { useMediaQuery, usePhone } from "@logicplanes/taso/utils";
+import { useSidebar } from "@logicplanes/taso/sidebar";
 
 /**
  * Whether the sidebar stands beside the page; without it the page's header is the bar that opens it. An app whose sidebar has a

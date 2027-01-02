@@ -4,16 +4,14 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ProviderPicker } from "./provider-picker.js";
 import { RolePicker } from "./role-picker.js";
-import { Select } from "../select/select.js";
-import { Combobox } from "../combobox/combobox.js";
+import { Select } from "@logicplanes/taso/select";
+import { Combobox } from "@logicplanes/taso/combobox";
 import { FilterChip } from "../filter-chip/filter-chip.js";
-import { Toolbar } from "../toolbar/toolbar.js";
+import { Toolbar } from "@logicplanes/taso/toolbar";
 import { DisplayOptions } from "../display-options/display-options.js";
-import { Segmented } from "../segmented/segmented.js";
-import { Slider } from "../slider/slider.js";
-import { PickerTrigger } from "../command-list/picker-popover.js";
-import { lazyModulesSettled } from "../../utils/lazy-module.js";
-import { RaisedContent } from "../../utils/inset.js";
+import { Segmented } from "@logicplanes/taso/segmented";
+import { Slider } from "@logicplanes/taso/slider";
+import { lazyModulesSettled, PickerTrigger, RaisedContent } from "@logicplanes/taso/parts";
 import { icons } from "../../icons/vocabulary.js";
 
 const providers = [

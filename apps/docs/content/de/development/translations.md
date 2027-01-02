@@ -9,8 +9,7 @@ Jedes Wort, das Kaeso einer Person zeigt, gibt es auf Englisch, Deutsch und vere
 | Teil | Wo seine Texte liegen | Geprüft von |
 | --- | --- | --- |
 | Die Konsole | `apps/console/src/i18n/locales/<locale>/<area>.json` | `pnpm i18n`, `pnpm lint` |
-| Die UI-Bibliothek | `packages/ui/src/i18n/locales/` | Den Tests der Bibliothek |
-| Der Showcase | `apps/showcase/src/i18n/` und `DOCS_TEXT` in `apps/showcase/src/lib/locale.tsx` | `pnpm --filter kaeso-showcase gen` |
+| Die UI-Bibliothek | `packages/ui/src/i18n/locales/`; die Wörter der allgemeinen Komponenten kommen mit [Taso](https://taso-ui.com) | Die Tests der Bibliothek |
 | E-Mails | Eine Funktion pro E-Mail in `crates/kaeso-mail/src/templates.rs` | Den Tests des Mail-Crates ([E-Mails](architecture/emails.md#sprachen)) |
 | Diese Dokumentation | `apps/docs/content/<locale>/` und `apps/docs/src/i18n/messages` | `check:content` und dem Typecheck ([Dokumentation schreiben](documentation.md#übersetzen)) |
 
@@ -257,18 +256,10 @@ root.render(
 - Nehmen Sie die Formatierer in einer Komponente aus `useFormatters()`: `const { formatDate, formatUSD } = useFormatters()` schreibt in der Sprache des nächsten Providers, sodass ein Server, der mehrere Anfragen zugleich rendert, jede in ihrer eigenen formatiert. Außerhalb von React bindet `createFormatters({ locale, messages })` sie an eine Sprache.
 - Die einfachen Funktionen (`formatNumber`, `formatDate`, `formatRelative`, `formatUSD` und andere) teilen sich eine Sprache pro Seite: Im Browser setzt der Provider sie, und `setFormatLocale(locale, messages)` setzt sie ohne React. Auf einem Server lässt der Provider sie unverändert, daher nutzen serverseitig gerenderte Komponenten `useFormatters`. Die eigenen Texte einer App nutzen ihre eigenen Kataloge, und `formatMessage(template, values, locale)` formatiert ICU-Nachrichten auf dieselbe Weise.
 
-## Der Showcase
-
-- Jede Seite des Showcases wird in jeder Sprache gebaut: Englisch unter `/components/button`, Deutsch unter `/de/components/button`, Chinesisch unter `/zh-CN/components/button`. Das Chrome, das Raster der Startseite, die Anleitungen und jede Beschreibung von Komponenten und Props stehen ab dem ersten Zeichnen in der Sprache der Seite.
-- Die Sprachauswahl in der Seitenleiste öffnet dieselbe Seite in einer anderen Sprache und wird gespeichert. Eine englische Adresse folgt der gespeicherten Wahl, dann den Sprachen des Browsers; eine deutsche oder chinesische Adresse zeigt immer diese Sprache. `?lang=de`, `?lang=zh-CN` und `?lang=en` werden gespeichert und leiten auf die Adresse dieser Sprache weiter.
-- Die Texte des Chromes liegen in `DOCS_TEXT` (`apps/showcase/src/lib/locale.tsx`). Alle anderen Texte liegen in `apps/showcase/src/i18n/de.json` und `zh-CN.json`, mit dem englischen Text samt zusammengefasstem Leerraum als Schlüssel.
-- `pnpm --filter kaeso-showcase gen` schlägt fehl und listet jeden Text ohne deutschen oder chinesischen Eintrag auf, sodass eine neue Beschreibung nicht nur auf Englisch ausgeliefert werden kann.
-- Die Demos in den Komponentenvorschauen sind Code und bleiben Englisch, ebenso Namen wie `Button` und `formatNumber`.
-
 ## Prüfen
 
 - `pnpm i18n --write` schreibt die `src/i18n/locales/en/<area>.json` der Konsole aus dem Quellcode; das ist die Liste für Übersetzende. `pnpm i18n` prüft, dass jeder Schlüssel Deutsch und Chinesisch mit denselben Platzhaltern hat und dass nichts übrig ist. Es lehnt eine Übersetzung ab, die noch englisch ist, wobei Namen, Code, Abkürzungen und einige Begriffe wie „Top k“ englisch bleiben dürfen. Außerdem lehnt es „du“ im Deutschen, „你“ im Chinesischen, gerade Anführungszeichen und halbbreite Satzzeichen neben chinesischen Zeichen ab. `pnpm test` führt dieselbe Prüfung aus.
-- Der Katalogtest der UI-Bibliothek, `gen` des Showcases und der Nachrichtentest der Dokumentationswebsite lehnen dasselbe ab: Englisch in einer Übersetzung und eine informelle Anrede. Die Tests des Mail-Crates schlagen fehl, wenn eine deutsche oder chinesische E-Mail einen englischen Satz behält oder „du“ oder „Tokens“ verwendet.
+- Der Katalogtest der UI-Bibliothek und der Nachrichtentest der Dokumentationswebsite lehnen dasselbe ab: Englisch in einer Übersetzung und eine informelle Anrede. Die Tests des Mail-Crates schlagen fehl, wenn eine deutsche oder chinesische E-Mail einen englischen Satz behält oder „du“ oder „Tokens“ verwendet.
 - `pnpm lint` lehnt Text ab, der direkt in die Konsole geschrieben ist: JSX-Text, Text-Props (`label`, `title`, `description`, `placeholder`, `aria-label` und andere), Textfelder von Objekten und als Literale geschriebene Toasts (die Regel `kaeso/no-literal-text`).
 - `apps/console/src/copy.test.ts` und `apps/console/src/toast-copy.test.ts` prüfen deutsche und chinesische Beschreibungen und Toasts gegen dieselben Längengrenzen wie die englischen, mit 15 % Spielraum.
-- Sehen Sie sich jede geänderte Seite auf Deutsch und Chinesisch an, in Telefon- und Desktopbreite und in beiden Themes. Wählen Sie die Sprache unter **Darstellung**; `kaeso:locale` im Speicher des Browsers legt sie nur für Seiten vor der Anmeldung fest. Öffnen Sie im Showcase `/de/components/<slug>/states` und `/zh-CN/components/<slug>/states` einer geänderten Komponente.
+- Sehen Sie sich jede geänderte Seite auf Deutsch und Chinesisch an, in Telefon- und Desktopbreite und in beiden Themes. Wählen Sie die Sprache unter **Darstellung**; `kaeso:locale` im Speicher des Browsers legt sie nur für Seiten vor der Anmeldung fest.

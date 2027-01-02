@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { Button } from "../button/button.js";
-import { Segmented } from "../segmented/segmented.js";
+import { Button } from "@logicplanes/taso/button";
+import { Segmented } from "@logicplanes/taso/segmented";
 import { Section } from "./section.js";
 
 describe("Section", () => {

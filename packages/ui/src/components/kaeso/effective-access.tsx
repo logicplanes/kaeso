@@ -1,8 +1,8 @@
 import { forwardRef, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { Badge } from "../badge/badge.js";
+import { cn } from "@logicplanes/taso/utils";
+import { Badge } from "@logicplanes/taso/badge";
 import type { RightSource, RightsGroup } from "./rights.js";
-import { useUiText } from "../../i18n/context.js";
+import { useUiText } from "@logicplanes/taso/i18n";
 
 export const KAESO_EFFECTIVE_ACCESS_VARIANTS = {
   layout: {

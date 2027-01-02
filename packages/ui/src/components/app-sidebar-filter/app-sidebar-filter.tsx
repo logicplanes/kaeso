@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { FilterField, type FilterFieldProps } from "../sidebar/sidebar-filter.js";
+import { FilterField, type FilterFieldProps } from "@logicplanes/taso/parts";
 
 // A component of its own, so an app loads it with the area whose pages it filters and not with the rail.
 export const KAESO_APP_SIDEBAR_FILTER_VARIANTS = {

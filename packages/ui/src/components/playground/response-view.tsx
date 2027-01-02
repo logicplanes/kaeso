@@ -1,12 +1,12 @@
 import { forwardRef, useId, useRef, useState, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { Button } from "../button/button.js";
-import { CopyButton } from "../copy-button/copy-button.js";
+import { cn } from "@logicplanes/taso/utils";
+import { Button } from "@logicplanes/taso/button";
+import { CopyButton } from "@logicplanes/taso/copy-button";
 import { icons } from "../../icons/vocabulary.js";
 import { Markdown } from "../markdown/markdown.js";
 import { Reasoning } from "./reasoning.js";
-import { useTruncated } from "../../hooks/use-truncated.js";
-import { useUiText, type UiText } from "../../i18n/context.js";
+import { useTruncated } from "@logicplanes/taso/parts";
+import { type UiText, useUiText } from "@logicplanes/taso/i18n";
 import { Attachments, type Attachment } from "./attachments.js";
 import { ReplyFailure, ReplyFoot, keepingFocus, useEndAnnouncement } from "./reply-parts.js";
 import { ResponseMetrics, type ResponseMetricsProps } from "./response-metrics.js";

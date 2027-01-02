@@ -7,8 +7,7 @@ import { LocaleProvider, useFormatters } from "./index.js";
 import { formatLocale } from "../format/index.js";
 import { ShareBar } from "../components/charts/share-bar.js";
 import { Reasoning } from "../components/playground/reasoning.js";
-import zhCN from "./locales/zh-CN.js";
-import de from "./locales/de.js";
+import { zhCN, de } from "../../test/messages.js";
 
 const NOW = Date.UTC(2026, 10, 12, 12, 0, 0);
 

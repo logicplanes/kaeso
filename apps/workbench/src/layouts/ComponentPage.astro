@@ -1,0 +1,49 @@
+---
+import Base from "./Base.astro";
+import type { DemoPage } from "~/lib/demos";
+interface Props {
+  page: DemoPage;
+}
+const { page } = Astro.props;
+---
+
+<Base title={page.title} back={{ href: "/", label: "All components" }}>
+  <nav slot="head" aria-label="Pages of this component" class="flex gap-12 text-body text-fg-secondary">
+    {page.examples.length > 0 && (
+      <a href={`/components/${page.slug}/examples`} class="hover:text-fg focus-ring">
+        Examples
+      </a>
+    )}
+    {page.hasStates && (
+      <a href={`/components/${page.slug}/states`} class="hover:text-fg focus-ring">
+        States
+      </a>
+    )}
+  </nav>
+  <main class="min-h-dvh bg-panel text-fg">
+    <article class="mx-auto flex w-full max-w-960 flex-col gap-40 px-gutter py-48 md:px-40">
+      <header class="flex flex-col gap-12">
+        <h1 class="text-title-lg font-semibold text-balance">{page.title}</h1>
+        <p class="max-w-prose text-body-lg font-regular text-fg-secondary text-pretty">{page.description}</p>
+      </header>
+      <slot name="primary" />
+      {page.kinds.length > 0 && (
+        <section>
+          <h2 class="text-title-sm font-semibold">Kinds</h2>
+          <ul class="mt-16 flex flex-wrap gap-1 overflow-hidden rounded-group bg-line shadow-frame">
+            <slot name="kinds" />
+          </ul>
+        </section>
+      )}
+      {page.conditions.length > 0 && (
+        <section>
+          <h2 class="text-title-sm font-semibold">States</h2>
+          <ul class="mt-16 flex flex-wrap gap-1 overflow-hidden rounded-group bg-line shadow-frame">
+            <slot name="conditions" />
+          </ul>
+        </section>
+      )}
+      <slot name="examples" />
+    </article>
+  </main>
+</Base>

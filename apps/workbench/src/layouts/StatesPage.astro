@@ -1,0 +1,24 @@
+---
+import Base from "./Base.astro";
+import type { DemoPage } from "~/lib/demos";
+interface Props {
+  page: DemoPage;
+}
+const { page } = Astro.props;
+---
+
+<Base title={`${page.title}: states`} back={page.part ? { href: "/", label: "All components" } : { href: `/components/${page.slug}`, label: page.title }}>
+  <h1 slot="head" class="text-small font-regular text-fg-tertiary">
+    All states, light and dark
+  </h1>
+  <main class="min-h-dvh bg-panel" data-states-page={page.slug}>
+    <div class="grid w-max min-w-full grid-cols-[max-content_max-content]">
+      <section data-theme="light" data-states-theme="light" class="bg-panel p-32 text-fg" aria-label="Light">
+        <slot name="light" />
+      </section>
+      <section data-theme="dark" data-states-theme="dark" class="bg-panel p-32 text-fg" aria-label="Dark">
+        <slot name="dark" />
+      </section>
+    </div>
+  </main>
+</Base>

@@ -1,4 +1,4 @@
-import type { ComponentDocs } from "../../component-docs.js";
+import type { ComponentDocs } from "@logicplanes/taso/parts";
 
 export const docs = {
   AppSidebar: {

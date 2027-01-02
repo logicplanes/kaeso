@@ -153,14 +153,14 @@ cargo run -q -p kaeso-testkit -- drop-services "$KAESO_CLICKHOUSE_DATABASE"
 
 ## An der UI-Bibliothek arbeiten
 
-Starten Sie den Showcase, der jede Komponente in jedem Zustand zeigt:
+Die allgemeinen Komponenten wie Buttons, Felder und Diagramme kommen aus [Taso](https://taso-ui.com) und werden in [logicplanes/taso](https://github.com/logicplanes/taso) geändert. Für die eigenen von Kaeso starten Sie die Werkbank, die jede davon in jedem Zustand zeigt:
 
 ```bash
 pnpm build:packages
-pnpm --filter kaeso-showcase dev
+pnpm --filter kaeso-workbench dev
 ```
 
-Der Showcase läuft unter http://localhost:4321 und lädt neu, sobald Sie den Quellcode der Bibliothek ändern. Konsole und Dokumentation lesen dagegen den Build der Bibliothek. Nachdem Sie `packages/ui` oder `packages/tokens` geändert haben, führen Sie `pnpm build:packages` aus und starten ihre Entwicklungsserver neu.
+Die Werkbank läuft unter http://localhost:4321 und lädt neu, sobald Sie den Quellcode der Bibliothek ändern. Konsole und Dokumentation lesen dagegen den Build der Bibliothek. Nachdem Sie `packages/ui` oder `packages/tokens` geändert haben, führen Sie `pnpm build:packages` aus und starten ihre Entwicklungsserver neu.
 
 ## Docker mit Colima unter macOS betreiben
 

@@ -70,7 +70,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 
 ### 打标签前的审阅
 
-每个使用机密、写入仓库或发布内容的任务都在 `release` 环境中运行（[Mac 版应用](#mac-版应用)的任务在 `release-macos` 中运行，[Windows 和 Linux 版应用](#windows-和-linux-版应用)的任务在 `release-desktop` 中运行），因此都要等待维护者批准。批准 **Release notes** 后，模型开始起草。随后 **Prepare** 写出变更日志和网关内置的 [MCP 视图](#mcp-视图)，为文档和展示站点中自上次发布以来有改动的页面[标注日期](architecture/docs-site.md#日期)，并在其摘要中显示该分节和 GitHub 发布页，内容与发布时完全一致。
+每个使用机密、写入仓库或发布内容的任务都在 `release` 环境中运行（[Mac 版应用](#mac-版应用)的任务在 `release-macos` 中运行，[Windows 和 Linux 版应用](#windows-和-linux-版应用)的任务在 `release-desktop` 中运行），因此都要等待维护者批准。批准 **Release notes** 后，模型开始起草。随后 **Prepare** 写出变更日志和网关内置的 [MCP 视图](#mcp-视图)，为文档中自上次发布以来有改动的页面[标注日期](architecture/docs-site.md#日期)，并在其摘要中显示该分节和 GitHub 发布页，内容与发布时完全一致。
 
 之后 **Tag** 等待您的批准，所以请先阅读摘要。如果其中有任何问题，请拒绝 **Tag**，在 `dev` 上修正原因，然后重新运行 Release。
 
@@ -124,7 +124,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 
    claude.ai 上的插件目录从 `claude-plugin` 读取 Claude Code 插件。只有 Tag 作业会移动这个分支，每次都移到版本提交，因此目录对每个版本只检查一次。在目录的开发者门户中，插件的 **Tracked branch or tag** 始终设为 `claude-plugin`。
 
-6. 从该版本的标签部署网站（[部署网站](#部署网站)）。
+6. 从该版本的标签部署文档（[部署文档](#部署文档)）。
 
 如果运行因为 `prod` 还没有上一个版本而停止，先像第 5 步那样把它的标签合并到 `dev`，再重复第 3 步。如果某个发布作业失败，重新运行这次运行中失败的作业即可。每个作业都会跳过已经发布的内容；GitHub 版本作业会替换它已创建的版本中的资产和说明。
 
@@ -171,7 +171,7 @@ docker build -f deploy/gateway.Dockerfile --platform "linux/$arch" \
 
 ### 提交与证明
 
-运行从 `prod` 的提交开始。版本需要变化时，Tag 作业会在其上提交 `Release X.Y.Z`，并把这个提交标记为 `vX.Y.Z`。这个版本提交只修改 `CHANGELOG.md`、`apps/docs/lastmod.json` 和 `apps/showcase/lastmod.json` 中的页面日期、[MCP 视图](#mcp-视图)，以及 `node scripts/version.mjs files` 列出的文件。提交之前，Tag 作业会检查该视图与另一个作业构建的视图相同，并检查除 `CHANGELOG.md` 和页面日期外的其他修改，与 `node scripts/version.mjs set` 在单独作业中写出的内容完全相同。
+运行从 `prod` 的提交开始。版本需要变化时，Tag 作业会在其上提交 `Release X.Y.Z`，并把这个提交标记为 `vX.Y.Z`。这个版本提交只修改 `CHANGELOG.md`、`apps/docs/lastmod.json` 中的页面日期、[MCP 视图](#mcp-视图)，以及 `node scripts/version.mjs files` 列出的文件。提交之前，Tag 作业会检查该视图与另一个作业构建的视图相同，并检查除 `CHANGELOG.md` 和页面日期外的其他修改，与 `node scripts/version.mjs set` 在单独作业中写出的内容完全相同。
 
 Tag 作业推送标签后，会把 `prod` 快进到版本提交；推送失败时，由您在第 5 步完成。它还会把 `claude-plugin` 快进到版本提交，失败时在摘要中给出相应命令。每个镜像、软件包和资产都从该标签构建。
 
@@ -407,28 +407,25 @@ gh attestation verify kaeso-0.2.0-x86_64-unknown-linux-gnu.tar.gz --repo logicpl
 
 其余的由下一个版本完成：它的说明包含自最后发布的版本以来的所有内容，被撤回版本带来的手动步骤也仍然有效。如果要公开说明某个版本已撤回，请为它的标签创建一个标记为预发布的 GitHub release，写一句原因，不附带文件。它仍然算作已撤回。
 
-## 部署网站
+## 部署文档
 
-docs.kaeso.app 上的文档和 ui.kaeso.app 上的展示站点都是静态网站，从版本的标签构建：
+docs.kaeso.app 上的文档是静态网站，从版本的标签构建：
 
 ```bash
 git fetch origin --tags
 git checkout v0.2.0
 pnpm install --frozen-lockfile && pnpm build:packages
 pnpm --filter kaeso-docs build
-pnpm --filter kaeso-showcase build
 ```
 
 文档的构建会从 GitHub API 读取 logicplanes/kaeso 的星标数，显示在侧边栏中。请设置 `GITHUB_TOKEN`，这样就不受 GitHub 每小时 60 次请求的限制；没有得到响应时，网站不显示数字。
 
-把 `apps/docs/dist` 和 `apps/showcase/dist` 原样上传。它们包含每种语言的每个页面、`robots.txt`、`sitemap.xml`，以及每种语言一个 `404.html`。托管服务需要用 `console.html` 响应 `/console`，并用对应语言的 `404.html` 响应未知地址。
+把 `apps/docs/dist` 原样上传。它包含每种语言的每个页面、`robots.txt`、`sitemap.xml`，以及每种语言一个 `404.html`。托管服务需要用 `console.html` 响应 `/console`，并用对应语言的 `404.html` 响应未知地址。
 
 ### 内容安全策略
 
-每次构建都会把网站的策略作为 `<meta>` 标签写入每个页面，也写入 `csp.txt` 和 `_headers`。还要把它作为 `Content-Security-Policy` 响应头发送，因为只有响应头才能加上 `frame-ancestors 'none'`。文档的响应头始终不变：
+构建会把网站的策略作为 `<meta>` 标签写入每个页面，也写入 `csp.txt` 和 `_headers`。还要把它作为 `Content-Security-Policy` 响应头发送，因为只有响应头才能加上 `frame-ancestors 'none'`。响应头始终不变：
 
 ```text
 default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 ```
-
-展示站点的策略为它的每个内联脚本和样式列出一个哈希值，这些哈希会随它们变化。从要部署的那次构建的 `csp.txt` 中获取它的响应头。

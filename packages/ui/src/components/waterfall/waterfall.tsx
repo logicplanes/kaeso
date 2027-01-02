@@ -1,13 +1,10 @@
 import { forwardRef, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { useUiText } from "../../i18n/context.js";
+import { cn } from "@logicplanes/taso/utils";
+import { useUiText } from "@logicplanes/taso/i18n";
 import { useFormatters } from "../../i18n/formatters.js";
 import { formatTimeZone } from "../../format/index.js";
-import { useUtcWhileHydrating } from "../../hooks/use-utc-while-hydrating.js";
-import { shareText } from "../charts/shares.js";
-import { fromWall, wallClock, type WallClock } from "../charts/time-axis.js";
-import { Skeleton } from "../skeleton/skeleton.js";
-import { TruncatedText } from "../text/truncated.js";
+import { fromWall, shareText, TruncatedText, useUtcWhileHydrating, wallClock, type WallClock } from "@logicplanes/taso/parts";
+import { Skeleton } from "@logicplanes/taso/skeleton";
 
 export const KAESO_WATERFALL_VARIANTS = {
   scale: {

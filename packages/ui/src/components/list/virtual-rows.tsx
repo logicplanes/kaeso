@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { usePrinting } from "../../hooks/use-printing.js";
+import { usePrinting } from "@logicplanes/taso/utils";
 import { useScrollMargin } from "../../hooks/use-scroll-margin.js";
 
 export interface VirtualRowsProps {

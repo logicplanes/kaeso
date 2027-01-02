@@ -1,4 +1,4 @@
-import type { IconData } from "../../components/icon/icon.js";
+import type { IconData } from "@logicplanes/taso/icon";
 
 export const Condition: IconData = [
   ["path", { d: "M3.7 4.94Q4.43 4.2 5.17 4.94L7.49 7.26Q8.23 8 7.49 8.74L5.17 11.06Q4.43 11.8 3.7 11.06L1.37 8.74Q.63 8 1.37 7.26z" }, "body"],

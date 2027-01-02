@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
-import { moveFocus } from "../../utils/move-focus.js";
-import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_WIDTH, clampWidth, useSidebar } from "../sidebar/sidebar-state.js";
-import { reducedMotion, slideColumn, slideTiming } from "../sidebar/sidebar-slide.js";
-import { useUiText } from "../../i18n/context.js";
+import { clampWidth, moveFocus, reducedMotion, SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_WIDTH, slideColumn, slideTiming } from "@logicplanes/taso/parts";
+import { useSidebar } from "@logicplanes/taso/sidebar";
+import { useUiText } from "@logicplanes/taso/i18n";
 
 // How the sidebar answers people beyond its links and buttons; it loads once the page is idle.
 

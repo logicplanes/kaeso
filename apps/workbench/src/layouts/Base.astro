@@ -1,0 +1,35 @@
+---
+import "~/styles/bench.css";
+import { Icon, icons, themeScript } from "@logicplanes/kaeso-ui";
+interface Props {
+  title: string;
+  /** The page's own address without what follows it, where it leads back to. */
+  back?: { href: string; label: string };
+}
+const { title, back } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{`${title} · Kaeso workbench`}</title>
+    <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="data:," />
+    <script is:inline set:html={themeScript} />
+  </head>
+  <body>
+    <header class="flex h-52 items-center gap-12 bg-panel px-24 text-fg hairline-b">
+      {back && (
+        <a href={back.href} class="flex items-center gap-4 text-body font-medium text-fg-secondary hover:text-fg focus-ring">
+          <Icon icon={icons.chevronLeft} size="xs" />
+          {back.label}
+        </a>
+      )}
+      <slot name="head" />
+    </header>
+    <slot />
+  </body>
+</html>

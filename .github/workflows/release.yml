@@ -215,14 +215,13 @@ jobs:
           pnpm build:packages
           pnpm --filter kaeso-mcp-views build
           pnpm --filter kaeso-mcp-views embed
-      # The sites go live with a release, never with a prerelease. The showcase's text is only known once it is built.
-      - name: Date the sites' pages that changed since the last release
+      # The documentation goes live with a release, never with a prerelease.
+      - name: Date the pages that changed since the last release
         if: needs.validate.outputs.prerelease != 'true'
         run: |
           set -euo pipefail
           released="$(date -u +%F)"
           pnpm --filter kaeso-docs lastmod "$released"
-          pnpm --filter kaeso-showcase lastmod "$released"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         continue-on-error: true
         with:
@@ -387,7 +386,7 @@ jobs:
         run: |
           set -euo pipefail
           patch="$RUNNER_TEMP/release/release.patch"
-          dates=(apps/docs/lastmod.json apps/showcase/lastmod.json)
+          dates=(apps/docs/lastmod.json)
           view=crates/kaeso-server/assets/mcp-stats.html
           if [[ -s "$patch" ]]; then
             if [[ -n "$(git apply --summary "$patch")" ]]; then
@@ -873,7 +872,7 @@ jobs:
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm build:packages
-      - run: pnpm --filter kaeso-showcase gen
+      - run: pnpm --filter kaeso-workbench gen
       - run: node scripts/check-pack.mjs --out "$RUNNER_TEMP/pack" --version "$VERSION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:

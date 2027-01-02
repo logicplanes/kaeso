@@ -12,30 +12,21 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { cn } from "../../utils/cn.js";
-import { mergeRefs } from "../../utils/merge-refs.js";
-import { figures } from "../../utils/figures.js";
-import { InsetContent, useGutterPadded, useInset } from "../../utils/inset.js";
+import { cn, InsetContent, lazyModule, useCompact, useGutterPadded, useInset, usePortalContainer } from "@logicplanes/taso/utils";
+import { figures, mergeRefs, TruncatedText, useCoarsePointer, useHydrating, useLayoutWidth, useLazyModuleRetried } from "@logicplanes/taso/parts";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon, type IconData } from "../icon/icon.js";
-import { Button } from "../button/button.js";
-import { Text } from "../text/text.js";
-import { TruncatedText } from "../text/truncated.js";
-import { Skeleton } from "../skeleton/skeleton.js";
+import { Icon, type IconData } from "@logicplanes/taso/icon";
+import { Button } from "@logicplanes/taso/button";
+import { Text } from "@logicplanes/taso/text";
+import { Skeleton } from "@logicplanes/taso/skeleton";
 import { cardRow, pageMessage } from "../empty/place.js";
 import { scrollParent } from "../../hooks/scroll-parent.js";
-import { useLayoutWidth } from "../../hooks/use-layout-width.js";
-import { useCoarsePointer } from "../../hooks/use-coarse-pointer.js";
 import { createPortal } from "react-dom";
-import { usePortalContainer } from "../../utils/portal-context.js";
-import { lazyModule, useLazyModuleRetried } from "../../utils/lazy-module.js";
 import { selectsText } from "../../utils/selects-text.js";
 import { MoreRows } from "../data-table/more-rows.js";
 import { rowTone } from "../data-table/row-tone.js";
 import { RowCheckbox } from "./row-checkbox.js";
-import { useUiText } from "../../i18n/context.js";
-import { useCompact } from "../../hooks/use-compact.js";
-import { useHydrating } from "../../hooks/use-hydrating.js";
+import { useUiText } from "@logicplanes/taso/i18n";
 
 const virtualRows = lazyModule(() => import("./virtual-rows.js"), { base: () => import.meta.url });
 

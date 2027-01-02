@@ -3,9 +3,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repository = join(dirname(fileURLToPath(import.meta.url)), "../../..");
-const SOURCES = ["packages/ui/src", "apps/console/src", "apps/docs/src", "apps/showcase/src"];
+const SOURCES = ["packages/ui/src", "apps/console/src", "apps/docs/src", "apps/workbench/src"];
 const SOURCE_FILE = /\.(?:tsx?|astro|mdx?)$/;
-const MERGER_CONFIGURATION = join(repository, "packages/ui/src/utils/cn.ts");
 const CLASS_TOKEN = /^!?-?[a-z*@[(][\w\-:/.[\]()%=&>*~+'"!@,#]*!?$/i;
 
 function files(dir: string, out: string[] = []): string[] {
@@ -13,7 +12,7 @@ function files(dir: string, out: string[] = []): string[] {
     if (name === "node_modules" || name === "generated" || name.startsWith(".")) continue;
     const path = join(dir, name);
     if (statSync(path).isDirectory()) files(path, out);
-    else if (SOURCE_FILE.test(name) && path !== MERGER_CONFIGURATION) out.push(path);
+    else if (SOURCE_FILE.test(name)) out.push(path);
   }
   return out;
 }

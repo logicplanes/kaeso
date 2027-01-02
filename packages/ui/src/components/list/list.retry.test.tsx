@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { List } from "./list.js";
-import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { lazyModulesSettled } from "@logicplanes/taso/parts";
 
 const loads = vi.hoisted(() => ({ checkbox: { attempts: 0, failing: 1 }, rows: { attempts: 0, failing: 1 } }));
-vi.mock("../checkbox/checkbox.js", async (importOriginal) => {
+vi.mock("./checkbox-box.js", async (importOriginal) => {
   loads.checkbox.attempts++;
   if (loads.checkbox.failing-- > 0) throw new TypeError("Importing a module script failed.");
   return importOriginal();
@@ -15,7 +15,7 @@ vi.mock("./virtual-rows.js", async (importOriginal) => {
   return importOriginal();
 });
 
-await vi.importActual("../checkbox/checkbox.js");
+await vi.importActual("./checkbox-box.js");
 await vi.importActual("./virtual-rows.js");
 
 describe("a list whose code failed to load", () => {

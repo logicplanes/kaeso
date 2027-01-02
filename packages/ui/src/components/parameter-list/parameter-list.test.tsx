@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LocaleProvider } from "../../i18n/index.js";
-import de from "../../i18n/locales/de.js";
+import { de } from "../../../test/messages.js";
 import { ParameterList } from "./parameter-list.js";
 
 const rows = () => screen.getAllByRole("listitem").map((li) => li.textContent);

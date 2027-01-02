@@ -1,18 +1,15 @@
 import { forwardRef, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn, useInset } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon } from "../icon/icon.js";
-import { CheckboxBox } from "../checkbox/checkbox.js";
-import { Tooltip } from "../tooltip/tooltip.js";
-import { Input } from "../input/input.js";
-import { Empty } from "../empty/empty.js";
-import { Button } from "../button/button.js";
-import { Badge } from "../badge/badge.js";
-import { Highlight } from "../combobox/highlight.js";
+import { Icon } from "@logicplanes/taso/icon";
+import { CheckboxBox, Highlight, TruncatedText, useRaised } from "@logicplanes/taso/parts";
+import { Tooltip } from "@logicplanes/taso/tooltip";
+import { Input } from "@logicplanes/taso/input";
+import { Empty } from "@logicplanes/taso/empty";
+import { Button } from "@logicplanes/taso/button";
+import { Badge } from "@logicplanes/taso/badge";
 import { groupCascade, rightsCascade, type RightChange } from "./rights-logic.js";
-import { useUiText, type UiText } from "../../i18n/context.js";
-import { useInset, useRaised } from "../../utils/inset.js";
-import { TruncatedText } from "../text/truncated.js";
+import { type UiText, useUiText } from "@logicplanes/taso/i18n";
 
 const STOPS = '[role="checkbox"], [data-right-extra]';
 

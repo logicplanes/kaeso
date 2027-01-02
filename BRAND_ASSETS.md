@@ -83,7 +83,7 @@ These rules are what makes the use an honest one; changing one changes the analy
 
 - an entry lacks its basis, the address of the owner's file or a hash, or names an owner Kaeso names in words;
 - a file is missing, changed or has no entry, or an SVG holds anything but a drawing: a script, an outside reference, live text, a rule that follows the computer's theme;
-- a drawing Kaeso doesn't show appears anywhere in the source or in a build of the library, the console, the showcase, the documentation or the apps, as code, as a picture or inside a data address;
+- a drawing Kaeso doesn't show appears anywhere in the source or in a build of the library, the console, the workbench, the documentation or the apps, as code, as a picture or inside a data address;
 - a page loads a logo from a logo service;
 - the library's table or `NOTICE.md` differs from the registry, or `NOTICE.md` lacks a notice a licence requires.
 

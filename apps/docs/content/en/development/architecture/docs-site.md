@@ -105,4 +105,3 @@ The build ends with two checks. `scripts/budget.ts` checks the frame and every p
 - The sitemap's `<lastmod>` and the `TechArticle`'s `dateModified` are that day. A build between releases gives a page that changed since the last one the day of the build.
 - A page's Markdown says `\{{version}}`, not the version, so a release alone dates no page.
 - The fixture pages have a file of their own in `e2e/fixtures/`, which nothing writes: a fixture page you change gets the day of the build.
-- The showcase's `apps/showcase/lastmod.json` works the same way, with a hash of each built page's text.

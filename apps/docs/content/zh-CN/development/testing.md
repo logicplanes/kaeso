@@ -69,18 +69,18 @@ pnpm shots /orgs/{org}/projects/{project}/keys --languages en,de,zh-CN
 | `pnpm test` | 两个库、控制台和文档中带覆盖率阈值的 Vitest。然后运行 `scripts/` 的测试，其中包括[版本检查](releasing.md#仓库中的版本号) |
 | `pnpm i18n` | 控制台的每条文本都有占位符相同的德语和中文，且没有多余的条目（[翻译](translations.md#检查)） |
 | `pnpm knip` | 未使用的文件、导出和依赖 |
-| `pnpm build` | 每个生产构建及其打包预算。随后两个网站的构建会运行 `scripts/check-site.mjs`，检查站点地图和每个页面的头部 |
+| `pnpm build` | 每个生产构建及其打包预算。随后文档的构建会运行 `scripts/check-site.mjs`，检查站点地图和每个页面的头部 |
 | `pnpm licenses:check` | 构建之后：每个代码随产品发布的包的许可证（[许可证政策](contributing.md#添加依赖)） |
 | `pnpm release:check` | 构建之后：两个库按 npm 的方式打包，包含必须发布的每个文件，且版本一致 |
-| `pnpm e2e` | 依次运行控制台、文档和展示站点中的 Playwright。展示站点的套件测试其构建产物，所以先运行 `pnpm build` |
+| `pnpm e2e` | 依次运行控制台、文档和工作台中的 Playwright。工作台的套件测试其构建产物，所以先运行 `pnpm build` |
 
-`pnpm --filter <package> <script>` 运行某个包的脚本。这些包是 `kaeso-console`、`kaeso-docs`、`kaeso-showcase`、`@logicplanes/kaeso-ui` 和 `@logicplanes/kaeso-tokens`。修改某个库之后，在按包过滤运行之前先运行 `pnpm build:packages`。每个包的覆盖率阈值在其 `vitest.config.ts` 中，只升不降。
+`pnpm --filter <package> <script>` 运行某个包的脚本。这些包是 `kaeso-console`、`kaeso-docs`、`kaeso-workbench`、`@logicplanes/kaeso-ui` 和 `@logicplanes/kaeso-tokens`。修改某个库之后，在按包过滤运行之前先运行 `pnpm build:packages`。每个包的覆盖率阈值在其 `vitest.config.ts` 中，只升不降。
 
-Playwright 需要 Chromium，展示站点的测试套件和控制台的导航 spec 还需要 WebKit，只需安装一次：
+Playwright 需要 Chromium，工作台的测试套件和控制台的导航 spec 还需要 WebKit，只需安装一次：
 
 ```bash
 pnpm --filter kaeso-console exec playwright install chromium webkit
-pnpm --filter kaeso-showcase exec playwright install webkit
+pnpm --filter kaeso-workbench exec playwright install webkit
 ```
 
 ### 控制台
@@ -111,11 +111,11 @@ pnpm --filter kaeso-console first-load
 
 单元测试和端到端套件使用 `apps/docs/e2e/fixtures/content` 中的 fixture 页面，从不使用真实页面，所以编辑文档永远不会让测试失败。`pnpm --filter kaeso-docs e2e` 针对 fixture 的生产构建运行 Playwright（包括 axe），覆盖每种语言和手机宽度。真实页面由 `pnpm --filter kaeso-docs check:content` 和构建检查。图示渲染器的测试在 Chromium 中绘制，因此 `pnpm test` 需要 Playwright 安装的 Chromium。
 
-### UI 库与展示站点
+### UI 库与工作台
 
-组件测试在 happy-dom 中使用 Testing Library 运行。展示站点没有单元测试。
+组件测试在 happy-dom 中使用 Testing Library 运行。通用组件在 [logicplanes/taso](https://github.com/logicplanes/taso) 中测试，Kaeso 自有的组件在这里测试。
 
-展示站点的端到端套件针对生产构建运行 Playwright，所以先运行 `pnpm build`。它在两种主题下用 axe 检查无障碍，并检查键盘操作和焦点环。它还检查令牌的字号阶梯、动效和几何尺寸、手机宽度下的每个组件页面、德语和中文页面，以及站点地图和页面头部。导航面板的测试还会在 WebKit 中运行。
+工作台展示 Kaeso 自有组件的每种状态。它的端到端套件针对生产构建运行 Playwright，所以先运行 `pnpm build`。它在两种主题下用 axe 检查无障碍，并检查键盘操作和焦点环。它还检查令牌的字号阶梯、动效和几何尺寸，以及手机宽度下的每个组件页面。导航和媒体播放器的测试还会在 WebKit 中运行。
 
 ## Rust
 
@@ -382,7 +382,7 @@ pnpm --filter kaeso-desktop test
 
 ## 持续集成
 
-CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 `dev` 时运行，也在 Release 工作流中运行，后者在打标签之前运行全部作业。在拉取请求和合并组上，它的第一个作业判断哪些领域有改动，未改动领域的作业会被跳过。控制台、文档站点和展示站点各自的套件（它们的单元测试和端到端测试，以及控制台的镜像）只在该应用、`packages/` 或工作区的 Node.js 配置有改动时运行，因此修改文档页面不会运行控制台的套件。网关的测试、镜像、安装测试和 Kubernetes 测试在构建网关所用的 crate 有改动时运行，只改动 `kaeso` 命令专用的 crate 时不运行；已发布的 crate 有各自的作业。如果某个文件会被另一部分的测试读取，例如控制台的错误文本，它也属于那一部分的领域；`scripts/ci-jobs.test.mjs` 列出了这些文件。GitHub 能提供的 Mac 很少，因此在 Mac 上运行的作业只在其测试的内容有改动时运行：Mac 版应用的作业在 `apps/desktop` 有改动时运行，`kaeso` 命令的作业在该命令、构建它所用的 crate 或打包它的脚本有改动时运行。两者在其所在的工作流有改动时也会运行。搭载 Apple 处理器的 Mac 最为稀缺，作业可能要等上几个小时，因此在拉取请求中，只有对 Mac 版应用的改动才会占用它：`kaeso` 命令在 Intel Mac 上构建、安装和升级；依赖、构建或打包有改动时，那里还会为 Apple 处理器编译它。在 `dev` 上由 **Arm Macs** 使用这些 Mac，因此那里的 CI 无需等待。其他每个作业都会在 `dev` 上运行，只有为该命令的压缩包写出校验和与清单的作业除外，因为它需要全部压缩包。在发布中，每个作业都在 **Tag** 之前运行。包含多项检查的作业会运行其中每一项，即使某一项已经失败，因此一次运行就能显示所有问题。对拉取请求的新推送会取消之前的运行。`dev` 上的运行会一直执行到结束，期间到来的推送中最新的一个随后运行，因此 `dev` 总有某个提交经过完整测试。
+CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 `dev` 时运行，也在 Release 工作流中运行，后者在打标签之前运行全部作业。在拉取请求和合并组上，它的第一个作业判断哪些领域有改动，未改动领域的作业会被跳过。控制台、文档站点和工作台各自的套件（它们的单元测试和端到端测试，以及控制台的镜像）只在该应用、`packages/` 或工作区的 Node.js 配置有改动时运行，因此修改文档页面不会运行控制台的套件。网关的测试、镜像、安装测试和 Kubernetes 测试在构建网关所用的 crate 有改动时运行，只改动 `kaeso` 命令专用的 crate 时不运行；已发布的 crate 有各自的作业。如果某个文件会被另一部分的测试读取，例如控制台的错误文本，它也属于那一部分的领域；`scripts/ci-jobs.test.mjs` 列出了这些文件。GitHub 能提供的 Mac 很少，因此在 Mac 上运行的作业只在其测试的内容有改动时运行：Mac 版应用的作业在 `apps/desktop` 有改动时运行，`kaeso` 命令的作业在该命令、构建它所用的 crate 或打包它的脚本有改动时运行。两者在其所在的工作流有改动时也会运行。搭载 Apple 处理器的 Mac 最为稀缺，作业可能要等上几个小时，因此在拉取请求中，只有对 Mac 版应用的改动才会占用它：`kaeso` 命令在 Intel Mac 上构建、安装和升级；依赖、构建或打包有改动时，那里还会为 Apple 处理器编译它。在 `dev` 上由 **Arm Macs** 使用这些 Mac，因此那里的 CI 无需等待。其他每个作业都会在 `dev` 上运行，只有为该命令的压缩包写出校验和与清单的作业除外，因为它需要全部压缩包。在发布中，每个作业都在 **Tag** 之前运行。包含多项检查的作业会运行其中每一项，即使某一项已经失败，因此一次运行就能显示所有问题。对拉取请求的新推送会取消之前的运行。`dev` 上的运行会一直执行到结束，期间到来的推送中最新的一个随后运行，因此 `dev` 总有某个提交经过完整测试。
 
 唯一必需的检查是 **CI**。当 **Changes** 和 **Repository checks** 通过，且其他每个作业都通过或被跳过时，它才通过。指向 `dev` 的拉取请求在它变绿之前无法合并（[合并](contributing.md#合并)）。
 
@@ -406,15 +406,15 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 | Install test | 用这些镜像运行 `pytest -q e2e/install` |
 | Kubernetes test | 在 kind 集群上用网关、模拟服务商和控制台的镜像运行 `pytest -q e2e/kubernetes` |
 | TypeScript checks | 先运行 `pnpm knip`，再同时运行 `pnpm format:check`、`pnpm lint` 和 `pnpm i18n`，最后运行 `pnpm typecheck` |
-| TypeScript test | `pnpm test`：UI 库在一个作业中，令牌、文档站点、展示站点、脚本、MCP 视图以及 Windows 和 Linux 版应用的页面在另一个作业中，控制台分三个分片，其覆盖率由另一个作业合并并检查 |
+| TypeScript test | `pnpm test`：UI 库在一个作业中，令牌、文档站点、工作台、脚本、MCP 视图以及 Windows 和 Linux 版应用的页面在另一个作业中，控制台分三个分片，其覆盖率由另一个作业合并并检查 |
 | TypeScript build | `pnpm build`、`pnpm licenses:check` 和 `pnpm release:check`；其摘要说明网关内置的 [MCP 视图](releasing.md#mcp-视图)是否就是这些源代码构建出的视图。在拉取请求中，`node scripts/public-api.mjs` 把 npm 包与最新版本对比：属性、导出、令牌或导入路径若已消失、变为必填或接受的值变少，任务就会失败，除非 `scripts/public-api-accepted.json` 写明下一个次版本为什么可以移除它 |
-| End-to-end console、docs 和 showcase | 每个包的 `e2e`；控制台分五部分，其中一部分还会构建控制台并运行其首次加载套件，展示站点分多个分片，其无障碍检查使用单独的分片，其 WebKit 测试在单独的一个作业中运行 |
+| End-to-end console、docs 和 workbench | 每个包的 `e2e`；控制台分五部分，其中一部分还会构建控制台并运行其首次加载套件，工作台分多个分片，其无障碍检查和 WebKit 测试各在单独的作业中运行 |
 | App for Mac | 在最新的 macOS 镜像上使用 Xcode 27：检查 Xcode 项目没有被提交，用 XcodeGen 生成项目，并以临时签名运行[应用的测试](#mac-版应用) |
 | App for Linux、App for Windows | [应用的检查](#windows-和-linux-版应用)，然后构建软件包：Linux 上是 deb、rpm 和 AppImage，并且安装后的 deb 必须能启动；Windows 上是安装程序。软件包即产物 `desktop-linux` 和 `desktop-windows` |
 
 需要已构建的 `packages/tokens` 和 `packages/ui` 的作业会从缓存中恢复构建结果，缓存键是构建所读取的每个已跟踪文件的内容；内容是新的时才构建它们。
 
-端到端分片失败时，**End-to-end console report** 或 **End-to-end showcase report** 作业会把各分片的结果合并成一份 HTML 报告，即制品 `playwright-console` 或 `playwright-showcase`。
+端到端分片失败时，**End-to-end console report** 或 **End-to-end workbench report** 作业会把各分片的结果合并成一份 HTML 报告，即制品 `playwright-console` 或 `playwright-workbench`。
 
 有八个工作流按计划运行：
 

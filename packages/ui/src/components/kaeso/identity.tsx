@@ -1,18 +1,18 @@
 import { forwardRef } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon, type IconData } from "../icon/icon.js";
-import { TruncatedText } from "../text/truncated.js";
-import { Tooltip } from "../tooltip/tooltip.js";
-import { Badge } from "../badge/badge.js";
-import { CopyButton } from "../copy-button/copy-button.js";
+import { Icon, type IconData } from "@logicplanes/taso/icon";
+import { TruncatedText } from "@logicplanes/taso/parts";
+import { Tooltip } from "@logicplanes/taso/tooltip";
+import { Badge } from "@logicplanes/taso/badge";
+import { CopyButton } from "@logicplanes/taso/copy-button";
 import { OWN_ICONS } from "./own-drawings.js";
 import type { ProviderMark } from "./provider-marks.js";
 import { modelMaker } from "./model-makers.js";
 import { fitting, hasBrandMark, useBrandMark, type FoundBrandMark } from "./brand-mark.js";
 import { MARK_TILE, MarkTile, TILE_LG, TILE_MD, TILE_SM, TILE_XL } from "./mark-tile.js";
 import { useProviderMarkOf } from "../../utils/provider-marks.js";
-import { useUiText, type UiText } from "../../i18n/context.js";
+import { type UiText, useUiText } from "@logicplanes/taso/i18n";
 import { useFormatters } from "../../i18n/formatters.js";
 
 export const KAESO_PROVIDER_BADGE_VARIANTS = {

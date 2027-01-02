@@ -1,8 +1,6 @@
 import { forwardRef, useState, type ReactElement, type ReactNode } from "react";
-import { LateList } from "../command-list/late-list.js";
-import { PickerPopover } from "../command-list/picker-popover.js";
-import { MENU_ICON } from "../menu/styles.js";
-import { Icon, type IconData } from "../icon/icon.js";
+import { LateList, MENU_ICON, PickerPopover } from "@logicplanes/taso/parts";
+import { Icon, type IconData } from "@logicplanes/taso/icon";
 
 export const KAESO_SEARCH_MENU_VARIANTS = {} as const;
 export const KAESO_SEARCH_MENU_DEFAULT_VARIANTS = {} as const;

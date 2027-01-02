@@ -3,9 +3,8 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { KeyDisplay, ModelLabel, RequestTimeline, StatusCode } from "./identity.js";
 import { LocaleProvider, type UiMessages } from "../../i18n/index.js";
-import { labelWidth } from "../charts/core.js";
-import de from "../../i18n/locales/de.js";
-import zhCN from "../../i18n/locales/zh-CN.js";
+import { labelWidth } from "@logicplanes/taso/parts";
+import { de, zhCN } from "../../../test/messages.js";
 
 describe("KeyDisplay", () => {
   it("names each access", () => {

@@ -11,11 +11,11 @@ These pages are for people who change Kaeso itself. Everything lives in one repo
 | `crates/` | The gateway, the updater, KPP (`kaeso-kpp`, `kaeso-codecs`), the SDK conformance server and repository tasks (`xtask`) | Rust, Cargo |
 | `apps/console` | The web console | TypeScript, React |
 | `apps/docs` | This documentation | Markdown, TypeScript |
-| `apps/showcase` | The UI library's showcase at ui.kaeso.app | Astro, React |
+| `apps/workbench` | Every state of Kaeso's own components, for working on them and testing them; never published | Astro, React |
 | `apps/desktop` | The Kaeso app for Mac, which shows the console in a native window | Swift, AppKit, SwiftUI |
 | `apps/desktop-windows-linux` | The Kaeso app for Windows and Linux, which shows the console in a native window | Rust, Tauri, React |
 | `apps/mcp-views` | The interactive views Kaeso's MCP server shows in clients that support MCP Apps, built into the gateway | TypeScript, React |
-| `packages/ui`, `packages/tokens` | The component library and the design tokens every interface is built from | TypeScript, React |
+| `packages/ui`, `packages/tokens` | Kaeso's component library and design tokens, built on [Taso](https://taso-ui.com), Logicplanes' library of general components | TypeScript, React |
 | `e2e/` | The official Python SDKs against KPP, the gateway, its MCP portal, a fresh install and the Helm chart | Python |
 | `fuzz/` | Fuzz targets for every KPP decoder | Rust |
 | `deploy/` | The Dockerfiles, the self-hosting `compose.yaml`, the Helm chart, the platform templates and the development stack | Docker, Helm |

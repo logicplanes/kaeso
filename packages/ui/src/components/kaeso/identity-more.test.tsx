@@ -4,12 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { CapabilityIcons, KAESO_PROVIDER_BADGE_VARIANTS, KeyDisplay, ModelLabel, ProviderBadge, StatusCode, providerName } from "./identity.js";
 import { providerMark } from "@logicplanes/kaeso-tokens";
 import { OWN_ICONS } from "./own-drawings.js";
-import { Slider } from "../slider/slider.js";
+import { Slider } from "@logicplanes/taso/slider";
 import { icons } from "../../icons/vocabulary.js";
 import { LocaleProvider, loadUiMessages } from "../../i18n/index.js";
-import { TooltipProvider } from "../tooltip/tooltip-provider.js";
+import { TooltipProvider } from "@logicplanes/taso/tooltip";
 import { hoverWithMouse } from "../../../test/hover.js";
-import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { lazyModulesSettled } from "@logicplanes/taso/parts";
 import { ProviderMarksProvider } from "../../utils/provider-marks.js";
 
 // Without any owner's mark, so these hold whichever marks the registry lists; brand-mark.test.tsx covers the marks.

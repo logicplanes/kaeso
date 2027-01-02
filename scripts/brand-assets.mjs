@@ -210,8 +210,9 @@ export function validate(registry) {
 /** The files the registry lists that are missing or changed, those it doesn't list, and what an SVG must not hold. */
 export function checkFiles(registry, base = root) {
   const problems = [];
+  // A font comes from Taso's package, which the library depends on.
   const same = (id, file, sha) => {
-    const path = join(base, file);
+    const path = join(base, file.startsWith("@") ? `${FOLDER}/node_modules/${file}` : file);
     if (!existsSync(path)) return void problems.push(`${id}: ${file} is missing`);
     const found = sha256(readFileSync(path));
     if (found !== sha) problems.push(`${id}: ${file} isn't the file on record (sha256 ${found})`);
@@ -521,7 +522,7 @@ export const SCAN_SKIPS = new Set([REGISTRY, "scripts/brand-assets.mjs", "script
 export const BUILDS = [
   "packages/ui/dist",
   "apps/console/dist",
-  "apps/showcase/dist",
+  "apps/workbench/dist",
   "apps/docs/dist",
   "apps/desktop-windows-linux/dist",
   "apps/mcp-views/dist",

@@ -1,9 +1,9 @@
 import { forwardRef } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { useUiText } from "../../i18n/context.js";
-import { Button } from "../button/button.js";
-import { Dialog } from "../dialog/dialog.js";
+import { useUiText } from "@logicplanes/taso/i18n";
+import { Button } from "@logicplanes/taso/button";
+import { Dialog } from "@logicplanes/taso/dialog";
 
 interface PictureWindowProps {
   open: boolean;

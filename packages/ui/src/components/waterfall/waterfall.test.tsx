@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setFormatTimeZone } from "../../format/index.js";
-import { wallClock } from "../charts/time-axis.js";
+import { wallClock } from "@logicplanes/taso/parts";
 import { clockTicks, Waterfall, waterfallGuides, waterfallStep, type WaterfallRow } from "./waterfall.js";
 
 const axisOf = (container: HTMLElement) => [...container.querySelectorAll(".text-caption")].map((label) => label.textContent);

@@ -1,8 +1,8 @@
 import { forwardRef, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { useUiText } from "../../i18n/context.js";
-import { Banner } from "../banner/banner.js";
-import { Button } from "../button/button.js";
+import { cn } from "@logicplanes/taso/utils";
+import { useUiText } from "@logicplanes/taso/i18n";
+import { Banner } from "@logicplanes/taso/banner";
+import { Button } from "@logicplanes/taso/button";
 import { Markdown } from "../markdown/markdown.js";
 
 // What a reply in words, in media and in decisions has in common: how it fails, what stands under it, how it says that it ended.

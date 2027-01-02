@@ -1,12 +1,8 @@
 import { forwardRef, useEffect, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type ReactNode, type RefObject } from "react";
 import { Dialog } from "@base-ui/react/dialog";
-import { usePortalContainer } from "../../utils/portal-context.js";
-import { SidebarFloatingContext, SidebarSheetContext } from "../sidebar/sidebar-context.js";
-import { LayoutCtx, useLayout } from "../sidebar/sidebar-state.js";
-import { mergeRefs } from "../../utils/merge-refs.js";
-import { cn } from "../../utils/cn.js";
-import { useSwipeDismiss } from "../../utils/swipe-dismiss.js";
-import { useUiText } from "../../i18n/context.js";
+import { cn, usePortalContainer } from "@logicplanes/taso/utils";
+import { LayoutCtx, mergeRefs, SidebarFloatingContext, SidebarSheetContext, useLayout, useSwipeDismiss } from "@logicplanes/taso/parts";
+import { useUiText } from "@logicplanes/taso/i18n";
 
 const PEEK_LEAVE = 160;
 

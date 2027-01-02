@@ -4,8 +4,8 @@ import { act, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot } from "react-dom/client";
 import { List } from "./list.js";
-import { lazyModulesSettled } from "../../utils/lazy-module.js";
-import { PhoneMarkup } from "../../utils/phone-markup.js";
+import { lazyModulesSettled } from "@logicplanes/taso/parts";
+import { PhoneMarkup } from "@logicplanes/taso/utils";
 import { screenOf } from "../../../test/phone.js";
 
 const height = window.innerHeight;

@@ -1,6 +1,8 @@
 # Kaeso UI for agents
 
-How an agent builds Kaeso screens with `@logicplanes/kaeso-ui`. Read this before writing interface code. It ships in the package (`node_modules/@logicplanes/kaeso-ui/AGENTS.md`) and is the page [ui.kaeso.app/for-agents](https://ui.kaeso.app/for-agents).
+How an agent builds Kaeso screens with `@logicplanes/kaeso-ui`. Read this before writing interface code. It ships in the package (`node_modules/@logicplanes/kaeso-ui/AGENTS.md`).
+
+The general components, such as a button, a field, a menu or a chart, come from [Taso](https://taso-ui.com), Logicplanes' UI library, and are imported from here under the same names. What knows Kaeso, such as its frame, its lists and its rights, is this package's own. Building something that isn't a Kaeso interface? Take `@logicplanes/taso` instead.
 
 ## Load it in your project
 
@@ -39,11 +41,9 @@ The design system behind the components, in `node_modules/@logicplanes/kaeso-ui/
 ## Machine-readable
 
 - `node_modules/@logicplanes/kaeso-ui/ai/component-registry.md`: every component, its import, props, types, defaults and variants, generated from the types. The same as JSON in `ai/component-registry.json`.
-- `node_modules/@logicplanes/kaeso-ui/ai/component-guides.md`: for every component, what it is for, keyboard, accessibility, do and don't, and every example's code. Read a component's section before using it for the first time.
+- `node_modules/@logicplanes/kaeso-ui/ai/component-guides.md`: for every component of Kaeso's own, what it is for, keyboard, accessibility, do and don't, and every example's code. Read a component's section before using it for the first time.
 - `node_modules/@logicplanes/kaeso-ui/ai/tokens.md`: every token value, light and dark. `ai/icons.md`: the icon vocabulary.
-- [ui.kaeso.app/llms.txt](https://ui.kaeso.app/llms.txt): these rules and every component, in plain text.
-- [ui.kaeso.app/components.json](https://ui.kaeso.app/components.json): the registry, online.
-- Every component page on ui.kaeso.app has **Copy page**, which copies it as Markdown.
+- [taso-ui.com/llms.txt](https://taso-ui.com/llms.txt): the same guide for every general component, in plain text. Each component's page there has **Copy page**, which copies it as Markdown.
 
 ## Setup
 
@@ -71,11 +71,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
 }
 ```
 
-A phone is defined once, in `src/hooks/use-phone.ts` (a finger, and narrower than 640px or lower than 480px), with the variants `phone` and `foot` in `kaeso.css`; what needs a phone never goes by `max-sm:`, which a small desktop window is too. On a phone menus, selects and popovers come from the foot of the screen; `<ThemeProvider sheetsOnPhone={false}>` keeps them beside their button.
+A phone is defined once, in Taso (a finger, and narrower than 640px or lower than 480px), with the variants `phone` and `foot`; what needs a phone never goes by `max-sm:`, which a small desktop window is too. On a phone menus, selects and popovers come from the foot of the screen; `<ThemeProvider sheetsOnPhone={false}>` keeps them beside their button.
 
 ## The rules
 
-1. **Compose, never design.** The console is built only from `@logicplanes/kaeso-ui`. If something is missing, it is added to the library, not drawn in the app.
+1. **Compose, never design.** The console is built only from `@logicplanes/kaeso-ui`. If something is missing, it is added to the library, or to Taso when every app could use it, not drawn in the app.
 2. **`className` is for layout only**: margin, width, grid placement, flex. Never color, radius, shadow, font or padding on a component; use its props and variants.
 3. **Only token values exist.** `bg-panel`, `text-fg-secondary`, `h-36`, `rounded-pill`. There is no `bg-blue-500`, no `p-7`, no arbitrary values, no `dark:`.
 4. **Wrap inputs in `Field`** (or give them `label`) for the label, hint and error. A bare input without a label or an `aria-label` is a bug.

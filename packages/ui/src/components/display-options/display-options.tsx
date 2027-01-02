@@ -1,17 +1,15 @@
 import { forwardRef, useId, type Ref, type ReactNode } from "react";
-import { devWarn } from "../../utils/dev.js";
+import { devWarn, RaisedContent, TruncatedText } from "@logicplanes/taso/parts";
 import { icons } from "../../icons/vocabulary.js";
-import { Button } from "../button/button.js";
-import { Checkbox, CheckboxGroup } from "../checkbox/checkbox.js";
-import { Popover } from "../popover/popover.js";
-import { Segmented, type SegmentedOption } from "../segmented/segmented.js";
-import { Select, type SelectOption } from "../select/select.js";
-import { Switch } from "../switch/switch.js";
-import { TruncatedText } from "../text/truncated.js";
-import type { IconData } from "../icon/icon.js";
-import { Icon } from "../icon/icon.js";
-import { useLocale, useUiText } from "../../i18n/context.js";
-import { RaisedContent } from "../../utils/inset.js";
+import { Button } from "@logicplanes/taso/button";
+import { Checkbox, CheckboxGroup } from "@logicplanes/taso/checkbox";
+import { Popover } from "@logicplanes/taso/popover";
+import { Segmented, type SegmentedOption } from "@logicplanes/taso/segmented";
+import { Select, type SelectOption } from "@logicplanes/taso/select";
+import { Switch } from "@logicplanes/taso/switch";
+import type { IconData } from "@logicplanes/taso/icon";
+import { Icon } from "@logicplanes/taso/icon";
+import { useLocale, useUiText } from "@logicplanes/taso/i18n";
 
 export const KAESO_DISPLAY_OPTIONS_VARIANTS = {
   trigger: {

@@ -1,24 +1,20 @@
+export * from "@logicplanes/taso/charts";
+/** @deprecated `@logicplanes/taso/charts` gives these out, starting with `TASO_`; the next minor release removes the names here. */
 export {
-  KAESO_CHARTS_DEFAULT_VARIANTS,
-  KAESO_CHARTS_VARIANTS,
-  TOKEN_KIND_ORDER,
-  Swatch,
-  VIZ,
-  axisLabelIndexes,
-  seriesColors,
-  tokenKindColor,
-  tokenKindLabel,
-} from "./core.js";
-export type { AxisDate, ChartState, LegendItem, TableData, TokenKind, TooltipRow } from "./core.js";
-export { KAESO_TIMESERIES_CHART_DEFAULT_VARIANTS, KAESO_TIMESERIES_CHART_VARIANTS, TimeseriesChart } from "./timeseries.js";
-export type { TimePoint, TimeSeries, TimeseriesChartProps } from "./timeseries.js";
-export { BarChart, KAESO_BAR_CHART_DEFAULT_VARIANTS, KAESO_BAR_CHART_VARIANTS } from "./bar.js";
-export type { BarChartProps, BarSeries } from "./bar.js";
-export { KAESO_SPARKLINE_DEFAULT_VARIANTS, KAESO_SPARKLINE_VARIANTS, Sparkline } from "./sparkline.js";
-export { Donut, KAESO_DONUT_DEFAULT_VARIANTS, KAESO_DONUT_VARIANTS } from "./donut.js";
-export { KAESO_SHARE_BAR_DEFAULT_VARIANTS, KAESO_SHARE_BAR_VARIANTS, ShareBar } from "./share-bar.js";
-export type { ShareBarProps, Slice } from "./share-bar.js";
-export { wholeShares } from "./shares.js";
-export { Heatmap, KAESO_HEATMAP_DEFAULT_VARIANTS, KAESO_HEATMAP_VARIANTS } from "./heatmap.js";
-export { KAESO_SANKEY_DEFAULT_VARIANTS, KAESO_SANKEY_VARIANTS, Sankey } from "./sankey.js";
-export type { SankeyLinkIn, SankeyNodeIn } from "./sankey.js";
+  TASO_BAR_CHART_DEFAULT_VARIANTS as KAESO_BAR_CHART_DEFAULT_VARIANTS,
+  TASO_BAR_CHART_VARIANTS as KAESO_BAR_CHART_VARIANTS,
+  TASO_CHARTS_DEFAULT_VARIANTS as KAESO_CHARTS_DEFAULT_VARIANTS,
+  TASO_CHARTS_VARIANTS as KAESO_CHARTS_VARIANTS,
+  TASO_DONUT_DEFAULT_VARIANTS as KAESO_DONUT_DEFAULT_VARIANTS,
+  TASO_DONUT_VARIANTS as KAESO_DONUT_VARIANTS,
+  TASO_HEATMAP_DEFAULT_VARIANTS as KAESO_HEATMAP_DEFAULT_VARIANTS,
+  TASO_HEATMAP_VARIANTS as KAESO_HEATMAP_VARIANTS,
+  TASO_SANKEY_DEFAULT_VARIANTS as KAESO_SANKEY_DEFAULT_VARIANTS,
+  TASO_SANKEY_VARIANTS as KAESO_SANKEY_VARIANTS,
+  TASO_SPARKLINE_DEFAULT_VARIANTS as KAESO_SPARKLINE_DEFAULT_VARIANTS,
+  TASO_SPARKLINE_VARIANTS as KAESO_SPARKLINE_VARIANTS,
+  TASO_TIMESERIES_CHART_DEFAULT_VARIANTS as KAESO_TIMESERIES_CHART_DEFAULT_VARIANTS,
+  TASO_TIMESERIES_CHART_VARIANTS as KAESO_TIMESERIES_CHART_VARIANTS,
+} from "@logicplanes/taso/charts";
+export { TOKEN_KIND_ORDER, tokenKindColor, tokenKindLabel, type TokenKind } from "./token-kinds.js";
+export { KAESO_SHARE_BAR_DEFAULT_VARIANTS, KAESO_SHARE_BAR_VARIANTS, ShareBar, type ShareBarProps } from "./share-bar.js";

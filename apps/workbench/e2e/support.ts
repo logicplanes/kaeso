@@ -1,0 +1,111 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import type { Page, Request } from "@playwright/test";
+import { atRest } from "../../../packages/ui/test/stands";
+
+const components = fileURLToPath(new URL("../dist/components", import.meta.url));
+if (!existsSync(components)) throw new Error("Build the workbench first: pnpm build");
+
+const withPage = (name: string) =>
+  readdirSync(components)
+    .filter((d) => existsSync(`${components}/${d}/${name}.html`))
+    .sort()
+    .map((d) => `/components/${d}/${name}`);
+
+export const componentPages = readdirSync(components)
+  .filter((f) => f.endsWith(".html"))
+  .map((f) => `/components/${f.slice(0, -".html".length)}`)
+  .sort();
+export const examplePages = withPage("examples");
+export const statesPages = withPage("states");
+
+export interface Tokens {
+  control: Record<string, { height: number }>;
+  row: Record<string, number>;
+  radius: Record<string, string>;
+  type: Record<string, { size: number; lineHeight: number }>;
+  motion: { duration: Record<string, number>; skeleton: { duration: number }; spinner: { turn: number } };
+}
+export const tokens = JSON.parse(readFileSync(fileURLToPath(import.meta.resolve("@logicplanes/kaeso-tokens/tokens.json")), "utf8")) as Tokens;
+
+export async function hydrated(page: Page) {
+  await page.waitForFunction(() => {
+    const inView = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth;
+    };
+    return [...document.querySelectorAll("astro-island[ssr]")].every(
+      (island) => island.getAttribute("client") === "visible" && ![...island.children].some(inView),
+    );
+  });
+}
+
+interface Network {
+  started: number;
+  quiet: () => Promise<void>;
+}
+const networks = new WeakMap<Page, Network>();
+
+function watchNetwork(page: Page): Network {
+  const pending = new Set<Request>();
+  let waiting: (() => void)[] = [];
+  const network: Network = {
+    started: 0,
+    quiet: () => (pending.size === 0 ? Promise.resolve() : new Promise((resolve) => waiting.push(resolve))),
+  };
+  const done = (request: Request) => {
+    pending.delete(request);
+    if (pending.size > 0) return;
+    for (const resolve of waiting) resolve();
+    waiting = [];
+  };
+  page.on("request", (request) => {
+    pending.add(request);
+    network.started += 1;
+  });
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+  networks.set(page, network);
+  return network;
+}
+
+async function drawn(page: Page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((resolve) => (typeof requestIdleCallback === "function" ? requestIdleCallback(resolve, { timeout: 1000 }) : setTimeout(resolve)));
+  });
+  await atRest(page);
+}
+
+export async function settle(page: Page) {
+  await hydrated(page);
+  const network = networks.get(page) ?? watchNetwork(page);
+  let seen: number;
+  do {
+    seen = network.started;
+    await network.quiet();
+    await drawn(page);
+  } while (seen !== network.started);
+}
+
+export async function open(page: Page, path: string) {
+  if (!networks.has(page)) watchNetwork(page);
+  const response = await page.goto(path);
+  if (!response || response.status() >= 400) throw new Error(`${path}: HTTP ${response?.status()}`);
+  await settle(page);
+}
+
+export async function growToContent(page: Page, width: number) {
+  const height = await page.evaluate(() => document.body.scrollHeight);
+  await page.setViewportSize({ width, height: Math.min(height, 16000) });
+  await settle(page);
+}
+
+export async function nextFrame(page: Page) {
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+export async function slowMachine(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 6 });
+}

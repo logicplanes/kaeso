@@ -1,6 +1,6 @@
 import { forwardRef, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { figures } from "../../utils/figures.js";
+import { cn } from "@logicplanes/taso/utils";
+import { figures } from "@logicplanes/taso/parts";
 import { NavWordmark } from "../logo/nav-wordmark.js";
 
 export interface AboutHeaderProps {

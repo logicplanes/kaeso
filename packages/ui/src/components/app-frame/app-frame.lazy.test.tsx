@@ -3,7 +3,7 @@ import { act, waitFor, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppFrame } from "./app-frame.js";
 import { Sidebar } from "../sidebar/sidebar.js";
-import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { lazyModulesSettled } from "@logicplanes/taso/parts";
 
 const gate = vi.hoisted(() => {
   let open!: () => void;

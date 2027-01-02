@@ -1,4 +1,4 @@
-import type { IconData } from "../../components/icon/icon.js";
+import type { IconData } from "@logicplanes/taso/icon";
 
 export const Clipboard: IconData = [
   ["rect", { x: 2.17, y: 2.17, width: 11.67, height: 12.55, rx: 2.92 }, "body"],

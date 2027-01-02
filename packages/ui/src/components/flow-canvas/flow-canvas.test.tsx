@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { createRef, useState } from "react";
 import { FlowCanvas, type FlowCanvasNode } from "./flow-canvas.js";
 import { LocaleProvider } from "../../i18n/index.js";
-import { Menu } from "../menu/menu.js";
-import de from "../../i18n/locales/de.js";
+import { Menu } from "@logicplanes/taso/menu";
+import { de } from "../../../test/messages.js";
 
 const route: FlowCanvasNode = {
   id: "start",

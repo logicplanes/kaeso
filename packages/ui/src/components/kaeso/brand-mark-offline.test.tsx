@@ -1,11 +1,11 @@
 import { expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
-import { Button } from "../button/button.js";
+import { Button } from "@logicplanes/taso/button";
 import { ClientLogo } from "./client-logo.js";
 import { ProviderBadge } from "./identity.js";
 import { OWN_ICONS } from "./own-drawings.js";
 import { SourceBadge } from "./source-badge.js";
-import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { lazyModulesSettled } from "@logicplanes/taso/parts";
 
 vi.mock("./brand-keys.js", () => ({
   BRAND_ROOMS: { "provider square": { width: 82, height: 66 } },

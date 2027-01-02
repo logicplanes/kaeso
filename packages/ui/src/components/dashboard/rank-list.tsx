@@ -1,14 +1,12 @@
 import { Component, forwardRef, useEffect, useRef, type ComponentType, type CSSProperties, type ReactNode, type RefObject } from "react";
-import { cn } from "../../utils/cn.js";
-import { useInDialog, useOnPlate } from "../../utils/inset.js";
-import { Skeleton } from "../skeleton/skeleton.js";
-import { Empty } from "../empty/empty.js";
-import { Button } from "../button/button.js";
+import { cn, useLinkComponent } from "@logicplanes/taso/utils";
+import { TruncatedText, useInDialog, useOnPlate } from "@logicplanes/taso/parts";
+import { Skeleton } from "@logicplanes/taso/skeleton";
+import { Empty } from "@logicplanes/taso/empty";
+import { Button } from "@logicplanes/taso/button";
 import { icons } from "../../icons/vocabulary.js";
-import { useUiText } from "../../i18n/context.js";
-import { useLinkComponent } from "../../utils/link-provider.js";
+import { useUiText } from "@logicplanes/taso/i18n";
 import { Delta } from "../stat/delta.js";
-import { TruncatedText } from "../text/truncated.js";
 import type { Change } from "./dashboard.js";
 import { SwapValue, textOf } from "./swap-value.js";
 

@@ -1,8 +1,8 @@
 import { forwardRef } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { useUiText } from "../../i18n/context.js";
-import { Icon } from "../icon/icon.js";
+import { useUiText } from "@logicplanes/taso/i18n";
+import { Icon } from "@logicplanes/taso/icon";
 
 // A component of its own, so it is there before the palette's code is.
 export const KAESO_COMMAND_PALETTE_PENDING_VARIANTS = {

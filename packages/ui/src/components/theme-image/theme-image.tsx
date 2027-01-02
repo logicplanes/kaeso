@@ -1,6 +1,6 @@
 import { forwardRef } from "react";
-import { cn } from "../../utils/cn.js";
-import { lightToo } from "../../utils/light-too.js";
+import { cn } from "@logicplanes/taso/utils";
+import { lightToo } from "@logicplanes/taso/parts";
 
 export const KAESO_THEME_IMAGE_VARIANTS = {
   theme: {
