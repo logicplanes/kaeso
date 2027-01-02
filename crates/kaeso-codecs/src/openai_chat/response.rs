@@ -5,6 +5,7 @@ use kaeso_kpp::{
     TextBlock, Usage,
 };
 use serde_json::Value;
+use serde_json::value::RawValue;
 
 use super::DIALECT;
 use super::convert::{
@@ -45,7 +46,7 @@ pub(crate) fn decode_response(body: &[u8], ctx: &EgressCtx) -> Result<Reply, Kpp
         ));
     }
     let origin = ctx.origin(DIALECT);
-    let wire: Ext<ChatResponse> = Ext::from_slice(body).map_err(|e| {
+    let wire: Ext<ChatResponse<&RawValue, RawJson>> = Ext::from_slice(body).map_err(|e| {
         KppError::provider(format!(
             "The provider sent a response that is not a valid OpenAI Chat Completions response: {}.",
             crate::wire::without_position(&e)
@@ -70,7 +71,7 @@ pub(crate) fn decode_response(body: &[u8], ctx: &EgressCtx) -> Result<Reply, Kpp
         }
     }
     let raw_choice = match known.choices.as_slice() {
-        [one] => one,
+        [one] => *one,
         [] => {
             return Err(KppError::provider(
                 "The provider sent an OpenAI Chat Completions response without any choice.",
@@ -83,7 +84,7 @@ pub(crate) fn decode_response(body: &[u8], ctx: &EgressCtx) -> Result<Reply, Kpp
             ));
         }
     };
-    let choice: Ext<Choice> = parse_ext(raw_choice.as_raw(), "choice", true)?;
+    let choice: Ext<Choice> = parse_ext(raw_choice, "choice", true)?;
     let Ext {
         known: choice,
         extra: c_extra,
@@ -491,7 +492,7 @@ pub(crate) fn encode_response(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>,
             object: Some("chat.completion".to_owned()),
             model: resp.model.clone(),
             choices: Vec::new(),
-            usage: Some(to_raw(&priced_usage(&resp.usage, ctx.pricer.as_ref()))?),
+            usage: Some(priced_usage(&resp.usage, ctx.pricer.as_ref())),
         },
         &resp.extras,
     );
@@ -526,7 +527,7 @@ pub(crate) fn encode_response(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>,
             .insert("created".to_owned(), to_raw(&ctx.created_at.unwrap_or(0))?);
     }
     choice.known.message = message;
-    wire.known.choices = vec![to_raw(&choice)?];
+    wire.known.choices = vec![choice];
     if own && resp.usage == Usage::default() && resp.usage.raw.is_none() {
         wire.known.usage = None;
     }

@@ -325,14 +325,15 @@ pub(crate) struct JsonSchemaWire {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub(crate) struct ChatResponse {
+#[serde(bound(deserialize = "C: Deserialize<'de>, U: Deserialize<'de>"))]
+pub(crate) struct ChatResponse<C, U> {
     pub(crate) id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) object: Option<String>,
     pub(crate) model: String,
-    pub(crate) choices: Vec<RawJson>,
+    pub(crate) choices: Vec<C>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) usage: Option<RawJson>,
+    pub(crate) usage: Option<U>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

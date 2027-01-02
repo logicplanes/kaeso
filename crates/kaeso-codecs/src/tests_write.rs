@@ -1,13 +1,15 @@
 use std::collections::BTreeMap;
 
-use kaeso_kpp::{DialectId, Request, RequestKind};
+use kaeso_kpp::{DialectId, Request, RequestKind, StreamMode};
 use proptest::prelude::*;
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::*;
+use crate::cost::{Amount, Cost, Pricer};
 use crate::read::tests::{by_serde_json, conversations};
-use crate::{EgressCtx, HeaderList, dispatch};
+use crate::test_support::{egress, fixtures};
+use crate::{EgressCtx, EncodeCtx, HeaderList, dispatch};
 
 fn written_alike<T: Serialize + ?Sized>(value: &T) {
     let old = serde_json::to_vec(value).map_err(|e| e.to_string());
@@ -124,6 +126,41 @@ fn every_fixture_goes_to_every_provider_with_the_bytes_serde_json_wrote() {
         bodies += sent_alike(&name, &request);
     }
     assert!(bodies > 1500, "{bodies}");
+}
+
+#[test]
+fn every_recorded_reply_reaches_every_app_with_the_bytes_serde_json_wrote() {
+    let cost = Cost::new(Amount::parse("0.00042").unwrap()).partial(true);
+    let encode = EncodeCtx::new(RequestKind::Generate, StreamMode::Off).with_created_at(1);
+    let priced = encode.clone().with_pricer(Pricer::fixed(Some(cost)));
+    let mut answers = 0;
+    for (dialect, folder) in [
+        (DialectId::AnthropicMessages, "anthropic_messages"),
+        (DialectId::OpenAiChat, "openai_chat"),
+        (DialectId::OpenAiResponses, "openai_responses"),
+        (DialectId::Gemini, "gemini"),
+    ] {
+        for (name, body) in fixtures(folder, "responses", "json") {
+            let read =
+                || dispatch::decode_response(dialect, 200, &HeaderList::new(), &body, &egress());
+            let (new, old) = (read(), by_serde_json(read));
+            assert_eq!(format!("{new:?}"), format!("{old:?}"), "{name}");
+            let Ok(reply) = new else { continue };
+            for app in TARGETS {
+                for ctx in [&encode, &priced] {
+                    let answer = || {
+                        dispatch::encode_response(app, &reply, ctx)
+                            .map(|body| String::from_utf8(body).unwrap())
+                            .map_err(|e| format!("{e:?}"))
+                    };
+                    let new = answer();
+                    assert_eq!(new, by_serde_json(answer), "{name} to {app:?}");
+                    answers += usize::from(new.is_ok());
+                }
+            }
+        }
+    }
+    assert!(answers > 1000, "{answers}");
 }
 
 fn value() -> impl Strategy<Value = Value> {

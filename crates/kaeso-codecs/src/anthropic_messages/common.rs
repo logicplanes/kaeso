@@ -18,6 +18,15 @@ pub(crate) fn to_written<T: Serialize + ?Sized>(value: &T) -> Result<Written, Kp
     Written::of(value).map_err(internal)
 }
 
+/// As [`to_written`], with room for a text of `len` bytes, so that a long one isn't moved while
+/// it is written.
+pub(crate) fn to_written_sized<T: Serialize + ?Sized>(
+    value: &T,
+    len: usize,
+) -> Result<Written, KppError> {
+    Written::sized(value, len).map_err(internal)
+}
+
 pub(crate) fn internal(e: impl std::fmt::Display) -> KppError {
     KppError::provider(format!(
         "Kaeso could not build an Anthropic Messages payload ({e}). This is a bug in Kaeso; please report it."
@@ -64,6 +73,9 @@ pub(crate) fn record_spelling(
 }
 
 pub(crate) fn spelling(extras: &Extras, scope: &str, field: &str) -> Option<Option<Value>> {
+    if extras.form.is_empty() {
+        return None;
+    }
     let marker = extras.form_value(D, &scoped(scope, &format!("spelling:{field}")))?;
     if marker.get("absent").and_then(Value::as_bool) == Some(true) {
         return Some(None);
