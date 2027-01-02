@@ -4,6 +4,53 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.12.10] - 2027-01-02
+
+Local installs gain opt-in access to model servers on your computer through the CLI and desktop apps; access stays off until you allow it. The gateway does less work on requests, replies, cache lookups and logging while keeping provider input, reply content and costs unchanged. Desktop service sign-ins use the default browser with updated apps and installs, and new request logs that omit media also remove files inside twice-encoded JSON strings.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.12.9...v0.12.10](https://github.com/logicplanes/kaeso/compare/v0.12.9...v0.12.10)
+
+### Added
+
+- Desktop setup and existing-install menus offer opt-in access to this computer's servers, off for new setups; the confirmation warns that admins can reach every server there, including loopback-only listeners, which remain unreachable with Docker Engine on Linux. The choice is unavailable with a hand-edited `compose.override.yaml` or an older CLI lacking `local_servers`. With rootless Docker, the CLI verifies reachability first: a failed check changes nothing for an existing install or lets setup continue without access. The apps omit the setup switch there, and the install menu says Docker's own settings must allow access first. ([#2560](https://github.com/logicplanes/kaeso/pull/2560))
+
+### Changed
+
+- General interface components now come from Taso, pinned to 0.1.1; `@logicplanes/kaeso-ui` and `@logicplanes/kaeso-tokens` keep every existing name, and Overview's two small dials no longer briefly appear too small. Variant constants such as `KAESO_BUTTON_VARIANTS` are deprecated in favor of names such as `TASO_BUTTON_VARIANTS` in `@logicplanes/taso/button`, with the old names due to go in the next minor release; no app changes are known to be needed now. The public Kaeso UI site closes, Taso documents the general components, Kaeso-specific components are described in the package registry, and the guide to 0.12.0 moves to `packages/ui/MOVING.md`. ([#2554](https://github.com/logicplanes/kaeso/pull/2554))
+- Dependencies move to react-query 5.108.10, Vite 8.4.6 with rolldown 1.6.0, and Vite's React plugin 6.4.0. Base UI and react-virtual stay on the versions Taso brings to avoid loading a second version, which put the documentation over its size limit; Dependabot leaves both alone. ([#2561](https://github.com/logicplanes/kaeso/pull/2561))
+- Long conversations take less work because each provider try shares the decoded request and copies it only when a model-specific change is needed. Requests that need a change still copy once per try, and what providers receive stays unchanged, including across alias steps. Requests still count for the same amount of the memory limit; counting tokens for a stream without usage can still make a copy. ([#2573](https://github.com/logicplanes/kaeso/pull/2573))
+- The gateway program is 6.3 MB smaller because it holds the bundled model catalogue once instead of twice. The catalogue's content and everything that reads it stay unchanged. The image build checks that the program contains exactly one copy. ([#2574](https://github.com/logicplanes/kaeso/pull/2574))
+- Each thread reuses cache entries it has read within the last second for keys, models, limits and settings; the first lookup per entry per second remains full, so low-traffic gateways gain little. Expiry and invalidation still end reuse, key checks still run for every request, and existing revocation timings stay unchanged. Values read from Valkey or PostgreSQL before a concurrent change are no longer retained after it, and organization, project or server invalidation also drops provider keys, MCP connections and guardrails loaded during that change instead of letting them remain for up to 30 seconds. ([#2576](https://github.com/logicplanes/kaeso/pull/2576))
+
+#### Gateway
+
+- The gateway moves to mimalloc 3.7.3, which takes up to 3% fewer instructions per request, no more system calls and fewer page faults on large requests than 0.1.52. It asks the allocator once a minute to return memory that has been free for a few seconds. An idle gateway returns to its previous memory level within about three minutes of starting; until the first round, it holds about 38 MB more than before. ([#2537](https://github.com/logicplanes/kaeso/pull/2537))
+- The gateway calculates a whole reply's price twice instead of four times, or five with request logs: once for the app and once from final usage for charges, logs and traces. Costs in replies, headers, logs, traces and budgets stay unchanged, and charges never come from the cost shown in the reply. Streams still calculate it twice without request logs and now twice instead of three times with them. ([#2563](https://github.com/logicplanes/kaeso/pull/2563))
+- The gateway keeps metrics series for up to 2,048 combinations of route, status, provider and model instead of looking them up for every request. Further combinations still use their own labels through the previous lookup path. `/metrics` and log content stay unchanged, and the request ID is written as text once for both the log and the `kaeso-request-id` header. ([#2564](https://github.com/logicplanes/kaeso/pull/2564))
+- Request logging skips the full media search when a preliminary check establishes that no string could contain a file, and writes a small request's reply from the original instead of a copy. Log content and masking stay unchanged; anything the preliminary check cannot rule out still gets the full search. ([#2566](https://github.com/logicplanes/kaeso/pull/2566))
+- Writing request logs to ClickHouse takes less work by reading a table's column types once rather than looking them up for every value; stored content and value checks stay unchanged. If a column's type changes while Kaeso runs and ClickHouse refuses rows, Kaeso reads the columns again and writes waiting rows on the next try if the new type fits, instead of waiting for a restart. Rows that do not fit remain refused and waiting. ([#2567](https://github.com/logicplanes/kaeso/pull/2567))
+- The gateway makes about a tenth fewer system calls for requests answered whole by handling one connection wake-up in the same turn rather than waking another thread. A second consecutive wake-up goes back to the runtime as before; streamed replies use as many system calls as before, within variation between rounds. App and provider content, limits, timeouts and request logs stay unchanged. ([#2577](https://github.com/logicplanes/kaeso/pull/2577))
+
+#### KPP
+
+- Messages and Chat Completions replies take less work to read and write by avoiding intermediate copies of their parts. Replies stay byte-for-byte unchanged. Every provider reply is still read whole and checked before it is passed on, and invalid replies get the same error. ([#2565](https://github.com/logicplanes/kaeso/pull/2565))
+
+### Fixed
+
+- The CLI adds opt-in access to this computer's servers for custom providers and MCP servers only, off by default; `kaeso local servers on` and `off` change it and restart a running gateway, while a hand-edited `compose.override.yaml` is left alone. Recognized local addresses get install-specific refusal guidance for custom providers, MCP servers, webhook guardrails and webhooks, and the console can apply a suggested provider address and detect settings again where offered. Outgoing-address checks and other refusal messages stay unchanged. ([#2557](https://github.com/logicplanes/kaeso/pull/2557))
+- With updated apps, console and gateway, ChatGPT and MCP sign-ins open in the default browser, where passkeys and saved passwords work; ChatGPT still ends on a page that cannot load, whose address you paste into the dialog. MCP sign-in can finish after the browser signs in to the right Kaeso account, including by email link; only the person who started it can finish it. Grok, signing in to Kaeso itself and the browser console stay unchanged; older apps keep their in-app windows, while updated apps with older installs send external sign-ins to the browser but keep install-local sign-ins in the app. ([#2558](https://github.com/logicplanes/kaeso/pull/2558))
+
+#### Gateway
+
+- When ClickHouse is not reachable at startup, the gateway retries after 0.25 seconds and doubles the wait up to 5 seconds, so request logs begin sooner once ClickHouse answers. Warnings appear when the reason changes or a minute passes, with intervening attempts at `debug`. Migration failures for other reasons still log an error on every attempt and retry after 5 seconds. ([#2559](https://github.com/logicplanes/kaeso/pull/2559))
+- Request logs configured to omit media now replace files inside twice-encoded JSON strings with their media type and size, rather than retaining them whole or in part. This applies only to new requests; existing logs stay unchanged until their retention ends. Log access does not change, and no new data is stored. ([#2570](https://github.com/logicplanes/kaeso/pull/2570))
+
+#### Console
+
+- The organization and account menus in the sidebar open on the first press, including immediately after the console appears while their code is still loading. Keyboard presses and mouse clicks are kept until the menus are ready instead of sometimes being lost. ([#2569](https://github.com/logicplanes/kaeso/pull/2569))
+
 ## [0.12.9] - 2027-01-02
 
 Single sign-on asks for a fresh sign-in after sign-out and rejects an answer for someone other than the address entered; on shared computers, sign out at the provider too when it never asks again, as with Google. Names supplied by an organization's identity provider or directory cannot be changed in Kaeso and are taken over at every single sign-on and every SCIM change. Members with own-key permissions gain access to their project's API keys page, while people with View all keys keep the same page. The console keeps a page-shaped loading outline across phone, tablet and desktop screens.
@@ -3578,7 +3625,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.9...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.10...HEAD
+[0.12.10]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.10
 [0.12.9]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.9
 [0.12.8]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.8
 [0.12.7]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.7

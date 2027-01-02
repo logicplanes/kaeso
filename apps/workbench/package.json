@@ -1,6 +1,6 @@
 {
   "name": "kaeso-workbench",
-  "version": "0.12.9",
+  "version": "0.12.10",
   "private": true,
   "type": "module",
   "description": "Every state of Kaeso's own components, for working on them and for their browser tests.",
