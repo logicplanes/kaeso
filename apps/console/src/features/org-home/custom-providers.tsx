@@ -54,6 +54,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
 import { docsPage } from "~/format/docs";
 import { dialectLabel } from "~/format/labels";
+import { CodeText } from "~/kaeso/code-text";
 import { serverMark } from "~/kaeso/providers";
 import { LoadFailed } from "~/features/org/load-failed";
 import { toast } from "~/shell/toast";
@@ -707,7 +708,7 @@ function SettingsFields({
         description={t("orgHome.custom.baseUrlHint", "Kaeso adds the format's path, such as /v1/chat/completions, to it.")}
         value={draft.base_url}
         onChange={(e) => set({ base_url: e.target.value })}
-        error={fieldError(error, "base_url")}
+        error={addressError(error)}
         placeholder={t("orgHome.custom.baseUrlPlaceholder", "https://llm.example.com")}
         maxLength={2048}
         inputMode="url"
@@ -884,6 +885,12 @@ function SoftwareChoice({ servers, value, onChoose }: { servers: readonly Server
   );
 }
 
+// Its sentences name an address or a command to copy.
+const addressError = (error: ApiError | null) => {
+  const text = fieldError(error, "base_url");
+  return text && <CodeText text={text} />;
+};
+
 const withHost = (address: string, host: string) =>
   address.trim().replace(/^([a-z][a-z\d+.-]*:\/\/)?(\[[^\]]*\]|[^:/?#]*)/i, (_, scheme = "") => scheme + host);
 
@@ -1002,7 +1009,7 @@ export function AddCustomProviderDialog({ org, onClose }: { org: string; onClose
                   description={t("orgHome.custom.serverUrlHint", "The address you'd give an SDK; Kaeso drops /v1 and endpoint paths.")}
                   value={server.base_url}
                   onChange={(e) => changeServer({ base_url: e.target.value })}
-                  error={fieldError(detection.error, "base_url")}
+                  error={addressError(detection.error)}
                   placeholder={placeholderFor(servers, software)}
                   maxLength={2048}
                   inputMode="url"
