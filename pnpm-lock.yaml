@@ -442,8 +442,8 @@ importers:
   packages/tokens:
     dependencies:
       '@logicplanes/taso-tokens':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.1.1
+        version: 0.1.1
     devDependencies:
       '@types/node':
         specifier: 24.19.5
@@ -473,8 +473,8 @@ importers:
         specifier: workspace:*
         version: link:../tokens
       '@logicplanes/taso':
-        specifier: 0.1.0
-        version: 0.1.0(@date-fns/tz@1.5.0)(@types/react@19.3.4)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 0.1.1
+        version: 0.1.1(@date-fns/tz@1.5.0)(@types/react@19.3.4)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-table':
         specifier: 8.21.3
         version: 8.21.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1402,11 +1402,11 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@logicplanes/taso-tokens@0.1.0':
-    resolution: {integrity: sha512-K8SveVNvS+j2ZIL8SJfj2cjeXm71A/XdD3rn7DpRAK7e88AMUtZLTmF1cWWVJyJLwa9OcJ1hN1Cxq1eKNwKYQw==}
+  '@logicplanes/taso-tokens@0.1.1':
+    resolution: {integrity: sha512-5N2CHsOvttihRE27uL0yteU8Ivhw2zP+gvLlVZnL5+B8azOf5u8hxRTMV0PWWTHK1/WQkFeSaG5qttE+4z9m4Q==}
 
-  '@logicplanes/taso@0.1.0':
-    resolution: {integrity: sha512-JfkobSEnVmQ6+MkT4VuXYZwPNDR42otAK+0gWBcpr1khBT+RBEnx0f5nlLl5I+/UjLc/zXI0ruHZ8vQV0PpO4A==}
+  '@logicplanes/taso@0.1.1':
+    resolution: {integrity: sha512-rBUIsx2fOMlNyhxIkaQRICPQe3tJLo/poEXALGXR5xobqyKYb18MtT6unV01e9wxhXI0rDjWs2pvviwJiMbfCA==}
     peerDependencies:
       react: ^19.0.0
       react-dom: ^19.0.0
@@ -5897,12 +5897,12 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@logicplanes/taso-tokens@0.1.0': {}
+  '@logicplanes/taso-tokens@0.1.1': {}
 
-  '@logicplanes/taso@0.1.0(@date-fns/tz@1.5.0)(@types/react@19.3.4)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@logicplanes/taso@0.1.1(@date-fns/tz@1.5.0)(@types/react@19.3.4)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.4)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@logicplanes/taso-tokens': 0.1.0
+      '@logicplanes/taso-tokens': 0.1.1
       '@tanstack/react-virtual': 3.15.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       clsx: 2.1.1
       d3-array: 3.2.5
