@@ -53,6 +53,7 @@ pub struct Core {
     pub google_tokens: crate::services::google_auth::GoogleTokens,
     pub azure_tokens: crate::services::azure_auth::AzureTokens,
     pub provider_series: crate::metrics::ProviderSeries,
+    pub request_series: crate::metrics::RequestSeries,
     untrusted_proxy: OnceLock<IpAddr>,
 }
 
@@ -203,6 +204,7 @@ impl AppState {
             google_tokens: crate::services::google_auth::GoogleTokens::default(),
             azure_tokens: crate::services::azure_auth::AzureTokens::default(),
             provider_series: crate::metrics::ProviderSeries::default(),
+            request_series: crate::metrics::RequestSeries::default(),
             untrusted_proxy: OnceLock::new(),
         };
         AppState(Arc::new(Inner {

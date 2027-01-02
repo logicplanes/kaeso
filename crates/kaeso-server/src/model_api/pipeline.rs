@@ -802,7 +802,7 @@ async fn serve_attached(
         keep_in_cache: None,
         kept: None,
         logging: None,
-        serving: Some(crate::metrics::Serving::start()),
+        serving: Some(state.request_series.serving()),
         step_wait: None,
         limits: Vec::new(),
         busy: None,

@@ -1,6 +1,6 @@
 use std::fmt;
 
-use serde::Serialize;
+use serde::{Serialize, Serializer};
 use tracing::field::{Field, Visit};
 use tracing_subscriber::field::RecordFields;
 use tracing_subscriber::fmt::format::Writer;
@@ -14,7 +14,7 @@ pub(crate) struct SpanFields;
 
 impl<'w> FormatFields<'w> for SpanFields {
     fn format_fields<R: RecordFields>(&self, mut writer: Writer<'w>, fields: R) -> fmt::Result {
-        let mut object = Object::default();
+        let mut object = Object::new();
         fields.record(&mut object);
         writer.write_str(&object.finish()?)
     }
@@ -24,7 +24,7 @@ impl<'w> FormatFields<'w> for SpanFields {
         current: &'w mut FormattedFields<Self>,
         fields: &tracing::span::Record<'_>,
     ) -> fmt::Result {
-        let mut object = Object::default();
+        let mut object = Object::new();
         fields.record(&mut object);
         if object.json.is_empty() {
             return Ok(());
@@ -42,13 +42,29 @@ impl<'w> FormatFields<'w> for SpanFields {
     }
 }
 
-#[derive(Default)]
 struct Object {
     json: Vec<u8>,
     failed: bool,
 }
 
+/// What a value prints as, written as a string.
+struct Printed<'a>(&'a dyn fmt::Debug);
+
+impl Serialize for Printed<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(&format_args!("{:?}", self.0))
+    }
+}
+
 impl Object {
+    fn new() -> Object {
+        Object {
+            // A request's id and method, or its status.
+            json: Vec::with_capacity(96),
+            failed: false,
+        }
+    }
+
     fn entry(&mut self, name: &str, value: impl Serialize) {
         self.json
             .push(if self.json.is_empty() { b'{' } else { b',' });
@@ -103,7 +119,7 @@ impl Visit for Object {
             return;
         }
         let name = name.strip_prefix("r#").unwrap_or(name);
-        self.entry(name, format!("{value:?}"));
+        self.entry(name, Printed(value));
     }
 }
 
@@ -158,6 +174,7 @@ mod tests {
                 ok = true,
                 quote = "a \"quoted\" line\nwith a break",
                 bytes = &b"ab"[..],
+                pieces = ?["tab\t", "ü", "\u{1}", "\\"],
             );
             let _in_span = span.enter();
             tracing::info!("before");
