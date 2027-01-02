@@ -28,6 +28,7 @@ use tower::ServiceExt;
 
 use crate::config::{Config, MailTransport, SmtpTls};
 use crate::http::connection_timer::{ConnectionTimer, IdleConnections};
+use crate::http::own_turn::OwnTurn;
 use crate::state::{AppState, Parts};
 
 #[derive(Debug, thiserror::Error)]
@@ -909,6 +910,7 @@ async fn serve_connection(
     // Realtime sessions upgrade the connection (RFC 6455, section 4.2.2).
     let connection = builder.serve_connection_with_upgrades(TokioIo::new(stream), service);
     let mut connection = std::pin::pin!(connection);
+    let turn = OwnTurn::default();
     let first_by = tokio::time::Instant::now() + first_request_within;
     let deadline = tokio::time::sleep_until(first_by);
     let mut deadline = std::pin::pin!(deadline);
@@ -922,7 +924,7 @@ async fn serve_connection(
         tokio::select! {
             // First, so a request that has arrived counts before the wait for it is over.
             biased;
-            result = connection.as_mut() => {
+            result = turn.of(connection.as_mut()) => {
                 if let Err(e) = result {
                     tracing::debug!(error = %e, peer = %peer, "a connection ended with an error");
                 }
