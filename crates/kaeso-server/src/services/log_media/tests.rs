@@ -1119,6 +1119,33 @@ mod scans {
     }
 }
 
+const STARTS: [&[u8]; 24] = [
+    &PNG,
+    b"\xff\xd8\xff",
+    b"GIF87a",
+    b"GIF89a",
+    b"RIFF\0\0\0\0WEBP",
+    b"II*\0",
+    b"MM\0*",
+    b"%PDF-",
+    b"PK\x03\x04",
+    b"ID3",
+    b"OggS",
+    b"fLaC",
+    b"\x1a\x45\xdf\xa3",
+    b"\0\0\0\0ftypisom",
+    b"<svg",
+    b"<?xml",
+    b"<!doctype html",
+    b"<html",
+    b"\xef\xbb\xbf<svg",
+    b"\xff\xfb",
+    b"\xff\xe3",
+    b"\xff\xf1",
+    b"\xff\xf9",
+    b"BM",
+];
+
 #[test]
 fn every_file_the_search_knows_by_its_start_is_expected_from_its_first_characters() {
     let expected = |data: &[u8]| {
@@ -1128,33 +1155,7 @@ fn every_file_the_search_knows_by_its_start_is_expected_from_its_first_character
             }
         }
     };
-    let starts: [&[u8]; 24] = [
-        &PNG,
-        b"\xff\xd8\xff",
-        b"GIF87a",
-        b"GIF89a",
-        b"RIFF\0\0\0\0WEBP",
-        b"II*\0",
-        b"MM\0*",
-        b"%PDF-",
-        b"PK\x03\x04",
-        b"ID3",
-        b"OggS",
-        b"fLaC",
-        b"\x1a\x45\xdf\xa3",
-        b"\0\0\0\0ftypisom",
-        b"<svg",
-        b"<?xml",
-        b"<!doctype html",
-        b"<html",
-        b"\xef\xbb\xbf<svg",
-        b"\xff\xfb",
-        b"\xff\xe3",
-        b"\xff\xf1",
-        b"\xff\xf9",
-        b"BM",
-    ];
-    for start in starts {
+    for start in STARTS {
         // Whatever comes before or after it, and white space of every kind before a page.
         for b in 0..=u8::MAX {
             expected(&[start, &[b; 24][..]].concat());
@@ -1211,5 +1212,292 @@ fn a_file_in_an_object_closed_by_the_wrong_bracket_is_found() {
         let logged = off(&text).unwrap();
         assert!(!logged.contains(&file), "{logged}");
         assert!(logged.contains(r#""media_type":"image/png""#), "{logged}");
+    }
+}
+
+mod quick_look {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    // What the search finds without the quick look before it.
+    fn searched(text: &str, skip: &[Range<usize>]) -> bool {
+        find(text, skip.iter().cloned(), 0).map_or(true, |found| {
+            swapped(text, found, &mut Keep::nothing(), 0).is_some()
+        })
+    }
+
+    // Whether the search finds something in the text, which the quick look then has to expect.
+    fn found(text: &str) -> bool {
+        let found = searched(text, &[]);
+        assert!(
+            !found || may_hold_media(text, std::iter::empty(), 0),
+            "{text}"
+        );
+        found
+    }
+
+    fn keys() -> Vec<&'static str> {
+        [
+            &TYPE_KEYS[..],
+            &FILE_KEYS,
+            &FILE_LISTS,
+            &CONTENT_KEYS,
+            &MEDIA_KEYS,
+            &TEXT_KEYS,
+            &["format", "type", "kind", "other", ""],
+        ]
+        .concat()
+    }
+
+    const LIMITS: [usize; 5] = [
+        MEDIA_MIN_CHARS,
+        FILE_KEY_MIN_CHARS,
+        NAMED_MIN_CHARS,
+        UNNAMED_MIN_CHARS,
+        BLOB_MIN_CHARS,
+    ];
+
+    // Where a string can stand, with what decides about it beside it.
+    fn places(key: &str, text: &str) -> Vec<String> {
+        let escaped = key.replacen(|c: char| c.is_ascii_alphabetic(), "\\u0061", 1);
+        let item = format!(r#""{key}":"{text}""#);
+        let typed = r#""media_type":"image/png""#;
+        let mut places = vec![
+            format!(r#""{text}""#),
+            format!(r#"["{text}"]"#),
+            format!("{{{item}}}"),
+            format!("{{{typed},{item}}}"),
+            format!("{{{item},{typed}}}"),
+            format!(r#"{{"format":"wav",{item}}}"#),
+            format!(r#"{{"type":"text",{typed},{item}}}"#),
+            format!(r#"{{{typed},"{escaped}":"{text}"}}"#),
+            format!(r#"{{{typed},"{key}":["{text}"]}}"#),
+            format!(r#"{{{typed},"{key}":[["a","{text}"]]}}"#),
+            format!(r#"{{"{key}":{{{typed},"data":"{text}"}}}}"#),
+            format!(r#"{{"{key}":{{"data":"{text}"}}}}"#),
+            format!(r#"{{"{key}":[{{"data":"{text}"}}]}}"#),
+            format!(r#"{{{typed},"{key}":1,"{text}"}}"#),
+            format!(r#"{{{typed},"{key}" "{text}"}}"#),
+            format!(r#"{{{typed},"{key}":{{}}"{text}"}}"#),
+            format!(r#"{{{typed},"{key}" : "{text}"#),
+        ];
+        for at in 0..places.len() {
+            let mut inside = places[at].clone();
+            for _ in 0..2 {
+                inside = json!({ "arguments": inside }).to_string();
+                places.push(inside.clone());
+            }
+        }
+        places
+    }
+
+    #[test]
+    fn every_key_and_length_the_search_goes_by_is_known() {
+        let mut files = 0;
+        for limit in LIMITS {
+            for len in [limit - 1, limit, limit + 1] {
+                let plain = &noise(len)[..len];
+                let wrapped = wrapped(plain, 76, "\\n");
+                for text in [plain, &wrapped] {
+                    for key in keys() {
+                        files += places(key, text).iter().filter(|text| found(text)).count();
+                    }
+                }
+            }
+        }
+        assert!(files > 10_000, "{files}");
+    }
+
+    #[test]
+    fn every_start_of_a_file_is_known_wherever_it_stands() {
+        let mut files = 0;
+        for start in STARTS {
+            let file = b64(&[start, &[7; 24]].concat());
+            for text in [file.replace('+', "-").replace('/', "_"), file] {
+                for before in ["x", " ", "\\n", "\\u3000", "é", "{", "data:"] {
+                    for times in 0..=20 {
+                        let text = format!("{}{text}", before.repeat(times));
+                        for key in ["data", "text", "other"] {
+                            files += places(key, &text).iter().filter(|text| found(text)).count();
+                        }
+                    }
+                }
+            }
+        }
+        assert!(files > 10_000, "{files}");
+    }
+
+    // Inside a string the search reads an object or a list as JSON, and another string as it is
+    // written, with its escapes.
+    fn is_a_string_in_a_string(text: &str) -> bool {
+        [r#""arguments":"\""#, r#"\"arguments\":\"\\\""#]
+            .iter()
+            .any(|start| text.contains(start))
+    }
+
+    #[test]
+    fn a_data_url_is_known_however_it_is_written() {
+        let url = format!("data:image/png;base64,{}", b64(&PNG));
+        let head = url.find(',').unwrap() + 1;
+        let mut ways = vec![url.to_uppercase(), url.replacen("data", "Data", 1)];
+        for (at, c) in url[..head].char_indices() {
+            for written in [
+                format!("\\u{:04x}", u32::from(c)),
+                format!("\\u{:04X}", u32::from(c)),
+                format!("\\{c}"),
+                c.to_ascii_uppercase().to_string(),
+            ] {
+                // An escape of its own stands for what it always does, as `\b`.
+                if !matches!(
+                    written.as_str(),
+                    "\\b" | "\\n" | "\\r" | "\\t" | "\\f" | "\\u"
+                ) {
+                    ways.push(format!("{}{written}{}", &url[..at], &url[at + 1..]));
+                }
+            }
+        }
+        for way in ways {
+            for before in [
+                "", " ", "\\n", "\\u0020", "\\u3000", "See ", "(", "\\u007b", "\\u005B",
+            ] {
+                for after in ["", ")", " and more"] {
+                    for text in places("text", &format!("{before}{way}{after}")) {
+                        let as_written = way.contains('\\') && is_a_string_in_a_string(&text);
+                        assert!(found(&text) || as_written, "{text}");
+                    }
+                }
+            }
+        }
+    }
+
+    // The quick look is worth its time only when it ends the search for most of what is logged.
+    #[test]
+    fn what_holds_no_file_is_not_searched() {
+        let call = json!({ "path": "src/main.rs", "old": "fn main() {\n\tlet a = 1;\n}\n", "ids": [
+            "0b9f3c52-7c5e-4e07-9a53-3f6f3ad0a1b2", "3f6f3ad0a1b23f6f3ad0a1b2",
+        ]});
+        let signed = noise(6000);
+        for text in [
+            json!({ "model": "claude-sonnet-5-6", "max_tokens": 64, "stream": true, "messages": [
+                { "role": "user", "content": "Say hello to the \"world\", in one line.\n\n\u{1b}[1m1. Hi" },
+                { "role": "assistant", "content": [
+                    { "type": "thinking", "thinking": "They want a greeting.", "signature": signed },
+                    { "type": "tool_use", "id": "toolu_01A09q90qw90lq917835lq9", "name": "edit", "input": call },
+                ]},
+            ]}),
+            json!({ "id": "msg_01XFDUDYJgAACzvnptvVoYEL", "finish_reason": "stop", "tool_calls": [
+                { "id": "call_9Xq2", "function": { "name": "edit", "arguments": call.to_string() } },
+            ]}),
+            json!({ "input": [{ "type": "reasoning", "summary": [], "encrypted_content": signed }] }),
+            json!("fn main() { println!(\"{}\", 1); }\n".repeat(400)),
+        ] {
+            let text = text.to_string();
+            assert!(!searched(&text, &[]), "{text}");
+            assert!(!may_hold_media(&text, std::iter::empty(), 0), "{text}");
+        }
+    }
+
+    // A string as it stands in a body, with what the search goes by often enough to meet each rule.
+    fn string() -> impl Strategy<Value = String> {
+        let base64 = (
+            prop::sample::select(LIMITS.to_vec()),
+            -2isize..=2,
+            any::<u8>(),
+            prop::sample::select(vec!["", "\n", "\\n", " ", "\\u000a", "\\/"]),
+        )
+            .prop_map(|(limit, more, first, with)| {
+                let len = limit.saturating_add_signed(more);
+                let text = b64(&vec![first; len]);
+                wrapped(&text[..len], 76, with)
+            });
+        let start = (prop::sample::select(STARTS.to_vec()), 0usize..40)
+            .prop_map(|(start, more)| b64(&[start, &vec![9; more][..]].concat()));
+        let piece = prop_oneof![
+            4 => base64,
+            3 => start,
+            3 => prop::sample::select(vec![
+                "base64,", "BASE64,", "data:", "Data:", "data:image/png;base64,", "\\u0064ata:", "\\data:",
+                "base64\\u002C", "image/png", "text", "{", "[", "\\u007b", "\\u3000", "\\n", "\\\"", "\\\\",
+                "\\ud83d\\ude00", "\\", "\\u00", "=", "==", " ", "é", ",", ":", ".", "-", "_",
+            ]).prop_map(str::to_owned),
+            2 => "[A-Za-z0-9+/ ]{1,40}",
+            1 => "[ -!#-\\[\\]-~]{1,60}",
+        ];
+        prop::collection::vec(piece, 0..4).prop_map(|pieces| pieces.concat())
+    }
+
+    fn key() -> impl Strategy<Value = String> {
+        let written = |key: &str| vec![key.to_owned(), key.replacen('a', "\\u0061", 1)];
+        let mut keys: Vec<String> = keys().into_iter().flat_map(written).collect();
+        keys.push("k".repeat(KEY_MAX_CHARS + 1));
+        prop::sample::select(keys)
+    }
+
+    // Pieces of a body, each with whether the search is told to pass it over.
+    fn hostile() -> impl Strategy<Value = (String, Vec<Range<usize>>)> {
+        let member = || (key(), string()).prop_map(|(key, text)| format!(r#""{key}":"{text}""#));
+        let object = || {
+            prop::collection::vec(member(), 0..4)
+                .prop_map(|members| format!("{{{}}}", members.join(",")))
+        };
+        let within = prop::collection::vec(object(), 1..3).prop_flat_map(|objects| {
+            (key(), 1usize..8).prop_map(move |(key, deep)| {
+                let mut text = format!(r#"{{"{key}":[{}]}}"#, objects.join(","));
+                // Each string around it doubles the backslashes.
+                for _ in 0..deep.min(if text.len() > 2000 { 2 } else { 7 }) {
+                    text = json!({ "arguments": text }).to_string();
+                }
+                text
+            })
+        });
+        let piece = prop_oneof![
+            4 => member(),
+            3 => object(),
+            1 => within,
+            2 => key().prop_map(|key| format!(r#""{key}":"#)),
+            2 => string().prop_map(|text| format!(r#""{text}""#)),
+            6 => prop::sample::select(vec![
+                "{", "[", "}", "]", ",", ":", " ", "\n", "\"", "1", "null", r#""type":"text","#,
+                r#""media_type":"image/png","#, r#""format":"wav","#,
+            ]).prop_map(str::to_owned),
+        ];
+        let pieces = prop::collection::vec((piece, any::<bool>()), 0..12);
+        (
+            pieces,
+            prop::option::weighted(0.3, any::<prop::sample::Index>()),
+        )
+            .prop_map(|(pieces, cut)| {
+                let (mut text, mut skip) = (String::new(), Vec::new());
+                for (piece, known) in pieces {
+                    let from = text.len();
+                    text.push_str(&piece);
+                    if known && piece.starts_with('{') && piece.ends_with('}') {
+                        skip.push(from..text.len());
+                    }
+                }
+                if let Some(cut) = cut {
+                    let mut end = cut.index(text.len() + 1);
+                    while !text.is_char_boundary(end) {
+                        end -= 1;
+                    }
+                    text.truncate(end);
+                    skip.retain(|at| at.end <= end);
+                }
+                (text, skip)
+            })
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(4096))]
+
+        #[test]
+        fn nothing_the_search_finds_is_passed_over((text, skip) in hostile()) {
+            found(&text);
+            prop_assert!(!searched(&text, &skip) || may_hold_media(&text, skip.iter().cloned(), 0));
+            let alone = find(&text, std::iter::empty(), HISTORY_DEPTH)
+                .is_ok_and(|found| swapped(&text, found, &mut Keep::nothing(), 0).is_none());
+            prop_assert_eq!(holds_no_media(&text), alone);
+        }
     }
 }
