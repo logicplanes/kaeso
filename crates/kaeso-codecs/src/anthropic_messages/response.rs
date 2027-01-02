@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 
 use super::blocks::{BlockEncoder, Dec, Side, decode_block, own_ext};
 use super::common::{
-    D, record_spelling, request_kind_name, spelling, stop_from_wire, stop_to_wire, to_raw,
+    D, record_spelling, request_kind_name, spelling, stop_from_wire, stop_to_wire,
 };
 use super::error::decode_error;
 use super::wire::{CacheCreationW, CountTokensRespW, MessageRespW, UsageW};
@@ -40,7 +40,7 @@ pub(crate) fn decode_response(
             Ok(Reply::CountTokens(r))
         }
         RequestKind::Generate => {
-            let w: Ext<MessageRespW> =
+            let w: Ext<MessageRespW<&RawValue, &RawValue>> =
                 Ext::from_slice(body).map_err(|e| provider_error(without_position(&e)))?;
             let Ext {
                 known: w,
@@ -50,7 +50,7 @@ pub(crate) fn decode_response(
             let dec = Dec::new(&origin, Some(ctx));
             let blocks = w
                 .content
-                .iter()
+                .into_iter()
                 .map(|b| decode_block(b, dec))
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(provider_error)?;
@@ -58,7 +58,7 @@ pub(crate) fn decode_response(
             let stop = decode_stop(&mut extras, "", w.stop_reason, w.stop_sequence, false);
             let mut r = Response::new(w.id, w.model, blocks);
             r.stop = stop.unwrap_or_default();
-            r.usage = decode_usage(&w.usage, &origin).map_err(provider_error)?;
+            r.usage = decode_usage(w.usage, &origin).map_err(provider_error)?;
             r.extras = extras;
             Ok(Reply::Generate(r))
         }
@@ -337,7 +337,7 @@ pub(crate) fn encode_response(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>,
 fn encode_message(
     r: &Response,
     pricer: Option<&Pricer>,
-) -> Result<Ext<MessageRespW<Written>>, KppError> {
+) -> Result<Ext<MessageRespW<Written, Value>>, KppError> {
     let own = r.extras.is_from(D);
     let mut enc = BlockEncoder::new(Origin::new(D), Side::Reply);
     let stop = if own {
@@ -361,12 +361,12 @@ fn encode_message(
     let content = enc.blocks(cut.as_deref().unwrap_or(blocks))?;
     let (stop_reason, stop_sequence) = encode_stop(Some(&stop), &r.extras, "");
     let searches = crate::web_search::completed_searches(&r.blocks);
-    let usage = to_raw(&crate::cost::priced(
+    let usage = crate::cost::priced(
         with_web_searches(encode_usage(&r.usage, UsageShape::Full), &r.usage, searches),
         &r.usage,
         pricer,
         crate::cost::SNAKE,
-    ))?;
+    );
     let mut extra = extra_for(&r.extras, D);
     if !own {
         add_default(&mut extra, "type", "\"message\"");

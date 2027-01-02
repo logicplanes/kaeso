@@ -24,7 +24,12 @@ pub(crate) struct Written(String);
 
 impl Written {
     pub(crate) fn of<T: Serialize + ?Sized>(value: &T) -> Result<Written, Error> {
-        let bytes = write(value, Vec::with_capacity(128))?;
+        Written::sized(value, 0)
+    }
+
+    /// With room for a text of `len` bytes beside what is around it.
+    pub(crate) fn sized<T: Serialize + ?Sized>(value: &T, len: usize) -> Result<Written, Error> {
+        let bytes = write(value, Vec::with_capacity(len.saturating_add(128)))?;
         String::from_utf8(bytes).map(Written).map_err(Error::custom)
     }
 

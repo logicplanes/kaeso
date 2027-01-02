@@ -1163,6 +1163,9 @@ pub(crate) fn verbatim_from_form(
     dialect: DialectId,
     prefix: &str,
 ) -> IndexMap<String, RawJson> {
+    if extras.form.is_empty() {
+        return IndexMap::new();
+    }
     match extras.form_value(dialect, &verbatim_key(prefix)) {
         Some(Value::Object(map)) => map
             .iter()
@@ -1175,6 +1178,10 @@ pub(crate) fn verbatim_from_form(
 pub(crate) fn extra_for(extras: &Extras, dialect: DialectId) -> IndexMap<String, RawJson> {
     if !extras.is_from(dialect) {
         return IndexMap::new();
+    }
+    // As a whole, which needs no key hashed again.
+    if extras.fields.keys().all(|k| carriable(k)) {
+        return extras.fields.clone();
     }
     extras
         .body_fields()
@@ -1525,6 +1532,26 @@ mod tests {
             inner
         );
         assert!(extra_for(&extras, DialectId::OpenAiChat).is_empty());
+    }
+
+    #[test]
+    fn a_body_takes_the_fields_of_its_own_level_in_their_order() {
+        let fields = |names: &[&str]| -> IndexMap<String, RawJson> {
+            names
+                .iter()
+                .map(|n| ((*n).to_owned(), RawJson::from_serialize(n).unwrap()))
+                .collect()
+        };
+        let dialect = DialectId::OpenAiChat;
+        let extras =
+            |names: &[&str]| extras_from(&Origin::new(dialect), fields(names), IndexMap::new());
+        let own = extra_for(&extras(&["z", "a", "m"]), dialect);
+        assert!(own.iter().eq(fields(&["z", "a", "m"]).iter()));
+        let header = format!("{HEADER_PREFIX}x-request-id");
+        for other in ["message.z", header.as_str()] {
+            let own = extra_for(&extras(&["z", other, "a"]), dialect);
+            assert!(own.iter().eq(fields(&["z", "a"]).iter()), "{other}");
+        }
     }
 
     #[test]
