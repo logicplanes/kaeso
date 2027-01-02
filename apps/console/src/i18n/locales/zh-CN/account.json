@@ -341,5 +341,6 @@
   "account.about.reportHint": "GitHub 打开时会自动填入这些信息。如果没有 GitHub 账户，请复制它们，发给负责此实例的人。",
   "account.about.version": "版本 {version}",
   "account.cliNotInstalled": "尚未安装？{link}",
-  "account.about.local": "Kaeso 应用或 kaeso up"
+  "account.about.local": "Kaeso 应用或 kaeso up",
+  "account.nameManaged": "{name}；请在您的身份提供商处更改。"
 }

@@ -35,12 +35,28 @@ async fn refuse_managed(db: impl sqlx::PgExecutor<'_>, email: Option<&str>) -> A
     }
 }
 
+const MANAGED_NAME: &str =
+    "Your organization manages this name; change it at its identity provider.";
+
+async fn name_managed(state: &AppState, user: &users::User) -> ApiResult<bool> {
+    let Some(email) = user.email.as_deref() else {
+        return Ok(false);
+    };
+    match crate::services::managed::of_address(&state.pg, email).await? {
+        Some(m) => Ok(users::name_supplied_by(&state.pg, user.id, m.org_id).await?),
+        None => Ok(false),
+    }
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 #[schema(description = "The signed-in user's account.")]
 pub struct Me {
     #[doc = "The user."]
     #[serde(flatten)]
     pub user: UserView,
+    #[doc = "Whether the org that manages the account supplies its name, so it can't be\n\
+        changed here."]
+    pub name_managed: bool,
     #[doc = "Whether the user has confirmed TOTP."]
     pub totp_enabled: bool,
     #[doc = "Whether a password is set."]
@@ -91,6 +107,7 @@ pub(crate) async fn load(state: &AppState, user: UserId) -> ApiResult<(users::Us
         .ok_or_else(|| ApiError::not_found("user"))?;
     let me = Me {
         user: UserView::from_row(&row),
+        name_managed: name_managed(state, &row).await?,
         totp_enabled: totp::is_enabled(&state.pg, user.uuid()).await?,
         has_password: row.password_hash.is_some(),
         recovery_codes_left: totp::remaining_recovery_codes(&state.pg, user.uuid()).await?,
@@ -127,6 +144,8 @@ pub struct ProfileUpdate {
     patch,
     path = "/me",
     summary = "Changes the user's display name or language.",
+    description = "Another `name` is refused with `permission_denied` while the org that manages \
+    the account supplies it (`name_managed`), through single sign-on or SCIM.",
     tag = "me",
     request_body = ProfileUpdate,
     responses((status = 200, body = Me))
@@ -137,11 +156,19 @@ pub async fn update(
     Body(req): Body<ProfileUpdate>,
 ) -> ApiResult<Json<Me>> {
     let user = ctx.user_id()?;
-    if let Some(name) = req.name {
-        let name = validate_name("name", &name)?;
-        let before = users::get(&state.pg, user.uuid())
-            .await?
-            .and_then(|u| u.name);
+    let account = users::get(&state.pg, user.uuid())
+        .await?
+        .ok_or_else(|| ApiError::not_found("user"))?;
+    let before = account.name.as_deref();
+    let name = req
+        .name
+        .map(|n| validate_name("name", &n))
+        .transpose()?
+        .filter(|n| before != Some(n.as_str()));
+    if let Some(name) = name {
+        if name_managed(&state, &account).await? {
+            return Err(ApiError::PermissionDenied(MANAGED_NAME.into()));
+        }
         let mut tx = state.pg.begin().await?;
         users::set_name(&mut *tx, user.uuid(), &name).await?;
         ctx.audit(None, Action::UserUpdate)

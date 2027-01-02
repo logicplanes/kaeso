@@ -44,6 +44,14 @@ describe("profile page", () => {
     expect(screen.queryByRole("button", { name: "Change email" })).not.toBeInTheDocument();
   });
 
+  it("leaves a name the organization supplies to the identity provider", async () => {
+    signedIn({ session: whoAmI({ managed_by: { org: ORG, name: "Acme" } }) });
+    on("GET", "me", me({ name: "Ada Lovelace", name_managed: true }));
+    await renderApp("/settings/account/profile");
+    expect(await screen.findByText("Ada Lovelace; change it at your identity provider.")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
+  });
+
   it("names no organization for an account none manages", async () => {
     signedIn();
     on("GET", "me", me());

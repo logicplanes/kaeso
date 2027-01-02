@@ -194,6 +194,7 @@ mod stability;
 mod stopping;
 mod stored_responses;
 mod streams;
+mod supplied_names;
 mod tenancy;
 mod thinking_binding;
 mod thinking_signatures;

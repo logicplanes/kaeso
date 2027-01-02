@@ -341,5 +341,6 @@
   "account.about.reportHint": "GitHub öffnet sich mit diesen Angaben; ohne Konto kopieren Sie sie für die Person, die Kaeso hier betreibt.",
   "account.about.version": "Version {version}",
   "account.cliNotInstalled": "Noch nicht installiert? {link}",
-  "account.about.local": "Kaeso-App oder kaeso up"
+  "account.about.local": "Kaeso-App oder kaeso up",
+  "account.nameManaged": "{name}; ändern Sie ihn bei Ihrem Identitätsanbieter."
 }

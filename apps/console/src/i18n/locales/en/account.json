@@ -155,6 +155,7 @@
   "account.managedByHint": "Your address is at its domain; its SSO signs you in fully.",
   "account.mcpServer": "MCP server",
   "account.memberships": "Memberships",
+  "account.nameManaged": "{name}; change it at your identity provider.",
   "account.nameSaved": "Name saved",
   "account.newEmail": "New email",
   "account.newPassword": "New password",

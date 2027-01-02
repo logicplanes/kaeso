@@ -30,6 +30,12 @@ pub(crate) fn display_name(name: &str) -> Option<String> {
     validate_name("name", name).ok()
 }
 
+/// The name an identity provider or a directory gives a person. Some send the address where they
+/// have no name.
+pub(crate) fn supplied_name(name: &str) -> Option<String> {
+    display_name(name).filter(|n| kaeso_core::email::normalize(n).is_err())
+}
+
 pub(crate) fn validate_email(param: &str, email: &str) -> ApiResult<String> {
     kaeso_core::email::normalize(email).map_err(|e| ApiError::invalid(param, format!("{e}.")))
 }

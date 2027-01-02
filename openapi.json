@@ -5059,7 +5059,7 @@
           "me"
         ],
         "summary": "Changes the user's display name or language.",
-        "description": "**Access:** a signed-in console session, or an agent granted `account.update`.",
+        "description": "Another `name` is refused with `permission_denied` while the org that manages the account supplies it (`name_managed`), through single sign-on or SCIM.\n\n**Access:** a signed-in console session, or an agent granted `account.update`.",
         "operationId": "patchMe",
         "requestBody": {
           "content": {
@@ -58662,6 +58662,7 @@
           {
             "type": "object",
             "required": [
+              "name_managed",
               "totp_enabled",
               "has_password",
               "recovery_codes_left",
@@ -58675,6 +58676,10 @@
               "locale": {
                 "$ref": "#/components/schemas/UserLocale",
                 "description": "The language the console is shown in: `auto` follows the browser."
+              },
+              "name_managed": {
+                "type": "boolean",
+                "description": "Whether the org that manages the account supplies its name, so it can't be\nchanged here."
               },
               "recovery_codes_left": {
                 "type": "integer",

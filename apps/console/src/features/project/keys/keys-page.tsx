@@ -27,6 +27,7 @@ import { ProvisionedKeys, WaitingKeys } from "~/kaeso/key-provisions";
 import { docsPage } from "~/format/docs";
 import { findKeys, isKeySort, keySortOptions, type KeySort } from "~/kaeso/key-list";
 import { NameOnItsWay } from "~/kaeso/by-id";
+import { toldApart } from "~/kaeso/party";
 import { PartyAvatar } from "~/kaeso/party-avatar";
 
 const CreateKeyDialog = onPress(
@@ -127,7 +128,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                     <NameOnItsWay />
                   ) : (
                     <Text variant="small" tone="secondary" truncate>
-                      {who.name}
+                      {toldApart(who)}
                     </Text>
                   ))}
               </span>
@@ -148,7 +149,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                       <NameOnItsWay />
                     ) : (
                       <Text variant="small" tone="secondary" truncate>
-                        {who.name}
+                        {toldApart(who)}
                       </Text>
                     )}
                   </span>

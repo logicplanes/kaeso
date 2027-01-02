@@ -32,7 +32,7 @@ import type { ActorView, AuditEventView } from "~/api/generated/types";
 import { auditEventQuery, auditLogQuery, auditParams, type AuditFilters, type AuditScope, type AuditSearch } from "~/api/queries/audit";
 import { auditActionLabel, auditActionOptions, rightsChangeSummary, snapshotName, targetKindLabel } from "~/format/audit";
 import { rightName, useCatalogue } from "./catalogue";
-import { partyText, type PartyLabel, type PartyRef } from "./party";
+import { partyText, toldApart, type PartyLabel, type PartyRef } from "./party";
 import { stableJson } from "~/format/stable-json";
 import { describeUserAgent } from "~/format/user-agent";
 import { afterToday, DAY_PRESETS, pickedDay, pickerDate } from "~/format/picked-day";
@@ -134,7 +134,13 @@ export function AuditLog({
     }
     return names;
   }, [rows]);
-  const nameOf = useCallback((kind: string, id: string) => targetName?.(kind, id) ?? snapshotNames.get(id), [targetName, snapshotNames]);
+  const nameOf = useCallback(
+    (kind: string, id: string) => {
+      const name = targetName?.(kind, id) ?? snapshotNames.get(id);
+      return name && kind === "user" ? toldApart({ name, email: partyLabel({ kind, id }).email }) : name;
+    },
+    [targetName, snapshotNames, partyLabel],
+  );
 
   const lang = locale();
   const phone = usePhone();

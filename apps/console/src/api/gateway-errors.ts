@@ -100,6 +100,7 @@ const messages = (): Rule[] => [
   rule("errors.instanceAgentMax", () => t("errors.instanceAgentMax", "`max` must be `none`, `read`, `configure` or `admin`.")),
   rule("errors.ssoOnly", () => t("errors.ssoOnly", "Your organization requires single sign-on; continue with its identity provider.")),
   rule("errors.managedAddress", () => t("errors.managedAddress", "Your organization manages this address; change it at its identity provider.")),
+  rule("errors.managedName", () => t("errors.managedName", "Your organization manages this name; change it at its identity provider.")),
   rule("errors.adminSsoNoConnection", () => t("errors.adminSsoNoConnection", "This organization has no SSO connection; connect one first.")),
   rule("errors.orgRequires2fa", () => t("errors.orgRequires2fa", "This organization requires two-factor authentication; set it up, then sign in again.")),
   rule("errors.orgReadOnly", () => t("errors.orgReadOnly", "This organization is scheduled for deletion; nothing in it can be changed.")),

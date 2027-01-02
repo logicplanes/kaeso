@@ -1,4 +1,4 @@
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Icon, ProviderBadge, SourceBadge, icons } from "@logicplanes/kaeso-ui";
 import { orgMemberByIdQuery } from "~/api/queries/by-id";
@@ -16,7 +16,7 @@ import { tail } from "~/format/id-tail";
 import { errorKindLabel } from "~/format/labels";
 import { t } from "~/i18n";
 import { useById } from "~/kaeso/by-id";
-import { partyText, userLabel } from "~/kaeso/party";
+import { partyText, sharedNames, userLabel, type PartyLabel } from "~/kaeso/party";
 import { PartyAvatar } from "~/kaeso/party-avatar";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { useProviders } from "~/kaeso/providers";
@@ -24,11 +24,19 @@ import { routeOf } from "./routes";
 
 export interface Named {
   label: string;
+  /** The name and the address apart, for somebody whose `label` has both. */
+  person?: { name: string; email: string } | undefined;
   mark?: ReactNode | undefined;
 }
 
 // Stands while a name is on its way: an id would be read as one.
 const LOADING = "…";
+
+const personNamed = (who: PartyLabel): Named => ({
+  label: partyText(who),
+  mark: <PartyAvatar kind="user" label={who} />,
+  ...(who.email ? { person: { name: who.name, email: who.email } } : {}),
+});
 
 /** What a group of a split is called, and the mark it has everywhere: only for those that are drawn, as a name can cost a request. */
 export function useNames(org: string, keysOf: string | undefined, project: string | undefined, hasKeys: boolean) {
@@ -48,13 +56,14 @@ export function useNames(org: string, keysOf: string | undefined, project: strin
     useCallback((id: string) => orgMemberByIdQuery(org, id), [org]),
     !project && rights.has("members.view"),
   );
+  const shared = useMemo(() => sharedNames([session.user, ...members.found.map((m) => m.user)]), [session.user, members.found]);
   const member = (key: string): Named => {
     const [kind, id = ""] = key.split(":");
     const ref = { kind: kind === "service_account" ? ("service_account" as const) : ("user" as const), id };
     if (project) {
       const party = parties.label(ref);
-      const label = ref.kind === "service_account" ? serviceAccountName(party.name) : partyText(party);
-      return { label, mark: <PartyAvatar kind={ref.kind} label={party} /> };
+      if (ref.kind === "user") return personNamed(party);
+      return { label: serviceAccountName(party.name), mark: <PartyAvatar kind={ref.kind} label={party} /> };
     }
     if (ref.kind === "service_account") {
       const name = accounts.find(id)?.name;
@@ -72,7 +81,7 @@ export function useNames(org: string, keysOf: string | undefined, project: strin
       };
     if (!rights.has("members.view") || members.failed(id)) return { label: t("kaeso.analytics.unseenMember", "Member {id}", { id: tail(id) }) };
     if (member === undefined) return { label: LOADING };
-    return found ? { label: found.name, mark: <PartyAvatar kind="user" label={userLabel(found)} /> } : { label: t("orgHome.formerMember", "Former member") };
+    return found ? personNamed(userLabel(found, false, shared)) : { label: t("orgHome.formerMember", "Former member") };
   };
   const key = (id: string): Named => {
     if (id === "playground") return { label: t("project.overview.playground", "Playground") };

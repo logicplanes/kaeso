@@ -57,6 +57,24 @@ describe("KeysPage", () => {
     expect(within(grid).getByRole("gridcell", { name: /nightly-batch/ })).not.toHaveTextContent("Disabled");
   });
 
+  it("shows the address beside owners with the same name", async () => {
+    asPhone();
+    signedIn();
+    const named = (id: string, email: string) => projectMember({ user: { ...projectMember().user, id, name: "Grace Hopper", email } });
+    projectData({
+      members: [named("usr_grace", "grace@example.com"), named("usr_namesake", "namesake@example.com")],
+      keys: [
+        apiKey({ id: "key_a", name: "first", principal: { kind: "user", id: "usr_grace" } }),
+        apiKey({ id: "key_b", name: "second", principal: { kind: "user", id: "usr_namesake" } }),
+        apiKey({ id: "key_c", name: "third" }),
+      ],
+    });
+    await renderApp(projectPath("keys?scope=all"));
+    await waitFor(() => expect(screen.getByRole("gridcell", { name: /first/ })).toHaveTextContent("Grace Hopper (grace@example.com)"));
+    expect(screen.getByRole("gridcell", { name: /second/ })).toHaveTextContent("Grace Hopper (namesake@example.com)");
+    expect(screen.getByRole("gridcell", { name: /third/ })).not.toHaveTextContent("@example.com");
+  });
+
   it("on a phone, says in place of the last use that a key stops within two weeks or has expired, and for whom", async () => {
     asPhone();
     vi.useFakeTimers({ toFake: ["Date"] });

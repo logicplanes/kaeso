@@ -1207,6 +1207,7 @@ pub(super) async fn finish(
     if linked.is_some() {
         follow_address(&mut tx, ctx, org, &connection.issuer, &user, &email).await?;
     }
+    follow_name(&mut tx, ctx, org, &user, &identity).await?;
     if members::get_org(&mut *tx, org.uuid(), user.id)
         .await?
         .is_none()
@@ -1346,6 +1347,43 @@ async fn follow_address(
         .target("user", id)
         .before(serde_json::json!({ "email": stored }))
         .after(serde_json::json!({ "email": email, "by": "identity_provider", "issuer": issuer }))
+        .write(tx)
+        .await?;
+    Ok(())
+}
+
+// As with the address, only the org that manages the account names it. Its directory goes first:
+// where the two differ, each sign-in and each push would otherwise rename the account.
+async fn follow_name(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    ctx: &Ctx,
+    org: OrgId,
+    user: &users::User,
+    identity: &crate::auth::oidc::Identity,
+) -> ApiResult<()> {
+    let Some(email) = user.email.as_deref() else {
+        return Ok(());
+    };
+    let managed_here = crate::services::managed::of_address(&mut **tx, email)
+        .await?
+        .is_some_and(|m| m.org_id == org.uuid());
+    if !managed_here || kaeso_store::pg::scim::supplies_name(&mut **tx, org.uuid(), user.id).await?
+    {
+        return Ok(());
+    }
+    let name = identity
+        .name
+        .as_deref()
+        .and_then(crate::platform::validate::supplied_name);
+    if !users::supply_name(tx, user.id, org.uuid(), name.as_deref()).await? {
+        return Ok(());
+    }
+    let id = UserId::from_uuid(user.id);
+    ctx.audit(Some(org), Action::UserUpdate)
+        .by(id)
+        .target("user", id)
+        .before(serde_json::json!({ "name": user.name }))
+        .after(serde_json::json!({ "name": name, "by": "identity_provider" }))
         .write(tx)
         .await?;
     Ok(())
@@ -1575,6 +1613,7 @@ async fn link(
         .after(serde_json::json!({ "issuer": connection.issuer, "email": identity.email }))
         .write(&mut tx)
         .await?;
+    follow_name(&mut tx, ctx, org, &account, identity).await?;
     tx.commit().await?;
     let to = flow
         .back

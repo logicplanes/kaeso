@@ -242,8 +242,27 @@ pub(super) async fn create(state: &AppState, scope: &Scope, asked: &Asked) -> Sc
         )
         .await?;
     }
+    take_name(state, scope, user, a.name()).await?;
     let u = find(state, scope, &UserId::from_uuid(user).to_string()).await?;
     Ok(scim_json(StatusCode::CREATED, &view(scope, &u)))
+}
+
+// `None` when the directory has no name for the person, who may then choose one.
+async fn take_name(
+    state: &AppState,
+    scope: &Scope,
+    user: uuid::Uuid,
+    name: Option<String>,
+) -> ScimResult<()> {
+    let name = name.and_then(|n| crate::platform::validate::supplied_name(&n));
+    if name.is_none() && !store::supplies_name(&state.pg, scope.org, user).await? {
+        return Ok(());
+    }
+    let mut tx = state.pg.begin().await?;
+    users::supply_name(&mut tx, user, scope.org, name.as_deref()).await?;
+    store::set_supplies_name(&mut *tx, scope.org, user, name.is_some()).await?;
+    tx.commit().await?;
+    Ok(())
 }
 
 /// Applies what a PUT or PATCH says to a user SCIM sees.
@@ -252,6 +271,7 @@ async fn apply(
     scope: &Scope,
     u: &store::Listed,
     a: &Attributes,
+    whole: bool,
 ) -> ScimResult<Response> {
     if let (Some(asked), Some(email)) = (a.user_name.as_deref(), u.email.as_deref())
         && !kaeso_core::email::same_address(asked, email)
@@ -271,9 +291,6 @@ async fn apply(
             "Another user has this externalId.",
         ));
     }
-    if let Some(name) = a.name().filter(|n| *n != u.name) {
-        users::set_name(&state.pg, u.user_id, &name).await?;
-    }
     let external = a.external_id.as_deref().or(u.external_id.as_deref());
     match a.active {
         Some(true) if !u.member => provision(state, scope.org, u.user_id, external, false).await?,
@@ -290,6 +307,10 @@ async fn apply(
             .await?;
         }
     }
+    let name = a.name();
+    if whole || name.is_some() {
+        take_name(state, scope, u.user_id, name).await?;
+    }
     let after = find(state, scope, &UserId::from_uuid(u.user_id).to_string()).await?;
     Ok(scim_json(StatusCode::OK, &view(scope, &after)))
 }
@@ -303,7 +324,7 @@ pub(super) async fn replace(
     let u = find(state, scope, id).await?;
     let mut a = Attributes::of(&body_json(asked)?)?;
     a.active = Some(a.active.unwrap_or(true));
-    apply(state, scope, &u, &a).await
+    apply(state, scope, &u, &a, true).await
 }
 
 pub(super) async fn patch(
@@ -329,7 +350,7 @@ pub(super) async fn patch(
             }
         }
     }
-    apply(state, scope, &u, &a).await
+    apply(state, scope, &u, &a, false).await
 }
 
 pub(super) async fn delete(state: &AppState, scope: &Scope, id: &str) -> ScimResult<Response> {

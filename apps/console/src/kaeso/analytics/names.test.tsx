@@ -41,6 +41,20 @@ describe("what an organization's groups are called", () => {
     await waitFor(() => expect(said()).toEqual(["Grace Hopper", "Ada Okafor (you)", "ci-runner (service account)", "Service account", "Former member"]));
   });
 
+  it("people with the same name with their address", async () => {
+    on(
+      "GET",
+      "orgs/:org/members",
+      page([
+        member({ user: { id: "usr_grace", name: "Grace Hopper", email: "grace@example.com" } }),
+        member({ user: { id: "usr_other", name: "Grace Hopper", email: "other@example.com" } }),
+        member({ user: { id: "usr_alan", name: "Alan Turing", email: "alan@example.com" } }),
+      ]),
+    );
+    await inOrg("members", ["user:usr_grace", "user:usr_other", "user:usr_alan"]);
+    await waitFor(() => expect(said()).toEqual(["Grace Hopper (grace@example.com)", "Grace Hopper (other@example.com)", "Alan Turing"]));
+  });
+
   it("members by the end of their id for who may not see them", async () => {
     withRights(ALL_ORG_RIGHTS.filter((r) => r !== "members.view"));
     await inOrg("members", ["user:usr_grace"]);

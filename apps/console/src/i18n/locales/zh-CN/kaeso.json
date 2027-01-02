@@ -886,5 +886,6 @@
   "kaeso.archiveKey.countedLimits": "{count, plural, other {相关的 # 个限额}}会一并移除。",
   "kaeso.archiveKey.final": "此操作无法撤销；历史记录会保留。",
   "kaeso.archiveKey.token": "通过 {name} 登录的应用会立即停止。",
-  "kaeso.archiveKey.history": "历史记录会保留。"
+  "kaeso.archiveKey.history": "历史记录会保留。",
+  "kaeso.party.withAddress": "{name}（{email}）"
 }

@@ -25,7 +25,7 @@ Under **Profile**, choose **Change** beside **Email** and enter the new address,
 
 Confirming the change signs out every other session of your account. The browser that opens the link stays signed in; when you open it where you aren't signed in, the browser that asked for the change stays.
 
-When an organization manages your account, its identity provider owns your address, and **Profile** shows no **Change** beside it. When the provider changes your address within the organization's verified domains, your next sign-in through it changes it in Kaeso too ([managed accounts](../self-hosting/single-sign-on-accounts.md#managed-accounts)).
+When an organization manages your account, its identity provider owns your address, and **Profile** shows no **Change** beside it. When the provider changes your address within the organization's verified domains, your next sign-in through it changes it in Kaeso too ([managed accounts](../self-hosting/single-sign-on-accounts.md#managed-accounts)). Your name follows it in the same way when the provider supplies one.
 
 ## Change your password
 

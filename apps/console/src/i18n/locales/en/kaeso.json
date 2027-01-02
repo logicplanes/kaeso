@@ -421,6 +421,7 @@
   "kaeso.noEmail.commandCopiedNoAddress": "Command copied; type the address into it and run it where the gateway runs",
   "kaeso.noEmail.setUp": "Set up SMTP",
   "kaeso.overview.errorRate": "Error rate",
+  "kaeso.party.withAddress": "{name} ({email})",
   "kaeso.party.you": "{name} (you)",
   "kaeso.period.label": "Period",
   "kaeso.picture.replace": "Replace",

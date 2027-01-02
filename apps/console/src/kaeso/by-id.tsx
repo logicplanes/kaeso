@@ -15,6 +15,8 @@ export interface ById<T> {
   find: Find<T>;
   /** Whether it couldn't be asked for, which isn't the same as not being there. */
   failed: (id: string) => boolean;
+  /** All that are there of those the page has asked for so far. */
+  found: T[];
 }
 
 const answersOf = <T,>(results: { data?: Found<T> | undefined; isError: boolean }[]): Answer<T>[] =>
@@ -53,7 +55,8 @@ export function useById<T>(query: (id: string) => ByIdQuery<T>, enabled: boolean
     [enabled, ask, known, query, queryClient],
   );
   const failed = useCallback((id: string) => known.get(id)?.failed ?? false, [known]);
-  return { find, failed };
+  const found = useMemo(() => answers.flatMap((a) => (a.item ? [a.item] : [])), [answers]);
+  return { find, failed, found };
 }
 
 export const NameOnItsWay = () => <Skeleton shape="line" announce className="w-full max-w-96" />;

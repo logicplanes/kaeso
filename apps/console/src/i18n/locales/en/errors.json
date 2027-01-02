@@ -502,6 +502,7 @@
   "errors.lowerLimitsFirst": "First lower the limits that allow more than this one: {list}.",
   "errors.magicLinkOff": "Sign-in links are turned off on this install.",
   "errors.managedAddress": "Your organization manages this address; change it at its identity provider.",
+  "errors.managedName": "Your organization manages this name; change it at its identity provider.",
   "errors.maxCustomRoles": "An organization can have at most {max} custom roles.",
   "errors.maxDomains": "Allow at most {max} domains.",
   "errors.maxGroups": "An organization can have at most {max} groups.",

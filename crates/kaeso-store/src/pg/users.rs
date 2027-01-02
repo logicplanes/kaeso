@@ -170,13 +170,63 @@ pub async fn last_sign_ins(
 
 pub async fn set_name(db: impl PgExecutor<'_>, id: Uuid, name: &str) -> Result<(), StoreError> {
     sqlx::query!(
-        "UPDATE users SET name = $2, updated_at = now() WHERE id = $1",
+        "UPDATE users SET name = $2, name_org_id = NULL, updated_at = now() WHERE id = $1",
         id,
         name
     )
     .execute(db)
     .await?;
     Ok(())
+}
+
+/// Names the account as the organization's identity provider or directory does, or, without a
+/// name, hands the one it has back to the person. Says whether the name changed.
+pub async fn supply_name(
+    db: &mut sqlx::PgConnection,
+    id: Uuid,
+    org_id: Uuid,
+    name: Option<&str>,
+) -> Result<bool, StoreError> {
+    let Some(name) = name else {
+        sqlx::query!(
+            "UPDATE users SET name_org_id = NULL WHERE id = $1 AND name_org_id = $2",
+            id,
+            org_id
+        )
+        .execute(db)
+        .await?;
+        return Ok(false);
+    };
+    sqlx::query!(
+        "UPDATE users SET name_org_id = $2 WHERE id = $1 AND name_org_id IS DISTINCT FROM $2",
+        id,
+        org_id
+    )
+    .execute(&mut *db)
+    .await?;
+    Ok(sqlx::query!(
+        "UPDATE users SET name = $2, updated_at = now() WHERE id = $1 AND name IS DISTINCT FROM $2",
+        id,
+        name
+    )
+    .execute(db)
+    .await?
+    .rows_affected()
+        == 1)
+}
+
+pub async fn name_supplied_by(
+    db: impl PgExecutor<'_>,
+    id: Uuid,
+    org_id: Uuid,
+) -> Result<bool, StoreError> {
+    Ok(sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND name_org_id = $2) AS \"supplied!\"",
+        id,
+        org_id
+    )
+    .fetch_one(db)
+    .await?)
 }
 
 pub async fn get_locale(db: impl PgExecutor<'_>, id: Uuid) -> Result<Option<String>, StoreError> {

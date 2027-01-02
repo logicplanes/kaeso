@@ -31,6 +31,9 @@ export function boardCsv({ groups, other, whole, by, nameOf, measure, counted, m
   // For accounting the dollars stand beside the organization's own currency, and what the cost leaves out.
   const dollars = ids.includes("cost") && money.code !== USD && all.some((g) => g.cost_usd != null);
   const open = ids.includes("cost") && all.some((g) => g.unpriced);
+  const named = (g: (typeof all)[number]) => (g === other?.group ? undefined : nameOf(by, keyOf(g), g.name));
+  // Last, so that the columns before it stay where they are in every file.
+  const addresses = all.some((g) => named(g)?.person);
   const plain = (v: number | null) => (v === null || !Number.isFinite(v) ? null : Number(v.toPrecision(8)));
   const head = (id: ColumnId) =>
     id === "cost" ? t("kaeso.usage.costIn", "Cost ({currency})", { currency: money.code }) : (headOf(id).full ?? headOf(id).head);
@@ -41,13 +44,15 @@ export function boardCsv({ groups, other, whole, by, nameOf, measure, counted, m
       ...ids.map(head),
       ...(dollars ? [t("kaeso.usage.costIn", "Cost ({currency})", { currency: USD })] : []),
       ...(open ? [t("kaeso.analytics.unpriced", "Requests without a known price")] : []),
+      ...(addresses ? [t("common.email", "Email")] : []),
     ],
     ...all.map((g) => [
-      g === other?.group ? other.label : nameOf(by, keyOf(g), g.name).label,
+      named(g)?.person?.name ?? named(g)?.label ?? other?.label ?? null,
       g.key,
       ...ids.map((id) => (id === "cost" ? (unknown(g) ? null : g.sum.cost) : id === "media" ? mediaOf(g) : plain(value(g, id)))),
       ...(dollars ? [g.cost_usd] : []),
       ...(open ? [g.unpriced] : []),
+      ...(addresses ? [named(g)?.person?.email ?? null] : []),
     ]),
   ]);
 }

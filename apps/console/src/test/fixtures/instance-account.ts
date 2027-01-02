@@ -28,6 +28,7 @@ export function me(overrides: Partial<Me> = {}): Me {
     created_at: NOW,
     has_password: true,
     locale: "auto",
+    name_managed: false,
     recovery_codes_left: 10,
     totp_enabled: false,
     ...overrides,
