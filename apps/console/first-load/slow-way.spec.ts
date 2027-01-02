@@ -82,11 +82,11 @@ test("a slow page's shape that isn't there yet leaves the last page where it is,
     arrive();
     await expect(name).toHaveText(ROUTE.name);
     await expect(tab.locator("main [data-bars-at-once]").first(), "it is the shape").toBeVisible();
-    answer();
     expect(
       (await tab.evaluate(seenNames)).map((each) => each.name),
       `once ${late.name} came`,
     ).toEqual(["Projects", ROUTE.name]);
+    answer();
     await context.close();
   }
 });
