@@ -15,7 +15,8 @@ use super::install::{self, Computer, Install, Override};
 use super::manage::{self, State};
 use super::progress::Database;
 use super::steps::Step;
-use super::{chosen, home, string, up, updater};
+use super::up::{self, TakeBack};
+use super::{chosen, home, string, updater};
 
 const LOOKED_UP_WITHIN: Duration = Duration::from_secs(60);
 
@@ -73,11 +74,19 @@ fn written(install: &Install) -> Outcome<Option<Override>> {
     Ok(Override::parse(&String::from_utf8_lossy(&file)))
 }
 
-fn write(install: &Install, file: &Override) -> Outcome<()> {
-    files::replace(
-        &install.dir.join(install::OVERRIDE_FILE),
-        file.text().as_bytes(),
-    )
+// Reads the file again right before: somebody can have changed it while Docker was asked. `false`
+// when it is theirs now, and then it stays as it is.
+fn change(install: &Install, computer: Option<Computer>) -> Outcome<bool> {
+    let Some(file) = written(install)? else {
+        return Ok(false);
+    };
+    if file.computer != computer {
+        files::replace(
+            &install.dir.join(install::OVERRIDE_FILE),
+            file.reaching(computer).text().as_bytes(),
+        )?;
+    }
+    Ok(true)
 }
 
 // Kaeso never connects to link-local addresses, and a public one isn't this computer. Docker
@@ -120,6 +129,20 @@ fn not_found() -> Failure {
     ))
 }
 
+fn not_in_effect(install: &Install) -> Failure {
+    let name = &install.name;
+    Failure::failed(tr!(
+        "The choice is saved, but the gateway of Kaeso \"{name}\" may still run with the one before.",
+        "Die Wahl ist gespeichert, aber das Gateway von Kaeso „{name}“ läuft womöglich noch mit der vorherigen.",
+        "选择已保存，但 Kaeso“{name}”的网关可能仍按之前的设置运行。"
+    ))
+    .hint(tr!(
+        "`kaeso restart -i {name}` puts it into effect.",
+        "`kaeso restart -i {name}` setzt sie in Kraft.",
+        "`kaeso restart -i {name}` 可使其生效。"
+    ))
+}
+
 fn consequence(engine: &Engine) -> String {
     if engine.desktop {
         tr!(
@@ -152,57 +175,65 @@ pub(super) fn wanted(ctx: &Ctx, matches: &ArgMatches, engine: &Engine) -> Outcom
     ))
 }
 
+fn note(ctx: &Ctx, failure: &Failure) {
+    ctx.out.note(
+        None,
+        &failure.message,
+        failure.hint.as_deref(),
+        &Value::Null,
+    );
+}
+
 // For an install that is being made: it starts either way.
 pub(super) async fn allow(ctx: &Ctx, install: &Install, engine: &Engine) -> Outcome<()> {
-    let Some(file) = written(install)? else {
-        return Ok(());
+    let found = find(install, engine).await?;
+    let changed = change(install, found)?;
+    let name = &install.name;
+    let failure = match found {
+        Some(_) if changed => return Ok(()),
+        Some(computer) => by_hand(install, Some(computer)),
+        None => not_found().hint(tr!(
+            "So its servers stay out of reach; try again with `kaeso local servers on -i {name}`.",
+            "Daher bleiben seine Server unerreichbar; versuchen Sie es mit `kaeso local servers on -i {name}` erneut.",
+            "因此其服务器仍无法访问；可用 `kaeso local servers on -i {name}` 重试。"
+        )),
     };
-    match find(install, engine).await? {
-        Some(computer) => write(install, &file.reaching(Some(computer))),
-        None => {
-            let name = &install.name;
-            ctx.out.note(
-                None,
-                &not_found().message,
-                Some(&tr!(
-                    "So its servers stay out of reach; try again with `kaeso local servers on -i {name}`.",
-                    "Daher bleiben seine Server unerreichbar; versuchen Sie es mit `kaeso local servers on -i {name}` erneut.",
-                    "因此其服务器仍无法访问；可用 `kaeso local servers on -i {name}` 重试。"
-                )),
-                &Value::Null,
-            );
-            Ok(())
-        }
-    }
+    note(ctx, &failure);
+    Ok(())
+}
+
+// A first start that was cut off can have written a yes, and what counts is the answer to this one.
+pub(super) fn refuse(install: &Install) -> Outcome<()> {
+    change(install, None).map(|_| ())
 }
 
 // Docker can give the computer another address, and the one from before may then belong to another
-// machine. So every start asks again, and without an answer the access ends.
+// machine. So every start by kaeso asks again, and without an answer the access ends.
 pub(super) async fn follow(ctx: &Ctx, install: &Install, engine: &Engine) -> Outcome<()> {
-    let Some(file) = written(install)? else {
-        return Ok(());
-    };
-    let Some(known) = file.computer else {
+    let Access::On(known) = Access::of(install)? else {
         return Ok(());
     };
     let found = find(install, engine).await?;
-    if found == Some(known) {
+    if found == Some(known) || !change(install, found)? {
         return Ok(());
     }
-    write(install, &file.reaching(found))?;
-    if found.is_none() {
-        let name = &install.name;
-        ctx.out.note(
-            None,
-            &not_found().message,
-            Some(&tr!(
+    let name = &install.name;
+    let before = known.address;
+    note(
+        ctx,
+        &match found {
+            Some(Computer { address, .. }) => Failure::failed(tr!(
+                "Kaeso \"{name}\" now reaches this computer's servers at {address} instead of {before}, as this Docker says.",
+                "Kaeso „{name}“ erreicht die Server dieses Computers jetzt unter {address} statt {before}, wie dieses Docker angibt.",
+                "根据此 Docker 的信息，Kaeso“{name}”现在通过 {address} 而不是 {before} 访问这台电脑上的服务器。"
+            )),
+            None => not_found().hint(tr!(
                 "So Kaeso \"{name}\" no longer reaches its servers; `kaeso local servers on -i {name}` allows them again.",
                 "Daher erreicht Kaeso „{name}“ seine Server nicht mehr; `kaeso local servers on -i {name}` erlaubt sie wieder.",
                 "因此 Kaeso“{name}”不再能访问其服务器；可用 `kaeso local servers on -i {name}` 重新允许。"
             )),
-            &Value::Null,
-        );
-    }
+        },
+    );
     Ok(())
 }
 
@@ -224,9 +255,9 @@ fn by_hand(install: &Install, on: Option<Computer>) -> Failure {
             let lines = computer.lines();
             let lines = lines.trim_end();
             tr!(
-                "Add this under `services:` in {path}, then run `kaeso restart -i {name}`:\n{lines}",
-                "Ergänzen Sie dies unter `services:` in {path} und führen Sie dann `kaeso restart -i {name}` aus:\n{lines}",
-                "请在 {path} 的 `services:` 下添加以下内容，然后运行 `kaeso restart -i {name}`：\n{lines}"
+                "Add this to `gateway:` under `services:` in {path}, then run `kaeso restart -i {name}`:\n{lines}",
+                "Ergänzen Sie dies bei `gateway:` unter `services:` in {path} und führen Sie dann `kaeso restart -i {name}` aus:\n{lines}",
+                "请在 {path} 中 `services:` 下的 `gateway:` 里添加以下内容，然后运行 `kaeso restart -i {name}`：\n{lines}"
             )
         }
         None => tr!(
@@ -237,8 +268,9 @@ fn by_hand(install: &Install, on: Option<Computer>) -> Failure {
     })
 }
 
-fn unfinished(install: &Install) -> Failure {
+fn unfinished(install: &Install, on: bool) -> Failure {
     let name = &install.name;
+    let option = if on { " --local-servers" } else { "" };
     Failure::new(
         Code::Conflict,
         tr!(
@@ -248,9 +280,9 @@ fn unfinished(install: &Install) -> Failure {
         ),
     )
     .hint(tr!(
-        "Finish it with `kaeso up {name} --local-servers`.",
-        "Schließen Sie das mit `kaeso up {name} --local-servers` ab.",
-        "请用 `kaeso up {name} --local-servers` 完成安装。"
+        "Finish it with `kaeso up {name}{option}`.",
+        "Schließen Sie das mit `kaeso up {name}{option}` ab.",
+        "请用 `kaeso up {name}{option}` 完成安装。"
     ))
 }
 
@@ -324,7 +356,7 @@ pub(super) async fn servers(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     ctx.steps.expect(&ctx.out, &Step::START);
     let _locked = install.lock().await?;
     if !install.dir.join(install::MASTER_KEYS_FILE).is_file() {
-        return Err(unfinished(&install));
+        return Err(unfinished(&install, on));
     }
     let engine = docker::ready(ctx, Stopped::Starts).await?;
     home::checked(&install, &engine).await?;
@@ -333,9 +365,18 @@ pub(super) async fn servers(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     } else {
         None
     };
-    let file = written(&install)?.ok_or_else(|| by_hand(&install, computer))?;
+    let set = || {
+        if change(&install, computer)? {
+            Ok(())
+        } else {
+            Err(by_hand(&install, computer))
+        }
+    };
+    if Access::of(&install)? == Access::ByHand {
+        return Err(by_hand(&install, computer));
+    }
     if manage::state(&manage::services(&install).await?) == State::Stopped {
-        write(&install, &file.reaching(computer))?;
+        set()?;
     } else {
         let name = &install.name;
         let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
@@ -346,16 +387,25 @@ pub(super) async fn servers(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         ));
         let job = held.job();
         held.during(async {
-            write(&install, &file.reaching(computer))?;
-            if let Some(install) = up::go_on(ctx, &install, &engine, job.as_ref()).await? {
-                return Ok(install);
+            set()?;
+            let not_yet = TakeBack::unless_kept(|| note(ctx, &not_in_effect(&install)));
+            if up::go_on(ctx, &install, &engine, job.as_ref())
+                .await?
+                .is_none()
+            {
+                ctx.steps.enter(&ctx.out, Step::Databases);
+                up::start(ctx, install.clone(), &engine, Database::Kept).await?;
             }
-            ctx.steps.enter(&ctx.out, Step::Databases);
-            up::start(ctx, install.clone(), &engine, Database::Kept).await
+            not_yet.keep();
+            Ok(())
         })
         .await?;
     }
-    let Reply { data, text } = reply(&install, Access::of(&install)?);
+    let access = Access::of(&install)?;
+    if on && access == Access::Off {
+        return Err(not_found());
+    }
+    let Reply { data, text } = reply(&install, access);
     let mut text = ctx.out.done(&text);
     if on {
         text = format!("{text}\n{}", consequence(&engine));

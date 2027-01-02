@@ -161,7 +161,7 @@ Jeder Fehler hat denselben Body:
 }
 ```
 
-Die Meldung ist ein kurzer Satz für Menschen, und die Konsole zeigt ihn unverändert. `param` nennt das Feld, den Query- oder Pfadparameter, der den Fehler verursacht. `right` nennt das fehlende Recht, wenn genau dieses eine Recht die Anfrage erlauben würde. Beide fehlen, wo sie nicht zutreffen.
+Die Meldung ist ein kurzer Satz für Menschen, und die Konsole zeigt ihn unverändert. `param` nennt das Feld, den Query- oder Pfadparameter, der den Fehler verursacht. `right` nennt das fehlende Recht, wenn genau dieses eine Recht die Anfrage erlauben würde. `host` nennt den Host, der stattdessen einzugeben ist, wenn eine Adresse wie `localhost` zu Kaesos eigenem Container führt und Kaeso den Computer erreichen darf, auf dem es läuft. Jedes davon fehlt, wo es nicht zutrifft.
 
 | Status | `type` | Wann |
 | --- | --- | --- |

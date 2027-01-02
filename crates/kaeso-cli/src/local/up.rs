@@ -124,17 +124,17 @@ fn mode(path: &std::path::Path, mode: u32) -> Outcome<()> {
 
 // Takes back what was written when the step that needs it fails or is cancelled: a command that is
 // cancelled just stops, wherever it waits.
-struct TakeBack<F: FnMut()> {
+pub(super) struct TakeBack<F: FnMut()> {
     back: F,
     kept: bool,
 }
 
 impl<F: FnMut()> TakeBack<F> {
-    fn unless_kept(back: F) -> TakeBack<F> {
+    pub(super) fn unless_kept(back: F) -> TakeBack<F> {
         TakeBack { back, kept: false }
     }
 
-    fn keep(mut self) {
+    pub(super) fn keep(mut self) {
         self.kept = true;
     }
 }
@@ -894,6 +894,8 @@ pub(super) async fn up(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
                 ctx.steps.enter(&ctx.out, Step::Databases);
                 if servers {
                     computer::allow(ctx, &install, &engine).await?;
+                } else {
+                    computer::refuse(&install)?;
                 }
             } else if let Some(install) = go_on(ctx, &install, &engine, job.as_ref()).await? {
                 return Ok(install);

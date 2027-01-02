@@ -143,12 +143,23 @@ async fn a_stopped_install_is_changed_and_stays_stopped() {
 
 #[tokio::test]
 async fn every_start_follows_the_address_and_ends_the_access_when_there_is_none() {
-    let (machine, port) = installed("computer-moved", &["--local-servers"]).await;
-    machine.set("computer", "172.18.0.1");
-    for command in [&["restart"][..], &["up"]] {
-        let ran = machine.run(command).await;
-        assert_eq!(ran.code, 0, "{}", ran.err);
-        assert_eq!(written(&machine), open(port, "172.18.0.1"));
+    let (machine, port) =
+        installed("computer-moved", &["--local-servers", "--version", "1.3.0"]).await;
+    let mut before = COMPUTER;
+    for (command, address) in [
+        ("restart", "172.18.0.1"),
+        ("up", "172.19.0.1"),
+        ("update", "172.20.0.1"),
+    ] {
+        machine.set("computer", address);
+        let ran = machine.run(&[command]).await;
+        assert_eq!(ran.code, 0, "{command}: {}", ran.err);
+        assert_eq!(written(&machine), open(port, address), "{command}");
+        let said = format!(
+            "Kaeso \"local\" now reaches this computer's servers at {address} instead of {before}, as this Docker says."
+        );
+        assert!(ran.err.contains(&said), "{command}: {}", ran.err);
+        before = address;
     }
     std::fs::remove_file(machine.fake.join("computer")).unwrap();
     let ran = machine.run(&["restart"]).await;
@@ -190,14 +201,77 @@ async fn a_file_somebody_changed_is_never_written_again() {
     assert_eq!(
         on.err,
         format!(
-            "Error: The compose.override.yaml of Kaeso \"local\" was changed by hand, so kaeso leaves it as it is.\nAdd this under `services:` in {}, then run `kaeso restart -i local`:\n{lines}",
+            "Error: The compose.override.yaml of Kaeso \"local\" was changed by hand, so kaeso leaves it as it is.\nAdd this to `gateway:` under `services:` in {}, then run `kaeso restart -i local`:\n{lines}",
             path.display()
         )
     );
-    for command in [&["local", "servers", "off"][..], &["restart"]] {
-        machine.run(command).await;
+    for (command, code) in [(&["local", "servers", "off"][..], 7), (&["restart"], 0)] {
+        let ran = machine.run(command).await;
+        assert_eq!(ran.code, code, "{}", ran.err);
         assert_eq!(written(&machine), own);
     }
     let shown = machine.run(&["local", "servers", "--json"]).await.json();
     assert_eq!(shown["local_servers"], "by_hand");
+}
+
+#[tokio::test]
+async fn a_restart_that_fails_says_that_the_choice_may_not_count_yet() {
+    let (machine, port) = installed("computer-fails", &["--local-servers"]).await;
+    for (access, file) in [("off", closed(port)), ("on", open(port, COMPUTER))] {
+        machine.set("up-fails", "container kaeso-local-gateway-1 is unhealthy\n");
+        let ran = machine.run(&["local", "servers", access]).await;
+        assert_eq!(ran.code, 1, "{access}");
+        assert!(
+            ran.err.contains(
+                "The choice is saved, but the gateway of Kaeso \"local\" may still run with the one before. `kaeso restart -i local` puts it into effect."
+            ),
+            "{access}: {}",
+            ran.err
+        );
+        assert_eq!(written(&machine), file, "{access}");
+    }
+}
+
+#[tokio::test]
+async fn a_first_start_that_was_cut_off_keeps_no_yes_for_the_next_one() {
+    let (machine, port) = installed("computer-cut-off", &["--local-servers"]).await;
+    assert_eq!(machine.run(&["down"]).await.code, 0);
+    std::fs::remove_file(machine.install("local").join("master-keys")).unwrap();
+    for (access, command) in [
+        ("on", "kaeso up local --local-servers"),
+        ("off", "kaeso up local"),
+    ] {
+        let ran = machine.run(&["local", "servers", access]).await;
+        assert_eq!(ran.code, 7);
+        assert_eq!(
+            ran.err,
+            format!(
+                "Error: Kaeso \"local\" isn't fully installed yet.\nFinish it with `{command}`.\n"
+            )
+        );
+    }
+    assert_eq!(written(&machine), open(port, COMPUTER));
+    let up = machine.run(&["up"]).await;
+    assert_eq!(up.code, 0, "{}", up.err);
+    assert_eq!(written(&machine), closed(port));
+}
+
+#[tokio::test]
+async fn up_with_the_option_says_when_the_file_was_changed_by_hand() {
+    let (machine, port) = installed("computer-own-file", &[]).await;
+    assert_eq!(machine.run(&["down"]).await.code, 0);
+    let dir = machine.install("local");
+    std::fs::remove_file(dir.join("master-keys")).unwrap();
+    let own = format!("{}  postgres:\n    shm_size: 1gb\n", closed(port));
+    std::fs::write(dir.join("compose.override.yaml"), &own).unwrap();
+    let up = machine.run(&["up", "--local-servers"]).await;
+    assert_eq!(up.code, 0, "{}", up.err);
+    assert!(
+        up.err.contains(
+            "The compose.override.yaml of Kaeso \"local\" was changed by hand, so kaeso leaves it as it is."
+        ),
+        "{}",
+        up.err
+    );
+    assert_eq!(written(&machine), own);
 }

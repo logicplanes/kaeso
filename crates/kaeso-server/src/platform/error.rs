@@ -358,6 +358,24 @@ mod tests {
         assert_eq!(typed.status(), StatusCode::FORBIDDEN);
     }
 
+    #[tokio::test]
+    async fn a_refused_address_names_the_host_that_works() {
+        let refused = ApiError::OtherHost {
+            message: "Enter another address.".to_owned(),
+            param: "base_url",
+            host: "host.docker.internal",
+        };
+        let response = refused.into_response();
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+        let body = axum::body::to_bytes(response.into_body(), 1024)
+            .await
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["error"]["type"], "invalid_request");
+        assert_eq!(body["error"]["param"], "base_url");
+        assert_eq!(body["error"]["host"], "host.docker.internal");
+    }
+
     #[test]
     fn outages_of_every_store_answer_503_and_bad_queries_500() {
         let refused = || std::io::Error::from(std::io::ErrorKind::ConnectionRefused);
