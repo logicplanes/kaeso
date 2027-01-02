@@ -22,7 +22,7 @@ import { AllowedNetworks } from "~/kaeso/allowed-networks";
 import { ModelAccessSection } from "~/kaeso/model-access-section";
 import { ToolAccessSection } from "~/kaeso/tool-access-section";
 import { expiryDetail } from "./expiry";
-import { keyQuery } from "./key-sheet";
+import { useKeyReads } from "./key-reads";
 import { usePartyName } from "./party";
 import { useProjectRights } from "~/auth/rights";
 import { SheetLinks } from "~/kaeso/sheet-links";
@@ -35,7 +35,8 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
   const session = useSession();
   const rights = useProjectRights(org, project);
   const queryClient = useQueryClient();
-  const key = useQuery(keyQuery(org, project, keyId));
+  const query = useKeyReads(org, project).one(keyId);
+  const key = useQuery(query);
   const partyName = usePartyName(org, project);
   const [archiving, setArchiving] = useState(false);
   const [rotating, setRotating] = useState(false);
@@ -73,13 +74,13 @@ export function KeyBody({ org, project, keyId, onClose }: { org: string; project
   const toggle = useApiMutation({
     mutationFn: (action: "disable" | "enable") => act(action),
     onMutate: (action) => {
-      queryClient.setQueryData<KeyView>(keyQuery(org, project, keyId).queryKey, (k) => (k ? { ...k, state: action === "disable" ? "disabled" : "active" } : k));
+      queryClient.setQueryData<KeyView>(query.queryKey, (k) => (k ? { ...k, state: action === "disable" ? "disabled" : "active" } : k));
     },
     invalidates: [
       ["orgs", org, "projects", project, "keys"],
       ["me", "keys"],
     ],
-    onError: () => void queryClient.invalidateQueries({ queryKey: keyQuery(org, project, keyId).queryKey }),
+    onError: () => void queryClient.invalidateQueries({ queryKey: query.queryKey }),
     onSuccess: (_k, action) =>
       toast(action === "disable" ? t("keys.disabled", "Key disabled") : t("keys.enabled", "Key enabled"), {
         // One toast per key: toggling it again replaces the toast, whose Undo would otherwise undo an older state.
@@ -330,7 +331,7 @@ function RenameKeyDialog({
 }
 
 function KeyLink({ org, project, keyId }: { org: string; project: string; keyId: string }) {
-  const other = useQuery(keyQuery(org, project, keyId));
+  const other = useQuery(useKeyReads(org, project).one(keyId));
   return <Link href={`/orgs/${org}/projects/${project}/keys?key=${keyId}`}>{other.data?.redacted ?? keyId}</Link>;
 }
 

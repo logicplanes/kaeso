@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE users SET name_org_id = $2 WHERE id = $1 AND name_org_id IS DISTINCT FROM $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9d17968c2f88d3e92006ad372e5fcf96f59198d5ece854ed0e8b9f23a1da02d6"
+}

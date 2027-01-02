@@ -1,6 +1,6 @@
-import type { UsageSplit } from "~/api/generated/types";
+import type { UsageSplit, UsageStep } from "~/api/generated/types";
 import { useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Button, Link, Segmented, Select, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
@@ -29,7 +29,7 @@ import { Late, sayPartIsMissing } from "~/shell/late";
 import { useBar, usePhone } from "~/shell/use-phone";
 import { COUNTED, ORG_SPLITS, PATHS, PROJECT_SPLITS, SMALL, type BoardSearch, type Only } from "./address";
 import { requestsOf } from "./requests";
-import { askOf, isLogged, offers, type Sight } from "./ask";
+import { askOf, isLogged, offers, unlessThere, type Sight } from "./ask";
 import { BoardFilters } from "./board-filters";
 import { details } from "./board-says";
 import { BoardTabs } from "./board-tabs";
@@ -87,7 +87,10 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
   // A page left open goes on, into the next day too.
   useMinute();
   const span = useQuery(usageSpanQuery(org, project));
-  const { from, to, period, by, usual, measure, reaches, choices, first, into, far, open, ask } = askOf(asked, search, project, sight, span.data?.first_day);
+  const { ask: wanted, ...asks } = askOf(asked, search, project, sight, span.data?.first_day);
+  const { from, to, period, by, usual, measure, reaches, choices, first, into, far, open } = asks;
+  const client = useQueryClient();
+  const ask = unlessThere(client, org, project, wanted);
   const nameOf = useNames(org, project ?? (by === "project" ? open : undefined), project, by === "key" || into === "key" || !!search.only?.key);
   const logOf = project ?? search.only?.project ?? (by === "project" ? open : undefined);
   const logRights = useProjectRights(org, logOf ?? "");
@@ -137,10 +140,9 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
   const parts = one ? (one.groups ?? []) : (few ?? groups);
   const left = one ? one.other : few ? null : split?.other;
   const leftCount = one ? (one.groups_total ?? 0) - parts.length : (split?.groups_total ?? 0) - groups.length;
-  const others =
-    leftCount > 0
-      ? t("kaeso.analytics.othersCount", "{count, plural, one {# other} other {# others}}", { count: leftCount })
-      : t("kaeso.analytics.others", "Others");
+  const sayOthers = (count: number) =>
+    count > 0 ? t("kaeso.analytics.othersCount", "{count, plural, one {# other} other {# others}}", { count }) : t("kaeso.analytics.others", "Others");
+  const others = sayOthers(leftCount);
   // Where the log doesn't reach, the sum is still said with the usual split.
   const partsBy = one ? into : far === by ? usual : by;
   const marked = split ? tones(one ? (one.groups ?? []) : split.groups.flatMap((g) => g.groups ?? []), one ?? split.total, measure, counted) : undefined;
@@ -219,7 +221,8 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
   const seen = (g: SplitGroup) => seenAt(g, fixed, before, running);
   const table: SplitListProps | undefined = whole && {
     groups: parts.map(seen),
-    other: left ? { group: seen(left), label: others } : undefined,
+    // The board's answer stands in for the list's until that is there, which names every one.
+    other: left && !(list && answer.isPlaceholderData) ? { group: seen(left), label: others } : undefined,
     whole: seen(whole),
     by: partsBy,
     nameOf,
@@ -231,6 +234,17 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
     reaches,
   };
   const days = split ? daysShown(split, fixed, before) : { from, to };
+  /** What the board keeps together, one by one: a spreadsheet has room for all. */
+  const everyOne = async (step: UsageStep): Promise<Pick<SplitListProps, "groups" | "other">> => {
+    const { times: _, ...inFull } = askOf(asked, { ...search, view: "list" }, project, sight, span.data?.first_day).ask;
+    const all = await client.fetchQuery(usageSplitQuery(org, project, { ...inFull, step }));
+    const of = all.groups.find((g) => g.key === open) ?? all;
+    const listed = of.groups ?? [];
+    return {
+      groups: listed.map(seen),
+      other: of.other ? { group: seen(of.other), label: sayOthers((of.groups_total ?? 0) - listed.length) } : undefined,
+    };
+  };
   // Only a project has a log, so a group leads to its requests where one stands on the way.
   const requests = (key?: string): string | undefined => {
     const only: { [K in SplitBy]?: string } = { ...search.only, ...(one && { [by]: keyOf(one) }), ...(key === undefined ? {} : { [partsBy]: key }) };
@@ -261,7 +275,11 @@ export function UsageBoard({ org, project, by: asked, search, tools, header, ...
             : { leadingIcon: icons.download, children: t("kaeso.analytics.export", "Export") })}
           disabled={!table || !parts.length || !!far}
           onClick={() =>
-            table && void import("./board-csv").then((m) => m.saveBoard(`kaeso-${PATHS[partsBy]}-${days.from}-${days.to}.csv`, table), sayPartIsMissing)
+            table &&
+            void import("./board-csv").then(
+              (m) => m.saveBoard(`kaeso-${PATHS[partsBy]}-${days.from}-${days.to}.csv`, table, !list && split && left ? everyOne(split.step) : undefined),
+              sayPartIsMissing,
+            )
           }
         />
       )}

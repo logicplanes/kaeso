@@ -58,6 +58,8 @@ The member gets an email in both cases, without the secret. Setting up a key for
 
 **Active** lists the keys that work, **Archived** the archived ones, and **All** every key, disabled and expired ones too. **Whose keys**, above the list, shows one member's or service account's keys.
 
+The page lists everyone's keys with the right **View all keys**. With only **Create own keys** or **Manage own keys** it lists your own keys in the project.
+
 The search field finds keys by name or by the part of the key the list shows, and **Sort** orders them by **Name**, **Last used** or **Expires soonest**. Press `/` to search. Your own keys under **Settings** › **Account** › **API keys** have the same search and sort.
 
 With the right to see usage, each key also shows its requests of the last 30 days, and with the right to see costs what they cost. These figures show in a window at least 1,280 pixels wide; from 1,440 pixels a line of the last 14 days joins them. On a phone each key shows its cost, or its requests without the right to see costs, and a key that expires within 14 days says so in place of its last use.

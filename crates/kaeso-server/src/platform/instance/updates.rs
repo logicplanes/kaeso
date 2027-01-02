@@ -331,7 +331,7 @@ pub struct UpdatesView {
     #[doc = "The guide to updating by hand."]
     #[schema(example = "https://docs.kaeso.app/self-hosting/upgrades")]
     pub upgrade_guide: &'static str,
-    #[doc = "How Kaeso was installed: `compose` (the installer or Docker Compose) or `helm`, whose installs update with `helm upgrade`."]
+    #[doc = "How Kaeso was installed: `compose` (the installer or Docker Compose), `helm`, whose installs update with `helm upgrade`, or `local` (the Kaeso app or `kaeso up`), whose installs update with the app or `kaeso update`."]
     pub installed_with: crate::config::InstalledWith,
     #[doc = "How many stars Kaeso has on GitHub, as the release feed said in the gateway's last successful check since it started; `null` before that, or when the feed doesn't say, as a mirror may not."]
     #[schema(example = 1200)]

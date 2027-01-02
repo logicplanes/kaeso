@@ -8,9 +8,12 @@ import { myKeysQuery } from "~/api/queries/me";
 import { fresh } from "~/api/fresh";
 import { useProjectRights } from "~/auth/rights";
 import { useOrgRights, useSession } from "~/auth/session";
+import { useViewAs } from "~/auth/view-as";
 import { waitsForAdmin } from "~/features/instance/update-status";
 import { t } from "~/i18n";
 import type { MarkedPages } from "./app-sidebar";
+import { useDesktopInstall } from "./desktop";
+import { mayOpenKeys } from "./pages";
 
 // Nobody asked for these, so one that fails says nothing. Asked once a page has loaded, never in a round of its own, and no more often than the pages themselves would ask.
 const CALM = { staleTime: fresh.settled, refetchOnWindowFocus: false, refetchOnReconnect: false, meta: { quiet: true } } as const;
@@ -35,15 +38,18 @@ const expiresSoon = (keys: KeyView[] | undefined, project: string, now = Date.no
 /** Which pages need the person, and why. */
 export function Marks({ org, project, onMarks }: { org: string; project: string | undefined; onMarks: (marks: MarkedPages) => void }) {
   const session = useSession();
+  const app = useDesktopInstall();
   const orgRights = useOrgRights(org);
   const rights = useProjectRights(org, project ?? "");
+  // `me/keys` would answer with the keys of the administrator who views as somebody else.
+  const marksKeys = !useViewAs() && mayOpenKeys(rights);
   const [late, setLate] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setLate(true), AFTER_THE_PAGE);
     return () => clearTimeout(timer);
   }, []);
   const limits = useQuery({ ...limitsQuery(org, project ?? ""), ...CALM, enabled: late && !!project && rights.has("limits.view") }).data;
-  const keys = useQuery({ ...myKeysQuery(false), ...CALM, enabled: late && !!project && rights.has("keys.all.view") }).data;
+  const keys = useQuery({ ...myKeysQuery(false), ...CALM, enabled: late && !!project && marksKeys }).data;
   const providers = useQuery({ ...orgCredentialsQuery(org), ...CALM, enabled: late && !project && orgRights.has("provider_credentials.view") }).data;
   const updates = useQuery({ ...updatesQuery, ...CALM, enabled: late && session.can_administer_instance }).data;
   const used = project && rights.has("limits.view") ? mostUsed(limits) : 0;
@@ -54,9 +60,7 @@ export function Marks({ org, project, onMarks }: { org: string; project: string 
       : used >= 0.9
         ? { limits: t("shell.mark.nearlyUsed", "a budget is over 90% used") }
         : {}),
-    ...(project && rights.has("keys.all.view") && expiresSoon(keys, project)
-      ? { keys: t("shell.mark.keyExpires", "one of your keys expires within 7 days") }
-      : {}),
+    ...(project && marksKeys && expiresSoon(keys, project) ? { keys: t("shell.mark.keyExpires", "one of your keys expires within 7 days") } : {}),
     ...(orgRights.has("provider_credentials.view") && failing
       ? {
           providers:
@@ -67,7 +71,7 @@ export function Marks({ org, project, onMarks }: { org: string; project: string 
                 : t("shell.mark.providerNoAccess", "a provider account has no API access"),
         }
       : {}),
-    ...(updates && waitsForAdmin(updates) ? { updates: t("shell.mark.update", "a new version is ready") } : {}),
+    ...(updates && waitsForAdmin(updates, app) ? { updates: t("shell.mark.update", "a new version is ready") } : {}),
   };
   const said = JSON.stringify(found);
   useEffect(() => onMarks(JSON.parse(said) as MarkedPages), [said, onMarks]);

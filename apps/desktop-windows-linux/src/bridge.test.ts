@@ -3,17 +3,19 @@ import { Window } from "happy-dom";
 import source from "../src-tauri/src/shell.js?raw";
 
 type Updates = { automatic: boolean; version: string };
-type Shell = { platform: string; post: (message: unknown) => void; updates?: Updates };
+type Install = { automatic: boolean };
+type Shell = { platform: string; post: (message: unknown) => void; updates?: Updates; install?: Install };
 
 const posted = vi.fn((_command: string, _args: { message: unknown }) => Promise.resolve());
 
-function inject(page: Window, updates: Updates | null = null, origin = "https://kaeso.example.com") {
+function inject(page: Window, updates: Updates | null = null, install: Install | null = null, origin = "https://kaeso.example.com") {
   Object.assign(page, { __TAURI_INTERNALS__: { invoke: posted } });
   const script = source
     .replaceAll("__PLATFORM__", "windows")
     .replaceAll("__EVENT__", "kaeso:shell")
     .replaceAll("__ORIGIN__", JSON.stringify(origin))
-    .replaceAll("__UPDATES__", JSON.stringify(updates));
+    .replaceAll("__UPDATES__", JSON.stringify(updates))
+    .replaceAll("__INSTALL__", JSON.stringify(install));
   new Function("window", "document", "MutationObserver", "Element", script)(page, page.document, page.MutationObserver, page.Element);
   return (page as unknown as { kaesoShell: Shell }).kaesoShell;
 }
@@ -117,6 +119,26 @@ describe("the bridge the app injects into an instance's page", () => {
     expect(shell.updates).toBeUndefined();
     page.dispatchEvent(new page.CustomEvent("kaeso:shell", { detail: { type: "updates", automatic: false, version: "1.4.2" } }));
     expect(shell.updates).toBeUndefined();
+  });
+
+  it("tells the pages of an install the app updates so, also once the command has found it, and no other page", () => {
+    const page = freshPage();
+    const shell = inject(page, null, { automatic: false });
+    expect(shell.install).toEqual({ automatic: false });
+    const tell = (automatic: boolean | null) => page.dispatchEvent(new page.CustomEvent("kaeso:shell", { detail: { type: "install", automatic } }));
+    tell(true);
+    expect(shell.install).toEqual({ automatic: true });
+    expect(Object.isFrozen(shell.install)).toBe(true);
+    tell(null);
+    expect(shell.install).toBeUndefined();
+    tell(false);
+    expect(shell.install).toEqual({ automatic: false });
+
+    const elsewhere = new Window({ url: "https://idp.example.com/authorize" });
+    const other = inject(elsewhere, null, { automatic: true });
+    expect(other.install).toBeUndefined();
+    elsewhere.dispatchEvent(new elsewhere.CustomEvent("kaeso:shell", { detail: { type: "install", automatic: true } }));
+    expect(other.install).toBeUndefined();
   });
 
   it("leaves updates out for a copy that a package manager updates", () => {

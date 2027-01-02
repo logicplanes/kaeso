@@ -79,6 +79,8 @@ Klicken Sie es in der Auswahl bei gedrückter Ctrl-Taste an, oder öffnen Sie da
 - **Im Finder zeigen** zeigt den Ordner mit den Einstellungen.
 - **Löschen …** lässt Sie zuerst den Namen eingeben.
 
+In der App hat auch seine Konsole **Jetzt aktualisieren** und dieselbe Wahl, unter **Einstellungen** › **Instanz** › **Updates**. Die App zeigt, wie das Update vorankommt, und öffnet danach wieder die Konsole.
+
 > [!WARNING]
 > **Löschen …** entfernt Benutzer, Schlüssel, Einstellungen und Anfrageprotokolle dieses Kaeso endgültig. Nichts stellt sie wieder her.
 

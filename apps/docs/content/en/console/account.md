@@ -25,7 +25,7 @@ Under **Profile**, choose **Change** beside **Email** and enter the new address,
 
 Confirming the change signs out every other session of your account. The browser that opens the link stays signed in; when you open it where you aren't signed in, the browser that asked for the change stays.
 
-When an organization manages your account, its identity provider owns your address, and **Profile** shows no **Change** beside it. When the provider changes your address within the organization's verified domains, your next sign-in through it changes it in Kaeso too ([managed accounts](../self-hosting/single-sign-on-accounts.md#managed-accounts)).
+When an organization manages your account, its identity provider owns your address, and **Profile** shows no **Change** beside it. When the provider changes your address within the organization's verified domains, your next sign-in through it changes it in Kaeso too ([managed accounts](../self-hosting/single-sign-on-accounts.md#managed-accounts)). Your name follows it in the same way when the provider supplies one.
 
 ## Change your password
 
@@ -54,7 +54,7 @@ An organization's identity provider signs you in only once your account is linke
 
 1. Sign in with your password or a sign-in link.
 2. Choose **Link** next to the organization.
-3. Sign in at the identity provider. You come back to **Security**, signed in as before.
+3. Sign in at the identity provider, which asks you again even if you're signed in there. Some providers, Google among them, don't; to link an address other than your account's, sign out there first. You come back to **Security**, signed in as before.
 
 **Unlink** stops the provider from signing you in and ends the sessions it signed you in to, with the agents and portal clients you approved in them; like other security changes, it needs a recent sign-in. The organization's audit log records both, as `user.sso_link` and `user.sso_unlink`.
 

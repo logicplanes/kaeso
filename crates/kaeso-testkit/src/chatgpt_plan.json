@@ -1,0 +1,34 @@
+{
+  "item": {
+    "additional_tools": "takes",
+    "agent_message": "refuses",
+    "compaction": "takes",
+    "compaction_summary": "takes",
+    "compaction_trigger": "takes",
+    "configuration_update": "refuses",
+    "context_compaction": "invalid",
+    "custom_tool_call": "takes",
+    "custom_tool_call_output": "takes",
+    "function_call": "takes",
+    "function_call_output": "takes",
+    "image_generation_call": "refuses",
+    "local_shell_call": "invalid",
+    "message": "takes",
+    "reasoning": "takes",
+    "tool_search_call": "takes",
+    "tool_search_output": "takes",
+    "web_search_call": "takes"
+  },
+  "message": {
+    "input_audio": "refuses",
+    "input_image": "takes",
+    "input_text": "takes",
+    "output_text": "takes"
+  },
+  "output": {
+    "encrypted_content": "refuses",
+    "input_audio": "refuses",
+    "input_image": "takes",
+    "input_text": "takes"
+  }
+}

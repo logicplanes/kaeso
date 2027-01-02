@@ -24,7 +24,9 @@ use crate::platform::params::{Path, Query};
 use crate::services::invites as invite_service;
 use crate::state::AppState;
 
-const FLOW_LIFETIME: Duration = Duration::minutes(10);
+pub(super) const FLOW_LIFETIME: Duration = Duration::minutes(10);
+// A provider writes its times in whole seconds, and its servers may differ by a moment.
+const SLACK: Duration = Duration::seconds(5);
 const CLOCK_SKEW: Duration = Duration::minutes(1);
 const LINKED_PAGE: &str = "settings/account/security";
 const BINDING_COOKIE: &str = "__Host-kaeso_oidc";
@@ -109,6 +111,12 @@ const OTHER_ACCOUNT: &str =
     "You signed in at the identity provider as someone else; sign in there as yourself.";
 const CANNOT_CONFIRM: &str =
     "The identity provider can't confirm a recent sign-in; use your password or an email link.";
+const NOT_ASKED_AGAIN: &str =
+    "The identity provider didn't ask you again; sign out there or enter your address in Kaeso.";
+const LINK_NEEDS_SIGN_IN: &str =
+    "Linking needs a new sign-in at the identity provider; sign out there, then link again.";
+const OTHER_ADDRESS: &str =
+    "The identity provider answered for another address; sign out there, or enter that one.";
 const DEACTIVATED: &str = "This account is deactivated.";
 const SIGNED_IN_AS_OTHER: &str =
     "This browser is signed in to another account; sign out first, then sign in again.";
@@ -128,6 +136,9 @@ const CODES: &[(&str, &str)] = &[
     (LINKED_ELSEWHERE, "linked_elsewhere"),
     (OTHER_ACCOUNT, "other_account"),
     (CANNOT_CONFIRM, "cannot_confirm"),
+    (NOT_ASKED_AGAIN, "not_asked_again"),
+    (LINK_NEEDS_SIGN_IN, "link_needs_sign_in"),
+    (OTHER_ADDRESS, "other_address"),
     (DEACTIVATED, "deactivated"),
     (SIGNED_IN_AS_OTHER, "signed_in_as_other"),
     (NO_VERIFIED_DOMAIN, "no_verified_domain"),
@@ -170,6 +181,14 @@ pub(super) struct Back {
     pub(super) to_page: bool,
 }
 
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub(super) struct Asked {
+    /// The address entered on the sign-in page.
+    pub(super) address: Option<String>,
+    /// Whether the provider was asked to sign the person in again, not to reuse its session.
+    pub(super) afresh: bool,
+}
+
 #[derive(Clone, Copy)]
 enum Purpose {
     SignIn,
@@ -191,7 +210,13 @@ pub(crate) async fn begin_link(
     next: Option<String>,
 ) -> ApiResult<Linking> {
     throttle_ip(state, ctx, TOKENS_PER_IP).await?;
-    let begun = begin(state, ctx, org, Purpose::Link(user), next).await?;
+    // Whoever the provider names can sign in to this account from now on, so it must be the person
+    // here now, not one who left a session open at the provider.
+    let asked = Asked {
+        address: None,
+        afresh: true,
+    };
+    let begun = begin(state, ctx, org, Purpose::Link(user), asked, next).await?;
     Ok(Linking {
         authorization_url: begun.authorization_url,
         cookie: begun.cookie,
@@ -214,6 +239,7 @@ pub(crate) async fn begin_own_redirect(
         ctx,
         org,
         Purpose::OwnRedirect { user, session },
+        Asked::default(),
         next,
     )
     .await?;
@@ -232,7 +258,12 @@ pub(crate) async fn begin_confirm(
     next: Option<String>,
 ) -> ApiResult<Linking> {
     throttle_ip(state, ctx, TOKENS_PER_IP).await?;
-    let begun = begin(state, ctx, org, Purpose::Confirm { user, session }, next).await?;
+    let asked = Asked {
+        address: None,
+        afresh: true,
+    };
+    let purpose = Purpose::Confirm { user, session };
+    let begun = begin(state, ctx, org, purpose, asked, next).await?;
     Ok(Linking {
         authorization_url: begun.authorization_url,
         cookie: begun.cookie,
@@ -244,6 +275,7 @@ async fn begin(
     ctx: &Ctx,
     org: OrgId,
     purpose: Purpose,
+    asked: Asked,
     next: Option<String>,
 ) -> ApiResult<Begun> {
     let connection = oidc::get(&state.pg, org.uuid()).await?.ok_or_else(no_sso)?;
@@ -257,7 +289,7 @@ async fn begin(
         if own_redirect.is_some() {
             return Err(no_sso());
         }
-        return super::saml::begin(state, ctx, org, link, confirm, next).await;
+        return super::saml::begin(state, ctx, org, link, confirm, asked, next).await;
     }
     let redirect_uri = if connection.own_redirect || own_redirect.is_some() {
         crate::auth::oidc::org_redirect_url(state, org)
@@ -269,7 +301,7 @@ async fn begin(
         .await?
         .map(|s| s.scopes)
         .unwrap_or_default();
-    let started = provider.start(confirm.is_some(), &scopes);
+    let started = provider.start(asked.afresh, asked.address.as_deref(), &scopes);
     let binding = random_token();
     tokens::insert(
         &state.pg,
@@ -284,6 +316,7 @@ async fn begin(
                 "pkce_verifier": started.pkce_verifier,
                 "binding": crate::cache::hex(&secret::hash(&binding)),
                 "next": next,
+                "asked": asked,
                 "link_user": link.map(|u| u.to_string()),
                 "confirm_user": confirm.map(|(u, _)| u.to_string()),
                 "confirm_session": confirm.map(|(_, s)| s.to_string()),
@@ -317,7 +350,8 @@ async fn begin(
     that binds the flow to this browser.",
     description = "With `email`, the org whose verified domain the address is at. With `org`, \
     only an org the signed-in user is a member of; without a session, or for another org, it \
-    answers 400 and asks for `email`.",
+    answers 400 and asks for `email`. After a sign-out in this browser the provider is asked to \
+    sign the person in again (`prompt=login` and `max_age=0`, or `ForceAuthn` over SAML).",
     tag = "auth",
     request_body = StartRequest,
     responses((status = 200, body = StartResponse))
@@ -325,33 +359,48 @@ async fn begin(
 pub async fn start(
     State(state): State<AppState>,
     ctx: Ctx,
+    headers: HeaderMap,
     Body(req): Body<StartRequest>,
 ) -> ApiResult<Response> {
     throttle_ip(&state, &ctx, TOKENS_PER_IP).await?;
     let next = next::validate(&state.config.public_url, req.next.as_deref())?;
-    let org = match (req.org, req.email) {
+    let (org, address) = match (req.org, req.email) {
         (Some(org), None) => {
             member_org(&state, &ctx, org).await?;
-            org
+            (org, None)
         }
         (None, Some(email)) => {
             let email = kaeso_core::email::normalize(&email)
                 .map_err(|e| ApiError::invalid("email", format!("{e}.")))?;
-            oidc::org_for_domain(&state.pg, kaeso_core::email::domain(&email))
+            let org = oidc::org_for_domain(&state.pg, kaeso_core::email::domain(&email))
                 .await?
                 .map(OrgId::from_uuid)
-                .ok_or_else(no_sso)?
+                .ok_or_else(no_sso)?;
+            (org, Some(email))
         }
         _ => return Err(ApiError::bad_request("Send either `org` or `email`.")),
     };
-    let begun = begin(&state, &ctx, org, Purpose::SignIn, next).await?;
-    Ok((
-        [(header::SET_COOKIE, begun.cookie)],
-        axum::Json(StartResponse {
-            authorization_url: begun.authorization_url,
-        }),
-    )
-        .into_response())
+    // A session ended from elsewhere leaves its cookie here until a request is refused for it.
+    let ended_unnoticed =
+        ctx.session().is_err() && cookies::session_token(&state, &headers).is_some();
+    let asked = Asked {
+        address,
+        afresh: ended_unnoticed || cookies::signed_out_at(&state, &headers).is_some(),
+    };
+    let begun = begin(&state, &ctx, org, Purpose::SignIn, asked, next).await?;
+    let mut response = axum::Json(StartResponse {
+        authorization_url: begun.authorization_url,
+    })
+    .into_response();
+    let set = response.headers_mut();
+    set.append(header::SET_COOKIE, begun.cookie);
+    if ended_unnoticed {
+        set.append(
+            header::SET_COOKIE,
+            cookies::remember_sign_out(&state, ctx.now),
+        );
+    }
+    Ok(response)
 }
 
 // Single sign-on belongs to the org of the person's verified email domain. A named org would
@@ -496,7 +545,12 @@ pub(super) fn binding_from(
     `incomplete`, `provider_refused`, `provider_unreachable`, `answer_unverified`, \
     `provider_incompatible`, `email_unverified`, `invalid_email`, `domain_not_allowed`, \
     `no_verified_domain`, `deactivated`, `no_access`, `accept_invite`, `link_required`, \
-    `linked_elsewhere`, `signed_in_as_other`, `org_scheduled`, `throttled` and `failed`. \
+    `linked_elsewhere`, `link_needs_sign_in`, `signed_in_as_other`, `not_asked_again`, \
+    `other_address`, `org_scheduled`, `throttled` and `failed`. An answer for another person than \
+    the address that was entered, or from before the last sign-out in this browser, signs nobody \
+    in: the browser goes to the provider once more, which is asked to sign the person in again. \
+    Some providers never do. Their answer then counts for the address entered; for another one \
+    the code is `other_address`, and `not_asked_again` when nobody entered an address. \
     `signed_in_as_other` means the browser is signed in to another account, which stays signed \
     in; an answer for the same account replaces its session. Show your own message for each; \
     new codes may appear, so show a general one for a code you don't know. An answer to a \
@@ -594,7 +648,7 @@ async fn answer(
         return (flow.back, Err(unverified()));
     }
     let outcome = match cb.code.as_deref() {
-        Some(code) => complete(state, ctx, &flow, code, cb.iss.as_deref()).await,
+        Some(code) => complete(state, ctx, headers, &flow, code, cb.iss.as_deref()).await,
         None => Err(incomplete()),
     };
     (flow.back, outcome)
@@ -624,6 +678,8 @@ pub(super) struct Flow {
     own_redirect: Option<(UserId, SessionId)>,
     redirect_uri: Option<String>,
     started_with: Option<(String, String)>,
+    pub(super) asked: Asked,
+    pub(super) started_at: time::OffsetDateTime,
     pub(super) back: Back,
 }
 
@@ -633,6 +689,8 @@ impl Flow {
         org: OrgId,
         link_user: Option<UserId>,
         confirm: Option<(UserId, SessionId)>,
+        asked: Asked,
+        started_at: time::OffsetDateTime,
         back: Back,
     ) -> Flow {
         Flow {
@@ -646,12 +704,14 @@ impl Flow {
             own_redirect: None,
             redirect_uri: None,
             started_with: None,
+            asked,
+            started_at,
             back,
         }
     }
 
     /// An answer nobody asked for, which only a SAML connection that allows it takes.
-    pub(super) fn unsolicited(org: OrgId) -> Flow {
+    pub(super) fn unsolicited(org: OrgId, now: time::OffsetDateTime) -> Flow {
         Flow {
             kind: TokenKind::SamlRequest,
             org,
@@ -663,6 +723,8 @@ impl Flow {
             own_redirect: None,
             redirect_uri: None,
             started_with: None,
+            asked: Asked::default(),
+            started_at: now,
             back: Back::default(),
         }
     }
@@ -709,6 +771,11 @@ pub(super) async fn take_flow(
     let redirect_uri = (kind == TokenKind::OidcState)
         .then(|| field("redirect_uri").unwrap_or_else(|| crate::auth::oidc::redirect_url(state)));
     let started_with = field("issuer").zip(field("client_id"));
+    let asked = flow
+        .data
+        .get("asked")
+        .and_then(|a| Asked::deserialize(a).ok())
+        .unwrap_or_default();
     let link_user = match field("link_user") {
         Some(u) => Some(u.parse::<UserId>().map_err(|_| expired())?),
         None => None,
@@ -738,6 +805,8 @@ pub(super) async fn take_flow(
         own_redirect,
         redirect_uri,
         started_with,
+        asked,
+        started_at: flow.expires_at - FLOW_LIFETIME,
         back: Back {
             next: field("next"),
             to_page: link_user.is_some() || confirm.is_some() || own_redirect.is_some(),
@@ -812,6 +881,7 @@ async fn still_connected(
 async fn complete(
     state: &AppState,
     ctx: &Ctx,
+    headers: &HeaderMap,
     flow: &Flow,
     code: &str,
     iss: Option<&str>,
@@ -849,7 +919,7 @@ async fn complete(
     if let Some((user, _)) = flow.own_redirect {
         return own_redirect_confirmed(state, ctx, flow, &connection, user).await;
     }
-    finish(state, ctx, flow, connection, identity).await
+    finish(state, ctx, headers, flow, connection, identity).await
 }
 
 // Only the person who started the switch, in the same session and still allowed to manage single
@@ -915,15 +985,142 @@ async fn manages_sso(state: &AppState, org: OrgId, user: UserId) -> ApiResult<bo
         .contains(kaeso_core::rights::OrgRight::SecuritySsoManage))
 }
 
+#[derive(Debug, PartialEq, Eq)]
+enum Verdict {
+    SignIn,
+    AskAgain,
+    Refuse(&'static str),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AnswerFor {
+    /// The address entered, or without one the account signed in to in this browser.
+    Expected,
+    Another,
+    /// Nobody said who they are.
+    Anybody,
+}
+
+// A provider keeps a session of its own, so its answer can be for whoever used this browser
+// before. After a sign-out here only a later sign-in there counts; otherwise the provider is asked
+// once more, to sign the person in again. Some never do that, and some don't say when somebody
+// signed in: refusing their second answer would lock everybody there out, so it counts for the
+// person expected, and only for them. Another address than the one entered is fine when that
+// person signed in there just now.
+fn judge(
+    asked_afresh: bool,
+    started_at: time::OffsetDateTime,
+    signed_out_at: Option<time::OffsetDateTime>,
+    authenticated_at: Option<time::OffsetDateTime>,
+    answer_for: AnswerFor,
+) -> Verdict {
+    let since =
+        |at: time::OffsetDateTime| authenticated_at.map(|signed_in| signed_in + SLACK >= at);
+    let after_sign_out = match signed_out_at {
+        // The sign-out came before this sign-in, whatever a clock set back since makes of it.
+        Some(at) if asked_afresh => since(at.min(started_at)),
+        Some(at) => since(at),
+        None => Some(true),
+    };
+    let signs_in = match answer_for {
+        AnswerFor::Expected => asked_afresh || after_sign_out == Some(true),
+        AnswerFor::Anybody => after_sign_out.unwrap_or(asked_afresh),
+        AnswerFor::Another => after_sign_out == Some(true) && since(started_at) == Some(true),
+    };
+    if signs_in {
+        Verdict::SignIn
+    } else if !asked_afresh {
+        Verdict::AskAgain
+    } else if answer_for == AnswerFor::Another {
+        Verdict::Refuse(OTHER_ADDRESS)
+    } else {
+        Verdict::Refuse(NOT_ASKED_AGAIN)
+    }
+}
+
+async fn address_of(state: &AppState, user: uuid::Uuid) -> ApiResult<Option<String>> {
+    Ok(users::get(&state.pg, user).await?.and_then(|u| u.email))
+}
+
+// The account the answer signs in may go by another address than its provider sends.
+async fn answer_for(
+    state: &AppState,
+    ctx: &Ctx,
+    flow: &Flow,
+    connection: &oidc::Connection,
+    identity: &crate::auth::oidc::Identity,
+) -> ApiResult<AnswerFor> {
+    let entered = flow.asked.address.clone();
+    let (expected, otherwise) = match (entered, ctx.session()) {
+        (Some(address), _) => (Some(address), AnswerFor::Another),
+        (None, Ok(here)) => (address_of(state, here.user_id).await?, AnswerFor::Anybody),
+        (None, Err(_)) => (None, AnswerFor::Anybody),
+    };
+    let Some(expected) = expected else {
+        return Ok(otherwise);
+    };
+    if identity.goes_by(&expected) {
+        return Ok(AnswerFor::Expected);
+    }
+    let linked = sso_identities::user_of(
+        &state.pg,
+        flow.org.uuid(),
+        &connection.issuer,
+        &identity.subject,
+    )
+    .await?;
+    let stored = match linked {
+        Some(user) => address_of(state, user).await?,
+        None => None,
+    };
+    Ok(match stored {
+        Some(stored) if kaeso_core::email::same_address(&stored, &expected) => AnswerFor::Expected,
+        _ => otherwise,
+    })
+}
+
+async fn ask_again(state: &AppState, ctx: &Ctx, flow: &Flow) -> ApiResult<Response> {
+    tracing::info!(
+        "SSO answer for another person, or from before the last sign-out; asking the identity provider to sign the person in again"
+    );
+    let asked = Asked {
+        address: flow.asked.address.clone(),
+        afresh: true,
+    };
+    let next = flow.back.next.clone();
+    let begun = begin(state, ctx, flow.org, Purpose::SignIn, asked, next).await?;
+    let mut response = redirect(&begun.authorization_url);
+    response
+        .headers_mut()
+        .append(header::SET_COOKIE, begun.cookie);
+    Ok(response)
+}
+
 // Everything after the identity is known, the same for an OpenID Connect and a SAML answer.
 pub(super) async fn finish(
     state: &AppState,
     ctx: &Ctx,
+    headers: &HeaderMap,
     flow: &Flow,
     connection: oidc::Connection,
     identity: crate::auth::oidc::Identity,
 ) -> ApiResult<Response> {
     let org = flow.org;
+    let signed_out_at = cookies::signed_out_at(state, headers);
+    if flow.link_user.is_none() && flow.confirm.is_none() {
+        let verdict = judge(
+            flow.asked.afresh,
+            flow.started_at,
+            signed_out_at,
+            authenticated_at(&identity, ctx.now),
+            answer_for(state, ctx, flow, &connection, &identity).await?,
+        );
+        match verdict {
+            Verdict::SignIn => {}
+            Verdict::AskAgain => return ask_again(state, ctx, flow).await,
+            Verdict::Refuse(why) => return Err(ApiError::PermissionDenied(why.into())),
+        }
+    }
     let email = kaeso_core::email::normalize(&identity.email)
         .map_err(|_| ApiError::Authentication(INVALID_EMAIL.into()))?;
     check_domain(&connection, &email)?;
@@ -1010,6 +1207,7 @@ pub(super) async fn finish(
     if linked.is_some() {
         follow_address(&mut tx, ctx, org, &connection.issuer, &user, &email).await?;
     }
+    follow_name(&mut tx, ctx, org, &user, &identity).await?;
     if members::get_org(&mut *tx, org.uuid(), user.id)
         .await?
         .is_none()
@@ -1104,6 +1302,11 @@ pub(super) async fn finish(
     let cookie =
         cookies::set(state, &created.token).ok_or_else(|| ApiError::internal("session cookie"))?;
     response.headers_mut().append(header::SET_COOKIE, cookie);
+    if signed_out_at.is_some() {
+        response
+            .headers_mut()
+            .append(header::SET_COOKIE, cookies::forget_sign_out(state));
+    }
     Ok(response)
 }
 
@@ -1149,18 +1352,61 @@ async fn follow_address(
     Ok(())
 }
 
+// As with the address, only the org that manages the account names it. Its directory goes first:
+// where the two differ, each sign-in and each push would otherwise rename the account.
+async fn follow_name(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    ctx: &Ctx,
+    org: OrgId,
+    user: &users::User,
+    identity: &crate::auth::oidc::Identity,
+) -> ApiResult<()> {
+    let Some(email) = user.email.as_deref() else {
+        return Ok(());
+    };
+    let managed_here = crate::services::managed::of_address(&mut **tx, email)
+        .await?
+        .is_some_and(|m| m.org_id == org.uuid());
+    if !managed_here || kaeso_store::pg::scim::supplies_name(&mut **tx, org.uuid(), user.id).await?
+    {
+        return Ok(());
+    }
+    let name = identity
+        .name
+        .as_deref()
+        .and_then(crate::platform::validate::supplied_name);
+    if !users::supply_name(tx, user.id, org.uuid(), name.as_deref()).await? {
+        return Ok(());
+    }
+    let id = UserId::from_uuid(user.id);
+    ctx.audit(Some(org), Action::UserUpdate)
+        .by(id)
+        .target("user", id)
+        .before(serde_json::json!({ "name": user.name }))
+        .after(serde_json::json!({ "name": name, "by": "identity_provider" }))
+        .write(tx)
+        .await?;
+    Ok(())
+}
+
 // The provider may reuse its own older sign-in, so the age comes from its auth_time against the
-// token's iat (one clock); without auth_time the age is unknown and must not count as recent.
+// token's iat: both from one clock, which needn't agree with Kaeso's.
+fn authenticated_at(
+    identity: &crate::auth::oidc::Identity,
+    now: time::OffsetDateTime,
+) -> Option<time::OffsetDateTime> {
+    let (signed_in, issued) = identity.auth_time.zip(identity.issued_at)?;
+    now.checked_sub((issued - signed_in).max(Duration::ZERO))
+}
+
+// Without auth_time the age is unknown and must not count as recent.
 fn signed_in_at(
     identity: &crate::auth::oidc::Identity,
     now: time::OffsetDateTime,
 ) -> time::OffsetDateTime {
-    match (identity.auth_time, identity.issued_at) {
-        (Some(signed_in), Some(issued)) => {
-            now - (issued - signed_in).clamp(Duration::ZERO, ABSOLUTE_LIFETIME)
-        }
-        _ => now - RECENT_SIGN_IN - Duration::SECOND,
-    }
+    authenticated_at(identity, now)
+        .unwrap_or(now - RECENT_SIGN_IN - Duration::SECOND)
+        .max(now - ABSOLUTE_LIFETIME)
 }
 
 // max_age=0 makes auth_time required in the answer (OpenID Connect Core 1.0 §2 and §3.1.2.1);
@@ -1329,6 +1575,17 @@ async fn link(
         .await?
         .filter(|u| u.state == "active")
         .ok_or_else(deactivated)?;
+    // Some providers never sign a person in again. Their older sign-in will do when it is for this
+    // account's own address, but not when it may be somebody else's.
+    let reused = flow.asked.afresh
+        && authenticated_at(identity, ctx.now).is_some_and(|at| at + SLACK < flow.started_at);
+    let own = account
+        .email
+        .as_deref()
+        .is_some_and(|own| identity.goes_by(own));
+    if reused && !own {
+        return Err(ApiError::PermissionDenied(LINK_NEEDS_SIGN_IN.into()));
+    }
     if members::get_org(&mut *tx, org.uuid(), account.id)
         .await?
         .is_none()
@@ -1356,6 +1613,7 @@ async fn link(
         .after(serde_json::json!({ "issuer": connection.issuer, "email": identity.email }))
         .write(&mut tx)
         .await?;
+    follow_name(&mut tx, ctx, org, &account, identity).await?;
     tx.commit().await?;
     let to = flow
         .back
@@ -1407,6 +1665,87 @@ mod tests {
         let mut unissued = identity(Some(datetime!(2026-10-21 12:00 UTC)));
         unissued.issued_at = None;
         assert!(!signed_in_afresh(&unissued));
+    }
+
+    const START: time::OffsetDateTime = datetime!(2026-10-21 12:00 UTC);
+
+    fn minutes(n: i64) -> Option<time::OffsetDateTime> {
+        Some(START + Duration::minutes(n))
+    }
+
+    #[test]
+    fn without_a_sign_out_the_providers_session_is_enough() {
+        for authenticated_at in [minutes(-600), minutes(1), None] {
+            for afresh in [false, true] {
+                for who in [AnswerFor::Expected, AnswerFor::Anybody] {
+                    assert_eq!(
+                        judge(afresh, START, None, authenticated_at, who),
+                        Verdict::SignIn
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn another_address_than_the_one_entered_needs_a_sign_in_made_just_now() {
+        for out in [None, minutes(-10)] {
+            let other = |afresh, at| judge(afresh, START, out, at, AnswerFor::Another);
+            for reused in [minutes(-600), minutes(-5), None] {
+                assert_eq!(other(false, reused), Verdict::AskAgain);
+                assert_eq!(
+                    other(true, reused),
+                    Verdict::Refuse(OTHER_ADDRESS),
+                    "asked once more, never a third time"
+                );
+            }
+            assert_eq!(other(false, minutes(1)), Verdict::SignIn);
+            assert_eq!(other(true, minutes(1)), Verdict::SignIn);
+        }
+    }
+
+    #[test]
+    fn after_a_sign_out_the_provider_is_asked_to_sign_in_whoever_is_expected() {
+        let after = |afresh, at| judge(afresh, START, minutes(-10), at, AnswerFor::Expected);
+        assert_eq!(after(false, minutes(-60)), Verdict::AskAgain);
+        assert_eq!(after(false, None), Verdict::AskAgain);
+        assert_eq!(
+            after(false, minutes(-5)),
+            Verdict::SignIn,
+            "signed in at the provider itself since"
+        );
+        for answered in [minutes(1), minutes(-60), None] {
+            assert_eq!(
+                after(true, answered),
+                Verdict::SignIn,
+                "a provider that never asks again locks nobody out"
+            );
+        }
+    }
+
+    #[test]
+    fn after_a_sign_out_a_reused_sign_in_counts_for_nobody_who_didnt_say_who_they_are() {
+        let after = |afresh, at| judge(afresh, START, minutes(-10), at, AnswerFor::Anybody);
+        assert_eq!(after(false, minutes(-60)), Verdict::AskAgain);
+        assert_eq!(after(false, None), Verdict::AskAgain);
+        assert_eq!(after(true, minutes(-60)), Verdict::Refuse(NOT_ASKED_AGAIN));
+        assert_eq!(after(true, minutes(-5)), Verdict::SignIn);
+        assert_eq!(after(true, minutes(1)), Verdict::SignIn);
+        assert_eq!(after(true, None), Verdict::SignIn);
+    }
+
+    #[test]
+    fn a_sign_out_during_the_sign_in_counts_and_a_clock_set_back_locks_nobody_out() {
+        for who in [AnswerFor::Expected, AnswerFor::Anybody, AnswerFor::Another] {
+            assert_eq!(
+                judge(false, START, minutes(2), minutes(1), who),
+                Verdict::AskAgain
+            );
+            assert_eq!(
+                judge(true, START, minutes(30), minutes(1), who),
+                Verdict::SignIn
+            );
+        }
     }
 
     #[test]

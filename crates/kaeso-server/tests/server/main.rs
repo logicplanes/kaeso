@@ -1,6 +1,7 @@
 mod account_hardening;
 mod account_security;
 mod accounts;
+mod after_sign_out;
 mod agent_protection;
 mod agents;
 mod alias_routes;
@@ -193,6 +194,7 @@ mod stability;
 mod stopping;
 mod stored_responses;
 mod streams;
+mod supplied_names;
 mod tenancy;
 mod thinking_binding;
 mod thinking_signatures;

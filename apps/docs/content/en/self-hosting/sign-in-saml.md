@@ -75,6 +75,8 @@ Kaeso sets the session one step later, on a request from its own site in the sam
 
 For an action that needs a recent sign-in, Kaeso asks the provider to sign the person in again (`ForceAuthn="true"`). The answer counts only when its `AuthnInstant` is at most 11 minutes before its `IssueInstant`, both on the provider's clock. A provider that reuses an older sign-in can't confirm, as with OpenID Connect ([recent sign-ins](sign-in.md#recent-sign-ins)).
 
+Kaeso also sends `ForceAuthn` for the first sign-in [after signing out](sign-in.md#after-signing-out). A sign-in started at the provider then goes back there once, to sign the person in again. Google Workspace reuses its own sign-in all the same, so people there enter their address on Kaeso's sign-in page after signing out.
+
 ## Okta
 
 1. In the Admin Console, go to **Applications** › **Applications** and choose **Create App Integration**. Choose **SAML 2.0**.

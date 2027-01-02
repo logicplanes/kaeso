@@ -28,6 +28,13 @@ const MESSAGES: Record<string, (provider?: string) => string> = {
     provider
       ? t("signIn.ssoError.cannotConfirmNamed", "{provider} can't confirm a recent sign-in; use your password or an email link.", { provider })
       : t("signIn.ssoError.cannotConfirm", "The identity provider can't confirm a recent sign-in; use your password or an email link."),
+  not_asked_again: () =>
+    t(
+      "signIn.ssoError.notAskedAgain",
+      "The identity provider didn't ask you to sign in again; enter your address on Kaeso's sign-in page, or sign out at the provider first.",
+    ),
+  link_needs_sign_in: () => t("signIn.ssoError.linkNeedsSignIn", "Linking needs a new sign-in at the identity provider; sign out there, then link again."),
+  other_address: () => t("signIn.ssoError.otherAddress", "The identity provider answered for another address; sign out there, or enter that one."),
   org_scheduled: () => t("signIn.ssoError.orgScheduled", "This organization is scheduled for deletion."),
   throttled: () => t("signIn.ssoError.throttled", "Too many sign-in attempts; try again in a few minutes."),
 };

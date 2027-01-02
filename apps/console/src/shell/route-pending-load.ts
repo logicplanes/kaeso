@@ -1,7 +1,7 @@
 import { lazyPending } from "./lazy-pending";
 
 /** A page's name and shape: what `RoutePending` shows inside the console, and what stands beside another project's name (shown-place.tsx). */
-export const PagePending = lazyPending(() => import("./page-pending").then((m) => m.PagePending));
+export const PagePending = lazyPending(() => import("./page-pending").then((m) => m.ready()));
 
 const Pending = lazyPending(() => import("./route-pending").then((m) => m.RoutePending));
 

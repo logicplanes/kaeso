@@ -210,12 +210,13 @@ impl TopBy {
     }
 }
 
-/// The groups usage is split into: the `top` largest of the period or of the one before it, and
-/// within each the `then_top` largest by `then`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The groups usage is split into: the `top` largest of the period or of the one before it, among
+/// them `also` whatever its size, and within each the `then_top` largest by `then`.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Split {
     pub by: GroupBy,
     pub top: u32,
+    pub also: Option<String>,
     pub then: Option<GroupBy>,
     pub then_top: u32,
     pub top_by: TopBy,
@@ -375,7 +376,7 @@ pub async fn usage_split(
     org: Uuid,
     project: Option<Uuid>,
     days: SplitDays,
-    split: Split,
+    split: &Split,
     rates: Option<&[(Date, Decimal)]>,
     filter: &Filter,
 ) -> Result<Vec<SplitPart>, StoreError> {
@@ -436,7 +437,8 @@ pub async fn usage_split(
         "WITH read AS MATERIALIZED ({read}), \
          used AS (SELECT at, now, open, {by} AS split, {then} AS part, requests, errors, input_tokens, \
          output_tokens, cache_read_tokens, cache_write_tokens, cost, cost_usd FROM read), \
-         largest AS (SELECT split FROM used GROUP BY split ORDER BY {largest}, split COLLATE \"C\" LIMIT $16), \
+         largest AS (SELECT split FROM used GROUP BY split \
+         ORDER BY split IS NOT DISTINCT FROM $24::text DESC, {largest}, split COLLATE \"C\" LIMIT $16), \
          ranked AS (SELECT split, part, count(*) OVER (PARTITION BY split) AS parts, \
          row_number() OVER (PARTITION BY split ORDER BY {largest}, part COLLATE \"C\") AS place \
          FROM used JOIN largest USING (split) GROUP BY split, part) \
@@ -489,6 +491,7 @@ pub async fn usage_split(
         .bind(i64::from(split.then_top))
         .bind(rate_days)
         .bind(per_usd)
+        .bind(split.also.as_deref())
         .fetch_all(&mut *tx)
         .await?;
     tx.commit().await?;

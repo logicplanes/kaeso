@@ -108,6 +108,39 @@ describe("going through Analytics", () => {
     await waitFor(() => expect(router.state.location.search).toEqual(expect.not.objectContaining({ open: "small ones" })));
   });
 
+  it("names every one in a list, and every part of one it opens", async () => {
+    const many = Array.from({ length: 40 }, (_, i) => ({ key: `app-${i}`, cost: 40 - i, requests: 1 }));
+    on("GET", SPLIT, ({ query }: { query: URLSearchParams }) =>
+      usageSplit(query.get("then") ? [{ key: "app-39", cost: 1, requests: 1, groups: MODELS }] : many),
+    );
+    const { user } = await open("&view=list", "/apps");
+    await user.click(await screen.findByRole("gridcell", { name: "app-39" }));
+    expect(screen.queryByText(/others?$/)).not.toBeInTheDocument();
+    await waitFor(() => expect(asked()).toHaveLength(2));
+    expect((await screen.findAllByRole("row")).map((r) => r.firstElementChild?.textContent)).toEqual(["Models", "Claude Opus 5.6", "GPT-6.2 Sol"]);
+    expect(asked().map(({ by, then, top, then_top, also }) => ({ by, then, top, then_top, also }))).toEqual([
+      { by: "client", top: "500" },
+      // What only the request log knows can't be filtered by, so the one that is open is asked for by name.
+      { by: "client", then: "model", top: "1", then_top: "500", also: "app-39" },
+    ]);
+  });
+
+  it("has a tile for one that is open, also where a list led to one too small for the board", async () => {
+    const { user } = await open("&open=anthropic%2Fclaude-opus-5-6&view=list", "/models");
+    await user.click(await screen.findByRole("button", { name: "View as tiles" }));
+    await waitFor(() => expect(asked().at(-1)).toMatchObject({ by: "model", top: "20", also: "anthropic/claude-opus-5-6" }));
+  });
+
+  it("asks for nothing anew when a tile opens that the board has", async () => {
+    const { user, router } = await open();
+    const tile = await screen.findByRole("button", { name: /^Checkout assistant, \$30\.00/ });
+    const before = asked().length;
+    await user.click(tile);
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ open: PROJECT }));
+    await screen.findByRole("button", { name: "All projects" });
+    expect(asked()).toHaveLength(before);
+  });
+
   it("draws what a tile leaves out as its others, which lead nowhere", async () => {
     const answer = usageSplit([{ key: PROJECT, cost: 100, groups: MODELS }]);
     const rest = { ...part({ key: "", cost: 70, requests: 9 }), key: null };

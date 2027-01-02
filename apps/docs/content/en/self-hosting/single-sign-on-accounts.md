@@ -39,6 +39,10 @@ When a sign-in through the provider brings another address at one of the organiz
 
 Kaeso never takes an address that another account holds, and the provider of an organization that doesn't manage the account never changes it.
 
+The name follows the same rule when the provider or the directory supplies one. The directory's name, sent over SCIM, goes before the name a sign-in brings. Each push and each sign-in sets it again, over a name the person chose earlier. `PATCH me` refuses another name with `Your organization manages this name; change it at its identity provider.`, and `name_managed` in `GET me` says so beforehand.
+
+When the provider sends no name, or the address in its place, the person chooses the name. Where several people in a list have the same name, Analytics, the API keys and the audit log show the address beside it.
+
 **Settings** › **Account** › **Profile** shows **Managed by** and the organization's name, and an organization's **Members** page marks guests ([after signing in through single sign-on](../console/account.md#after-signing-in-through-single-sign-on)).
 
 The organization's identity provider can also add and remove the accounts it manages through SCIM, so a leaver's membership and keys end when the provider deactivates them. SCIM never touches a guest ([SCIM provisioning](../api/scim.md)).

@@ -2,9 +2,13 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { NOW, ORG, PROJECT, signedIn, whoAmI, without } from "~/test/fixtures";
 import { apiKey, listed, usageRow, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
+import { OTHER_USER, memberRights } from "~/test/fixtures/org";
+import { createdKey } from "~/test/fixtures/shell";
+import { setViewAs, viewAsMember } from "~/auth/view-as";
 import { apiError, on, requests } from "~/test/network";
 import { asPhone, onScreen } from "~/test/phone";
 import { renderApp } from "~/test/render";
+import { queryClient } from "~/query";
 
 const KEYS = "orgs/:org/projects/:project/keys";
 const keyRequests = () => requests("GET", KEYS).map((r) => Object.fromEntries(r.query));
@@ -51,6 +55,24 @@ describe("KeysPage", () => {
     expect(account).toHaveTextContent("");
     expect(account.querySelector("svg")).not.toBeNull();
     expect(within(grid).getByRole("gridcell", { name: /nightly-batch/ })).not.toHaveTextContent("Disabled");
+  });
+
+  it("shows the address beside owners with the same name", async () => {
+    asPhone();
+    signedIn();
+    const named = (id: string, email: string) => projectMember({ user: { ...projectMember().user, id, name: "Grace Hopper", email } });
+    projectData({
+      members: [named("usr_grace", "grace@example.com"), named("usr_namesake", "namesake@example.com")],
+      keys: [
+        apiKey({ id: "key_a", name: "first", principal: { kind: "user", id: "usr_grace" } }),
+        apiKey({ id: "key_b", name: "second", principal: { kind: "user", id: "usr_namesake" } }),
+        apiKey({ id: "key_c", name: "third" }),
+      ],
+    });
+    await renderApp(projectPath("keys?scope=all"));
+    await waitFor(() => expect(screen.getByRole("gridcell", { name: /first/ })).toHaveTextContent("Grace Hopper (grace@example.com)"));
+    expect(screen.getByRole("gridcell", { name: /second/ })).toHaveTextContent("Grace Hopper (namesake@example.com)");
+    expect(screen.getByRole("gridcell", { name: /third/ })).not.toHaveTextContent("@example.com");
   });
 
   it("on a phone, says in place of the last use that a key stops within two weeks or has expired, and for whom", async () => {
@@ -446,6 +468,156 @@ describe("KeysPage", () => {
     expect(await screen.findByText("No keys yet")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Create key" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Connect a coding tool" })).not.toBeInTheDocument();
+  });
+
+  describe("for someone who may create and manage only their own keys", () => {
+    const OWN = ["project.view", "models.view", "api.request", "keys.own.create", "keys.own.manage"];
+    const mine = (...keys: ReturnType<typeof apiKey>[]) => {
+      on("GET", "me/keys", listed(keys));
+      on("GET", "me/keys/:key", ({ params }: { params: Record<string, string> }) => keys.find((k) => k.id === params.key));
+      on("GET", KEYS, apiError(403, "permission_denied", "You need the right `keys.all.view` in this project."));
+      on("GET", `${KEYS}/:key`, apiError(403, "permission_denied", "You need the right `keys.all.view` in this project."));
+    };
+
+    it("lists their keys in this project, without asking for anyone else's", async () => {
+      signedIn({ projectRights: OWN });
+      projectData();
+      mine(
+        apiKey(),
+        apiKey({ id: "key_elsewhere", name: "other-project", project_id: "proj_other" }),
+        apiKey({ id: "key_old", name: "retired", state: "archived" }),
+      );
+      const { user } = await renderApp(projectPath("keys"));
+
+      const grid = await screen.findByRole("grid", { name: "Keys" });
+      expect(await within(grid).findByRole("gridcell", { name: /checkout-web/ })).toBeInTheDocument();
+      expect(screen.getByText("Your keys")).toBeInTheDocument();
+      expect(screen.queryByText("Owner")).not.toBeInTheDocument();
+      expect(screen.queryByText("other-project")).not.toBeInTheDocument();
+      expect(screen.queryByText("retired")).not.toBeInTheDocument();
+      expect(screen.queryByRole("combobox", { name: "Whose keys" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Identity provider tokens" })).not.toBeInTheDocument();
+      expect(within(screen.getByRole("navigation", { name: "Console" })).getByRole("link", { name: "API keys" })).toHaveAttribute("aria-current", "page");
+
+      await user.click(screen.getByRole("tab", { name: "Archived" }));
+      expect(await within(grid).findByRole("gridcell", { name: /retired/ })).toBeInTheDocument();
+      expect(screen.queryByText("other-project")).not.toBeInTheDocument();
+      expect(keyRequests()).toHaveLength(0);
+    });
+
+    it("opens one of their keys", async () => {
+      signedIn({ projectRights: OWN });
+      projectData();
+      mine(apiKey());
+      const { user } = await renderApp(projectPath("keys"));
+      await user.click(await screen.findByRole("gridcell", { name: /checkout-web/ }));
+
+      const sheet = await screen.findByRole("dialog", { name: "checkout-web" });
+      expect(await within(sheet).findByText("Ada Okafor (you)")).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: "Key actions" })).toBeInTheDocument();
+      expect(requests("GET", `${KEYS}/:key`)).toHaveLength(0);
+    });
+
+    it("doesn't open their key of another project here", async () => {
+      signedIn({ projectRights: OWN });
+      projectData();
+      mine(apiKey({ id: "key_elsewhere", name: "other-project", project_id: "proj_other" }));
+      await renderApp(projectPath("keys?key=key_elsewhere"));
+      expect(await screen.findByText("This key doesn't exist or was removed.")).toBeInTheDocument();
+      expect(screen.queryByText("other-project")).not.toBeInTheDocument();
+    });
+
+    it("creates a key and then lists it", async () => {
+      signedIn({ projectRights: OWN });
+      projectData();
+      mine();
+      on("POST", KEYS, () => {
+        mine(apiKey({ name: "mine" }));
+        return { ...createdKey(), name: "mine" };
+      });
+      const { user } = await renderApp(projectPath("keys?create=true"));
+      const dialog = await screen.findByRole("dialog", { name: "Create key" });
+      await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "mine");
+      await user.click(within(dialog).getByRole("button", { name: "Create key" }));
+      expect(await screen.findByRole("dialog", { name: "Key created" })).toBeInTheDocument();
+      expect(await screen.findByText("mine", { selector: "[role=gridcell] *" })).toBeInTheDocument();
+    });
+
+    it("shows their keys at the address of the identity provider tokens, which they may not see", async () => {
+      signedIn({ projectRights: OWN });
+      projectData();
+      mine(apiKey());
+      await renderApp(projectPath("keys?tokenEntry=all"));
+      expect(await screen.findByRole("gridcell", { name: /checkout-web/ })).toBeInTheDocument();
+      expect(requests("GET", "orgs/:org/projects/:project/identity-provider-tokens")).toHaveLength(0);
+    });
+
+    const asGrace = viewAsMember(
+      ORG,
+      { id: OTHER_USER, name: "Grace Hopper", email: "grace@example.com", state: "active" },
+      memberRights({
+        user_id: OTHER_USER,
+        projects: [
+          {
+            project: { id: PROJECT, name: "Checkout assistant", avatar_url: null },
+            role: { id: "role_own", kind: "custom", name: "Own keys" },
+            rights: OWN.map((right) => ({ right, sources: [{ kind: "role" }] })),
+            removed: [],
+          },
+        ],
+      }),
+    );
+
+    const withKeys = (...keys: ReturnType<typeof apiKey>[]) => {
+      projectData({ keys });
+      on("GET", `${KEYS}/:key`, ({ params }: { params: Record<string, string> }) => keys.find((k) => k.id === params.key));
+    };
+
+    it("shows an administrator who views as them their keys, not the administrator's own", async () => {
+      onTestFinished(() => setViewAs(null));
+      setViewAs(asGrace);
+      signedIn();
+      projectData({ keys: [apiKey({ name: "graces-key", principal: { kind: "user", id: OTHER_USER } })] });
+      on("GET", "me/keys", listed([apiKey({ name: "admins-key" })]));
+      await renderApp(projectPath("keys"));
+      expect(await screen.findByRole("gridcell", { name: /graces-key/ })).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /expires within 7 days/ })).not.toBeInTheDocument();
+      expect(requests("GET", "me/keys")).toHaveLength(0);
+      expect(screen.queryByText("admins-key")).not.toBeInTheDocument();
+      expect(keyRequests().every((q) => q.user === OTHER_USER)).toBe(true);
+    });
+
+    it("opens only their keys for an administrator who views as them", async () => {
+      onTestFinished(() => setViewAs(null));
+      setViewAs(asGrace);
+      signedIn();
+      withKeys(
+        apiKey({ id: "key_grace", name: "graces-key", principal: { kind: "user", id: OTHER_USER } }),
+        apiKey({ id: "key_admin", name: "admins-key" }),
+        apiKey({ id: "key_robot", name: "robots-key", principal: { kind: "service_account", id: OTHER_USER } }),
+      );
+      const { router } = await renderApp(projectPath("keys?key=key_grace"));
+      expect(await screen.findByRole("dialog", { name: "graces-key" })).toBeInTheDocument();
+      for (const key of ["key_admin", "key_robot"]) {
+        await act(() => router.navigate({ href: projectPath(`keys?key=${key}`) }));
+        expect(await screen.findByText("This key doesn't exist or was removed.")).toBeInTheDocument();
+        expect(screen.queryByRole("dialog", { name: /admins-key|robots-key/ })).not.toBeInTheDocument();
+        await act(() => router.navigate({ href: projectPath("keys") }));
+        await waitFor(() => expect(screen.queryByText("This key doesn't exist or was removed.")).not.toBeInTheDocument());
+      }
+    });
+
+    it("doesn't show a key the administrator opened before viewing as them", async () => {
+      onTestFinished(() => setViewAs(null));
+      signedIn();
+      withKeys(apiKey({ id: "key_admin", name: "admins-key" }));
+      await renderApp(projectPath("keys?key=key_admin"));
+      expect(await screen.findByRole("dialog", { name: "admins-key" })).toBeInTheDocument();
+      act(() => setViewAs(asGrace));
+      await act(() => queryClient.invalidateQueries());
+      expect(await screen.findByText("This key doesn't exist or was removed.")).toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "admins-key" })).not.toBeInTheDocument();
+    });
   });
 
   it("holds the owner picker's place while the members load, so the sort and the search never move", async () => {

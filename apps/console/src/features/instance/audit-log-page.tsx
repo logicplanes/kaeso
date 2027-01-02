@@ -5,7 +5,7 @@ import { auditLogQuery, type AuditSearch } from "~/api/queries/audit";
 import { instanceOrgQuery, instanceUserQuery, instanceUsersQuery } from "~/api/queries/instance";
 import { useSession } from "~/auth/session";
 import { AuditExportButton, AuditLog } from "~/kaeso/audit-log";
-import { userLabel, type PartyLabel, type PartyRef } from "~/kaeso/party";
+import { sharedNames, userLabel, type PartyLabel, type PartyRef } from "~/kaeso/party";
 import { InstancePage } from "./instance-page";
 import { t } from "~/i18n";
 import { PageSection } from "~/shell/settings-page";
@@ -41,16 +41,20 @@ export function InstanceAuditLogPage({ search }: { search: AuditSearch }) {
     (kind: string, id: string) => (kind === "user" ? known.get(id)?.name : kind === "org" ? orgNames.get(id) : undefined),
     [known, orgNames],
   );
+  const shared = useMemo(() => {
+    const people = events.flatMap((e) => [known.get(e.actor.id ?? ""), known.get(e.target_id ?? "")]);
+    return sharedNames([session.user, ...people.filter((u) => u !== undefined)]);
+  }, [events, known, session.user]);
   const partyLabel = useCallback(
     (p: PartyRef): PartyLabel => {
       if (p.kind === "system") return { name: t("instance.system", "System"), you: false };
       if (p.kind === "user" && p.id === session.user.id) return userLabel(session.user, true);
       const user = p.kind === "user" ? known.get(p.id ?? "") : undefined;
-      if (user) return userLabel(user);
+      if (user) return userLabel(user, false, shared);
       if (p.kind === "user") return { name: p.id ?? t("instance.aUser", "A user"), you: false };
       return { name: p.id ?? p.kind, you: false };
     },
-    [known, session.user],
+    [known, session.user, shared],
   );
   const selected = filters.actor ? known.get(filters.actor) : undefined;
   const actors = [...(selected && !matches.some((u) => u.id === selected.id) ? [selected] : []), ...matches];

@@ -1,7 +1,7 @@
 # The build environment for Anthropic's OSS Scanner (https://github.com/anthropics/oss-scanner). The scanner builds
 # this file with the repository as its context and then audits the image with no network, so every toolchain,
 # dependency and database the tests need is installed here. threat_model.md says how to use the image.
-FROM rust:1.100.1-slim-trixie@sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819
+FROM rust:1.100.1-slim-trixie@sha256:ad7ede69a91f2774ba938f9beeb7971568f056854f269b7be7b27cfb4d72062e
 
 ARG DEBIAN_FRONTEND=noninteractive
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]

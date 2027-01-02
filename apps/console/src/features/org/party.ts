@@ -7,15 +7,16 @@ import { useOrgRights, useSession } from "~/auth/session";
 import { projectRightsAs, useViewAs } from "~/auth/view-as";
 import { t } from "~/i18n";
 import { useById, type ById, type Find } from "~/kaeso/by-id";
-import { partyText, userLabel, type PartyLabel, type PartyRef } from "~/kaeso/party";
+import { partyText, sharedNames, userLabel, type PartyLabel, type PartyRef } from "~/kaeso/party";
 
 export function useOrgPartyLabel(org: string): (p: PartyRef) => PartyLabel {
   const session = useSession();
   const rights = useOrgRights(org);
-  const { find } = useById(
+  const { find, found } = useById(
     useCallback((id: string) => orgMemberByIdQuery(org, id), [org]),
     rights.has("members.view"),
   );
+  const shared = useMemo(() => sharedNames([session.user, ...found.map((m) => m.user)]), [session.user, found]);
   const keys = useQuery({ ...platformKeysQuery(org, true), enabled: rights.has("platform_keys.view") });
   return useCallback(
     (p: PartyRef) => {
@@ -25,7 +26,7 @@ export function useOrgPartyLabel(org: string): (p: PartyRef) => PartyLabel {
         if (p.id === session.user.id) return userLabel(session.user, true);
         if (!p.id) return named(t("org.party.member", "A member"));
         const member = find(p.id);
-        return member ? userLabel(member.user) : { ...named(p.id), waits: member === undefined };
+        return member ? userLabel(member.user, false, shared) : { ...named(p.id), waits: member === undefined };
       }
       if (p.kind === "org_platform_key") {
         const name = keys.data?.find((k) => k.id === p.id)?.name ?? p.id;
@@ -36,7 +37,7 @@ export function useOrgPartyLabel(org: string): (p: PartyRef) => PartyLabel {
         return named(p.id ? t("org.party.serviceAccount", "Service account {id}", { id: p.id }) : t("org.party.serviceAccountUnnamed", "Service account"));
       return named(p.id ?? p.kind);
     },
-    [keys.data, find, session.user],
+    [keys.data, find, session.user, shared],
   );
 }
 
@@ -46,7 +47,7 @@ export function useOrgPartyName(org: string): (p: PartyRef) => string {
 }
 
 /** The organization's service accounts by id. The gateway names those the person may see; a preview shows only what the previewed one may. */
-export function useOrgServiceAccounts(org: string, enabled: boolean): ById<ServiceAccountView> {
+export function useOrgServiceAccounts(org: string, enabled: boolean): Pick<ById<ServiceAccountView>, "find" | "failed"> {
   const view = useViewAs();
   const { find, failed } = useById(
     useCallback((id: string) => orgServiceAccountByIdQuery(org, id), [org]),

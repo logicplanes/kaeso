@@ -62,9 +62,9 @@ describe("cellWidth", () => {
   });
 
   it("gives a column of figures what its head or its widest figure needs, and no more", () => {
-    // The widths a browser draws: "Change" 44px, "95. Perzentil" 73px, "+3.8%" 45px, "$0.000055" 76px.
-    expect(figureWidth("Change", [], 0)).toBe(68);
-    expect(figureWidth("95. Perzentil", ["25,5 s"], 0)).toBe(102);
+    // The widths a browser draws: "Change" 44.1px, "95. Perzentil" 73px, "+3.8%" 45px, "$0.000055" 76px.
+    expect(figureWidth("Change", [], 0)).toBe(70);
+    expect(figureWidth("95. Perzentil", ["25,5 s"], 0)).toBe(104);
     expect(figureWidth("Cost", ["+3.8%"], 0)).toBe(70);
     expect(figureWidth("Cost", ["$0.000055"], 0)).toBe(101);
     expect(figureWidth("费用", ["1.42亿"], 56)).toBe(70);

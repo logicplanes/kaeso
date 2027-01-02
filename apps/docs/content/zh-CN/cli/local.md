@@ -80,6 +80,8 @@ kaeso update
 
 在使用 Docker Engine 的 Linux 上，新安装还会运行 Kaeso 的[更新器](../self-hosting/upgrades.md#更新器)，实例管理员可以在控制台中更新。`kaeso up --no-updater` 不启用它。
 
+没有更新器的安装（例如在 Mac 或 Windows 上）可在 [Kaeso 应用](../console/desktop-app.md#管理此-mac-上的-kaeso)内的控制台中更新：在**设置** › **实例** › **更新**下点击**立即更新**，应用会安装最新版本。在浏览器中，该页面会显示 `kaeso update`。
+
 更新器正在安装版本时，`kaeso update`、`up`、`down`、`restart` 和 `local remove` 会等待其完成并显示进度。如果更新器安装的正是您要的版本，`kaeso update` 就无需再做任何事。这些命令执行期间更新器保持停止。命令结束后（包括出错或按下 Ctrl+C 时）更新器恢复运行，除非该命令停止或删除了安装。
 
 ## 运行安装中的 Kaeso 命令

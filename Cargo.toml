@@ -4,7 +4,7 @@ members = ["crates/*"]
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "0.12.7"
+version = "0.12.9"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -13,8 +13,8 @@ homepage = "https://kaeso.app"
 publish = false
 
 [workspace.dependencies]
-kaeso-kpp = { path = "crates/kaeso-kpp", version = "0.12.7" }
-kaeso-codecs = { path = "crates/kaeso-codecs", version = "0.12.7" }
+kaeso-kpp = { path = "crates/kaeso-kpp", version = "0.12.9" }
+kaeso-codecs = { path = "crates/kaeso-codecs", version = "0.12.9" }
 kaeso-core = { path = "crates/kaeso-core" }
 kaeso-crypto = { path = "crates/kaeso-crypto" }
 kaeso-file = { path = "crates/kaeso-file" }
@@ -123,7 +123,7 @@ anyhow = "1"
 aho-corasick = "1.1"
 regex = { version = "1.12", default-features = false, features = ["std", "perf", "unicode"] }
 # Without its default features it never fetches a schema's references from the network.
-jsonschema = { version = "0.66.1", default-features = false }
+jsonschema = { version = "0.67.0", default-features = false }
 insta = { version = "1.49", features = ["json"] }
 proptest = "1.12"
 peak_alloc = "0.3"

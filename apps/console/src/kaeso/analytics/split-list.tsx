@@ -3,7 +3,7 @@ import { DataTable, List, Text, Tooltip, col, type SortingState } from "@logicpl
 import { formatLocale, formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import { LOG_REACH, type SplitBy } from "~/api/queries/usage-split";
 import type { Money } from "~/format/currency";
-import { figureWidth } from "~/format/text-width";
+import { cellWidth, figureWidth } from "~/format/text-width";
 import { timeTaken } from "~/format/time-taken";
 import { t } from "~/i18n";
 import { formatRate, formatShare } from "~/kaeso/overview/metrics";
@@ -105,6 +105,10 @@ export function figuresOf(whole: SplitGroup, measure: Measure, counted: Split["b
   };
   return { value, text };
 }
+
+/** How many of its requests have no known price, where its cost is that of the others. */
+const unpriced = (g: SplitGroup): string | undefined =>
+  g.unpriced && !unknown(g) ? t("kaeso.usage.unpricedShort", "+{count} unknown", { count: formatNumber(g.unpriced) }) : undefined;
 
 /** What a phone's second line says of the measure's own figures, each with its words. */
 function ownWords(id: ColumnId, text: string): string {
@@ -229,10 +233,11 @@ export function SplitList({ groups, other, whole, by, nameOf, measure, counted, 
     ),
     ...ids.map((id, i) => {
       const { head, full } = headOf(id);
+      const notes = id === "cost" ? live.flatMap((g) => unpriced(g) ?? []) : [];
       const size = figureWidth(
         head,
         live.map((g) => text(g, id)),
-        56,
+        cellWidth(notes, { min: 56, max: 200 }),
       );
       return col.custom(
         {
@@ -251,14 +256,14 @@ export function SplitList({ groups, other, whole, by, nameOf, measure, counted, 
         (_v, g) => (
           <span className="flex flex-col items-end">
             {id === measure ? <Text weight="medium">{text(g, id)}</Text> : <Text tone="secondary">{text(g, id)}</Text>}
-            {id === "cost" && !!g.unpriced && !unknown(g) && (
+            {id === "cost" && unpriced(g) && (
               <Tooltip
                 content={t("kaeso.usage.unpricedHint", "{requests}; the amount holds only what has a price.", {
-                  requests: t("kaeso.usage.unpriced", "{count, plural, one {# request} other {# requests}} unknown", { count: g.unpriced }),
+                  requests: t("kaeso.usage.unpriced", "{count, plural, one {# request} other {# requests}} unknown", { count: g.unpriced ?? 0 }),
                 })}
               >
                 <Text variant="small" tone="secondary">
-                  {t("kaeso.usage.unpricedShort", "+{count} unknown", { count: formatNumber(g.unpriced) })}
+                  {unpriced(g)}
                 </Text>
               </Tooltip>
             )}

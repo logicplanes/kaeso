@@ -160,6 +160,38 @@ pub async fn put_user(
     Ok(())
 }
 
+pub async fn set_supplies_name(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    user_id: Uuid,
+    supplies: bool,
+) -> Result<(), StoreError> {
+    sqlx::query!(
+        "UPDATE scim_users SET supplies_name = $3 WHERE org_id = $1 AND user_id = $2",
+        org_id,
+        user_id,
+        supplies
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn supplies_name(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    user_id: Uuid,
+) -> Result<bool, StoreError> {
+    Ok(sqlx::query_scalar!(
+        "SELECT EXISTS (SELECT 1 FROM scim_users s JOIN scim_tokens t ON t.org_id = s.org_id \
+         WHERE s.org_id = $1 AND s.user_id = $2 AND s.supplies_name) AS \"supplies!\"",
+        org_id,
+        user_id
+    )
+    .fetch_one(db)
+    .await?)
+}
+
 pub async fn delete_user(
     db: impl PgExecutor<'_>,
     org_id: Uuid,

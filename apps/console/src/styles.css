@@ -3,19 +3,19 @@
 @import "./kaeso/tiles/tiles.css";
 @import "./kaeso/today/today.css";
 
-/* The shape of the page that is on its way, in a small window (index.html); the first page drawn takes it away. On a phone
-   that is a bar and the page, anywhere else the rail and the page beside it. From 960px on, where the panel may stand between
-   the two, there is none. */
+/* The outline of the page that is on its way (index.html); the first page drawn takes it away. On a phone that is a bar and the
+   page, anywhere else the rail and the page beside it, with the panel between them where it will stand (src/boot.js). */
 #boot {
   display: none;
 }
-@media (width < 60rem) {
-  :root[data-boot] #boot {
-    @apply fixed inset-0 z-50 block overflow-hidden bg-chrome;
-    padding: 8px 32px 0 76px;
+:root[data-boot] {
+  & #boot {
+    @apply fixed inset-0 z-50 flex flex-col overflow-hidden bg-chrome;
+    padding: 8px 8px 8px calc(52px + var(--boot-panel, 0px));
     &::before {
       inset: 8px 8px 8px 52px;
-      @apply absolute -z-10 rounded-panel bg-panel shadow-panel content-[""];
+      background: linear-gradient(90deg, var(--k-bg-side) var(--boot-panel, 0px), var(--k-bg-panel) 0);
+      @apply absolute -z-10 rounded-panel shadow-panel content-[""];
     }
     /* The rail's tiles. */
     &::after {
@@ -29,66 +29,113 @@
         0 167px;
     }
   }
-  #boot > * {
-    @apply animate-skeleton;
+  /* The frame's own bar stands in for a page's, and the outline has that one already: it would only push the page down for a moment. */
+  & [data-phone-bar] {
+    display: none;
   }
-  #boot :is(span, i, .boot-chart) {
-    @apply block rounded-bar bg-fill-2;
+}
+#boot {
+  & .animate-skeleton {
+    @apply forced-colors:outline forced-colors:-outline-offset-1;
   }
-  #boot .boot-bar {
-    @apply relative flex h-52 flex-col justify-center gap-8 pl-32;
+  & .boot-bar {
+    @apply relative mx-gutter flex h-52 shrink-0 animate-skeleton flex-col justify-center gap-8;
+    /* Beside the panel the page's name has no button before it. */
+    padding-left: max(0px, 32px - var(--boot-panel, 0px));
     & > i {
-      @apply h-10 w-96;
+      @apply block h-10 w-96 rounded-bar bg-fill-2;
     }
     & > i:first-child {
-      @apply absolute left-0 size-16;
+      @apply absolute left-0 h-16;
+      width: max(0px, 16px - var(--boot-panel, 0px));
     }
     & > :is(i:nth-child(2), i:last-child) {
       display: none;
     }
   }
-  #boot .boot-figures {
-    @apply grid grid-cols-2 gap-x-8 gap-y-16 px-12 pt-12;
-    @media (width >= 748px) {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-    & > span {
-      @apply h-40 w-96 bg-fill-1;
-    }
+  & .boot-rows {
+    padding-top: 8px;
   }
-  #boot .boot-chart {
-    @apply mt-48 h-160 rounded-group bg-fill-1;
+  & .boot-board {
+    @apply min-h-0 flex-1 overflow-hidden;
   }
-  #boot .boot-rows {
-    @apply flex flex-col pt-16;
-    & > span {
-      @apply flex h-44 flex-col justify-center gap-10 bg-transparent max-sm:h-56;
-    }
-    & i {
-      @apply h-8 w-160;
-    }
-    & i:last-child {
-      @apply h-6 w-112 bg-fill-1 sm:hidden;
-    }
-    & > :nth-child(even) i {
-      @apply w-120;
-    }
+}
+/* The app for Mac with the page's line across its window puts the outline beside its own rail, with the gutter but without the panel,
+   until the sidebar stands (shell.css there). From then on it is placed here, over the sidebar that is there already. */
+:root[data-shell-beside][data-shell-card] #boot {
+  & > * {
+    margin-inline: calc(var(--boot-panel, 0px) - 24px) -24px;
   }
-  :root[data-boot="list"] #boot :is(.boot-figures, .boot-chart) {
+  & > .boot-bar {
+    margin-inline: 0;
+  }
+  & > .boot-filters {
+    margin-top: 8px;
+  }
+}
+:root[data-boot][data-shell-beside][data-shell-card]:has([data-app-frame="screen"]) #boot {
+  padding: 0 32px 0 calc(var(--k-shell-rail) + 24px);
+  bottom: var(--k-shell-inset);
+  background: none;
+  &::before,
+  &::after,
+  & .boot-bar > :first-child {
     display: none;
   }
+  & .boot-bar {
+    height: var(--k-shell-titlebar);
+    padding-left: calc(var(--k-shell-leading) - var(--k-shell-rail) - 24px);
+  }
+}
+/* The panel stands beside the page from 960px on where the person chose it, and from 1080px on where they chose nothing. */
+@media (width >= 960px) {
+  :root[data-boot-panel="shown"] {
+    --boot-panel: var(--boot-width);
+  }
+}
+@media (width >= 1080px) {
+  :root[data-boot-panel=""] {
+    --boot-panel: var(--boot-width);
+  }
+}
+:root:not([data-boot-banner]) #boot .boot-banner {
+  display: none;
+}
+/* Only an overview has its board, and a list what src/boot.js says of it; any other page has just its name, and settings have theirs
+   where nothing can stand for it yet, except on a phone. Beside the sidebar the tabs stand on the name's own line, where nothing waits
+   for them. */
+:root[data-boot="settings"] #boot .boot-bar,
+:root:not([data-boot="overview"]) #boot .boot-board,
+:root:not([data-boot~="filters"]) #boot .boot-filters,
+:root:not([data-boot~="head"]) #boot .boot-head,
+:root:not([data-boot~="group"]) #boot .boot-group,
+:root:not([data-boot~="marks"]) #boot .boot-mark,
+:root:not([data-boot~="rows"]) #boot .boot-rows,
+#boot .boot-tabs {
+  display: none;
 }
 @variant phone {
   :root[data-boot] #boot {
-    @apply bg-panel px-16 pb-0 sm:px-24;
+    @apply bg-panel p-0;
+    --boot-panel: 0px;
     padding-top: env(safe-area-inset-top, 0px);
     &::before,
     &::after {
       display: none;
     }
   }
-  #boot .boot-bar {
-    @apply h-48 pl-32;
+  :root[data-boot~="tabs"] #boot .boot-tabs {
+    display: flex;
+  }
+  /* What stands over a list starts 8px under the bar, and the list right after it. */
+  :root:is([data-boot~="filters"], [data-boot~="rows"]) #boot .boot-bar {
+    margin-bottom: 8px;
+  }
+  #boot .boot-rows {
+    padding-top: 0;
+  }
+  :root[data-boot] #boot .boot-bar {
+    @apply flex h-48;
     /* The menu button's two lines, where the bar will have them. */
     & > i:nth-child(-n + 2) {
       @apply absolute top-20 left-2 block h-2 w-12;
@@ -99,15 +146,6 @@
     & > i:last-child {
       @apply block h-6 w-120 bg-fill-1;
     }
-  }
-  #boot .boot-figures {
-    @apply grid-cols-2;
-  }
-  #boot .boot-rows > span {
-    @apply h-56;
-  }
-  #boot .boot-rows i:last-child {
-    display: block;
   }
 }
 

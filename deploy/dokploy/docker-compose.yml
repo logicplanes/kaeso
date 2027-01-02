@@ -10,7 +10,7 @@ x-logging: &logging
 
 services:
   edge:
-    image: ghcr.io/logicplanes/kaeso-console:0.12.7
+    image: ghcr.io/logicplanes/kaeso-console:0.12.9
     restart: unless-stopped
     command: ["kaeso-edge"]
     security_opt: [no-new-privileges:true]
@@ -40,7 +40,7 @@ services:
         condition: service_healthy
 
   gateway:
-    image: ghcr.io/logicplanes/kaeso-gateway:0.12.7
+    image: ghcr.io/logicplanes/kaeso-gateway:0.12.9
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
@@ -85,7 +85,7 @@ services:
         condition: service_started
 
   console:
-    image: ghcr.io/logicplanes/kaeso-console:0.12.7
+    image: ghcr.io/logicplanes/kaeso-console:0.12.9
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
@@ -135,7 +135,7 @@ services:
       retries: 30
 
   clickhouse:
-    image: clickhouse/clickhouse-server:26.3.79.6-alpine@sha256:54ca961b1102d35fae7d226e7917efced0cdfc110b94a12ea44e3bc8812668ca
+    image: clickhouse/clickhouse-server:26.3.85.2-alpine@sha256:fe95c7062720a9b15ba202a45be06e496df605d23e9680c58896fce77c6e1015
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]

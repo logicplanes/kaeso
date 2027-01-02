@@ -23,6 +23,9 @@ const CODES = [
   "org_scheduled",
   "throttled",
   "cannot_confirm",
+  "not_asked_again",
+  "link_needs_sign_in",
+  "other_address",
 ];
 
 describe("single sign-on error codes", () => {

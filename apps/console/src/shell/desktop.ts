@@ -15,11 +15,17 @@ export interface DesktopUpdates {
   version: string;
 }
 
+/** An install this app runs on its own computer and updates itself, as it has no updater. Nothing in every other window. */
+export interface DesktopInstall {
+  automatic: boolean;
+}
+
 interface DesktopShell {
   platform: "macos" | "windows" | "linux";
   post: (message: Record<string, unknown>) => void;
   appearance?: DesktopAppearance;
   updates?: DesktopUpdates;
+  install?: DesktopInstall;
 }
 
 const EVENT = "kaeso:shell";
@@ -92,6 +98,19 @@ export function chooseAutomaticUpdates(automatic: boolean) {
 
 export function checkForUpdates() {
   desktopShell()?.post({ type: "check-for-updates" });
+}
+
+export function chooseInstallUpdates(automatic: boolean) {
+  desktopShell()?.post({ type: "install", automatic });
+}
+
+/** The app then shows how the update goes, and comes back to the console of the new version. */
+export function updateInstall() {
+  desktopShell()?.post({ type: "update-install" });
+}
+
+export function useDesktopInstall(): DesktopInstall | undefined {
+  return useSyncExternalStore(subscribe, () => desktopShell()?.install);
 }
 
 export function useDesktopUpdates(): DesktopUpdates | undefined {

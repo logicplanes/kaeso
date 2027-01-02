@@ -67,6 +67,27 @@ describe("organization audit log", () => {
     expect(await rowOf("test.othernone")).toHaveTextContent("robot");
   });
 
+  it("shows the address beside people with the same name", async () => {
+    signedIn();
+    orgData([
+      event("grace", { kind: "user", id: OTHER_USER }, null, null),
+      event("namesake", { kind: "user", id: "usr_namesake" }, null, null),
+      event("system", { kind: "system" }, "user", OTHER_USER),
+    ]);
+    on(
+      "GET",
+      "orgs/:org/members",
+      paged([
+        member({ user: { id: OTHER_USER, name: "Grace Hopper", email: "grace@example.com" } }),
+        member({ user: { id: "usr_namesake", name: "Grace Hopper", email: "namesake@example.com" } }),
+      ]),
+    );
+    await renderApp(PATH);
+    await waitFor(async () => expect(await rowOf("test.grace")).toHaveTextContent("Grace Hopper (grace@example.com)"));
+    expect(await rowOf("test.namesake")).toHaveTextContent("Grace Hopper (namesake@example.com)");
+    expect(await rowOf("test.system")).toHaveTextContent("Grace Hopper (grace@example.com)");
+  });
+
   it("names and links what each change was made to", async () => {
     signedIn();
     const system = { kind: "system" };

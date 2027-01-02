@@ -4,6 +4,65 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.12.9] - 2027-01-02
+
+Single sign-on asks for a fresh sign-in after sign-out and rejects an answer for someone other than the address entered; on shared computers, sign out at the provider too when it never asks again, as with Google. Names supplied by an organization's identity provider or directory cannot be changed in Kaeso and are taken over at every single sign-on and every SCIM change. Members with own-key permissions gain access to their project's API keys page, while people with View all keys keep the same page. The console keeps a page-shaped loading outline across phone, tablet and desktop screens.
+
+**Contributors:** @dvnold, @river-bank (first contribution)
+
+**Full changes:** [v0.12.8...v0.12.9](https://github.com/logicplanes/kaeso/compare/v0.12.8...v0.12.9)
+
+### Changed
+
+- The console keeps one outline in the shape of the coming page from the first moment until it is ready, on phones, tablets and desktops in light and dark; a person who isn't signed in doesn't see a page's outline before sign-in is known. Code for menus, search and other later interactions waits until the first page is ready, five seconds pass or someone interacts. Models rows still come 40 px lower than outlined when narrow filters wrap to two lines, and a release banner still moves the board down the first time it appears. ([#2519](https://github.com/logicplanes/kaeso/pull/2519))
+
+#### Documentation
+
+- The `README.md` shows routes, current Analytics and the Kaeso app, and presents ways to start on a server, a platform or your own computer. It removes the chart of Kaeso's own versions; those runs remain on the benchmarks page. ([#2556](https://github.com/logicplanes/kaeso/pull/2556))
+
+### Fixed
+
+- Members with Create own keys or Manage own keys can open the project's API keys page and see their own keys in that project. Without View all keys, the list is headed Your keys and omits the owner column, owner filter and identity provider tokens; the gateway still refuses the project's full key list. The page is unchanged for people with View all keys, and gateway routes, rights and checks are unchanged. ([#2555](https://github.com/logicplanes/kaeso/pull/2555))
+
+### Security
+
+- After a sign-out, single sign-on asks the identity provider to sign the person in again, with `prompt=login` and `max_age=0` over OpenID Connect and `ForceAuthn` over SAML, and an answer for another person than the address entered signs nobody in. Before, the next person at a shared computer could be signed in to the previous person's account through the provider's continuing session; some providers, Google among them, never ask again, so there only the address entered is signed in and you should sign out at the provider too on a shared computer. Linking an account asks for a new sign-in as well. ([GHSA-f23h-fwfp-x2j3](https://github.com/logicplanes/kaeso/security/advisories/GHSA-f23h-fwfp-x2j3))
+- A name that an organization's identity provider or directory supplies for an account it manages can't be changed in Kaeso, and is taken over at every single sign-on and every change over SCIM. `GET /platform/v1/me` says so in `name_managed`, and `PATCH /platform/v1/me` refuses another name with `permission_denied`. People with the same name have their address beside it in Analytics, the list of API keys and the audit log. One migration adds two columns.
+
+## [0.12.8] - 2027-01-01
+
+Analytics lists and exports name every group within response limits, and filters offer every value for the selected period. Grok 5 requests covered by the output limit reserve the requested amount for budgets and token rates, while requests with provider-run tools, files or provider-kept conversations retain the model limit. The Kaeso app's console gains update controls for local installs without an updater; existing installs need one update through the app's instance list or `kaeso update` first.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.12.7...v0.12.8](https://github.com/logicplanes/kaeso/compare/v0.12.7...v0.12.8)
+
+### Changed
+
+- Analytics lists, opened groups and exports, including exports from tiles, name every group, while tiles still keep small groups together; filters offer every value for the period with search, and cost and Change columns no longer cut off text. `usage/split` accepts `top` and `then_top` up to 500 instead of 20 and 12; `also` includes a named group, however small, as one of `top`. `other` remains beyond 500 groups or the 50,000 steps per answer (500 groups over 100 days, or 125 over 400 days), and access stays limited to the caller's organization or project. ([#2549](https://github.com/logicplanes/kaeso/pull/2549))
+- Announcements stay open and unseen until Close, Next or Escape, rather than closing when you press outside or follow their button. The button opens its page in a separate tab, leaving the announcement open when you return. Closing the tab instead still shows the announcement next time, and What's new in Kaeso closes as before. ([#2551](https://github.com/logicplanes/kaeso/pull/2551))
+- Six Rust packages move to newer versions: `tokio` 1.55.1, `uuid` 1.30.1, `thiserror` 2.0.30, `rustix` 1.1.7, `zip` 9.10.1 and `keyring-core` 1.1.1. There is no user-visible change. ([#2536](https://github.com/logicplanes/kaeso/pull/2536))
+- Evaluations check answers against schemas with `jsonschema` 0.67.0 instead of 0.66.1. Patterns containing an escaped surrogate in a character class no longer match the wrong characters; the usual case is unchanged. ([#2538](https://github.com/logicplanes/kaeso/pull/2538))
+- Fourteen JavaScript packages move to newer minor or patch versions, with no user-visible or security change. Vite, `@vitejs/plugin-react`, `@base-ui/react` and `shiki` stay at their existing versions. ([#2539](https://github.com/logicplanes/kaeso/pull/2539))
+
+#### Documentation
+
+- The `README.md` and Performance page show the 1 January 2027 benchmark of Kaeso 0.12.7 beside seven other gateways, listing every measure where others lead in every round. Agentgateway 1.9.0 leads at full load with 8,841 requests per second to Kaeso's 8,407 on two cores. The 0.12.2 results remain available, and benchmark and release guidance now says a stable release can be measured against its predecessor, rather than that every one is. ([#2552](https://github.com/logicplanes/kaeso/pull/2552))
+
+#### Self-hosting
+
+- New installs and updates run the newest patch of the ClickHouse long-term version Kaeso uses across the Compose package, Helm chart and Coolify, Dokploy and CapRover templates. Updating restarts ClickHouse once; its data stays unchanged. ([#2535](https://github.com/logicplanes/kaeso/pull/2535))
+- Gateway and updater builds use a refreshed Rust 1.100.1 build image with Debian updates. Rust stays at 1.100.1, and the image the finished programs run in is unchanged. ([#2542](https://github.com/logicplanes/kaeso/pull/2542))
+
+### Fixed
+
+- Budgets and token rates reserve the requested output limit for Grok 5, which counts reasoning in that limit, instead of reserving 128,000 tokens for every request. Requests with a tool SpaceX runs or a file, and conversations SpaceX keeps, still reserve the model's own limit because the request limit does not apply; older Grok models and every other provider are unchanged. ([#2550](https://github.com/logicplanes/kaeso/pull/2550))
+- For an install running on this computer without an updater, the Kaeso app's Updates page offers Update now and automatic or manual updates, keeping the choice in sync with the app's instance list; in a browser, it points to `kaeso update` and omits the update window and history. Installs from before this release need one update through the app's instance list or `kaeso update` before their console knows; Linux installs with an updater keep it, its window and its history. `GET /platform/v1/instance/updates` reports `local` in `installed_with` for such local installs, and `KAESO_UPDATES_INSTALLED_WITH` accepts `local`. ([#2553](https://github.com/logicplanes/kaeso/pull/2553))
+
+#### Console
+
+- Pressing the account picture or organization while the console's menu code is still loading opens the menu once the code is ready and the press has ended, instead of closing it again on release. A press that leaves the button before it ends opens nothing. ([#2548](https://github.com/logicplanes/kaeso/pull/2548))
+
 ## [0.12.7] - 2027-01-01
 
 Usage journal batching now counts time spent waiting behind a previous write, and operators can track successful sync latency. ChatGPT limit errors say the plan has reached a usage limit or Kaeso has used up its share, and a Business member limit is no longer treated as a rate limit that passes within minutes. An earlier provider sign-in no longer closes the key form after you switch methods, and table checkboxes select the right row after a removal.
@@ -3519,7 +3578,9 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.7...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.9...HEAD
+[0.12.9]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.9
+[0.12.8]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.8
 [0.12.7]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.7
 [0.12.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.6
 [0.12.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.5

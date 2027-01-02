@@ -103,6 +103,24 @@ final class ShellScriptTests: XCTestCase {
         XCTAssertEqual(notUpdating.string("typeof kaesoShell.updates"), "undefined")
     }
 
+    func testAnInstallTheAppUpdatesSaysSoOnItsOwnPagesAlone() throws {
+        let page = try ShellPage()
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, install: ShellInstall(automatic: false), instance: instance, stylesheet: ""))
+        XCTAssertEqual(page.json("kaesoShell.install"), #"{"automatic":false}"#)
+        try page.run(ShellScript.installEvent(ShellInstall(automatic: true), at: instance))
+        XCTAssertEqual(page.json("kaesoShell.install"), #"{"automatic":true}"#)
+        try page.run(ShellScript.installEvent(nil, at: instance))
+        XCTAssertEqual(page.string("typeof kaesoShell.install"), "undefined", "it has an updater of its own now")
+        try page.run(ShellScript.installEvent(ShellInstall(automatic: false), at: instance))
+        XCTAssertEqual(page.json("kaesoShell.install"), #"{"automatic":false}"#, "the command found it after the page began")
+
+        let elsewhere = try ShellPage()
+        try elsewhere.run(ShellScript.source(geometry: geometry, appearance: appearance, install: ShellInstall(automatic: true), instance: URL(string: "http://localhost:8099")!, stylesheet: ""))
+        XCTAssertEqual(elsewhere.string("typeof kaesoShell.install"), "undefined")
+        try elsewhere.run(ShellScript.installEvent(ShellInstall(automatic: true), at: URL(string: "http://localhost:8099")!))
+        XCTAssertEqual(elsewhere.string("typeof kaesoShell.install"), "undefined")
+    }
+
     func testTheChoiceFollowsTheApp() throws {
         let page = try ShellPage()
         try page.run(ShellScript.source(geometry: geometry, appearance: appearance, updates: ShellUpdates(automatic: true, version: "1.4.2"), instance: instance, stylesheet: ""))

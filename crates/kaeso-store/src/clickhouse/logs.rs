@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use clickhouse::Row;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -682,10 +684,11 @@ pub async fn main_errors(
 }
 
 /// How the request log is split: as [`crate::pg::usage::Split`], also by what only it knows.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct LogSplit {
     pub by: TimelineGroup,
     pub top: u32,
+    pub also: Option<String>,
     pub then: Option<TimelineGroup>,
     pub then_top: u32,
     pub top_by: TopBy,
@@ -796,7 +799,7 @@ pub async fn split(
     let mut sql = format!(
         "SELECT split, part, groups, parts FROM (SELECT split, part, \
          uniqExact(split) OVER () AS groups, count() OVER (PARTITION BY split) AS parts, \
-         dense_rank() OVER (ORDER BY size DESC, split) AS place, \
+         dense_rank() OVER (ORDER BY has(?, split) DESC, size DESC, split) AS place, \
          row_number() OVER (PARTITION BY split ORDER BY greatest(size_now, size_before) DESC, part) AS part_place \
          FROM (SELECT split, part, size_now, size_before, greatest(sum(size_now) OVER (PARTITION BY split), \
          sum(size_before) OVER (PARTITION BY split)) AS size FROM (SELECT {keys}, sum(n) AS size_now, \
@@ -806,7 +809,11 @@ pub async fn split(
         size_now = split.size(now),
         size_before = split.size(&format!("NOT ({now})")),
     );
-    let mut binds = vec![Bind::Millis(from), Bind::Millis(from)];
+    let mut binds = vec![
+        Bind::Strs(split.also.iter().cloned().collect()),
+        Bind::Millis(from),
+        Bind::Millis(from),
+    ];
     inside(&mut sql, &mut binds);
     sql.push_str(&format!(
         " GROUP BY {}) GROUP BY split, part))) WHERE place <= ? AND part_place <= ?",
@@ -823,6 +830,7 @@ pub async fn split(
     groups.sort_unstable();
     groups.dedup();
     let paths: Vec<String> = listed.iter().map(|l| path(&l.split, &l.part)).collect();
+    let parts: HashMap<&String, u64> = listed.iter().map(|l| (&l.split, l.parts)).collect();
 
     let mut sql = format!(
         "SELECT start_unix, toUInt32(indexOf(?, k.split)) AS split, toUInt32(indexOf(?, k.path)) AS part, \
@@ -858,7 +866,6 @@ pub async fn split(
         .filter_map(|r| {
             let start = OffsetDateTime::from_unix_timestamp(r.start_unix).ok()?;
             let group = place(r.split).and_then(|n| groups.get(n)).cloned();
-            let of_group = listed.iter().find(|l| Some(&l.split) == group.as_ref());
             // Which of the periods it is of, and whether it is over, the steps say.
             let part = SplitPart {
                 at: time::PrimitiveDateTime::new(start.date(), start.time()),
@@ -868,7 +875,11 @@ pub async fn split(
                     .and_then(|n| listed.get(n))
                     .map(|l| l.part.clone()),
                 groups: listed.first().map_or(0, |l| whole(l.groups)),
-                parts: of_group.map(|l| whole(l.parts)),
+                parts: group
+                    .as_ref()
+                    .and_then(|g| parts.get(g))
+                    .copied()
+                    .map(whole),
                 split: group,
                 requests: whole(r.requests),
                 errors: whole(r.errors),

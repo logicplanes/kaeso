@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Announcement, Dashboard, isReleaseArtSpec, releaseArtFor, releaseArtHue } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
+import { writeStored } from "~/storage";
 import { ReleaseBannerPending, ReadWhatsNew, useReleases } from "./release-banner-pending";
 import { dismissRelease, dismissedRelease } from "./release-dismissed";
 
@@ -22,8 +23,13 @@ export function ReleaseBanner() {
   const { loading, none, releases, running } = useReleases();
   const [dismissed, setDismissed] = useState(dismissedRelease);
   const latest = releases[0];
+  const stands = !none && !!latest && latest.version !== dismissed;
+  // The next visit's outline keeps its room (src/boot.js, page-pending.tsx).
+  useEffect(() => {
+    if (!loading) writeStored("kaeso:release-banner", stands ? "1" : null);
+  }, [loading, stands]);
   if (loading) return <ReleaseBannerPending />;
-  if (none || !latest || latest.version === dismissed) return null;
+  if (!stands) return null;
   const art = isReleaseArtSpec(latest.art) ? latest.art : releaseArtFor(latest.version);
   const isNew = latest.version !== running?.version;
   return (

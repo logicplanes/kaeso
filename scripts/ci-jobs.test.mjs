@@ -72,7 +72,7 @@ const READ_BY = {
     "crates/kaeso-server/tests/server/fixtures/sources/http-example.json",
   ],
   deploy: ["crates/kaeso-cli/packaging/install.sh", "apps/console/public/favicon.svg", "apps/console/vite.config.ts"],
-  node: ["crates/kaeso-updater/src/compose_cli.rs"],
+  node: ["crates/kaeso-updater/src/compose_cli.rs", "crates/kaeso-core/tests/coding_apps/types.json"],
   ui: [
     "apps/console/src/main.tsx",
     "apps/docs/src/main.tsx",

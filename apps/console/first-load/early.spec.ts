@@ -16,8 +16,8 @@ interface Opened {
   kB: number;
 }
 
-/** Opens a page and holds the gateway's answers back until nothing more is asked for; then all of them come, which is one round. */
-async function opened(browser: Browser, answers: Answers, page: Page): Promise<Opened> {
+/** Opens a page and holds the gateway's answers back until nothing more has been asked for this long; then all of them come, which is one round. */
+async function opened(browser: Browser, answers: Answers, page: Page, quiet = 400): Promise<Opened> {
   answers.serve(ORIGIN + page.path, true);
   const context = await browser.newContext();
   const tab = await context.newPage();
@@ -46,7 +46,7 @@ async function opened(browser: Browser, answers: Answers, page: Page): Promise<O
   let rounds = 0;
   while (!(await content.isVisible())) {
     if (Date.now() - moved > 15_000) throw new Error(`${page.name} stands still without "${page.shows}" after ${rounds} rounds`);
-    if (held.length && !files && Date.now() - moved > 400) {
+    if (held.length && !files && Date.now() - moved > quiet) {
       rounds++;
       for (const go of held) go();
       held = [];
@@ -64,6 +64,22 @@ async function opened(browser: Browser, answers: Answers, page: Page): Promise<O
   return { rounds, asked, left, code: before, kB: before.reduce((sum, path) => sum + packed(path), 0) / 1024 };
 }
 
+function noMoreCode(page: Page, code: string[], kB: number): void {
+  const most = CODE[page.name];
+  if (!most) return;
+  const heaviest = code.sort((a, b) => packed(b) - packed(a)).map((path) => `${(packed(path) / 1024).toFixed(1)} kB ${path}`);
+  expect(Math.round(kB), `kB of code before the content, in ${code.length} files:\n${heaviest.join("\n")}`).toBeLessThanOrEqual(most.kB);
+  expect(code.length, "files of code before the content").toBeLessThanOrEqual(most.files);
+}
+
+// On a slow line the console stands before its page does. What it loads for later then takes the line from that page.
+for (const page of PAGES.filter(({ name }) => /overview|logs/.test(name)))
+  test(`${page.name}: what is for later waits for the content also where the answers take seconds`, async ({ browser, answers, browserName }) => {
+    test.skip(browserName !== "chromium", "What the console asks for is the same in every browser.");
+    const { code, kB } = await opened(browser, answers, page, 2500);
+    noMoreCode(page, code, kB);
+  });
+
 for (const page of [...PAGES, ...NAMED].filter(({ name }) => name in ROUNDS))
   test(`${page.name}: its content waits for no more rounds of answers and no more code than it needs, and nothing is asked twice`, async ({
     browser,
@@ -74,12 +90,7 @@ for (const page of [...PAGES, ...NAMED].filter(({ name }) => name in ROUNDS))
     const { rounds, asked, left, code, kB } = await opened(browser, answers, page);
     expect(answers.missing(), "not answered by src/test/first-load.ts").toEqual([]);
     expect(rounds, asked.join("\n")).toBeLessThanOrEqual(ROUNDS[page.name] ?? 0);
-    const most = CODE[page.name];
-    if (most) {
-      const heaviest = code.sort((a, b) => packed(b) - packed(a)).map((path) => `${(packed(path) / 1024).toFixed(1)} kB ${path}`);
-      expect(Math.round(kB), `kB of code before the content, in ${code.length} files:\n${heaviest.join("\n")}`).toBeLessThanOrEqual(most.kB);
-      expect(code.length, "files of code before the content").toBeLessThanOrEqual(most.files);
-    }
+    noMoreCode(page, code, kB);
     expect(
       asked.filter((each, i) => asked.indexOf(each) !== i),
       "asked twice",

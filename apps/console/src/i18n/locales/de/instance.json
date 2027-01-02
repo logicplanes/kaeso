@@ -571,5 +571,13 @@
   "instance.announcements.turnedOff": "Ankündigungen von Kaeso sind für alle aus",
   "instance.announcements.turnedOn": "Ankündigungen von Kaeso werden wieder gezeigt",
   "instance.announcements.offHint": "Niemand sieht welche, und es werden keine geholt.",
-  "instance.announcements.failed": "Der Schalter für Ankündigungen konnte nicht geladen werden"
+  "instance.announcements.failed": "Der Schalter für Ankündigungen konnte nicht geladen werden",
+  "instance.updates.appNote": "Die App installiert sie, sobald sie 10 Minuten im Hintergrund war.",
+  "instance.updates.computerTitle": "Auf seinem Computer",
+  "instance.updates.aboutLocal": "Weitere Wege zum Update",
+  "instance.updates.majorLocal": "Sie kann ändern, worauf sich Ihre Apps verlassen. Lesen Sie zuerst die Upgrade-Anleitung.",
+  "instance.updates.stepsLocal": "Ein Release auf dem Weg verlangt ihn. Welcher es ist, sagt die Upgrade-Anleitung.",
+  "instance.updates.nextApp": "Die App installiert es, sobald sie 10 Minuten im Hintergrund war",
+  "instance.updates.nextRestarts": "Wartet auf Sie; Kaeso startet dafür neu",
+  "instance.updates.nextComputer": "Wird auf dem Computer aktualisiert, auf dem Kaeso läuft; von hier wird nichts installiert"
 }

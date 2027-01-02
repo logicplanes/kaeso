@@ -40,7 +40,7 @@ describe("the console at start in an app that still offers tabs", () => {
     const shape = document.createElement("div");
     shape.id = "boot";
     document.body.append(root, shape);
-    document.documentElement.dataset["boot"] = "list";
+    document.documentElement.dataset["boot"] = "tabs rows";
     await import("./main");
     expect(await screen.findByText(account["account.deleteHint"], {}, { timeout: 10_000 })).toBeInTheDocument();
     expect(shape.isConnected).toBe(false);

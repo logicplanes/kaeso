@@ -886,5 +886,6 @@
   "kaeso.archiveKey.countedLimits": "{count, plural, one {# eigenes Limit entfällt} other {# eigene Limits entfallen}}.",
   "kaeso.archiveKey.final": "Das ist endgültig; der Verlauf bleibt.",
   "kaeso.archiveKey.token": "Apps, die sich über {name} anmelden, haben sofort keinen Zugriff mehr.",
-  "kaeso.archiveKey.history": "Der Verlauf bleibt."
+  "kaeso.archiveKey.history": "Der Verlauf bleibt.",
+  "kaeso.party.withAddress": "{name} ({email})"
 }

@@ -1344,5 +1344,9 @@
   "errors.usageHoursGroups": "小时数据不区分 `route` 和 `billed_to`；请改用 `day`。",
   "errors.usageSplitThen": "`then` 须按 `by` 和时间以外的内容拆分。",
   "errors.usageSplitLogRange": "从请求日志拆分时最多涵盖 90 天。",
-  "errors.share.noParts": "此类链接没有可以省略的部分。"
+  "errors.share.noParts": "此类链接没有可以省略的部分。",
+  "errors.ssoNotAskedAgain": "身份提供商没有再次询问您；请在那里退出登录，或在 Kaeso 中输入您的地址。",
+  "errors.ssoOtherAddress": "身份提供商返回的是另一个地址；请在那里退出登录，或输入那个地址。",
+  "errors.ssoLinkNeedsSignIn": "关联账户需要在身份提供商处重新登录；请先在那里退出登录，然后再次关联。",
+  "errors.managedName": "此名称由您的组织管理；请在其身份提供商处更改。"
 }

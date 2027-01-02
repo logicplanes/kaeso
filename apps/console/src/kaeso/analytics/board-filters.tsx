@@ -8,7 +8,8 @@ import type { Only } from "./address";
 import type { Named } from "./names";
 import { splitName } from "./words";
 
-const CHOICES = 20;
+// Every one can be chosen, as far as the gateway lists them; the menu has a search.
+const CHOICES = 500;
 
 type NameOf = (by: SplitBy, id: string, given?: string | null) => Named;
 

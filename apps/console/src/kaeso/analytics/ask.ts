@@ -13,8 +13,8 @@ import type { Measure } from "./measures";
 // What fits a board, both levels; the answer folds the rest into `other`.
 const TILES = 20;
 const FIELDS = 8;
-// Of one group alone the answer has room for more of its parts.
-const ROWS = 12;
+// A list names every one; the gateway lists no more than these.
+const ROWS = 500;
 const WEEKS_FROM = 93;
 const MONTHS_FROM = 549;
 // How far back hours are kept, a day less than the gateway keeps them, and what is only counted by day.
@@ -58,7 +58,8 @@ export function askOf(asked: SplitBy, search: BoardSearch, project: string | und
   const list = search.view === "list";
   // Which ones are small is known only where tiles are drawn; a list has them all.
   const open = list && search.open === SMALL ? undefined : search.open;
-  const alone = list && open && COUNTED.includes(by as CountedBy) ? { [by]: open } : undefined;
+  const within = list && !!open;
+  const alone = within && COUNTED.includes(by as CountedBy) ? { [by]: open } : undefined;
   const hours =
     from >= shiftDay(today(), -HOURS_REACH) &&
     ![by, ...(list && !open ? [] : [into]), ...Object.keys(search.only ?? {})].some((x) => BY_DAY.includes(x as SplitBy));
@@ -67,13 +68,22 @@ export function askOf(asked: SplitBy, search: BoardSearch, project: string | und
     to,
     step: stepOf(days, hours),
     by: far === by ? usual : by,
-    ...(far || (list && !open) ? {} : { then: into, then_top: alone ? ROWS : FIELDS }),
-    top: alone ? 1 : TILES,
+    ...(far || (list && !open) ? {} : { then: into, then_top: within ? ROWS : FIELDS }),
+    top: within ? 1 : list ? ROWS : TILES,
+    // What a list led to may be too small for a tile of its own.
+    ...(open && open !== SMALL && !alone ? { also: open } : {}),
     top_by: measure,
     ...(list && reaches && sight.seesLog && !isLogged(by) ? { times: true as const } : {}),
     ...(search.only || alone ? { only: { ...search.only, ...alone } } : {}),
   };
   return { ...span, by, usual, measure, reaches, choices, first, into, far, open, ask };
+}
+
+/** The same question without the open group where the answer that is there already has it: a tile opens at once, and nothing is asked anew. */
+export function unlessThere(client: QueryClient, org: string, project: string | undefined, ask: SplitAsk): SplitAsk {
+  const { also, ...plain } = ask;
+  const there = also !== undefined && client.getQueryData(usageSplitQuery(org, project, plain).queryKey);
+  return there && there.groups.some((g) => g.key === also) ? plain : ask;
 }
 
 /** Asks for the board of an address before its page is drawn. */
@@ -92,5 +102,6 @@ export async function prefetchBoard(
     : { showCost: rights.has("costs.org.view"), seesSources: true, seesLog: session.request_logs };
   const span = search.period === "all" ? await client.ensureQueryData(usageSpanQuery(org, project)).catch(() => undefined) : undefined;
   if (search.period === "all" && !span) return;
-  await client.prefetchQuery(usageSplitQuery(org, project, askOf(by, search, project, sight, span?.first_day).ask));
+  const { ask } = askOf(by, search, project, sight, span?.first_day);
+  await client.prefetchQuery(usageSplitQuery(org, project, unlessThere(client, org, project, ask)));
 }

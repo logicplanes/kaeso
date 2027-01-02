@@ -1,7 +1,7 @@
 import { useEffect, useReducer } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { AppFrame, AppSidebar, TooltipProvider } from "@logicplanes/kaeso-ui";
-import { lazyModule, preload } from "@logicplanes/kaeso-ui/utils";
+import { idleAfter, lazyModule, preload } from "@logicplanes/kaeso-ui/utils";
 import { RecentSignInHost } from "~/auth/recent-sign-in";
 import { SsoErrorHost } from "~/auth/sso-error-host";
 import { ConsoleSidebar } from "./app-sidebar";
@@ -13,7 +13,7 @@ import { Late, sayPartIsMissing } from "~/shell/late";
 import { lazyReady } from "~/shell/lazy-ready";
 import "./early-keys";
 import { fetched } from "./route-file";
-import { lookForStill, stillAtTheLatest, whenStill } from "./still";
+import { lookForStill, stillAtTheLatest, wellAfterDrawn, whenDrawn, whenStill } from "./still";
 import { ViewAsHost } from "./view-as-host";
 import { later } from "./use-phone";
 import { WhatsNewHost } from "./whats-new-host";
@@ -22,8 +22,15 @@ import { ShownPage, ShownPlace } from "./shown-place";
 // Under this the panel would leave the page less than the 768px it has always had, so it starts hidden.
 const PANEL_FROM = 1080;
 
-// Not with the listeners, which wait: Back may be pressed right after the first dialog opens, and must not lose a key that is shown once.
-const BackClosesLayers = lazyReady(() => import("./back-closes-layers").then((m) => m.default));
+// What waits for an idle browser waits for the first page too, which on a slow line comes long after the shell and needs all of it.
+idleAfter(whenDrawn());
+
+// Not with the listeners, which wait longer: Back may be pressed right after the first dialog opens, and must not lose a key that is shown once.
+const BackClosesLayers = lazyReady(() =>
+  whenDrawn()
+    .then(() => import("./back-closes-layers"))
+    .then((m) => m.default),
+);
 const ShellListeners = lazyReady(() =>
   whenStill()
     .then(() => import("./listeners"))
@@ -61,10 +68,7 @@ function useStill() {
 
 export function AppShell() {
   useStill();
-  useEffect(() => {
-    const timer = setTimeout(() => preload(settingsSidebar), later());
-    return () => clearTimeout(timer);
-  }, []);
+  useEffect(() => wellAfterDrawn(() => preload(settingsSidebar), later()), []);
   return (
     <TooltipProvider>
       <ShownPlace>

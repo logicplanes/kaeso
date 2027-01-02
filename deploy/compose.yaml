@@ -8,7 +8,7 @@ x-logging: &logging
 
 services:
   caddy-init:
-    image: ghcr.io/logicplanes/kaeso-console:0.12.7
+    image: ghcr.io/logicplanes/kaeso-console:0.12.9
     restart: "no"
     user: "0:0"
     security_opt: [no-new-privileges:true]
@@ -64,7 +64,7 @@ services:
       - caddy_site:/site
 
   caddy:
-    image: ghcr.io/logicplanes/kaeso-console:0.12.7
+    image: ghcr.io/logicplanes/kaeso-console:0.12.9
     restart: unless-stopped
     user: "65532:65532"
     security_opt: [no-new-privileges:true]
@@ -108,7 +108,7 @@ services:
         condition: service_healthy
 
   gateway:
-    image: ghcr.io/logicplanes/kaeso-gateway:0.12.7
+    image: ghcr.io/logicplanes/kaeso-gateway:0.12.9
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
@@ -138,6 +138,7 @@ services:
       KAESO_SMTP_PASSWORD: ${KAESO_SMTP_PASSWORD:-}
       KAESO_SMTP_FROM: ${KAESO_SMTP_FROM:-Kaeso <kaeso@${KAESO_DOMAIN}>}
       KAESO_UPDATER_TOKEN: ${KAESO_UPDATER_TOKEN:-}
+      KAESO_UPDATES_INSTALLED_WITH: ${KAESO_UPDATES_INSTALLED_WITH:-compose}
       KAESO_TRUSTED_PROXIES: ${KAESO_TRUSTED_PROXIES:-127.0.0.0/8,::1/128,${EDGE_SUBNET:-172.30.83.0/24}}
       KAESO_SEARCH_ENGINES: ${KAESO_SEARCH_ENGINES:-false}
       KAESO_LOG_FORMAT: json
@@ -156,7 +157,7 @@ services:
         required: false
 
   console:
-    image: ghcr.io/logicplanes/kaeso-console:0.12.7
+    image: ghcr.io/logicplanes/kaeso-console:0.12.9
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
@@ -170,7 +171,7 @@ services:
     networks: [edge]
 
   updater-init:
-    image: ghcr.io/logicplanes/kaeso-console:0.12.7
+    image: ghcr.io/logicplanes/kaeso-console:0.12.9
     profiles: [updater]
     restart: "no"
     user: "0:0"
@@ -188,7 +189,7 @@ services:
       - updater:/state
 
   updater:
-    image: ghcr.io/logicplanes/kaeso-updater:0.12.7
+    image: ghcr.io/logicplanes/kaeso-updater:0.12.9
     profiles: [updater]
     restart: unless-stopped
     user: "65532:65532"
@@ -259,7 +260,7 @@ services:
   # Holds the Docker socket and checks the bodies docker-proxy passes on: what a new container,
   # pull, network, volume or copy may ask for.
   docker-filter:
-    image: ghcr.io/logicplanes/kaeso-updater:0.12.7
+    image: ghcr.io/logicplanes/kaeso-updater:0.12.9
     profiles: [updater]
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
@@ -318,7 +319,7 @@ services:
       retries: 30
 
   clickhouse:
-    image: clickhouse/clickhouse-server:26.3.79.6-alpine@sha256:54ca961b1102d35fae7d226e7917efced0cdfc110b94a12ea44e3bc8812668ca
+    image: clickhouse/clickhouse-server:26.3.85.2-alpine@sha256:fe95c7062720a9b15ba202a45be06e496df605d23e9680c58896fce77c6e1015
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]

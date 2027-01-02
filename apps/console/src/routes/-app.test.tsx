@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ALL_PROJECT_RIGHTS, ORG, PROJECT, project, signedIn, signedOut, whoAmI, withRights } from "~/test/fixtures";
+import { ORG, PROJECT, project, signedIn, signedOut, whoAmI, withRights, without } from "~/test/fixtures";
 import { methods } from "~/test/fixtures/public";
 import { listed } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
@@ -114,7 +114,7 @@ describe("a project that can't open", () => {
   });
 
   it("moves a person to a page they hold rights for", async () => {
-    signedIn({ projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "keys.all.view") });
+    signedIn({ projectRights: without("keys.all.view", "keys.own.create", "keys.own.manage") });
     on("GET", "orgs/:org/projects/:project/usage/span", { first_day: null, last_day: null });
     on("GET", "orgs/:org/projects/:project/usage", { data: [] });
     on("GET", "orgs/:org/projects/:project/models", { data: [] });

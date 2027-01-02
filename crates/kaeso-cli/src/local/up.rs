@@ -1271,6 +1271,12 @@ async fn switch(
         }
     });
     write_compose(&install.dir, &release.compose)?;
+    let settings = install.dir.join(install::ENV_FILE);
+    if let Some(env) = files::read(&settings)?
+        && let Some(env) = install::said_local(&String::from_utf8_lossy(&env))
+    {
+        files::replace(&settings, env.as_bytes())?;
+    }
     let was = from.map_or_else(
         || tr!("its release", "ihrem Release", "原版本"),
         Version::to_string,

@@ -4,7 +4,7 @@ import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
 import { keptWhileReadOnly } from "~/auth/rights";
 import { membershipsQuery, projectRightsQuery, sessionQuery } from "~/auth/session";
 import { writeLast } from "~/shell/last";
-import { PROJECT_PAGES } from "~/shell/pages";
+import { PROJECT_PAGES, mayOpen, type ProjectPage } from "~/shell/pages";
 import { homeOrg } from "~/shell/place";
 import { toast } from "~/shell/toast";
 
@@ -32,12 +32,12 @@ export async function projectGate({
     queryClient.ensureQueryData(projectQuery(org, project)),
   ]);
   const readOnly = session.memberships.find((m) => m.org_id === org)?.org_state === "scheduled_for_deletion";
-  const holds = (right: string) => rights.has(right) && (!readOnly || keptWhileReadOnly(right));
+  const opens = (page: ProjectPage) => mayOpen(page, { has: (right) => rights.has(right) && (!readOnly || keptWhileReadOnly(right)) });
   const base = `/orgs/${org}/projects/${project}`;
   const page = PROJECT_PAGES.find((p) => p.path === (location.pathname.slice(base.length).split("/")[1] ?? ""));
   // Request logs can be switched off for the install, so a person lands there only when no other page is theirs.
-  const first = PROJECT_PAGES.find((p) => p.id !== "logs" && holds(p.right)) ?? PROJECT_PAGES.find((p) => holds(p.right));
-  if (page && first && !holds(page.right)) {
+  const first = PROJECT_PAGES.find((p) => p.id !== "logs" && opens(p)) ?? PROJECT_PAGES.find(opens);
+  if (page && first && !opens(page)) {
     if (!preload && page.path) {
       const right = page.right;
       void import("~/auth/needs-right").then(async (m) => toast(await m.explainMissingRight(queryClient, org, project, right)));

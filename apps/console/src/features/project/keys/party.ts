@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import type { KeyState } from "@logicplanes/kaeso-ui";
 import type { KeyView, MemberView, ProjectMemberView, ServiceAccountView, WhoAmI } from "~/api/generated/types";
 import { keyByIdQuery, orgMemberByIdQuery, projectMemberByIdQuery, serviceAccountByIdQuery } from "~/api/queries/by-id";
@@ -6,7 +6,7 @@ import { useOrgRights, useSession } from "~/auth/session";
 import { useProjectRights } from "~/auth/rights";
 import { t } from "~/i18n";
 import { useById, type ById, type Find } from "~/kaeso/by-id";
-import { partyText, userLabel, type PartyLabel, type PartyRef } from "~/kaeso/party";
+import { partyText, sharedNames, userLabel, type PartyLabel, type PartyRef } from "~/kaeso/party";
 
 export const asKeyState = (s: string): KeyState => (s === "disabled" || s === "expired" || s === "archived" ? s : "active");
 
@@ -19,6 +19,7 @@ interface People {
   member: Find<ProjectMemberView>;
   outsider: Find<MemberView>;
   account: Find<ServiceAccountView>;
+  shared: ReadonlySet<string>;
 }
 
 function labelOf(p: PartyRef, session: WhoAmI, people: People): PartyLabel {
@@ -30,7 +31,7 @@ function labelOf(p: PartyRef, session: WhoAmI, people: People): PartyLabel {
     // Owners and admins act in every project without being its members, so whom the project doesn't know, the organization may.
     const member = people.member(p.id);
     const person = member === null ? people.outsider(p.id) : member;
-    return person ? userLabel(person.user) : { ...named(p.id), waits: person === undefined };
+    return person ? userLabel(person.user, false, people.shared) : { ...named(p.id), waits: person === undefined };
   }
   if (p.kind === "service_account") {
     if (!p.id) return named(t("keys.party.aServiceAccount", "A service account"));
@@ -60,14 +61,19 @@ export function useParties(org: string, project: string) {
     useOrgRights(org).has("members.view"),
   );
   const [findMember, findAccount, outsider] = [members.find, accounts.find, outsiders.find];
+  const shared = useMemo(
+    () => sharedNames([session.user, ...[...members.found, ...outsiders.found].map((m) => m.user)]),
+    [session.user, members.found, outsiders.found],
+  );
   const label = useCallback(
     (p: PartyRef) =>
       labelOf(p, session, {
         member: findMember,
         outsider,
         account: findAccount,
+        shared,
       }),
-    [session, findMember, findAccount, outsider],
+    [session, findMember, findAccount, outsider, shared],
   );
   return { label };
 }

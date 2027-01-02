@@ -15,11 +15,23 @@ The button says **Continue with** and the name the admin gave the provider, or *
 
 The page offers single sign-on only after the address, and no link starts it for an organization. So a link on another site can't send a browser through an identity provider into someone else's account. For a bookmark or an intranet page, link to the sign-in page, such as `https://kaeso.example.com/sign-in`. With **Start without a click** on, members go on to the provider as soon as they enter their address.
 
-Single sign-on never replaces another account's session either. When the provider answers with another account while the browser is signed in, the browser stays signed in and the page says `signed_in_as_other`. To switch accounts, sign out first.
+Single sign-on never replaces another account's session either. When the provider answers with another account while the browser is signed in, the browser stays signed in and the page says `signed_in_as_other`. To switch accounts, [sign out](#after-signing-out) first.
 
 Kaeso takes an OpenID Connect answer only from the provider of the organization whose sign-in it finishes. An organization's own redirect URL takes only the sign-ins that organization started ([your own redirect URL](../console/single-sign-on.md#your-own-redirect-url)). When the answer names its issuer (`iss`, [RFC 9207](https://www.rfc-editor.org/rfc/rfc9207)), that must be the provider's issuer exactly. A provider whose discovery document says it sends `iss` must send it every time. Otherwise the sign-in page shows `answer_unverified`, and Kaeso never sends the answer's code to a provider. Keycloak says it sends `iss`, so leave **Exclude Issuer From Authentication Response** off for Kaeso's client there.
 
 After signing in, people return to the console page they first opened, through the identity provider too.
+
+## After signing out
+
+Signing out ends Kaeso's session, not the one the identity provider keeps in that browser. So the next single sign-on there asks the provider to sign the person in again, whoever it is. Over OpenID Connect, Kaeso sends `prompt=login` and `max_age=0`, over SAML `ForceAuthn`. The same happens after a session ended in another way, such as from another browser or with its account.
+
+Some providers, Google among them, don't sign a person in again when asked, and some leave out when the person signed in (`auth_time`). Kaeso then goes by the address entered and signs in only that person. Somebody who enters the address of the person before still gets in there, so on a shared computer sign out at the provider as well.
+
+Keycloak takes no second person while the first is signed in there and says so on its own page; sign the first out there.
+
+Kaeso compares the address entered with the account the provider answers for, without a sign-out too. When they differ, nobody is signed in, and Kaeso asks the provider once more to sign the person in again. Whoever signs in there is signed in to their own account, so an alias of an address works too. When the provider answers for the other address again without a new sign-in, the page shows `other_address`; sign out there, or enter that address. An answer matches by its email address, `preferred_username`, `upn` or SAML name ID, or by the address of the account it is linked to.
+
+A sign-in started at the provider names no address. After a sign-out it counts only with a new sign-in there; otherwise the page shows `not_asked_again`. Enter your address on Kaeso's sign-in page, or sign out at the provider first.
 
 ## Recent sign-ins
 

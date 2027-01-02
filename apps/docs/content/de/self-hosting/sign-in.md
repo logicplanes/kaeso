@@ -15,11 +15,23 @@ Auf dem Button steht **Weiter mit** und der Name, den der Admin dem Anbieter geg
 
 Die Seite bietet Single Sign-on erst nach der Adresse an, und kein Link startet es für eine Organisation. So kann ein Link auf einer anderen Website einen Browser nicht über einen Identitätsanbieter in das Konto einer anderen Person bringen. Für ein Lesezeichen oder eine Intranetseite verlinken Sie die Anmeldeseite, etwa `https://kaeso.example.com/sign-in`. Mit **Ohne Klick starten** gehen Mitglieder zum Anbieter weiter, sobald sie ihre Adresse eingegeben haben.
 
-Single Sign-on ersetzt auch nie die Sitzung eines anderen Kontos. Kommt vom Anbieter ein anderes Konto zurück, während der Browser angemeldet ist, bleibt er angemeldet, und die Seite meldet `signed_in_as_other`. Um das Konto zu wechseln, melden Sie sich zuerst ab.
+Single Sign-on ersetzt auch nie die Sitzung eines anderen Kontos. Kommt vom Anbieter ein anderes Konto zurück, während der Browser angemeldet ist, bleibt er angemeldet, und die Seite meldet `signed_in_as_other`. Um das Konto zu wechseln, [melden Sie sich zuerst ab](#nach-dem-abmelden).
 
 Kaeso nimmt eine OpenID-Connect-Antwort nur vom Anbieter der Organisation an, deren Anmeldung sie abschließt. Die eigene Weiterleitungs-URL einer Organisation nimmt nur Anmeldungen an, die diese Organisation begonnen hat ([eigene Weiterleitungs-URL](../console/single-sign-on.md#eigene-weiterleitungs-url)). Nennt die Antwort ihren Issuer (`iss`, [RFC 9207](https://www.rfc-editor.org/rfc/rfc9207)), muss das genau der Issuer des Anbieters sein. Ein Anbieter, dessen Discovery-Dokument `iss` zusagt, muss ihn jedes Mal senden. Sonst zeigt die Anmeldeseite `answer_unverified`, und Kaeso schickt den Code der Antwort an keinen Anbieter. Keycloak sagt `iss` zu; lassen Sie dort für den Client von Kaeso **Exclude Issuer From Authentication Response** ausgeschaltet.
 
 Nach der Anmeldung kehren Personen zu der Konsolenseite zurück, die sie zuerst geöffnet hatten, auch über den Identitätsanbieter.
+
+## Nach dem Abmelden
+
+Das Abmelden beendet die Sitzung von Kaeso, nicht die Sitzung, die der Identitätsanbieter in diesem Browser behält. Deshalb bittet das nächste Single Sign-on dort den Anbieter, die Person erneut anzumelden, wer auch immer es ist. Per OpenID Connect sendet Kaeso `prompt=login` und `max_age=0`, per SAML `ForceAuthn`. Dasselbe geschieht, wenn eine Sitzung auf andere Weise endete, etwa von einem anderen Browser aus oder mit ihrem Konto.
+
+Manche Anbieter, darunter Google, melden eine Person trotz der Bitte nicht erneut an, und manche lassen weg, wann sie sich angemeldet hat (`auth_time`). Kaeso richtet sich dann nach der eingegebenen Adresse und meldet nur diese Person an. Wer die Adresse der vorherigen Person eingibt, kommt dort weiterhin in deren Konto; melden Sie sich an einem gemeinsam genutzten Computer deshalb auch beim Anbieter ab.
+
+Keycloak nimmt keine zweite Person an, solange die erste dort angemeldet ist, und sagt das auf seiner eigenen Seite; melden Sie die erste dort ab.
+
+Kaeso vergleicht die eingegebene Adresse mit dem Konto, für das der Anbieter antwortet, auch ohne vorheriges Abmelden. Unterscheiden sie sich, wird niemand angemeldet, und Kaeso bittet den Anbieter noch einmal, die Person erneut anzumelden. Wer sich dort anmeldet, kommt in das eigene Konto; ein Alias einer Adresse funktioniert also auch. Antwortet der Anbieter ohne neue Anmeldung wieder für die andere Adresse, zeigt die Seite `other_address`; melden Sie sich dort ab oder geben Sie diese Adresse ein. Eine Antwort passt über ihre E-Mail-Adresse, `preferred_username`, `upn` oder die SAML-Name-ID oder über die Adresse des verknüpften Kontos.
+
+Eine beim Anbieter begonnene Anmeldung nennt keine Adresse. Nach dem Abmelden zählt sie nur mit einer neuen Anmeldung dort; sonst zeigt die Seite `not_asked_again`. Geben Sie Ihre Adresse auf der Anmeldeseite von Kaeso ein oder melden Sie sich zuerst beim Anbieter ab.
 
 ## Kürzliche Anmeldungen
 

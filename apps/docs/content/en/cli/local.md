@@ -80,6 +80,8 @@ The command moves the install to the newest stable release, or to the one `--ver
 
 On Linux with Docker Engine, a new install also runs Kaeso's [updater](../self-hosting/upgrades.md#the-updater), so instance admins can update from the console. `kaeso up --no-updater` leaves it out.
 
+An install without the updater, as on a Mac or Windows, updates from its console inside the [Kaeso app](../console/desktop-app.md#manage-the-kaeso-on-this-mac): **Update now** under **Settings** › **Instance** › **Updates** has the app install the newest release. In a browser, that page names `kaeso update`.
+
 While the updater installs a release, `kaeso update`, `up`, `down`, `restart` and `local remove` wait until it is done and show its progress. When it installed the release you asked for, `kaeso update` has nothing left to do. The updater stands still while one of these commands works. It runs again when the command ends, also after an error or Ctrl+C, unless the command stopped or deleted the install.
 
 ## Run the install's Kaeso commands

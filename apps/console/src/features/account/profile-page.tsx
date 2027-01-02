@@ -46,7 +46,7 @@ export function ProfilePage() {
         <Section spacing="settings" title={t("account.yourDetails", "Your details")}>
           <SettingsGroup>
             <PictureRow name={m.name} src={m.avatar_url} />
-            <NameRow name={m.name} />
+            <NameRow name={m.name} managed={m.name_managed} />
             <EmailRow email={m.email ?? ""} twoFactor={m.totp_enabled} />
             <ManagedByRow />
             <SettingsRow
@@ -93,7 +93,7 @@ function PictureRow({ name, src }: { name: string; src: string | null | undefine
   );
 }
 
-function NameRow({ name }: { name: string }) {
+function NameRow({ name, managed }: { name: string; managed: boolean }) {
   const draft = useDraft(name);
   const save = useApiMutation({
     mutationFn: async (next: string) => data(await api.PATCH("/platform/v1/me", { body: { name: next } })),
@@ -101,6 +101,8 @@ function NameRow({ name }: { name: string }) {
     onSuccess: () => toast.success(t("account.nameSaved", "Name saved")),
   });
   const next = draft.value.trim();
+  if (managed)
+    return <SettingsRow title={t("common.name", "Name")} description={t("account.nameManaged", "{name}; change it at your identity provider.", { name })} />;
   return (
     <SettingsRow
       title={t("common.name", "Name")}

@@ -439,7 +439,7 @@ Where the list of releases comes from: update.kaeso.app, or a mirror that answer
 
 `updates.installed_with` · text · default `compose`
 
-How Kaeso was installed: `compose`, with the installer or Docker Compose, or `helm`, which the [Helm chart](platforms/kubernetes.md) sets. The console's **Updates** page shows the commands for it.
+How Kaeso was installed: `compose`, with the installer or Docker Compose, `helm`, which the [Helm chart](platforms/kubernetes.md) sets, or `local`, which the Kaeso app and [`kaeso up`](../cli/local.md) set. The console's **Updates** page shows the commands for it.
 
 #### `KAESO_USAGE_REPORT`
 

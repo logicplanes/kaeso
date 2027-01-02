@@ -133,6 +133,7 @@ pub async fn see(app: &AppHandle) {
     if local(app).host.look().await {
         changed(app);
         app::refresh_menu(app);
+        app::tell_installs(app);
     }
 }
 
@@ -140,6 +141,7 @@ async fn see_anew(app: &AppHandle) {
     if local(app).host.look_anew().await {
         changed(app);
         app::refresh_menu(app);
+        app::tell_installs(app);
     }
 }
 
@@ -703,6 +705,41 @@ pub fn local_set_automatic(app: AppHandle, name: Name, automatic: bool) {
         app::set_updates_local(&app, id, automatic);
     }
     changed(&app);
+    app::tell_installs(&app);
+}
+
+// The install whose own console may set and ask for its updates here. One with an updater of its own is in its console's hands.
+pub fn updated_here(app: &AppHandle, id: Uuid) -> Option<Name> {
+    without_updater(&local(app).host.installs(), id)
+}
+
+fn without_updater(installs: &[Install], id: Uuid) -> Option<Name> {
+    installs
+        .iter()
+        .find(|install| install.instance == Some(id) && !install.updater)
+        .map(|install| install.name.clone())
+}
+
+pub fn set_automatic(app: &AppHandle, id: Uuid, automatic: bool) {
+    if updated_here(app, id).is_some() {
+        app::set_updates_local(app, id, automatic);
+        changed(app);
+        app::tell_installs(app);
+    }
+}
+
+// To the newest release, which the command looks for anew. While something else is under way nothing begins.
+pub fn update(app: &AppHandle, id: Uuid) {
+    if let Some(name) = updated_here(app, id) {
+        let _ = begin(
+            app,
+            Task::Update {
+                name,
+                steps_read: false,
+                by_itself: false,
+            },
+        );
+    }
 }
 
 #[tauri::command]
@@ -1083,6 +1120,19 @@ mod tests {
             updater,
             folder: None,
         }
+    }
+
+    #[test]
+    fn only_an_install_without_an_updater_is_updated_from_its_own_console() {
+        let id = Uuid::nil();
+        let without = install("work", InstallState::Running, None, false);
+        let with = install("work", InstallState::Running, None, true);
+        assert_eq!(
+            without_updater(std::slice::from_ref(&without), id),
+            Some(without.name.clone())
+        );
+        assert_eq!(without_updater(&[with], id), None);
+        assert_eq!(without_updater(&[without], Uuid::from_u128(1)), None);
     }
 
     #[test]

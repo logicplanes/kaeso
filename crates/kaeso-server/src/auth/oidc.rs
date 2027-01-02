@@ -11,8 +11,8 @@ use openidconnect::core::{
 };
 use openidconnect::{
     AdditionalProviderMetadata, AuthorizationCode, ClientId, ClientSecret, CsrfToken, HttpRequest,
-    HttpResponse, IssuerUrl, Nonce, OAuth2TokenResponse, PkceCodeChallenge, PkceCodeVerifier,
-    ProviderMetadata, RedirectUrl, Scope, TokenResponse,
+    HttpResponse, IssuerUrl, LoginHint, Nonce, OAuth2TokenResponse, PkceCodeChallenge,
+    PkceCodeVerifier, ProviderMetadata, RedirectUrl, Scope, TokenResponse,
 };
 use secrecy::SecretString;
 
@@ -288,7 +288,7 @@ impl Provider {
         .set_redirect_uri(self.redirect.clone())
     }
 
-    pub fn start(&self, fresh: bool, scopes: &[String]) -> Started {
+    pub fn start(&self, fresh: bool, address: Option<&str>, scopes: &[String]) -> Started {
         let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
         let client = self.client();
         let mut request = client
@@ -307,6 +307,9 @@ impl Provider {
             request = request
                 .add_prompt(CoreAuthPrompt::Login)
                 .set_max_age(Duration::ZERO);
+        }
+        if let Some(address) = address {
+            request = request.set_login_hint(LoginHint::new(address.to_owned()));
         }
         let (url, state, nonce) = request.url();
         Started {
@@ -428,6 +431,21 @@ pub enum Claimed {
 }
 
 impl Identity {
+    /// Whether the provider knows the person by this address: as their email address or as the
+    /// name they sign in there with, which at some providers is another address.
+    pub fn goes_by(&self, address: &str) -> bool {
+        let claim = |name: &str| self.claims.get(name).and_then(serde_json::Value::as_str);
+        [
+            Some(self.email.as_str()),
+            Some(self.subject.as_str()),
+            claim("preferred_username"),
+            claim("upn"),
+        ]
+        .into_iter()
+        .flatten()
+        .any(|known| kaeso_core::email::same_address(known, address))
+    }
+
     pub fn groups(&self, claim: &str) -> Claimed {
         match self.claims.get(claim) {
             Some(serde_json::Value::Array(values)) => Claimed::Listed(
@@ -521,6 +539,28 @@ mod tests {
             with(serde_json::json!({ "groups": 3 })).groups("groups"),
             Claimed::Missing
         );
+    }
+
+    #[test]
+    fn a_person_goes_by_their_address_and_the_name_they_sign_in_with() {
+        let mut ada = with(serde_json::json!({
+            "preferred_username": "ada.lovelace@acme.example",
+            "upn": "al@acme.example",
+            "manager": "grace@acme.example",
+        }));
+        for known in [
+            "ada@acme.example",
+            "Ada@ACME.example",
+            "ada.lovelace@acme.example",
+            "al@acme.example",
+        ] {
+            assert!(ada.goes_by(known), "{known}");
+        }
+        for other in ["grace@acme.example", "ada@other.example", "ada", ""] {
+            assert!(!ada.goes_by(other), "{other}");
+        }
+        ada.subject = "a.lovelace@acme.example".into();
+        assert!(ada.goes_by("a.lovelace@acme.example"), "a SAML name id");
     }
 
     fn check(issuer: &str, page: &str) -> Result<(), OidcError> {

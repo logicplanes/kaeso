@@ -102,6 +102,17 @@ describe("SplitList", () => {
     expect(first).toMatch(/^Checkout,a,10,0\.25,0\.25,0\.01,1000,/);
   });
 
+  it("has the address of people with the same name in a last column", () => {
+    const named: SplitListProps["nameOf"] = (_by, id) =>
+      id === "a" ? { label: "Ada (ada@example.com)", person: { name: "Ada", email: "ada@example.com" } } : { label: "Grace" };
+    const [head, first, second] = boardCsv({ ...props, nameOf: named })
+      .trim()
+      .split(/\r?\n/);
+    expect(head).toBe(`${boardCsv(props).split(/\r?\n/)[0]},Email`);
+    expect(first).toMatch(/^Ada,a,.*,ada@example\.com$/);
+    expect(second).toMatch(/^Grace,b,.*,$/);
+  });
+
   it("has everything that isn't listed as a last row, and shares of the whole", async () => {
     const rest = { group: { ...group("", "", sum("60", 500), null), key: null }, label: "7 others" };
     const all = { ...props, whole: group("", "", sum("100", 1600, 21), null), other: rest };
@@ -132,6 +143,8 @@ describe("SplitList", () => {
       .slice(1)
       .map((r) => [...r.children].map((c) => c.textContent));
     expect(checkout?.[1]).toBe("€10.00+200 unknown");
+    // The column has room for what isn't known too, which is longer than the amount.
+    expect(screen.getAllByRole("row")[1]?.style.gridTemplateColumns).toMatch(/^minmax\(184px, 1fr\) 120px /);
     expect(checkout?.[4]).toBe("€0.013");
     expect(checkout?.at(-1)).toBe("4 images");
     expect([search?.[1], search?.[4], search?.at(-1)]).toEqual(["Unknown", "–", "–"]);

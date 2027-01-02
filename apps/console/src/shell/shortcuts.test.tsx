@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, onTestFinished } from "vitest";
-import { ALL_PROJECT_RIGHTS, ORG, PROJECT, membership, signedIn, whoAmI } from "~/test/fixtures";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { ALL_PROJECT_RIGHTS, ORG, PROJECT, membership, signedIn, whoAmI, without } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
 import { listed, projectData } from "~/test/fixtures/project";
 import { on, page } from "~/test/network";
@@ -53,7 +53,7 @@ describe("keyboard shortcuts", () => {
   });
 
   it("skips pages the person can't open", async () => {
-    signedIn({ projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "keys.all.view") });
+    signedIn({ projectRights: without("keys.all.view", "keys.own.create", "keys.own.manage") });
     projectData();
     const { user, router } = await renderApp(`${PROJECT_BASE}/limits`);
     await ready();
@@ -151,6 +151,8 @@ describe("keyboard shortcuts", () => {
   });
 
   it("shows every shortcut with a question mark, with only the go-to keys that work outside a project", async () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    onTestFinished(() => void vi.restoreAllMocks());
     signedIn();
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
     await ready();
@@ -202,7 +204,7 @@ describe("keyboard shortcuts", () => {
   });
 
   it("lists a project's go-to keys from its pages, leaving out the ones the person can't open", async () => {
-    signedIn({ projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "keys.all.view") });
+    signedIn({ projectRights: without("keys.all.view", "keys.own.create", "keys.own.manage") });
     projectData();
     const { user } = await renderApp(`${PROJECT_BASE}/limits`);
     await ready();

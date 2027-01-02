@@ -39,6 +39,10 @@ Bringt eine Anmeldung über den Anbieter eine andere Adresse an einer der bestä
 
 Kaeso übernimmt nie eine Adresse, die ein anderes Konto hat, und der Anbieter einer Organisation, die das Konto nicht verwaltet, ändert sie nie.
 
+Für den Namen gilt dasselbe, wenn der Anbieter oder das Verzeichnis einen liefert. Der Name aus dem Verzeichnis, der über SCIM kommt, geht dem Namen aus einer Anmeldung vor. Jede Übertragung und jede Anmeldung setzt ihn neu, auch über einen früher selbst gewählten Namen. `PATCH me` lehnt einen anderen Namen mit `Your organization manages this name; change it at its identity provider.` ab, und `name_managed` in `GET me` sagt das vorher.
+
+Sendet der Anbieter keinen Namen oder an dessen Stelle die Adresse, wählt die Person den Namen selbst. Tragen mehrere Personen einer Liste denselben Namen, steht in den Analysen, bei den API-Schlüsseln und im Audit-Log die Adresse daneben.
+
 **Einstellungen** › **Konto** › **Profil** zeigt **Verwaltet von** und den Namen der Organisation, und die Seite **Mitglieder** einer Organisation kennzeichnet Gäste ([nach einer Anmeldung über Single Sign-on](../console/account.md#nach-einer-anmeldung-über-single-sign-on)).
 
 Der Identitätsanbieter der Organisation kann die Konten, die sie verwaltet, auch über SCIM hinzufügen und entfernen, sodass Mitgliedschaft und Schlüssel einer Person enden, wenn der Anbieter sie deaktiviert. SCIM berührt nie einen Gast ([SCIM-Bereitstellung](../api/scim.md)).

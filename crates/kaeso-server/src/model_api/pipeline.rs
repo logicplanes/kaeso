@@ -3554,7 +3554,7 @@ async fn attempt(
                     request_bytes,
                     earlier,
                     &kaeso_core::cost::as_asked(&m.fields, m.provider.id(), plan.dialect, req),
-                    &m.provider,
+                    (&m.provider, m.sent_model()),
                     run_by(m).unwrap_or_default(),
                     m.input_limit,
                 );

@@ -794,6 +794,120 @@ describe("instance updates page", () => {
     expect(await screen.findByText("A release on the way asks for it. The upgrade guide says which, then update with Helm.")).toBeInTheDocument();
   });
 
+  describe("for an install on somebody's own computer", () => {
+    const noUpdater = { can_apply: false, updater: { state: "not_installed", version: null } } as const;
+    const posted: Record<string, unknown>[] = [];
+    let install: { automatic: boolean } | undefined;
+
+    function inTheApp(automatic: boolean) {
+      posted.length = 0;
+      install = { automatic };
+      Object.defineProperty(window, "kaesoShell", {
+        configurable: true,
+        value: {
+          platform: "macos",
+          post: (message: Record<string, unknown>) => {
+            posted.push(message);
+            if (message.type !== "install") return;
+            install = { automatic: message.automatic === true };
+            window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: { type: "install", ...install } }));
+          },
+          get install() {
+            return install;
+          },
+        },
+      });
+    }
+    afterEach(() => {
+      Reflect.deleteProperty(window, "kaesoShell");
+    });
+
+    it("has the app install the release with Update now, without a word about an updater", async () => {
+      inTheApp(false);
+      signedIn();
+      on("GET", "instance/updates", available(noUpdater));
+      history();
+      const { user } = await renderApp(PATH);
+      const card = await head();
+      expect(within(card).getByText("Waits for you; Kaeso restarts for it")).toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(/install\.sh|updater/);
+      await user.click(within(card).getByRole("button", { name: "Update now" }));
+      expect(posted).toContainEqual({ type: "update-install" });
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(requests("POST", "instance/updates/apply")).toEqual([]);
+    });
+
+    it("chooses there whether the app installs updates by itself, with no window of the updater's", async () => {
+      inTheApp(false);
+      signedIn();
+      on("GET", "instance/updates", available(noUpdater));
+      history();
+      const { user } = await renderApp(PATH);
+      const mode = within(await screen.findByRole("radiogroup", { name: "How updates install" }));
+      expect(mode.getByRole("radio", { name: "Manually" })).toBeChecked();
+      expect(screen.queryByText("Update window")).not.toBeInTheDocument();
+      await user.click(mode.getByRole("radio", { name: "Automatically" }));
+      expect(posted).toContainEqual({ type: "install", automatic: true });
+      expect(await screen.findByText("The app installs them after 10 minutes in the background.")).toBeInTheDocument();
+      expect(within(await head()).getByText("The app installs it after 10 minutes in the background")).toBeInTheDocument();
+      expect(within(await head()).getByRole("button", { name: "Update now" })).toBeInTheDocument();
+      expect(within(screen.getByRole("navigation", { name: "Settings" })).queryByText("New"), "nothing waits for a person").not.toBeInTheDocument();
+      await user.click(mode.getByRole("radio", { name: "Manually" }));
+      expect(posted).toContainEqual({ type: "install", automatic: false });
+      expect(await within(screen.getByRole("navigation", { name: "Settings" })).findByText("New")).toBeInTheDocument();
+    });
+
+    it("leads to the guide for a major version and for steps by hand, beside Update now", async () => {
+      inTheApp(true);
+      signedIn();
+      const guide = { upgrade_guide: "https://docs.kaeso.app/self-hosting/upgrades" };
+      on("GET", "instance/updates", available({ ...noUpdater, ...guide, manual: "major" }));
+      history();
+      await renderApp(PATH);
+      expect(await screen.findByText("It can change what your apps rely on. Read the upgrade guide first.")).toBeInTheDocument();
+      expect(within(await head()).getByRole("link", { name: /Upgrade guide/ })).toBeInTheDocument();
+      on("GET", "instance/updates", available({ ...noUpdater, manual: "manual_steps" }));
+      await refetched();
+      expect(await screen.findByText("A release on the way asks for it. The upgrade guide says which.")).toBeInTheDocument();
+      expect(within(await head()).getByText("Waits for you; Kaeso restarts for it"), "the app leaves it to a person").toBeInTheDocument();
+      expect(within(await head()).getByRole("button", { name: "Update now" })).toBeInTheDocument();
+    });
+
+    it("names the command for a pre-release, which the app doesn't take", async () => {
+      inTheApp(true);
+      signedIn();
+      const next = release({ version: "40.5.0-rc.1", prerelease: true });
+      on("GET", "instance/updates", available({ ...noUpdater, latest: next, releases: [next] }));
+      history();
+      await renderApp(PATH);
+      expect((await head()).textContent).toContain("kaeso update --version 40.5.0-rc.1");
+      expect(screen.queryByRole("button", { name: "Update now" })).not.toBeInTheDocument();
+    });
+
+    it("names the command in a browser, never the installer, and is silent while it is up to date", async () => {
+      signedIn();
+      on("GET", "instance/updates", available({ ...noUpdater, installed_with: "local" }));
+      history();
+      await renderApp(PATH);
+      const card = await head();
+      expect(within(card).getByText("On its own computer")).toBeInTheDocument();
+      expect(card.textContent).toContain("kaeso update");
+      expect(within(card).getByText("Updated on the computer it runs on; nothing installs from here")).toBeInTheDocument();
+      expect(within(card).getByRole("link", { name: /More ways to update it/ })).toHaveAttribute("href", "https://docs.kaeso.app/cli/local#update-it");
+      expect(document.body.textContent).not.toMatch(/install\.sh|updater/);
+      expect(screen.queryByRole("radiogroup", { name: "How updates install" })).not.toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Releases" })).toBeInTheDocument();
+      on("GET", "instance/updates", updates({ installed_with: "local", updater: noUpdater.updater }));
+      await refetched();
+      expect(await screen.findByText("Up to date")).toBeInTheDocument();
+      expect(document.body.textContent).not.toMatch(/updater/i);
+      expect(screen.queryByRole("heading", { name: "Updates so far" })).not.toBeInTheDocument();
+      history([updateJob({ state: "succeeded" })]);
+      await refetched();
+      expect(await screen.findByRole("heading", { name: "Updates so far" }), "from a time it had an updater").toBeInTheDocument();
+    });
+  });
+
   it("names manual steps on the way, and releases the updater can't install", async () => {
     signedIn();
     on("GET", "instance/updates", available({ manual: "manual_steps", can_apply: false }));

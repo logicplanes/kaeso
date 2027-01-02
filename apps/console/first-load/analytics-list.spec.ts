@@ -17,8 +17,8 @@ interface Row {
   tokens: number;
   cost: number;
 }
-const MANY = 34;
-const TOP = 20;
+// More than a board has tiles for.
+const MANY = 24;
 
 /** The groups of a split: more than a list has room for, among them the log's own key for what it doesn't know, and one without a name. */
 function rowsOf(by: string, days: number, only: string): Row[] {
@@ -48,11 +48,11 @@ const sumOf = (rows: Row[]): Row => ({
   tokens: rows.reduce((a, r) => a + r.tokens, 0),
   cost: Math.round(rows.reduce((a, r) => a + r.cost, 0) * 100) / 100,
 });
-/** What a list has to show, the listed first and then all others together. */
-function shownOf(by: string, measure: Measure, days: number, only: string): { groups: Row[]; other: Row | undefined; total: Row; count: number } {
+/** The groups an answer lists, the largest first, and then all others together. */
+function shownOf(by: string, measure: Measure, days: number, only: string, top = MANY): { groups: Row[]; other: Row | undefined; total: Row; count: number } {
   const all = rowsOf(by, days, only).sort((a, b) => b[measure] - a[measure] || String(a.key).localeCompare(String(b.key)));
-  const rest = all.slice(TOP);
-  return { groups: all.slice(0, TOP), other: rest.length ? sumOf(rest) : undefined, total: sumOf(all), count: all.length };
+  const rest = all.slice(top);
+  return { groups: all.slice(0, top), other: rest.length ? sumOf(rest) : undefined, total: sumOf(all), count: all.length };
 }
 
 /** The gateway's answer for an address. */
@@ -61,7 +61,7 @@ function answer(url: URL): unknown {
   const [by, measure, from, to] = [q.get("by") ?? "", q.get("top_by") as Measure, q.get("from") ?? "", q.get("to") ?? ""];
   const days = Math.round((Date.parse(to) - Date.parse(from)) / DAY) + 1;
   const only = ["project", "model", "member", "provider", "billed_to", "route"].flatMap((x) => (q.get(x) ? [`${x}=${q.get(x)}`] : [])).join("&");
-  const { groups, other, total, count } = shownOf(by, measure, days, only);
+  const { groups, other, total, count } = shownOf(by, measure, days, only, Number(q.get("top")));
   const steps = Array.from({ length: days }, (_, i) => new Date(Date.parse(from) + i * DAY).toISOString().slice(0, 10));
   const summed = (r: Row, part = 1) => ({
     requests: Math.round(r.requests * part),
@@ -225,7 +225,8 @@ for (const width of [1440, 1000])
     browser,
     answers,
   }) => {
-    test.setTimeout(120_000);
+    // Every wait below has a limit of its own. All 60 switches together take WebKit one to two minutes, by the machine.
+    test.setTimeout(240_000);
     const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
     const tab = await context.newPage();
     tab.setDefaultTimeout(10_000);
@@ -280,13 +281,16 @@ for (const width of [1440, 1000])
         return `the head ${at + 1}`;
       },
       async () => {
-        const remove = button(/^Remove the/);
+        const remove = button("Remove the Models filter");
         if (await remove.count()) {
-          await remove.first().click();
+          await remove.click();
+          await expect(button("Add filter")).toBeVisible();
           return "without the filter";
         }
         await from("Add filter", "Models");
         await tab.getByRole("option").nth(2).click();
+        // Two switches can come back to back. Wait for the chosen value on the chip, even while the figures are on their way.
+        await expect(button(/^Models is /)).toBeVisible();
         return "a filter";
       },
     ];

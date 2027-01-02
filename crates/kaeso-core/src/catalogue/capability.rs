@@ -1169,7 +1169,9 @@ pub fn fit_responses(
     {
         g.sampling.max_output_tokens = Some(RESPONSES_MIN_OUTPUT);
         let cap = OutputCap::new(u64::from(asked));
-        fit.cap = Some(if eff.provider.reasoning_beyond_output_limit() {
+        let visible_only = eff.provider.reasoning_beyond_output_limit()
+            && !eff.provider.reasoning_within_output_limit(eff.sent_model());
+        fit.cap = Some(if visible_only {
             cap.of_visible_output()
         } else {
             cap

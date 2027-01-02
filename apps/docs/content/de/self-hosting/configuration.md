@@ -439,7 +439,7 @@ Woher die Liste der Releases kommt: update.kaeso.app oder ein Spiegel, der wie d
 
 `updates.installed_with` · Text · Standard `compose`
 
-Wie Kaeso installiert wurde: `compose`, mit dem Installer oder Docker Compose, oder `helm`, das das [Helm-Chart](platforms/kubernetes.md) setzt. Die Seite **Updates** der Konsole zeigt die passenden Befehle.
+Wie Kaeso installiert wurde: `compose`, mit dem Installer oder Docker Compose, `helm`, das das [Helm-Chart](platforms/kubernetes.md) setzt, oder `local`, das die Kaeso-App und [`kaeso up`](../cli/local.md) setzen. Die Seite **Updates** der Konsole zeigt die passenden Befehle.
 
 #### `KAESO_USAGE_REPORT`
 
