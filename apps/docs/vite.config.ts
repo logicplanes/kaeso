@@ -155,13 +155,20 @@ function uiPartStyles(): Plugin {
     transform(code, id) {
       const file = id.split("?")[0] ?? id;
       if (file === join(src, "styles.css")) {
-        const from = relative(src, dist);
         // Their source maps hold the same classes.
-        return { code: `${code}\n${[...unused].map((part) => `@source not "${from}/${part}*";`).join("\n")}\n`, map: null };
+        return { code: `${code}\n${[...unused].map((part) => `@source not "${relative(src, join(dist, part))}*";`).join("\n")}\n`, map: null };
       }
-      if (unused.has(relative(dist, file)))
-        this.error(`${relative(dist, file)} is in the build, but its classes are not in the stylesheet: scripts/ui-parts.ts missed what loads it`);
       return null;
+    },
+    generateBundle(_, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== "chunk") continue;
+        for (const [id, module] of Object.entries(chunk.modules)) {
+          const part = relative(dist, id.split("?")[0] ?? id);
+          if (module.renderedLength && unused.has(part))
+            this.error(`${part} is in the build, but its classes are not in the stylesheet: scripts/ui-parts.ts missed what loads it`);
+        }
+      }
     },
   };
 }
@@ -218,7 +225,7 @@ export default defineConfig({
             // Only a page with a provider's tile needs it; left alone, it goes into the frame every page loads.
             {
               name: "provider-tile",
-              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](identity|badge|mark-tile)-[\w-]+\.js$/,
+              test: /[\\/](?:packages[\\/]ui|@logicplanes[\\/]taso)[\\/]dist[\\/]chunks[\\/](identity|badge|mark-tile)-[\w-]+\.js$/,
               includeDependenciesRecursively: false,
             },
           ],

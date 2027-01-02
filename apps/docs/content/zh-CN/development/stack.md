@@ -153,14 +153,14 @@ cargo run -q -p kaeso-testkit -- drop-services "$KAESO_CLICKHOUSE_DATABASE"
 
 ## 开发 UI 库
 
-运行展示站点，它展示每个组件的每种状态：
+按钮、字段、图表等通用组件来自 [Taso](https://taso-ui.com)，在 [logicplanes/taso](https://github.com/logicplanes/taso) 中修改。开发 Kaeso 自有的组件时，运行工作台，它展示其中每个组件的每种状态：
 
 ```bash
 pnpm build:packages
-pnpm --filter kaeso-showcase dev
+pnpm --filter kaeso-workbench dev
 ```
 
-展示站点运行在 http://localhost:4321 上，修改库的源码后会自动重新加载。控制台和文档读取的则是库的构建产物。修改 `packages/ui` 或 `packages/tokens` 之后，运行 `pnpm build:packages` 并重启它们的开发服务器。
+工作台运行在 http://localhost:4321 上，修改库的源码后会自动重新加载。控制台和文档读取的则是库的构建产物。修改 `packages/ui` 或 `packages/tokens` 之后，运行 `pnpm build:packages` 并重启它们的开发服务器。
 
 ## 在 macOS 上用 Colima 运行 Docker
 

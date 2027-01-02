@@ -48,6 +48,7 @@ import { ToolDefinition } from "~/kaeso/tool-definition";
 import { nameParts, whatItDoes } from "~/kaeso/tool-text";
 import { SEARCHED, newAddresses, textsOf } from "~/kaeso/addresses";
 import { valueHasUnseen, valueWithUnseen, withUnseen } from "~/kaeso/unseen";
+import { opensInBrowser } from "~/shell/desktop";
 import { toast } from "~/shell/toast";
 import { usePhone } from "~/shell/use-phone";
 import { SavedSwitch } from "~/kaeso/saved-switch";
@@ -239,7 +240,9 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
           {shared && s.connection && <McpConnectionFacts connection={s.connection} />}
           {signIn.waiting && (
             <Text variant="small" tone="secondary">
-              {t("orgHome.mcp.finishInTab", "Finish the sign-in in the new tab.")}
+              {opensInBrowser()
+                ? t("orgHome.mcp.finishInBrowser", "Finish the sign-in in your browser.")
+                : t("orgHome.mcp.finishInTab", "Finish the sign-in in the new tab.")}
             </Text>
           )}
           {signIn.link && (

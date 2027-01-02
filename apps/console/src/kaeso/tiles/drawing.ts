@@ -14,8 +14,11 @@ export const LABEL = { fill: "currentColor", fontSize: 12, fontWeight: 500, styl
 /** Class names, without those that don't hold. */
 export const names = (...some: (string | false | undefined)[]) => some.filter(Boolean).join(" ");
 
-/** The room an element has, measured before the first frame and again whenever it changes. */
-export function useRoom<E extends HTMLElement>(): [(el: E | null) => void, { width: number; height: number }] {
+/**
+ * The room an element has, measured before the first frame and again whenever it changes. Where the page lays the element out in
+ * another way by itself, `layout` says which one it is: the room there is then known before it is drawn, not a frame later.
+ */
+export function useRoom<E extends HTMLElement>(layout?: unknown): [(el: E | null) => void, { width: number; height: number }] {
   const [el, setEl] = useState<E | null>(null);
   const [room, setRoom] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
@@ -26,6 +29,6 @@ export function useRoom<E extends HTMLElement>(): [(el: E | null) => void, { wid
     const watch = new ResizeObserver(read);
     watch.observe(el);
     return () => watch.disconnect();
-  }, [el]);
+  }, [el, layout]);
   return [useCallback((next: E | null) => setEl(next), []), room];
 }

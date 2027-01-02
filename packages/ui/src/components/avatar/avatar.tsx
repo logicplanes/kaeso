@@ -1,15 +1,14 @@
 import { forwardRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { useHydrating } from "../../hooks/use-hydrating.js";
-import { useUiText } from "../../i18n/context.js";
+import { cn } from "@logicplanes/taso/utils";
+import { swatchInk, useHydrating } from "@logicplanes/taso/parts";
+import { useUiText } from "@logicplanes/taso/i18n";
 import { Agent } from "../../icons/drawings/agent.js";
 import { ServiceAccount } from "../../icons/drawings/service-account.js";
-import { Icon, type IconData } from "../icon/icon.js";
-import { Tooltip } from "../tooltip/tooltip.js";
+import { Icon, type IconData } from "@logicplanes/taso/icon";
+import { Tooltip } from "@logicplanes/taso/tooltip";
 import { AgentBadge } from "./agent.js";
 import { modelName } from "./model-name.js";
 import { agentModel } from "./models.js";
-import { swatchInk } from "./swatches.js";
 
 export const KAESO_AVATAR_VARIANTS = {
   size: {

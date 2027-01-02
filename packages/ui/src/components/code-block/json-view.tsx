@@ -1,15 +1,14 @@
 import type * as React from "react";
 import { createContext, forwardRef, Fragment, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn, copyText } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon } from "../icon/icon.js";
-import { Button } from "../button/button.js";
-import { Tooltip } from "../tooltip/tooltip.js";
-import { useOnPlate } from "../../utils/inset.js";
-import { useCopy } from "../../hooks/use-copy.js";
-import { copyText } from "../../utils/copy-text.js";
+import { Icon } from "@logicplanes/taso/icon";
+import { Button } from "@logicplanes/taso/button";
+import { Tooltip } from "@logicplanes/taso/tooltip";
+import { useOnPlate } from "@logicplanes/taso/parts";
+import { useCopy } from "@logicplanes/taso";
 import { useFormatters } from "../../i18n/formatters.js";
-import { useUiText } from "../../i18n/context.js";
+import { useUiText } from "@logicplanes/taso/i18n";
 
 export const KAESO_JSON_VIEW_VARIANTS = {
   surface: {

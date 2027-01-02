@@ -72,6 +72,7 @@ Die Liste der Instanzen zeigt, was jede Installation tut: **Läuft**, **Angehalt
 | **Anhalten**, **Starten** und **Neu starten** | sie herunterzufahren und wieder zu starten. Ihre Daten bleiben |
 | **Auf X.Y.Z aktualisieren** | das neueste Release zu installieren. **Neu in X.Y.Z** zeigt dessen Hinweise. Verlangt ein Release Handarbeit, zeigt die App die Schritte, bevor sie etwas ändert |
 | **Updates automatisch installieren** | die App Updates von selbst installieren zu lassen. Anfangs ist das aus |
+| **Server auf diesem Computer erreichen** | ihre eigenen Anbieter und MCP-Server auf Server wie LM Studio oder Ollama zugreifen zu lassen. Anfangs ist das aus, und Kaeso startet dafür neu |
 | **Protokolle anzeigen** | zu lesen, was jeder Dienst protokolliert, es zu durchsuchen, zu kopieren oder zu speichern |
 | **API-Adresse kopieren** | die Adresse zu kopieren, die Ihre Apps nutzen, etwa `http://localhost:8080/v1` |
 | **Im Explorer anzeigen** oder **Im Dateimanager zeigen** | den Ordner mit den Einstellungen der Installation zu öffnen |
@@ -80,6 +81,8 @@ Die Liste der Instanzen zeigt, was jede Installation tut: **Läuft**, **Angehalt
 Ist **Updates automatisch installieren** an, installiert die App ein Update, sobald sie 10 Minuten im Hintergrund war und nichts anderes im Gange ist. Kaeso startet dafür neu, und Anfragen, die gerade laufen, brechen ab; ob ein anderes Programm welche sendet, kann die App nicht sehen. In der App hat auch die Konsole der Installation diese Wahl und **Jetzt aktualisieren**, unter **Einstellungen** › **Instanz** › **Updates**. Unter Linux mit Docker Engine hat eine Installation stattdessen einen [eigenen Updater](../self-hosting/upgrades.md), und die Wahl auf dieser Seite gilt für ihn.
 
 Die App nutzt den [Befehl `kaeso`](../cli/local.md), den sie mitbringt, daher kennen beide dieselben Installationen: Was Sie mit `kaeso up` einrichten, zeigt die App, und umgekehrt. In den Pfad Ihres Terminals legt die App `kaeso` nicht; [installieren Sie dafür den Befehl](../cli/install.md).
+
+Ein Kaeso, das Sie in der App einrichten, erreicht Server auf diesem Computer wie LM Studio oder Ollama erst, wenn Sie es erlauben: mit **Server auf diesem Computer erreichen**, unter Windows **Server auf diesem PC erreichen**, unter **Optionen** oder später im selben Menü. Seine Admins können dann [jeden Server auf Ihrem Computer](model-servers.md#auf-dem-eigenen-computer) erreichen. Haben Sie die `compose.override.yaml` im Ordner der Installation von Hand geändert, ist die Wahl abgeblendet, und Sie ändern es dort. Mit einem Rootless-Docker unter Linux hat nur das Menü diese Wahl, und zuerst müssen es [die Einstellungen von Docker](../cli/local.md#rootless-docker) erlauben.
 
 ## Instanz hinzufügen
 
@@ -127,11 +130,13 @@ Die Sitzung der App ist eine eigene: Sie erscheint unter **Einstellungen** › *
 
 Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsole Sie zu bestätigen, dass Sie es sind. Wählen Sie **Im Browser fortfahren** und dann **Bestätigen**; die App macht mit dem weiter, was Sie gerade getan haben.
 
+Wenn Sie ein ChatGPT- oder Grok-Konto oder einen MCP-Server verbinden, öffnet die App auch diese Anmeldung in Ihrem Standardbrowser, und die Seite in der App zeigt das Ergebnis von selbst ([Bei anderen Diensten anmelden](desktop-app.md#bei-anderen-diensten-anmelden)).
+
 Ältere Installationen zeigen kein **Im Browser fortfahren**. Melden Sie sich auf der Seite in der App mit Ihrem Passwort oder über Single Sign-on an.
 
 ## Konsole in der App nutzen
 
-- **Andere Websites.** Ein Link zu einer anderen Website öffnet sich in Ihrem Standardbrowser. Fenster, die die Konsole selbst öffnet, etwa die Anmeldung eines Anbieters, öffnen sich als kleine Fenster der App.
+- **Andere Websites.** Ein Link zu einer anderen Website öffnet sich in Ihrem Standardbrowser. Eine Seite der Installation, die die Konsole in einem eigenen Fenster öffnet, ist ein kleines Fenster der App.
 - **Andere Apps.** Ein E-Mail-Link öffnet Ihre Mail-App. Ein Link zur Adresse einer anderen App, etwa **Zu VS Code hinzufügen**, zu einer Datei oder einer Netzwerkfreigabe, fragt zuerst mit **Diese Adresse in einer anderen App öffnen?** und der Adresse; es öffnet sich nichts, bis Sie **Öffnen** wählen.
 - **Downloads** landen in Ihrem Download-Ordner. Ist ein Dateiname vergeben, bekommt die Datei eine Nummer, etwa `usage (1).csv`.
 - **Zoomen** Sie mit Strg+=, Strg+- und Strg+0. Jede Instanz merkt sich ihren Zoom.

@@ -12,15 +12,12 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { cn } from "../../utils/cn.js";
-import { observeResize } from "../../utils/observe-resize.js";
-import { NewTabNote, useLinkComponent } from "../../utils/link-provider.js";
+import { cn, useLinkComponent } from "@logicplanes/taso/utils";
+import { FilterField, NewTabNote, observeResize, SidebarSheetContext } from "@logicplanes/taso/parts";
 import { PhoneNavHead, PhoneNavLoading } from "./phone-nav-head.js";
-import { SidebarSheetContext } from "../sidebar/sidebar-context.js";
-import { FilterField } from "../sidebar/sidebar-filter.js";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon, type IconData } from "../icon/icon.js";
-import { useUiText } from "../../i18n/context.js";
+import { Icon, type IconData } from "@logicplanes/taso/icon";
+import { useUiText } from "@logicplanes/taso/i18n";
 
 export const KAESO_PHONE_NAV_VARIANTS = {
   shape: {

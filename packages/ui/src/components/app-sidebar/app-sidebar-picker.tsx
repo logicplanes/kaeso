@@ -1,13 +1,10 @@
 import { forwardRef, type RefObject } from "react";
 import { Popover } from "@base-ui/react/popover";
-import { pageBoundary, usePortalContainer } from "../../utils/portal-context.js";
+import { CommandList, Highlight, moveFocus, pageBoundary } from "@logicplanes/taso/parts";
+import { useLinkComponent, usePortalContainer } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { moveFocus } from "../../utils/move-focus.js";
-import { useSidebar } from "../sidebar/sidebar-state.js";
-import { CommandList } from "../command-list/command-list.js";
-import { Highlight } from "../combobox/highlight.js";
-import { Icon } from "../icon/icon.js";
-import { useLinkComponent } from "../../utils/link-provider.js";
+import { useSidebar } from "@logicplanes/taso/sidebar";
+import { Icon } from "@logicplanes/taso/icon";
 import type { AppSidebarOption, AppSidebarPicker } from "./app-sidebar.js";
 
 export interface AppSidebarPickerPopupProps extends AppSidebarPicker {

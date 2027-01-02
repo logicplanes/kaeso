@@ -1,5 +1,5 @@
 import { forwardRef, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { RollingNumber } from "../stat/rolling-number.js";
 
 function useChanged(value: string): number {

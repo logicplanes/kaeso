@@ -506,9 +506,9 @@ pub(crate) fn events() -> Arg {
     flag(
         EVENTS,
         tr!(
-            "With --json, print one line of JSON per step and the result last, for up, down, restart, update and local remove; closing standard input cancels",
-            "Mit --json eine Zeile JSON je Schritt und zuletzt das Ergebnis ausgeben, bei up, down, restart, update und local remove; das Schließen der Standardeingabe bricht ab",
-            "与 --json 一起使用，每一步输出一行 JSON，最后输出结果，适用于 up、down、restart、update 和 local remove；关闭标准输入即取消"
+            "With --json, print one line of JSON per step and the result last, for up, down, restart, update, local servers and local remove; closing standard input cancels",
+            "Mit --json eine Zeile JSON je Schritt und zuletzt das Ergebnis ausgeben, bei up, down, restart, update, local servers und local remove; das Schließen der Standardeingabe bricht ab",
+            "与 --json 一起使用，每一步输出一行 JSON，最后输出结果，适用于 up、down、restart、update、local servers 和 local remove；关闭标准输入即取消"
         ),
     )
 }
@@ -535,9 +535,9 @@ pub fn events_fit(matches: &ArgMatches) -> Outcome<()> {
     }
     if !crate::local::changes_an_install(matches) {
         return Err(Failure::usage(tr!(
-            "--events works with up, down, restart, update and local remove.",
-            "--events funktioniert mit up, down, restart, update und local remove.",
-            "--events 适用于 up、down、restart、update 和 local remove。"
+            "--events works with up, down, restart, update, local servers and local remove.",
+            "--events funktioniert mit up, down, restart, update, local servers und local remove.",
+            "--events 适用于 up、down、restart、update、local servers 和 local remove。"
         ))
         .hint(tr!(
             "Leave it out for this command.",

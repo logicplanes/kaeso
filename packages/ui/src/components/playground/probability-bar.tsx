@@ -1,6 +1,6 @@
 import { forwardRef, useId, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { useUiText, type UiText } from "../../i18n/context.js";
+import { cn } from "@logicplanes/taso/utils";
+import { type UiText, useUiText } from "@logicplanes/taso/i18n";
 import { useFormatters } from "../../i18n/formatters.js";
 import type { Formatters } from "../../format/index.js";
 

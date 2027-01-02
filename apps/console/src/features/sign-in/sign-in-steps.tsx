@@ -8,7 +8,10 @@ import { disabledUntil } from "~/shell/disabled-until";
 import { tRich } from "~/i18n/rich";
 export { showSsoError } from "~/auth/sso-errors";
 
-export const linkSent = (email: string): string => t("signIn.linkSent", "If an account exists for {email}, a sign-in link is on its way.", { email });
+export const linkSent = (email: string, continues: boolean): string =>
+  continues
+    ? t("signIn.linkSentContinue", "If an account exists for {email}, a sign-in link is on its way. Open it in this browser, then continue here.", { email })
+    : t("signIn.linkSent", "If an account exists for {email}, a sign-in link is on its way.", { email });
 
 export type Busy = "continue" | "password" | "magic_link" | "sso" | "code" | "sign_up" | "demo";
 

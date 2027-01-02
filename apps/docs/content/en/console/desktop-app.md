@@ -59,6 +59,8 @@ This Kaeso answers only on your Mac, at an address such as `http://localhost:808
 
 The app and the [`kaeso` command](../cli/local.md) manage the same installs: one you made with `kaeso up` is in the app too, and the command knows the ones you set up here. In a terminal, `kaeso` keeps working with the [instance you chose](../cli/instance-list.md); `kaeso instance use local` switches to the new one. The app doesn't put `kaeso` on your terminal's path; [install the command](../cli/install.md) for that.
 
+A Kaeso you set up in the app can't reach servers on your Mac, such as LM Studio or Ollama, until you allow it: with **Reach Servers on This Mac** under **Options**, or [later in its menu](#manage-the-kaeso-on-this-mac). Its admins can then reach [every server on your Mac](model-servers.md#on-your-own-computer).
+
 ### Get Docker
 
 On a Mac without Docker, the app lists Docker Desktop, OrbStack and Colima. Each opens its website in your browser. Install one and open it, and the setup goes on by itself.
@@ -74,6 +76,7 @@ Control-click it in the selector, or open the **Instance** menu while you use it
 - **Start**, **Stop** and **Restart**. A stopped Kaeso keeps its data, and its page in the app has a **Start** button, too.
 - **Update to …** shows when there is a newer release, with **What's New in …** beside it. Kaeso restarts for the update. When a release asks for steps by hand, the app shows them first.
 - **Install Updates Automatically** is off until you turn it on. The app then installs a new release by itself once it has been in the background for 10 minutes and nothing else is under way. Kaeso restarts for it, and requests running at that moment end. A release that asks for steps by hand waits for you. The switch is missing where Kaeso's own [updater](../self-hosting/upgrades.md#the-updater) runs.
+- **Reach Servers on This Mac** lets its custom providers and MCP servers reach servers such as LM Studio or Ollama. It is off at first, and the app says what it opens before it turns it on. Kaeso restarts for it. When you changed `compose.override.yaml` in its folder by hand, the choice is dimmed, and you change it there.
 - **Show Logs** opens a window with the lines of every service as they come. Choose one service, search, or save them to a file.
 - **Copy API Address** copies the address your tools use, such as `http://localhost:8080/v1`.
 - **Show in Finder** shows the folder with its settings.
@@ -150,6 +153,15 @@ On installs with browser sign-in, single sign-on never runs inside the app. When
 
 Before a sensitive action, such as rotating a key, the console asks you to confirm it's you. In the app, choose **Continue in browser**. If your browser's sign-in is older than the install allows, sign in again there, then choose **Confirm**. The app carries on with what you were doing, on the page you were on. If your account has a password, **Use your password instead** confirms it in the app.
 
+### Sign in to other services
+
+When you connect a ChatGPT or Grok account or an MCP server, the app opens that sign-in in your default browser. Your passkeys, your saved passwords, the accounts you're signed in to, and Apple's and Google's sign-in work there. The page in the app shows the result by itself.
+
+- **ChatGPT** ends on a page that can't load. Copy its address from the browser's address bar and paste it in the app.
+- **An MCP server** sends the browser back to Kaeso. If you aren't signed in to Kaeso there, sign in with the account you use in the app. Nobody else can finish a sign-in you started.
+
+On an older install, an MCP server's sign-in opens inside the app, because only the app is signed in to Kaeso there.
+
 ### Installs without browser sign-in
 
 Older installs show no **Continue in browser**. Sign in on the page in the app with your password, or through single sign-on. A sign-in link from an email opens in your browser, not in the app.
@@ -162,7 +174,7 @@ The button for the sidebar, or `[`, hides the panel and leaves the rail; nothing
 
 Hold the back or forward button to pick a page from a list, or swipe with two fingers.
 
-- **Other sites.** A link to another site opens in your default browser, and so does **Open Link in Browser** when you Control-click any link. A page of another site in the window, such as an identity provider's, shows its address in a bar at the top. Windows the console opens itself, such as a provider's sign-in, open as small windows of the app.
+- **Other sites.** A link to another site opens in your default browser, and so does **Open Link in Browser** when you Control-click any link. A page of another site in the window, such as an identity provider's, shows its address in a bar at the top. The sign-in to another service [opens there too](#sign-in-to-other-services). A page of the install that the console opens in a window of its own is a small window of the app.
 - **Other apps.** An email link opens your mail app. A link to another app's address, such as **Add to VS Code**, a file or a network share, asks first with **Open this address in another app?** and the address; nothing opens until you choose **Open**.
 - **Downloads** go to your Downloads folder. A file whose name is taken gets a number, such as `usage 2.csv`.
 - **Zoom** with ⌘+, ⌘- and ⌘0. Each instance remembers its zoom.

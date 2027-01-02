@@ -1,4 +1,4 @@
-import type { IconData } from "../../components/icon/icon.js";
+import type { IconData } from "@logicplanes/taso/icon";
 
 export const ProviderKey: IconData = [
   ["rect", { x: 1, y: 4.08, width: 7.84, height: 7.84, rx: 2.8 }, "body"],

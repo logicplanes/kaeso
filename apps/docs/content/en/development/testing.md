@@ -69,18 +69,18 @@ pnpm shots /orgs/{org}/projects/{project}/keys --languages en,de,zh-CN
 | `pnpm test` | Vitest with coverage thresholds in both libraries, the console and the docs. Then the tests of `scripts/`, among them the [version check](releasing.md#the-version-in-the-repository) |
 | `pnpm i18n` | Every text of the console has German and Chinese with the same placeholders, and nothing is left over ([translations](translations.md#checking)) |
 | `pnpm knip` | Unused files, exports and dependencies |
-| `pnpm build` | Every production build and its bundle budgets. Both sites' builds then run `scripts/check-site.mjs`, which checks the sitemap and every page's head |
+| `pnpm build` | Every production build and its bundle budgets. The documentation's build then runs `scripts/check-site.mjs`, which checks the sitemap and every page's head |
 | `pnpm licenses:check` | After a build: the license of every package whose code ships ([license policy](contributing.md#add-a-dependency)) |
 | `pnpm release:check` | After a build: both libraries packed as npm would, with every file they must ship, at one version |
-| `pnpm e2e` | Playwright in the console, the docs and the showcase, one after another. The showcase's suite tests its build, so run `pnpm build` first |
+| `pnpm e2e` | Playwright in the console, the docs and the workbench, one after another. The workbench's suite tests its build, so run `pnpm build` first |
 
-`pnpm --filter <package> <script>` runs one package's script. The packages are `kaeso-console`, `kaeso-docs`, `kaeso-showcase`, `@logicplanes/kaeso-ui` and `@logicplanes/kaeso-tokens`. After you change a library, run `pnpm build:packages` before a filtered run. Each package's coverage thresholds are in its `vitest.config.ts`, and they only ever go up.
+`pnpm --filter <package> <script>` runs one package's script. The packages are `kaeso-console`, `kaeso-docs`, `kaeso-workbench`, `@logicplanes/kaeso-ui` and `@logicplanes/kaeso-tokens`. After you change a library, run `pnpm build:packages` before a filtered run. Each package's coverage thresholds are in its `vitest.config.ts`, and they only ever go up.
 
-Playwright needs Chromium, and WebKit for the showcase's suite and the console's navigation spec, installed once:
+Playwright needs Chromium, and WebKit for the workbench's suite and the console's navigation spec, installed once:
 
 ```bash
 pnpm --filter kaeso-console exec playwright install chromium webkit
-pnpm --filter kaeso-showcase exec playwright install webkit
+pnpm --filter kaeso-workbench exec playwright install webkit
 ```
 
 ### The console
@@ -111,11 +111,11 @@ A new kind of page goes into `apps/console/first-load/pages.ts`, and what it ask
 
 The unit tests and the end-to-end suite use the fixture pages in `apps/docs/e2e/fixtures/content`, never the real pages, so editing documentation never breaks a test. `pnpm --filter kaeso-docs e2e` runs Playwright, axe included, against a production build of the fixtures, in every language and at phone width. `pnpm --filter kaeso-docs check:content` and the build check the real pages. The diagram renderer's tests draw in Chromium, so `pnpm test` needs the Chromium that Playwright installs.
 
-### The UI library and the showcase
+### The UI library and the workbench
 
-Component tests run in happy-dom with Testing Library. The showcase has no unit tests.
+Component tests run in happy-dom with Testing Library. The general components are tested in [logicplanes/taso](https://github.com/logicplanes/taso), Kaeso's own here.
 
-The showcase's end-to-end suite runs Playwright against its production build, so run `pnpm build` first. It checks accessibility with axe in both themes, and the keyboard and focus rings. It also checks the tokens' type scale, motion and geometry, every component page at phone width, the German and Chinese pages, and the sitemap and page heads. Its test of the navigation sheet runs in WebKit too.
+The workbench shows every state of Kaeso's own components. Its end-to-end suite runs Playwright against its production build, so run `pnpm build` first. It checks accessibility with axe in both themes, and the keyboard and focus rings. It also checks the tokens' type scale, motion and geometry, and every component page at phone width. Its tests of the navigation and the media player run in WebKit too.
 
 ## Rust
 
@@ -382,7 +382,7 @@ Start the app against the page's development server with `pnpm --filter kaeso-de
 
 ## Continuous integration
 
-The CI workflow, `.github/workflows/ci.yml`, runs on every pull request, on every push to `dev`, and inside the Release workflow, which runs every job before it tags. On a pull request and in a merge group, its first job decides which areas changed, and the jobs of unchanged areas are skipped. The console's, the docs site's and the showcase's own suites (their unit tests and end-to-end tests, and the console's image) run only when that app, `packages/` or the workspace's Node.js setup changed, so a change to a docs page doesn't run the console's. The gateway's tests, the images, the install test and the Kubernetes test run when a crate the gateway is built from changed, not for a change to the crates only the `kaeso` command is built from, and the published crates have jobs of their own for theirs. A file that tests of another part read, such as the console's error texts, belongs to that part's area too; `scripts/ci-jobs.test.mjs` lists them. GitHub has few Macs to give, so the jobs that need one run only when something they test changed: the app for Mac's when `apps/desktop` changed, and the `kaeso` command's when the command, a crate it is built from or a script that packs it changed. Both also run when the workflow they are in changes. Macs with an Apple processor are the scarcest, and a job can wait hours for one, so in a pull request only a change to the app for Mac takes one: the command is built, installed and upgraded on an Intel Mac, which also compiles it for Apple processors when a dependency, the build or the packaging changed. On `dev`, **Arm Macs** takes them, so CI there waits for none. Every other job runs on `dev`, but the one that writes the checksums and manifests of the command's archives, which needs all of them. In a release, every job runs before **Tag**. A job that runs several checks runs each of them, also after one failed, so one run shows everything that is wrong. A new push to a pull request cancels the run before it. A run on `dev` goes to its end, and the newest of the pushes that come meanwhile runs next, so some commit of `dev` is always tested whole.
+The CI workflow, `.github/workflows/ci.yml`, runs on every pull request, on every push to `dev`, and inside the Release workflow, which runs every job before it tags. On a pull request and in a merge group, its first job decides which areas changed, and the jobs of unchanged areas are skipped. The console's, the docs site's and the workbench's own suites (their unit tests and end-to-end tests, and the console's image) run only when that app, `packages/` or the workspace's Node.js setup changed, so a change to a docs page doesn't run the console's. The gateway's tests, the images, the install test and the Kubernetes test run when a crate the gateway is built from changed, not for a change to the crates only the `kaeso` command is built from, and the published crates have jobs of their own for theirs. A file that tests of another part read, such as the console's error texts, belongs to that part's area too; `scripts/ci-jobs.test.mjs` lists them. GitHub has few Macs to give, so the jobs that need one run only when something they test changed: the app for Mac's when `apps/desktop` changed, and the `kaeso` command's when the command, a crate it is built from or a script that packs it changed. Both also run when the workflow they are in changes. Macs with an Apple processor are the scarcest, and a job can wait hours for one, so in a pull request only a change to the app for Mac takes one: the command is built, installed and upgraded on an Intel Mac, which also compiles it for Apple processors when a dependency, the build or the packaging changed. On `dev`, **Arm Macs** takes them, so CI there waits for none. Every other job runs on `dev`, but the one that writes the checksums and manifests of the command's archives, which needs all of them. In a release, every job runs before **Tag**. A job that runs several checks runs each of them, also after one failed, so one run shows everything that is wrong. A new push to a pull request cancels the run before it. A run on `dev` goes to its end, and the newest of the pushes that come meanwhile runs next, so some commit of `dev` is always tested whole.
 
 The one required check is **CI**. It passes when **Changes** and **Repository checks** passed and every other job passed or was skipped. A pull request into `dev` can't be merged until it is green ([get it merged](contributing.md#get-it-merged)).
 
@@ -406,15 +406,15 @@ The one required check is **CI**. It passes when **Changes** and **Repository ch
 | Install test | `pytest -q e2e/install` with those images |
 | Kubernetes test | `pytest -q e2e/kubernetes` with the gateway, mock provider and console images, on a kind cluster |
 | TypeScript checks | `pnpm knip`, then `pnpm format:check`, `pnpm lint`, and `pnpm i18n` at the same time, then `pnpm typecheck` |
-| TypeScript test | `pnpm test`: the UI library in one job, the tokens, the docs site, the showcase, the scripts, the MCP views and the page of the app for Windows and Linux in another, and the console in three shards whose coverage is merged and checked in one more job |
+| TypeScript test | `pnpm test`: the UI library in one job, the tokens, the docs site, the workbench, the scripts, the MCP views and the page of the app for Windows and Linux in another, and the console in three shards whose coverage is merged and checked in one more job |
 | TypeScript build | `pnpm build`, `pnpm licenses:check` and `pnpm release:check`; its summary says whether the gateway holds the [MCP view](releasing.md#the-mcp-view) these sources build. On a pull request `node scripts/public-api.mjs` compares the npm packages with the newest release: a prop, export, token or import path that is gone, newly required or takes less fails, unless `scripts/public-api-accepted.json` says why the next minor release may take it |
-| End-to-end console, docs and showcase | Each package's `e2e`, the console's in five parts, one of which also builds the console and checks its first loads, and the showcase's in shards, its accessibility checks in shards of their own and its WebKit test in one job of its own |
+| End-to-end console, docs and workbench | Each package's `e2e`, the console's in five parts, one of which also builds the console and checks its first loads, and the workbench's in shards, its accessibility checks and its WebKit tests in a job each |
 | App for Mac | On the newest macOS image, with Xcode 27: checks that the Xcode project isn't committed, generates it with XcodeGen and runs the [app's tests](#the-app-for-mac), signed ad hoc |
 | App for Linux, App for Windows | The [app's checks](#the-app-for-windows-and-linux), then the packages: deb, rpm and AppImage on Linux, where the installed deb must start, and the installer on Windows. The packages are the artifacts `desktop-linux` and `desktop-windows` |
 
 Jobs that need `packages/tokens` and `packages/ui` built restore the build from a cache whose key is the content of every tracked file the build reads, and build them when that content is new.
 
-When an end-to-end shard fails, the job **End-to-end console report** or **End-to-end showcase report** merges the shards' results into one HTML report, the artifact `playwright-console` or `playwright-showcase`.
+When an end-to-end shard fails, the job **End-to-end console report** or **End-to-end workbench report** merges the shards' results into one HTML report, the artifact `playwright-console` or `playwright-workbench`.
 
 Eight workflows run on a schedule:
 

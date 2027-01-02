@@ -1,6 +1,6 @@
 import { forwardRef } from "react";
 import { icons } from "../../icons/vocabulary.js";
-import type { IconData } from "../icon/icon.js";
+import type { IconData } from "@logicplanes/taso/icon";
 import { fitting, hasBrandMark, useBrandMark } from "./brand-mark.js";
 import { MARK_TILE, MarkTile, TILE_LG, TILE_MD, TILE_SM, TILE_XL } from "./mark-tile.js";
 

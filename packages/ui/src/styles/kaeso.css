@@ -1,41 +1,5 @@
-/* Hover adds no specificity (:where), so a state on the same element (open, pressed, selected, checked, invalid)
-   always wins over it; a state that changes under the pointer says so itself (selected:hover:). */
-@custom-variant hover {
-  @media (hover: hover) and (pointer: fine) {
-    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
-      @slot;
-    }
-  }
-  &:where([data-force~="hover"]) {
-    @slot;
-  }
-}
-@custom-variant active {
-  &:is(:active:not(:disabled, [data-disabled], [aria-disabled="true"]), [data-pressed]:not([data-disabled])) {
-    @slot;
-  }
-  &[data-force~="pressed"] {
-    @slot;
-  }
-}
-@custom-variant focus-visible (:root:not([data-k-pointer]) &:focus-visible, &[data-force~="focus"]);
-@custom-variant disabled (&:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]));
-@custom-variant open (&:is([data-popup-open], [data-open], [aria-expanded="true"], [data-force~="open"]));
-@custom-variant checked (&:is([data-checked], [aria-checked="true"], [data-force~="checked"]));
-@custom-variant indeterminate (&:is([data-indeterminate], [aria-checked="mixed"]));
-@custom-variant selected (&:is([data-selected], [aria-selected="true"], [aria-current="page"], [data-active], [data-force~="selected"]));
-@custom-variant highlighted (&:is([data-highlighted], [data-force~="highlighted"]));
-@custom-variant invalid (&:is([aria-invalid="true"], [data-invalid], [data-force~="invalid"]));
+/* What Kaeso's own components add to Taso's stylesheet. */
 @custom-variant readonly (&:is([readonly], [data-readonly], [aria-readonly="true"]));
-@custom-variant coarse (@media (pointer: coarse));
-/* A phone, as hooks/use-phone.ts says it: a finger, and a screen narrower than 640px or, held sideways, lower than 480px. */
-@custom-variant phone {
-  @media (pointer: coarse) and (max-width: 639px), (pointer: coarse) and (max-height: 479px) {
-    @slot;
-  }
-}
-/* A phone held upright, where menus, pickers and dialogs rise from the foot of the screen; elsewhere they are the ordinary ones. */
-@custom-variant foot (@media (pointer: coarse) and (max-width: 639px));
 /* What stands beside the page: its sidebar (`beside`), or nothing, and then its header is the bar that opens the navigation
    (`bar`). A frame whose sidebar has a rail says so itself (`data-frame-nav`); any other goes by its window's
    width, and on a phone held sideways it stands beside nothing (BESIDE in hooks/use-compact.ts).
@@ -71,79 +35,13 @@
   }
 }
 @custom-variant focus-within-visible (:root:not([data-k-pointer]) &:has(:focus-visible), &[data-force~="focus"]);
-/* Dark, but not in a light region of a dark page, and never on paper. */
-@custom-variant night {
-  @media screen {
-    [data-theme="dark"] &:where(:not([data-theme="dark"] [data-theme="light"] *)) {
-      @slot;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) &:where(:not([data-theme="light"] *)) {
-        @slot;
-      }
-    }
-  }
-}
 @custom-variant dragging (&:is([data-dragging], [data-force~="dragging"]));
-@custom-variant reduced (@media (prefers-reduced-motion: reduce));
 @custom-variant dialog-narrow (@container (width < 24rem));
 @custom-variant subtitle-sliver (@container subtitle (width < 4rem));
 @custom-variant row-gives (:where([data-row]:has([data-badge-shrink])) &);
 /* Inside :has(), an attribute that any menu or dialog of the page changes, such as aria-expanded or aria-hidden, makes the
    browser work out every element's style again: 5ms on a computer, 20ms and more on a phone. */
 @custom-variant row-menu-open (:where([data-row]:has([data-popup-open])) &);
-@custom-variant ghost-start {
-  @variant @max-settings-row {
-    [data-row-control] > &.material-ghost:first-child,
-    [data-row-control] > :first-child > &.material-ghost:first-child {
-      @slot;
-    }
-  }
-}
-/* A select's hidden form input follows its trigger, so the trigger is the last thing that shows. */
-@custom-variant ghost-end ([data-line-end] > &.material-ghost:is(:last-child, :has(+ input[tabindex="-1"]:last-child)), [data-line-end] > :last-child > &.material-ghost:last-child);
-
-@utility focus-ring {
-  outline: 2px solid transparent;
-  @media (forced-colors: active) {
-    outline-style: none;
-  }
-  outline-offset: 2px;
-  :root:not([data-k-pointer]) &:is(:focus-visible, :has(> .focus-ring-outer:focus-visible)),
-  &[data-force~="focus"] {
-    outline-color: var(--k-focus);
-    outline-style: solid;
-  }
-}
-/* The words of a small mark, whose ring goes around the mark. */
-@utility focus-ring-outer {
-  outline: none;
-}
-@utility focus-ring-inset {
-  outline: 2px solid transparent;
-  @media (forced-colors: active) {
-    outline-style: none;
-  }
-  outline-offset: -2px;
-  :root:not([data-k-pointer]) &:focus-visible,
-  &[data-force~="focus"] {
-    outline-color: var(--k-focus);
-    outline-style: solid;
-  }
-}
-@utility focus-ring-segment {
-  outline: 2px solid transparent;
-  @media (forced-colors: active) {
-    outline-style: none;
-  }
-  outline-offset: -2px;
-  :root:not([data-k-pointer]) &:focus-visible,
-  &[data-force~="focus"] {
-    outline-color: var(--k-focus);
-    outline-style: solid;
-    border-radius: var(--radius-pill);
-  }
-}
 @utility focus-ring-card-row {
   outline: 2px solid transparent;
   @media (forced-colors: active) {
@@ -158,158 +56,10 @@
   }
 }
 
-@utility focus-ring-card-row-within {
-  outline: 2px solid transparent;
-  outline-offset: -2px;
-  @media (forced-colors: active) {
-    outline-style: none;
-  }
-  & .choice-mark {
-    outline-style: none;
-  }
-  :root:not([data-k-pointer]) &:has(:focus-visible),
-  &[data-force~="focus"] {
-    outline-color: var(--k-focus);
-    outline-style: solid;
-    border-radius: calc(var(--radius-group) - 2px);
-    @media (forced-colors: active) {
-      outline-color: Highlight;
-    }
-  }
-}
-
-@utility tap-target {
-  &::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: max(100%, 32px);
-    height: max(100%, 32px);
-    transform: translate(-50%, -50%);
-  }
-  @media (pointer: coarse) {
-    &::after {
-      width: max(100%, 44px);
-      height: max(100%, 44px);
-    }
-  }
-}
-
-/* A row that scrolls sideways clips what reaches out of it on the other axis too, its 32px controls' 44px hit areas
-   among them. With a coarse pointer the row takes their 6px above and below as its own padding and gives it back as
-   negative margin, so it takes the same room and the hit areas stay whole. */
-@utility tap-room {
-  @media (pointer: coarse) {
-    padding-block: 6px;
-    margin-block: -6px;
-  }
-}
-
-/* A plate that leads somewhere has its name in medium weight, and what is said about it under that in regular. */
-@utility second-line-regular {
-  & .text-fg-secondary {
-    font-weight: var(--k-weight-regular);
-  }
-}
-
 @utility transition-arrive {
   transition-property: opacity;
   transition-duration: var(--k-duration-dialog);
   transition-timing-function: var(--k-ease-standard);
-}
-
-@utility transition-control {
-  transition-property: background-color, color, box-shadow, filter, opacity, transform, outline-color, text-decoration-color;
-  transition-duration:
-    var(--k-duration-fast), var(--k-duration-fast), var(--k-duration-fast), var(--k-duration-fast), var(--k-duration-fast), var(--k-duration-press),
-    var(--k-duration-fast), var(--k-duration-fast);
-  transition-timing-function: var(--k-ease-standard);
-}
-
-@utility material-primary {
-  background-color: var(--k-ink);
-  background-image: var(--k-primary-gradient);
-  color: var(--k-on-ink);
-  box-shadow: var(--k-primary-shadow);
-  @media (hover: hover) and (pointer: fine) {
-    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
-      background-color: var(--k-ink-hover);
-    }
-  }
-  &:where([data-force~="hover"]) {
-    background-color: var(--k-ink-hover);
-  }
-  &:is([data-popup-open], [data-force~="open"]) {
-    background-color: var(--k-ink-pressed);
-  }
-  &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
-  &[data-force~="pressed"] {
-    background-color: var(--k-ink-pressed);
-  }
-  &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
-  &[data-force~="pressed"]:not([data-static]) {
-    @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.96);
-    }
-  }
-  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
-    background-color: var(--k-fill-2);
-    color: var(--k-text-disabled);
-    box-shadow: none;
-    filter: none;
-  }
-}
-
-@utility material-danger {
-  background-color: var(--k-danger-fill);
-  background-image: var(--k-danger-gradient);
-  color: var(--k-on-danger);
-  box-shadow: var(--k-danger-shadow);
-  @media (hover: hover) and (pointer: fine) {
-    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
-      filter: brightness(1.08);
-    }
-  }
-  &:where([data-force~="hover"]) {
-    filter: brightness(1.08);
-  }
-  &:is([data-popup-open], [data-force~="open"]) {
-    filter: brightness(0.94);
-  }
-  &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
-  &[data-force~="pressed"] {
-    filter: brightness(0.94);
-  }
-  &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
-  &[data-force~="pressed"]:not([data-static]) {
-    @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.96);
-    }
-  }
-  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
-    background-color: var(--k-fill-2);
-    color: var(--k-text-disabled);
-    box-shadow: none;
-    filter: none;
-  }
-}
-
-@utility controls-on-fill {
-  --k-fill-control: var(--k-control-on-fill);
-  --k-fill-control-hover: var(--k-control-on-fill-hover);
-  --k-fill-control-shadow: var(--k-shadow-control-on-fill);
-}
-
-/* What ends a line on a phone ends on the gutter with its words or its drawing, not with the empty box around them. */
-@utility phone-ends-flush {
-  & > .material-ghost:last-child {
-    max-width: none;
-    margin-inline-end: -12px;
-  }
-  & > .material-ghost.p-0:last-child {
-    margin-inline-end: -8px;
-  }
 }
 
 /* The one filled button beside a phone's title shows its icon alone: a long label would push the title aside. The label
@@ -329,271 +79,11 @@
   }
 }
 
-/* The controls of a page's head and of its bars are chosen now and then, not filled in: their rings are a button's weight, and
-   only a form's fields keep the strong one. On a phone they carry a soft fill in place of a ring: a row of outlines there
-   weighs more than the page under it. Typing and errors still draw theirs. */
-@utility phone-controls-soft {
-  @media (width < 40rem) and (forced-colors: none) {
-    --k-fill-control: var(--k-fill-1);
-    --k-fill-control-hover: var(--k-fill-2);
-    --k-fill-control-shadow: none;
-    --k-shadow-field: none;
-    --k-shadow-selector: none;
-  }
-}
-
 /* A control that floats on a picture: its ring alone vanishes where the picture is as light as the control. */
 @utility controls-on-picture {
   --k-fill-control: var(--k-control-on-fill);
   --k-fill-control-hover: var(--k-control-on-fill-hover);
   --k-fill-control-shadow: var(--k-shadow-control-on-picture);
-}
-
-@utility material-secondary {
-  background-color: var(--k-fill-control, var(--k-bg-raised));
-  color: var(--k-text);
-  box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control));
-  @media (hover: hover) and (pointer: fine) {
-    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
-      background-color: var(--k-fill-control-hover, var(--k-raised-hover));
-      box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control-hover));
-    }
-  }
-  &:where([data-force~="hover"]),
-  &[data-popup-open],
-  &[data-force~="open"] {
-    background-color: var(--k-fill-control-hover, var(--k-raised-hover));
-    box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control-hover));
-  }
-  &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
-  &[data-force~="pressed"] {
-    background-color: var(--k-raised-pressed);
-  }
-  &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
-  &[data-force~="pressed"]:not([data-static]) {
-    @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.96);
-    }
-  }
-  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
-    background-color: var(--k-fill-disabled, var(--k-fill-1));
-    color: var(--k-text-disabled);
-    box-shadow: none;
-  }
-}
-
-@utility material-ghost {
-  background-color: transparent;
-  color: var(--k-text);
-  @media (hover: hover) and (pointer: fine) {
-    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
-      background-color: var(--k-fill-over-1);
-    }
-  }
-  &:where([data-force~="hover"]) {
-    background-color: var(--k-fill-over-1);
-  }
-  &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
-  &[data-force~="pressed"],
-  &[data-popup-open],
-  &[aria-pressed="true"],
-  &[data-force~="open"] {
-    background-color: var(--k-fill-over-2);
-  }
-  /* What is on answers too, one step on. */
-  &[aria-pressed="true"]:where([data-force~="hover"]),
-  &[aria-pressed="true"][data-force~="pressed"],
-  &[aria-pressed="true"]:active {
-    background-color: color-mix(in srgb, var(--k-fill-over-2), var(--k-text) 6%);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    &[aria-pressed="true"]:where(:hover) {
-      background-color: color-mix(in srgb, var(--k-fill-over-2), var(--k-text) 6%);
-    }
-  }
-  &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
-  &[data-force~="pressed"]:not([data-static]) {
-    @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.96);
-    }
-  }
-  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
-    color: var(--k-text-disabled);
-  }
-}
-
-@utility material-soft {
-  background-color: var(--k-fill-1);
-  color: var(--k-text);
-  @media (hover: hover) and (pointer: fine) {
-    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
-      background-color: var(--k-fill-2);
-    }
-  }
-  &:where([data-force~="hover"]) {
-    background-color: var(--k-fill-2);
-  }
-  &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
-  &[data-force~="pressed"],
-  &[data-popup-open],
-  &[data-force~="open"] {
-    background-color: var(--k-fill-3);
-  }
-  &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
-  &[data-force~="pressed"]:not([data-static]) {
-    @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.96);
-    }
-  }
-  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
-    color: var(--k-text-disabled);
-  }
-}
-
-@utility material-danger-secondary {
-  background-color: var(--k-fill-control, var(--k-bg-raised));
-  color: var(--k-danger-text);
-  box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control));
-  @media (hover: hover) and (pointer: fine) {
-    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
-      background-color: var(--k-danger-tint);
-      box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control-hover));
-    }
-  }
-  &:where([data-force~="hover"]),
-  &[data-popup-open],
-  &[data-force~="open"] {
-    background-color: var(--k-danger-tint);
-    box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control-hover));
-  }
-  &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
-  &[data-force~="pressed"] {
-    background-color: color-mix(in srgb, var(--k-danger) 12%, var(--k-danger-tint));
-  }
-  &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
-  &[data-force~="pressed"]:not([data-static]) {
-    @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.96);
-    }
-  }
-  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
-    background-color: var(--k-fill-disabled, var(--k-fill-1));
-    color: var(--k-text-disabled);
-    box-shadow: none;
-  }
-}
-
-@utility material-field {
-  background-color: var(--k-fill-control, var(--k-bg-raised));
-  color: var(--k-text);
-  box-shadow: var(--k-shadow-field);
-  @media (hover: hover) and (pointer: fine) {
-    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"], :focus-within)) {
-      box-shadow: var(--k-shadow-field-hover);
-    }
-  }
-  &:where([data-force~="hover"]) {
-    box-shadow: var(--k-shadow-field-hover);
-  }
-  /* Rings step by weight, never by blur: 1px at rest, one and a half of ink while the field takes typing. A form opens with
-     its first field focused, so this is the first thing people see of it: clear, and not the loudest. */
-  &:focus-visible,
-  &:has(:is(input, textarea):focus-visible),
-  &[data-focused],
-  &[data-force~="focus"] {
-    box-shadow: inset 0 0 0 1.5px var(--k-ink);
-  }
-  &[aria-invalid="true"],
-  &[data-invalid],
-  &:has([aria-invalid="true"]),
-  &[data-force~="invalid"] {
-    box-shadow: inset 0 0 0 1px var(--k-danger);
-    &:is(:focus-visible, :has(:is(input, textarea):focus-visible), [data-focused], [data-force~="focus"]) {
-      box-shadow: inset 0 0 0 1.5px var(--k-danger);
-    }
-  }
-  &:disabled,
-  &[data-disabled],
-  &:has(:is(input, textarea):disabled),
-  &[data-force~="disabled"] {
-    background-color: var(--k-fill-disabled, var(--k-fill-1));
-    color: var(--k-text-disabled);
-    box-shadow: none;
-    & :where(*),
-    & ::placeholder {
-      color: var(--k-text-disabled);
-    }
-  }
-  &[data-readonly],
-  &:has([readonly]) {
-    background-color: var(--k-fill-1);
-    box-shadow: var(--k-shadow-ring);
-  }
-}
-
-/* A one-line field answers a press beside its text as one on it: the input reaches up and down to the edge and, where nothing
-   stands beside it, sideways too, so a drag may start left of the first letter. A finger's 44px lie under it all. Room and
-   margin undo each other: a height of its own would set the text a pixel lower than the words beside it. A button at its end
-   has the keyboard's ring to itself, inside the field's edge. */
-@utility field-reach {
-  isolation: isolate;
-  &::after {
-    z-index: -1;
-  }
-  & > button {
-    outline-offset: -2px;
-  }
-  & > input {
-    margin-block: -6px;
-    padding-block: 6px;
-    &:first-child {
-      margin-inline-start: -12px;
-      padding-inline-start: 12px;
-    }
-    &:last-child {
-      margin-inline-end: -12px;
-      padding-inline-end: 12px;
-    }
-  }
-}
-
-@utility material-selector {
-  outline: none;
-  background-color: var(--k-fill-control, var(--k-bg-raised));
-  color: var(--k-text);
-  box-shadow: var(--k-shadow-selector);
-  @media (hover: hover) and (pointer: fine) {
-    &:where(:hover:not(:disabled, [data-disabled], [aria-disabled="true"])) {
-      box-shadow: var(--k-shadow-selector-hover);
-    }
-  }
-  &:where([data-force~="hover"]) {
-    box-shadow: var(--k-shadow-selector-hover);
-  }
-  &:active:not(:disabled, [data-disabled], [aria-disabled="true"]),
-  &[data-force~="pressed"] {
-    background-color: var(--k-raised-pressed);
-    box-shadow: var(--k-shadow-selector-hover);
-  }
-  /* Open, it holds the field's typing ring, so a select, a combobox and a date picker answer alike. */
-  &[data-popup-open],
-  &[data-force~="open"],
-  :root:not([data-k-pointer]) &:focus-visible,
-  &[data-force~="focus"] {
-    box-shadow: inset 0 0 0 1.5px var(--k-ink);
-  }
-  &:is([aria-invalid="true"], [data-force~="invalid"]) {
-    box-shadow: inset 0 0 0 1px var(--k-danger);
-    &:is([data-popup-open], [data-force~="open"], [data-force~="focus"]),
-    :root:not([data-k-pointer]) &:focus-visible {
-      box-shadow: inset 0 0 0 1.5px var(--k-danger);
-    }
-  }
-  &:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
-    background-color: var(--k-fill-disabled, var(--k-fill-1));
-    color: var(--k-text-disabled);
-    box-shadow: none;
-  }
 }
 
 @utility material-composer {
@@ -646,112 +136,6 @@
     min-width: min(100%, var(--container-prose));
     max-width: 100%;
   }
-}
-
-@media (forced-colors: active) {
-  :where(
-    .material-primary,
-    .material-danger,
-    .material-secondary,
-    .material-soft,
-    .material-danger-secondary,
-    .material-field,
-    .material-selector,
-    .material-composer,
-    .shadow-ring,
-    .rounded-kbd,
-    .shadow-frame,
-    .shadow-xs,
-    .shadow-control,
-    .chip-plate,
-    .shadow-segment,
-    .shadow-panel,
-    .shadow-raised,
-    .shadow-dialog,
-    .shadow-toast,
-    .bg-line > *,
-    :is(a, button)[aria-current]
-  ) {
-    /* Where one is stands fainter than where the focus is. */
-    outline: 1px solid CanvasText;
-    outline-offset: -1px;
-  }
-  :where(.material-field, .material-selector, .material-composer, .filter-field):is(
-    :focus-visible,
-    :has(:is(input, textarea):focus-visible),
-    [data-focused],
-    [data-force~="focus"]
-  ) {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-  :where(.material-field, .material-selector):is([aria-invalid="true"], [data-invalid], :has([aria-invalid="true"]), [data-force~="invalid"]) {
-    outline-style: dashed;
-  }
-  :where(.material-field, .material-composer):is(:disabled, [data-disabled], :has(:is(input, textarea):disabled), [data-force~="disabled"]) {
-    outline-color: GrayText;
-    &,
-    & :where(*),
-    & ::placeholder {
-      color: GrayText;
-    }
-  }
-  :root:not([data-k-pointer]) :where(.focus-ring):is(:focus-visible, :has(> .focus-ring-outer:focus-visible)),
-  :where(.focus-ring)[data-force~="focus"] {
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
-  }
-  :root:not([data-k-pointer]) :where(.focus-ring-inset, .focus-ring-segment, .focus-ring-card-row):focus-visible,
-  :where(.focus-ring-inset, .focus-ring-segment, .focus-ring-card-row)[data-force~="focus"] {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-  :where([aria-selected="true"], [aria-pressed="true"], [data-selected]) {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
-  }
-  /* Fainter than the focus, which stands on the chosen tab first; an underlined one has its line. */
-  :where([role="tab"][aria-selected="true"]) {
-    outline: 1px solid CanvasText;
-  }
-  .tab-rule > [role="tab"] {
-    outline: none;
-  }
-  :where([data-highlighted], [data-force~="highlighted"]) {
-    background-color: Highlight;
-    color: HighlightText;
-    forced-color-adjust: none;
-  }
-  /* forced-color-adjust is inherited, so without this a description or key cap keeps its author colour on Highlight. */
-  :where([data-highlighted], [data-force~="highlighted"]) :where(:not(.data-mark, .data-mark *)) {
-    color: inherit;
-    background-color: transparent;
-  }
-  :where(
-    [role^="menuitem"][data-disabled],
-    [aria-disabled="true"],
-    [role="radio"][data-disabled],
-    [aria-disabled="true"] > [role="radio"],
-    [data-choice-row][data-disabled] .text-fg-tertiary
-  ) {
-    color: GrayText;
-  }
-  :where(.hairline-b, .hairline-b-strong, .row-rule, .row-rule-pinned, .tab-rule) {
-    border-bottom: 1px solid CanvasText;
-  }
-  :where(.hairline-t, .hairline-t-strong, .not-first\:hairline-t:not(:first-child)) {
-    border-top: 1px solid CanvasText;
-  }
-  :where(.hairline-l, .divider-l) {
-    border-inline-start: 1px solid CanvasText;
-  }
-  :where(.hairline-r) {
-    border-inline-end: 1px solid CanvasText;
-  }
-}
-
-@utility data-mark {
-  forced-color-adjust: none;
 }
 
 /* A page's header: one 52px line. Without a sidebar beside it, it is the page's one bar, 48px: the title over the place it belongs to. */
@@ -880,16 +264,6 @@
   container: subtitle / inline-size;
 }
 
-@utility forced-line {
-  /* A line is a background, which browsers leave out on paper. */
-  print-color-adjust: exact;
-  @media (forced-colors: active) {
-    /* The element also carries a bg-* utility, which Tailwind may emit after this one. */
-    background-color: CanvasText !important;
-    forced-color-adjust: none;
-  }
-}
-
 @utility grid-cols-term {
   grid-template-columns: fit-content(220px) 1fr;
 }
@@ -906,182 +280,8 @@
     grid-template-columns: minmax(0, 1fr) max-content;
   }
 }
-
-/* Menus, selects and comboboxes: 360px at most, and never wider than the room the screen leaves beside the anchor, so a
-   long option can't push a popup past a phone's edge. */
-@utility max-w-menu {
-  max-width: min(var(--spacing-360), var(--available-width, var(--spacing-360)));
-}
-@utility min-w-anchor {
-  min-width: var(--k-anchor-width, var(--anchor-width));
-}
-@utility w-anchor {
-  width: var(--k-anchor-width, var(--anchor-width));
-}
-/* A menu from a sidebar row spans the row, so the two read as one piece; a rail's narrow button keeps the usual 220px. */
-@utility min-w-menu-anchor {
-  min-width: max(var(--spacing-220), var(--k-anchor-width, var(--anchor-width, 0px)));
-}
-/* Popups grow from their trigger (Base UI's --transform-origin), never from nothing; opened or closed from the
-   keyboard, or a tooltip right after another (data-instant), they appear and go at once. */
-@utility popup-motion {
-  --k-away: translateY(-4px) scale(0.98);
-  transform-origin: var(--transform-origin, center);
-  transition-duration: var(--k-duration-press), var(--k-duration-overlay);
-  transition-timing-function: var(--k-ease-overlay);
-  &[data-side="top"] {
-    --k-away: translateY(4px) scale(0.98);
-  }
-}
-/* Dialogs settle upwards into their place. After a key press (Enter on a button, a shortcut, Escape), they open and close at once. */
-@utility dialog-motion {
-  --k-away: translateY(6px) scale(0.985);
-  transition-duration: var(--k-duration-fast), var(--k-duration-dialog), var(--k-duration-dialog);
-  transition-timing-function: var(--k-ease-overlay);
-  transform: var(--k-behind, none);
-}
-@utility backdrop-motion {
-  transition-duration: var(--k-duration-fast);
-  transition-timing-function: var(--k-ease-standard);
-}
-/* How a layer comes and goes. Each kind says where it is while it isn't there (`--k-away`, and `--k-gone` for one that stays
-   opaque); one that mounts already open starts from there as well, and one a key opened or closed is there at once, but for a
-   tooltip, which a pointer asks for without a press. */
-@utility away {
-  transition-property: opacity, transform, filter;
-  /* Next to nothing, but not nothing, and a surface of its own already: so Safari draws it before it moves (utils/arrive-drawn.ts). */
-  &:is([data-starting-style], [data-arriving], [data-ending-style]) {
-    opacity: var(--k-gone, 0.01);
-    transform: var(--k-away, none);
-    will-change: opacity, transform;
-  }
-  @starting-style {
-    opacity: var(--k-gone, 0);
-    transform: var(--k-away, none);
-  }
-  &[data-ending-style] {
-    transition-duration: var(--k-leave, var(--k-duration-close-overlay));
-    transition-timing-function: var(--k-ease-exit);
-    pointer-events: none;
-  }
-  &[data-instant],
-  &[data-swiping],
-  :root:not([data-k-pointer]) &:not(.bg-tooltip) {
-    transition-duration: 0ms !important;
-  }
-}
-/* A layer over a layer, whoever opened it: the first one's dim lies over the page, the others add none, and each that has one
-   over it goes back a step and darkens by as much itself. */
-[data-base-ui-portal] {
-  --k-foot: max(var(--k-keyboard, 0px) + 8px, env(safe-area-inset-bottom, 0px));
-  --k-under: none;
-  --k-behind: none;
-  /* As much as the dim of the page, `overlay`. */
-  --k-dim: brightness(0.88);
-  @variant night {
-    --k-dim: brightness(0.5);
-  }
-}
-[data-phone-layer],
-[data-nav-sheet] {
-  filter: var(--k-under);
-}
-[data-nested-dialog-open],
-[data-base-ui-portal]:has(> [data-backdrop][data-open]):has(~ [data-base-ui-portal] > [data-backdrop][data-open]) {
-  --k-under: var(--k-dim);
-  --k-behind: translateY(-8px) scale(0.96);
-}
-/* A sheet without a dim of its own gets it from what opens over it, with the page beside it, and needs no second one. */
-[data-base-ui-portal]:has(> [data-base-ui-portal] > [data-backdrop]) > [data-nested-dialog-open] {
-  --k-under: none;
-}
-[data-base-ui-portal]:has(> [data-backdrop][data-open]) ~ [data-base-ui-portal] > [data-backdrop] {
-  opacity: 0;
-}
-@media (pointer: coarse) and (max-width: 639px) {
-  [data-base-ui-portal]:has(> [data-base-ui-portal] > [class~="foot:phone-sheet"][data-open]) {
-    --k-under: var(--k-dim);
-  }
-  [data-base-ui-portal] > [data-base-ui-portal] > [class~="foot:phone-sheet"]::before {
-    content: none;
-  }
-}
-@utility sheet-motion {
-  --k-away: translateX(16px);
-  --k-leave: var(--k-duration-close-sheet);
-  transition-duration: var(--k-duration-sheet);
-  transition-timing-function: var(--k-ease-drawer);
-  &[data-side="left"] {
-    --k-away: translateX(-16px);
-  }
-}
-@utility indicator-motion {
-  transition-property: transform, width, height, translate, left, top, background-color;
-  transition-duration: var(--k-duration-indicator);
-  transition-timing-function: var(--k-ease-move);
-}
-
-@keyframes k-pulse {
-  50% {
-    opacity: var(--k-skeleton-low);
-  }
-}
-@keyframes k-caret {
-  50% {
-    opacity: 0;
-  }
-}
-@keyframes k-indeterminate {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(300%);
-  }
-}
-@utility animate-pulse-quiet {
-  animation: k-pulse var(--k-skeleton-duration) var(--k-ease-pulse) infinite;
-}
-/* Holds its place unseen for the delay, so a load faster than that shows nothing, then comes gently, so one that ends right
-   after doesn't flash; reduced motion shortens durations, not delays. */
-@utility animate-skeleton {
-  animation:
-    k-hidden var(--k-duration-sheet) var(--k-ease-pulse) var(--k-skeleton-delay) backwards,
-    k-pulse var(--k-skeleton-duration) var(--k-ease-pulse) calc(var(--k-skeleton-delay) + var(--k-duration-sheet)) infinite;
-}
-/* A share of the colour the words will have, so a title leads its sentence and every ground shows it, in both themes. */
-@utility skeleton-tone {
-  background-color: color-mix(in srgb, currentColor var(--k-skeleton-line), transparent);
-}
-@utility skeleton-plate {
-  --k-skeleton-line: var(--k-skeleton-plate);
-}
-/* The bars of a text that is known already: its attribute gives them its length and its lines. A bar is as tall as its own
-   font, here five sevenths of the text's, so two lines never touch; the line keeps the height the text around it gives. */
-@utility skeleton-text {
-  font-size: calc(1em * 5 / 7);
-  line-height: 0;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
-  &::before {
-    content: attr(data-text);
-    font-size: 1.4em;
-    visibility: hidden;
-  }
-}
-@utility animate-caret {
-  animation: k-caret 1s steps(1, end) infinite;
-}
 @utility animate-spin {
   animation: k-spinner calc(var(--k-spinner-turn) / 3) linear infinite;
-}
-@utility animate-indeterminate {
-  animation: k-indeterminate var(--k-skeleton-duration) var(--k-ease-pulse) infinite;
-  /* A still third of a line reads as 33% done; with reduced motion the whole line pulses instead. */
-  @media (prefers-reduced-motion: reduce) {
-    width: 100% !important;
-    animation: k-pulse var(--k-skeleton-duration) var(--k-ease-pulse) infinite !important;
-  }
 }
 /* A request on its way along a route: the dashes run toward the next step; with reduced motion the
    line pulses in place instead. */
@@ -1097,239 +297,6 @@
   }
 }
 
-@keyframes k-hidden {
-  from {
-    visibility: hidden;
-    opacity: 0;
-  }
-}
-@utility show-gently {
-  animation: k-hidden var(--k-duration-sheet) var(--k-ease-pulse);
-}
-@utility show-after-delay {
-  animation: k-hidden var(--k-duration-sheet) var(--k-ease-pulse) var(--k-spinner-delay) backwards;
-}
-
-@keyframes k-spinner {
-  33.333% {
-    transform: rotate(120deg);
-  }
-  66.667% {
-    transform: rotate(240deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-@keyframes k-spinner-handoff {
-  0%,
-  to {
-    opacity: 1;
-  }
-  33.333% {
-    opacity: 0.5;
-  }
-  66.667% {
-    opacity: 0.22;
-  }
-}
-@layer components {
-  .k-spinner {
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-width: 1.5px;
-    animation: k-spinner var(--k-spinner-turn) var(--k-ease-pulse) infinite;
-  }
-  .k-spinner-route {
-    vector-effect: non-scaling-stroke;
-    transform-box: view-box;
-    transform-origin: center;
-  }
-  .k-spinner-route:nth-child(2) {
-    transform: rotate(120deg);
-    opacity: 0.22;
-  }
-  .k-spinner-route:nth-child(3) {
-    transform: rotate(240deg);
-    opacity: 0.5;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .k-spinner .k-spinner-route {
-      animation: k-spinner-handoff var(--k-spinner-turn) var(--k-ease-pulse) infinite !important;
-    }
-    .k-spinner .k-spinner-route:nth-child(2) {
-      animation-delay: calc(var(--k-spinner-turn) * -2 / 3) !important;
-    }
-    .k-spinner .k-spinner-route:nth-child(3) {
-      animation-delay: calc(var(--k-spinner-turn) / -3) !important;
-    }
-  }
-}
-
-@utility tabular {
-  font-variant-numeric: tabular-nums;
-}
-@utility mono {
-  font-family: var(--k-font-mono);
-  font-feature-settings: normal;
-  font-variant-ligatures: none;
-  tab-size: 4;
-}
-/* Code in a sentence: as large beside its words as 13 is beside 14, never under 12, on a plate that leaves the line's
-   height and the lines above and below alone. The plate is seen through where the token for that is there. */
-@utility code-mark {
-  padding-inline: var(--spacing-3);
-  font-size: max(var(--text-caption), calc(13em / 14));
-  line-height: calc(1lh - 2px);
-  background-color: var(--k-fill-over-1, var(--k-fill-1));
-}
-@utility scrollbar-quiet {
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-  @media (hover: hover) and (pointer: fine) {
-    &:where(:hover) {
-      scrollbar-color: var(--k-line-strong) transparent;
-    }
-  }
-  &:focus-within {
-    scrollbar-color: var(--k-line-strong) transparent;
-  }
-}
-@utility scrollbar-none {
-  scrollbar-width: none;
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-@layer base {
-  /* On a card in dark the page's disabled fill is all but the card's own: the control's shape would be gone. */
-  :where(.bg-raised) {
-    @variant night {
-      --k-fill-disabled: var(--k-fill-2);
-    }
-  }
-  [data-theme="light"] {
-    --k-fill-disabled: initial;
-  }
-  /* In a sentence the caps of two lines keep clear of each other. */
-  p kbd {
-    max-height: 18px;
-  }
-
-  html {
-    font-family: var(--k-font-sans);
-    font-feature-settings: var(--k-font-features);
-    font-optical-sizing: auto;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
-    -webkit-text-size-adjust: 100%;
-    background-color: var(--k-bg-panel);
-    color: var(--k-text);
-  }
-  body,
-  svg text,
-  button,
-  input,
-  select,
-  textarea,
-  optgroup,
-  dialog {
-    font-family: inherit;
-  }
-  body {
-    font-family: var(--k-font-sans);
-    font-size: var(--k-text-body);
-    line-height: var(--k-leading-body);
-    font-weight: var(--k-weight-regular);
-  }
-  ::selection {
-    background-color: var(--k-ink);
-    color: var(--k-on-ink);
-  }
-  h1,
-  h2,
-  h3,
-  h4 {
-    text-wrap: balance;
-  }
-  body {
-    text-wrap-style: pretty;
-  }
-  /* While one types, "pretty" pulls a word down to the next line and, a word later, back up. */
-  textarea {
-    text-wrap-style: auto;
-  }
-  :where(button, [role="button"], [role="radio"], [data-choice], a, label, input, select, textarea, summary) {
-    -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation;
-  }
-  /* Hidden text starts at its containing block's start edge, not where the line would put it: inside a
-     truncated cell that spot is past the clip (truncate isn't positioned), and the page scrolled sideways to it.
-     Its vertical place stays, so screen readers' cursors stay on the line. */
-  .sr-only {
-    inset-inline-start: 0;
-  }
-  /* The browser marks what it filled in by itself with a blue ground, a rectangle in a round field: it stays behind the letters. */
-  input:autofill {
-    background-clip: text;
-  }
-  input[type="search"]::-webkit-search-cancel-button,
-  input[type="search"]::-webkit-search-decoration {
-    display: none;
-  }
-  input[type="number"]::-webkit-inner-spin-button,
-  input[type="number"]::-webkit-outer-spin-button {
-    margin: 0;
-    appearance: none;
-  }
-}
-
-@media (pointer: coarse) {
-  :where(
-    input:not(
-      [type="checkbox"],
-      [type="radio"],
-      [type="range"],
-      [type="color"],
-      [type="file"],
-      [type="button"],
-      [type="submit"],
-      [type="reset"],
-      [type="image"]
-    ),
-    textarea,
-    select,
-    [contenteditable]:not([contenteditable="false"]),
-    .field-reach,
-    .material-selector
-  ) {
-    font-size: max(1rem, 16px);
-  }
-  textarea {
-    line-height: 1.5;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition-property: opacity !important;
-    transition-duration: var(--k-duration-fast) !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .collapse-motion {
-    transition-duration: 0s !important;
-  }
-}
-
 @utility safe-area-bar {
   padding-top: env(safe-area-inset-top, 0px);
   padding-left: env(safe-area-inset-left, 0px);
@@ -1341,17 +308,6 @@
     padding-right: env(safe-area-inset-right, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
-}
-@utility safe-area-sheet {
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  padding-left: env(safe-area-inset-left, 0px);
-}
-@utility safe-area-inset {
-  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
-}
-@utility bottom-safe-* {
-  bottom: calc(--value(integer) * 1px + env(safe-area-inset-bottom, 0px));
 }
 @utility inset-safe-* {
   top: calc(--value(integer) * 1px + env(safe-area-inset-top, 0px));
@@ -1371,23 +327,6 @@
   }
   /* A mark's baseline is its picture's, another one for each: words beside one stand in the row's middle instead. */
   & > :has(svg, img) {
-    vertical-align: top;
-  }
-}
-
-/* What stands between two columns of a table, and on which line a row's cells stand. */
-@utility table-room {
-  padding-inline: 8px;
-  @media (width >= 40rem) {
-    :where(table:not(:has(th:nth-child(5)))) & {
-      padding-inline: 12px;
-    }
-  }
-  &:where(td) {
-    vertical-align: baseline;
-  }
-  /* A mark's baseline is its picture's, lower than the words of its row. */
-  &:where(:has(svg, img)) {
     vertical-align: top;
   }
 }
@@ -1438,22 +377,12 @@
     }
   }
 }
-
-@utility hairline-b {
-  box-shadow: inset 0 -1px 0 var(--k-line-subtle);
-}
 @utility hairline-b-inset-12 {
   background-image: linear-gradient(var(--k-line-subtle), var(--k-line-subtle));
   background-repeat: no-repeat;
   background-attachment: local;
   background-size: calc(100% - 24px) 1px;
   background-position: 12px 100%;
-}
-@utility max-w-full-bleed-4 {
-  max-width: calc(100% + 8px);
-}
-@utility bidi-plaintext {
-  unicode-bidi: plaintext;
 }
 @utility scroll-axis-x {
   overflow-x: auto !important;
@@ -1469,27 +398,9 @@
   overflow: auto !important;
   overscroll-behavior: contain;
 }
-@utility scroll-fade-y {
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0,
-    black min(16px, var(--scroll-area-overflow-y-start, 0px)),
-    black calc(100% - min(var(--scroll-fade-end, 16px), var(--scroll-area-overflow-y-end, 0px))),
-    transparent 100%
-  );
-}
 /* With `scroll-fade-y`, for a list of single rows: its edge may fall between two of them, so the last one in view fades too. */
 @utility scroll-fade-row {
   --scroll-fade-end: 44px;
-}
-@utility scroll-fade-x {
-  mask-image: linear-gradient(
-    to right,
-    transparent 0,
-    black min(32px, var(--scroll-area-overflow-x-start, 0px)),
-    black calc(100% - min(32px, var(--scroll-area-overflow-x-end, 0px))),
-    transparent 100%
-  );
 }
 @utility scroll-fade-both {
   mask-image:
@@ -1508,34 +419,6 @@
       transparent 100%
     );
   mask-composite: intersect;
-}
-@utility hairline-t {
-  box-shadow: inset 0 1px 0 var(--k-line-subtle);
-}
-@utility hairline-b-strong {
-  box-shadow: inset 0 -1px 0 var(--k-line);
-}
-/* An underline tab's hover and press: a preview of the selection line, so the label can sit on the content edge
-   without a background pill around it. */
-@utility tab-line-hover {
-  box-shadow: inset 0 -2px 0 var(--k-line);
-}
-@utility tab-line-pressed {
-  box-shadow: inset 0 -2px 0 var(--k-line-strong);
-}
-/* Underline tabs: the list reaches 8px past the content edge on both sides, so its scroller cuts neither the first and last
-   tab's focus ring nor what a finger hits; the hairline stays on the content edge, as the words do. */
-@utility tab-rule {
-  background: linear-gradient(var(--k-line) 0 0) bottom / 100% 1px no-repeat content-box;
-}
-@utility hairline-t-strong {
-  box-shadow: inset 0 1px 0 var(--k-line);
-}
-@utility hairline-l {
-  box-shadow: inset 1px 0 0 var(--k-line-subtle);
-}
-@utility hairline-r {
-  box-shadow: inset -1px 0 0 var(--k-line-subtle);
 }
 
 @utility divider-l {
@@ -1579,114 +462,10 @@
     border-end-start-radius: 0 !important;
   }
 }
-/* On paper, which the tokens keep light. */
-@media print {
-  /* What is still on its way stands where it goes: a figure half rolled would be another figure. */
-  *,
-  ::before,
-  ::after {
-    transition: none !important;
-    animation: none !important;
-  }
-  /* Browsers leave backgrounds out; where the color says something, it stays. */
-  .data-mark,
-  .bar-track,
-  .choice-mark,
-  .choice-track,
-  .rounded-checkbox,
-  .prints-fill {
-    print-color-adjust: exact;
-  }
-  .rounded-group.bg-fill-1 {
-    box-shadow: var(--k-shadow-ring);
-  }
-  /* A page's edge would cut through the ten digits a rolling one stands among, and show another. */
-  .digit-strip {
-    translate: none;
-    &::before {
-      counter-reset: digit var(--k-digit, 0);
-      content: counter(digit);
-    }
-  }
-  /* Nothing opens a cut cell on paper, so it wraps and its row grows. */
-  [role="row"] {
-    height: auto;
-    min-height: 36px;
-    break-inside: avoid;
-  }
-  :is([role="gridcell"], [role="cell"], [role="columnheader"]) .truncate {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  /* A chart was drawn for the width its card had on the screen; it takes the sheet's, and its frame its height. */
-  svg[role="presentation"][viewBox] {
-    width: 100%;
-    height: auto;
-  }
-  div:has(> div > div > div > svg[role="presentation"][viewBox]) {
-    height: auto !important;
-    & div {
-      position: static;
-    }
-  }
-  /* The page stands alone and runs over as many sheets as it fills. */
-  .frame-ground:not([data-app-frame="parent"]) {
-    &,
-    & > [data-sidebar-follows],
-    & > * > [data-frame-body] {
-      display: block;
-      height: auto;
-      margin: 0;
-      overflow: visible;
-      box-shadow: none;
-    }
-    & > :not([data-sidebar-follows]) {
-      display: none;
-    }
-  }
-  [data-backdrop],
-  [role="tooltip"],
-  [data-phone-layer]:not(:has([data-dialog-body])) {
-    display: none;
-  }
-  /* An open window or sheet is what somebody prints, so it takes the page's place; one inside a part of the page stays there. */
-  :root:has(body > [data-base-ui-portal] [data-dialog-body]) {
-    & .frame-ground:not([data-app-frame="parent"]) {
-      display: none;
-    }
-    & body > [data-base-ui-portal] :is(:has([data-dialog-body]), [data-dialog-body]) {
-      display: block;
-      position: static;
-      width: auto;
-      max-width: none;
-      height: auto;
-      max-height: none;
-      overflow: visible;
-      box-shadow: none;
-      filter: none;
-      transform: none;
-    }
-  }
-}
 @utility divider-r {
   box-shadow: inset -1px 0 0 var(--k-line);
   @media (forced-colors: active) {
     border-inline-end: 1px solid CanvasText;
-  }
-}
-/* kaeso.app's rule in line-strong: under a section's title, and over what a figure counts at a plate's foot. */
-@utility rule-b {
-  box-shadow: inset 0 -1px 0 var(--k-line-strong);
-  /* A framed group right under a section's heading is its own line; a rule above it would draw the edge twice. */
-  &:has(+ [data-framed]) {
-    margin-block-end: var(--spacing-4);
-    box-shadow: none;
-  }
-  @media (forced-colors: active) {
-    border-block-end: 1px solid CanvasText;
-    &:has(+ [data-framed]) {
-      border-block-end: 0;
-    }
   }
 }
 /* A strong line over a figure or a step, for pages built with the library. */
@@ -1717,125 +496,10 @@
   background-size: 100% 1px;
   background-position: 0 100%;
 }
-/* A popup on a phone comes from the bottom of the screen, within the thumb's reach, whatever opened it. Base UI places
-   the positioner with inline styles, so these need their !important. */
-@keyframes k-dim {
-  from {
-    opacity: 0;
-  }
-}
-@utility phone-sheet {
-  position: fixed !important;
-  inset: auto 8px var(--k-foot) !important;
-  width: auto !important;
-  max-width: none !important;
-  transform: none !important;
-  will-change: auto !important;
-  &::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    background-color: var(--k-overlay);
-    pointer-events: none;
-    transition: opacity var(--k-duration-close-sheet) var(--k-ease-standard);
-    /* Not a starting style: WebKit has none for a pseudo-element, and the page went dim before the sheet had moved. */
-    animation: k-dim var(--k-duration-dialog) var(--k-ease-standard);
-  }
-  &[data-closed]::before {
-    animation: none;
-    opacity: 0;
-  }
-}
-@utility phone-sheet-popup {
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: none !important;
-  max-height: calc(100dvh - var(--k-foot) - 56px) !important;
-  box-shadow: var(--k-shadow-dialog);
-  /* A menu closed by a press or a key goes at once beside its button; across a whole screen it would only vanish. */
-  &[data-instant]:not([data-swiping]) {
-    transition-duration: var(--k-duration-sheet) !important;
-  }
-}
-/* A sheet beside a page fills a phone's screen. */
-@utility phone-whole {
-  inset: 0;
-  width: auto;
-  max-width: none;
-  border-radius: 0;
-  box-shadow: none;
-  @apply safe-area-inset;
-}
-/* A searchable picker keeps one height while its rows come and go, and ends on the keyboard. */
-@utility phone-picker {
-  position: fixed;
-  width: auto;
-  height: auto;
-  inset: calc(56px + env(safe-area-inset-top, 0px)) 8px var(--k-foot);
-}
-/* The grip a layer is dragged away by, at the middle of its head. */
-@utility phone-layer-grip {
-  touch-action: none;
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 8px calc(50% - 18px) auto;
-    height: 4px;
-    border-radius: 2px;
-    background-color: var(--k-fill-3);
-  }
-}
-/* A dialog on a phone, the same way: across the screen's foot, its action at the end nearest the thumb. */
-@utility phone-dialog-room {
-  justify-content: flex-end;
-  padding: 24px 8px var(--k-foot);
-}
-@utility phone-dialog {
-  /* One that searches through rows keeps one height, so neither their arrival nor what is typed moves its head; any other is
-     as high as what it holds. */
-  &:has([data-dialog-toolbar]:not([hidden])) {
-    height: 100dvh;
-  }
-  flex-shrink: 1;
-  max-width: none;
-  max-height: calc(100dvh - var(--k-foot) - 24px - env(safe-area-inset-top, 0px));
-}
-/* A plate at the foot of a phone's screen floats: a thumb's edge over the screen's or the keyboard's, and where the home bar and
-   the display's round corners are, over those (`--k-foot`), so it has its own four corners everywhere. */
-@utility phone-plate {
-  --k-gone: 1;
-  --k-leave: var(--k-duration-close-sheet);
-  --k-away: translateY(calc(100% + var(--k-foot))) !important;
-  border-radius: var(--k-radius-dialog);
-  transition-duration: var(--k-duration-sheet);
-  transition-timing-function: var(--k-ease-drawer);
-  @media (prefers-reduced-motion: reduce) {
-    --k-gone: 0;
-    --k-away: none !important;
-  }
-}
 /* A chip in a bar: one ground and one ring around its parts, a phone bar's soft ground there. */
 @utility chip-plate {
   background-color: var(--k-fill-control, var(--k-bg-raised));
   box-shadow: var(--k-fill-control-shadow, var(--k-shadow-control));
-}
-/* The button of a chip that can only go covers the whole chip, 44px high for a finger. */
-@utility chip-tap {
-  &::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    border-radius: inherit;
-  }
-  @media (pointer: coarse) {
-    &::after {
-      top: calc(50% - 22px);
-      height: 44px;
-    }
-  }
 }
 /* What ends a row on a phone, over its date: in half the row's width at most, so pieces that don't fit go under each other
    and one too long for that ends in an ellipsis, instead of standing on the row's name. */
@@ -1848,32 +512,6 @@
     flex-wrap: wrap;
     justify-content: flex-end;
     row-gap: 4px;
-  }
-}
-/* Pictures: 1px of pure black or white at 10% inside the edge, which deepens the picture's own edge where a
-   grey line would sit on it; it takes the radius of the box that clips the picture. */
-@utility image-outline {
-  outline: 1px solid var(--k-image-outline);
-  outline-offset: -1px;
-  border-radius: inherit;
-}
-
-/* An icon that changes with state (copy to check): the old one shrinks out and the new one grows in from a
-   quarter, through blur; with reduced motion only the opacity changes. */
-@utility icon-swap-in {
-  transition-property: opacity, scale, filter;
-  transition-duration: var(--k-duration-swap);
-  transition-timing-function: var(--k-ease-standard);
-  @starting-style {
-    opacity: 0;
-    scale: 0.25;
-    filter: blur(4px);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    @starting-style {
-      scale: 1;
-      filter: none;
-    }
   }
 }
 /* A number that changes in place, for a new period or a new total: the new value rises 4px into place as it
@@ -1940,24 +578,6 @@
     opacity: 0.6;
   }
 }
-@utility icon-swap-out {
-  opacity: 0;
-  scale: 0.25;
-  filter: blur(4px);
-  pointer-events: none;
-  transition-property: opacity, scale, filter;
-  transition-duration: var(--k-duration-swap);
-  transition-timing-function: var(--k-ease-standard);
-  @starting-style {
-    opacity: 1;
-    scale: 1;
-    filter: blur(0);
-  }
-  @media (prefers-reduced-motion: reduce) {
-    scale: 1;
-    filter: none;
-  }
-}
 
 /* Half the screen at most, so the inspector under a stacked canvas shows on a short screen or at
    200% zoom: the canvas pans on the wheel and would otherwise leave nothing on screen to scroll. */
@@ -1970,21 +590,6 @@
 }
 @utility grid-cols-aside {
   grid-template-columns: minmax(0, 1fr) var(--k-width-aside);
-}
-/* A settings row names its control, so a field or a select in it is ringed as quietly as the buttons beside it until it is
-   pointed at, typed in or the person asks for more contrast. Selects under each other start on one line too. */
-/* Fields, selects, buttons and filters on one line carry one ring. No specificity, so a phone's soft fill on the same element
-   wins. */
-@utility rings-quiet {
-  @media not (prefers-contrast: more) {
-    :where(&) {
-      --k-fill-control-shadow: var(--k-shadow-control-hover);
-      --k-shadow-field: var(--k-shadow-control-hover);
-      --k-shadow-field-hover: inset 0 0 0 1px var(--k-line-field);
-      --k-shadow-selector: var(--k-shadow-control-hover);
-      --k-shadow-selector-hover: inset 0 0 0 1px var(--k-line-field);
-    }
-  }
 }
 /* A settings row's control: fields one chooses from have one width in a group, whatever is chosen and whatever is wrapped around
    them; one that looks like text keeps its word's. On a phone a switch or a button stays at the row's end, and a field takes a line
@@ -2006,10 +611,6 @@
 /* A phone list row: the title beside its actions, the lines under them across the whole row. */
 @utility grid-cols-row-actions {
   grid-template-columns: minmax(0, 1fr) auto;
-}
-
-@utility ring-invalid {
-  box-shadow: inset 0 0 0 1px var(--k-danger);
 }
 
 @utility ring-warning {
@@ -2036,525 +637,6 @@
   --k-ring-over: var(--k-shadow-ring);
 }
 
-@utility choice-mark {
-  --choice-off: var(--k-bg-raised);
-  --choice-ring: var(--k-shadow-selector);
-  --choice-ring-hover: var(--k-shadow-selector-hover);
-  --choice-off-pressed: var(--k-raised-pressed);
-  --choice-on: var(--k-ink);
-  --choice-on-hover: var(--k-ink-hover);
-  --choice-on-pressed: var(--k-ink-pressed);
-  --choice-glyph: var(--k-on-ink);
-  --choice-center: var(--k-bg-panel);
-  --choice-off-disabled: var(--k-fill-disabled, var(--k-fill-1));
-  --choice-ring-disabled: none;
-  --choice-ring-read: var(--k-shadow-ring);
-  --choice-on-disabled: var(--k-text-disabled);
-  --choice-invalid: inset 0 0 0 1px var(--k-danger);
-  --choice-invalid-hover: inset 0 0 0 2px var(--k-danger);
-  --choice-focus: var(--k-focus);
-  --choice-tone: var(--choice-on);
-  background-color: var(--choice-off);
-  box-shadow: var(--choice-ring);
-  color: var(--choice-glyph);
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  transition-property: background-color, box-shadow, outline-color, color, scale;
-  transition-duration: var(--k-duration-fast);
-  transition-timing-function: var(--k-ease-standard);
-  &[data-shape="dot"] {
-    transition-duration: var(--k-duration-fast), var(--k-duration-radio), var(--k-duration-fast), var(--k-duration-fast), var(--k-duration-fast);
-  }
-  @media (forced-colors: active) {
-    forced-color-adjust: none;
-    outline-style: none;
-    --choice-off: Canvas;
-    --choice-ring: inset 0 0 0 1px CanvasText;
-    --choice-ring-hover: inset 0 0 0 2px CanvasText;
-    --choice-off-pressed: Canvas;
-    --choice-on: Highlight;
-    --choice-on-hover: Highlight;
-    --choice-on-pressed: Highlight;
-    --choice-glyph: HighlightText;
-    --choice-center: Canvas;
-    --choice-off-disabled: Canvas;
-    --choice-ring-disabled: inset 0 0 0 1px GrayText;
-    --choice-ring-read: inset 0 0 0 1px CanvasText;
-    --choice-on-disabled: GrayText;
-    --choice-invalid: inset 0 0 0 2px CanvasText;
-    --choice-invalid-hover: inset 0 0 0 2px CanvasText;
-    --choice-focus: Highlight;
-  }
-  :where([data-choice][aria-invalid="true"], [role="radiogroup"][aria-invalid="true"] [data-choice]) > & {
-    --choice-ring: var(--choice-invalid);
-    --choice-ring-hover: var(--choice-invalid-hover);
-    --choice-edge: var(--choice-invalid);
-  }
-  /* Only read: a field's ground without a control's ring, and what is chosen lies on it in ink. */
-  :where([data-choice][data-readonly]:not([aria-disabled="true"])) > & {
-    --choice-off: var(--choice-off-disabled);
-    --choice-tone: var(--choice-off-disabled);
-    --choice-ring: var(--choice-ring-read);
-    --choice-edge: var(--choice-ring-read);
-    --choice-center: var(--choice-on);
-    --choice-glyph: var(--choice-on);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    :where([data-choice]:not([data-disabled], [data-readonly]):hover) > &,
-    :where([data-choice-row]:hover) :where([data-choice]:not([data-disabled], [data-readonly])) > & {
-      box-shadow: var(--choice-ring-hover);
-      --choice-tone: var(--choice-on-hover);
-    }
-  }
-  :where([data-choice][data-force~="hover"]) > & {
-    box-shadow: var(--choice-ring-hover);
-    --choice-tone: var(--choice-on-hover);
-  }
-  :where([data-choice]:not([data-disabled], [data-readonly]):active) > &,
-  :where([data-choice-row]:active) :where([data-choice]:not([data-disabled], [data-readonly])) > &,
-  :where([data-choice][data-force~="pressed"]) > & {
-    background-color: var(--choice-off-pressed);
-    box-shadow: var(--choice-ring-hover);
-    --choice-tone: var(--choice-on-pressed);
-    @media (prefers-reduced-motion: no-preference) {
-      scale: 0.9;
-    }
-  }
-  :where([data-choice][aria-disabled="true"]) > & {
-    background-color: var(--choice-off-disabled);
-    box-shadow: var(--choice-ring-disabled);
-    color: var(--choice-center);
-    --choice-tone: var(--choice-on-disabled);
-  }
-  :where([data-choice]:is([data-checked], [data-indeterminate])) > & {
-    background-color: var(--choice-tone);
-    box-shadow: var(--choice-edge, inset 0 0 transparent);
-  }
-  :where([data-choice][data-checked]) > &[data-shape="dot"] {
-    background-color: var(--choice-center);
-    box-shadow:
-      var(--choice-edge, inset 0 0 transparent),
-      inset 0 0 0 6px var(--choice-tone);
-  }
-  :where(:root:not([data-k-pointer]) [data-choice]:focus-visible, [data-choice][data-force~="focus"]) > & {
-    outline-style: solid;
-    outline-color: var(--choice-focus);
-  }
-}
-
-@utility check-draw {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  opacity: 0;
-  :where([data-checked]) & {
-    stroke-dashoffset: 0;
-    opacity: 1;
-    transition-property: stroke-dashoffset;
-    transition-duration: var(--k-duration-check);
-    transition-timing-function: var(--k-ease-overlay);
-  }
-}
-
-@utility choice-track {
-  --track-off: var(--k-fill-control, var(--k-bg-raised));
-  --track-ring: var(--k-shadow-selector);
-  --track-ring-hover: var(--k-shadow-selector-hover);
-  --track-saving: var(--k-fill-3);
-  --track-on: var(--k-ink);
-  --track-on-hover: var(--k-ink-hover);
-  --track-on-pressed: var(--k-ink-pressed);
-  --thumb-off: var(--k-line-field);
-  --thumb-off-hover: var(--k-line-field-hover);
-  --thumb-on: var(--k-on-ink);
-  background-color: var(--track-off);
-  box-shadow: var(--track-ring);
-  transition-property: background-color, box-shadow, outline-color;
-  transition-duration: var(--k-duration-fast);
-  transition-timing-function: var(--k-ease-standard);
-  &[aria-invalid="true"] {
-    --track-ring: inset 0 0 0 1px var(--k-danger);
-    --track-ring-hover: inset 0 0 0 2px var(--k-danger);
-    --track-ring-on: var(--track-ring-hover);
-  }
-  /* Only read: no control to press, so the track is a field's that can't be typed in, and the thumb alone says on. */
-  &[data-readonly]:not([aria-busy], [aria-disabled="true"]) {
-    --track-off: var(--k-fill-1);
-    --track-on: var(--k-fill-1);
-    --track-ring: var(--k-shadow-ring);
-    --track-ring-on: var(--k-shadow-ring);
-    --thumb-on: var(--k-ink);
-  }
-  &:is([data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
-    --track-off: var(--k-fill-disabled, var(--k-fill-1));
-    --track-ring: none;
-    --track-on: var(--k-text-disabled);
-    --thumb-off: var(--k-text-disabled);
-    --thumb-on: var(--k-bg-panel);
-  }
-  @media (forced-colors: active) {
-    forced-color-adjust: none;
-    --track-off: Canvas;
-    --track-saving: Canvas;
-    --track-ring: inset 0 0 0 1px CanvasText;
-    --track-ring-hover: inset 0 0 0 2px CanvasText;
-    --track-on: Highlight;
-    --track-on-hover: Highlight;
-    --track-on-pressed: Highlight;
-    --thumb-off: CanvasText;
-    --thumb-off-hover: CanvasText;
-    --thumb-on: HighlightText;
-    &[data-readonly]:not([aria-busy], [aria-disabled="true"]) {
-      --track-off: Canvas;
-      --track-on: Canvas;
-      --track-ring: inset 0 0 0 1px CanvasText;
-      --track-ring-on: var(--track-ring);
-      --thumb-on: CanvasText;
-    }
-    &:is([data-disabled], [aria-disabled="true"], [data-force~="disabled"]) {
-      --track-off: Canvas;
-      --track-ring: inset 0 0 0 1px GrayText;
-      --track-on: GrayText;
-      --thumb-off: GrayText;
-      --thumb-off-hover: GrayText;
-      --thumb-on: Canvas;
-    }
-  }
-  /* Hover and press add no specificity, so an on track keeps its fill without the off track's ring. */
-  @media (hover: hover) and (pointer: fine) {
-    &:where(:not([data-disabled], [data-readonly]):hover),
-    :where([data-choice-row]:hover) &:where(:not([data-disabled], [data-readonly])) {
-      box-shadow: var(--track-ring-hover);
-      --track-on: var(--track-on-hover);
-      --thumb-off: var(--thumb-off-hover);
-    }
-  }
-  &:where([data-force~="hover"]) {
-    box-shadow: var(--track-ring-hover);
-    --track-on: var(--track-on-hover);
-    --thumb-off: var(--thumb-off-hover);
-  }
-  &:where(:not([data-disabled], [data-readonly]):active),
-  :where([data-choice-row]:active) &:where(:not([data-disabled], [data-readonly])),
-  &:where([data-force~="pressed"]) {
-    box-shadow: var(--track-ring-hover);
-    --track-on: var(--track-on-pressed);
-    --thumb-off: var(--thumb-off-hover);
-  }
-  &[data-checked] {
-    --thumb: var(--thumb-on);
-    --thumb-at: 1;
-    background-color: var(--track-on);
-    box-shadow: var(--track-ring-on, none);
-  }
-  /* A state that is being saved is neither on nor off: only the thumb has gone there. */
-  &[data-saving] {
-    --thumb: var(--thumb-off);
-    --thumb-at: 0;
-    background-color: var(--track-saving);
-    box-shadow: var(--track-ring);
-  }
-  &[data-saving="on"] {
-    --thumb-at: 1;
-  }
-}
-
-@utility choice-thumb {
-  background-color: var(--thumb, var(--thumb-off));
-  /* Through Tailwind's registered --tw-translate-x, Safari slid an on thumb back to the start and forward again whenever
-     the track's hover style changed. An unregistered property keeps it still. */
-  translate: calc(var(--thumb-at, 0) * var(--k-thumb-travel)) 0;
-  transition-property: translate, scale;
-  transition-duration: var(--k-duration-indicator), var(--k-duration-fast);
-  transition-timing-function: var(--k-ease-move), var(--k-ease-standard);
-  &:dir(rtl) {
-    translate: calc(var(--thumb-at, 0) * var(--k-thumb-travel) * -1) 0;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    :where([data-choice]:not([data-disabled], [data-readonly]):active) > &,
-    :where([data-choice-row]:active) :where([data-choice]:not([data-disabled], [data-readonly])) > &,
-    :where([data-choice][data-force~="pressed"]) > & {
-      scale: 0.85;
-    }
-  }
-}
-
-/* A lone checkbox in a field: its message hangs under the label's text, not under the box (18px box, 10px gap). */
-@utility field-notes {
-  &:has(> [data-choice-row]:first-child > :first-child [data-choice]) {
-    > p {
-      padding-inline-start: 28px;
-    }
-    > label {
-      margin-block-end: -6px;
-    }
-  }
-}
-
-@utility slider-track {
-  background-color: var(--k-fill-3);
-  @media (forced-colors: active) {
-    forced-color-adjust: none;
-    background-color: Canvas;
-    box-shadow: inset 0 0 0 1px CanvasText;
-  }
-}
-
-@utility slider-range {
-  background-color: var(--k-ink);
-  @media (forced-colors: active) {
-    forced-color-adjust: none;
-    background-color: Highlight;
-    [data-disabled] & {
-      background-color: GrayText;
-    }
-  }
-}
-
-@utility slider-thumb {
-  background-color: var(--k-ink);
-  box-shadow: 0 0 0 2px var(--k-bg-panel);
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  transition-property: box-shadow, outline-color, scale;
-  transition-duration: var(--k-duration-fast);
-  transition-timing-function: var(--k-ease-standard);
-  :root:not([data-k-pointer]) &:has(:focus-visible),
-  &[data-force~="focus"] {
-    outline-color: var(--k-focus);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    &:where(:not([data-disabled]):hover) {
-      box-shadow:
-        0 0 0 2px var(--k-bg-panel),
-        0 0 0 6px var(--k-fill-2);
-    }
-  }
-  &:where([data-force~="hover"]),
-  &[data-dragging],
-  &[data-force~="dragging"] {
-    box-shadow:
-      0 0 0 2px var(--k-bg-panel),
-      0 0 0 6px var(--k-fill-2);
-  }
-  @media (forced-colors: active) {
-    forced-color-adjust: none;
-    outline-style: none;
-    background-color: CanvasText;
-    box-shadow: 0 0 0 2px Canvas;
-    @media (hover: hover) and (pointer: fine) {
-      &:where(:hover) {
-        box-shadow:
-          0 0 0 2px Canvas,
-          0 0 0 4px CanvasText;
-      }
-    }
-    &:where([data-force~="hover"]),
-    &[data-dragging],
-    &[data-force~="dragging"] {
-      box-shadow:
-        0 0 0 2px Canvas,
-        0 0 0 4px CanvasText;
-    }
-    [data-disabled] & {
-      background-color: GrayText;
-    }
-    :root:not([data-k-pointer]) &:has(:focus-visible),
-    &[data-force~="focus"] {
-      outline: 2px solid Highlight;
-    }
-  }
-}
-
-@utility segment-indicator-raised {
-  background-color: var(--k-control-on-fill);
-}
-
-/* A part opens and closes in height and light together. From the keyboard and with reduced motion it is there at once.
-   Only its height is cut: rows fill its width, and their rings lie outside them. */
-@utility collapse-motion {
-  overflow-y: clip;
-  height: var(--collapsible-panel-height);
-  transition: var(--k-duration-disclosure) var(--k-ease-drawer);
-  transition-property: height, opacity;
-  &:is([data-starting-style], [data-ending-style]) {
-    height: 0;
-    opacity: 0;
-  }
-  &[data-ending-style] {
-    transition-duration: calc(var(--k-duration-disclosure) * 0.8);
-  }
-}
-@utility collapse-turn {
-  transition: rotate var(--k-duration-disclosure) var(--k-ease-drawer);
-  button[aria-expanded="true"] & {
-    rotate: 90deg;
-  }
-}
-:root:not([data-k-pointer]) {
-  --k-duration-disclosure: 0s;
-  --k-duration-indicator: 0s;
-  --k-duration-check: 0s;
-}
-/* Text stands under the title it belongs to, past the arrow; fields share the edge of the form around them. */
-@utility collapse-body {
-  padding-block: 8px 12px;
-  padding-inline: 28px 12px;
-  &:has(input, textarea, [role="combobox"], [data-picker]) {
-    padding-inline: 12px;
-  }
-}
-/* What lies on a soft plate takes the next fill, so it stays apart from it, also on a plate on a plate. The steps are read on
-   the plate and used in it: on one element they would follow each other. */
-@utility soft-plate {
-  --k-next-1: var(--k-fill-2);
-  --k-next-2: var(--k-fill-3);
-}
-@utility on-soft-plate {
-  --k-fill-1: var(--k-next-1);
-  --k-fill-2: var(--k-next-2);
-  --k-item-hover: var(--k-next-1);
-  --k-raised-hover: var(--k-next-1);
-}
-
-@layer components {
-  .k-cal td.k-day {
-    position: relative;
-    padding: 0;
-    text-align: center;
-  }
-  @media (pointer: coarse) and (max-width: 639px) {
-    .k-cal {
-      container-type: inline-size;
-    }
-    .k-cal td.k-day > button {
-      --k-day: min(44px, 100cqi / 7);
-    }
-  }
-  .k-cal td.k-day > button {
-    display: inline-flex;
-    vertical-align: top;
-    width: var(--k-day, 36px);
-    height: var(--k-day, 36px);
-    align-items: center;
-    justify-content: center;
-    border-radius: 9999px;
-    color: var(--k-text);
-    font-size: var(--k-text-body);
-    font-variant-numeric: tabular-nums;
-    transition:
-      background-color var(--k-duration-fast) var(--k-ease-standard),
-      color var(--k-duration-fast) var(--k-ease-standard);
-    cursor: pointer;
-    outline: 2px solid transparent;
-    outline-offset: 2px;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .k-cal td.k-day > button:where(:hover) {
-      background: var(--k-item-hover);
-    }
-    .k-cal td:is(.k-range-start, .k-range-middle, .k-range-end) > button:where(:hover) {
-      background: var(--k-fill-3);
-    }
-  }
-  :root:not([data-k-pointer]) .k-cal td.k-day > button:focus-visible {
-    outline-color: var(--k-focus);
-  }
-  .k-cal td.k-today > button {
-    box-shadow: inset 0 0 0 1px var(--k-line-strong);
-    font-weight: var(--k-weight-semibold);
-  }
-  .k-cal td.k-outside > button {
-    color: var(--k-text-secondary);
-  }
-  .k-cal td.k-disabled > button {
-    color: var(--k-text-disabled);
-    cursor: not-allowed;
-    background: transparent;
-  }
-  .k-cal td.k-range-middle {
-    background: var(--k-fill-2);
-  }
-  .k-cal td.k-range-start {
-    background: linear-gradient(90deg, transparent 50%, var(--k-fill-2) 50%);
-  }
-  .k-cal td.k-range-end {
-    background: linear-gradient(270deg, transparent 50%, var(--k-fill-2) 50%);
-  }
-  /* Where a week or a month cuts the choice, it ends in a row's corners; where the choice itself ends, in the day's round. */
-  .k-cal td:is(:first-child, .invisible + td) {
-    border-start-start-radius: 8px;
-    border-end-start-radius: 8px;
-  }
-  .k-cal td:is(:last-child, :has(+ .invisible)) {
-    border-start-end-radius: 8px;
-    border-end-end-radius: 8px;
-  }
-  /* The range is one surface: where a day ends between two pixels, a line of the plate showed. A strip lies under each seam. */
-  .k-cal {
-    isolation: isolate;
-  }
-  .k-cal td:has(+ :is(.k-range-middle, .k-range-end):not(.invisible))::after {
-    position: absolute;
-    z-index: -1;
-    inset: 0 -2px 0 auto;
-    width: 4px;
-    background: var(--k-fill-2);
-    content: "";
-  }
-  .k-cal td.k-range-start:is(.k-range-end, :last-child, :has(+ .invisible)),
-  .k-cal td.k-range-end:is(:first-child, .invisible + td) {
-    background: none;
-  }
-  .k-cal td.k-selected > button {
-    background: var(--k-ink);
-    color: var(--k-on-ink);
-    box-shadow: none;
-  }
-  .k-cal td.k-range-middle.k-selected > button {
-    background: transparent;
-    color: var(--k-text);
-  }
-}
-
-@media (forced-colors: active) {
-  .forced-checked[data-checked]:not(:focus-visible) {
-    outline: 1px solid Highlight;
-  }
-  .material-selector:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]),
-  .material-selector:is(:disabled, [data-disabled], [aria-disabled="true"], [data-force~="disabled"]) * {
-    color: GrayText;
-    outline-color: GrayText;
-  }
-  .k-cal td.k-selected > button {
-    forced-color-adjust: none;
-    background: Highlight;
-    color: HighlightText;
-  }
-  .k-cal td.k-range-middle,
-  .k-cal td:is(.k-range-start, .k-range-end) {
-    background: none;
-  }
-  .k-cal td.k-range-middle > button,
-  .k-cal td.k-range-middle.k-selected > button {
-    forced-color-adjust: none;
-    background: Canvas;
-    color: CanvasText;
-    box-shadow: inset 0 0 0 1px Highlight;
-  }
-  .k-cal td.k-disabled > button {
-    color: GrayText;
-  }
-  .k-cal td.k-day {
-    outline: none;
-  }
-  .k-cal td.k-day > button {
-    outline-style: none;
-  }
-  :root:not([data-k-pointer]) .k-cal td.k-day > button:focus-visible {
-    outline: 2px solid Highlight;
-  }
-}
-
 /* A dialog's layers and steps take each other's place in one movement: the new one is there in the first frame, so none is
    empty and no two texts lie over each other, and settles while the box takes its size and its foot rides on the edge. */
 @keyframes k-page-in {
@@ -2570,10 +652,6 @@
   &[data-enter="back"] {
     --k-from: -8px;
   }
-}
-[data-resizing],
-[data-resizing] [data-resize-clip] {
-  overflow: clip;
 }
 @keyframes k-row-fresh {
   from {
@@ -2595,305 +673,12 @@
     animation: k-row-fresh var(--k-duration-fresh) var(--k-ease-standard);
   }
 }
-/* Room parts the groups of a list; where the colours are forced the border shows. */
-@utility group-gap {
-  flex-shrink: 0;
-  margin-block: 4px;
-  border-top: 1px solid transparent;
-}
-/* What can't be taken back stands apart from the row before it, a slip of the hand away. */
-@utility danger-apart {
-  :is([role^="menuitem"]:not(.danger-apart), [role="group"]) + & {
-    margin-top: 8px;
-  }
-}
-/* The one sign that a list goes on: its rows fade into its surface at the edge that has more behind it (hooks/scroll-edges.ts).
-   It reaches over more than a row, so wherever the edge cuts, a line of text lies in it; what the keyboard reaches stays clear of it. */
-@utility scroll-more {
-  scroll-padding-block: calc(var(--k-more-top, 0px) + 44px) 44px;
-  &::before,
-  &::after {
-    content: "";
-    position: sticky;
-    z-index: 1;
-    display: block;
-    flex: none;
-    pointer-events: none;
-    @media (forced-colors: active) {
-      display: none;
-    }
-  }
-  &::before {
-    top: var(--k-more-start, 0px);
-    height: var(--scroll-area-overflow-y-start, 0px);
-    margin-bottom: calc(-1 * var(--scroll-area-overflow-y-start, 0px));
-    background: linear-gradient(var(--k-bg-raised), transparent);
-  }
-  &::after {
-    bottom: var(--k-more-end, 0px);
-    height: var(--scroll-area-overflow-y-end, 0px);
-    margin-top: calc(-1 * var(--scroll-area-overflow-y-end, 0px));
-    background: linear-gradient(transparent, var(--k-bg-raised));
-  }
-}
-/* A list in a dialog stands on the dialog's own plate, from edge to edge, and ends where the plate does. */
-@utility list-flush {
-  margin-inline: -20px;
-  &:last-child {
-    margin-bottom: calc(-1 * var(--k-plate-end, 0px));
-  }
-}
-/* The ways out at the foot: at the right, and in a question or on a phone across the whole plate. Two that don't fit beside
-   each other stand one over the other, the main one on top. */
-@utility dialog-actions {
-  display: flex;
-  flex-wrap: wrap;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  &[data-answers] {
-    flex-wrap: wrap-reverse;
-    & > * {
-      flex: 1 1 calc(50% - 4px);
-    }
-  }
-  @variant foot {
-    flex-wrap: wrap-reverse;
-    & > *,
-    & > .contents > * {
-      flex: 1 1 calc(50% - 4px);
-      min-height: 48px;
-    }
-    /* What else can be done has a row of its own, so the two answers always stand where the thumb expects them. */
-    & > [data-foot-start] > *,
-    & > [data-dialog-refused] {
-      flex-basis: 100%;
-      order: 1;
-    }
-    & [data-shortcut] {
-      display: none;
-    }
-  }
-}
-/* Under a thumb a layer's fields are as high as its rows. */
-@media (pointer: coarse) and (max-width: 639px) {
-  [data-phone-layer] :is(.material-field, .material-selector.w-full) {
-    min-height: 44px;
-  }
-  /* A 36px button at the end of a line of fields stays in their middle. */
-  [data-phone-layer] .items-end > .size-36 {
-    margin-block-end: 4px;
-  }
-}
-/* What lies over the page is one step lighter than the page's own cards in dark, and so is all that stands on it. */
-@utility layer-tone {
-  --k-shadow-control: inset 0 0 0 1px var(--k-line-strong);
-  @variant night {
-    --k-bg-raised: #1a1a1a;
-    --k-fill-disabled: var(--k-fill-1);
-    --k-raised-hover: #242424;
-    --k-item-hover: #282828;
-    --k-item-chosen: #363636;
-    --k-fill-1: #212121;
-    --k-fill-2: #2c2c2c;
-    --k-fill-3: #363636;
-    --k-line: #303030;
-    --k-line-strong: #454545;
-    --k-control-on-fill: #404040;
-    --k-control-on-fill-hover: #4a4a4a;
-    --k-shadow-segment: inset 0 0 0 1px #505050;
-    --k-shadow-control-on-fill: var(--k-shadow-segment);
-    --k-danger-tint: #351d1c;
-  }
-}
-@utility dialog-limits {
-  max-height: calc(100dvh - 2 * max(24px, var(--k-shell-titlebar, 0px)));
-  max-width: calc(100vw - 32px);
-}
 /* A picture in a dialog is seen whole: what its head, its foot and the room around it take is left free. */
 @utility picture-limits {
   max-height: calc(100dvh - 224px);
 }
-/* A dialog is in the middle of the window, however high it is and in every frame of its way there; as high as the window lets it,
-   its body scrolls. The app for Mac has the line of its buttons above, and as much is free below. */
-@utility dialog-middle {
-  justify-content: center;
-  padding-block: max(24px, var(--k-shell-titlebar, 0px));
-}
-
-@utility sheet-limits-x {
-  max-width: min(var(--k-sheet-most, 100vw), 100vw - var(--k-sheet-start, 8px) - 8px);
-}
-/* Beside a rail a sheet takes the page's whole width at most. */
-@utility sheet-beside-rail {
-  --k-sheet-start: var(--k-rail-width);
-  /* It lies in the page's card there, edge on edge, so their corners are one: the app for Mac says its own. */
-  &[data-side="right"] {
-    --k-corner: var(--k-shell-corner, var(--k-radius-panel));
-    border-radius: var(--k-radius-sheet) var(--k-corner) var(--k-corner) var(--k-radius-sheet);
-  }
-}
-/* One beside a list leaves it half of the window. */
-@utility sheet-inspector {
-  --k-sheet-most: max(480px, 50vw);
-}
-/* The search window: as high for one result as for many, so its head stands still in the middle of the window while someone types. */
-@utility palette-room {
-  height: min(512px, calc(100dvh - 2 * max(24px, var(--k-shell-titlebar, 0px))));
-}
-/* One of its rows is always chosen, and the eye has to land on it at once. */
-@utility palette-tone {
-  --k-item-hover: var(--k-item-chosen, var(--k-fill-2));
-}
-@utility picker-limits {
-  max-height: min(480px, 70dvh);
-}
-@utility toc-limits {
-  max-height: calc(100dvh - 128px);
-}
-
-.base-ui-disable-scrollbar {
-  scrollbar-width: none;
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-.k-toast {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  margin-inline: auto;
-  width: max-content;
-  max-width: 100%;
-  z-index: calc(100 - var(--toast-index, 0));
-  transform-origin: bottom center;
-  --k-toast-lift: calc(var(--toast-index, 0) * -10px);
-  --k-toast-scale: calc(1 - var(--toast-index, 0) * 0.05);
-  transform: translateY(calc(var(--k-toast-lift) + var(--toast-swipe-movement-y, 0px))) translateX(var(--toast-swipe-movement-x, 0px))
-    scale(var(--k-toast-scale));
-  transition-property: opacity, transform, height;
-  transition-duration: var(--k-duration-toast-in);
-  transition-timing-function: var(--k-ease-overlay);
-  interpolate-size: allow-keywords;
-}
-.k-toast-surface {
-  transition-property: width, height, border-radius;
-  transition-duration: var(--k-duration-toast-in);
-  transition-timing-function: var(--k-ease-move);
-}
-.k-toast[data-behind]:not([data-expanded]) {
-  height: var(--toast-frontmost-height, auto);
-}
-.k-toast[data-behind]:not([data-expanded]) .k-toast-surface {
-  width: var(--k-front-width, auto);
-  height: var(--toast-frontmost-height, auto);
-  min-height: 0;
-  max-width: none;
-  overflow: hidden;
-  border-radius: var(--k-front-radius);
-}
-.k-toast[data-behind]:not([data-expanded]) .k-toast-content {
-  position: absolute;
-  inset-inline: 16px;
-  opacity: 0;
-}
-.k-toast[data-expanded][data-behind]::after {
-  content: "";
-  position: absolute;
-  top: 100%;
-  inset-inline: 0;
-  height: 9px;
-}
-.k-toast[data-expanded] {
-  transform: translateY(calc(-1 * var(--toast-offset-y, 0px) - var(--toast-index, 0) * 8px + var(--toast-swipe-movement-y, 0px)))
-    translateX(var(--toast-swipe-movement-x, 0px));
-}
-.k-toast[data-limited],
-.k-toast[data-index-hidden] {
-  opacity: 0;
-  pointer-events: none;
-}
-.k-toast[data-starting-style] {
-  opacity: 0;
-  transform: translateY(16px) scale(0.96);
-}
-.k-toast[data-ending-style] {
-  opacity: 0;
-  transform: translateY(calc(var(--k-toast-lift) + 8px)) scale(calc(var(--k-toast-scale) - 0.02));
-  transition-duration: var(--k-duration-toast-out);
-  transition-timing-function: var(--k-ease-exit);
-}
-.k-toast[data-swiping] {
-  transition-duration: 0ms;
-}
-.k-toast-content {
-  transition: opacity var(--k-duration-fast) var(--k-ease-standard);
-}
-.k-toast-viewport:focus-visible .k-toast:not([data-behind]) .k-toast-surface {
-  outline: 2px solid var(--k-focus);
-  outline-offset: 2px;
-  @media (forced-colors: active) {
-    outline-color: Highlight;
-  }
-}
-/* A menu, a select or a popover on a phone comes up where the notices stand, and a long one leaves no room for them
-   anywhere: they wait until it is gone. The animations' names tell `Toaster` to stop their time meanwhile. */
-@keyframes k-toasts-wait {
-  from {
-    opacity: 1;
-  }
-}
-@keyframes k-toasts-return {
-  from {
-    opacity: 0;
-  }
-}
-@media (pointer: coarse) and (max-width: 639px) {
-  .k-toast-viewport {
-    animation: k-toasts-return var(--k-duration-toast-in) var(--k-ease-standard);
-  }
-  /* Only the portals beside the notices' own are asked, before it and after it, not the whole page. */
-  [data-base-ui-portal]:has(~ [data-base-ui-portal] [class~="foot:phone-sheet"][data-open]) .k-toast-viewport,
-  [data-base-ui-portal]:has([class~="foot:phone-sheet"][data-open]) ~ [data-base-ui-portal] .k-toast-viewport {
-    opacity: 0;
-    pointer-events: none;
-    animation: k-toasts-wait var(--k-duration-fast) var(--k-ease-standard);
-  }
-}
-@utility toast-viewport-width {
-  max-width: min(560px, calc(100vw - 32px));
-}
-@utility focus-on-toast {
-  --k-focus: var(--k-toast-fg);
-}
 @utility ring-step {
   box-shadow: inset 0 0 0 1px var(--k-ink);
-}
-/* Free room above and below a flex column's content in two parts to three: the content sits two fifths of the way down. */
-@utility optical-centre {
-  &::before {
-    content: "";
-    flex: 2;
-  }
-  &::after {
-    content: "";
-    flex: 3;
-  }
-}
-/* What a bar still has room for: on black the light mode's step can hardly be seen. */
-@utility bar-track {
-  background-color: var(--k-fill-2);
-  @variant night {
-    background-color: var(--k-fill-3);
-  }
-}
-@utility width-motion {
-  transition-property: width;
-  transition-duration: var(--k-duration-chart);
-  transition-timing-function: var(--k-ease-move);
 }
 /* A decision model's box over an image: a data line with a halo in the panel's colour, so it reads on light and dark pictures. */
 @utility ring-box {
@@ -2907,13 +692,6 @@
 }
 @utility ring-mark {
   box-shadow: inset 0 0 0 1px var(--k-warning);
-}
-@utility cutout {
-  --k-cut-x: var(--k-cut-x-ltr);
-  mask-image: radial-gradient(circle at var(--k-cut-x) var(--k-cut-y, 50%), transparent var(--k-cut-r), black calc(var(--k-cut-r) + 0.5px));
-  &:dir(rtl) {
-    --k-cut-x: var(--k-cut-x-rtl, var(--k-cut-x-ltr));
-  }
 }
 @utility raised-selected-hover {
   /* A step past raised-pressed toward the text, so a selected row in a card answers the pointer in both themes. */
@@ -2936,52 +714,11 @@
     vector-effect: non-scaling-stroke;
   }
 }
-@utility grid-cols-kv {
-  grid-template-columns: var(--k-width-kv-label) minmax(0, 1fr);
-}
-
-@utility chart-fill-top {
-  stop-opacity: 0.18;
-  @variant night {
-    stop-opacity: 0.28;
-  }
-}
-@utility chart-stack-fill {
-  fill-opacity: 0.16;
-  @variant night {
-    fill-opacity: 0.26;
-  }
-}
 @utility theme-light-only {
   display: var(--k-show-light);
 }
 @utility theme-dark-only {
   display: var(--k-show-dark);
-}
-/* A series that changes what it shows (another total chosen above the chart) blends its color as its line morphs. */
-@utility chart-color-motion {
-  &:is(stop) {
-    transition-property: stop-color;
-    transition-duration: var(--k-duration-chart);
-    transition-timing-function: var(--k-ease-standard);
-  }
-  & :where(path, circle) {
-    transition-property: stroke, fill;
-    transition-duration: var(--k-duration-chart);
-    transition-timing-function: var(--k-ease-standard);
-  }
-}
-@utility opacity-motion {
-  transition-property: opacity, fill-opacity;
-  transition-duration: var(--k-duration-fast);
-  transition-timing-function: var(--k-ease-standard);
-}
-
-@utility sidebar-motion {
-  overflow: clip;
-  &[data-sliding] {
-    overflow: visible;
-  }
 }
 /* A phone's navigation: the whole screen, from the left, on the page's own ground; in a wider window as wide as a hand. */
 @utility phone-screen {
@@ -3036,14 +773,6 @@
     visibility: hidden;
   }
 }
-
-/* The search in a navigation takes typing with the ring every field has. */
-@utility filter-field {
-  &:has(input:focus) {
-    background-color: var(--k-fill-2);
-    box-shadow: inset 0 0 0 1.5px var(--k-ink);
-  }
-}
 /* Nothing hovers on a phone to show a name whole: one too long for its row takes a second line, at a syllable. */
 @utility phone-row-name {
   display: -webkit-box;
@@ -3053,13 +782,6 @@
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-
-/* The rail's width, in this one place. Internal, for the app for Mac alone, which sets it on <html> for the room of its window's
-   buttons. It also finds the panel's first line by [data-sidebar-head], and what dims the page by [data-backdrop], as well as by
-   .fixed.bg-overlay. */
-:root {
-  --k-rail-width: 52px;
 }
 @utility app-rail {
   width: var(--k-rail-width);
@@ -3171,15 +893,6 @@
     }
   }
 }
-/* The sidebar's foot mirrors its head; when the row is tight the last control (a language name) truncates first. */
-@utility sidebar-foot {
-  & > * {
-    min-width: 0;
-  }
-  & > :last-child:not(:first-child) {
-    flex-shrink: 1;
-  }
-}
 /* Set by AppFrame.Body on the band right above it (a page header, a toolbar) while its content is scrolled under it.
    A background, not a shadow, so the band keeps a ring or line of its own. */
 [data-k-content-under] {
@@ -3188,37 +901,53 @@
   background-size: 100% 1px;
   background-repeat: no-repeat;
 }
-
-/* Set by ThemeProvider for the frame a theme changes in. */
-[data-k-theming],
-[data-k-theming] *,
-[data-k-theming] *::before,
-[data-k-theming] *::after {
-  transition: none !important;
-}
-
-/* The content panel's gutter: 16px on a phone, 24px from 640px (sm) on. */
-@utility px-gutter {
-  padding-inline: var(--spacing-16);
-  @media (width >= 40rem) {
-    padding-inline: var(--spacing-24);
-  }
-}
 @utility -mx-gutter {
   margin-inline: calc(-1 * var(--spacing-16));
   @media (width >= 40rem) {
     margin-inline: calc(-1 * var(--spacing-24));
   }
 }
-@utility mx-gutter {
-  margin-inline: var(--spacing-16);
-  @media (width >= 40rem) {
-    margin-inline: var(--spacing-24);
+
+@media print {
+  /* A page's edge would cut through the ten digits a rolling one stands among, and show another. */
+  .digit-strip {
+    translate: none;
+    &::before {
+      counter-reset: digit var(--k-digit, 0);
+      content: counter(digit);
+    }
   }
 }
-@utility left-gutter {
-  left: var(--spacing-16);
-  @media (width >= 40rem) {
-    left: var(--spacing-24);
+
+@media (forced-colors: active) {
+  :where(.material-composer, .chip-plate) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+  :where(.material-composer):is(:focus-visible, :has(:is(input, textarea):focus-visible), [data-focused], [data-force~="focus"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  :where(.material-composer):is(:disabled, [data-disabled], :has(:is(input, textarea):disabled), [data-force~="disabled"]) {
+    outline-color: GrayText;
+    &,
+    & :where(*),
+    & ::placeholder {
+      color: GrayText;
+    }
+  }
+  :root:not([data-k-pointer]) :where(.focus-ring-card-row):focus-visible,
+  :where(.focus-ring-card-row)[data-force~="focus"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  :where(.row-rule, .row-rule-pinned) {
+    border-bottom: 1px solid CanvasText;
+  }
+  :where(.divider-l) {
+    border-inline-start: 1px solid CanvasText;
+  }
+  .forced-checked[data-checked]:not(:focus-visible) {
+    outline: 1px solid Highlight;
   }
 }

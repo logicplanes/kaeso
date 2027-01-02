@@ -1,56 +1,63 @@
-import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { gzipSync } from "node:zlib";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dist = join(packageRoot, "dist");
-const budgets = { "components/button.js": 4, "components/menu.js": 9, "components/data-table.js": 22 };
+const require = createRequire(join(packageRoot, "package.json"));
+const { parseAst } = await import(require.resolve("vite"));
+const { rolldown } = await import(createRequire(require.resolve("vite")).resolve("rolldown"));
+/** What a page loads for one component, in kB gzipped and without the libraries the app has anyway (React, Base UI). */
+const budgets = {
+  "components/button.js": ["Button", 10.4],
+  "components/menu.js": ["Menu", 11.2],
+  "components/app-sidebar.js": ["AppSidebar", 14.7],
+  "components/data-table.js": ["DataTable", 27.7],
+};
 const cssBudget = 30.8;
 
-function closure(file, seen = new Set()) {
-  if (seen.has(file)) return seen;
-  seen.add(file);
-  const src = readFileSync(file, "utf8");
-  for (const m of src.matchAll(/(?:import|export)\s[^"']*?from\s*["'](\.{1,2}\/[^"']+)["']|import\s*["'](\.{1,2}\/[^"']+)["']/g)) {
-    const next = resolve(dirname(file), m[1] ?? m[2]);
-    if (existsSync(next) && next.endsWith(".js")) closure(next, seen);
-  }
-  return seen;
-}
 const kb = (n) => Math.round((n / 1024) * 10) / 10;
-const gz = (files) => gzipSync(Buffer.concat([...files].map((f) => readFileSync(f)))).length;
-const entries = readdirSync(join(dist, "components"))
-  .filter((f) => f.endsWith(".js"))
-  .map((f) => join(dist, "components", f));
-const uses = new Map();
-for (const e of entries) for (const f of closure(e)) if (f.includes("/chunks/")) uses.set(f, (uses.get(f) ?? 0) + 1);
-const foundation = new Set([...uses].filter(([, n]) => n >= entries.length * 0.4).map(([f]) => f));
-const foundationBudget = 11;
 const failures = [];
 const lines = [];
-const fsize = gz(foundation);
-lines.push(`foundation: ${kb(fsize)} kB gzipped (budget ${foundationBudget} kB, ${foundation.size} chunks shared by most entries)`);
-if (kb(fsize) > foundationBudget) failures.push(`the shared foundation is ${kb(fsize)} kB gzipped, over ${foundationBudget} kB`);
-const entryNames = new Set(entries.map((e) => e.split("/").pop().replace(/\.js$/, "")));
-const chunkName = (f) =>
-  f
-    .split("/")
-    .pop()
-    .replace(/-[\w-]{8}\.js$/, "");
-for (const [entry, limit] of Object.entries(budgets)) {
-  const own = entry.split("/").pop().replace(/\.js$/, "");
-  const files = [...closure(join(dist, entry))].filter(
-    (f) => !foundation.has(f) && !(f.includes("/chunks/") && entryNames.has(chunkName(f)) && chunkName(f) !== own),
-  );
-  const size = gz(files);
-  lines.push(`${entry}: ${kb(size)} kB gzipped of its own (budget ${limit} kB, ${files.length} files)`);
-  if (kb(size) > limit) failures.push(`${entry} is ${kb(size)} kB gzipped, over its ${limit} kB budget`);
+/** Bundles one name of an entry as an app would, Taso's part in it too, and gives back what loads at once: its size and its files. */
+async function load(entry, name) {
+  const app = "\0app";
+  const bundle = await rolldown({
+    input: app,
+    platform: "browser",
+    checks: { moduleLevelDirective: false },
+    external: (id) => !/^[./\0]/.test(id) && !id.startsWith("@logicplanes/taso"),
+    transform: { define: { "process.env.NODE_ENV": '"production"' } },
+    plugins: [
+      {
+        name: "one-name-of-an-entry",
+        resolveId: (id) => (id === app ? id : null),
+        load: (id) => (id === app ? `import { ${name} } from ${JSON.stringify(join(dist, entry))}; globalThis.used = ${name};` : null),
+      },
+    ],
+  });
+  const { output } = await bundle.generate({ format: "esm", minify: true });
+  await bundle.close();
+  const chunks = new Map(output.filter((o) => o.type === "chunk").map((o) => [o.fileName, o]));
+  const first = new Set([...chunks.values()].filter((o) => o.isEntry).map((o) => o.fileName));
+  for (const file of first) for (const next of chunks.get(file).imports) if (chunks.has(next)) first.add(next);
+  const loaded = [...first].map((file) => chunks.get(file));
+  return {
+    size: kb(loaded.reduce((sum, o) => sum + gzipSync(o.code).length, 0)),
+    files: loaded.flatMap((o) => Object.entries(o.modules).filter(([, m]) => m.renderedLength > 0)).map(([id]) => id),
+  };
 }
-const { parseAst } = await import(createRequire(join(packageRoot, "package.json")).resolve("vite"));
+for (const [entry, [name, limit]] of Object.entries(budgets)) {
+  const { size, files } = await load(entry, name);
+  lines.push(`${name}: ${size} kB gzipped (budget ${limit} kB, ${files.length} files)`);
+  if (size > limit) failures.push(`${name} is ${size} kB gzipped, over its ${limit} kB budget`);
+}
 const PURE = /\/\*\s*[#@]__PURE__\s*\*\/\s*$/;
 const DEV_ONLY = /^process\.env\.NODE_ENV !== "production"$/;
+/** What a production build drops. The library's own build may join several of these with commas. */
+const devOnly = (e, code) => e.type === "LogicalExpression" && e.operator === "&&" && DEV_ONLY.test(code.slice(e.left.start, e.left.end));
 function pure(n, code) {
   if (!n) return true;
   switch (n.type) {
@@ -93,7 +100,7 @@ for (const file of walk(dist)) {
         ? d.declarations.every((x) => pure(x.init, code))
         : d.type === "ExpressionStatement"
           ? d.expression.type === "Literal" ||
-            (d.expression.type === "LogicalExpression" && DEV_ONLY.test(code.slice(d.expression.left.start, d.expression.left.end)))
+            (d.expression.type === "SequenceExpression" ? d.expression.expressions : [d.expression]).every((e) => devOnly(e, code))
           : false;
     if (!ok) kept.push(`${file.slice(dist.length + 1)}: ${code.slice(s.start, s.end).replace(/\s+/g, " ").slice(0, 100)}`);
   }
@@ -105,19 +112,10 @@ for (const f of guarded)
   failures.push(`${f.slice(dist.length + 1)} guards process.env.NODE_ENV with typeof process: browser bundles keep its development checks`);
 for (const k of kept) failures.push(`kept at module level (mark it pure or move it into a function): ${k}`);
 
-const i18nEntry = join(dist, "i18n.js");
-const i18nSrc = readFileSync(i18nEntry, "utf8");
-const from = (name) => {
-  const local = new RegExp(`(\\w+) as ${name}\\b`).exec(i18nSrc.slice(i18nSrc.lastIndexOf("export {")))?.[1];
-  const m = local && new RegExp(`import \\{[^}]*(?:\\b\\w+ as ${local}\\b|\\b${local}\\b(?! as))[^}]*\\} from "(\\./[^"]+)"`).exec(i18nSrc);
-  return m ? resolve(dist, m[1]) : null;
-};
 for (const name of ["formatMessage", "useUiText", "useLocale", "matchUiLocale"]) {
-  const chunk = from(name);
-  if (!chunk) failures.push(`i18n.js: can't tell which chunk ${name} comes from`);
-  else if ([...closure(chunk)].some((f) => f === join(dist, "format.js")))
-    failures.push(`${name}'s chunk (${chunk.slice(dist.length + 1)}) imports format.js: an app that only formats messages would load the formatters`);
-  else if (name === "formatMessage") lines.push(`i18n: formatMessage alone is ${kb(gz(closure(chunk)))} kB gzipped, without the formatters`);
+  const { size, files } = await load("i18n.js", name);
+  if (files.some((f) => f.endsWith("/dist/format.js"))) failures.push(`${name} brings format.js: an app that only formats messages would load the formatters`);
+  else if (name === "formatMessage") lines.push(`i18n: formatMessage alone is ${size} kB gzipped, without the formatters`);
 }
 
 const css = gzipSync(readFileSync(join(dist, "styles.css"))).length;

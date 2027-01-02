@@ -4,12 +4,12 @@ import { createPortal } from "react-dom";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { List, type ListGroup, type ListItemData } from "./list.js";
-import { Dialog } from "../dialog/dialog.js";
-import { Button } from "../button/button.js";
+import { Dialog } from "@logicplanes/taso/dialog";
+import { Button } from "@logicplanes/taso/button";
 import { icons } from "../../icons/vocabulary.js";
-import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { lazyModulesSettled } from "@logicplanes/taso/parts";
 
-await import("../checkbox/checkbox.js");
+await import("./checkbox-box.js");
 
 const items: ListItemData[] = [
   { id: "prod", title: "production", children: [{ id: "prod-ro", title: "read-only" }] },

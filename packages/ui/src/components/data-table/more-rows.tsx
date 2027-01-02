@@ -1,6 +1,6 @@
 import { forwardRef, useLayoutEffect, useRef, useState } from "react";
-import { Button } from "../button/button.js";
-import { useUiText } from "../../i18n/context.js";
+import { Button } from "@logicplanes/taso/button";
+import { useUiText } from "@logicplanes/taso/i18n";
 
 interface MoreRowsProps {
   /** The rows shown, in their order; the same array while they are the same. */

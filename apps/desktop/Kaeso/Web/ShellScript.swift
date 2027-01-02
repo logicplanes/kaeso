@@ -75,6 +75,7 @@ enum ShellMessage: Equatable, Sendable {
     case install(automatic: Bool)
     case updateInstall
     case browserSignIn(recent: Bool)
+    case openLink(URL)
 
     init?(_ body: Any) {
         guard let body = body as? [String: Any], let type = body["type"] as? String else { return nil }
@@ -110,6 +111,9 @@ enum ShellMessage: Equatable, Sendable {
             self = .install(automatic: automatic)
         case "update-install": self = .updateInstall
         case "browser-sign-in": self = .browserSignIn(recent: body["recent"] as? Bool ?? false)
+        case "open-link":
+            guard let url = (body["url"] as? String).flatMap(URL.init(string:)) else { return nil }
+            self = .openLink(url)
         default: return nil
         }
     }
@@ -124,7 +128,7 @@ enum ShellMessage: Equatable, Sendable {
     var needsInstanceOrigin: Bool {
         switch self {
         case .theme: false
-        case .drag, .frame, .switchInstance, .appearance, .updates, .checkForUpdates, .install, .updateInstall, .browserSignIn: true
+        case .drag, .frame, .switchInstance, .appearance, .updates, .checkForUpdates, .install, .updateInstall, .browserSignIn, .openLink: true
         }
     }
 }
@@ -324,6 +328,7 @@ enum ShellScript {
               get appearance() { return appearance; },
               get updates() { return updates; },
               get install() { return install; },
+              opensLinks: true,
             }),
             enumerable: false,
             configurable: false,

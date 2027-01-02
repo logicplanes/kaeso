@@ -10,12 +10,13 @@ const styles = join(root, "src/styles");
 const dist = join(root, "dist");
 mkdirSync(join(dist, "fonts"), { recursive: true });
 
-cpSync(join(styles, "fonts"), join(dist, "fonts"), { recursive: true });
-for (const f of ["fonts.css", "kaeso.css"]) cpSync(join(styles, f), join(dist, f));
+// styles.css holds Taso's font faces, whose addresses are beside it.
+cpSync(fileURLToPath(new URL("./fonts", import.meta.resolve("@logicplanes/taso/tailwind.css"))), join(dist, "fonts"), { recursive: true });
+cpSync(join(styles, "kaeso.css"), join(dist, "kaeso.css"));
 
 const SOURCE_LINE = /^@source (not )?"([^"]+)";\r?(?:\n|$)/gm;
-const SOURCES_IN_SRC = ["../components", "../theme", "../utils", "not ../utils/cn.ts", "not ../**/*.test.{ts,tsx}", "not ../**/docs.ts"];
-const SOURCES_IN_DIST = ["./components", "./chunks", "./index.js", "not ./chunks/cn-*"];
+const SOURCES_IN_SRC = ["../components", "../theme", "../utils", "not ../**/*.test.{ts,tsx}", "not ../**/docs.ts"];
+const SOURCES_IN_DIST = ["./components", "./chunks", "./index.js"];
 const sourceLine = (s) => (s.startsWith("not ") ? `@source not "${s.slice(4)}";` : `@source "${s}";`);
 
 const src = readFileSync(join(styles, "tailwind.css"), "utf8");
@@ -55,7 +56,10 @@ async function additions(known, extra) {
 }
 
 function documentedUtilities() {
-  const own = new Set([...readFileSync(join(styles, "kaeso.css"), "utf8").matchAll(/^@utility ([a-z][a-z0-9-]*) \{/gm)].map((m) => m[1]));
+  const taso = fileURLToPath(new URL("./taso.css", import.meta.resolve("@logicplanes/taso/tailwind.css")));
+  const own = new Set(
+    [join(styles, "kaeso.css"), taso].flatMap((f) => [...readFileSync(f, "utf8").matchAll(/^@utility ([a-z][a-z0-9-]*) \{/gm)].map((m) => m[1])),
+  );
   const foundations = join(root, "foundations");
   const spans = readdirSync(foundations)
     .filter((f) => f.endsWith(".md"))

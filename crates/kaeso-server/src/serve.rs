@@ -57,7 +57,11 @@ const HTTP2_PING_INTERVAL: Duration = Duration::from_secs(30);
 const HTTP2_PING_TIMEOUT: Duration = Duration::from_secs(20);
 const ACCEPT_RETRY_WAIT: Duration = Duration::from_secs(1);
 const STORE_RETRY_WAIT: Duration = Duration::from_secs(2);
-const CLICKHOUSE_MIGRATION_RETRY_WAIT: Duration = Duration::from_secs(5);
+// ClickHouse often starts beside the gateway and answers a moment later, and every request's log
+// waits in memory until its migrations have run.
+const CLICKHOUSE_FIRST_RETRY_WAIT: Duration = Duration::from_millis(250);
+const CLICKHOUSE_RETRY_WAIT: Duration = Duration::from_secs(5);
+const CLICKHOUSE_WARNED_EVERY: Duration = Duration::from_secs(60);
 const USAGE_FLUSH_INTERVAL: Duration = Duration::from_secs(10);
 // Docker stops a container 10 s after its signal unless told otherwise, so while the gateway
 // drains, what it has counted and logged is written every second, not at the very end alone.
@@ -317,26 +321,44 @@ pub fn spawn_clickhouse_migrations(state: AppState, shutdown: CancellationToken)
         return;
     };
     tokio::spawn(async move {
+        let mut next_wait = CLICKHOUSE_FIRST_RETRY_WAIT;
+        let mut warned = None::<(tokio::time::Instant, String)>;
         loop {
-            match clickhouse.migrate(&state.pg).await {
+            let wait = match clickhouse.migrate(&state.pg).await {
                 Ok(()) => {
                     // An insert before the migrations may have kept the old columns.
                     clickhouse.client().clear_cached_metadata().await;
                     state.logs.note_disk(Ok(()));
                     state.set_clickhouse_migrated();
+                    if warned.is_some() {
+                        tracing::info!("ClickHouse is reachable; its migrations have run");
+                    }
                     return;
                 }
                 Err(e) if e.is_unavailable() => {
-                    tracing::warn!(error = %e, "ClickHouse is not reachable; retrying its migrations")
+                    let reason = e.to_string();
+                    let known = warned.as_ref().is_some_and(|(at, said)| {
+                        *said == reason && at.elapsed() < CLICKHOUSE_WARNED_EVERY
+                    });
+                    if known {
+                        tracing::debug!(error = %e, "ClickHouse is not reachable; retrying its migrations");
+                    } else {
+                        tracing::warn!(error = %e, "ClickHouse is not reachable; retrying its migrations");
+                        warned = Some((tokio::time::Instant::now(), reason));
+                    }
+                    let wait = next_wait;
+                    next_wait = (wait * 2).min(CLICKHOUSE_RETRY_WAIT);
+                    wait
                 }
                 Err(e) => {
                     state.logs.note_disk(Err(&e));
-                    tracing::error!(error = %e, "ClickHouse migrations failed; request logs are not written")
+                    tracing::error!(error = %e, "ClickHouse migrations failed; request logs are not written");
+                    CLICKHOUSE_RETRY_WAIT
                 }
-            }
+            };
             tokio::select! {
                 () = shutdown.cancelled() => return,
-                () = tokio::time::sleep(CLICKHOUSE_MIGRATION_RETRY_WAIT) => {}
+                () = tokio::time::sleep(wait) => {}
             }
         }
     });

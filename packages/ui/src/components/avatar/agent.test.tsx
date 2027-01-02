@@ -2,9 +2,9 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { render, renderHook, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { LocaleContext } from "../../i18n/context.js";
-import de from "../../i18n/locales/de.js";
-import zhCN from "../../i18n/locales/zh-CN.js";
+import { LocaleProvider } from "@logicplanes/taso/i18n";
+
+import { de, zhCN } from "../../../test/messages.js";
 import { Avatar, agentModel, modelName, useModelName } from "./index.js";
 import { AGENT_MODELS } from "./models.js";
 
@@ -12,7 +12,11 @@ const glyphOf = (el: HTMLElement) => el.querySelector("svg")?.innerHTML;
 
 function inLocale(locale: string, messages: Record<string, string>) {
   return function Wrapper({ children }: { children: ReactNode }) {
-    return <LocaleContext.Provider value={{ locale, messages }}>{children}</LocaleContext.Provider>;
+    return (
+      <LocaleProvider locale={locale} messages={messages}>
+        {children}
+      </LocaleProvider>
+    );
   };
 }
 

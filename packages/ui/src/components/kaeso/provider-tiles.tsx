@@ -1,13 +1,10 @@
 import { forwardRef, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Radio as BaseRadio } from "@base-ui/react/radio";
 import { RadioGroup as BaseRadioGroup } from "@base-ui/react/radio-group";
-import { cn } from "../../utils/cn.js";
-import { useInDialog } from "../../utils/inset.js";
-import { mergeRefs } from "../../utils/merge-refs.js";
-import { SCATTERED } from "../command-list/match.js";
-import { Highlight } from "../combobox/highlight.js";
-import { Input } from "../input/input.js";
-import { useLocale, useUiText } from "../../i18n/context.js";
+import { cn } from "@logicplanes/taso/utils";
+import { Highlight, mergeRefs, SCATTERED, useInDialog } from "@logicplanes/taso/parts";
+import { Input } from "@logicplanes/taso/input";
+import { useLocale, useUiText } from "@logicplanes/taso/i18n";
 import { providerEntries, providerMark, providerScore, type ProviderEntry, type ProviderPickerOption } from "./provider-options.js";
 
 /** Up to here one sees them all at once; more are searched. */

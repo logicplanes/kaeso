@@ -7,6 +7,7 @@ enum LocalCommand: Hashable {
     case update(String)
     case whatsNew(String)
     case updateAutomatically
+    case reachServers(LocalInstall.Servers, restarts: Bool)
     case showLogs, copyAPIAddress, showInFinder, delete
 
     var title: String {
@@ -17,6 +18,7 @@ enum LocalCommand: Hashable {
         case .update(let version): String(localized: "Update to \(version)")
         case .whatsNew(let version): String(localized: "What’s New in \(version)")
         case .updateAutomatically: String(localized: "Install Updates Automatically")
+        case .reachServers: String(localized: "Reach Servers on This Mac")
         case .showLogs: String(localized: "Show Logs")
         case .copyAPIAddress: String(localized: "Copy API Address")
         case .showInFinder: String(localized: "Show in Finder")
@@ -26,7 +28,15 @@ enum LocalCommand: Hashable {
 
     // What a person has to know before they choose it.
     var remark: String? {
-        self == .updateAutomatically ? String(localized: "Kaeso restarts for this, and running requests end.") : nil
+        switch self {
+        case .reachServers(.byHand, _): String(localized: "Set by hand in compose.override.yaml, in its folder. Change it there.")
+        case .updateAutomatically, .reachServers(_, restarts: true): String(localized: "Kaeso restarts for this, and running requests end.")
+        default: nil
+        }
+    }
+
+    var canBeChosen: Bool {
+        if case .reachServers(.byHand, _) = self { false } else { true }
     }
 }
 
@@ -58,6 +68,7 @@ final class LocalInstances {
     var forget: (Instance) -> Void = { _ in }
     var showLogs: (Instance) -> Void = { _ in }
     var confirmDelete: (Instance, @escaping @MainActor () -> Void) -> Void = { _, _ in }
+    var confirmServers: (Instance, _ restarts: Bool, @escaping @MainActor () -> Void) -> Void = { _, _, _ in }
     // The install someone agreed to delete isn't the one that is there now.
     var nothingDeleted: (Instance) -> Void = { _ in }
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
@@ -141,6 +152,9 @@ final class LocalInstances {
             if shown() == instance.id { show(.install(instance.id)) }
         case .start, .open, .restart, .update:
             if shown() == instance.id { show(.console(instance.id, link)) }
+        // One that is stopped stays so.
+        case .servers:
+            goBack(from: work)
         }
     }
 
@@ -183,6 +197,7 @@ final class LocalInstances {
             case .stop: String(localized: "Stopping…")
             case .restart: String(localized: "Restarting…")
             case .update: String(localized: "Updating…")
+            case .servers: String(localized: "Changing…")
             case .remove: String(localized: "Deleting…")
             }
             return LocalStatus(mark: .busy, text: text)
@@ -202,9 +217,11 @@ final class LocalInstances {
         guard let name = instance.install, let install = host[name] else { return [] }
         let looks: [LocalCommand] = [.showLogs, .copyAPIAddress, .showInFinder]
         guard host.works[name] == nil else { return [looks] }
-        let runs: [LocalCommand] = install.state.answers || install.state == .starting ? [.stop, .restart] : [.start]
+        let isUp = install.state.answers || install.state == .starting
+        let runs: [LocalCommand] = isUp ? [.stop, .restart] : [.start]
         let updates = (install.update.map { [LocalCommand.update($0), .whatsNew($0)] } ?? []) + (install.updater == true ? [] : [.updateAutomatically])
-        return [runs, updates, looks, [.delete]].filter { !$0.isEmpty }
+        let servers = install.servers.map { [LocalCommand.reachServers($0, restarts: isUp)] } ?? []
+        return [runs, updates + servers, looks, [.delete]].filter { !$0.isEmpty }
     }
 
     // What the install's own console may set and ask for here. One with an updater of its own is in its console's hands.
@@ -225,7 +242,11 @@ final class LocalInstances {
 
     // Nil for what is no switch.
     func isOn(_ command: LocalCommand, for instance: Instance) -> Bool? {
-        command == .updateAutomatically ? instance.updatesItself == true : nil
+        switch command {
+        case .updateAutomatically: instance.updatesItself == true
+        case .reachServers(let servers, _): servers == .on
+        default: nil
+        }
     }
 
     func perform(_ command: LocalCommand, on instance: Instance) {
@@ -237,6 +258,14 @@ final class LocalInstances {
         case .update: host.update(name)
         case .whatsNew(let version): openURL(Self.notes(of: version))
         case .updateAutomatically: store.setUpdatesItself(instance.id, instance.updatesItself != true)
+        case .reachServers(.off, let restarts): 
+            // The yes is for the install the question named, and by then another can have its name.
+            let url = host[name]?.url
+            confirmServers(instance, restarts) { [weak self] in
+                if let self, host[name]?.url == url { host.reachServers(name, true) }
+            }
+        case .reachServers(.on, _): host.reachServers(name, false)
+        case .reachServers(.byHand, _): break
         case .showLogs: showLogs(instance)
         case .copyAPIAddress: copy(instance.url.appending(path: "v1").absoluteString)
         case .showInFinder: host.reveal(name)

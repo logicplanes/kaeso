@@ -161,7 +161,7 @@ Every error has the same body:
 }
 ```
 
-The message is one short sentence for people, and the console shows it as it is. `param` names the field, query or path parameter at fault. `right` names the right the caller lacks, when that one right would allow the request. Each is left out when it doesn't apply.
+The message is one short sentence for people, and the console shows it as it is. `param` names the field, query or path parameter at fault. `right` names the right the caller lacks, when that one right would allow the request. `host` names the host to enter instead when an address such as `localhost` leads to Kaeso's own container and Kaeso may reach the computer it runs on. Each is left out when it doesn't apply.
 
 | Status | `type` | When |
 | --- | --- | --- |

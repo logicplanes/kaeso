@@ -21,8 +21,8 @@ import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
 import { useEdited } from "~/kaeso/unsaved";
 import { tRich } from "~/i18n/rich";
+import { opensInBrowser } from "~/shell/desktop";
 import { toast } from "~/shell/toast";
-import { openBlankTab } from "./blank-tab";
 import { DeviceCode, type DeviceState } from "./device-sign-in";
 import { AccountScopeFields, isAccountId, isGatewayId } from "./account-scope-fields";
 import { RegionField } from "./region-field";
@@ -31,6 +31,7 @@ import { ServiceAccountFields, serviceAccountBlocked } from "./service-account-f
 import { AwsKeyFields, awsKeyBlocked, awsSecret, emptyAwsKey, type AwsKey, type AwsMethod } from "./aws-key-fields";
 import { EntraIdFields, emptyPrincipal, principalBlocked, principalSecret, type Principal } from "./entra-id-fields";
 import { keyTitle, providerOptions, useProviders } from "./providers";
+import { openSignInTab, type SignInTab } from "./sign-in-tab";
 
 type DialogStep = ComponentProps<typeof StepDialog>["steps"][number];
 type Method = "api_key" | "account" | "service_account" | "service_principal" | AwsMethod;
@@ -44,7 +45,7 @@ function methodOf(replace: CredentialView | undefined): Method {
   if (isAws(replace.auth_method)) return replace.auth_method;
   return "account";
 }
-type Begin = { tab: Window | null };
+type Begin = { tab: SignInTab | null };
 type SignIn = {
   started: AccountAttempt;
   blocked: boolean;
@@ -201,14 +202,14 @@ export function ProviderKeyDialog({
       const received = receivedAt();
       setCallback("");
       setNow(received);
-      setSignIn({ started, blocked: !tab, ended: false, deadline: received + started.expires_in * 1000, every: started.device?.interval ?? 0 });
-      if (tab && started.authorize_url) tab.location.href = started.authorize_url;
+      const shown = started.authorize_url ? tab?.show(started.authorize_url) : undefined;
+      setSignIn({ started, blocked: shown === false, ended: false, deadline: received + started.expires_in * 1000, every: started.device?.interval ?? 0 });
     },
     onSettled: (_started, error, request) => {
       if (error && request === active.current) cancel();
     },
   });
-  const start = (tab: Window | null) => {
+  const start = (tab: SignInTab | null) => {
     forgetAttempt();
     const request = { tab };
     active.current = request;
@@ -666,7 +667,7 @@ export function ProviderKeyDialog({
           loading={begin.isPending}
           disabled={nameMissing}
           {...(nameMissing ? { disabledReason: t("kaeso.providerKey.nameBlocked", "Give the key a name") } : {})}
-          onClick={() => start(openBlankTab())}
+          onClick={() => start(openSignInTab())}
         >
           {t("kaeso.providerKey.continueWith", "Continue with {product}", { product })}
         </Button>
@@ -680,7 +681,14 @@ export function ProviderKeyDialog({
             <Input
               className="w-full"
               label={t("kaeso.providerKey.callback", "Address of the page")}
-              description={t("kaeso.providerKey.callbackHint", "After you approve, the page can't load. That's expected. Paste its address here.")}
+              description={
+                opensInBrowser()
+                  ? t(
+                      "kaeso.providerKey.callbackHintBrowser",
+                      "After you approve in your browser, the page can't load. That's expected. Copy its address and paste it here.",
+                    )
+                  : t("kaeso.providerKey.callbackHint", "After you approve, the page can't load. That's expected. Paste its address here.")
+              }
               value={callback}
               onChange={(e) => setCallback(e.target.value)}
               autoComplete="off"

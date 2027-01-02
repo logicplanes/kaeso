@@ -59,6 +59,8 @@ Dieses Kaeso antwortet nur auf Ihrem Mac, unter einer Adresse wie `http://localh
 
 Die App und der [Befehl `kaeso`](../cli/local.md) verwalten dieselben Installationen: Eine, die Sie mit `kaeso up` angelegt haben, steht auch in der App, und der Befehl kennt die, die Sie hier einrichten. Im Terminal arbeitet `kaeso` weiter mit der [Instanz, die Sie gewählt haben](../cli/instance-list.md); `kaeso instance use local` wechselt zur neuen. In den Pfad Ihres Terminals legt die App `kaeso` nicht; [installieren Sie dafür den Befehl](../cli/install.md).
 
+Ein Kaeso, das Sie in der App einrichten, erreicht Server auf Ihrem Mac wie LM Studio oder Ollama erst, wenn Sie es erlauben: mit **Server auf diesem Mac erreichen** unter **Optionen** oder [später in seinem Menü](#kaeso-auf-diesem-mac-verwalten). Seine Admins können dann [jeden Server auf Ihrem Mac](model-servers.md#auf-dem-eigenen-computer) erreichen.
+
 ### Docker holen
 
 Auf einem Mac ohne Docker nennt die App Docker Desktop, OrbStack und Colima. Jeder Eintrag öffnet die Website in Ihrem Browser. Installieren und öffnen Sie eines davon, dann geht das Einrichten von selbst weiter.
@@ -74,6 +76,7 @@ Klicken Sie es in der Auswahl bei gedrückter Ctrl-Taste an, oder öffnen Sie da
 - **Starten**, **Anhalten** und **Neu starten**. Ein angehaltenes Kaeso behält seine Daten, und auch seine Seite in der App hat einen Knopf **Starten**.
 - **Auf … aktualisieren** erscheint, wenn es ein neueres Release gibt, daneben **Neu in …**. Kaeso startet für das Update neu. Verlangt ein Release Schritte von Hand, zeigt die App sie zuerst.
 - **Updates automatisch installieren** ist aus, bis Sie es einschalten. Dann installiert die App ein neues Release von selbst, sobald sie 10 Minuten im Hintergrund war und nichts anderes im Gang ist. Kaeso startet dafür neu, und Anfragen, die in diesem Moment laufen, brechen ab. Ein Release, das Schritte von Hand verlangt, wartet auf Sie. Der Schalter fehlt, wo der [Updater](../self-hosting/upgrades.md#der-updater) von Kaeso selbst läuft.
+- **Server auf diesem Mac erreichen** lässt seine eigenen Anbieter und MCP-Server auf Server wie LM Studio oder Ollama zugreifen. Anfangs ist das aus, und vor dem Einschalten sagt die App, was es öffnet. Kaeso startet dafür neu. Haben Sie die `compose.override.yaml` in seinem Ordner von Hand geändert, ist die Wahl abgeblendet, und Sie ändern es dort.
 - **Protokolle anzeigen** öffnet ein Fenster mit den Zeilen aller Dienste, sobald sie kommen. Wählen Sie einen Dienst, suchen Sie oder sichern Sie die Zeilen in eine Datei.
 - **API-Adresse kopieren** kopiert die Adresse für Ihre Werkzeuge, etwa `http://localhost:8080/v1`.
 - **Im Finder zeigen** zeigt den Ordner mit den Einstellungen.
@@ -150,6 +153,15 @@ Auf Installationen mit Anmeldung im Browser läuft Single Sign-on nie in der App
 
 Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsole Sie zu bestätigen, dass Sie es sind. Wählen Sie in der App **Im Browser fortfahren**. Ist Ihre Anmeldung im Browser älter, als die Installation erlaubt, melden Sie sich dort erneut an und wählen dann **Bestätigen**. Die App macht mit dem weiter, was Sie gerade getan haben, auf derselben Seite. Hat Ihr Konto ein Passwort, bestätigen Sie mit **Stattdessen Ihr Passwort verwenden** direkt in der App.
 
+### Bei anderen Diensten anmelden
+
+Wenn Sie ein ChatGPT- oder Grok-Konto oder einen MCP-Server verbinden, öffnet die App diese Anmeldung in Ihrem Standardbrowser. Dort funktionieren Ihre Passkeys, Ihre gespeicherten Passwörter, die Konten, bei denen Sie schon angemeldet sind, und die Anmeldung mit Apple oder Google. Die Seite in der App zeigt das Ergebnis von selbst.
+
+- **ChatGPT** endet auf einer Seite, die nicht laden kann. Kopieren Sie ihre Adresse aus der Adressleiste des Browsers und fügen Sie sie in der App ein.
+- **Ein MCP-Server** schickt den Browser zurück zu Kaeso. Sind Sie dort nicht bei Kaeso angemeldet, melden Sie sich mit dem Konto an, das Sie in der App verwenden. Niemand sonst kann eine Anmeldung abschließen, die Sie gestartet haben.
+
+Auf einer älteren Installation öffnet sich die Anmeldung bei einem MCP-Server in der App, weil dort nur die App bei Kaeso angemeldet ist.
+
 ### Installationen ohne Anmeldung im Browser
 
 Ältere Installationen zeigen kein **Im Browser fortfahren**. Melden Sie sich auf der Seite in der App mit Ihrem Passwort oder über Single Sign-on an. Ein Anmeldelink aus einer E-Mail öffnet sich in Ihrem Browser, nicht in der App.
@@ -162,7 +174,7 @@ Der Knopf für die Seitenleiste oder `[` blendet die Seiten aus und lässt die s
 
 Halten Sie den Knopf für Zurück oder Vor gedrückt, um eine Seite aus einer Liste zu wählen, oder wischen Sie mit zwei Fingern.
 
-- **Andere Websites.** Ein Link zu einer anderen Website öffnet sich in Ihrem Standardbrowser, ebenso jeder Link, für den Sie bei gedrückter Control-Taste **Link im Browser öffnen** wählen. Eine Seite einer anderen Website im Fenster, etwa die eines Identitätsanbieters, zeigt ihre Adresse in einer Leiste oben. Fenster, die die Konsole selbst öffnet, etwa die Anmeldung bei einem Anbieter, öffnen sich als kleine Fenster der App.
+- **Andere Websites.** Ein Link zu einer anderen Website öffnet sich in Ihrem Standardbrowser, ebenso jeder Link, für den Sie bei gedrückter Control-Taste **Link im Browser öffnen** wählen. Eine Seite einer anderen Website im Fenster, etwa die eines Identitätsanbieters, zeigt ihre Adresse in einer Leiste oben. Auch die Anmeldung bei einem anderen Dienst [öffnet sich dort](#bei-anderen-diensten-anmelden). Eine Seite der Installation, die die Konsole in einem eigenen Fenster öffnet, ist ein kleines Fenster der App.
 - **Andere Apps.** Ein E-Mail-Link öffnet Ihre Mail-App. Ein Link zur Adresse einer anderen App, etwa **Zu VS Code hinzufügen**, zu einer Datei oder einer Netzwerkfreigabe, fragt zuerst mit **Diese Adresse in einer anderen App öffnen?** und der Adresse; es öffnet sich nichts, bis Sie **Öffnen** wählen.
 - **Downloads** landen in Ihrem Ordner „Downloads“. Eine Datei, deren Name schon vergeben ist, bekommt eine Nummer, etwa `usage 2.csv`.
 - **Zoomen** Sie mit ⌘+, ⌘- und ⌘0. Jede Instanz merkt sich ihren Zoom.

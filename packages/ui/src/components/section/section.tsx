@@ -1,6 +1,6 @@
 import { forwardRef, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { useStarts } from "../../utils/inset.js";
+import { cn } from "@logicplanes/taso/utils";
+import { useStarts } from "@logicplanes/taso/parts";
 import { SectionHeader, SettingsHeader } from "./section-header.js";
 
 export const KAESO_SECTION_VARIANTS = {

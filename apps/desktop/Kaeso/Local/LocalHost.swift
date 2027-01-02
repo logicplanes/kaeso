@@ -6,6 +6,8 @@ struct LocalTrouble: Equatable, Sendable {
     var failure: LocalFailure
     var step: LocalStep?
     var install: LocalInstall?
+    var localServers = false
+    var serversNotInEffect = false
 }
 
 // The Kaeso installs on this Mac and what the app does with them. It asks the `kaeso` command and remembers only its last answers.
@@ -86,11 +88,12 @@ final class LocalHost: ObservableObject {
         return false
     }
 
-    func setUp(_ name: InstallName, port: InstallPort?) { begin(.setUp, name, .up(name, port: port)) }
-    func start(_ name: InstallName) { begin(.start, name, .up(name, port: nil)) }
+    func setUp(_ name: InstallName, port: InstallPort?, localServers: Bool = false) { begin(.setUp, name, .up(name, port: port, localServers: localServers), localServers: localServers) }
+    func start(_ name: InstallName, localServers: Bool = false) { begin(.start, name, .up(name, port: nil, localServers: localServers), localServers: localServers) }
     func open(_ name: InstallName) { begin(.open, name, .up(name, port: nil)) }
     func stop(_ name: InstallName) { begin(.stop, name, .down(name)) }
     func restart(_ name: InstallName) { begin(.restart, name, .restart(name)) }
+    func reachServers(_ name: InstallName, _ on: Bool) { begin(.servers(on: on), name, .localServers(name, on: on)) }
     func update(_ name: InstallName, stepsByHandDone: Bool = false, automatic: Bool = false) {
         begin(.update, name, .update(name, stepsByHandDone: stepsByHandDone), automatic: automatic)
     }
@@ -112,8 +115,10 @@ final class LocalHost: ObservableObject {
         case .stop: stop(name)
         case .restart: restart(name)
         case .update: update(name)
+        case .servers(let on): reachServers(name, on)
         case .remove: troubles[name]?.install.map(remove)
-        case .setUp, .start, .open, nil: start(name)
+        // Its first start decides what it may reach; the command takes that choice only before.
+        case .setUp, .start, .open, nil: start(name, localServers: troubles[name]?.localServers == true && self[name]?.localServers == nil)
         }
     }
 
@@ -161,12 +166,13 @@ final class LocalHost: ObservableObject {
         troubles[name].map { LocalReport.text($0, check: check, version: self[name]?.version) }
     }
 
-    private func begin(_ kind: LocalWork.Kind, _ name: InstallName, _ request: HelperRequest, automatic: Bool = false, of install: LocalInstall? = nil) {
+    private func begin(_ kind: LocalWork.Kind, _ name: InstallName, _ request: HelperRequest, automatic: Bool = false, localServers: Bool = false, of install: LocalInstall? = nil) {
         guard works[name] == nil else { return }
         troubles[name] = nil
         var work = LocalWork(kind, name)
         work.isAutomatic = automatic
         work.install = install
+        work.localServers = localServers
         works[name] = work
         let run = commands.start(request)
         runs[name] = run
@@ -218,7 +224,7 @@ final class LocalHost: ObservableObject {
     }
 
     private func fail(_ work: LocalWork, _ failure: LocalFailure) {
-        troubles[work.name] = LocalTrouble(kind: work.kind, failure: failure, step: work.step, install: work.install)
+        troubles[work.name] = LocalTrouble(kind: work.kind, failure: failure, step: work.step, install: work.install, localServers: work.localServers, serversNotInEffect: work.serversNotInEffect)
         failed(work, failure)
     }
 

@@ -1,5 +1,5 @@
 import { Children, forwardRef, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { NavWordmark } from "../logo/nav-wordmark.js";
 
 export const AuthLayout = forwardRef<

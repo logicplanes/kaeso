@@ -1,10 +1,10 @@
 import { forwardRef, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { PlateContent } from "../../utils/inset.js";
-import { Collapsible } from "../collapsible/collapsible.js";
-import { Code } from "../code/code.js";
+import { cn } from "@logicplanes/taso/utils";
+import { PlateContent } from "@logicplanes/taso/parts";
+import { Collapsible } from "@logicplanes/taso/collapsible";
+import { Code } from "@logicplanes/taso/code";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon } from "../icon/icon.js";
+import { Icon } from "@logicplanes/taso/icon";
 
 export const KAESO_GRANT_SUMMARY_VARIANTS = {} as const;
 export const KAESO_GRANT_SUMMARY_DEFAULT_VARIANTS = {} as const;

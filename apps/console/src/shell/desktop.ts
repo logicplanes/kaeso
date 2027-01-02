@@ -26,6 +26,8 @@ interface DesktopShell {
   appearance?: DesktopAppearance;
   updates?: DesktopUpdates;
   install?: DesktopInstall;
+  // The app takes `{ type: "open-link", url }`. Earlier apps open a page of another site in a window of their own.
+  opensLinks?: boolean;
 }
 
 const EVENT = "kaeso:shell";
@@ -43,6 +45,13 @@ export function desktopShell(): DesktopShell | undefined {
 
 export function switchInstance() {
   desktopShell()?.post({ type: "switch-instance" });
+}
+
+/** Whether a page of another site opens in the person's browser, where their passkeys, saved passwords and sign-ins are. */
+export const opensInBrowser = (): boolean => desktopShell()?.opensLinks === true;
+
+export function openLink(url: string) {
+  desktopShell()?.post({ type: "open-link", url });
 }
 
 export function browserSignIn(options: { recent?: boolean } = {}) {

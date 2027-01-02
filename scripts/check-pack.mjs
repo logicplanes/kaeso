@@ -13,6 +13,19 @@ const requestedOut = arg("--out");
 const out = resolve(requestedOut ?? mkdtempSync(join(tmpdir(), "kaeso-pack-")));
 const expected = arg("--version");
 
+const taso = join(root, "packages/ui/node_modules/@logicplanes/taso");
+const { exports: tasoExports, dependencies: tasoDependencies } = JSON.parse(readFileSync(join(taso, "package.json"), "utf8"));
+/** Whether what the library imports from Taso is a file for the browser. */
+function clientOfTaso(spec) {
+  const at = `.${spec.slice("@logicplanes/taso".length)}`;
+  const key = Object.hasOwn(tasoExports, at)
+    ? at
+    : Object.keys(tasoExports)
+        .filter((k) => k.endsWith("*") && at.startsWith(k.slice(0, -1)))
+        .sort((a, b) => b.length - a.length)[0];
+  const file = tasoExports[key]?.import?.replaceAll("*", at.slice(key.length - 1));
+  return !!file && readFileSync(join(taso, file), "utf8").startsWith('"use client";');
+}
 const REACT_LIBRARIES = /^(react|react-dom|@base-ui\/react|@tanstack\/react-[\w-]+|react-day-picker)(\/|$)/;
 const failures = [];
 const fail = (m) => failures.push(m);
@@ -26,6 +39,7 @@ const packages = [
       "NOTICE.md",
       "brand-assets.json",
       "README.md",
+      "MOVING.md",
       "AGENTS.md",
       "CLAUDE.md",
       "dist/fonts/LICENSE-Inter.txt",
@@ -53,6 +67,10 @@ for (const p of packages) {
     .map((f) => f.replace(/^package\//, ""));
   const manifest = JSON.parse(execFileSync("tar", ["-xOzf", tarball, "package/package.json"], { encoding: "utf8" }));
   versions.add(manifest.version);
+  // With two versions of Base UI a part of Taso would not find the part of ours it stands in, and a page would load both.
+  for (const [name, version] of Object.entries(manifest.dependencies ?? {}))
+    if (tasoDependencies[name] && tasoDependencies[name] !== version)
+      fail(`${manifest.name} takes ${name} ${version} and Taso ${tasoDependencies[name]}: an app would load both`);
   for (const f of p.must) if (!files.includes(f)) fail(`${manifest.name}: ${f} is missing`);
   const targets = [];
   const walk = (v) => (typeof v === "string" ? targets.push(v) : Object.values(v).forEach(walk));
@@ -78,7 +96,7 @@ for (const p of packages) {
     const code = readFileSync(join(unpacked, "package", f), "utf8");
     const module = { client: code.startsWith('"use client";'), react: false, deps: [] };
     for (const m of code.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)["']([^"']+)["']/g)) {
-      if (REACT_LIBRARIES.test(m[1])) module.react = true;
+      if (REACT_LIBRARIES.test(m[1]) || (f.endsWith(".js") && m[1].startsWith("@logicplanes/taso") && clientOfTaso(m[1]))) module.react = true;
       if (!m[1].startsWith(".")) continue;
       const target = posix.normalize(posix.join(posix.dirname(f), m[1]));
       const declared = f.endsWith(".d.ts") ? target.replace(/\.js$/, ".d.ts") : target;

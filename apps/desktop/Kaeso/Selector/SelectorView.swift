@@ -398,6 +398,7 @@ private struct SelectorRow: View {
                             Text(command.title)
                             if let remark = command.remark { Text(remark) }
                         }
+                        .disabled(!command.canBeChosen)
                     } else {
                         Button(command.title, role: command == .delete ? .destructive : nil) { model.locals.perform(command, on: instance) }
                     }

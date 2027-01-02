@@ -5,7 +5,7 @@
 # ///
 """Makes the letters a shared link's picture is written in: Inter Medium at its display size, Latin and the signs of currencies.
 
-    scripts/picture-font.py    writes crates/kaeso-server/assets/inter-medium.json from packages/ui/src/styles/fonts
+    scripts/picture-font.py    writes crates/kaeso-server/assets/inter-medium.json from the fonts of @logicplanes/taso
 
 For each character how far it leads and its outline as an SVG path in font units, y down; for the pairs that lean to each
 other a class for the left and the right one and what to add between two classes.
@@ -22,7 +22,7 @@ from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
 
 ROOT = Path(__file__).parent.parent
-FONTS = ROOT / "packages/ui/src/styles/fonts"
+FONTS = ROOT / "packages/ui/node_modules/@logicplanes/taso/dist/fonts"
 OUT = ROOT / "crates/kaeso-server/assets/inter-medium.json"
 
 

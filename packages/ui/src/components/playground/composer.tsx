@@ -13,18 +13,13 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { useUiText } from "../../i18n/context.js";
-import { cn } from "../../utils/cn.js";
-import { holdDefault } from "../../utils/held-default.js";
+import { useUiText } from "@logicplanes/taso/i18n";
+import { cn, useControllable } from "@logicplanes/taso/utils";
+import { holdDefault, markFadeY, nextFrame, observeResize, scrollEdges, useCoarsePointer } from "@logicplanes/taso/parts";
 
-import { nextFrame, observeResize } from "../../utils/observe-resize.js";
-import { useControllable } from "../../utils/use-controllable.js";
-import { scrollEdges } from "../../hooks/scroll-edges.js";
-import { markFadeY } from "../../hooks/use-scroll-fade.js";
-import { useCoarsePointer } from "../../hooks/use-coarse-pointer.js";
 import { icons } from "../../icons/vocabulary.js";
-import { Button } from "../button/button.js";
-import { Icon } from "../icon/icon.js";
+import { Button } from "@logicplanes/taso/button";
+import { Icon } from "@logicplanes/taso/icon";
 import { Attachments, type Attachment } from "./attachments.js";
 
 export const KAESO_COMPOSER_VARIANTS = {

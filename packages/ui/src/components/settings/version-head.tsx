@@ -1,8 +1,8 @@
 import { forwardRef, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { figures } from "../../utils/figures.js";
+import { cn } from "@logicplanes/taso/utils";
+import { figures } from "@logicplanes/taso/parts";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon } from "../icon/icon.js";
+import { Icon } from "@logicplanes/taso/icon";
 
 export const KAESO_VERSION_HEAD_VARIANTS = {
   place: {

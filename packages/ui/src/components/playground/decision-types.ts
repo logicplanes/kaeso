@@ -1,4 +1,4 @@
-import type { UiText } from "../../i18n/context.js";
+import type { UiText } from "@logicplanes/taso/i18n";
 
 /** The four kinds of question a decision model answers: yes or no, one of several options, a level on a scale, a box on an image. */
 export type DecisionKind = "predicate" | "choice" | "score" | "box";

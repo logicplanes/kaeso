@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { readdirSync, existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
-import * as tokens from "@logicplanes/kaeso-tokens";
+import { loadUiMessages } from "@logicplanes/taso/i18n";
 
 const src = resolve(import.meta.dirname, "src");
 const dirs = (dir: string) =>
@@ -20,7 +21,6 @@ const entries: Record<string, string> = {
   utils: resolve(src, "utils/index.ts"),
   i18n: resolve(src, "i18n/index.tsx"),
   "i18n-provider": resolve(src, "i18n/provider.tsx"),
-  "i18n-locales": resolve(src, "i18n/locale-tags.ts"),
   drawings: resolve(src, "icons/drawings.ts"),
 };
 // Each icon is an entry of its own, so a component's file brings only the icons it draws.
@@ -44,10 +44,10 @@ for (const file of [
 }
 entries["components/kaeso/brands"] = resolve(src, "components/kaeso/brands.ts");
 for (const file of ["timeseries", "bar", "sparkline", "donut", "share-bar", "heatmap", "sankey", "swatches"]) {
-  entries[`components/charts/${file}`] = resolve(src, "components/charts", `${file}.tsx`);
+  entries[`components/charts/${file}`] = resolve(src, "components/charts", file === "share-bar" ? "share-bar.tsx" : `${file}.ts`);
 }
 // A page with a dialog that loads when it opens needs the scope around it, and not the dialog.
-entries["components/dialog-scope"] = resolve(src, "components/dialog/scope.tsx");
+entries["components/dialog-scope"] = resolve(src, "components/dialog/scope.ts");
 // Sign-in needs its layout and none of the sections beside it.
 entries["components/auth-layout"] = resolve(src, "components/section/auth-layout.tsx");
 // The dashboard's parts are entries of their own, so a page loads only the parts it shows.
@@ -116,9 +116,60 @@ function directIcons() {
       });
       out = out.replace(/import \{ icons \} from "\.\.\/\.\.\/icons\/vocabulary\.js";/, () =>
         [...used]
-          .map((i) => `import { ${i} as __icon_${i} } from "../../icons/drawings/${i.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase()}.js";`)
+          .map((i) => {
+            const file = i.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+            const own = existsSync(resolve(src, `icons/drawings/${file}.ts`));
+            return `import { ${i} as __icon_${i} } from "${own ? `../../icons/drawings/${file}.js` : `@logicplanes/taso/icons/${file}`}";`;
+          })
           .join("\n"),
       );
+      return { code: out, map: null };
+    },
+  };
+}
+
+// The apps' builds look a name up in the file that gives it out, and a server component can't take `export *` from a file
+// for the browser, so what the library passes on from Taso is written out by name.
+function passedOnByName(): Plugin {
+  return {
+    name: "kaeso-passed-on-by-name",
+    enforce: "pre",
+    async transform(code, id) {
+      if (!/\/src\/.*\.tsx?$/.test(id) || !code.includes('export * from "@logicplanes/taso')) return null;
+      const own = new Set(
+        [...code.matchAll(/^export \{([^}]*)\}/gm)]
+          .flatMap((m) => m[1]!.split(","))
+          .map((part) =>
+            part
+              .trim()
+              .split(/\s+as\s+/)
+              .pop()!,
+          )
+          .concat([...code.matchAll(/^export (?:async )?(?:const|function|class) (\w+)/gm)].map((m) => m[1]!)),
+      );
+      let out = code;
+      for (const [line, from] of code.matchAll(/^export \* from "(@logicplanes\/taso[^"]*)";$/gm)) {
+        const names = Object.keys((await import(from!)) as object).filter((name) => name !== "default" && !own.has(name));
+        out = out.replace(line, `export { ${names.join(", ")} } from "${from}";`);
+      }
+      return { code: out, map: null };
+    },
+  };
+}
+
+// Taso's words go into the library's file of each language. As a second file they'd cost every German or Chinese page 0.7 kB and a request.
+function wordsInOneFile(): Plugin {
+  return {
+    name: "kaeso-words-in-one-file",
+    enforce: "pre",
+    async transform(code, id) {
+      const locale = /[\\/]src[\\/]i18n[\\/]locales[\\/](de|zh-CN)\.ts$/.exec(id)?.[1];
+      if (!locale && !/[\\/]src[\\/]i18n[\\/]provider\.tsx$/.test(id)) return null;
+      const words = locale ? Object.entries(await loadUiMessages(locale)).filter(([key]) => !code.includes(`"${key}":`)) : [];
+      const out = locale
+        ? code.replace("> = {\n", (start) => start + words.map(([key, text]) => `  ${JSON.stringify(key)}: ${JSON.stringify(text)},\n`).join(""))
+        : code.replace("loadTasoMessages(tag)", "{}");
+      if (out === code) this.error("Taso's words have no place in this file any more");
       return { code: out, map: null };
     },
   };
@@ -143,36 +194,6 @@ function treeShakeable() {
       const callees = [...pure, ...PURE_FACTORIES];
       out = out.replace(new RegExp(`([=(,]\\s*)\\b(${callees.join("|")})(?=\\s*[<(])`, "g"), "$1/* @__PURE__ */ $2");
       return out === code ? null : { code: out, map: null };
-    },
-  };
-}
-
-function inlineTokenNames() {
-  const values = tokens as unknown as Record<string, unknown>;
-  return {
-    name: "kaeso-inline-token-names",
-    enforce: "pre" as const,
-    transform(code: string, id: string) {
-      if (!id.endsWith("/src/utils/cn.ts")) return null;
-      const imported = /^import \{([^}]*)\} from "@logicplanes\/kaeso-tokens";\n/m.exec(code);
-      if (!imported) return null;
-      const local = new Map(
-        imported[1]!
-          .split(",")
-          .map((s) => s.trim().split(/\s+as\s+/))
-          .map(([name, alias]) => [alias ?? name!, values[name!]]),
-      );
-      const out = code
-        .replace(imported[0], "")
-        .replace(/Object\.keys\((\w+(?:\.\w+)*)\)|(\w+)\.map\(String\)/g, (whole, keysOf: string | undefined, mapOf: string | undefined) => {
-          const [name, ...path] = (keysOf ?? mapOf)!.split(".");
-          const value = path.reduce<unknown>((v, key) => (v as Record<string, unknown> | undefined)?.[key], local.get(name!));
-          if (value === undefined) throw new Error(`cn.ts: ${whole} reads no token`);
-          return JSON.stringify(keysOf ? Object.keys(value as object) : (value as unknown[]).map(String));
-        });
-      if ([...local.keys()].some((name) => new RegExp(`(?<![\\w."'-])${name}\\b(?!\\s*:)`).test(out)))
-        throw new Error("cn.ts: a token is read in a way the build doesn't inline");
-      return { code: out, map: null };
     },
   };
 }
@@ -209,6 +230,9 @@ function brandFiles(): Plugin {
 }
 
 const CLIENT_LIBRARIES = /^(react|react-dom|@base-ui\/react|@tanstack\/react-[\w-]+|react-day-picker)(\/|$)/;
+/** Whether an import brings React: one of its libraries, or a file of Taso's for the browser. */
+const isClientLibrary = (id: string) =>
+  CLIENT_LIBRARIES.test(id) || (id.startsWith("@logicplanes/taso") && readFileSync(fileURLToPath(import.meta.resolve(id)), "utf8").startsWith('"use client"'));
 const clientModules = new Set<string>();
 function clientDirective(): Plugin {
   return {
@@ -220,7 +244,7 @@ function clientDirective(): Plugin {
         if (seen !== undefined) return seen;
         known.set(id, false);
         const info = this.getModuleInfo(id);
-        const client = info ? info.importedIds.some((dep) => CLIENT_LIBRARIES.test(dep) || isClient(dep)) : CLIENT_LIBRARIES.test(id);
+        const client = info ? info.importedIds.some((dep) => isClientLibrary(dep) || isClient(dep)) : isClientLibrary(id);
         known.set(id, client);
         return client;
       };
@@ -231,7 +255,7 @@ function clientDirective(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), stripVariantDescriptions(), directIcons(), treeShakeable(), inlineTokenNames(), brandFiles(), clientDirective()],
+  plugins: [react(), wordsInOneFile(), passedOnByName(), stripVariantDescriptions(), directIcons(), treeShakeable(), brandFiles(), clientDirective()],
   build: {
     target: "es2022",
     outDir: "dist",
@@ -246,7 +270,8 @@ export default defineConfig({
           const rendered = Object.entries(chunk.modules)
             .filter(([, module]) => module.renderedLength > 0)
             .map(([id]) => id);
-          return [chunk.facadeModuleId, ...rendered].some((id) => id && clientModules.has(id)) ? '"use client";' : "";
+          // What it passes on from Taso has no code of its own, so the file it imports says it too.
+          return [chunk.facadeModuleId, ...rendered].some((id) => id && clientModules.has(id)) || chunk.imports.some(isClientLibrary) ? '"use client";' : "";
         },
         entryFileNames: "[name].js",
         chunkFileNames: "chunks/[name]-[hash].js",

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { SOURCE_NAMES, SourceBadge } from "./source-badge.js";
 import { brandMarks } from "./brands.js";
-import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { lazyModulesSettled } from "@logicplanes/taso/parts";
 
 describe("SourceBadge", () => {
   it.each(Object.keys(SOURCE_NAMES))("is an image named after the product of %s, with its owner's mark or an icon", async (kind) => {

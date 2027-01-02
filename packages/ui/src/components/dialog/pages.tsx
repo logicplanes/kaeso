@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type FocusEvent, type Key, type ReactNode } from "react";
-import { focusDialogSection } from "./focus.js";
+import { focusDialogSection } from "@logicplanes/taso/parts";
 import { useTurn } from "./turn.js";
 
 const bodyOf = (el: HTMLElement | null | undefined) => el?.closest<HTMLElement>("[data-dialog-body]") ?? null;

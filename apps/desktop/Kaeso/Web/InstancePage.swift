@@ -77,6 +77,7 @@ final class InstancePage: NSView {
     private let defaults: UserDefaults
     private let hasSetupLink: Bool
     private var isNew = false
+    var openInBrowser: (URL) -> Void = { NSWorkspace.shared.open($0) }
     var announce: (String) -> Void = { text in
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
             .announcement: text,
@@ -354,9 +355,15 @@ final class InstancePage: NSView {
     }
 
     private func handle(_ received: ScriptBridge.Received) {
-        // A window the page opened runs the same script with the same handler; only the page itself speaks for this window.
-        guard received.webView === webView, let message = ShellMessage(received.body) else { return }
+        guard let message = ShellMessage(received.body) else { return }
         if message.needsInstanceOrigin && !(received.isMainFrame && received.fromInstance(instance)) { return }
+        // A page kept in the background is in no window and opens nothing.
+        if case .openLink(let url) = message {
+            if received.webView?.window != nil, NavigationPolicy.opensLink(url, instance: instance.url) { openInBrowser(url) }
+            return
+        }
+        // A window the page opened runs the same script with the same handler; only the page itself speaks for this window.
+        guard received.webView === webView else { return }
         switch message {
         case .drag:
             webView.dragWindow()
@@ -381,6 +388,8 @@ final class InstancePage: NSView {
             delegate?.pageRequestsSwitch(self)
         case .browserSignIn(let recent):
             delegate?.pageRequestsBrowserSignIn(self, recent: recent)
+        case .openLink:
+            break
         }
     }
 }
@@ -471,10 +480,11 @@ extension InstancePage: WKUIDelegate {
         case .openInApp:
             break
         }
-        let popup = PopupWindowController(configuration: configuration, features: windowFeatures, parent: window, instance: instance)
+        let waits = NavigationPolicy.startsEmpty(action.request.url) && action.sourceFrame.securityOrigin.matches(instance.url)
+        let popup = PopupWindowController(configuration: configuration, features: windowFeatures, parent: window, instance: instance, waitsForPage: waits, openInBrowser: openInBrowser)
         popup.onClose = { [weak self, weak popup] in self?.popups.removeAll { $0 === popup } }
         popups.append(popup)
-        popup.showWindow(nil)
+        if !waits { popup.showWindow(nil) }
         return popup.webView
     }
 

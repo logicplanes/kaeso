@@ -3,7 +3,7 @@ import WebKit
 
 enum BrowserLink {
     // A link the person clicks with ⌘ or the middle button, or while it asks for a new window, goes to their browser, as in any
-    // Mac app that shows web pages. Windows a page opens by script stay in the app: a provider's sign-in reports back to the page through them.
+    // Mac app that shows web pages. `NavigationPolicy` decides about a window a page opens by script.
     static func opens(_ url: URL?, clickedLink: Bool, commandKey: Bool, button: Int = 0, newWindow: Bool, chosenFromMenu: Bool) -> Bool {
         guard let scheme = url?.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return false }
         return chosenFromMenu || clickedLink && (commandKey || middleButton.contains(button) || newWindow)

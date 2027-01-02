@@ -34,7 +34,7 @@ Some marks come with a line of their own:
 
 `LICENSE-Apache-2.0.txt` holds the Apache License 2.0. The icons for Amazon Bedrock, fal and Baidu Qianfan are Kaeso's own drawings. Docker and the Docker logo are trademarks or registered trademarks of Docker, Inc. in the United States and/or other countries.
 
-Fonts: Inter, Copyright 2016 The Inter Project Authors, and Geist Mono, Copyright 2024 The Geist Project Authors, both under the SIL Open Font License 1.1, as the Latin and Latin Extended subsets Fontsource builds, cut to the weights 400 to 700, in `dist/fonts/` with `LICENSE-Inter.txt` and `LICENSE-GeistMono.txt`. Icons: Kaeso's own drawings, in `dist/drawings.js`, except `mark-github`, GitHub's Invertocat from Octicons 19.43.0, MIT, Copyright (c) 2026 GitHub Inc., unmodified, for links to GitHub.
+Fonts: Inter, Copyright 2016 The Inter Project Authors, and Geist Mono, Copyright 2024 The Geist Project Authors, both under the SIL Open Font License 1.1, as the Latin and Latin Extended subsets Fontsource builds, cut to the weights 400 to 700, in `dist/fonts/` with `LICENSE-Inter.txt` and `LICENSE-GeistMono.txt`. The fonts and the general components come from `@logicplanes/taso`, MIT, Copyright (c) 2026 Devin Oldenburg (Logicplanes). Icons: Kaeso's and Taso's own drawings, except `mark-github`, GitHub's Invertocat from Octicons 19.43.0, MIT, Copyright (c) 2026 GitHub Inc., unmodified, for links to GitHub.
 
 The runtime dependencies are listed in `package.json`; each is MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0 or 0BSD licensed. The repository's [`NOTICE.md`](https://github.com/logicplanes/kaeso/blob/dev/NOTICE.md) lists every mark Kaeso shows, by owner.
 

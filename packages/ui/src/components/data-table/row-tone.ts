@@ -1,4 +1,4 @@
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 
 // Every row answers the pointer, which keeps the eye on its line; only one that opens answers a press.
 export function rowTone(raised: boolean, on: boolean, opens: boolean) {

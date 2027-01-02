@@ -6,11 +6,23 @@ final class PopupWindowController: NSWindowController, NSWindowDelegate, WKUIDel
     let webView: WKWebView
     var onClose: (() -> Void)?
     private let instance: Instance
+    private let openInBrowser: (URL) -> Void
+    private var waitsForPage: Bool
     private var children: [PopupWindowController] = []
     private var titleObservation: NSKeyValueObservation?
 
-    init(configuration: WKWebViewConfiguration, features: WKWindowFeatures, parent: NSWindow?, instance: Instance) {
+    // With `waitsForPage`, the window stays out of sight until it has a page to show, and never comes up for one that opens in the browser.
+    init(
+        configuration: WKWebViewConfiguration,
+        features: WKWindowFeatures,
+        parent: NSWindow?,
+        instance: Instance,
+        waitsForPage: Bool = false,
+        openInBrowser: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) }
+    ) {
         self.instance = instance
+        self.waitsForPage = waitsForPage
+        self.openInBrowser = openInBrowser
         webView = WKWebView(frame: .zero, configuration: configuration)
         let size = NSSize(width: features.width.map { CGFloat($0.doubleValue) } ?? 960, height: features.height.map { CGFloat($0.doubleValue) } ?? 720)
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
@@ -63,6 +75,19 @@ final class PopupWindowController: NSWindowController, NSWindowDelegate, WKUIDel
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, preferences: WKWebpagePreferences) async -> (WKNavigationActionPolicy, WKWebpagePreferences) {
         let url = action.request.url
+        if waitsForPage, action.targetFrame?.isMainFrame ?? true {
+            switch NavigationPolicy.firstPage(url, instance: instance.url) {
+            case .notYet:
+                return (.allow, preferences)
+            case .openInApp:
+                waitsForPage = false
+                showWindow(nil)
+            case .openInBrowser(let url):
+                openInBrowser(url)
+                close()
+                return (.cancel, preferences)
+            }
+        }
         switch NavigationPolicy.popupNavigation(to: url) {
         case .allow, .signInInBrowser:
             return (.allow, preferences)

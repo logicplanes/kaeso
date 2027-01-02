@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -24,7 +24,7 @@ use kaeso_instances::paths;
 
 use crate::instances::{Instance, InstanceStore, Refused, Seen, Trouble};
 use crate::menu::{self, Command, Showing};
-use crate::policy::{self, Navigation, NewWindow};
+use crate::policy::{self, FirstPage, Navigation, NewWindow};
 use crate::probe::{self, Problem};
 use crate::question::{self, Question};
 use crate::settings::{Settings, WindowFrame, zoom_step};
@@ -536,13 +536,20 @@ fn create_page(
                 let Ok(blank) = Url::parse("about:blank") else {
                     return NewWindowResponse::Deny;
                 };
+                let waits = policy::starts_empty(&url)
+                    && app
+                        .get_webview(&label(id))
+                        .and_then(|webview| webview.url().ok())
+                        .is_some_and(|page| address::same_origin(&page, &origin));
                 let origin = origin.clone();
                 let opener = app.clone();
                 let popup = format!("opened-{number}");
                 let asking_from = popup.clone();
+                let unseen = AtomicBool::new(waits);
                 let built = WebviewWindowBuilder::new(&app, popup, WebviewUrl::External(blank))
                     .window_features(features)
                     .title(&name)
+                    .visible(!waits)
                     .on_document_title_changed({
                         let name = name.clone();
                         move |window, title| {
@@ -551,7 +558,26 @@ fn create_page(
                     })
                     .data_directory(data_folder(&app, id))
                     .on_navigation(move |to| {
-                        let _ = &origin;
+                        if unseen.load(Ordering::Relaxed) {
+                            let window = || opener.get_webview_window(&asking_from);
+                            match policy::first_page(to, &origin) {
+                                FirstPage::NotYet => return true,
+                                FirstPage::OpenInBrowser => {
+                                    open_url(&opener, to);
+                                    if let Some(window) = window() {
+                                        let _ = window.close();
+                                    }
+                                    return false;
+                                }
+                                FirstPage::OpenInApp => {
+                                    unseen.store(false, Ordering::Relaxed);
+                                    if let Some(window) = window() {
+                                        let _ = window.show();
+                                        let _ = window.set_focus();
+                                    }
+                                }
+                            }
+                        }
                         match policy::popup_navigation(to) {
                             Navigation::Allow | Navigation::SignInInBrowser => true,
                             Navigation::OpenExternally => {
@@ -1518,6 +1544,7 @@ pub fn run_app() {
             local::local_watch,
             local::local_dismiss,
             local::local_set_automatic,
+            local::local_set_servers,
             local::local_show_log,
             local::local_follow_log,
             local::local_log_read,

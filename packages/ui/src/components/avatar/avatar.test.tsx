@@ -5,7 +5,8 @@ import { renderToString } from "react-dom/server";
 import { hydrateRoot } from "react-dom/client";
 import { swatchInk as inks, swatches } from "@logicplanes/kaeso-tokens";
 import { Avatar, initials } from "./avatar.js";
-import { SWATCHES, swatchInk } from "./swatches.js";
+import { SWATCHES } from "@logicplanes/taso/avatar";
+import { swatchInk } from "@logicplanes/taso/parts";
 import { icons } from "../../icons/vocabulary.js";
 
 describe("Avatar", () => {

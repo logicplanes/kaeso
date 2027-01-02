@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CellHeader, CellInset, Dashboard, DashboardCell, Readout } from "./dashboard.js";
 import { Legend } from "./legend.js";
 import { RankList } from "./rank-list.js";
-import { Dialog } from "../dialog/dialog.js";
+import { Dialog } from "@logicplanes/taso/dialog";
 import { MetricTabs } from "./metric-tabs.js";
 import { Delta } from "../stat/delta.js";
 

@@ -1,7 +1,7 @@
 import { forwardRef, type ButtonHTMLAttributes } from "react";
-import { cn } from "../../utils/cn.js";
-import { Icon, type IconData } from "../icon/icon.js";
-import { Spinner, useDelayedLoading } from "../loader/loader.js";
+import { cn } from "@logicplanes/taso/utils";
+import { Icon, type IconData } from "@logicplanes/taso/icon";
+import { Spinner, useDelayedLoading } from "@logicplanes/taso/loader";
 
 export interface TextActionProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean | undefined;

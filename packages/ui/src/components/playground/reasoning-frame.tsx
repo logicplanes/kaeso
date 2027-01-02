@@ -1,8 +1,8 @@
 import { forwardRef, type ReactNode } from "react";
 import { Collapsible as BaseCollapsible } from "@base-ui/react/collapsible";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon } from "../icon/icon.js";
+import { Icon } from "@logicplanes/taso/icon";
 
 export interface ReasoningFrameProps {
   heading: ReactNode;

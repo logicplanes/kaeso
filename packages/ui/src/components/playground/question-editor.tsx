@@ -1,12 +1,11 @@
 import { forwardRef, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { useUiText, type UiText } from "../../i18n/context.js";
-import { Button } from "../button/button.js";
-import { Input } from "../input/input.js";
-import { Textarea } from "../input/textarea.js";
-import { Select } from "../select/select.js";
-import { Separator } from "../separator/separator.js";
+import { type UiText, useUiText } from "@logicplanes/taso/i18n";
+import { Button } from "@logicplanes/taso/button";
+import { Input, Textarea } from "@logicplanes/taso/input";
+import { Select } from "@logicplanes/taso/select";
+import { Separator } from "@logicplanes/taso/separator";
 import { kindLabel, levelLabel, questionName, type DecisionKind, type DecisionLevel, type DecisionOption, type DecisionQuestion } from "./decision-types.js";
 
 export const KAESO_QUESTION_EDITOR_VARIANTS = {

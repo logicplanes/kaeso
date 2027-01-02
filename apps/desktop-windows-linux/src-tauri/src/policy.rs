@@ -19,6 +19,13 @@ pub enum NewWindow {
     AskBeforeOpening,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FirstPage {
+    NotYet,
+    OpenInApp,
+    OpenInBrowser,
+}
+
 // A page can navigate without a click, so another app's address would otherwise open by itself: a file, a share or any
 // installed app. Mail and the app's own sign-in callback open as before; every other app waits for the person's yes.
 const OPENED_WITHOUT_ASKING: [&str; 2] = ["mailto", "kaeso"];
@@ -91,8 +98,8 @@ pub fn is_sign_in_page(page: Option<&Url>, instance: &Url) -> bool {
     })
 }
 
-/// A popup shows another site's sign-in, so it keeps every web address and page scheme; other apps' addresses follow the
-/// same rule as the console's page.
+/// A window that is open keeps every web address and page scheme; other apps' addresses follow the same rule as the
+/// console's page.
 pub fn popup_navigation(to: &Url) -> Navigation {
     if PAGE_SCHEMES.contains(&to.scheme()) || is_web(to) {
         Navigation::Allow
@@ -104,15 +111,15 @@ pub fn popup_navigation(to: &Url) -> Navigation {
 }
 
 /// A link to another site that the person clicks in the console opens in their browser; the bridge reports the click, since
-/// neither web view tells a clicked link from a redirect.
+/// neither web view tells a clicked link from a redirect. The console sends the sign-in to another service the same way.
 pub fn opens_in_browser(link: &Url, page: Option<&Url>, instance: &Url) -> bool {
     page.is_some_and(|page| same_origin(page, instance))
         && !same_origin(link, instance)
         && matches!(link.scheme(), "http" | "https" | "mailto")
 }
 
-/// A page the console opens itself, empty at first for a provider's or an MCP server's sign-in, stays in the app so it can
-/// report back; a link to another site opens in the person's browser.
+/// A page the console opens itself stays in the app, and one it opens empty is decided by its first page; a link to another
+/// site opens in the person's browser.
 pub fn new_window(url: &Url, instance: &Url) -> NewWindow {
     if PAGE_SCHEMES.contains(&url.scheme()) || same_origin(url, instance) {
         NewWindow::OpenInApp
@@ -121,6 +128,31 @@ pub fn new_window(url: &Url, instance: &Url) -> NewWindow {
     } else {
         NewWindow::AskBeforeOpening
     }
+}
+
+pub fn starts_empty(url: &Url) -> bool {
+    url.scheme() == "about"
+}
+
+/// An older console opens the sign-in to another service in a window that is empty at first. Passkeys and saved passwords
+/// work only in the person's browser, so it goes there, unless it ends at the instance, which knows the person only here.
+pub fn first_page(to: &Url, instance: &Url) -> FirstPage {
+    if starts_empty(to) {
+        FirstPage::NotYet
+    } else if !is_web(to) || same_origin(to, instance) || comes_back(to, instance) {
+        FirstPage::OpenInApp
+    } else {
+        FirstPage::OpenInBrowser
+    }
+}
+
+// OAuth and OpenID Connect name the page they end at; a SAML request always ends at whoever made it.
+fn comes_back(to: &Url, instance: &Url) -> bool {
+    to.query_pairs().any(|(name, value)| match name.as_ref() {
+        "SAMLRequest" => true,
+        "redirect_uri" => Url::parse(&value).is_ok_and(|back| same_origin(&back, instance)),
+        _ => false,
+    })
 }
 
 /// A window the console opened is named after the page in it, and after its instance while that page has no title.
@@ -364,6 +396,42 @@ mod tests {
             None,
             &instance()
         ));
+    }
+
+    #[test]
+    fn an_empty_windows_first_page_decides_where_it_opens() {
+        assert!(starts_empty(&url("about:blank")));
+        assert!(!starts_empty(&instance()));
+        assert_eq!(
+            first_page(&url("about:blank"), &instance()),
+            FirstPage::NotYet
+        );
+        for to in [
+            "https://auth.example.com/authorize?redirect_uri=http%3A%2F%2Flocalhost%3A1455%2Fauth%2Fcallback&state=s",
+            "http://accounts.example.com/device",
+            "https://auth.example.com/authorize?redirect_uri=https%3A%2F%2Fkaeso.example.com.evil.example%2Fcallback",
+        ] {
+            assert_eq!(
+                first_page(&url(to), &instance()),
+                FirstPage::OpenInBrowser,
+                "{to}"
+            );
+        }
+        for to in [
+            "https://kaeso.example.com/orgs",
+            "https://auth.example.com/authorize?redirect_uri=https%3A%2F%2Fkaeso.example.com%2Foauth%2Fupstream%2Fcallback&state=s",
+            "https://sso.example.com/saml?SAMLRequest=fZ&RelayState=s",
+            "blob:https://kaeso.example.com/1",
+            "mailto:owner@example.com",
+            "vscode:mcp/install",
+            "file:///etc/hosts",
+        ] {
+            assert_eq!(
+                first_page(&url(to), &instance()),
+                FirstPage::OpenInApp,
+                "{to}"
+            );
+        }
     }
 
     #[test]

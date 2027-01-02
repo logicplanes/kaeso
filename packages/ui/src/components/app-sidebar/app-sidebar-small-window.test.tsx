@@ -4,19 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { screenOf } from "../../../test/phone.js";
 import type { Screen } from "../../../test/screen.js";
 import { icons } from "../../icons/vocabulary.js";
-import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { lazyModulesSettled } from "@logicplanes/taso/parts";
 import { AppFrame, PEEK_DELAY } from "../app-frame/app-frame.js";
 import { PageHeader } from "../page-header/page-header.js";
 import { AppSidebar } from "./app-sidebar.js";
 
 // The part that listens to the page loads once the page is idle.
-vi.mock("../../utils/when-idle.js", () => ({
-  whenIdle: (run: () => void) => {
-    const timer = setTimeout(run);
-    return () => clearTimeout(timer);
-  },
-}));
-await import("../tooltip/tooltip-root.js");
+vi.stubGlobal("requestIdleCallback", (run: () => void) => setTimeout(run));
+vi.stubGlobal("cancelIdleCallback", (id: number) => clearTimeout(id));
 await import("./app-sidebar-feel.js");
 
 const STORED = "kaeso:console:collapsed";

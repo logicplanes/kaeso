@@ -1,10 +1,10 @@
 import { forwardRef, useEffect, useId, useState, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { useUiText } from "../../i18n/context.js";
+import { useUiText } from "@logicplanes/taso/i18n";
 import { useFormatters } from "../../i18n/formatters.js";
-import { Button } from "../button/button.js";
-import { Progress } from "../meter/meter.js";
+import { Button } from "@logicplanes/taso/button";
+import { Progress } from "@logicplanes/taso/meter";
 import { MediaView } from "../thumbnail/media-view.js";
 import { ReplyFailure, ReplyFoot, keepingFocus, useEndAnnouncement } from "./reply-parts.js";
 

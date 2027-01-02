@@ -1,2 +1,6 @@
-export { KAESO_TABLE_OF_CONTENTS_DEFAULT_VARIANTS, KAESO_TABLE_OF_CONTENTS_VARIANTS, TableOfContents } from "./toc.js";
-export type { TableOfContentsProps, TocItem } from "./toc.js";
+export * from "@logicplanes/taso/toc";
+/** @deprecated `@logicplanes/taso/toc` gives these out, starting with `TASO_`; the next minor release removes the names here. */
+export {
+  TASO_TABLE_OF_CONTENTS_DEFAULT_VARIANTS as KAESO_TABLE_OF_CONTENTS_DEFAULT_VARIANTS,
+  TASO_TABLE_OF_CONTENTS_VARIANTS as KAESO_TABLE_OF_CONTENTS_VARIANTS,
+} from "@logicplanes/taso/toc";

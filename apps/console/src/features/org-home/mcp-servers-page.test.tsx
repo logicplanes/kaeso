@@ -20,6 +20,7 @@ import {
 import { queryClient } from "~/query";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { inTheApp } from "~/test/shell";
 
 const PATH = `/orgs/${ORG}/mcp-servers`;
 
@@ -778,6 +779,40 @@ describe("an MCP server's sheet", () => {
     expect(requests("POST", `${SERVER}/connection`)[0]?.body).toEqual({ oauth: {} });
     current = mcpServer({ connection: mcpConnection({ updated_at: "2026-10-15T12:01:00Z" }) });
     await waitFor(() => expect(within(s).queryByText("Finish the sign-in in the new tab.")).not.toBeInTheDocument(), { timeout: 5000 });
+  });
+
+  it("signs in to an OAuth server again in the browser from a Kaeso app", async () => {
+    const posted = inTheApp();
+    const opened = vi.spyOn(window, "open");
+    signedIn();
+    let current = mcpServer();
+    serve([current]);
+    on("GET", SERVER, () => current);
+    on("POST", `${SERVER}/connection`, { redirect_url: "https://auth.x.example/authorize?state=s", server: current });
+    const { user } = await renderApp(`${PATH}?server=mcp_x`);
+    const s = await sheet("X");
+    await user.click(await within(s).findByRole("button", { name: "Sign in again" }));
+    expect(await within(s).findByText("Finish the sign-in in your browser.")).toBeInTheDocument();
+    expect(posted.filter((m) => m["type"] === "open-link")).toEqual([{ type: "open-link", url: "https://auth.x.example/authorize?state=s" }]);
+    expect(opened).not.toHaveBeenCalled();
+    current = mcpServer({ connection: mcpConnection({ updated_at: "2026-10-15T12:01:00Z" }) });
+    await waitFor(() => expect(within(s).queryByText("Finish the sign-in in your browser.")).not.toBeInTheDocument(), { timeout: 5000 });
+  });
+
+  it("opens nothing from a Kaeso app and waits for nothing when the sign-in can't start", async () => {
+    const posted = inTheApp();
+    const opened = vi.spyOn(window, "open");
+    signedIn();
+    serve([mcpServer()]);
+    on("POST", `${SERVER}/connection`, apiError(502, "provider_error", "The server names no OAuth sign-in Kaeso can use."));
+    const { user } = await renderApp(`${PATH}?server=mcp_x`);
+    const s = await sheet("X");
+    await user.click(await within(s).findByRole("button", { name: "Sign in again" }));
+    expect((await screen.findAllByText("The server names no OAuth sign-in Kaeso can use.")).length).toBeGreaterThan(0);
+    expect(posted.filter((m) => m["type"] === "open-link")).toEqual([]);
+    expect(opened).not.toHaveBeenCalled();
+    expect(within(s).queryByText("Finish the sign-in in your browser.")).not.toBeInTheDocument();
+    expect(within(s).getByRole("button", { name: "Sign in again" })).toBeEnabled();
   });
 
   it("closes the new tab when the sign-in can't start", async () => {

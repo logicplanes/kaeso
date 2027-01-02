@@ -1,6 +1,8 @@
 # @logicplanes/kaeso-ui
 
-Kaeso's UI library: React 19 components on Base UI, styled with Tailwind CSS v4 and the Kaeso tokens. Every Kaeso interface is built from it. Its showcase at [ui.kaeso.app](https://ui.kaeso.app) shows every component live, with its props.
+The UI library of the [Kaeso](https://kaeso.app) AI gateway: React 19 components on Base UI, styled with Tailwind CSS v4 and the Kaeso tokens. Every Kaeso interface is built from it.
+
+It is built on [Taso](https://taso-ui.com), Logicplanes' UI library, and passes Taso's general components on under the same names. For an interface of your own take `@logicplanes/taso`: this package is for what shows Kaeso.
 
 ## Install
 
@@ -36,11 +38,13 @@ On a phone (narrower than 640px) menus, selects and popovers come from the foot 
 
 Every component is also its own import, such as `@logicplanes/kaeso-ui/button`; the charts are under `@logicplanes/kaeso-ui/charts/*`, the parts Kaeso's own interfaces share, such as the rights matrix and the provider picker, under `@logicplanes/kaeso-ui/kaeso/*`, and the helpers under `/format`, `/theme`, `/i18n` and `/utils`.
 
-Installation, theming and every component: [ui.kaeso.app](https://ui.kaeso.app).
+Theming and every general component: [taso-ui.com](https://taso-ui.com).
+
+Coming from a version before 0.12.0, [`MOVING.md`](https://github.com/logicplanes/kaeso/blob/dev/packages/ui/MOVING.md) lists what left the library and what to write instead.
 
 ## For agents
 
-The package ships its rules in `AGENTS.md`. Load them in your project so every agent follows them: add `@node_modules/@logicplanes/kaeso-ui/AGENTS.md` to your `CLAUDE.md`, or tell agents in your `AGENTS.md` to read `node_modules/@logicplanes/kaeso-ui/AGENTS.md`. The registry of every component and prop is in `@logicplanes/kaeso-ui/ai/component-registry.md` (and `.json`); online as [ui.kaeso.app/components.json](https://ui.kaeso.app/components.json), and with the rules as plain text at [ui.kaeso.app/llms.txt](https://ui.kaeso.app/llms.txt).
+The package ships its rules in `AGENTS.md`. Load them in your project so every agent follows them: add `@node_modules/@logicplanes/kaeso-ui/AGENTS.md` to your `CLAUDE.md`, or tell agents in your `AGENTS.md` to read `node_modules/@logicplanes/kaeso-ui/AGENTS.md`. The registry of every component and prop is in `@logicplanes/kaeso-ui/ai/component-registry.md` (and `.json`).
 
 ## License
 

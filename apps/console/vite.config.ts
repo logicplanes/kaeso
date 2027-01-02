@@ -129,7 +129,9 @@ function fontPreload(): Plugin {
           if (!font) throw new Error("kaeso-font-preload: the interface font isn't in the bundle; preload the one the stylesheet uses");
           href = `/${font}`;
         } else {
-          const file = realpathSync(fileURLToPath(new URL(`./node_modules/@logicplanes/kaeso-ui/dist/fonts/${name}.woff2`, import.meta.url)));
+          const file = realpathSync(
+            fileURLToPath(new URL(`./node_modules/@logicplanes/kaeso-ui/node_modules/@logicplanes/taso/dist/fonts/${name}.woff2`, import.meta.url)),
+          );
           const path = relative(root, file);
           href = path.startsWith("..") || isAbsolute(path) ? `/@fs${file}` : `/${path.split(sep).join("/")}`;
         }
@@ -414,7 +416,7 @@ export default defineConfig({
             },
             {
               name: "ui",
-              test: /[\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](cn|button|logo|link|text|auth-layout|input-group|field|use-phone)-[\w-]+|components[\\/]auth-layout)\.js$|[\\/]src[\\/]shell[\\/](title\.ts|public-page\.tsx|missing\.tsx)$|[\\/]packages[\\/]ui[\\/]dist[\\/]icons[\\/](alert|close|search)\.js$/,
+              test: /[\\/](?:packages[\\/]ui|@logicplanes[\\/]taso)[\\/]dist[\\/](chunks[\\/](cn|button|logo|link|text|auth-layout|input-group|field|use-phone)-[\w-]+|components[\\/]auth-layout)\.js$|[\\/]src[\\/]shell[\\/](title\.ts|public-page\.tsx|missing\.tsx)$|[\\/](?:packages[\\/]ui|@logicplanes[\\/]taso)[\\/]dist[\\/]icons[\\/](alert|close|search)\.js$/,
             },
             { name: "gates", test: /[\\/]src[\\/](auth[\\/](route-gates|recent-sign-in-store)|shell[\\/](last|place)|api[\\/]queries[\\/]projects)\.ts$/ },
             // The browser sign-in and the app's bridge load together everywhere but on the Desktop page; split, they cost sign-in 0.2 kB.
@@ -423,19 +425,21 @@ export default defineConfig({
             // So do the drawings of the button that swaps a chart for its table, which Analytics shares with them.
             {
               name: "dashboard",
-              test: /[\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](dashboard|swap-value|delta|rolling-number)-[\w-]+|icons[\\/](trend|list))\.js$/,
+              test: /[\\/](?:packages[\\/]ui|@logicplanes[\\/]taso)[\\/]dist[\\/](chunks[\\/](dashboard|swap-value|delta|rolling-number|skeleton)-[\w-]+|icons[\\/](trend|list))\.js$/,
             },
             // Every signed-in page loads the frame, and dialogs that load late need parts of it: split, those cost each page 0.9 kB.
+            // The library's own formats are here and not with Taso's, which a German or Chinese sign-in loads without them.
+            // The sidebar with its exact name: what it loads later is called app-sidebar-feel.
             // Only the library's files: with one of the console's own, this file and "shell" need each other, and the pages don't start.
             {
               name: "frame",
-              test: /[\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](app-frame|page-header|phone-nav-head|provider-marks|sidebar-context|sidebar-state|use-compact|when-idle)-[\w-]+|icons[\\/](panel-left|question))\.js$/,
+              test: /[\\/](?:packages[\\/]ui|@logicplanes[\\/]taso)[\\/]dist[\\/](chunks[\\/](app-frame|brand-wordmark|page-header|phone-nav-head|provider-marks|sidebar-context|sidebar-state|use-compact|use-stored-state|when-idle)-[\w-]+|chunks[\\/](app-sidebar|sidebar-menu-button|sidebar-toggle)-[\w-]{8}|icons[\\/](panel-left|question))\.js$|[\\/]packages[\\/]ui[\\/]dist[\\/]format\.js$/,
               includeDependenciesRecursively: false,
             },
             // Small helpers of Base UI and the router that every signed-in page loads and sign-in does not: a file of its own costs each about 0.1 kB, more than some hold.
             {
               name: "controls",
-              test: /([\\/]packages[\\/]ui[\\/]dist[\\/](chunks[\\/](keyboard|move-focus|use-scroll-fade|use-controllable)-[\w-]+|icons[\\/](menu|chevron-down|chevron-left|agent|home|lock|more|switcher|retry))\.js$)|[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled|useTimeout|useOnMount)|react[\\/](floating-ui-react[\\/]hooks[\\/]useHoverShared|internals[\\/](useBaseUiId|serializeValue|stateAttributesMapping|TransitionStatusDataAttributes|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/](constants|composite|item[\\/](CompositeItem|useCompositeItem)|list[\\/]\w+|root[\\/](useCompositeRoot|CompositeRoot))|field-(constants|root-context|register-control)[\\/]\w+|form-context[\\/]FormContext|labelable-provider[\\/]\w+)|field[\\/](control[\\/]FieldControlDataAttributes|item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$|[\\/]@tanstack[\\/]react-router[\\/]dist[\\/]esm[\\/](useLocation|useRouterState)\.js$/,
+              test: /([\\/](?:packages[\\/]ui|@logicplanes[\\/]taso)[\\/]dist[\\/](chunks[\\/](keyboard|move-focus|use-scroll-fade|use-controllable)-[\w-]+|icons[\\/](menu|chevron-down|chevron-left|agent|home|lock|more|switcher|retry))\.js$)|[\\/]@base-ui[\\/](utils[\\/](isElementDisabled|visuallyHidden|useControlled|useTimeout|useOnMount)|react[\\/](floating-ui-react[\\/]hooks[\\/]useHoverShared|internals[\\/](useBaseUiId|serializeValue|stateAttributesMapping|TransitionStatusDataAttributes|useValueChanged|direction-context[\\/]DirectionContext|composite[\\/](constants|composite|item[\\/](CompositeItem|useCompositeItem)|list[\\/]\w+|root[\\/](useCompositeRoot|CompositeRoot))|field-(constants|root-context|register-control)[\\/]\w+|form-context[\\/]FormContext|labelable-provider[\\/]\w+)|field[\\/](control[\\/]FieldControlDataAttributes|item[\\/]FieldItemContext|root[\\/]useFieldValidation)))\.mjs$|[\\/]@tanstack[\\/]react-router[\\/]dist[\\/]esm[\\/](useLocation|useRouterState)\.js$/,
               includeDependenciesRecursively: false,
             },
             // Small parts of the signed-in shell, which every page there loads and sign-in doesn't.
@@ -448,7 +452,7 @@ export default defineConfig({
             // one, and those lists load with every page.
             {
               name: "sheets",
-              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]chunks[\\/](phone-layer|swipe-dismiss)-[\w-]+\.js$/,
+              test: /[\\/](?:packages[\\/]ui|@logicplanes[\\/]taso)[\\/]dist[\\/]chunks[\\/](phone-layer|swipe-dismiss)-[\w-]+\.js$/,
               includeDependenciesRecursively: false,
             },
             // What names the client behind a request, in the request logs and the audit log; one file for the same reason.
@@ -460,13 +464,13 @@ export default defineConfig({
             // The drawings of the settings' pages, which also come with the names a page's outline may need.
             {
               name: "settings-drawings",
-              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]icons[\\/](bell|building|devices|monitor|person|server|shield|webhook)\.js$/,
+              test: /[\\/](?:packages[\\/]ui|@logicplanes[\\/]taso)[\\/]dist[\\/]icons[\\/](bell|building|devices|monitor|person|server|shield|webhook)\.js$/,
               includeDependenciesRecursively: false,
             },
             // Small drawings that no page loads first. A file of its own, each cost every page its name in that list, 0.5 kB together.
             {
               name: "drawings",
-              test: /[\\/]packages[\\/]ui[\\/]dist[\\/]icons[\\/](arrow-up|blocked|card|check|check-circle|chevron-up|code|download|filter|info|link|mail|minus|pencil|plus|refresh|sliders|sort|stop-square|swap|trash|undo|update|upload)\.js$/,
+              test: /[\\/](?:packages[\\/]ui|@logicplanes[\\/]taso)[\\/]dist[\\/]icons[\\/](arrow-up|blocked|card|check|check-circle|chevron-up|code|download|filter|info|link|mail|minus|pencil|plus|refresh|sliders|sort|stop-square|swap|trash|undo|update|upload)\.js$/,
               includeDependenciesRecursively: false,
             },
           ],

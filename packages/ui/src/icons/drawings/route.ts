@@ -1,4 +1,4 @@
-import type { IconData } from "../../components/icon/icon.js";
+import type { IconData } from "@logicplanes/taso/icon";
 
 export const Route: IconData = [
   ["circle", { cx: 3.15, cy: 12.73, r: 2.07 }, "body"],

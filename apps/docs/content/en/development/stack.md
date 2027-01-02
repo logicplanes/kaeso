@@ -153,14 +153,14 @@ cargo run -q -p kaeso-testkit -- drop-services "$KAESO_CLICKHOUSE_DATABASE"
 
 ## Work on the UI library
 
-Run the showcase, which shows every component in every state:
+The general components, such as buttons, fields and charts, come from [Taso](https://taso-ui.com) and are changed in [logicplanes/taso](https://github.com/logicplanes/taso). To work on Kaeso's own, run the workbench, which shows each of them in every state:
 
 ```bash
 pnpm build:packages
-pnpm --filter kaeso-showcase dev
+pnpm --filter kaeso-workbench dev
 ```
 
-The showcase runs at http://localhost:4321 and reloads as you change the library's source. The console and the docs read the library's build instead. After you change `packages/ui` or `packages/tokens`, run `pnpm build:packages` and restart their development servers.
+The workbench runs at http://localhost:4321 and reloads as you change the library's source. The console and the docs read the library's build instead. After you change `packages/ui` or `packages/tokens`, run `pnpm build:packages` and restart their development servers.
 
 ## Run Docker with Colima on macOS
 

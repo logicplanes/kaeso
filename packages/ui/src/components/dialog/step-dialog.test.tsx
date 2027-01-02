@@ -3,7 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { StepDialog } from "./step-dialog.js";
-import { Button } from "../button/button.js";
+import { Button } from "@logicplanes/taso/button";
 import { phone } from "../../../test/phone.js";
 
 beforeEach(() => vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] }));

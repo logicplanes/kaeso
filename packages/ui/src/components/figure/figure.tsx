@@ -1,6 +1,6 @@
 import { forwardRef, useLayoutEffect, useRef, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
-import { observeResize } from "../../utils/observe-resize.js";
+import { cn } from "@logicplanes/taso/utils";
+import { observeResize } from "@logicplanes/taso/parts";
 import { ScrollArea } from "../scroll-area/scroll-area.js";
 
 export const KAESO_FIGURE_VARIANTS = {

@@ -156,6 +156,47 @@ final class SetupModelTests: XCTestCase {
         XCTAssertEqual([words.action], [.tryAgain], "no port is offered that it can't take")
     }
 
+    func testTheServersOnThisMacAreAllowedOnlyBySomebodyAndUntilItHasRun() async {
+        await model.prepare()
+        XCTAssertTrue(model.offersServers)
+        XCTAssertFalse(model.reachesServers)
+        model.reachesServers = true
+        await attempt("disk-full", asks: true)
+        model.act(.tryAgain)
+        await until("the next try says so too") { directed.requests.count { $0 == .up(.usual, port: .first, localServers: true) } == 2 }
+        directed.say(line: #"{"event":"note","reason":"local_servers_unreachable","message":"This Docker says no address.","hint":null,"details":null}"#)
+        await until("the page hears of it") { host.works[.usual]?.serversNotice?.hasPrefix("Servers on this Mac stay out of reach") == true }
+        directed.installs = [("local", "degraded", 8080, nil)]
+        directed.servers = ["local": "off"]
+        directed.say("did-not-start")
+        await until("it fails") { host.works.isEmpty }
+        XCTAssertFalse(model.offersServers, "its first start has decided it")
+        model.act(.tryAgain)
+        await until("it goes on without") { directed.requests.last == .up(.usual, port: .first) }
+    }
+
+    func testAFreshSetUpAllowsNothing() async {
+        await model.prepare()
+        model.reachesServers = true
+        await model.prepare()
+        XCTAssertFalse(model.reachesServers)
+    }
+
+    func testACommandThatDoesNotKnowTheChoiceIsNotAskedForIt() async {
+        directed.knowsServers = false
+        await model.prepare()
+        XCTAssertFalse(model.offersServers)
+        model.reachesServers = true
+        await attempt("second-start", asks: false)
+    }
+
+    private func attempt(_ recording: String, asks localServers: Bool) async {
+        model.setUp()
+        await until("it begins") { directed.requests.last == .up(.usual, port: .first, localServers: localServers) }
+        directed.say(recording)
+        await until("it ends") { host.works.isEmpty }
+    }
+
     func testWhatIsTypedWhileDockerIsLookedForStays() async {
         directed.installs = [("local", "running", 8080, nil)]
         directed.freePort = 8085

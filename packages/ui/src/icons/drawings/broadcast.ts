@@ -1,4 +1,4 @@
-import type { IconData } from "../../components/icon/icon.js";
+import type { IconData } from "@logicplanes/taso/icon";
 
 export const Broadcast: IconData = [
   ["circle", { cx: 8, cy: 8, r: 1.61 }, "body"],

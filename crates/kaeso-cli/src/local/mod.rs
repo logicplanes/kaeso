@@ -1,4 +1,5 @@
 mod check;
+mod computer;
 mod docker;
 mod engine;
 mod forward;
@@ -117,6 +118,14 @@ pub fn commands() -> Vec<Command> {
             "Leave the updater out of a new install, so it updates only with `kaeso update`",
             "Den Updater bei einer neuen Installation weglassen; sie aktualisiert sich dann nur mit `kaeso update`",
             "新安装不启用更新器，仅通过 `kaeso update` 更新"
+        ),
+    ))
+    .arg(flag(
+        "local-servers",
+        tr!(
+            "Let a new install reach servers on this computer, such as LM Studio or Ollama; without it, kaeso asks at a terminal and otherwise leaves it off",
+            "Einer neuen Installation die Server auf diesem Computer erlauben, etwa LM Studio oder Ollama; ohne die Option fragt kaeso am Terminal und lässt es sonst aus",
+            "允许新安装访问这台电脑上的服务器，例如 LM Studio 或 Ollama；不带此选项时，kaeso 在终端中询问，否则保持关闭"
         ),
     ));
     let down = command(
@@ -265,6 +274,27 @@ pub fn commands() -> Vec<Command> {
             "检查 Kaeso 能否在本机的 Docker 中运行"
         ),
     );
+    let servers = command(
+        "servers",
+        tr!(
+            "Show or choose whether a local install may reach servers on this computer",
+            "Anzeigen oder wählen, ob eine lokale Installation Server auf diesem Computer erreichen darf",
+            "查看或选择本地安装能否访问这台电脑上的服务器"
+        ),
+    )
+    .arg(
+        positional(
+            "access",
+            "on|off".to_owned(),
+            tr!(
+                "`on` lets its custom providers and MCP servers reach every server on this computer, `off` ends that; without it, kaeso shows what is set",
+                "`on` lässt eigene Anbieter und MCP-Server jeden Server auf diesem Computer erreichen, `off` beendet das; ohne Angabe zeigt kaeso die Einstellung",
+                "`on` 允许自定义服务商和 MCP 服务器访问这台电脑上的所有服务器，`off` 则取消；省略时显示当前设置"
+            ),
+        )
+        .value_parser(["on", "off"]),
+    )
+    .arg(events());
     let remove = command(
         "remove",
         tr!(
@@ -292,11 +322,11 @@ pub fn commands() -> Vec<Command> {
     let local = group(
         "local",
         tr!(
-            "List and delete the installs on this machine, and check its Docker",
-            "Die Installationen auf diesem Rechner auflisten und löschen sowie sein Docker prüfen",
-            "列出和删除本机上的安装，并检查本机的 Docker"
+            "List and delete the installs on this machine, choose whether they reach its servers, and check its Docker",
+            "Die Installationen auf diesem Rechner auflisten und löschen, ihren Zugriff auf seine Server wählen und sein Docker prüfen",
+            "列出和删除本机上的安装，选择它们能否访问本机的服务器，并检查本机的 Docker"
         ),
-        vec![list, check, remove],
+        vec![list, check, servers, remove],
     );
     let [up, down, restart, update] =
         [up, down, restart, update].map(|command| command.arg(events()));
@@ -320,6 +350,7 @@ pub async fn run(ctx: &Ctx, name: &str, matches: &ArgMatches) -> Outcome<Reply> 
         _ => match matches.subcommand() {
             Some(("remove", m)) => manage::remove(ctx, m).await,
             Some(("check", _)) => check::check(ctx).await,
+            Some(("servers", m)) => computer::servers(ctx, m).await,
             _ => manage::list(ctx).await,
         },
     }
@@ -516,7 +547,10 @@ pub fn ends_with_interrupt(matches: &ArgMatches) -> bool {
 fn changing(matches: &ArgMatches) -> Option<&ArgMatches> {
     match matches.subcommand()? {
         ("up" | "down" | "restart" | "update", sub) => Some(sub),
-        ("local", sub) => sub.subcommand_matches("remove"),
+        ("local", sub) => match sub.subcommand()? {
+            ("remove" | "servers", sub) => Some(sub),
+            _ => None,
+        },
         _ => None,
     }
 }

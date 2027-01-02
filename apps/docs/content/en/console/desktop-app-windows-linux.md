@@ -72,6 +72,7 @@ The list of instances shows what each install does: **Running**, **Stopped** or 
 | **Stop**, **Start** and **Restart** | Take it down and bring it up again. Its data stays |
 | **Update to X.Y.Z** | Install the newest release. **What's new in X.Y.Z** shows its notes. When a release asks for steps by hand, the app shows them before it changes anything |
 | **Install updates automatically** | Let the app install updates by itself. It is off at first |
+| **Reach servers on this computer** | Let its custom providers and MCP servers reach servers such as LM Studio or Ollama. It is off at first, and Kaeso restarts for it |
 | **Show logs** | Read what each service logs, search it, copy it or save it |
 | **Copy API address** | Copy the address your apps use, such as `http://localhost:8080/v1` |
 | **Show in File Explorer** or **Show in Files** | Open the folder with the install's settings |
@@ -80,6 +81,8 @@ The list of instances shows what each install does: **Running**, **Stopped** or 
 With **Install updates automatically** on, the app installs an update once it has been in the background for 10 minutes and nothing else is under way. Kaeso restarts for it, and requests running at that moment end; the app can't see whether another program sends some. Inside the app, the install's console has the same choice and **Update now** under **Settings** › **Instance** › **Updates**. On Linux with Docker Engine, an install has an [updater of its own](../self-hosting/upgrades.md) instead, and the choice on that page is the updater's.
 
 The app uses the [`kaeso` command](../cli/local.md) it carries, so both know the same installs: what you set up with `kaeso up` shows in the app, and the other way around. The app doesn't put `kaeso` on your terminal's path; [install the command](../cli/install.md) for that.
+
+A Kaeso you set up in the app can't reach servers on this computer, such as LM Studio or Ollama, until you allow it: with **Reach servers on this computer**, on Windows **Reach servers on this PC**, under **Options** or later in the same menu. Its admins can then reach [every server on your computer](model-servers.md#on-your-own-computer). When you changed `compose.override.yaml` in the install's folder by hand, the choice is dimmed, and you change it there. With a rootless Docker on Linux, only the menu has the choice, and [Docker's own settings](../cli/local.md#rootless-docker) have to allow it first.
 
 ## Add an instance
 
@@ -127,11 +130,13 @@ The app's session is its own: it shows under **Settings** › **Account** › **
 
 Before a sensitive action, such as rotating a key, the console asks you to confirm it's you. Choose **Continue in browser** and then **Confirm**; the app carries on with what you were doing.
 
+When you connect a ChatGPT or Grok account or an MCP server, the app opens that sign-in in your default browser too, and the page in the app shows the result by itself ([sign in to other services](desktop-app.md#sign-in-to-other-services)).
+
 Older installs show no **Continue in browser**. Sign in on the page in the app with your password, or through single sign-on.
 
 ## Use the console in the app
 
-- **Other sites.** A link to another site opens in your default browser. Windows the console opens itself, such as a provider's sign-in, open as small windows of the app.
+- **Other sites.** A link to another site opens in your default browser. A page of the install that the console opens in a window of its own is a small window of the app.
 - **Other apps.** An email link opens your mail app. A link to another app's address, such as **Add to VS Code**, a file or a network share, asks first with **Open this address in another app?** and the address; nothing opens until you choose **Open**.
 - **Downloads** go to your Downloads folder. A file whose name is taken gets a number, such as `usage (1).csv`.
 - **Zoom** with Ctrl+=, Ctrl+- and Ctrl+0. Each instance remembers its zoom.

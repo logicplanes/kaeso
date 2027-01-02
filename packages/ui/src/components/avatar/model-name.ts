@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { englishText, useUiText, type UiText } from "../../i18n/context.js";
+import { englishText, type UiText, useUiText } from "@logicplanes/taso/i18n";
 import { agentModel, type AgentModel } from "./models.js";
 
 const PRODUCT_NAMES: Readonly<Record<Exclude<AgentModel, "unknown">, string>> = {

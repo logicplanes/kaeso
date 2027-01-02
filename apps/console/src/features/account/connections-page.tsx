@@ -13,8 +13,9 @@ import { signInToast, type SignInResult } from "~/features/org-home/mcp-servers-
 import { t } from "~/i18n";
 import { McpConnectionFacts } from "~/kaeso/mcp-connection-facts";
 import { HeaderFields } from "~/kaeso/mcp-header-fields";
-import { signInPage } from "~/kaeso/mcp-sign-in";
+import { POLL_MS, SIGN_IN_MS, signedInSince, signInPage } from "~/kaeso/mcp-sign-in";
 import type { Word } from "~/kaeso/mcp-servers";
+import { openInBrowser } from "~/kaeso/sign-in-tab";
 import { PageEmpty, SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
 import { tRich } from "~/i18n/rich";
@@ -39,7 +40,9 @@ function wordOf(c: PersonConnectionView): Word {
 export function ConnectionsPage({ search = {} }: { search?: ConnectionsSearch }) {
   const navigate = useNavigate();
   const session = useSession();
-  const connections = useQuery(myConnectionsQuery);
+  const [waiting, setWaiting] = useState<{ server: string; since: string | null } | null>(null);
+  const [signedIn, setSignedIn] = useState<PersonConnectionView | null>(null);
+  const connections = useQuery({ ...myConnectionsQuery, refetchInterval: waiting ? POLL_MS : false });
   const [header, setHeader] = useState<PersonConnectionView | null>(null);
   const [details, setDetails] = useState<PersonConnectionView | null>(null);
   const [leaving, setLeaving] = useState<PersonConnectionView | null>(null);
@@ -53,12 +56,30 @@ export function ConnectionsPage({ search = {} }: { search?: ConnectionsSearch })
     signInToast(result, list.find((c) => c.server === search.server)?.server_name);
     void navigate({ to: "/settings/account/connections", search: {}, replace: true });
   }, [result, loaded, list, search.server, navigate]);
+  const awaited = waiting && list.find((c) => c.server === waiting.server);
+  if (awaited && signedInSince(awaited.connection, waiting.since)) {
+    setSignedIn(awaited);
+    setWaiting(null);
+  }
+  useEffect(() => {
+    if (signedIn) signInToast("connected", signedIn.server_name);
+  }, [signedIn]);
+  useEffect(() => {
+    if (!waiting) return;
+    const end = window.setTimeout(() => {
+      signInToast("expired", undefined);
+      setWaiting(null);
+    }, SIGN_IN_MS);
+    return () => window.clearTimeout(end);
+  }, [waiting]);
   const signIn = useApiMutation({
     mutationFn: async (c: PersonConnectionView) =>
       data(await api.POST("/platform/v1/me/mcp-connections/{server}", { params: { path: { server: c.server } }, body: { oauth: true } })),
     onSuccess: (answer) => {
       const page = answer.redirect_url ? signInPage(answer.redirect_url) : null;
-      if (page) window.location.assign(page);
+      if (!page) return;
+      if (!openInBrowser(page)) return window.location.assign(page);
+      setWaiting({ server: answer.connection.server, since: answer.connection.connection?.updated_at ?? null });
     },
   });
   const connect = (c: PersonConnectionView) => (c.auth_method === "header" ? setHeader(c) : signIn.mutate(c));
@@ -80,7 +101,10 @@ export function ConnectionsPage({ search = {} }: { search?: ConnectionsSearch })
         <Section spacing="settings" title={t("account.connections.servers", "MCP servers")}>
           <SettingsGroup>
             {list.map((c) => {
-              const word = wordOf(c);
+              const word: Word =
+                waiting?.server === c.server
+                  ? { tone: "neutral", label: t("orgHome.mcp.waitingForBrowser", "Waiting for the sign-in in your browser…") }
+                  : wordOf(c);
               const own = c.connection;
               return (
                 <SettingsRow

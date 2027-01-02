@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { iconSvg } from "../../scripts/icons-svg.mjs";
-import { Icon } from "../components/icon/icon.js";
+import { Icon } from "@logicplanes/taso/icon";
 import { icons } from "./vocabulary.js";
 
 describe("icons as SVG files", () => {

@@ -8,7 +8,7 @@ use std::sync::LazyLock;
 use serde::Deserialize;
 
 // Inter 4 at weight 500 and its display size: Latin, its extensions and the signs of currencies, made from
-// packages/ui/src/styles/fonts by scripts/picture-font.py. scripts/picture-font.test.mjs holds the two together.
+// @logicplanes/taso's fonts by scripts/picture-font.py. scripts/picture-font.test.mjs holds the two together.
 const INTER: &str = include_str!("../../../assets/inter-medium.json");
 
 static LETTERS: LazyLock<Result<Lettering, String>> =

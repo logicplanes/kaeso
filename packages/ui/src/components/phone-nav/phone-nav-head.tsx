@@ -1,11 +1,11 @@
 import { forwardRef, useContext, type ReactNode } from "react";
-import { useUiText } from "../../i18n/context.js";
+import { useUiText } from "@logicplanes/taso/i18n";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon } from "../icon/icon.js";
-import { SidebarSheetContext, useNavigationSheet } from "../sidebar/sidebar-context.js";
-import { Button } from "../button/button.js";
-import { BrandWordmark, type BrandWordmarkProps } from "../sidebar/sidebar-state.js";
-import { Skeleton } from "../skeleton/skeleton.js";
+import { Icon } from "@logicplanes/taso/icon";
+import { SidebarSheetContext, useNavigationSheet } from "@logicplanes/taso/parts";
+import { Button } from "@logicplanes/taso/button";
+import { BrandWordmark, type BrandWordmarkProps } from "../logo/brand-wordmark.js";
+import { Skeleton } from "@logicplanes/taso/skeleton";
 
 /** The menu's first line: what closes it, where the button that opened it stands, and the place beside it. */
 export const PhoneNavHead = forwardRef<HTMLElement, { children?: ReactNode | undefined }>(function PhoneNavHead({ children }, ref) {

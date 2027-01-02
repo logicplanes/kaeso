@@ -70,7 +70,7 @@ Ein Entwurf, der nach einer Korrektur noch scheitert, fällt auf die Titel zurü
 
 ### Prüfung vor dem Tag
 
-Jeder Job, der ein Secret nutzt, ins Repository schreibt oder veröffentlicht, läuft in der Umgebung `release`, für die [App für den Mac](#die-app-für-den-mac) in `release-macos` und für die [App für Windows und Linux](#die-app-für-windows-und-linux) in `release-desktop`, und wartet daher auf die Freigabe des Maintainers. Die Freigabe von **Release notes** lässt das Modell entwerfen. **Prepare** schreibt danach das Changelog und die [MCP-Ansicht](#die-mcp-ansicht), die das Gateway enthält, [datiert die Seiten](architecture/docs-site.md#änderungsdaten) der Dokumentation und des Showcase, die sich seit dem letzten Release geändert haben, und zeigt den Abschnitt und das GitHub-Release in seiner Zusammenfassung, genau so, wie das Release sie veröffentlicht.
+Jeder Job, der ein Secret nutzt, ins Repository schreibt oder veröffentlicht, läuft in der Umgebung `release`, für die [App für den Mac](#die-app-für-den-mac) in `release-macos` und für die [App für Windows und Linux](#die-app-für-windows-und-linux) in `release-desktop`, und wartet daher auf die Freigabe des Maintainers. Die Freigabe von **Release notes** lässt das Modell entwerfen. **Prepare** schreibt danach das Changelog und die [MCP-Ansicht](#die-mcp-ansicht), die das Gateway enthält, [datiert die Seiten](architecture/docs-site.md#änderungsdaten) der Dokumentation, die sich seit dem letzten Release geändert haben, und zeigt den Abschnitt und das GitHub-Release in seiner Zusammenfassung, genau so, wie das Release sie veröffentlicht.
 
 **Tag** wartet danach auf Ihre Freigabe, lesen Sie also zuerst die Zusammenfassung. Stimmt darin etwas nicht, lehnen Sie **Tag** ab, beheben Sie die Ursache auf `dev` und starten Sie Release erneut.
 
@@ -124,7 +124,7 @@ Der Workflow **Labels** setzt die Bereichs-Labels und `internal` bei jedem Push 
 
    Das Plugin-Verzeichnis auf claude.ai liest das Claude-Code-Plugin aus `claude-plugin`. Nur der Job Tag bewegt diesen Branch, jeweils auf den Release-Commit. Das Verzeichnis prüft deshalb jede Version einmal. Im Entwicklerportal des Verzeichnisses bleibt **Tracked branch or tag** des Plugins auf `claude-plugin`.
 
-6. Verteilen Sie die Websites vom Tag des Releases ([Websites verteilen](#websites-verteilen)).
+6. Verteilen Sie die Dokumentation vom Tag des Releases ([Dokumentation verteilen](#dokumentation-verteilen)).
 
 Bricht der Lauf ab, weil `prod` das letzte Release noch nicht hat, mergen Sie dessen Tag wie in Schritt 5 nach `dev` und wiederholen Sie Schritt 3. Schlägt ein Veröffentlichungs-Job fehl, starten Sie die fehlgeschlagenen Jobs des Laufs neu. Jeder überspringt, was schon veröffentlicht ist, und der Job für das GitHub-Release ersetzt Assets und Notizen eines Releases, das er schon angelegt hat.
 
@@ -171,7 +171,7 @@ docker build -f deploy/gateway.Dockerfile --platform "linux/$arch" \
 
 ### Commits und Attestierungen
 
-Der Lauf beginnt auf dem Commit von `prod`. Ändert sich die Version, committet der Job Tag darauf `Release X.Y.Z` und taggt diesen Commit als `vX.Y.Z`. Der Release-Commit ändert nur `CHANGELOG.md`, die Daten der Seiten in `apps/docs/lastmod.json` und `apps/showcase/lastmod.json`, die [MCP-Ansicht](#die-mcp-ansicht) und die Dateien, die `node scripts/version.mjs files` auflistet. Vor dem Commit prüft der Job Tag, dass die Ansicht die ist, die ein anderer Job gebaut hat, und dass die übrigen Änderungen außer `CHANGELOG.md` und den Daten der Seiten dem entsprechen, was `node scripts/version.mjs set` in einem eigenen Job schreibt.
+Der Lauf beginnt auf dem Commit von `prod`. Ändert sich die Version, committet der Job Tag darauf `Release X.Y.Z` und taggt diesen Commit als `vX.Y.Z`. Der Release-Commit ändert nur `CHANGELOG.md`, die Daten der Seiten in `apps/docs/lastmod.json`, die [MCP-Ansicht](#die-mcp-ansicht) und die Dateien, die `node scripts/version.mjs files` auflistet. Vor dem Commit prüft der Job Tag, dass die Ansicht die ist, die ein anderer Job gebaut hat, und dass die übrigen Änderungen außer `CHANGELOG.md` und den Daten der Seiten dem entsprechen, was `node scripts/version.mjs set` in einem eigenen Job schreibt.
 
 Der Job Tag pusht den Tag und bringt `prod` danach per Fast-Forward auf den Release-Commit, oder er überlässt Ihnen diesen Push in Schritt 5. Außerdem bringt er `claude-plugin` per Fast-Forward auf den Release-Commit oder zeigt in seiner Zusammenfassung den Befehl dafür. Jedes Image, jedes Paket und jedes Asset wird aus dem Tag gebaut.
 
@@ -407,28 +407,25 @@ Nach **Tag**:
 
 Den Rest macht das nächste Release: Seine Notizen enthalten alles seit dem letzten veröffentlichten Release, und ein Schritt von Hand aus dem zurückgezogenen zählt weiter. Um öffentlich zu sagen, dass eine Version zurückgezogen wurde, geben Sie ihrem Tag ein GitHub-Release, das als Vorabversion markiert ist, mit einem Satz zum Grund und ohne Dateien. Sie gilt weiter als zurückgezogen.
 
-## Websites verteilen
+## Dokumentation verteilen
 
-Die Dokumentation unter docs.kaeso.app und der Showcase unter ui.kaeso.app sind statische Websites, gebaut vom Tag eines Releases:
+Die Dokumentation unter docs.kaeso.app ist eine statische Website, gebaut vom Tag eines Releases:
 
 ```bash
 git fetch origin --tags
 git checkout v0.2.0
 pnpm install --frozen-lockfile && pnpm build:packages
 pnpm --filter kaeso-docs build
-pnpm --filter kaeso-showcase build
 ```
 
 Der Build der Dokumentation liest die Zahl der Sterne von logicplanes/kaeso für ihre Seitenleiste aus der API von GitHub. Setzen Sie `GITHUB_TOKEN`, damit das Limit von GitHub mit 60 Anfragen pro Stunde nicht gilt; ohne Antwort zeigt die Website keine Zahl.
 
-Laden Sie `apps/docs/dist` und `apps/showcase/dist` unverändert hoch. Sie enthalten jede Seite in jeder Sprache, `robots.txt`, `sitemap.xml` und eine `404.html` pro Sprache. Der Host muss `/console` mit `console.html` beantworten und eine unbekannte Adresse mit der `404.html` ihrer Sprache.
+Laden Sie `apps/docs/dist` unverändert hoch. Es enthält jede Seite in jeder Sprache, `robots.txt`, `sitemap.xml` und eine `404.html` pro Sprache. Der Host muss `/console` mit `console.html` beantworten und eine unbekannte Adresse mit der `404.html` ihrer Sprache.
 
 ### Content Security Policy
 
-Jeder Build schreibt die Richtlinie seiner Website als `<meta>`-Tag in jede Seite sowie in `csp.txt` und `_headers`. Senden Sie sie außerdem als Header `Content-Security-Policy`, denn nur der Header kann `frame-ancestors 'none'` hinzufügen. Der Header der Dokumentation ändert sich nie:
+Der Build schreibt die Richtlinie der Website als `<meta>`-Tag in jede Seite sowie in `csp.txt` und `_headers`. Senden Sie sie außerdem als Header `Content-Security-Policy`, denn nur der Header kann `frame-ancestors 'none'` hinzufügen. Der Header ändert sich nie:
 
 ```text
 default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 ```
-
-Die Richtlinie des Showcases nennt einen Hash für jedes seiner Inline-Skripte und -Stile; die Hashes ändern sich mit ihnen. Nehmen Sie seinen Header aus der `csp.txt` des Builds, den Sie verteilen.

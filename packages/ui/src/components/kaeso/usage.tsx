@@ -1,11 +1,11 @@
 import { forwardRef, type ReactNode } from "react";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon, type IconData } from "../icon/icon.js";
-import { Badge } from "../badge/badge.js";
-import { Meter } from "../meter/meter.js";
-import { meterState } from "../meter/state.js";
-import { useUiText } from "../../i18n/context.js";
+import { Icon, type IconData } from "@logicplanes/taso/icon";
+import { Badge } from "@logicplanes/taso/badge";
+import { Meter } from "@logicplanes/taso/meter";
+import { meterState } from "@logicplanes/taso/parts";
+import { useUiText } from "@logicplanes/taso/i18n";
 
 export const KAESO_USAGE_VARIANTS = {
   limit: {

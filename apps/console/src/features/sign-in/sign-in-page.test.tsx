@@ -493,9 +493,28 @@ describe("other ways in", () => {
     expect(await screen.findByText("Check your email")).toBeInTheDocument();
     expect(screen.getByText("If an account exists for ada@example.com, a sign-in link is on its way.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Back to sign in" })).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
     expect(requests("POST", "auth/magic-link").map((r) => r.body)).toEqual([{ email: "ada@example.com" }]);
     await user.click(screen.getByRole("button", { name: "Back to sign in" }));
     expect(await screen.findByRole("textbox", { name: "Email" })).toBeInTheDocument();
+  });
+
+  it("goes on in this tab after the emailed link when an MCP server's sign-in waits here", async () => {
+    const { user } = await atMethods("/sign-in?next=/sign-in/server");
+    window.sessionStorage.setItem("kaeso:server-sign-in", "code=c&state=st");
+    const replace = vi.spyOn(window.location, "replace").mockImplementation(() => undefined);
+    on("POST", "auth/magic-link", emailSent("Sent."));
+    await user.click(screen.getByRole("button", { name: "Email me a sign-in link" }));
+    expect(
+      await screen.findByText("If an account exists for ada@example.com, a sign-in link is on its way. Open it in this browser, then continue here."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await (await notifications()).findByText("Sign in to continue.")).toBeInTheDocument();
+    expect(screen.getByText("Check your email")).toBeInTheDocument();
+    expect(replace).not.toHaveBeenCalled();
+    signedIn();
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/oauth/upstream/callback?code=c&state=st"));
   });
 
   it("sends the person to their identity provider", async () => {

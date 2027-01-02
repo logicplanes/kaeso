@@ -109,7 +109,7 @@ import {
   Webhook,
   Wrench,
 } from "./drawings.js";
-import type { IconData } from "../components/icon/icon.js";
+import type { IconData } from "@logicplanes/taso/icon";
 
 export const icons = {
   key: Key,

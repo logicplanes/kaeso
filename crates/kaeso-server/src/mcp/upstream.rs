@@ -4,6 +4,7 @@ use axum::http::{HeaderMap, HeaderValue, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use kaeso_core::id::{McpServerId, OrgId, UserId};
 use kaeso_store::pg::mcp_servers;
+use secrecy::{ExposeSecret, SecretString};
 
 use super::oauth::endpoint;
 use crate::auth::sessions;
@@ -12,6 +13,9 @@ use crate::platform::cookies;
 use crate::services::mcp_connections::{self, CallbackParams, Finished, SignInError};
 use crate::services::mcp_tools;
 use crate::state::AppState;
+
+// The console's page for a sign-in that waits for its starter, or, without an answer, has ended.
+const SIGN_IN_PAGE: &str = "sign-in/server";
 
 pub async fn client_document(State(state): State<AppState>) -> Response {
     let mut r = Json(mcp_connections::client_document(&state)).into_response();
@@ -45,6 +49,19 @@ fn result_of(e: &SignInError) -> &'static str {
         SignInError::Expired => "expired",
         _ => "failed",
     }
+}
+
+// In the fragment, which no server and no log gets; the console asks for the sign-in to Kaeso there
+// and brings the answer back here.
+fn sign_in_first(state: &AppState, params: &CallbackParams, next: &SecretString) -> String {
+    let mut answer = url::form_urlencoded::Serializer::new(String::new());
+    answer.append_pair("state", next.expose_secret());
+    for (name, value) in [("code", &params.code), ("iss", &params.iss)] {
+        if let Some(value) = value {
+            answer.append_pair(name, value);
+        }
+    }
+    format!("{}#{}", endpoint(state, SIGN_IN_PAGE), answer.finish())
 }
 
 async fn connected(state: &AppState, f: Finished, by: uuid::Uuid) {
@@ -114,13 +131,17 @@ pub async fn callback(
             }
             Redirect::to(&back(&state, f, "connected")).into_response()
         }
+        Err((_, SignInError::NotItsStarter { next })) => {
+            tracing::info!("an MCP sign-in waits for the person who started it");
+            Redirect::to(&sign_in_first(&state, &params, &next)).into_response()
+        }
         Err((Some(f), e)) => {
             tracing::warn!(error = %e, server = %f.server, "an MCP sign-in didn't finish");
             Redirect::to(&back(&state, f, result_of(&e))).into_response()
         }
         Err((None, e)) => {
             tracing::warn!(error = %e, "an MCP sign-in didn't finish");
-            Redirect::to(&endpoint(&state, "?mcp_sign_in=expired")).into_response()
+            Redirect::to(&endpoint(&state, SIGN_IN_PAGE)).into_response()
         }
     }
 }

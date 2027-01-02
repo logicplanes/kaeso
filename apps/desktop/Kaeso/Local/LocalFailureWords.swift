@@ -55,6 +55,8 @@ struct FailureWords: Equatable {
         var address: String
         var engine: DockerEngine?
         var freePort: InstallPort?
+        // Its gateway may still run with what was chosen before about the servers on this Mac.
+        var keepsServers = false
     }
 
     init(_ failure: LocalFailure, at place: Place) {
@@ -143,6 +145,10 @@ struct FailureWords: Equatable {
             quote = failure.said
             text = quote == nil ? String(localized: "Kaeso didn’t say why.") : String(localized: "Kaeso reports:")
             others = place.hasLogs ? [.copyDetails, .showLogs] : [.copyDetails]
+        }
+        if place.keepsServers {
+            let notYet = String(localized: "Until Kaeso restarts, what was chosen before about servers on this Mac may still count.")
+            text = quote == nil ? "\(text)\n\(notYet)" : "\(notYet)\n\(text)"
         }
         if place.isNew { others.append(.giveUp) } else if place.answers { others.append(.notNow) }
     }

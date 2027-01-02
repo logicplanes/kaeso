@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { DataTable } from "./data-table.js";
 import { col } from "./columns.js";
-import { InsetContent } from "../../utils/inset.js";
+import { InsetContent } from "@logicplanes/taso/utils";
 import { Menu } from "../menu/index.js";
 
 type Row = { id: string; key: string; at: string; cost: string };

@@ -1,6 +1,6 @@
 import { forwardRef, type ReactNode } from "react";
 import { Markdown } from "../markdown/markdown.js";
-import { useUiText } from "../../i18n/context.js";
+import { useUiText } from "@logicplanes/taso/i18n";
 import { useFormatters } from "../../i18n/formatters.js";
 import { ReasoningFrame } from "./reasoning-frame.js";
 

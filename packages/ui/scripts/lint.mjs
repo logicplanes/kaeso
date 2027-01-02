@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { lengths, motion } from "../../tokens/src/tokens.ts";
+import { lengths, motion } from "@logicplanes/kaeso-tokens";
 import { componentsWithoutRef } from "./component-refs.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -31,42 +31,16 @@ function optionalWithoutUndefined(file, src) {
 }
 
 const WITHOUT_REF = new Map([
+  ["src/components/sidebar/sidebar.tsx#Provider", "a context provider around its children"],
+  ["src/components/logo/brand-wordmark.tsx#BrandWordmark", "internal to the sidebars' wordmark"],
+  ["src/utils/stored-as-kaeso.tsx#StoredAsKaeso", "a context provider around its children"],
   ["src/theme/theme-provider.tsx#ThemeProvider", "a context provider around its children"],
-  ["src/i18n/provider.tsx#LocaleProvider", "a context provider around its children"],
-  ["src/utils/link-provider.tsx#LinkProvider", "a context provider around its children"],
-  ["src/utils/link-provider.tsx#NewTabNote", "a screen-reader note inside Link and Button, which hold the anchor's ref"],
   ["src/utils/provider-marks.tsx#ProviderMarksProvider", "a context provider around its children"],
-  ["src/utils/phone-markup.tsx#PhoneMarkup", "a context provider around its children"],
-  ["src/utils/inset.tsx#InsetContent", "a context provider around its children"],
-  ["src/utils/inset.tsx#GutterContent", "a context provider around its children"],
-  ["src/utils/inset.tsx#RaisedContent", "a context provider around its children"],
-  ["src/utils/inset.tsx#PlateContent", "a context provider around its children"],
-  ["src/utils/portal-context.tsx#PortalContainer", "a context provider; its host element is a mount point after the children, not a root around them"],
-  ["src/components/code/code.tsx#CodeText", "a sentence's words and its code, without an element around them"],
-  ["src/components/tooltip/tooltip-provider.tsx#TooltipProvider", "a context provider around its children"],
   ["src/components/app-sidebar/app-sidebar.tsx#Provider", "a context provider around its children"],
-  ["src/components/sidebar/sidebar-state.tsx#Provider", "a context provider around its children"],
-  ["src/components/dialog/scope.tsx#DialogScope", "a context provider that remounts its children"],
-  ["src/components/tooltip/tooltip.tsx#Tooltip", "its child is the trigger and takes its own ref"],
-  ["src/components/popover/popover-root.tsx#PopoverRoot", "Base UI's root renders no element"],
-  ["src/components/popover/popover-root.tsx#PopoverTrigger", "its child is the trigger and takes its own ref"],
-  ["src/components/popover/popover-root.tsx#PopoverClose", "its child is the button and takes its own ref"],
-  ["src/components/menu/menu.tsx#Root", "Base UI's root renders no element"],
-  ["src/components/menu/menu.tsx#Trigger", "its child is the trigger and takes its own ref"],
-  ["src/components/menu/menu.tsx#Sub", "Base UI's submenu root renders no element"],
-  ["src/components/dialog/dialog.tsx#Close", "its child is the button and takes its own ref"],
   ["src/components/data-table/more-rows.tsx#MoreRows", "internal: Load more and what it says, two elements under a list or a table"],
-  ["src/components/date-picker/date-popup.tsx#DatePopup", "internal, loaded lazily by DatePicker"],
-  ["src/components/date-picker/range-popup.tsx#RangePopup", "internal, loaded lazily by DateRangePicker"],
-  ["src/components/date-picker/iso-field.tsx#IsoField", "internal to the date pickers' popups"],
   ["src/components/list/row-checkbox.tsx#RowCheckbox", "internal to List"],
   ["src/components/list/virtual-rows.tsx#VirtualRows", "internal, loaded lazily by List"],
-  ["src/components/select/option-checkbox.tsx#OptionCheckbox", "internal to Select"],
-  ["src/components/sidebar/sidebar-state.tsx#SidebarState", "a context provider around its children"],
   ["src/components/app-sidebar/app-sidebar-feel.tsx#Feel", "internal, loaded lazily by AppSidebar; draws only the edge"],
-  ["src/components/sidebar/sidebar-state.tsx#LazyMenu", "its trigger element is the menu's trigger and takes its own ref; internal to both sidebars"],
-  ["src/components/sidebar/sidebar-menu.tsx#SidebarMenuRoot", "internal, loaded lazily by the sidebar's menus"],
-  ["src/components/tooltip/tooltip-root.tsx#TooltipRoot", "internal, loaded lazily by Tooltip"],
 ]);
 
 const errors = [];
@@ -160,11 +134,11 @@ for (const dir of componentDirs) {
       continue;
     }
     const all = readdirSync(d)
-      .filter((f) => f.endsWith(".tsx") && !f.includes(".test."))
+      .filter((f) => (f === "index.ts" || f.endsWith(".tsx")) && !f.includes(".test."))
       .map((f) => readFileSync(join(d, f), "utf8"))
       .join("\n");
-    if (!/export const KAESO_\w+_VARIANTS\s*=/.test(all)) report(d, 1, `missing a KAESO_*_VARIANTS export`);
-    if (!/export const KAESO_\w+_DEFAULT_VARIANTS\s*=/.test(all)) report(d, 1, `missing a KAESO_*_DEFAULT_VARIANTS export`);
+    if (!/(?:export const|TASO_\w+ as) KAESO_\w+_VARIANTS\b/.test(all)) report(d, 1, `missing a KAESO_*_VARIANTS export`);
+    if (!/(?:export const|TASO_\w+ as) KAESO_\w+_DEFAULT_VARIANTS\b/.test(all)) report(d, 1, `missing a KAESO_*_DEFAULT_VARIANTS export`);
   }
 }
 

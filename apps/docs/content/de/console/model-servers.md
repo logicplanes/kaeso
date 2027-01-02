@@ -39,7 +39,33 @@ Ein Server, der sich nicht erkennen lässt, oder einer hinter einem Proxy erhäl
 
 ### Einen Server auf dem Rechner des Gateways erreichen
 
-Das Gateway läuft in einem Container, in dem `localhost` der Container selbst ist. Ein Server auf demselben Rechner ist unter `host.docker.internal` erreichbar, etwa `http://host.docker.internal:11434` für Ollama, und muss auf mehr als der Loopback-Adresse lauschen. Docker Desktop kennt diesen Namen; unter Linux fügen Sie ihn dem Gateway in `compose.override.yaml` hinzu:
+Das Gateway läuft in einem Container, in dem `localhost` und `127.0.0.1` der Container selbst sind. Der Computer, auf dem es läuft, heißt dort `host.docker.internal`:
+
+| Server | Basis-URL |
+| --- | --- |
+| LM Studio | `http://host.docker.internal:1234` |
+| Ollama | `http://host.docker.internal:11434` |
+
+Geben Sie stattdessen `localhost` ein, nennt Kaeso die Adresse, die funktioniert. Darf es diese schon erreichen, trägt **http://host.docker.internal:1234 verwenden** unter dem Feld sie ein und erkennt die Einstellungen.
+
+#### Auf dem eigenen Computer
+
+Ein Kaeso, das die Kaeso-App oder `kaeso up` installiert hat, erreicht keinen Server auf Ihrem Computer, bis Sie es erlauben. In der App steht der Schalter beim Einrichten unter **Optionen** und später im Menü der Installation ([auf dem Mac](desktop-app.md#kaeso-auf-diesem-mac-verwalten), [unter Windows und Linux](desktop-app-windows-linux.md#eine-installation-auf-diesem-computer-verwalten)). `kaeso up` fragt beim ersten Start danach; später erledigt es dieser Befehl:
+
+```bash
+kaeso local servers on
+```
+
+Er erlaubt eigenen Anbietern und MCP-Servern die eine Adresse Ihres Computers und startet das Gateway neu. `kaeso local servers off` beendet das, und `kaeso local servers` zeigt, was eingestellt ist ([lokale Installationen](../cli/local.md#server-auf-ihrem-computer-erreichen)).
+
+> [!WARNING]
+> Die Admins dieses Kaeso können dann jeden Server auf Ihrem Computer erreichen, auch solche, die nur auf `127.0.0.1` lauschen.
+
+Mit Docker Engine unter Linux bleibt ein Server unerreichbar, der nur auf `127.0.0.1` lauscht. Lassen Sie ihn auf mehr lauschen, etwa mit `OLLAMA_HOST=0.0.0.0` bei Ollama oder **Serve on Local Network** in LM Studio. Dann erreichen ihn auch andere Rechner in Ihrem Netz, sofern keine Firewall sie aufhält. Ein Rootless-Docker führt erst zu Ihrem Computer, wenn [seine eigenen Einstellungen es erlauben](../cli/local.md#rootless-docker).
+
+#### Auf einem Server
+
+Der Server muss auf mehr als der Loopback-Adresse lauschen. Docker Desktop kennt den Namen `host.docker.internal`; unter Linux fügen Sie ihn dem Gateway in `compose.override.yaml` hinzu:
 
 ```yaml title="compose.override.yaml"
 services:

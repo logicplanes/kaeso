@@ -76,7 +76,7 @@ const READ_BY = {
   ui: [
     "apps/console/src/main.tsx",
     "apps/docs/src/main.tsx",
-    "apps/showcase/src/demos/button.tsx",
+    "apps/workbench/src/demos/list.tsx",
     "crates/kaeso-core/data/kpmr.json",
     "crates/kaeso-core/src/servers.rs",
   ],
@@ -339,7 +339,7 @@ const AREAS = {
   "node-build": ["node"],
   "e2e-console": ["gateway", "console"],
   "e2e-docs": ["docs"],
-  "e2e-showcase": ["showcase"],
+  "e2e-workbench": ["workbench"],
   "desktop-linux": ["desktop-windows-linux"],
   "desktop-windows": ["desktop-windows-linux"],
 };
@@ -351,7 +351,7 @@ const CONDITIONS = {
   "image-pull-request-cache": ON_DEV,
   desktop: "needs.changes.outputs.desktop == 'true' && github.event_name != 'push'",
   "e2e-console-report": "always() && needs.e2e-console.result == 'failure'",
-  "e2e-showcase-report": "always() && needs.e2e-showcase.result == 'failure'",
+  "e2e-workbench-report": "always() && needs.e2e-workbench.result == 'failure'",
   ci: "always()",
   ...Object.fromEntries(Object.entries(AREAS).map(([id, areas]) => [id, areas.map((area) => `needs.changes.outputs.${area} == 'true'`).join(" || ")])),
 };

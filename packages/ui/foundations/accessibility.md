@@ -49,4 +49,4 @@ Icon-only buttons require an accessible name; their tooltip repeats it. A contro
 
 ## Testing
 
-axe runs on every showcase page and open overlay with zero violations allowed, and keyboard walks assert that focus moves and returns correctly (`pnpm audit:all`).
+axe runs on every page that shows Kaeso's components, in light and dark, with zero violations allowed, and keyboard walks assert that focus moves and returns correctly. The general components are tested the same way in [Taso](https://taso-ui.com).

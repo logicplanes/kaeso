@@ -4,7 +4,7 @@ import source from "../src-tauri/src/shell.js?raw";
 
 type Updates = { automatic: boolean; version: string };
 type Install = { automatic: boolean };
-type Shell = { platform: string; post: (message: unknown) => void; updates?: Updates; install?: Install };
+type Shell = { platform: string; post: (message: unknown) => void; opensLinks: boolean; updates?: Updates; install?: Install };
 
 const posted = vi.fn((_command: string, _args: { message: unknown }) => Promise.resolve());
 
@@ -34,6 +34,7 @@ describe("the bridge the app injects into an instance's page", () => {
     page.document.documentElement.setAttribute("data-theme", "dark");
     const shell = inject(page);
     expect(shell.platform).toBe("windows");
+    expect(shell.opensLinks).toBe(true);
     expect(page.document.documentElement.getAttribute("data-shell")).toBe("windows");
     expect(messages()).toEqual([["shell_post", { type: "theme", value: "dark" }]]);
 

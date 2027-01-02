@@ -11,15 +11,13 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
-import { cn } from "../../utils/cn.js";
-import { NewTabNote, useLinkComponent } from "../../utils/link-provider.js";
-import { observeResize } from "../../utils/observe-resize.js";
-import { useUiText } from "../../i18n/context.js";
+import { cn, useLinkComponent } from "@logicplanes/taso/utils";
+import { NewTabNote, observeResize, useNavigationSheet } from "@logicplanes/taso/parts";
+import { useUiText } from "@logicplanes/taso/i18n";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon } from "../icon/icon.js";
+import { Icon } from "@logicplanes/taso/icon";
 import { SiteNavHead } from "../phone-nav/phone-nav-head.js";
 import { PHONE_ROW, PHONE_ROW_CHOSEN, PhoneNav } from "../phone-nav/phone-nav.js";
-import { useNavigationSheet } from "../sidebar/sidebar-context.js";
 
 export const KAESO_SITE_NAV_VARIANTS = {
   pages: {

@@ -70,7 +70,7 @@ A draft that still fails after one correction falls back to the titles. A title 
 
 ### Review before the tag
 
-Every job that uses a secret, writes to the repository or publishes runs in the `release` environment, in `release-macos` for the [app for Mac](#the-app-for-mac) or in `release-desktop` for the [app for Windows and Linux](#the-app-for-windows-and-linux), so it waits for the maintainer's approval. Approving **Release notes** lets the model draft. **Prepare** then writes the changelog and the [MCP view](#the-mcp-view) the gateway holds, [dates the pages](architecture/docs-site.md#dates) of the documentation and the showcase that changed since the last release, and shows the section and the GitHub release in its summary, exactly as the release publishes them.
+Every job that uses a secret, writes to the repository or publishes runs in the `release` environment, in `release-macos` for the [app for Mac](#the-app-for-mac) or in `release-desktop` for the [app for Windows and Linux](#the-app-for-windows-and-linux), so it waits for the maintainer's approval. Approving **Release notes** lets the model draft. **Prepare** then writes the changelog and the [MCP view](#the-mcp-view) the gateway holds, [dates the pages](architecture/docs-site.md#dates) of the documentation that changed since the last release, and shows the section and the GitHub release in its summary, exactly as the release publishes them.
 
 **Tag** waits for your approval after that, so read the summary first. If anything in it is wrong, reject **Tag**, fix the cause on `dev` and run Release again.
 
@@ -124,7 +124,7 @@ The **Labels** workflow sets the area labels and `internal` from the files a pul
 
    The plugin directory on claude.ai reads the Claude Code plugin from `claude-plugin`. Only the Tag job moves that branch, to each release commit, so the directory scans every version once. The plugin's **Tracked branch or tag** in the directory's developer portal stays `claude-plugin`.
 
-6. Deploy the sites from the release's tag ([deploy the sites](#deploy-the-sites)).
+6. Deploy the documentation from the release's tag ([deploy the documentation](#deploy-the-documentation)).
 
 If the run stops because `prod` doesn't have the last release yet, merge its tag into `dev` as in step 5, then repeat step 3. When a publishing job fails, re-run the run's failed jobs. Each skips what is already published, and the GitHub release job replaces the assets and notes of a release it already created.
 
@@ -171,7 +171,7 @@ docker build -f deploy/gateway.Dockerfile --platform "linux/$arch" \
 
 ### Commits and attestations
 
-The run starts on `prod`'s commit. When the version changes, the Tag job commits `Release X.Y.Z` on top of it and tags that commit `vX.Y.Z`. The release commit changes only `CHANGELOG.md`, the pages' dates in `apps/docs/lastmod.json` and `apps/showcase/lastmod.json`, the [MCP view](#the-mcp-view), and the files `node scripts/version.mjs files` lists. Before it commits, the Tag job checks that the view is the one another job built, and that the other changes, apart from `CHANGELOG.md` and the dates, equal what `node scripts/version.mjs set` writes in a job of its own.
+The run starts on `prod`'s commit. When the version changes, the Tag job commits `Release X.Y.Z` on top of it and tags that commit `vX.Y.Z`. The release commit changes only `CHANGELOG.md`, the pages' dates in `apps/docs/lastmod.json`, the [MCP view](#the-mcp-view), and the files `node scripts/version.mjs files` lists. Before it commits, the Tag job checks that the view is the one another job built, and that the other changes, apart from `CHANGELOG.md` and the dates, equal what `node scripts/version.mjs set` writes in a job of its own.
 
 The Tag job pushes the tag and then fast-forwards `prod` to the release commit, or leaves that push to you in step 5. It also fast-forwards `claude-plugin` to the release commit, or shows the command for it in its summary. Every image, package and asset is built from the tag.
 
@@ -407,28 +407,25 @@ After **Tag**:
 
 The next release does the rest: its notes hold everything since the last published release, and a step by hand that came with the withdrawn one still counts. To say in public that a version was withdrawn, give its tag a GitHub release marked as a pre-release, with a sentence on why and no files. It still counts as withdrawn.
 
-## Deploy the sites
+## Deploy the documentation
 
-The documentation at docs.kaeso.app and the showcase at ui.kaeso.app are static sites, built from a release's tag:
+The documentation at docs.kaeso.app is a static site, built from a release's tag:
 
 ```bash
 git fetch origin --tags
 git checkout v0.2.0
 pnpm install --frozen-lockfile && pnpm build:packages
 pnpm --filter kaeso-docs build
-pnpm --filter kaeso-showcase build
 ```
 
 The documentation's build reads the star count of logicplanes/kaeso from GitHub's API for its sidebar. Set `GITHUB_TOKEN` so GitHub's limit of 60 requests an hour doesn't apply; without an answer, the site shows no count.
 
-Upload `apps/docs/dist` and `apps/showcase/dist` as they are. They hold every page in every language, `robots.txt`, `sitemap.xml` and a `404.html` per language. The host has to answer `/console` with `console.html`, and an unknown address with the `404.html` of its language.
+Upload `apps/docs/dist` as it is. It holds every page in every language, `robots.txt`, `sitemap.xml` and a `404.html` per language. The host has to answer `/console` with `console.html`, and an unknown address with the `404.html` of its language.
 
 ### Content Security Policy
 
-Each build writes its site's policy into every page as a `<meta>` tag, and into `csp.txt` and `_headers`. Also send it as the `Content-Security-Policy` header, because only the header can add `frame-ancestors 'none'`. The documentation's header never changes:
+The build writes the site's policy into every page as a `<meta>` tag, and into `csp.txt` and `_headers`. Also send it as the `Content-Security-Policy` header, because only the header can add `frame-ancestors 'none'`. The header never changes:
 
 ```text
 default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 ```
-
-The showcase's policy lists a hash for each of its inline scripts and styles, which change with them. Take its header from the `csp.txt` of the build you deploy.

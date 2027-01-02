@@ -3,8 +3,8 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { FilterChip } from "./filter-chip.js";
-import { Menu } from "../menu/menu.js";
-import { Toolbar } from "../toolbar/toolbar.js";
+import { Menu } from "@logicplanes/taso/menu";
+import { Toolbar } from "@logicplanes/taso/toolbar";
 import { phone } from "../../../test/phone.js";
 
 afterEach(() => {

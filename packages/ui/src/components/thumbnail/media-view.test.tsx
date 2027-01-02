@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LocaleProvider } from "../../i18n/index.js";
-import de from "../../i18n/locales/de.js";
+import { de } from "../../../test/messages.js";
 import { MediaView } from "./media-view.js";
 
 const PNG = "data:image/png;base64,iVBOR";

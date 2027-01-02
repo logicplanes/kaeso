@@ -10,7 +10,7 @@ test("the letters of a shared link's picture are made from the fonts the library
   assert.ok(Object.keys(table.made_from).length > 0);
   for (const [file, made] of Object.entries(table.made_from)) {
     const now = createHash("sha256")
-      .update(readFileSync(at(`packages/ui/src/styles/fonts/${file}`)))
+      .update(readFileSync(at(`packages/ui/node_modules/@logicplanes/taso/dist/fonts/${file}`)))
       .digest("hex");
     assert.equal(made, now, `${file} changed: run scripts/picture-font.py`);
   }

@@ -1,6 +1,6 @@
 import { forwardRef, useState } from "react";
-import { useHydrating } from "../../hooks/use-hydrating.js";
-import { cn } from "../../utils/cn.js";
+import { useHydrating } from "@logicplanes/taso/parts";
+import { cn } from "@logicplanes/taso/utils";
 
 /** @deprecated The next minor release removes it with `Thumbnail`. */
 export const KAESO_THUMBNAIL_VARIANTS = {

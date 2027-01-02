@@ -9,7 +9,7 @@ import { ResponseMetrics, formatLatency } from "./response-metrics.js";
 import { Reasoning } from "./reasoning.js";
 import { ParameterPanel, type PlaygroundParameters } from "./parameter-panel.js";
 import { ModelPicker } from "./model-picker.js";
-import { KAESO_SELECT_VARIANTS } from "../select/select.js";
+import { TASO_SELECT_VARIANTS } from "@logicplanes/taso/select";
 import * as playground from "./index.js";
 
 describe("Composer", () => {
@@ -569,7 +569,7 @@ describe("ModelPicker", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
       render(<ModelPicker value="gpt-5" options={[{ value: "gpt-5", provider: "openai", name: "GPT-5" }]} />);
-      expect(screen.getByRole("button", { description: "Model" })).toHaveClass(...KAESO_SELECT_VARIANTS.appearance.header.classes.split(" "));
+      expect(screen.getByRole("button", { description: "Model" })).toHaveClass(...TASO_SELECT_VARIANTS.appearance.header.classes.split(" "));
       expect(warn).not.toHaveBeenCalled();
     } finally {
       warn.mockRestore();

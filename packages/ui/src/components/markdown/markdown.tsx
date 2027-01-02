@@ -1,18 +1,17 @@
 import { Fragment, forwardRef, memo, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Lexer, Tokenizer, type Token, type Tokens } from "marked";
-import { cn } from "../../utils/cn.js";
+import { cn } from "@logicplanes/taso/utils";
 import { safeHref } from "../../utils/safe-href.js";
-import { useUiText } from "../../i18n/context.js";
+import { useUiText } from "@logicplanes/taso/i18n";
 import { icons } from "../../icons/vocabulary.js";
-import { Icon } from "../icon/icon.js";
-import { Button } from "../button/button.js";
-import { Code } from "../code/code.js";
-import { CodeBlock } from "../code-block/code-block.js";
-import { resolveCodeLang } from "../code-block/highlighter.js";
-import { Link } from "../link/link.js";
-import { Separator } from "../separator/separator.js";
-import { Table } from "../table/table.js";
-import { Text } from "../text/text.js";
+import { Icon } from "@logicplanes/taso/icon";
+import { Button } from "@logicplanes/taso/button";
+import { Code } from "@logicplanes/taso/code";
+import { CodeBlock, resolveCodeLang } from "@logicplanes/taso/code-block";
+import { Link } from "@logicplanes/taso/link";
+import { Separator } from "@logicplanes/taso/separator";
+import { Table } from "@logicplanes/taso/table";
+import { Text } from "@logicplanes/taso/text";
 import { finishBlock } from "./unfinished.js";
 
 export { safeHref };

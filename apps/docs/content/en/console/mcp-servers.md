@@ -12,11 +12,11 @@ order: 17
 2. Enter the server's Streamable HTTP address, such as `https://mcp.example.com/mcp`, and choose **Check address**. Kaeso shows what the server says it is, its MCP version, how it signs in and how many tools it lists.
 3. Keep or change the name and the handle. The handle prefixes the server's tools for clients, such as `x__create_post`.
 4. Choose how Kaeso signs in: **No sign-in**, **Secret header** or **OAuth**, and whether the account is **Shared** or **Each person signs in**.
-5. For a shared secret header, enter the header's name and value. For shared OAuth, choose **Sign in to** the server: the sign-in opens in a new tab and the dialog shows **Connected as** the account once you're back.
+5. For a shared secret header, enter the header's name and value. For shared OAuth, choose **Sign in to** the server: the sign-in opens in a new tab, or from a Kaeso app in your browser, and the dialog shows **Connected as** the account once you're back.
 6. Choose the tools projects should offer. Read-only tools are chosen, and destructive ones are marked. **Auto-approve tool changes** is on; turn it off to review each change the server makes.
 7. Choose the projects that use the server and choose **Add server**. The chosen tools are on in those projects.
 
-An address on a private network works only when the install allows its network in `mcp_servers.allowed_networks` ([configuration](../self-hosting/configuration.md)). Plain `http` works only on those networks.
+An address on a private network works only when the install allows its network in `mcp_servers.allowed_networks` ([configuration](../self-hosting/configuration.md)). Plain `http` works only on those networks. For a server on your own computer, the Kaeso app or `kaeso local servers on` allows its address, `host.docker.internal` ([reach servers on your computer](../cli/local.md#reach-servers-on-your-computer)).
 
 When the server's authorization server takes neither client metadata documents nor registration, the dialog asks for a client id and, for a confidential client, its secret. Register Kaeso there with the redirect URI `https://kaeso.example.com/oauth/upstream/callback`.
 

@@ -17,7 +17,9 @@ use super::manage::{self, State};
 use super::progress::{Database, Download, Progress};
 use super::pull::{self, Pull};
 use super::steps::Step;
-use super::{Names, chosen, enlist, forward, home, named, release, root, string, updater};
+use super::{
+    Names, chosen, computer, enlist, forward, home, named, release, root, string, updater,
+};
 
 const CADDY: [&str; 2] = ["caddy", "caddy-init"];
 // With Caddy, the services of Kaeso's own in the edge network.
@@ -94,7 +96,7 @@ async fn rootless_socket(engine: &Engine) -> Option<String> {
     ran.out.trim().strip_prefix("unix://").map(str::to_owned)
 }
 
-async fn images(install: &Install) -> Outcome<(String, String)> {
+pub(super) async fn images(install: &Install) -> Outcome<(String, String)> {
     let ran = docker::run(Some(&install.dir), ["compose", "config", "--images"]).await?;
     let image = |name: &str| {
         ran.out
@@ -122,17 +124,17 @@ fn mode(path: &std::path::Path, mode: u32) -> Outcome<()> {
 
 // Takes back what was written when the step that needs it fails or is cancelled: a command that is
 // cancelled just stops, wherever it waits.
-struct TakeBack<F: FnMut()> {
+pub(super) struct TakeBack<F: FnMut()> {
     back: F,
     kept: bool,
 }
 
 impl<F: FnMut()> TakeBack<F> {
-    fn unless_kept(back: F) -> TakeBack<F> {
+    pub(super) fn unless_kept(back: F) -> TakeBack<F> {
         TakeBack { back, kept: false }
     }
 
-    fn keep(mut self) {
+    pub(super) fn keep(mut self) {
         self.kept = true;
     }
 }
@@ -579,6 +581,7 @@ pub(super) async fn start(
         return Err(port_in_use(&install, port));
     }
     master_key(ctx, &install, engine).await?;
+    computer::follow(ctx, &install, engine).await?;
     clear_away(ctx, &install).await?;
     ctx.out.event(&json!({ "event": "starting" }));
     let mut moved = false;
@@ -689,7 +692,12 @@ async fn create(ctx: &Ctx, name: &str, matches: &ArgMatches, engine: &Engine) ->
     write_compose(&dir, &release.compose)?;
     files::replace(
         &dir.join(install::OVERRIDE_FILE),
-        install::override_file(port).as_bytes(),
+        install::Override {
+            port,
+            computer: None,
+        }
+        .text()
+        .as_bytes(),
     )?;
     files::replace(
         &dir.join(install::ENV_FILE),
@@ -776,6 +784,21 @@ fn fixed_at_creation(install: &Install, matches: &ArgMatches, unfinished: bool) 
             "省略 --port 即可启动它；如需在端口 {port} 上安装第二个 Kaeso，请使用其他名称。"
         )));
     }
+    if matches.get_flag("local-servers") && !unfinished {
+        return Err(Failure::new(
+            Code::Conflict,
+            tr!(
+                "Kaeso \"{name}\" is installed already, and --local-servers is only for a new install.",
+                "Kaeso „{name}“ ist bereits installiert, und --local-servers gilt nur für eine neue Installation.",
+                "Kaeso“{name}”已安装，而 --local-servers 仅用于新安装。"
+            ),
+        )
+        .hint(tr!(
+            "Let it reach servers on this computer with `kaeso local servers on -i {name}`.",
+            "Erlauben Sie ihm die Server auf diesem Computer mit `kaeso local servers on -i {name}`.",
+            "可用 `kaeso local servers on -i {name}` 允许它访问这台电脑上的服务器。"
+        )));
+    }
     // The same command again goes on with a download that was cancelled.
     let same = unfinished
         && release::wanted(string(matches, "version"))?.map(|version| version.to_string())
@@ -842,6 +865,7 @@ pub(super) async fn up(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         }
         existing => existing,
     };
+    let servers = (existing.is_err() || unfinished) && computer::wanted(ctx, matches, &engine)?;
     let (install, created) = match existing {
         Ok(install) => {
             if !unfinished {
@@ -868,6 +892,11 @@ pub(super) async fn up(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
             if created || unfinished {
                 pull(ctx, &install, &engine).await?;
                 ctx.steps.enter(&ctx.out, Step::Databases);
+                if servers {
+                    computer::allow(ctx, &install, &engine).await?;
+                } else {
+                    computer::refuse(&install)?;
+                }
             } else if let Some(install) = go_on(ctx, &install, &engine, job.as_ref()).await? {
                 return Ok(install);
             }
@@ -927,6 +956,10 @@ pub(super) async fn up(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
                 "它已作为“{listed}”加入实例列表；可用 `kaeso instance use {listed}` 将其设为当前实例。"
             )
         });
+    }
+    if servers && let Some(said) = computer::said(&install)? {
+        text.push('\n');
+        text.push_str(&said);
     }
     let mut opened = false;
     if let Some(link) = &setup {
