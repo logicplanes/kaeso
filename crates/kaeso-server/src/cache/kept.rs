@@ -168,7 +168,7 @@ impl<V: Send + Sync + 'static> Kept<V> {
             warm,
             brief: false,
         };
-        self.memory.insert(key.clone(), held).await;
+        put(&self.memory, key.clone(), held).await;
         fence(Ordering::SeqCst);
         if self.dropped() != dropped {
             self.memory.invalidate(&key).await;
@@ -176,7 +176,7 @@ impl<V: Send + Sync + 'static> Kept<V> {
     }
 
     pub(super) async fn keep_briefly(&self, key: String, value: Arc<V>) {
-        self.fallback.insert(key, value).await;
+        put(&self.fallback, key, value).await;
     }
 
     pub(super) async fn drop_one(&self, key: &str) {
@@ -193,6 +193,15 @@ impl<V: Send + Sync + 'static> Kept<V> {
         }
         self.recent.forget_all();
     }
+}
+
+// An entry dropped with others, or whose time is up, stays in the cache unseen until it is cleared
+// away. Writing over it would show it for a moment before its new value is there, so it goes first.
+async fn put<T: Clone + Send + Sync + 'static>(cache: &Cache<String, T>, key: String, entry: T) {
+    if !cache.contains_key(&key) {
+        cache.invalidate(&key).await;
+    }
+    cache.insert(key, entry).await;
 }
 
 /// What every cache does when changes may have been missed. Only [`Kept`] can.

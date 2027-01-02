@@ -1374,6 +1374,7 @@ impl Caches {
                         .await;
                 }
                 Some(("prh", key)) => self.prompt_heads.drop_local(key).await,
+                Some(("prv", key)) => self.prompt_versions.drop_local(key).await,
                 Some(("ptl", key)) => self.portal.drop_local(key).await,
                 Some(("ptok", key)) => self.portal_tokens.drop_local(key).await,
                 Some(("mcred", group)) => self.mcp_credentials.drop_group(group),
