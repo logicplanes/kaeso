@@ -61,6 +61,7 @@ use crate::services::log_parts;
 use crate::services::measurements;
 use crate::services::response_cache::{self, Verdict};
 use crate::services::unbound_thinking;
+use crate::services::usage::Price;
 use crate::state::{AppState, CoreState};
 use crate::telemetry::Said;
 
@@ -801,7 +802,7 @@ async fn serve_attached(
         keep_in_cache: None,
         kept: None,
         logging: None,
-        serving: Some(crate::metrics::Serving::start()),
+        serving: Some(state.request_series.serving()),
         step_wait: None,
         limits: Vec::new(),
         busy: None,
@@ -830,7 +831,7 @@ async fn serve_attached(
         return resp;
     };
     match done {
-        Ok(Done::Complete(mut resp, status)) => {
+        Ok(Done::Complete(mut resp, status, price)) => {
             rec.time(&mut resp);
             stamp_guardrails(&mut resp, &rec.outcome().guardrails);
             rec.stamp_limits(&mut resp);
@@ -840,7 +841,7 @@ async fn serve_attached(
                 && !crate::services::usage::billed_when_done(outcome)
             {
                 outcome.status = status;
-                cost_header(outcome, &mut resp);
+                cost_header(outcome, price, &mut resp);
             }
             rec.finish(status).await;
             resp
@@ -907,10 +908,14 @@ fn reply_pricer(
     settings: &response_cache::Settings,
     outcome: &Outcome,
     cached: bool,
-) -> kaeso_codecs::Pricer {
-    let shown = shown_cost(state, settings, outcome, cached);
-    let usage = crate::services::usage::costed(outcome).0;
-    kaeso_codecs::Pricer::fixed(shown.and_then(|s| s.cost(&usage)))
+) -> (kaeso_codecs::Pricer, Option<Price>) {
+    let Some(shown) = shown_cost(state, settings, outcome, cached) else {
+        return (kaeso_codecs::Pricer::fixed(None), None);
+    };
+    let price = Price::of(outcome);
+    let usage = crate::services::usage::billed_usage(outcome);
+    let cost = shown.cost_at(&usage, price);
+    (kaeso_codecs::Pricer::fixed(cost), Some(price))
 }
 
 // A stream's cost follows the usage it ends with; a stream without one leaves the cost out, as
@@ -931,12 +936,16 @@ fn stream_pricer(
     }
 }
 
-fn cost_header(outcome: &Outcome, resp: &mut Response) {
-    let value = if crate::services::usage::cost_known(outcome) {
-        crate::services::usage::costed(outcome)
-            .1
-            .normalize()
-            .to_string()
+// `price` is the one its reply was priced at, where it was.
+fn cost_header(outcome: &Outcome, price: Option<Price>, resp: &mut Response) {
+    debug_assert!(
+        price.is_none_or(|p| p == Price::of(outcome)),
+        "a priced reply's outcome changed its cost: {price:?}, {:?}",
+        Price::of(outcome)
+    );
+    let price = price.unwrap_or_else(|| Price::of(outcome));
+    let value = if price.known {
+        price.cost.normalize().to_string()
     } else {
         "unknown".to_owned()
     };
@@ -946,7 +955,8 @@ fn cost_header(outcome: &Outcome, resp: &mut Response) {
 }
 
 enum Done {
-    Complete(Response, u16),
+    // With what the reply's usage says it cost, where the reply says it.
+    Complete(Response, u16, Option<Price>),
     Streaming(Response),
     // A stream that failed before its first byte: the stream's task logged it, and the app gets
     // the error in its own format.
@@ -3883,7 +3893,7 @@ async fn attempt(
                 .with_created_at(
                     u64::try_from(rec.outcome().started_at.unix_timestamp()).unwrap_or(0),
                 )
-                .with_pricer(reply_pricer(state, responses, rec.outcome(), true));
+                .with_pricer(reply_pricer(state, responses, rec.outcome(), true).0);
             return replay(state, rec, stored, &encode_ctx, carry, &served)
                 .await
                 .map_err(fail(Stage::Reply));
@@ -4198,9 +4208,10 @@ async fn attempt(
             {
                 r.usage = usage.clone();
             }
-            encode_ctx.pricer = Some(reply_pricer(state, responses, rec.outcome(), false));
+            let (pricer, price) = reply_pricer(state, responses, rec.outcome(), false);
+            encode_ctx.pricer = Some(pricer);
             let out = dispatch::encode_response(ingress, &reply, &encode_ctx);
-            keep_and_answer(state, rec, reply, out, carry, &served)
+            keep_and_answer(state, rec, reply, (out, price), carry, &served)
                 .await
                 .map_err(fail(Stage::Reply))
         }
@@ -4578,7 +4589,7 @@ async fn attempt(
                     HeaderValue::from_static("application/json"),
                 );
                 stamp(&mut resp, &served);
-                return Ok(Done::Complete(resp, StatusCode::OK.as_u16()));
+                return Ok(Done::Complete(resp, StatusCode::OK.as_u16(), None));
             }
             let (status, headers, bytes) = match dispatch::pending_task(dialect, kind, &bytes) {
                 Some(task) => {
@@ -4661,7 +4672,8 @@ async fn attempt(
                 g.restore(&mut reply);
             }
             record_usage(rec, &reply, counter).await;
-            encode_ctx.pricer = Some(reply_pricer(state, responses, rec.outcome(), false));
+            let (pricer, price) = reply_pricer(state, responses, rec.outcome(), false);
+            encode_ctx.pricer = Some(pricer);
             let (reply, out, media_type) = off_thread(size, move || {
                 let out = dispatch::encode_response(ingress, &reply, &encode_ctx);
                 let media_type = dispatch::response_media_type(ingress, &reply, &encode_ctx);
@@ -4672,7 +4684,7 @@ async fn attempt(
             if matches!(kind, RequestKind::Speech | RequestKind::Transcription) {
                 rec.outcome().content_type = Some(media_type);
             }
-            keep_and_answer(state, rec, reply, out, carry, &served)
+            keep_and_answer(state, rec, reply, (out, price), carry, &served)
                 .await
                 .map_err(fail(Stage::Reply))
         }
@@ -5301,7 +5313,7 @@ pub(super) fn chose(
 impl Done {
     fn status(&self) -> u16 {
         match self {
-            Done::Complete(_, status) => *status,
+            Done::Complete(_, status, _) => *status,
             Done::Streaming(resp) => resp.status().as_u16(),
             Done::Refused(f) => f.err.status.unwrap_or(502),
         }
@@ -5309,9 +5321,9 @@ impl Done {
 
     fn with_route(self, walked: &[Walked]) -> Done {
         match self {
-            Done::Complete(mut resp, status) => {
+            Done::Complete(mut resp, status, price) => {
                 stamp_route(&mut resp, walked);
-                Done::Complete(resp, status)
+                Done::Complete(resp, status, price)
             }
             Done::Streaming(mut resp) => {
                 stamp_route(&mut resp, walked);
@@ -5335,14 +5347,14 @@ async fn reply_with(
     served: &Served,
 ) -> Result<Done, KppError> {
     record_usage(rec, &reply, counter).await;
-    keep_and_answer(state, rec, reply, out, carry, served).await
+    keep_and_answer(state, rec, reply, (out, None), carry, served).await
 }
 
 async fn keep_and_answer(
     state: &AppState,
     rec: &mut Recording,
     reply: Reply,
-    out: Result<Vec<u8>, KppError>,
+    (out, price): (Result<Vec<u8>, KppError>, Option<Price>),
     carry: Option<continuity::Carry>,
     served: &Served,
 ) -> Result<Done, KppError> {
@@ -5357,7 +5369,11 @@ async fn keep_and_answer(
         };
         response_cache::put(state, slot, stored);
     }
-    answer_with(state, rec, reply, out, carry, served).await
+    let done = answer_with(state, rec, reply, out, carry, served).await?;
+    Ok(match done {
+        Done::Complete(resp, status, _) => Done::Complete(resp, status, price),
+        done => done,
+    })
 }
 
 async fn answer_with(
@@ -5422,7 +5438,7 @@ async fn answer_with(
         h.insert(response_cache::HEADER, v.header());
     }
     stamp(&mut resp, served);
-    Ok(Done::Complete(resp, StatusCode::OK.as_u16()))
+    Ok(Done::Complete(resp, StatusCode::OK.as_u16(), None))
 }
 
 enum Consulted {
@@ -5509,7 +5525,7 @@ async fn replay(
         _ => None,
     };
     let mut done = answer_with(state, rec, stored.reply, out, carry, served).await?;
-    if let Done::Complete(resp, _) = &mut done {
+    if let Done::Complete(resp, ..) = &mut done {
         resp.headers_mut()
             .insert(header::AGE, HeaderValue::from(age.as_secs()));
     }

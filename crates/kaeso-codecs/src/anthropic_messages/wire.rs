@@ -143,14 +143,14 @@ pub(crate) struct ToolReferenceW {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub(crate) struct TextW {
+pub(crate) struct TextW<S = String, R = Raw> {
     #[serde(rename = "type")]
-    pub(crate) ty: String,
-    pub(crate) text: String,
+    pub(crate) ty: S,
+    pub(crate) text: S,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) cache_control: Option<Ext<CacheControlW>>,
     #[serde(default, skip_serializing_if = "is_none_or_empty")]
-    pub(crate) citations: Option<Vec<Raw>>,
+    pub(crate) citations: Option<Vec<R>>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -255,7 +255,7 @@ pub(crate) struct RedactedThinkingW {
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub(crate) struct MessageRespW<R = Raw> {
+pub(crate) struct MessageRespW<R, U> {
     pub(crate) id: String,
     pub(crate) model: String,
     pub(crate) content: Vec<R>,
@@ -263,7 +263,7 @@ pub(crate) struct MessageRespW<R = Raw> {
     pub(crate) stop_reason: Maybe<String>,
     #[serde(default, skip_serializing_if = "Maybe::is_absent")]
     pub(crate) stop_sequence: Maybe<String>,
-    pub(crate) usage: Raw,
+    pub(crate) usage: U,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

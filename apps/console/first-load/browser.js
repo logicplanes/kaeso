@@ -133,7 +133,8 @@ export function noteNames() {
 }
 
 /**
- * Each name once for as long as it stood, with the page gone to last and the milliseconds since then.
- * @returns {{ name: string, after?: string, ms: number }[]}
+ * Each name once for as long as it stood, with the page gone to last and the milliseconds since then. It is read a frame later, as
+ * `noteNames` looks once a frame, and on a busy computer a name can be there well before the next one.
+ * @returns {Promise<{ name: string, after?: string, ms: number }[]>}
  */
-export const seenNames = () => window.names;
+export const seenNames = () => new Promise((resolve) => requestAnimationFrame(() => resolve(window.names)));

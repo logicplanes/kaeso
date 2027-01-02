@@ -102,7 +102,7 @@ jobs:
           workspaces: fuzz
           shared-key: fuzz-nightly
           save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037
         with:
           tool: cargo-fuzz
       - name: Run the target with the fixtures as its seed corpus
@@ -161,7 +161,7 @@ jobs:
           workspaces: fuzz
           shared-key: fuzz-nightly
           save-if: false
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87
+      - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037
         with:
           tool: cargo-fuzz
       - name: Run this shard's targets with the fixtures as their seed corpus

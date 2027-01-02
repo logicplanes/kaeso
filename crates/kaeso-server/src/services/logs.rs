@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Range;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
@@ -25,6 +26,7 @@ use crate::reads::PgReads;
 use crate::services::feedback::Scored;
 use crate::services::log_media::{self, Keep};
 use crate::services::log_parts::{self, Cuts};
+use crate::services::usage::{Price, Priced};
 use crate::state::{AppState, CoreState};
 
 const WRITE_RETRY_WAIT: Duration = Duration::from_secs(2);
@@ -554,7 +556,9 @@ pub async fn decide_waiting(state: &AppState) -> bool {
                 body,
                 cuts,
             } => {
-                if let Some((body, cuts)) = record_with(state, &outcome, body, cuts).await {
+                let price = Price::of(&outcome);
+                let left = record_with(state, &outcome, price, body, cuts).await;
+                if let Some((body, cuts)) = left {
                     wait_for_settings(state, *outcome, body, cuts);
                 }
             }
@@ -868,14 +872,16 @@ async fn write(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flus
             Some(Ok(())) => state.logs.wrote(Ok(())),
             Some(Err(e)) => {
                 state.logs.wrote(Err(&e));
-                // The client keeps a table's columns from its first insert for the life of the
-                // process, so a migration that ran since then fails every insert until the
-                // columns are fetched again.
+                // A table's columns are read once, so a migration that ran since then fails every
+                // insert until they are read again. ClickHouse itself refuses a changed type.
                 if matches!(
                     e,
-                    StoreError::ClickHouse(clickhouse::error::Error::SchemaMismatch(_))
+                    StoreError::ClickHouse(
+                        clickhouse::error::Error::SchemaMismatch(_)
+                            | clickhouse::error::Error::BadResponse(_)
+                    )
                 ) {
-                    clickhouse.client().clear_cached_metadata().await;
+                    clickhouse.forget_columns().await;
                 }
                 return Flushed::Failed(keep_unwritten(state, in_write, batch, e));
             }
@@ -1411,9 +1417,6 @@ struct Content {
     body_logged: Option<Keep>,
     cuts: Cuts,
     history: &'static [&'static str],
-    reply: Option<Response>,
-    media_reply: Option<Reply>,
-    logged_reply: Option<String>,
     keep: Keep,
     request_id: RequestId,
 }
@@ -1453,7 +1456,12 @@ struct Written {
 }
 
 impl Content {
-    fn logged(self) -> Written {
+    fn logged(
+        self,
+        reply: Option<&Response>,
+        media_reply: Option<&Reply>,
+        logged_reply: Option<Cow<'_, str>>,
+    ) -> Written {
         let mut keep = self.keep;
         // A body written for the log while it was decoded is taken as it is, with the allowance
         // it left; only one that kept media the log now leaves out is read again.
@@ -1470,7 +1478,7 @@ impl Content {
             _ => log_parts::read(text, self.history, Some(&mut keep)),
         });
         let body = body.map(LoggedBody::from);
-        let reply = match (&self.reply, &self.media_reply) {
+        let reply = match (reply, media_reply) {
             (Some(r), _) => Some(
                 reply_json(r)
                     .map(|json| log_media::without_media(&json, &mut keep).unwrap_or(json)),
@@ -1478,9 +1486,9 @@ impl Content {
             (None, Some(r)) => Some(media_reply_json(r, &mut keep)),
             // What a stream gathered was measured against the whole allowance; it is read
             // again so that the request's own media counts first.
-            (None, None) => self
-                .logged_reply
-                .map(|json| Ok(log_media::without_media(&json, &mut keep).unwrap_or(json))),
+            (None, None) => logged_reply.map(|json| {
+                Ok(log_media::without_media(&json, &mut keep).unwrap_or_else(|| json.into_owned()))
+            }),
         };
         let reply = reply
             .and_then(|json| {
@@ -1513,16 +1521,18 @@ async fn logged_content(o: &Outcome, body: Option<Bytes>, cuts: Cuts, keep: Keep
         body_logged: o.request_logged,
         cuts,
         history: log_parts::history_keys(o.ingress),
-        reply: o.reply.clone(),
-        media_reply: o.media_reply.clone(),
-        logged_reply: o.media_reply_logged.clone(),
         keep,
         request_id,
     };
     if size < crate::model_api::pipeline::OFF_THREAD_BYTES && !media {
-        return content.logged();
+        let logged_reply = o.media_reply_logged.as_deref().map(Cow::Borrowed);
+        return content.logged(o.reply.as_ref(), o.media_reply.as_ref(), logged_reply);
     }
-    crate::off_thread::compute(move || content.logged())
+    let (reply, media_reply) = (o.reply.clone(), o.media_reply.clone());
+    let logged_reply = o.media_reply_logged.clone().map(Cow::Owned);
+    crate::off_thread::compute(move || {
+        content.logged(reply.as_ref(), media_reply.as_ref(), logged_reply)
+    })
         .await
         .unwrap_or_else(|e| {
             tracing::error!(error = %e, %request_id, "cannot prepare a request's content for the log; it is logged without it");
@@ -1562,7 +1572,9 @@ async fn member_groups(state: &AppState, org: Uuid, user: Uuid) -> Vec<String> {
 }
 
 pub async fn record(state: &AppState, o: &Outcome) {
-    let left = record_with(state, o, o.request_body.clone(), o.request_cuts.clone()).await;
+    let price = Price::of(o);
+    let (body, cuts) = (o.request_body.clone(), o.request_cuts.clone());
+    let left = record_with(state, o, price, body, cuts).await;
     if let Some((body, cuts)) = left {
         wait_for_settings(state, o.clone(), body, cuts);
     }
@@ -1585,6 +1597,7 @@ fn wait_for_settings(state: &AppState, outcome: Outcome, body: Option<Bytes>, cu
 async fn record_with(
     state: &AppState,
     o: &Outcome,
+    price: Price,
     body: Option<Bytes>,
     cuts: Cuts,
 ) -> Option<(Option<Bytes>, Cuts)> {
@@ -1601,7 +1614,6 @@ async fn record_with(
         }
     };
     let usage = o.usage.clone().unwrap_or_default();
-    let (_, cost) = crate::services::usage::costed(o);
     let progress = o.stream_progress.unwrap_or_default();
     let content = o.content_kept && cfg.org_content && cfg.project_content;
     let keep = if o.media_kept && cfg.org_media && cfg.project_media {
@@ -1673,7 +1685,7 @@ async fn record_with(
         cache_read_tokens: usage.cache_read_tokens,
         cache_write_tokens: usage.cache_write_tokens,
         reasoning_tokens: usage.reasoning_tokens.unwrap_or(0),
-        cost: logged_cost(cost, o.request_id),
+        cost: logged_cost(price.cost, o.request_id),
         user_agent: o.user_agent.clone().unwrap_or_default(),
         tags: o.tags.clone(),
         guardrails: if o.guardrails.is_empty() {
@@ -1732,7 +1744,7 @@ async fn record_with(
         media_input: media.map_or(0, |m| m.logged().1),
         media_output: media.map_or(0, |m| m.logged().2),
         media_detail: media.map(media_detail).unwrap_or_default(),
-        cost_known: crate::services::usage::cost_known(o),
+        cost_known: price.known,
         cost_basis: cost_basis(o).to_owned(),
         source_id: o.source_id.unwrap_or_default(),
         reasoning_effort: o.reasoning_effort.clone().unwrap_or_default(),
@@ -2089,15 +2101,17 @@ async fn finished(
     charged: Option<tokio::sync::oneshot::Sender<()>>,
 ) {
     crate::services::observed::note_gateway(state, &mut outcome).await;
-    crate::services::usage::account(state, &outcome).await;
+    let mut request = Priced::of(&mut outcome);
+    crate::services::usage::account_priced(state, &request).await;
     if let Some(charged) = charged {
         let _ = charged.send(());
     }
-    crate::services::agent_protection::observe(state, &mut outcome).await;
-    crate::services::otel::record(state, &outcome).await;
-    let body = outcome.request_body.take();
-    let cuts = std::mem::take(&mut outcome.request_cuts);
-    if let Some((body, cuts)) = record_with(state, &outcome, body, cuts).await {
+    let tripped = crate::services::agent_protection::observe(state, &request).await;
+    request.set_tripped(tripped);
+    crate::services::otel::record(state, &request).await;
+    let (body, cuts) = request.take_body();
+    let left = record_with(state, &request, request.price(), body, cuts).await;
+    if let Some((body, cuts)) = left {
         wait_for_settings(state, outcome, body, cuts);
     }
 }
@@ -2280,13 +2294,10 @@ mod tests {
                 body_logged: left,
                 cuts,
                 history: &["messages"],
-                reply: None,
-                media_reply: None,
-                logged_reply: None,
                 keep: Keep::nothing(),
                 request_id: RequestId::new(),
             };
-            match content.logged().body.unwrap() {
+            match content.logged(None, None, None).body.unwrap() {
                 LoggedBody::Whole(text) => (text, 0),
                 LoggedBody::Cut(_, skeleton) => (skeleton.text, skeleton.placeholders),
             }
@@ -2550,8 +2561,7 @@ mod tests {
         }
     }
 
-    #[test]
-    fn replies_that_are_not_chat_are_logged_under_their_kind() {
+    fn media_replies() -> Vec<(&'static str, Reply)> {
         use kaeso_kpp::{
             GeneratedImage, ImageResponse, Source, SpeechResponse, TranscriptionResponse,
         };
@@ -2569,13 +2579,18 @@ mod tests {
         let transcript = Reply::Transcription(TranscriptionResponse::new("whisper-1", "Hello."));
         let decide = Reply::Decide(decide_reply());
         let rerank = Reply::Rerank(rerank_reply());
-        for (name, reply) in [
+        vec![
             ("image", image),
             ("speech", speech),
             ("transcription", transcript),
             ("decide", decide),
             ("rerank", rerank),
-        ] {
+        ]
+    }
+
+    #[test]
+    fn replies_that_are_not_chat_are_logged_under_their_kind() {
+        for (name, reply) in media_replies() {
             for (keep, kept) in [(Keep::media(), "kept"), (Keep::nothing(), "left_out")] {
                 let stored = media_reply_json(&reply, &mut keep.clone()).unwrap();
                 let value: serde_json::Value = serde_json::from_str(&stored).unwrap();
@@ -2585,6 +2600,54 @@ mod tests {
                     format!("logged_reply_{name}_{kept}"),
                     serde_json::to_string_pretty(&value).unwrap()
                 );
+            }
+        }
+    }
+
+    // A small request's reply is written on its own thread and any other off it, from a copy.
+    #[tokio::test]
+    async fn a_reply_is_logged_the_same_wherever_it_is_written() {
+        let file = base64::Engine::encode(
+            &base64::engine::general_purpose::STANDARD,
+            [&b"\x89PNG\r\n\x1a\n"[..], &[1; 60]].concat(),
+        );
+        let mut replies = Vec::new();
+        for (name, mut reply) in logged_replies() {
+            let outcome =
+                || crate::model_api::pipeline::blank_outcome(kaeso_core::id::RequestId::new());
+            let mut plain = outcome();
+            plain.reply = Some(reply.clone());
+            replies.push((name, plain, reply_json(&reply).unwrap()));
+            let found = format!("It is data:image/png;base64,{file} as asked.");
+            reply.blocks.push(kaeso_kpp::Block::text(found));
+            let mut with_file = outcome();
+            with_file.reply = Some(reply.clone());
+            replies.push((name, with_file, reply_json(&reply).unwrap()));
+            let mut gathered = outcome();
+            gathered.media_reply_logged = Some(reply_json(&reply).unwrap());
+            replies.push((name, gathered, reply_json(&reply).unwrap()));
+        }
+        for keep in [Keep::nothing(), Keep::media(), Keep::up_to(20)] {
+            let small = Bytes::from_static(br#"{"model":"m"}"#);
+            let large = Bytes::from(format!(
+                r#"{{"model":"{}"}}"#,
+                "m ".repeat(crate::model_api::pipeline::OFF_THREAD_BYTES / 2)
+            ));
+            for (name, outcome, json) in &replies {
+                let expected = log_media::without_media(json, &mut keep.clone())
+                    .unwrap_or_else(|| json.clone());
+                for body in [None, Some(&small), Some(&large)] {
+                    let logged = logged_content(outcome, body.cloned(), Cuts::Unread, keep).await;
+                    assert_eq!(logged.reply, expected, "{name} {keep:?}");
+                }
+            }
+            for (name, reply) in media_replies() {
+                let expected = media_reply_json(&reply, &mut keep.clone()).unwrap();
+                let mut outcome =
+                    crate::model_api::pipeline::blank_outcome(kaeso_core::id::RequestId::new());
+                outcome.media_reply = Some(reply);
+                let logged = logged_content(&outcome, None, Cuts::Unread, keep).await;
+                assert_eq!(logged.reply, expected, "{name} {keep:?}");
             }
         }
     }

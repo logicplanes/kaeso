@@ -1,20 +1,26 @@
 mod answer;
 pub mod clients;
+mod encode;
 pub mod feedback;
 pub mod logs;
 pub mod parts;
 pub mod prompts;
 pub mod tool_calls;
 
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
+use clickhouse::Compression;
+use clickhouse::insert_formatted::CompressedData;
 use secrecy::{ExposeSecret, SecretString};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 use url::Url;
 
 pub use answer::{MissingRight, OtherAnswer};
 pub(crate) use answer::{says_disk_full, says_password_refused};
+use encode::{Described, Table};
 
 use crate::StoreError;
 use crate::pg::{locks, with_advisory_lock};
@@ -268,7 +274,12 @@ pub struct ClickHouse {
     read_wait: std::time::Duration,
     // Set once ClickHouse refused to write around its queue of inserts.
     queues: std::sync::Arc<AtomicBool>,
+    // The tables rows were written to, as they were when they were first read.
+    tables: Arc<Mutex<HashMap<String, Arc<Table>>>>,
 }
+
+// Rows are packed and sent in pieces of about this size.
+const PIECE: usize = 254 * 1024;
 
 const QUEUE: &str = "async_insert";
 // `READONLY` and `SETTING_CONSTRAINT_VIOLATION`.
@@ -336,6 +347,7 @@ impl ClickHouse {
             database: database.to_owned(),
             read_wait: READ_WAIT,
             queues: std::sync::Arc::default(),
+            tables: Arc::default(),
         })
     }
 
@@ -359,7 +371,7 @@ impl ClickHouse {
         rows: impl IntoIterator<Item = &'a T>,
     ) -> Result<(), StoreError>
     where
-        T: clickhouse::RowOwned + clickhouse::RowWrite + Sync,
+        T: clickhouse::Row + Serialize + Sync + 'a,
     {
         let rows: Vec<&T> = rows.into_iter().collect();
         if rows.is_empty() {
@@ -374,16 +386,62 @@ impl ClickHouse {
 
     async fn insert_rows<T>(&self, table: &str, rows: &[&T]) -> Result<(), clickhouse::error::Error>
     where
-        T: clickhouse::RowOwned + clickhouse::RowWrite + Sync,
+        T: clickhouse::Row + Serialize + Sync,
     {
-        let mut insert = self.client.insert::<T>(table).await?;
+        let table = self.table::<T>(table).await?;
+        let mut insert = self.client.insert_formatted_with(table.insert.as_str());
         if !self.queues.load(Ordering::Relaxed) {
             insert = insert.with_setting(QUEUE, "0");
         }
+        let mut piece = Vec::with_capacity(PIECE + 2048);
+        piece.extend_from_slice(&table.header);
         for row in rows {
-            insert.write(row).await?;
+            table.encode(row, &mut piece)?;
+            if piece.len() >= PIECE {
+                insert
+                    .send_compressed(CompressedData::new(&piece, Compression::Lz4)?)
+                    .await?;
+                piece.clear();
+            }
+        }
+        if !piece.is_empty() {
+            insert
+                .send_compressed(CompressedData::new(&piece, Compression::Lz4)?)
+                .await?;
         }
         insert.end().await
+    }
+
+    async fn table<T: clickhouse::Row>(
+        &self,
+        name: &str,
+    ) -> Result<Arc<Table>, clickhouse::error::Error> {
+        let known = self.known_tables().get(name).cloned();
+        if let Some(table) = known {
+            debug_assert!(table.is_for::<T>(), "{name} takes rows of one type");
+            return Ok(table);
+        }
+        let columns = self
+            .client
+            .query("DESCRIBE TABLE ?")
+            .bind(clickhouse::sql::Identifier(name))
+            .with_setting("describe_include_subcolumns", "0")
+            .fetch_all::<Described>()
+            .await?;
+        let table = Arc::new(Table::of::<T>(name, &columns)?);
+        self.known_tables().insert(name.to_owned(), table.clone());
+        Ok(table)
+    }
+
+    fn known_tables(&self) -> std::sync::MutexGuard<'_, HashMap<String, Arc<Table>>> {
+        self.tables.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Reads each table's columns again before the next rows are written to it, as a migration may
+    /// have changed them.
+    pub async fn forget_columns(&self) {
+        self.known_tables().clear();
+        self.client.clear_cached_metadata().await;
     }
 
     // Whether ClickHouse refused an insert for the setting alone, as for a user whose admin fixed

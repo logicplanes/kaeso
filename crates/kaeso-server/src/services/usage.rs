@@ -1120,9 +1120,9 @@ pub fn price_source(outcome: &Outcome) -> &'static str {
 
 /// What a request made or heard, for the usage totals: a video job's or an image generation's
 /// units count when it ends.
-pub fn media_sums(outcome: &Outcome) -> MediaSums {
+pub fn media_sums(outcome: &Outcome, price: Price) -> MediaSums {
     let mut sums = MediaSums {
-        unpriced: i64::from(!cost_known(outcome)),
+        unpriced: i64::from(!price.known),
         ..MediaSums::default()
     };
     if !served(outcome) || billed_when_done(outcome) {
@@ -1142,8 +1142,7 @@ pub fn media_sums(outcome: &Outcome) -> MediaSums {
     sums
 }
 
-// Every request is priced several times over (its reply, its header, its log and its charge), so
-// the usage is borrowed unless the price needs a changed copy.
+// Borrowed unless the price needs a changed copy.
 fn usage_of(outcome: &Outcome) -> Cow<'_, Usage> {
     outcome
         .usage
@@ -1151,20 +1150,33 @@ fn usage_of(outcome: &Outcome) -> Cow<'_, Usage> {
         .map_or_else(|| Cow::Owned(Usage::default()), Cow::Borrowed)
 }
 
-pub fn costed(outcome: &Outcome) -> (Cow<'_, Usage>, Decimal) {
-    let mut usage = usage_of(outcome);
-    // A video job or an image generation is billed once, when it ends; the request that started
-    // it costs nothing.
-    if !served(outcome)
+// A video job or an image generation is billed once, when it ends; the request that started it
+// costs nothing.
+fn costs_nothing(outcome: &Outcome) -> bool {
+    !served(outcome)
         || outcome.response_cache == Some(crate::services::response_cache::Verdict::Hit)
         || billed_when_done(outcome)
-    {
-        return (usage, Decimal::ZERO);
-    }
+}
+
+/// The usage a request is billed for.
+pub fn billed_usage(outcome: &Outcome) -> Cow<'_, Usage> {
+    let mut usage = usage_of(outcome);
     // A reply that ended before the provider's usage came may have run every search it was
     // allowed, and the provider bills those it ran.
-    if outcome.usage_estimated && usage.web_searches.is_none() && outcome.searches_held > 0 {
+    if outcome.usage_estimated
+        && usage.web_searches.is_none()
+        && outcome.searches_held > 0
+        && !costs_nothing(outcome)
+    {
         usage.to_mut().web_searches = Some(outcome.searches_held);
+    }
+    usage
+}
+
+pub fn costed(outcome: &Outcome) -> (Cow<'_, Usage>, Decimal) {
+    let usage = billed_usage(outcome);
+    if costs_nothing(outcome) {
+        return (usage, Decimal::ZERO);
     }
     if let Some(c) = charged_by_provider(outcome, &usage) {
         return (usage, c);
@@ -1182,6 +1194,60 @@ pub fn costed(outcome: &Outcome) -> (Cow<'_, Usage>, Decimal) {
         },
     );
     (usage, c)
+}
+
+/// What a request cost, and whether everything it used had a price.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Price {
+    pub cost: Decimal,
+    pub known: bool,
+}
+
+impl Price {
+    pub fn of(outcome: &Outcome) -> Price {
+        Price {
+            cost: costed(outcome).1,
+            known: cost_known(outcome),
+        }
+    }
+}
+
+/// A request that has ended, with its price worked out once for its charge, its trace and its
+/// log. It holds the outcome, and lets only what no price depends on change.
+#[derive(Debug)]
+pub struct Priced<'a> {
+    outcome: &'a mut Outcome,
+    price: Price,
+}
+
+impl<'a> Priced<'a> {
+    pub fn of(outcome: &'a mut Outcome) -> Priced<'a> {
+        let price = Price::of(outcome);
+        Priced { outcome, price }
+    }
+
+    pub fn price(&self) -> Price {
+        self.price
+    }
+
+    pub fn set_tripped(&mut self, tripped: Vec<crate::services::agent_protection::Tripped>) {
+        self.outcome.agent_tripped = tripped;
+    }
+
+    pub fn take_body(&mut self) -> (Option<bytes::Bytes>, crate::services::log_parts::Cuts) {
+        (
+            self.outcome.request_body.take(),
+            std::mem::take(&mut self.outcome.request_cuts),
+        )
+    }
+}
+
+impl std::ops::Deref for Priced<'_> {
+    type Target = Outcome;
+
+    fn deref(&self) -> &Outcome {
+        self.outcome
+    }
 }
 
 /// What a reply's usage object says its request cost, from the prices and units the request log
@@ -1236,8 +1302,9 @@ impl<'a> ShownCost<'a> {
         }
     }
 
-    // The amount, and whether a part of the request had no price.
-    fn usd(&self, usage: &Usage) -> Option<(Decimal, bool)> {
+    // The amount, and whether a part of the request had no price. `at_prices` is what the usage
+    // costs at the request's prices, where that is known already.
+    fn usd(&self, usage: &Usage, at_prices: Option<Decimal>) -> Option<(Decimal, bool)> {
         if self.cached {
             return Some((Decimal::ZERO, false));
         }
@@ -1254,7 +1321,7 @@ impl<'a> ShownCost<'a> {
             (Some(prices), _) => {
                 let prices = cost::as_served(Cow::Borrowed(prices), self.provider, usage);
                 Some((
-                    cost::cost_with_media(usage, &prices, media),
+                    at_prices.unwrap_or_else(|| cost::cost_with_media(usage, &prices, media)),
                     unmeasured
                         || cost::served_unpriced(self.provider, usage)
                         || !cost::is_priced(usage, Some(&prices), media),
@@ -1269,12 +1336,20 @@ impl<'a> ShownCost<'a> {
     }
 
     pub fn cost(&self, usage: &Usage) -> Option<kaeso_codecs::Cost> {
+        self.shown(self.usd(usage, None)?)
+    }
+
+    /// [`ShownCost::cost`] for the usage `price` was worked out from.
+    pub fn cost_at(&self, usage: &Usage, price: Price) -> Option<kaeso_codecs::Cost> {
+        self.shown(self.usd(usage, Some(price.cost))?)
+    }
+
+    fn shown(&self, (usd, partial): (Decimal, bool)) -> Option<kaeso_codecs::Cost> {
         let amount = |d: Decimal| {
             let shown = d.round_dp(SHOWN_DECIMALS);
             let shown = shown.round_sf(SHOWN_DIGITS).unwrap_or(shown);
             kaeso_codecs::Amount::parse(&shown.normalize().to_string())
         };
-        let (usd, partial) = self.usd(usage)?;
         // Nothing of the request had a price: unknown, as the `kaeso-cost` header says.
         if partial && usd.is_zero() {
             return None;
@@ -1435,14 +1510,23 @@ pub async fn settle(state: &AppState, session: &Outcome, part: Settled, at: Offs
 }
 
 pub async fn account(state: &AppState, outcome: &Outcome) {
+    account_at(state, outcome, Price::of(outcome)).await;
+}
+
+/// [`account`] at the price the request's trace and log say, too.
+pub async fn account_priced(state: &AppState, request: &Priced<'_>) {
+    account_at(state, request, request.price()).await;
+}
+
+async fn account_at(state: &AppState, outcome: &Outcome, price: Price) {
     let Some(caller) = outcome.caller.clone() else {
         return;
     };
-    let (usage, c) = costed(outcome);
+    let (usage, c) = (billed_usage(outcome), price.cost);
     let settled = outcome.settled.unwrap_or_default();
     let rest = Settled::of(&usage, c).less(settled);
     // What a realtime session settled while it ran is already in the usage of its days.
-    let mut media = media_sums(outcome);
+    let mut media = media_sums(outcome, price);
     media.characters = media.characters.saturating_sub(i(settled.characters));
     media.audio_ms = media.audio_ms.saturating_sub(i(settled.audio_ms));
     let finishing = state.counters.finishing().await;
@@ -2025,6 +2109,80 @@ mod tests {
         assert_eq!(costed(&o).1, "0.004".parse::<Decimal>().unwrap());
     }
 
+    // Every mix of what a price depends on: the reply's cost at the price worked out for its
+    // header is the one it has when it is worked out alone.
+    #[test]
+    fn a_reply_priced_with_its_header_says_what_it_says_priced_alone() {
+        let prices = kaeso_core::catalogue::Fields {
+            input_price: Some(Decimal::from(2)),
+            output_price: Some(Decimal::from(4)),
+            unit_prices: Some(vec![
+                kaeso_core::catalogue::UnitPrice {
+                    per: "search".into(),
+                    of: "input".into(),
+                    usd: Decimal::new(1, 2),
+                    ..Default::default()
+                },
+                kaeso_core::catalogue::UnitPrice {
+                    per: "minute".into(),
+                    of: "input".into(),
+                    usd: Decimal::new(6, 3),
+                    ..Default::default()
+                },
+            ]),
+            ..Default::default()
+        };
+        let charge =
+            serde_json::json!({ "prompt_tokens": 1000, "completion_tokens": 500, "cost": 0.0123 });
+        let heard = |input_ms, unknown| cost::MediaUnits {
+            input_ms,
+            input_length_unknown: unknown,
+            ..Default::default()
+        };
+        let mut seen = std::collections::HashSet::new();
+        for case in 0..1_536_u32 {
+            let bit = |n: u32| case & (1 << n) != 0;
+            let mut usage = if bit(0) {
+                Usage::new(1_000, 500)
+            } else {
+                Usage::new(0, 0)
+            };
+            if bit(1) {
+                usage.raw = Some(kaeso_kpp::RawUsage::new(
+                    kaeso_kpp::Origin::new(kaeso_kpp::DialectId::OpenAiChat),
+                    charge.clone(),
+                ));
+            }
+            if bit(2) {
+                usage.billed_as = vec!["priority".into()];
+            }
+            let mut o = crate::model_api::pipeline::blank_outcome(kaeso_core::id::RequestId::new());
+            o.status = 200;
+            o.provider = Some(if bit(3) { "openrouter" } else { "openai" });
+            o.usage = Some(usage);
+            o.usage_estimated = bit(4);
+            o.searches_held = if bit(5) { 5 } else { 0 };
+            o.on_own_key = bit(6);
+            o.prices = bit(7).then(|| prices.clone());
+            o.observed_cost = bit(8).then(|| Decimal::new(7, 3));
+            o.media = match case >> 9 {
+                0 => None,
+                1 => Some(heard(0, true)),
+                _ => Some(heard(60_000, false)),
+            };
+            let (price, usage) = (Price::of(&o), billed_usage(&o));
+            assert_eq!((usage.clone(), price.cost), costed(&o));
+            let shown = ShownCost::of(&o, false, None).unwrap();
+            let alone = shown.cost(&usage);
+            assert_eq!(shown.cost_at(&usage, price), alone, "{o:?}");
+            seen.insert(alone.map(|c| (c.usd.as_str().to_owned(), c.partial)));
+        }
+        assert!(
+            seen.len() >= 10,
+            "the cases say few different costs: {seen:?}"
+        );
+    }
+
     #[test]
     fn a_reply_without_the_providers_usage_is_charged_every_search_it_held() {
         let mut o = crate::model_api::pipeline::blank_outcome(kaeso_core::id::RequestId::new());
@@ -2078,13 +2236,14 @@ mod tests {
     fn only_requests_the_provider_served_cost_anything() {
         let billed = rust_decimal::Decimal::new(12, 5);
         assert_eq!(costed(&speech(200)).1, billed);
-        assert_eq!(media_sums(&speech(200)).characters, 3);
+        let sums = |o: &Outcome| media_sums(o, Price::of(o));
+        assert_eq!(sums(&speech(200)).characters, 3);
         for status in [400, 401, 404, 429, 500, 502, 503] {
             let o = speech(status);
             assert_eq!(costed(&o).1, Decimal::ZERO, "{status}");
             assert!(cost_known(&o), "{status}");
-            assert_eq!(media_sums(&o).characters, 0, "{status}");
-            assert_eq!(media_sums(&o).unpriced, 0, "{status}");
+            assert_eq!(sums(&o).characters, 0, "{status}");
+            assert_eq!(sums(&o).unpriced, 0, "{status}");
         }
         let mut gone = speech(499);
         assert_eq!(

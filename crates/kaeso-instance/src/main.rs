@@ -330,6 +330,20 @@ macro_rules! say {
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+// From 3.7 on, mimalloc gives memory back only while it hands out more, so a gateway nobody calls
+// would keep what its start needed. On a thread of its own, so that no request waits for it.
+async fn give_memory_back() {
+    loop {
+        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+        if tokio::task::spawn_blocking(|| mimalloc::collect(false))
+            .await
+            .is_err()
+        {
+            return;
+        }
+    }
+}
+
 fn main() -> Result<()> {
     kaeso_crypto::tls::install();
     use clap::FromArgMatches as _;
@@ -491,6 +505,7 @@ async fn run(command: Command) -> Result<()> {
     match command {
         Command::Serve => {
             open_files(config.server.max_connections);
+            tokio::spawn(give_memory_back());
             let metrics = kaeso_server::telemetry::init_metrics()?;
             let overrides = kaeso_server::serve::Overrides::default();
             // One that serves nobody yet has nothing to hand over.

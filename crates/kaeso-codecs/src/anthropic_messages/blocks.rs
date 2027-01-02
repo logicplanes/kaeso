@@ -7,6 +7,7 @@ use serde_json::value::RawValue;
 
 use super::common::{
     D, Rewrites, empty_object, is_data_url, nested_ext, parse_base64_data_url, scoped, to_written,
+    to_written_sized,
 };
 use super::wire::{
     BytesSourceW, CacheControlW, CitationsConfigW, DataSourceW, DocumentW, FileSourceW, ImageW,
@@ -628,19 +629,19 @@ impl BlockEncoder {
         }
         let raw = match block {
             Block::Text(t) => {
-                let citations: Vec<Raw> = t
+                let citations: Vec<&RawJson> = t
                     .citations
                     .iter()
                     .filter(|c| c.origin.is(D))
-                    .map(|c| c.raw.clone().into_inner())
+                    .map(|c| &c.raw)
                     .collect();
                 let w = TextW {
-                    ty: "text".into(),
-                    text: t.text.clone(),
+                    ty: "text",
+                    text: t.text.as_str(),
                     cache_control: self.cache(t.cache.as_ref()),
                     citations: (!citations.is_empty()).then_some(citations),
                 };
-                to_written(&own_ext(w, &t.extras))?
+                to_written_sized(&own_ext(w, &t.extras), t.text.len())?
             }
             Block::Image(b) => {
                 let source = self.source(&b.source, &b.extras, false)?;
@@ -710,9 +711,9 @@ impl BlockEncoder {
             }
             Block::Reasoning(r) => return self.reasoning(r),
             Block::Refusal(r) => match self.side {
-                Side::Reply => to_written(&TextW {
-                    ty: "text".into(),
-                    text: r.text.clone(),
+                Side::Reply => to_written(&TextW::<_, Raw> {
+                    ty: "text",
+                    text: r.text.as_str(),
                     cache_control: None,
                     citations: None,
                 })?,
