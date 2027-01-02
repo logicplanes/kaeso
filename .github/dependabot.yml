@@ -101,6 +101,9 @@ updates:
       - dependency-name: typescript
         versions:
           - ">=7"
+      # Taso brings these two. Another version beside its own would be loaded twice, so they follow its releases.
+      - dependency-name: "@base-ui/react"
+      - dependency-name: "@tanstack/react-virtual"
 
   # Not `pip`, which compiles these files for one platform: `uv` takes `--universal`, the Python version and the hashes from
   # the command at the file's head.
