@@ -113,6 +113,104 @@ async fn the_migration_waits_for_a_clickhouse_that_starts_after_it() {
     );
 }
 
+// Passes connections on to ClickHouse once `up` is true, and answers in its place until then, as a
+// proxy does while ClickHouse starts.
+async fn clickhouse_that_starts(
+    listener: tokio::net::TcpListener,
+    clickhouse: String,
+    up: tokio::sync::watch::Receiver<bool>,
+) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    while let Ok((mut client, _)) = listener.accept().await {
+        let (clickhouse, up) = (clickhouse.clone(), *up.borrow());
+        tokio::spawn(async move {
+            if up {
+                let mut server = tokio::net::TcpStream::connect(&clickhouse).await.unwrap();
+                let _ = tokio::io::copy_bidirectional(&mut client, &mut server).await;
+                return;
+            }
+            let mut request = vec![0; 16 * 1024];
+            let _ = client.read(&mut request).await;
+            let answer = "HTTP/1.1 503 Service Unavailable\r\nserver: envoy\r\n\
+                          content-length: 19\r\nconnection: close\r\n\r\nno healthy upstream";
+            let _ = client.write_all(answer.as_bytes()).await;
+            let _ = client.shutdown().await;
+            // Closing with unread bytes would reset the connection, and the answer could be lost.
+            let _ = tokio::io::copy(&mut client, &mut tokio::io::sink()).await;
+        });
+    }
+}
+
+#[tokio::test]
+async fn request_logs_begin_soon_after_a_clickhouse_that_starts_beside_the_gateway() {
+    let said = crate::jobs::Captured::default();
+    let _logging = tracing::subscriber::set_default(
+        tracing_subscriber::fmt()
+            .with_env_filter("kaeso_server=debug")
+            .with_ansi(false)
+            .with_writer(said.clone())
+            .finish(),
+    );
+    let tries = |level: &str| {
+        said.text()
+            .lines()
+            .filter(|l| l.contains(level) && l.contains("ClickHouse is not reachable"))
+            .count()
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut url = url::Url::parse(&kaeso_testkit::services::clickhouse_url()).unwrap();
+    let clickhouse = format!(
+        "{}:{}",
+        url.host_str().unwrap(),
+        url.port_or_known_default().unwrap()
+    );
+    url.set_host(Some("127.0.0.1")).unwrap();
+    url.set_port(Some(listener.local_addr().unwrap().port()))
+        .unwrap();
+    let (up, is_up) = tokio::sync::watch::channel(false);
+    tokio::spawn(clickhouse_that_starts(listener, clickhouse, is_up));
+    let env = crate::common::v1::env(
+        None,
+        Some(&[
+            crate::common::RACING,
+            ("KAESO_CLICKHOUSE_URL", url.as_str()),
+        ]),
+    )
+    .await;
+    ask(&env, "Hello").await;
+    let state = env.app.state.clone();
+    let stop = tokio_util::sync::CancellationToken::new();
+    let _stop = stop.clone().drop_guard();
+    kaeso_server::serve::spawn_clickhouse_migrations(state.clone(), stop);
+    within(Duration::from_secs(8), "the third try", async {
+        while tries("WARN") + tries("DEBUG") < 3 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert_eq!(tries("WARN"), 1, "one warning for an outage, not one a try");
+    assert!(!state.clickhouse_migrated());
+    up.send(true).unwrap();
+    within(Duration::from_secs(20), "the migration", async {
+        while !state.clickhouse_migrated() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    assert!(
+        said.text()
+            .contains("ClickHouse is reachable; its migrations have run"),
+        "{}",
+        said.text()
+    );
+    settle_app(&env.app).await;
+    assert_eq!(
+        clickhouse_count(&env, "SELECT count() FROM request_log").await,
+        1,
+        "the request made meanwhile"
+    );
+}
+
 #[tokio::test]
 async fn a_write_a_service_mesh_refuses_says_so_and_its_rows_wait() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
