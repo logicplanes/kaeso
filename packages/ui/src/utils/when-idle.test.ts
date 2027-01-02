@@ -25,6 +25,44 @@ describe("whenIdle", () => {
     vi.useRealTimers();
   });
 
+  it("goes on when the first page fails, and leaves no rejection for the app to catch", async () => {
+    vi.useFakeTimers();
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    let fail: (reason: Error) => void = () => {};
+    idleAfter(new Promise((_, reject) => (fail = reject)));
+    const [before, after] = [vi.fn(), vi.fn()];
+    whenIdle(before);
+    fail(new Error("The page did not load"));
+    await vi.advanceTimersByTimeAsync(300);
+    expect(before).toHaveBeenCalledTimes(1);
+    whenIdle(after);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(after).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+    await new Promise((resolve) => setTimeout(resolve));
+    process.off("unhandledRejection", unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  it("waits for the later of two moments, also when the earlier one comes first", async () => {
+    vi.useFakeTimers();
+    const come: (() => void)[] = [];
+    const moment = () => new Promise<void>((resolve) => come.push(resolve));
+    idleAfter(moment());
+    idleAfter(moment());
+    come[0]!();
+    await vi.advanceTimersByTimeAsync(0);
+    const run = vi.fn();
+    whenIdle(run);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(run).not.toHaveBeenCalled();
+    come[1]!();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(run).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
   it("runs once the browser is idle, or soon where it can't tell, and not after it is cancelled", () => {
     const requests: { run: () => void; timeout: number | undefined }[] = [];
     vi.stubGlobal("requestIdleCallback", (run: () => void, options?: { timeout?: number }) => requests.push({ run, timeout: options?.timeout }));
