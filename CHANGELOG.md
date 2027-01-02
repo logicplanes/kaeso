@@ -4,9 +4,29 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.12.9] - 2027-01-02
+
+Single sign-on asks for a fresh sign-in after sign-out and rejects an answer for someone other than the address entered; on shared computers, sign out at the provider too when it never asks again, as with Google. Names supplied by an organization's identity provider or directory cannot be changed in Kaeso and are taken over at every single sign-on and every SCIM change. Members with own-key permissions gain access to their project's API keys page, while people with View all keys keep the same page. The console keeps a page-shaped loading outline across phone, tablet and desktop screens.
+
+**Contributors:** @dvnold, @river-bank (first contribution)
+
+**Full changes:** [v0.12.8...v0.12.9](https://github.com/logicplanes/kaeso/compare/v0.12.8...v0.12.9)
+
+### Changed
+
+- The console keeps one outline in the shape of the coming page from the first moment until it is ready, on phones, tablets and desktops in light and dark; a person who isn't signed in doesn't see a page's outline before sign-in is known. Code for menus, search and other later interactions waits until the first page is ready, five seconds pass or someone interacts. Models rows still come 40 px lower than outlined when narrow filters wrap to two lines, and a release banner still moves the board down the first time it appears. ([#2519](https://github.com/logicplanes/kaeso/pull/2519))
+
+#### Documentation
+
+- The `README.md` shows routes, current Analytics and the Kaeso app, and presents ways to start on a server, a platform or your own computer. It removes the chart of Kaeso's own versions; those runs remain on the benchmarks page. ([#2556](https://github.com/logicplanes/kaeso/pull/2556))
+
+### Fixed
+
+- Members with Create own keys or Manage own keys can open the project's API keys page and see their own keys in that project. Without View all keys, the list is headed Your keys and omits the owner column, owner filter and identity provider tokens; the gateway still refuses the project's full key list. The page is unchanged for people with View all keys, and gateway routes, rights and checks are unchanged. ([#2555](https://github.com/logicplanes/kaeso/pull/2555))
+
 ### Security
 
-- After a sign-out, single sign-on asks the identity provider to sign the person in again, with `prompt=login` and `max_age=0` over OpenID Connect and `ForceAuthn` over SAML, and an answer for another person than the address entered signs nobody in. Before, the next person at a shared computer could be signed in to the account of the one before, whose session at the provider went on. Some providers, Google among them, never ask again: there only the address entered is signed in, so sign out at the provider too on a shared computer. Linking an account asks for a new sign-in as well. See [GHSA-f23h-fwfp-x2j3](https://github.com/logicplanes/kaeso/security/advisories/GHSA-f23h-fwfp-x2j3).
+- After a sign-out, single sign-on asks the identity provider to sign the person in again, with `prompt=login` and `max_age=0` over OpenID Connect and `ForceAuthn` over SAML, and an answer for another person than the address entered signs nobody in. Before, the next person at a shared computer could be signed in to the previous person's account through the provider's continuing session; some providers, Google among them, never ask again, so there only the address entered is signed in and you should sign out at the provider too on a shared computer. Linking an account asks for a new sign-in as well. ([GHSA-f23h-fwfp-x2j3](https://github.com/logicplanes/kaeso/security/advisories/GHSA-f23h-fwfp-x2j3))
 - A name that an organization's identity provider or directory supplies for an account it manages can't be changed in Kaeso, and is taken over at every single sign-on and every change over SCIM. `GET /platform/v1/me` says so in `name_managed`, and `PATCH /platform/v1/me` refuses another name with `permission_denied`. People with the same name have their address beside it in Analytics, the list of API keys and the audit log. One migration adds two columns.
 
 ## [0.12.8] - 2027-01-01
@@ -3558,7 +3578,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.8...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.12.9...HEAD
+[0.12.9]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.9
 [0.12.8]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.8
 [0.12.7]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.7
 [0.12.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.12.6
