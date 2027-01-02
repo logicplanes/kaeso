@@ -708,8 +708,12 @@ const messages = (): Rule[] => [
   rule("errors.mcp.urlFragment", () => t("errors.mcp.urlFragment", "`url` can't have a fragment.")),
   rule("errors.mcp.urlHttpPublic", () => t("errors.mcp.urlHttpPublic", "`url` uses `http` for a public address; use `https`.")),
   rule("errors.ownAddress.instead", (v) => t("errors.ownAddress.instead", "`{host}` is Kaeso's own container; enter `{address}` instead.", v)),
-  rule("errors.ownAddress.allowFirst", (v) => t("errors.ownAddress.allowFirst", "Let Kaeso reach this computer's servers with `{command}`, then enter `{address}`.", v)),
-  rule("errors.ownAddress.allowAndRetry", (v) => t("errors.ownAddress.allowAndRetry", "Let Kaeso reach this computer's servers with `{command}`, then try again.", v)),
+  rule("errors.ownAddress.allowFirst", (v) =>
+    t("errors.ownAddress.allowFirst", "Let Kaeso reach this computer's servers with `{command}`, then enter `{address}`.", v),
+  ),
+  rule("errors.ownAddress.allowAndRetry", (v) =>
+    t("errors.ownAddress.allowAndRetry", "Let Kaeso reach this computer's servers with `{command}`, then try again.", v),
+  ),
   rule("errors.ownAddress.itself", (v) => t("errors.ownAddress.itself", "`{host}` is Kaeso itself; enter an address that is public or in `{setting}`.", v)),
   rule("errors.ownAddress.notAllowed", (v) => t("errors.ownAddress.notAllowed", "`{host}` isn't allowed; whoever runs Kaeso can allow it in `{setting}`.", v)),
   rule("errors.mcp.urlRefused", () => t("errors.mcp.urlRefused", "`url` points to an address this install does not allow.")),

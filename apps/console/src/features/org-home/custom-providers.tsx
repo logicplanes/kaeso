@@ -884,7 +884,8 @@ function SoftwareChoice({ servers, value, onChoose }: { servers: readonly Server
   );
 }
 
-const withHost = (address: string, host: string) => address.trim().replace(/^([a-z][a-z\d+.-]*:\/\/)?(\[[^\]]*\]|[^:/?#]*)/i, (_, scheme = "") => scheme + host);
+const withHost = (address: string, host: string) =>
+  address.trim().replace(/^([a-z][a-z\d+.-]*:\/\/)?(\[[^\]]*\]|[^:/?#]*)/i, (_, scheme = "") => scheme + host);
 
 /** The address Kaeso can reach the same server at, taken over and tried with one press. */
 function WorkingAddress({ address, onUse }: { address: string; onUse: (address: string) => void }) {
