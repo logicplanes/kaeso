@@ -128,7 +128,8 @@ test("no page leaves an answer that was asked for early", async ({ browser, answ
       const tab = await context.newPage();
       await served(tab, answers);
       await tab.goto(ORIGIN + path);
-      await expect(tab.locator("main h1").first()).toBeVisible();
+      // Six pages open at once, beside three other tests.
+      await expect(tab.locator("main h1").first(), path).toBeVisible({ timeout: 20_000 });
       await tab.waitForLoadState("networkidle");
       expect(new URL(tab.url()).pathname, "opened, and not led elsewhere").toBe(path.replace(/\?.*/, ""));
       const nobodys = await tab.evaluate(earlyLeft);

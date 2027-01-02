@@ -11,6 +11,7 @@ export default defineConfig({
   timeout: 60_000,
   reporter: "list",
   outputDir: "test-results/first-load",
+  use: { screenshot: "only-on-failure" },
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"], viewport } },
     { name: "webkit", use: { ...devices["Desktop Safari"], viewport } },
