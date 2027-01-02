@@ -101,6 +101,114 @@ impl Series {
     }
 }
 
+/// What an answered request is counted by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Answered<'a> {
+    pub surface: &'static str,
+    pub route: &'a str,
+    pub status: u16,
+    pub provider: &'static str,
+    pub model: &'a str,
+}
+
+impl Answered<'_> {
+    fn register(&self) -> (metrics::Counter, metrics::Histogram) {
+        (
+            metrics::counter!(REQUESTS, "surface" => self.surface, "route" => self.route.to_owned(), "status" => self.status.to_string(), "provider" => self.provider, "model" => self.model.to_owned()),
+            metrics::histogram!(REQUEST_DURATION, "surface" => self.surface, "route" => self.route.to_owned()),
+        )
+    }
+}
+
+#[derive(Debug)]
+struct KeptSeries {
+    surface: &'static str,
+    route: Box<str>,
+    status: u16,
+    provider: &'static str,
+    model: Box<str>,
+    requests: metrics::Counter,
+    duration: metrics::Histogram,
+}
+
+impl KeptSeries {
+    fn labels(&self) -> Answered<'_> {
+        Answered {
+            surface: self.surface,
+            route: &self.route,
+            status: self.status,
+            provider: self.provider,
+            model: &self.model,
+        }
+    }
+}
+
+// An install answers with a few hundred combinations of route, status, provider and model.
+const KEPT_SERIES: usize = 2_048;
+
+/// The series answered requests are counted in, registered on their first request as
+/// [`ProviderSeries`] are. Once `KEPT_SERIES` combinations are kept, a request of any other looks
+/// its series up in the recorder each time, under the same labels.
+#[derive(Debug, Default)]
+pub struct RequestSeries {
+    hasher: std::hash::RandomState,
+    // By the hash of their labels: a map keyed by the labels themselves takes owned ones to ask.
+    // Of two combinations with one hash the second is looked up each time.
+    kept: std::sync::RwLock<std::collections::HashMap<u64, KeptSeries>>,
+    in_flight: std::sync::OnceLock<metrics::Gauge>,
+}
+
+impl RequestSeries {
+    pub fn answered(&self, labels: Answered<'_>, secs: f64) {
+        use std::hash::BuildHasher;
+        let hash = self.hasher.hash_one(labels);
+        let room = {
+            let kept = self
+                .kept
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(series) = kept.get(&hash).filter(|k| k.labels() == labels) {
+                series.requests.increment(1);
+                series.duration.record(secs);
+                return;
+            }
+            kept.len() < KEPT_SERIES
+        };
+        let (requests, duration) = labels.register();
+        requests.increment(1);
+        duration.record(secs);
+        if !room {
+            return;
+        }
+        let mut kept = self
+            .kept
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if kept.len() < KEPT_SERIES {
+            kept.entry(hash).or_insert_with(|| KeptSeries {
+                surface: labels.surface,
+                route: labels.route.into(),
+                status: labels.status,
+                provider: labels.provider,
+                model: labels.model.into(),
+                requests,
+                duration,
+            });
+        }
+    }
+
+    /// Counts a model request in `kaeso_model_requests_in_flight` until what this returns is
+    /// dropped.
+    pub fn serving(&self) -> Serving {
+        let in_flight = self
+            .in_flight
+            .get_or_init(|| metrics::gauge!(MODEL_REQUESTS_IN_FLIGHT))
+            .clone();
+        in_flight.increment(1.0);
+        Serving(in_flight)
+    }
+}
+
 pub const REQUESTS: &str = "kaeso_requests_total";
 pub const REQUEST_DURATION: &str = "kaeso_request_duration_seconds";
 pub const TIME_TO_FIRST_BYTE: &str = "kaeso_time_to_first_byte_seconds";
@@ -358,21 +466,13 @@ pub fn describe() {
     metrics::gauge!(BUILD_INFO, "version" => env!("CARGO_PKG_VERSION")).set(1.0);
 }
 
-/// One model request being served, streams included, counted in
-/// `kaeso_model_requests_in_flight` until it is dropped.
+/// One model request being served, streams included; see [`RequestSeries::serving`].
 #[derive(Debug)]
-pub struct Serving(());
-
-impl Serving {
-    pub fn start() -> Serving {
-        metrics::gauge!(MODEL_REQUESTS_IN_FLIGHT).increment(1.0);
-        Serving(())
-    }
-}
+pub struct Serving(metrics::Gauge);
 
 impl Drop for Serving {
     fn drop(&mut self) {
-        metrics::gauge!(MODEL_REQUESTS_IN_FLIGHT).decrement(1.0);
+        self.0.decrement(1.0);
     }
 }
 
@@ -454,7 +554,10 @@ mod tests {
     use metrics_util::storage::AtomicBucket;
     use tokio_util::sync::CancellationToken;
 
-    use super::{ProviderSeries, REQUEST_DURATION, spawn_upkeep};
+    use super::{
+        Answered, KEPT_SERIES, ProviderSeries, REQUEST_DURATION, REQUESTS, RequestSeries,
+        spawn_upkeep,
+    };
 
     const DURATIONS: usize = 100_000;
 
@@ -519,6 +622,114 @@ mod tests {
         }
         assert_eq!(handle.render(), text, "a scrape takes nothing away");
         stop.cancel();
+    }
+
+    // The metrics after `count` counted every answer, in the order of their lines.
+    fn counted(answers: &[Answered<'_>], count: impl Fn(Answered<'_>, f64)) -> Vec<String> {
+        let recorder = metrics_exporter_prometheus::PrometheusBuilder::new()
+            .set_buckets(&[0.1, 1.0])
+            .unwrap()
+            .build_recorder();
+        metrics::with_local_recorder(&recorder, || {
+            for (n, answer) in answers.iter().enumerate() {
+                count(*answer, if n % 2 == 0 { 0.05 } else { 5.0 });
+            }
+        });
+        let text = recorder.handle().render();
+        let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+        lines.sort();
+        lines
+    }
+
+    fn registered_each_time(a: Answered<'_>, secs: f64) {
+        metrics::counter!(REQUESTS, "surface" => a.surface, "route" => a.route.to_owned(), "status" => a.status.to_string(), "provider" => a.provider, "model" => a.model.to_owned())
+            .increment(1);
+        metrics::histogram!(REQUEST_DURATION, "surface" => a.surface, "route" => a.route.to_owned())
+            .record(secs);
+    }
+
+    fn answered(model: &str) -> Answered<'_> {
+        Answered {
+            surface: "model_api",
+            route: "/v1/messages",
+            status: 200,
+            provider: "anthropic",
+            model,
+        }
+    }
+
+    #[test]
+    fn kept_series_count_what_series_registered_each_time_do_also_above_the_limit() {
+        let models: Vec<String> = (0..KEPT_SERIES + 20).map(|n| format!("m{n}")).collect();
+        let one = answered("claude-haiku-4-5");
+        let mut answers = vec![
+            one,
+            Answered { status: 429, ..one },
+            Answered {
+                route: "/v1/{kind}/\"x\"",
+                ..one
+            },
+            Answered {
+                provider: "",
+                model: "",
+                ..one
+            },
+            Answered {
+                provider: "custom",
+                model: "custom",
+                ..one
+            },
+            Answered {
+                surface: "other",
+                ..one
+            },
+        ];
+        answers.extend(models.iter().map(|m| answered(m)));
+        answers.extend(answers.clone());
+        let series = RequestSeries::default();
+        let kept = counted(&answers, |a, secs| series.answered(a, secs));
+        assert_eq!(series.kept.read().unwrap().len(), KEPT_SERIES);
+        assert!(kept.len() > KEPT_SERIES, "{}", kept.len());
+        assert!(kept == counted(&answers, registered_each_time));
+    }
+
+    #[test]
+    fn of_two_combinations_with_one_hash_each_is_counted_under_its_own_labels() {
+        use std::hash::BuildHasher;
+        let series = RequestSeries::default();
+        let (first, second) = (answered("claude-haiku-4-5"), answered("claude-opus-4-8"));
+        let answers = [first, second, second, first];
+        let kept = counted(&answers, |a, secs| {
+            series.answered(a, secs);
+            let mut kept = series.kept.write().unwrap();
+            if let Some(of_first) = kept.remove(&series.hasher.hash_one(first)) {
+                kept.insert(series.hasher.hash_one(second), of_first);
+            }
+        });
+        assert!(kept == counted(&answers, registered_each_time), "{kept:?}");
+    }
+
+    #[test]
+    fn requests_in_flight_are_counted_until_they_end() {
+        let recorder = metrics_exporter_prometheus::PrometheusBuilder::new().build_recorder();
+        let handle = recorder.handle();
+        metrics::with_local_recorder(&recorder, || {
+            let series = RequestSeries::default();
+            assert!(!handle.render().contains("in_flight"), "before the first");
+            let shown = |n: u8| {
+                let text = handle.render();
+                let line = format!("kaeso_model_requests_in_flight {n}\n");
+                assert!(text.contains(&line), "{n}: {text}");
+            };
+            let first = series.serving();
+            shown(1);
+            let second = series.serving();
+            shown(2);
+            drop(first);
+            shown(1);
+            drop(second);
+            shown(0);
+        });
     }
 
     #[test]

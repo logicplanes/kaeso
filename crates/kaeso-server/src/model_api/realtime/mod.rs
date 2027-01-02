@@ -419,7 +419,7 @@ async fn run<R: Relay>(
     let mut last = started;
     let mut checks = tokio::time::interval_at(started + CHECKS, CHECKS);
     let _held = state.in_flight.token();
-    let _serving = crate::metrics::Serving::start();
+    let _serving = state.request_series.serving();
     let cut = state.in_flight.cut();
     let mut end = End::Done;
     let mut client_closed = false;

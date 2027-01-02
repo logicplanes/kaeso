@@ -33,10 +33,11 @@ pub async fn within_request<F: Future<Output = Response>>(
     served: impl FnOnce(Request) -> F,
 ) -> Response {
     let id = RequestId::new();
+    let shown = id.to_string();
     req.extensions_mut().insert(id);
     let span = tracing::info_span!(
         "request",
-        request_id = %id,
+        request_id = %shown,
         method = %req.method(),
         route = tracing::field::Empty,
         org = tracing::field::Empty,
@@ -48,7 +49,7 @@ pub async fn within_request<F: Future<Output = Response>>(
         .scope(id, served(req).instrument(span.clone()))
         .await;
     span.record("status", response.status().as_u16());
-    if let Ok(value) = HeaderValue::from_str(&id.to_string()) {
+    if let Ok(value) = HeaderValue::try_from(shown) {
         response.headers_mut().insert(HEADER, value);
     }
     response
