@@ -81,6 +81,8 @@ Ist **Updates automatisch installieren** an, installiert die App ein Update, sob
 
 Die App nutzt den [Befehl `kaeso`](../cli/local.md), den sie mitbringt, daher kennen beide dieselben Installationen: Was Sie mit `kaeso up` einrichten, zeigt die App, und umgekehrt. In den Pfad Ihres Terminals legt die App `kaeso` nicht; [installieren Sie dafür den Befehl](../cli/install.md).
 
+Ein Kaeso, das Sie in der App eingerichtet haben, erreicht Server auf diesem Computer wie LM Studio oder Ollama erst, wenn Sie es mit dem Befehl `kaeso` [erlauben](model-servers.md#auf-dem-eigenen-computer).
+
 ## Instanz hinzufügen
 
 Eine Instanz ist eine Kaeso-Installation in der App.

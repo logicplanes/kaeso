@@ -13,6 +13,7 @@ use crate::i18n::tr;
 use crate::instances::Instance;
 use crate::output::{Cut, Reply};
 
+use super::computer::Access;
 use super::docker::Stopped;
 use super::install::{self, Install};
 use super::progress::Database;
@@ -654,6 +655,11 @@ pub(super) async fn status(ctx: &Ctx) -> Outcome<Reply> {
             )
         },
     ));
+    let access = Access::of(&install)?;
+    facts.push((
+        tr!("Local servers", "Lokale Server", "本机服务器"),
+        access.word(),
+    ));
     facts.push((
         tr!("Instance", "Instanz", "实例"),
         match &instance {
@@ -724,6 +730,7 @@ pub(super) async fn status(ctx: &Ctx) -> Outcome<Reply> {
     let mut data = install_json(&install, state, instance.as_ref());
     if let Some(object) = data.as_object_mut() {
         object.insert("services".to_owned(), services_json(&services));
+        object.insert("local_servers".to_owned(), json!(access.name()));
         object.insert("left_over".to_owned(), json!(left));
         object.insert("installing".to_owned(), json!(installing));
     }

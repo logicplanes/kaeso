@@ -59,6 +59,8 @@ This Kaeso answers only on your Mac, at an address such as `http://localhost:808
 
 The app and the [`kaeso` command](../cli/local.md) manage the same installs: one you made with `kaeso up` is in the app too, and the command knows the ones you set up here. In a terminal, `kaeso` keeps working with the [instance you chose](../cli/instance-list.md); `kaeso instance use local` switches to the new one. The app doesn't put `kaeso` on your terminal's path; [install the command](../cli/install.md) for that.
 
+A Kaeso you set up in the app can't reach servers on your Mac, such as LM Studio or Ollama, until you [allow it](model-servers.md#on-your-own-computer) with the `kaeso` command.
+
 ### Get Docker
 
 On a Mac without Docker, the app lists Docker Desktop, OrbStack and Colima. Each opens its website in your browser. Install one and open it, and the setup goes on by itself.

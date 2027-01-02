@@ -59,6 +59,8 @@ apps/desktop/scripts/package.sh
 
 应用和 [`kaeso` 命令](../cli/local.md)管理的是同一批安装：用 `kaeso up` 创建的也会出现在应用中，命令也能识别您在这里设置的。在终端中，`kaeso` 仍使用[您选择的实例](../cli/instance-list.md)；运行 `kaeso instance use local` 可切换到新的实例。应用不会把 `kaeso` 加入终端的路径；如需在终端中使用，请[安装该命令](../cli/install.md)。
 
+您在应用中设置的 Kaeso 无法访问这台 Mac 上的服务器（例如 LM Studio 或 Ollama），直到您用 `kaeso` 命令[允许它](model-servers.md#在您自己的电脑上)。
+
 ### 获取 Docker
 
 在没有 Docker 的 Mac 上，应用会列出 Docker Desktop、OrbStack 和 Colima。点按任意一项会在浏览器中打开其网站。安装并打开其中一款后，设置会自动继续。

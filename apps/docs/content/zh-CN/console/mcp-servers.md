@@ -16,7 +16,7 @@ order: 17
 6. 选择项目应提供的工具。只读工具已选中，破坏性工具会被标出。**自动批准工具变更**默认开启；如需审核服务器的每次变更，请关闭它。
 7. 选择使用该服务器的项目，然后选择**添加服务器**。所选工具会在这些项目中开启。
 
-私有网络中的地址只有在实例通过 `mcp_servers.allowed_networks` 允许该网络时才能使用（见[配置](../self-hosting/configuration.md)）。纯 `http` 只能在这些网络中使用。
+私有网络中的地址只有在实例通过 `mcp_servers.allowed_networks` 允许该网络时才能使用（见[配置](../self-hosting/configuration.md)）。纯 `http` 只能在这些网络中使用。对于您自己电脑上的服务器，`kaeso local servers on` 会允许其地址 `host.docker.internal`（[访问您电脑上的服务器](../cli/local.md#访问您电脑上的服务器)）。
 
 如果服务器的授权服务器既不接受客户端元数据文档，也不接受注册，对话框会要求输入客户端 ID；对机密客户端，还需输入其密钥。请在那里用重定向 URI `https://kaeso.example.com/oauth/upstream/callback` 注册 Kaeso。
 

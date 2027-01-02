@@ -22,6 +22,7 @@ use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::json::Body;
 use crate::platform::keys::{Party, creator, creator_of};
+use crate::platform::orgs::own_address::{self, Given};
 use crate::platform::pagination::{List, PageParams};
 use crate::platform::params::{Path, Query, id_param};
 use crate::platform::precondition::{IfMatch, etag};
@@ -367,22 +368,38 @@ fn url_problem(p: UrlProblem) -> ApiError {
 
 async fn checked_url(state: &AppState, raw: &str) -> ApiResult<url::Url> {
     let url = service::parse_url(raw).map_err(url_problem)?;
-    match service::reachability(state, &url).await {
-        Reachability::Allowed | Reachability::Unknown => Ok(url),
-        Reachability::Refused => {
-            let mut https = url.clone();
-            let public = url.scheme() == "http"
-                && https.set_scheme("https").is_ok()
-                && service::reachability(state, &https).await == Reachability::Allowed;
-            Err(ApiError::invalid(
+    let found = service::reachability(state, &url).await;
+    if found == Reachability::Refused && url.scheme() == "http" {
+        let mut https = url.clone();
+        if https.set_scheme("https").is_ok()
+            && service::reachability(state, &https).await == Reachability::Allowed
+        {
+            return Err(ApiError::invalid(
                 "url",
-                if public {
-                    "`url` uses `http` for a public address; use `https`."
-                } else {
-                    "`url` points to an address this install does not allow."
-                },
-            ))
+                "`url` uses `http` for a public address; use `https`.",
+            ));
         }
+    }
+    let own = own_address::refusal(
+        state.config.updates.installed_with,
+        &own_address::MCP_SERVERS,
+        &Given {
+            param: "url",
+            typed: raw,
+            url: &url,
+        },
+        found,
+        &state.mcp.reach_for(&url),
+        state.mcp.lookup(),
+    )
+    .await;
+    match (own, found) {
+        (Some(refusal), _) => Err(refusal),
+        (None, Reachability::Allowed | Reachability::Unknown) => Ok(url),
+        (None, Reachability::Refused) => Err(ApiError::invalid(
+            "url",
+            "`url` points to an address this install does not allow.",
+        )),
     }
 }
 

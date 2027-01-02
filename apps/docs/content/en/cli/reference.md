@@ -26,7 +26,7 @@ Prints the result as JSON on standard output and never asks a question ([JSON ou
 
 #### `--events`
 
-Flag · needs `--json` · for `up`, `down`, `restart`, `update` and `local remove`
+Flag · needs `--json` · for `up`, `down`, `restart`, `update`, `local servers` and `local remove`
 
 Prints one line of JSON for each thing that happens, for a program that shows the progress ([events](#events)).
 
@@ -433,9 +433,9 @@ These commands need Docker ([run Kaeso on your machine](local.md)). All but `kae
 
 #### `kaeso up [name]`
 
-Options: `--port`, `--version`, `--no-open`, `--no-use`, `--no-updater`
+Options: `--port`, `--version`, `--no-open`, `--no-use`, `--no-updater`, `--local-servers`
 
-Starts the install with that name, by default `local`, and Docker first when it isn't running. It also starts what is missing, and first clears away containers that an update left behind: it removes one whose service has another, and gives the only one its name back. The data stays. When an update broke off after a newer release than `compose.yaml` names had changed the databases, it goes on with that release, since an older one can't run on them. When you put an older `compose.yaml` back while a newer release runs, it starts the older one, unless a migration lies between the two. The first time, it installs Kaeso first, adds it to your list, makes it the current instance and opens the setup link. `--port` sets the port, by default the first free one from 8080, and `--version` the release, by default the newest stable one. `--no-open` only prints the setup link, `--no-use` keeps the current instance unless your list was empty, and `--no-updater` leaves the updater out.
+Starts the install with that name, by default `local`, and Docker first when it isn't running. It also starts what is missing, and first clears away containers that an update left behind: it removes one whose service has another, and gives the only one its name back. The data stays. When an update broke off after a newer release than `compose.yaml` names had changed the databases, it goes on with that release, since an older one can't run on them. When you put an older `compose.yaml` back while a newer release runs, it starts the older one, unless a migration lies between the two. The first time, it installs Kaeso first, adds it to your list, makes it the current instance and opens the setup link. `--port` sets the port, by default the first free one from 8080, and `--version` the release, by default the newest stable one. `--no-open` only prints the setup link, `--no-use` keeps the current instance unless your list was empty, and `--no-updater` leaves the updater out. `--local-servers` lets the new install [reach servers on your computer](local.md#reach-servers-on-your-computer); without it, the command asks on a terminal and otherwise leaves that off.
 
 #### `kaeso down`
 
@@ -447,7 +447,7 @@ Restarts the install, or only the services you name, such as `gateway`, and star
 
 #### `kaeso status`
 
-Shows whether the install runs, its address, version and folder, and the state of each service: the worst one when a service has several containers, and `missing` when it has none. When the install runs but isn't healthy, the command prints the same and ends with exit code 10, so a script can tell. A stopped or starting install ends with 0; with `--json`, `state` tells them apart. `left_over` lists containers that an update left behind, and `installing` names the release the updater installs while the install isn't whole.
+Shows whether the install runs, its address, version and folder, and the state of each service: the worst one when a service has several containers, and `missing` when it has none. When the install runs but isn't healthy, the command prints the same and ends with exit code 10, so a script can tell. A stopped or starting install ends with 0; with `--json`, `state` tells them apart. `left_over` lists containers that an update left behind, and `installing` names the release the updater installs while the install isn't whole. `local_servers` is `on`, `off` or, when `compose.override.yaml` was changed by hand, `by_hand`.
 
 #### `kaeso logs [service…]`
 
@@ -476,6 +476,10 @@ With `--json`, `update` names the newest stable release when it is newer than th
 #### `kaeso local check`
 
 Shows which Docker is on this machine, whether Kaeso can run in it, and the first free port from 8080. It starts nothing, answers within two seconds, and ends with 0 also when Kaeso can't run. With `--json`, `docker` has `state` (`running`, `stopped`, `missing` or `not_allowed`), `engine`, `version`, `compose`, `memory` and `free`. `found` lists the engines on this machine, and `problems` has a [`reason`](#events), `message` and `hint` for each.
+
+#### `kaeso local servers [on|off]`
+
+Lets the install's custom providers and MCP servers reach every server on your computer, or ends that, and restarts the gateway when the install runs ([reach servers on your computer](local.md#reach-servers-on-your-computer)). Without `on` or `off`, the command shows what is set. With `--json`, `local_servers` is `on`, `off` or `by_hand`, `host` the name to enter in addresses, and `address` the one address allowed.
 
 #### `kaeso local remove [name]`
 
@@ -575,7 +579,7 @@ A command that fails prints nothing on standard output and this object on standa
 
 ### Events
 
-`--events` is for programs that show what `kaeso up`, `down`, `restart`, `update` or `local remove` does. With it, everything goes to standard output, one JSON object per line:
+`--events` is for programs that show what `kaeso up`, `down`, `restart`, `update`, `local servers` or `local remove` does. With it, everything goes to standard output, one JSON object per line:
 
 ```bash
 kaeso --json --events up

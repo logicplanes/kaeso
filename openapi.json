@@ -44335,6 +44335,14 @@
           "message"
         ],
         "properties": {
+          "host": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For an address that names Kaeso's own container, such as `localhost`: the\nhost that leads to the computer Kaeso runs on, when Kaeso may reach it.",
+            "example": "host.docker.internal"
+          },
           "message": {
             "type": "string",
             "description": "What went wrong and what to do, for the person reading it.",

@@ -81,6 +81,8 @@ pnpm --filter kaeso-desktop app build
 
 应用使用它自带的 [`kaeso` 命令](../cli/local.md)，因此两者管理相同的部署：用 `kaeso up` 设置的部署会显示在应用中，反之亦然。应用不会把 `kaeso` 加入终端的路径；如需在终端中使用，请[安装该命令](../cli/install.md)。
 
+您在应用中设置的 Kaeso 无法访问这台电脑上的服务器（例如 LM Studio 或 Ollama），直到您用 `kaeso` 命令[允许它](model-servers.md#在您自己的电脑上)。
+
 ## 添加实例
 
 应用中的每个实例对应一个 Kaeso 部署。

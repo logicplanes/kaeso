@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
@@ -54,6 +54,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights } from "~/auth/session";
 import { docsPage } from "~/format/docs";
 import { dialectLabel } from "~/format/labels";
+import { CodeText } from "~/kaeso/code-text";
 import { serverMark } from "~/kaeso/providers";
 import { LoadFailed } from "~/features/org/load-failed";
 import { toast } from "~/shell/toast";
@@ -707,7 +708,7 @@ function SettingsFields({
         description={t("orgHome.custom.baseUrlHint", "Kaeso adds the format's path, such as /v1/chat/completions, to it.")}
         value={draft.base_url}
         onChange={(e) => set({ base_url: e.target.value })}
-        error={fieldError(error, "base_url")}
+        error={addressError(error)}
         placeholder={t("orgHome.custom.baseUrlPlaceholder", "https://llm.example.com")}
         maxLength={2048}
         inputMode="url"
@@ -884,12 +885,39 @@ function SoftwareChoice({ servers, value, onChoose }: { servers: readonly Server
   );
 }
 
+// Its sentences name an address or a command to copy.
+const addressError = (error: ApiError | null) => {
+  const text = fieldError(error, "base_url");
+  return text && <CodeText text={text} />;
+};
+
+const withHost = (address: string, host: string) =>
+  address.trim().replace(/^([a-z][a-z\d+.-]*:\/\/)?(\[[^\]]*\]|[^:/?#]*)/i, (_, scheme = "") => scheme + host);
+
+/** The address Kaeso can reach the same server at, taken over and tried with one press. */
+function WorkingAddress({ address, onUse }: { address: string; onUse: (address: string) => void }) {
+  const step = useStepDialog();
+  return (
+    <Button
+      size="sm"
+      className="max-w-full self-start"
+      onClick={() => {
+        onUse(address);
+        step?.advance();
+      }}
+    >
+      {t("orgHome.custom.useAddress", "Use {address}", { address })}
+    </Button>
+  );
+}
+
 export function AddCustomProviderDialog({ org, onClose }: { org: string; onClose: () => void }) {
   const rights = useOrgRights(org);
   const savesKey = rights.has("provider_credentials.create");
   const servers = useServers(org);
   const [software, setSoftware] = useState<string | null>(null);
   const [server, setServer] = useState({ base_url: "", key: "" });
+  const baseUrl = useRef<HTMLInputElement>(null);
   const [found, setFound] = useState<CustomProviderDetection>(NOTHING_FOUND);
   const [draft, setDraft] = useState<Draft>(() => draftOf(NOTHING_FOUND, false));
   const unsaved = useEdited([server, draft]);
@@ -974,17 +1002,29 @@ export function AddCustomProviderDialog({ org, onClose }: { org: string; onClose
           content: (
             <div className="flex flex-col gap-16">
               <ServerSoftware servers={servers} server={software} />
-              <Input
-                label={t("orgHome.custom.baseUrl", "Base URL")}
-                description={t("orgHome.custom.serverUrlHint", "The address you'd give an SDK; Kaeso drops /v1 and endpoint paths.")}
-                value={server.base_url}
-                onChange={(e) => changeServer({ base_url: e.target.value })}
-                error={fieldError(detection.error, "base_url")}
-                placeholder={placeholderFor(servers, software)}
-                maxLength={2048}
-                inputMode="url"
-                autoFocus
-              />
+              <div className="flex flex-col gap-12">
+                <Input
+                  ref={baseUrl}
+                  label={t("orgHome.custom.baseUrl", "Base URL")}
+                  description={t("orgHome.custom.serverUrlHint", "The address you'd give an SDK; Kaeso drops /v1 and endpoint paths.")}
+                  value={server.base_url}
+                  onChange={(e) => changeServer({ base_url: e.target.value })}
+                  error={addressError(detection.error)}
+                  placeholder={placeholderFor(servers, software)}
+                  maxLength={2048}
+                  inputMode="url"
+                  autoFocus
+                />
+                {detection.error?.host && (
+                  <WorkingAddress
+                    address={withHost(server.base_url, detection.error.host)}
+                    onUse={(base_url) => {
+                      baseUrl.current?.focus();
+                      changeServer({ base_url });
+                    }}
+                  />
+                )}
+              </div>
               <Input
                 secret
                 label={t("orgHome.custom.key", "API key")}

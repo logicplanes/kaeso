@@ -461,11 +461,19 @@ async fn a_name_that_resolves_to_a_private_address_is_refused_unless_the_instanc
     let owner = closed.setup().await;
     let mock = MockProvider::start().await;
     let port = mock.base_url.rsplit(':').next().unwrap().to_owned();
-    for base_url in [
-        format!("https://localhost:{port}"),
-        format!("http://localhost:{port}"),
-        mock.base_url.clone(),
-        "https://10.0.0.8".to_owned(),
+    let itself = |host: &str| {
+        format!(
+            "`{host}` is Kaeso itself; enter an address that is public or in `KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS`."
+        )
+    };
+    for (base_url, message) in [
+        (format!("https://localhost:{port}"), itself("localhost")),
+        (format!("http://localhost:{port}"), itself("localhost")),
+        (mock.base_url.clone(), itself("127.0.0.1")),
+        (
+            "https://10.0.0.8".to_owned(),
+            "`base_url` points to an address this install does not allow.".to_owned(),
+        ),
     ] {
         let r = add_provider(
             &closed,
@@ -479,10 +487,7 @@ async fn a_name_that_resolves_to_a_private_address_is_refused_unless_the_instanc
             "{base_url}: {:?}",
             r.body
         );
-        assert_eq!(
-            r.body["error"]["message"],
-            "`base_url` points to an address this install does not allow."
-        );
+        assert_eq!(r.body["error"]["message"], message);
     }
     let everything = App::start_with(
         &s,
@@ -2530,8 +2535,35 @@ async fn detection_checks_the_settings_it_is_given_and_says_what_to_fix() {
     assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
     assert_eq!(
         r.body["error"]["message"],
-        "`base_url` points to an address this install does not allow."
+        "`127.0.0.1` is Kaeso itself; enter an address that is public or in `KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS`."
     );
+}
+
+#[tokio::test]
+async fn a_kaeso_on_somebodys_own_computer_says_how_to_reach_the_servers_there() {
+    let s = TestServices::start().await;
+    let app = App::start_with(&s, &[("KAESO_UPDATES_INSTALLED_WITH", "local")]).await;
+    let owner = app.setup().await;
+    for (typed, then) in [
+        (
+            "http://127.0.0.1:1234",
+            "enter `http://host.docker.internal:1234`",
+        ),
+        ("localhost:1234", "enter `host.docker.internal:1234`"),
+        ("http://host.docker.internal:1234", "try again"),
+    ] {
+        let r = detect(&app, &owner, json!({ "base_url": typed })).await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{typed}: {:?}", r.body);
+        assert_eq!(r.body["error"]["param"], "base_url", "{typed}");
+        assert_eq!(
+            r.body["error"]["message"],
+            format!(
+                "Let Kaeso reach this computer's servers with `kaeso local servers on`, then {then}."
+            ),
+            "{typed}"
+        );
+        assert_eq!(r.body["error"]["host"], Value::Null, "{typed}");
+    }
 }
 
 #[tokio::test]

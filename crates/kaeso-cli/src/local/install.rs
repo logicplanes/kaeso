@@ -207,9 +207,75 @@ pub(super) fn env_file(settings: &Settings) -> String {
     lines.join("\n") + "\n"
 }
 
-// Only this machine reaches a local install: it answers in plain HTTP.
-pub(super) fn override_file(port: u16) -> String {
-    format!("services:\n  caddy:\n    ports: !override\n      - \"127.0.0.1:{port}:80\"\n")
+// What Docker calls the computer its containers run on.
+pub(super) const COMPUTER: &str = "host.docker.internal";
+pub(super) const MAPPING: &str = "host.docker.internal:host-gateway";
+pub(super) const NETWORKS: [&str; 2] = [
+    "KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS",
+    "KAESO_MCP_SERVERS_ALLOWED_NETWORKS",
+];
+
+// This computer as the gateway reaches it: its one address, and whether the gateway has to be told
+// the name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Computer {
+    pub(super) address: Ipv4Addr,
+    pub(super) mapped: bool,
+}
+
+impl Computer {
+    pub(super) fn lines(&self) -> String {
+        let address = self.address;
+        let mut lines = "  gateway:\n    environment:\n".to_owned();
+        for setting in NETWORKS {
+            lines.push_str(&format!("      {setting}: {address}/32\n"));
+        }
+        if self.mapped {
+            lines.push_str(&format!("    extra_hosts:\n      - {MAPPING}\n"));
+        }
+        lines
+    }
+}
+
+// An install's compose.override.yaml, as long as it is the one kaeso wrote.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Override {
+    pub(super) port: u16,
+    pub(super) computer: Option<Computer>,
+}
+
+impl Override {
+    // Only this machine reaches a local install: it answers in plain HTTP.
+    pub(super) fn text(&self) -> String {
+        let port = self.port;
+        let computer = self.computer.as_ref().map(Computer::lines);
+        format!(
+            "services:\n  caddy:\n    ports: !override\n      - \"127.0.0.1:{port}:80\"\n{}",
+            computer.unwrap_or_default()
+        )
+    }
+
+    pub(super) fn parse(text: &str) -> Option<Override> {
+        let between = |before: &str, after: &str| {
+            let (_, rest) = text.split_once(before)?;
+            rest.split_once(after).map(|(value, _)| value)
+        };
+        let computer = between(NETWORKS[0], "/32").and_then(|found| {
+            Some(Computer {
+                address: found.trim_start_matches(": ").parse().ok()?,
+                mapped: text.contains(MAPPING),
+            })
+        });
+        let found = Override {
+            port: between("\"127.0.0.1:", ":80\"")?.parse().ok()?,
+            computer,
+        };
+        (found.text() == text).then_some(found)
+    }
+
+    pub(super) fn reaching(self, computer: Option<Computer>) -> Override {
+        Override { computer, ..self }
+    }
 }
 
 // Its console then names this command for updates instead of the installer. A release whose compose.yaml doesn't hand the
@@ -419,10 +485,62 @@ mod tests {
 
     #[test]
     fn the_port_override_only_listens_on_this_machine() {
+        let file = Override {
+            port: 8081,
+            computer: None,
+        };
         assert_eq!(
-            override_file(8081),
+            file.text(),
             "services:\n  caddy:\n    ports: !override\n      - \"127.0.0.1:8081:80\"\n"
         );
+    }
+
+    #[test]
+    fn the_override_allows_this_computer_s_one_address_and_nothing_else() {
+        let file = Override {
+            port: 8080,
+            computer: Some(Computer {
+                address: Ipv4Addr::new(172, 17, 0, 1),
+                mapped: true,
+            }),
+        };
+        assert_eq!(
+            file.text(),
+            "services:\n  caddy:\n    ports: !override\n      - \"127.0.0.1:8080:80\"\n  gateway:\n    environment:\n      KAESO_CUSTOM_PROVIDERS_ALLOWED_NETWORKS: 172.17.0.1/32\n      KAESO_MCP_SERVERS_ALLOWED_NETWORKS: 172.17.0.1/32\n    extra_hosts:\n      - host.docker.internal:host-gateway\n"
+        );
+    }
+
+    #[test]
+    fn an_override_is_read_back_only_as_kaeso_wrote_it() {
+        let address = Ipv4Addr::new(192, 168, 5, 2);
+        for computer in [None, Some(false), Some(true)] {
+            let computer = computer.map(|mapped| Computer { address, mapped });
+            let file = Override {
+                port: 8080,
+                computer,
+            };
+            let text = file.text();
+            assert_eq!(Override::parse(&text), Some(file));
+            for changed in [
+                format!("# mine\n{text}"),
+                format!("{text}  postgres:\n    restart: always\n"),
+                text.replace("127.0.0.1", "0.0.0.0"),
+                text.replace("caddy", "gateway"),
+            ] {
+                assert_eq!(Override::parse(&changed), None, "{changed}");
+            }
+        }
+        let wider = Override {
+            port: 8080,
+            computer: Some(Computer {
+                address,
+                mapped: false,
+            }),
+        }
+        .text()
+        .replace("5.2/32\n    ", "5.2/32,10.0.0.0/8\n    ");
+        assert_eq!(Override::parse(&wider), None);
+        assert_eq!(Override::parse(""), None);
     }
 
     #[test]

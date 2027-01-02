@@ -750,6 +750,69 @@ describe("custom providers", () => {
     expect(requests("POST", LIST)).toEqual([]);
   });
 
+  it("takes over the address that works for a server on this computer with one press and detects again", async () => {
+    signedIn();
+    withCustom([]);
+    on(
+      "POST",
+      DETECT,
+      apiError(400, "invalid_request", "`127.0.0.1` is Kaeso's own container; enter `http://host.docker.internal:1234` instead.", {
+        param: "base_url",
+        host: "host.docker.internal",
+      }),
+    );
+    const { user } = await renderApp(PATH);
+
+    await user.click(await screen.findByRole("button", { name: "Add custom provider" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add custom provider" });
+    await pickSoftware(user, dialog);
+    const url = () => within(dialog).getByRole("textbox", { name: "Base URL" });
+    await fill(user, url(), "http://127.0.0.1:1234/v1");
+    await user.click(within(dialog).getByRole("button", { name: "Detect settings" }));
+
+    await waitFor(() => expect(url()).toHaveAccessibleDescription(/is Kaeso's own container/));
+    expect(within(dialog).getByText("127.0.0.1", { selector: "code" })).toBeInTheDocument();
+    const use = within(dialog).getByRole("button", { name: "Use http://host.docker.internal:1234/v1" });
+    await user.clear(url());
+    await fill(user, url(), "localhost:1234");
+    expect(use).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Detect settings" }));
+    const again = await within(dialog).findByRole("button", { name: "Use host.docker.internal:1234" });
+
+    on("POST", DETECT, detected({ base_url: "http://host.docker.internal:1234/" }));
+    await user.click(again);
+
+    await waitFor(() => expect(dialog).toHaveAccessibleDescription("Step 3 of 3"));
+    expect(requests("POST", DETECT).at(-1)?.body).toMatchObject({ base_url: "host.docker.internal:1234" });
+    expect(requests("POST", LIST)).toEqual([]);
+  });
+
+  it("offers no other address when Kaeso may not reach this computer's servers", async () => {
+    signedIn();
+    withCustom([]);
+    on(
+      "POST",
+      DETECT,
+      apiError(
+        400,
+        "invalid_request",
+        "Let Kaeso reach this computer's servers with `kaeso local servers on`, then enter `http://host.docker.internal:1234`.",
+        { param: "base_url" },
+      ),
+    );
+    const { user } = await renderApp(PATH);
+
+    await user.click(await screen.findByRole("button", { name: "Add custom provider" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add custom provider" });
+    await pickSoftware(user, dialog);
+    const url = within(dialog).getByRole("textbox", { name: "Base URL" });
+    await fill(user, url, "http://localhost:1234");
+    await user.click(within(dialog).getByRole("button", { name: "Detect settings" }));
+
+    await waitFor(() => expect(url).toHaveAccessibleDescription(/kaeso local servers on/));
+    expect(within(dialog).queryByRole("button", { name: /^Use / })).not.toBeInTheDocument();
+  });
+
   it("takes an id typed by hand, explains each key style and clears a refusal once the field changes", async () => {
     signedIn();
     withCustom([]);
@@ -911,6 +974,23 @@ describe("custom providers", () => {
     await waitFor(() => expect(name).not.toHaveAccessibleDescription(/1 to 100 characters/));
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit Research vLLM" })).not.toBeInTheDocument());
+  });
+
+  it("draws the address to enter as code when an edit's base URL is refused", async () => {
+    signedIn();
+    withCustom([customProvider()]);
+    on("PATCH", ONE, apiError(400, "invalid_request", "`localhost` is Kaeso's own container; enter `host.docker.internal` instead.", { param: "base_url" }));
+    const { user } = await renderApp(PATH);
+
+    await user.click(await screen.findByRole("button", { name: "Actions for Research vLLM" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Research vLLM" });
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    expect(await within(dialog).findByText("host.docker.internal", { selector: "code" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("textbox", { name: "Base URL" })).toHaveAccessibleDescription(
+      /localhost is Kaeso's own container; enter host\.docker\.internal instead\.$/,
+    );
   });
 
   it("shows in a provider's sheet its server, how it is called and what else it serves, and closes it again", async () => {

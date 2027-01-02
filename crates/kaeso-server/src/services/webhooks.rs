@@ -95,7 +95,11 @@ impl Http {
         }
     }
 
-    fn reach_for(&self, url: &Url) -> Reach {
+    pub fn lookup(&self) -> &Lookup {
+        &self.lookup
+    }
+
+    pub fn reach_for(&self, url: &Url) -> Reach {
         if url.scheme() == "https" {
             self.reach.clone()
         } else {

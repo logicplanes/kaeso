@@ -26,7 +26,7 @@ Gibt das Ergebnis als JSON auf der Standardausgabe aus und stellt nie eine Frage
 
 #### `--events`
 
-Schalter · braucht `--json` · für `up`, `down`, `restart`, `update` und `local remove`
+Schalter · braucht `--json` · für `up`, `down`, `restart`, `update`, `local servers` und `local remove`
 
 Gibt für alles, was geschieht, eine Zeile JSON aus, für ein Programm, das den Fortschritt zeigt ([Ereignisse](#ereignisse)).
 
@@ -433,9 +433,9 @@ Diese Befehle brauchen Docker ([Kaeso auf Ihrem Rechner betreiben](local.md)). A
 
 #### `kaeso up [Name]`
 
-Optionen: `--port`, `--version`, `--no-open`, `--no-use`, `--no-updater`
+Optionen: `--port`, `--version`, `--no-open`, `--no-use`, `--no-updater`, `--local-servers`
 
-Startet die Installation mit diesem Namen, ohne Angabe `local`, und vorher Docker, wenn es nicht läuft. Der Befehl startet auch, was fehlt, und räumt zuvor Container auf, die ein Update zurückgelassen hat: Er entfernt einen, dessen Dienst einen weiteren hat, und gibt dem einzigen seinen Namen zurück. Die Daten bleiben. Ist ein Update abgebrochen, nachdem ein neueres Release als das in der `compose.yaml` die Datenbanken umgestellt hatte, macht er mit diesem Release weiter, denn ein älteres läuft nicht darauf. Legen Sie eine ältere `compose.yaml` zurück, während ein neueres Release läuft, startet der Befehl das ältere, sofern keine Migration dazwischenliegt. Beim ersten Mal installiert der Befehl Kaeso zuerst, fügt es Ihrer Liste hinzu, macht es zur aktuellen Instanz und öffnet den Einrichtungslink. `--port` setzt den Port, ohne Angabe den ersten freien ab 8080, und `--version` das Release, ohne Angabe das neueste stabile. `--no-open` gibt den Einrichtungslink nur aus, `--no-use` behält die aktuelle Instanz bei, außer Ihre Liste war leer, und `--no-updater` lässt den Updater weg.
+Startet die Installation mit diesem Namen, ohne Angabe `local`, und vorher Docker, wenn es nicht läuft. Der Befehl startet auch, was fehlt, und räumt zuvor Container auf, die ein Update zurückgelassen hat: Er entfernt einen, dessen Dienst einen weiteren hat, und gibt dem einzigen seinen Namen zurück. Die Daten bleiben. Ist ein Update abgebrochen, nachdem ein neueres Release als das in der `compose.yaml` die Datenbanken umgestellt hatte, macht er mit diesem Release weiter, denn ein älteres läuft nicht darauf. Legen Sie eine ältere `compose.yaml` zurück, während ein neueres Release läuft, startet der Befehl das ältere, sofern keine Migration dazwischenliegt. Beim ersten Mal installiert der Befehl Kaeso zuerst, fügt es Ihrer Liste hinzu, macht es zur aktuellen Instanz und öffnet den Einrichtungslink. `--port` setzt den Port, ohne Angabe den ersten freien ab 8080, und `--version` das Release, ohne Angabe das neueste stabile. `--no-open` gibt den Einrichtungslink nur aus, `--no-use` behält die aktuelle Instanz bei, außer Ihre Liste war leer, und `--no-updater` lässt den Updater weg. `--local-servers` lässt die neue Installation [Server auf Ihrem Computer erreichen](local.md#server-auf-ihrem-computer-erreichen); ohne die Option fragt der Befehl in einem Terminal und lässt es sonst aus.
 
 #### `kaeso down`
 
@@ -447,7 +447,7 @@ Startet die Installation neu oder nur die genannten Dienste, etwa `gateway`, und
 
 #### `kaeso status`
 
-Zeigt, ob die Installation läuft, ihre Adresse, ihre Version, ihren Ordner und den Zustand jedes Dienstes: den schlechtesten, wenn ein Dienst mehrere Container hat, und `missing` in JSON, wenn er keinen hat. Läuft die Installation, ist aber gestört, gibt der Befehl dasselbe aus und endet mit dem Exit-Code 10, damit ein Skript es erkennt. Eine angehaltene oder startende Installation endet mit 0; mit `--json` unterscheidet sie `state`. `left_over` nennt Container, die ein Update zurückgelassen hat, und `installing` das Release, das der Updater installiert, solange die Installation nicht vollständig ist.
+Zeigt, ob die Installation läuft, ihre Adresse, ihre Version, ihren Ordner und den Zustand jedes Dienstes: den schlechtesten, wenn ein Dienst mehrere Container hat, und `missing` in JSON, wenn er keinen hat. Läuft die Installation, ist aber gestört, gibt der Befehl dasselbe aus und endet mit dem Exit-Code 10, damit ein Skript es erkennt. Eine angehaltene oder startende Installation endet mit 0; mit `--json` unterscheidet sie `state`. `left_over` nennt Container, die ein Update zurückgelassen hat, und `installing` das Release, das der Updater installiert, solange die Installation nicht vollständig ist. `local_servers` ist `on`, `off` oder, wenn die `compose.override.yaml` von Hand geändert wurde, `by_hand`.
 
 #### `kaeso logs [Dienst…]`
 
@@ -476,6 +476,10 @@ Mit `--json` nennt `update` das neueste stabile Release, wenn es neuer ist als d
 #### `kaeso local check`
 
 Zeigt, welches Docker auf diesem Rechner ist, ob Kaeso darin laufen kann und welcher Port ab 8080 als erster frei ist. Der Befehl startet nichts, antwortet innerhalb von zwei Sekunden und endet auch dann mit 0, wenn Kaeso nicht laufen kann. Mit `--json` enthält `docker` die Felder `state` (`running`, `stopped`, `missing` oder `not_allowed`), `engine`, `version`, `compose`, `memory` und `free`. `found` listet die Docker-Engines dieses Rechners auf, und `problems` enthält zu jedem Problem [`reason`](#ereignisse), `message` und `hint`.
+
+#### `kaeso local servers [on|off]`
+
+Lässt die eigenen Anbieter und MCP-Server der Installation jeden Server auf Ihrem Computer erreichen oder beendet das, und startet das Gateway neu, wenn die Installation läuft ([Server auf Ihrem Computer erreichen](local.md#server-auf-ihrem-computer-erreichen)). Ohne `on` oder `off` zeigt der Befehl, was eingestellt ist. Mit `--json` ist `local_servers` `on`, `off` oder `by_hand`, `host` der Name für Adressen und `address` die eine erlaubte Adresse.
 
 #### `kaeso local remove [Name]`
 
@@ -575,7 +579,7 @@ Ein fehlgeschlagener Befehl gibt nichts auf der Standardausgabe aus und dieses O
 
 ### Ereignisse
 
-`--events` ist für Programme, die zeigen, was `kaeso up`, `down`, `restart`, `update` oder `local remove` tut. Damit geht alles auf die Standardausgabe, ein JSON-Objekt je Zeile:
+`--events` ist für Programme, die zeigen, was `kaeso up`, `down`, `restart`, `update`, `local servers` oder `local remove` tut. Damit geht alles auf die Standardausgabe, ein JSON-Objekt je Zeile:
 
 ```bash
 kaeso --json --events up
