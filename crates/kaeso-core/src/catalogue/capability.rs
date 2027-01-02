@@ -1,3 +1,6 @@
+use std::borrow::Cow;
+use std::sync::Arc;
+
 use kaeso_kpp::{
     Block, Capabilities, DialectId, GenerateRequest, Modality, ModelFeature, ModelInfo,
     ModelPrices, OutputSpec, ReasoningEffort, ReasoningMode, Request, ToolChoice,
@@ -5,7 +8,8 @@ use kaeso_kpp::{
 
 use kaeso_codecs::cross::reasoning_map;
 use kaeso_codecs::openai_responses::{
-    PERSISTENT_EFFORT, apply_effort_changes, settle_persistent_effort,
+    PERSISTENT_EFFORT, apply_effort_changes, changes_effort, changes_to_persistent_effort,
+    settle_persistent_effort,
 };
 use sha2::{Digest, Sha256};
 
@@ -129,17 +133,52 @@ impl Plan {
         if !apply_effort_changes(g) {
             return Ok(());
         }
-        let field = reasoning_param(g, ingress, "effort");
-        self.left_out.retain(|name| name != field);
-        self.adapted.retain(|name| name != field);
-        self.left_out.extend(leave_out_reasoning(g, ingress, eff));
-        self.adapted.extend(nearest_effort(g, ingress, eff));
-        self.adapted.extend(lowest_effort_for_off(g, ingress, eff));
-        match g.reasoning.as_ref().and_then(|r| r.effort.as_ref()) {
-            Some(effort) => check_effort(g, effort, ingress, eff),
-            None => Ok(()),
-        }
+        in_place(g, |g| {
+            let field = reasoning_param(g, ingress, "effort");
+            self.left_out.retain(|name| name != field);
+            self.adapted.retain(|name| name != field);
+            self.left_out.extend(leave_out_reasoning(g, ingress, eff));
+            self.adapted.extend(nearest_effort(g, ingress, eff));
+            self.adapted.extend(lowest_effort_for_off(g, ingress, eff));
+            match g.reasoning.as_ref().and_then(|r| r.effort.as_ref()) {
+                Some(effort) => check_effort(g, effort, ingress, eff),
+                None => Ok(()),
+            }
+        })
     }
+}
+
+/// A generation on its way to a provider: the app's own, copied by the first step that changes it.
+pub type Sent<'a> = Cow<'a, GenerateRequest>;
+
+fn in_place<T>(g: &mut GenerateRequest, fit: impl FnOnce(&mut Sent<'_>) -> T) -> T {
+    let mut sent = Cow::Owned(std::mem::take(g));
+    let done = fit(&mut sent);
+    *g = sent.into_owned();
+    done
+}
+
+/// Runs `fit` over the generation or token count in `req`, which others may hold too: what `fit`
+/// changes is changed in a copy that takes its place, and nothing is copied when it changes
+/// nothing. `None` for a request of another kind.
+pub fn fit_shared<T>(req: &mut Arc<Request>, fit: impl FnOnce(&mut Sent<'_>) -> T) -> Option<T> {
+    if let Some(own) = Arc::get_mut(req) {
+        return match own {
+            Request::Generate(g) | Request::CountTokens(g) => Some(in_place(g, fit)),
+            _ => None,
+        };
+    }
+    let (g, kind): (_, fn(GenerateRequest) -> Request) = match &**req {
+        Request::Generate(g) => (g, Request::Generate),
+        Request::CountTokens(g) => (g, Request::CountTokens),
+        _ => return None,
+    };
+    let mut sent = Cow::Borrowed(g);
+    let done = fit(&mut sent);
+    if let Cow::Owned(changed) = sent {
+        *req = Arc::new(kind(changed));
+    }
+    Some(done)
 }
 
 // OpenAI's API reads the items that change the effort in the conversation, and a custom provider
@@ -229,33 +268,152 @@ pub fn cannot_estimate(eff: &Effective) -> Unsupported {
     )
 }
 
+/// Fits `req` to a model and says how it is sent.
+///
+/// # Errors
+///
+/// When the model can't do what the request asks for.
 pub fn prepare(
     req: &mut Request,
     ingress: DialectId,
     eff: &Effective,
 ) -> Result<Plan, Unsupported> {
-    if let Request::Generate(g) | Request::CountTokens(g) = req {
-        if eff.provider.custom().is_none() {
-            settle_persistent_effort(g);
+    match req {
+        Request::Generate(g) => in_place(g, |g| fit_generation(g, ingress, eff)),
+        Request::CountTokens(g) => in_place(g, |g| fit_count(g, ingress, eff)),
+        other => plan_other(other, ingress, eff),
+    }
+}
+
+/// [`prepare`] for a request others hold too, as [`fit_shared`] does it.
+///
+/// # Errors
+///
+/// As [`prepare`].
+pub fn prepare_shared(
+    req: &mut Arc<Request>,
+    ingress: DialectId,
+    eff: &Effective,
+) -> Result<Plan, Unsupported> {
+    let counts = matches!(**req, Request::CountTokens(_));
+    let fitted = fit_shared(req, |g| {
+        if counts {
+            fit_count(g, ingress, eff)
+        } else {
+            fit_generation(g, ingress, eff)
         }
-        if !reads_effort_changes(eff) {
-            apply_effort_changes(g);
+    });
+    fitted.unwrap_or_else(|| plan_other(req, ingress, eff))
+}
+
+fn effort_of_the_conversation(g: &mut Sent<'_>, eff: &Effective) {
+    if eff.provider.custom().is_none() && changes_to_persistent_effort(g) {
+        settle_persistent_effort(g.to_mut());
+    }
+    if !reads_effort_changes(eff) && changes_effort(g) {
+        apply_effort_changes(g.to_mut());
+    }
+}
+
+struct Claude {
+    adaptive_thinking: Option<bool>,
+    thinking_binding: Option<bool>,
+}
+
+impl Claude {
+    fn of(eff: &Effective) -> Claude {
+        let speaks_it = eff
+            .provider
+            .dialects()
+            .contains(&DialectId::AnthropicMessages);
+        Claude {
+            adaptive_thinking: eff.fields.adaptive_thinking.filter(|_| speaks_it),
+            thinking_binding: eff.fields.thinking_binding.filter(|_| speaks_it),
         }
     }
+}
+
+fn takes_xhigh(eff: &Effective) -> bool {
+    eff.fields.efforts.iter().flatten().any(|e| e == "xhigh")
+}
+
+fn fit_generation(
+    g: &mut Sent<'_>,
+    ingress: DialectId,
+    eff: &Effective,
+) -> Result<Plan, Unsupported> {
+    effort_of_the_conversation(g, eff);
+    refuse_decision_only(eff)?;
+    let Claude {
+        adaptive_thinking,
+        thinking_binding,
+    } = Claude::of(eff);
+    let mut adapted = adaptive_to_budget(g, ingress, eff);
+    adapted.extend(budget_to_adaptive(g, ingress, eff));
+    let mut left_out = leave_out_reasoning(g, ingress, eff);
+    left_out.extend(leave_out_sampling(g, ingress, eff));
+    adapted.extend(nearest_effort(g, ingress, eff));
+    adapted.extend(lowest_effort_for_off(g, ingress, eff));
+    adapted.extend(fit_end_user(g, ingress, eff));
+    adapted.extend(fit_output_limit(g, ingress, eff));
+    adapted.extend(schema_by_instruction(g, ingress, eff));
+    check_generation(g, ingress, eff)?;
+    let dialect = eff.dialect;
+    if dialect == DialectId::AnthropicMessages
+        && g.sampling.max_output_tokens.is_none()
+        && let Some(limit) = eff.fields.output_limit
+    {
+        g.to_mut().sampling.max_output_tokens = Some(u32::try_from(limit).unwrap_or(u32::MAX));
+    }
+    Ok(Plan {
+        dialect,
+        adaptive_thinking,
+        thinking_binding,
+        reasoning: eff.fields.reasoning,
+        xhigh_effort: takes_xhigh(eff),
+        left_out,
+        adapted,
+        estimates_count: false,
+    })
+}
+
+fn fit_count(g: &mut Sent<'_>, ingress: DialectId, eff: &Effective) -> Result<Plan, Unsupported> {
+    effort_of_the_conversation(g, eff);
+    refuse_decision_only(eff)?;
+    refuse_transcriber(eff, None)?;
+    let counts = eff.provider.count_tokens_for(eff.dialect);
+    let Claude {
+        adaptive_thinking,
+        thinking_binding,
+    } = Claude::of(eff);
+    let mut adapted = adaptive_to_budget(g, ingress, eff);
+    adapted.extend(budget_to_adaptive(g, ingress, eff));
+    let left_out = leave_out_reasoning(g, ingress, eff);
+    adapted.extend(nearest_effort(g, ingress, eff));
+    adapted.extend(lowest_effort_for_off(g, ingress, eff));
+    adapted.extend(fit_end_user(g, ingress, eff));
+    check_generation(g, ingress, eff)?;
+    let estimates_count = counts.is_none();
+    if estimates_count {
+        if !crate::estimate::estimable(g) {
+            return Err(cannot_estimate(eff));
+        }
+        adapted.push(COUNT_ESTIMATED.to_owned());
+    }
+    Ok(Plan {
+        dialect: counts.unwrap_or(eff.dialect),
+        adaptive_thinking,
+        thinking_binding,
+        reasoning: eff.fields.reasoning,
+        xhigh_effort: takes_xhigh(eff),
+        left_out,
+        adapted,
+        estimates_count,
+    })
+}
+
+fn plan_other(req: &Request, ingress: DialectId, eff: &Effective) -> Result<Plan, Unsupported> {
     let name = eff.model_id.as_str();
-    let adaptive_thinking = eff
-        .provider
-        .dialects()
-        .contains(&DialectId::AnthropicMessages)
-        .then_some(eff.fields.adaptive_thinking)
-        .flatten();
-    let thinking_binding = eff
-        .provider
-        .dialects()
-        .contains(&DialectId::AnthropicMessages)
-        .then_some(eff.fields.thinking_binding)
-        .flatten();
-    let xhigh_effort = eff.fields.efforts.iter().flatten().any(|e| e == "xhigh");
     match req {
         Request::Embed(_) => {
             refuse_decision_only(eff)?;
@@ -288,65 +446,6 @@ pub fn prepare(
                 left_out: Vec::new(),
                 adapted: Vec::new(),
                 estimates_count: false,
-            })
-        }
-        Request::Generate(g) => {
-            refuse_decision_only(eff)?;
-            let mut adapted = adaptive_to_budget(g, ingress, eff);
-            adapted.extend(budget_to_adaptive(g, ingress, eff));
-            let mut left_out = leave_out_reasoning(g, ingress, eff);
-            left_out.extend(leave_out_sampling(g, ingress, eff));
-            adapted.extend(nearest_effort(g, ingress, eff));
-            adapted.extend(lowest_effort_for_off(g, ingress, eff));
-            adapted.extend(fit_end_user(g, ingress, eff));
-            adapted.extend(fit_output_limit(g, ingress, eff));
-            adapted.extend(schema_by_instruction(g, ingress, eff));
-            check_generation(g, ingress, eff)?;
-            let dialect = eff.dialect;
-            if dialect == DialectId::AnthropicMessages && g.sampling.max_output_tokens.is_none() {
-                g.sampling.max_output_tokens = eff
-                    .fields
-                    .output_limit
-                    .map(|l| u32::try_from(l).unwrap_or(u32::MAX));
-            }
-            Ok(Plan {
-                dialect,
-                adaptive_thinking,
-                thinking_binding,
-                reasoning: eff.fields.reasoning,
-                xhigh_effort,
-                left_out,
-                adapted,
-                estimates_count: false,
-            })
-        }
-        Request::CountTokens(g) => {
-            refuse_decision_only(eff)?;
-            refuse_transcriber(eff, None)?;
-            let counts = eff.provider.count_tokens_for(eff.dialect);
-            let mut adapted = adaptive_to_budget(g, ingress, eff);
-            adapted.extend(budget_to_adaptive(g, ingress, eff));
-            let left_out = leave_out_reasoning(g, ingress, eff);
-            adapted.extend(nearest_effort(g, ingress, eff));
-            adapted.extend(lowest_effort_for_off(g, ingress, eff));
-            adapted.extend(fit_end_user(g, ingress, eff));
-            check_generation(g, ingress, eff)?;
-            let estimates_count = counts.is_none();
-            if estimates_count {
-                if !crate::estimate::estimable(g) {
-                    return Err(cannot_estimate(eff));
-                }
-                adapted.push(COUNT_ESTIMATED.to_owned());
-            }
-            Ok(Plan {
-                dialect: counts.unwrap_or(eff.dialect),
-                adaptive_thinking,
-                thinking_binding,
-                reasoning: eff.fields.reasoning,
-                xhigh_effort,
-                left_out,
-                adapted,
-                estimates_count,
             })
         }
         Request::Image(r) => {
@@ -739,30 +838,33 @@ fn media_plan(dialect: DialectId) -> Plan {
 
 // Claude Code and Codex send an effort, and Claude Code adaptive thinking, to every model with
 // no switch per model; refusing them would make every model without effort levels unusable.
-fn leave_out_reasoning(
-    g: &mut GenerateRequest,
-    ingress: DialectId,
-    eff: &Effective,
-) -> Vec<String> {
+fn leave_out_reasoning(g: &mut Sent<'_>, ingress: DialectId, eff: &Effective) -> Vec<String> {
     let mut left_out = Vec::new();
-    let effort_field = reasoning_param(g, ingress, "effort");
-    let reasoning_field = reasoning_param(g, ingress, "reasoning");
-    let Some(r) = g.reasoning.as_mut() else {
+    let Some(asked) = g.reasoning.as_ref() else {
         return left_out;
     };
     let reasons = eff.fields.reasoning == Some(true);
-    let mut effort_gone = false;
-    if r.effort.as_ref().is_some_and(|e| {
+    let effort_gone = asked.effort.as_ref().is_some_and(|e| {
         *e != ReasoningEffort::None
             && (!reasons
                 || persistent_mode(e, ingress, eff)
                 || effort_levels(eff, ingress).is_empty())
-    }) {
+    });
+    let mode_gone = !reasons && asked.mode == Some(ReasoningMode::Adaptive);
+    if !effort_gone && !mode_gone {
+        return left_out;
+    }
+    let effort_field = reasoning_param(g, ingress, "effort");
+    let reasoning_field = reasoning_param(g, ingress, "reasoning");
+    let g = g.to_mut();
+    let Some(r) = g.reasoning.as_mut() else {
+        return left_out;
+    };
+    if effort_gone {
         r.effort = None;
-        effort_gone = true;
         left_out.push(effort_field.to_owned());
     }
-    if !reasons && r.mode == Some(ReasoningMode::Adaptive) {
+    if mode_gone {
         r.mode = None;
         r.extras.fields.shift_remove("display");
         left_out.push(reasoning_field.to_owned());
@@ -774,7 +876,7 @@ fn leave_out_reasoning(
         && !r.include_encrypted
         && !r.exclude
         && r.extras.fields.is_empty();
-    if !left_out.is_empty() && nothing_left {
+    if nothing_left {
         g.reasoning = None;
     }
     if effort_gone {
@@ -838,12 +940,8 @@ fn rank(level: &str) -> usize {
 // one gets the nearest level it lists, the lower one on a tie, never `none`. A model that lists
 // only `none` and `default` reasons at its provider's default level, nearer to any effort than
 // thinking off.
-fn nearest_effort(g: &mut GenerateRequest, ingress: DialectId, eff: &Effective) -> Vec<String> {
-    let effort_field = reasoning_param(g, ingress, "effort");
-    let Some(r) = g.reasoning.as_mut() else {
-        return Vec::new();
-    };
-    let Some(effort) = r.effort.as_ref() else {
+fn nearest_effort(g: &mut Sent<'_>, ingress: DialectId, eff: &Effective) -> Vec<String> {
+    let Some(effort) = g.reasoning.as_ref().and_then(|r| r.effort.as_ref()) else {
         return Vec::new();
     };
     let wire = effort.as_wire().to_owned();
@@ -876,27 +974,31 @@ fn nearest_effort(g: &mut GenerateRequest, ingress: DialectId, eff: &Effective) 
     else {
         return Vec::new();
     };
-    let level = level.clone();
-    r.effort = Some(ReasoningEffort::from_wire(&level));
-    message_efforts(g, Some(&wire), Some(&level));
-    vec![effort_field.to_owned()]
+    let field = reasoning_param(g, ingress, "effort").to_owned();
+    let g = g.to_mut();
+    if let Some(r) = g.reasoning.as_mut() {
+        r.effort = Some(ReasoningEffort::from_wire(level));
+    }
+    message_efforts(g, Some(&wire), Some(level));
+    vec![field]
 }
 
 // Claude Code sends adaptive thinking to every model; a Claude model without it takes
 // `enabled` thinking with a budget, which the effort sets as it does for requests from other
 // formats ([reasoning_map]).
-fn adaptive_to_budget(g: &mut GenerateRequest, ingress: DialectId, eff: &Effective) -> Vec<String> {
-    let field = reasoning_param(g, ingress, "reasoning");
-    let Some(r) = g.reasoning.as_mut() else {
-        return Vec::new();
-    };
+fn adaptive_to_budget(g: &mut Sent<'_>, ingress: DialectId, eff: &Effective) -> Vec<String> {
+    let asked = g.reasoning.as_ref().and_then(|r| r.mode.as_ref());
     if eff.dialect != DialectId::AnthropicMessages
         || eff.fields.adaptive_thinking != Some(false)
         || eff.fields.reasoning != Some(true)
-        || r.mode != Some(ReasoningMode::Adaptive)
+        || asked != Some(&ReasoningMode::Adaptive)
     {
         return Vec::new();
     }
+    let field = reasoning_param(g, ingress, "reasoning");
+    let Some(r) = g.to_mut().reasoning.as_mut() else {
+        return Vec::new();
+    };
     let budget = match r.effort.as_ref() {
         None => reasoning_map::budget_for_effort(&ReasoningEffort::Medium),
         Some(effort) => reasoning_map::budget_for_effort(effort),
@@ -919,9 +1021,8 @@ fn adaptive_to_budget(g: &mut GenerateRequest, ingress: DialectId, eff: &Effecti
 // Claude model; it becomes adaptive thinking with the effort the budget stands for. Anthropic
 // took budgets away in the same models as sampling settings, which the catalogue marks as
 // taking only the default temperature; Claude 4.6 still takes budgets.
-fn budget_to_adaptive(g: &mut GenerateRequest, ingress: DialectId, eff: &Effective) -> Vec<String> {
-    let field = reasoning_param(g, ingress, "reasoning");
-    let Some(r) = g.reasoning.as_mut() else {
+fn budget_to_adaptive(g: &mut Sent<'_>, ingress: DialectId, eff: &Effective) -> Vec<String> {
+    let Some(asked) = g.reasoning.as_ref() else {
         return Vec::new();
     };
     let refuses_budgets = eff.dialect == DialectId::AnthropicMessages
@@ -929,9 +1030,16 @@ fn budget_to_adaptive(g: &mut GenerateRequest, ingress: DialectId, eff: &Effecti
         && eff.fields.reasoning == Some(true)
         && eff.fields.temperature == Some(false)
         && eff.fields.adaptive_thinking != Some(false);
-    if !refuses_budgets || !matches!(r.mode, Some(ReasoningMode::Enabled) | None) {
+    if !refuses_budgets
+        || asked.budget_tokens.is_none()
+        || !matches!(asked.mode, Some(ReasoningMode::Enabled) | None)
+    {
         return Vec::new();
     }
+    let field = reasoning_param(g, ingress, "reasoning");
+    let Some(r) = g.to_mut().reasoning.as_mut() else {
+        return Vec::new();
+    };
     let Some(budget) = r.budget_tokens.take() else {
         return Vec::new();
     };
@@ -948,25 +1056,23 @@ fn budget_to_adaptive(g: &mut GenerateRequest, ingress: DialectId, eff: &Effecti
 
 // Apps send a temperature and `top_p` with no switch per model; Claude 5 models take only their
 // defaults, so the model answers at its defaults instead of refusing every such app.
-fn leave_out_sampling(g: &mut GenerateRequest, ingress: DialectId, eff: &Effective) -> Vec<String> {
+fn leave_out_sampling(g: &mut Sent<'_>, ingress: DialectId, eff: &Effective) -> Vec<String> {
     if eff.fields.temperature != Some(false) || kpp_turns_thinking_on(g, ingress, eff) {
         return Vec::new();
     }
-    let s = &mut g.sampling;
+    let claude = is_claude(eff);
     let mut left_out = Vec::new();
-    if s.temperature
-        .is_some_and(|t| (t - 1.0).abs() > f64::EPSILON)
-    {
-        s.temperature = None;
+    let temperature = g.sampling.temperature;
+    if temperature.is_some_and(|t| (t - 1.0).abs() > f64::EPSILON) {
+        g.to_mut().sampling.temperature = None;
         left_out.push(app_param(ingress, "temperature").to_owned());
     }
-    if !is_claude(eff) {
-        return left_out;
-    }
-    if s.top_p.take().is_some() {
+    if claude && g.sampling.top_p.is_some() {
+        g.to_mut().sampling.top_p = None;
         left_out.push(app_param(ingress, "top_p").to_owned());
     }
-    if s.top_k.take().is_some() {
+    if claude && g.sampling.top_k.is_some() {
+        g.to_mut().sampling.top_k = None;
         left_out.push(app_param(ingress, "top_k").to_owned());
     }
     left_out
@@ -985,14 +1091,8 @@ const EFFORT_ORDER: [&str; 7] = ["none", "minimal", "low", "medium", "high", "xh
 
 // A model that always reasons, such as GPT-OSS, refuses `none` when its effort levels don't list
 // it; its lowest level is the least it thinks, so that stands in for thinking off (#643).
-fn lowest_effort_for_off(
-    g: &mut GenerateRequest,
-    ingress: DialectId,
-    eff: &Effective,
-) -> Vec<String> {
-    let effort_field = reasoning_param(g, ingress, "effort");
-    let reasoning_field = reasoning_param(g, ingress, "reasoning");
-    let Some(r) = g.reasoning.as_mut() else {
+fn lowest_effort_for_off(g: &mut Sent<'_>, ingress: DialectId, eff: &Effective) -> Vec<String> {
+    let Some(r) = g.reasoning.as_ref() else {
         return Vec::new();
     };
     let effort_off = r.effort == Some(ReasoningEffort::None);
@@ -1015,30 +1115,30 @@ fn lowest_effort_for_off(
     }) else {
         return Vec::new();
     };
-    r.effort = Some(ReasoningEffort::from_wire(lowest));
-    if mode_off {
-        r.mode = None;
+    let said = if effort_off { "effort" } else { "reasoning" };
+    let field = reasoning_param(g, ingress, said).to_owned();
+    if let Some(r) = g.to_mut().reasoning.as_mut() {
+        r.effort = Some(ReasoningEffort::from_wire(lowest));
+        if mode_off {
+            r.mode = None;
+        }
     }
-    let field = if effort_off {
-        effort_field
-    } else {
-        reasoning_field
-    };
-    vec![field.to_owned()]
+    vec![field]
 }
 
 // Anthropic's `metadata.user_id` may be longer than a provider takes, such as Claude Code's
 // 150 characters; OpenAI's spec asks for a hash of the user's id there anyway.
-fn fit_end_user(g: &mut GenerateRequest, ingress: DialectId, eff: &Effective) -> Vec<String> {
+fn fit_end_user(g: &mut Sent<'_>, ingress: DialectId, eff: &Effective) -> Vec<String> {
     let Some(limit) = eff.provider.end_user_limit() else {
         return Vec::new();
     };
-    match g.user.as_mut() {
+    match g.user.as_ref() {
         Some(user) if ingress == DialectId::AnthropicMessages && user.chars().count() > limit => {
-            *user = Sha256::digest(user.as_bytes())
+            let hash = Sha256::digest(user.as_bytes())
                 .iter()
                 .map(|b| format!("{b:02x}"))
                 .collect();
+            g.to_mut().user = Some(hash);
             vec![app_param(ingress, "user").to_owned()]
         }
         _ => Vec::new(),
@@ -1047,11 +1147,11 @@ fn fit_end_user(g: &mut GenerateRequest, ingress: DialectId, eff: &Effective) ->
 
 // An app in another format can't know the model's output limit, and Claude Code asks every
 // model it doesn't know for 32,000 tokens; Cohere and Anthropic refuse more than their maximum.
-fn fit_output_limit(g: &mut GenerateRequest, ingress: DialectId, eff: &Effective) -> Vec<String> {
+fn fit_output_limit(g: &mut Sent<'_>, ingress: DialectId, eff: &Effective) -> Vec<String> {
     let limit = eff.fields.output_limit.and_then(|l| u32::try_from(l).ok());
     match (g.sampling.max_output_tokens, limit) {
         (Some(asked), Some(limit)) if ingress != eff.dialect && asked > limit => {
-            g.sampling.max_output_tokens = Some(limit);
+            g.to_mut().sampling.max_output_tokens = Some(limit);
             vec![output_param(g, ingress).to_owned()]
         }
         _ => Vec::new(),
@@ -1074,11 +1174,7 @@ pub struct ResponsesFit {
 // A model without structured output can't enforce a schema, but where its provider has a JSON
 // mode (DeepSeek's: https://api-docs.deepseek.com/guides/json_mode) the reply is at least one
 // JSON object, and the schema is followed as instructed. No reply is checked against it.
-fn schema_by_instruction(
-    g: &mut GenerateRequest,
-    ingress: DialectId,
-    eff: &Effective,
-) -> Option<String> {
+fn schema_by_instruction(g: &mut Sent<'_>, ingress: DialectId, eff: &Effective) -> Option<String> {
     let OutputSpec::JsonSchema(spec) = &g.output else {
         return None;
     };
@@ -1105,6 +1201,7 @@ fn schema_by_instruction(
         schema.get()
     );
     let field = format_field(g, ingress);
+    let g = g.to_mut();
     g.output = OutputSpec::JsonObject;
     g.system.push(Block::text(sentence));
     Some(field.to_owned())
@@ -1148,7 +1245,7 @@ fn format_field(g: &GenerateRequest, ingress: DialectId) -> &'static str {
 }
 
 pub fn fit_responses(
-    g: &mut GenerateRequest,
+    g: &mut Sent<'_>,
     ingress: DialectId,
     eff: &Effective,
     cap: Option<OutputCap>,
@@ -1158,7 +1255,8 @@ pub fn fit_responses(
         adapted: Vec::new(),
         left_out: Vec::new(),
     };
-    if g.sampling.seed.take().is_some() {
+    if g.sampling.seed.is_some() {
+        g.to_mut().sampling.seed = None;
         fit.left_out.push(app_param(ingress, "seed").to_owned());
     }
     if ingress != DialectId::OpenAiResponses
@@ -1167,7 +1265,7 @@ pub fn fit_responses(
             .max_output_tokens
             .filter(|m| *m < RESPONSES_MIN_OUTPUT)
     {
-        g.sampling.max_output_tokens = Some(RESPONSES_MIN_OUTPUT);
+        g.to_mut().sampling.max_output_tokens = Some(RESPONSES_MIN_OUTPUT);
         let cap = OutputCap::new(u64::from(asked));
         let visible_only = eff.provider.reasoning_beyond_output_limit()
             && !eff.provider.reasoning_within_output_limit(eff.sent_model());
@@ -1179,7 +1277,7 @@ pub fn fit_responses(
         fit.adapted.push(output_param(g, ingress).to_owned());
     }
     if !g.sampling.stop.is_empty() {
-        let stop = std::mem::take(&mut g.sampling.stop);
+        let stop = std::mem::take(&mut g.to_mut().sampling.stop);
         fit.cap = Some(match fit.cap.take() {
             Some(cap) => cap.with_stop_sequences(stop),
             None => OutputCap::at_stop_sequences(stop),

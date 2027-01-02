@@ -18,7 +18,8 @@ pub(super) struct InputCounter {
     pub(super) credential: Arc<Resolved>,
     pub(super) provider: ProviderRef,
     pub(super) dialect: DialectId,
-    pub(super) asked: Option<(Arc<Request>, Request)>,
+    /// The app's request and what was sent of it, one and the same when nothing was changed.
+    pub(super) asked: Option<(Arc<Request>, Arc<Request>)>,
     pub(super) platform: Option<crate::services::agent_platform::Egress>,
     pub(super) flags: super::pipeline::ModelFlags,
     pub(super) family: Option<String>,
@@ -68,16 +69,16 @@ impl InputCounter {
         Input::Estimated(kaeso_core::estimate::tokens_of_bytes(bytes))
     }
 
-    async fn ask_provider(self, app_req: Arc<Request>, req: Request) -> Result<u64, KppError> {
-        let (Request::Generate(app), Request::Generate(sent)) =
-            (Arc::unwrap_or_clone(app_req), req)
-        else {
-            return Err(KppError::provider("only generations are counted"));
+    async fn ask_provider(self, app_req: Arc<Request>, req: Arc<Request>) -> Result<u64, KppError> {
+        let count = |req| match Arc::unwrap_or_clone(req) {
+            Request::Generate(g) => Ok(Request::CountTokens(g)),
+            _ => Err(KppError::provider("only generations are counted")),
         };
-        let app_req = Request::CountTokens(app);
-        let req = Request::CountTokens(sent);
+        let changed = !Arc::ptr_eq(&app_req, &req);
+        let app_req = changed.then(|| count(app_req)).transpose()?;
+        let req = count(req)?;
         let mut ctx = super::pipeline::egress_ctx(
-            &app_req,
+            app_req.as_ref().unwrap_or(&req),
             &self.provider,
             self.dialect,
             req.model(),

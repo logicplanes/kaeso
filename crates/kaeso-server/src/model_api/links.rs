@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use bytes::Bytes;
 use kaeso_core::provider::fetchable;
 use kaeso_core::providers::ProviderRef;
@@ -24,13 +26,13 @@ impl Fetch {
     /// What to fetch for `req` at `provider`, taking the asked bytes off the request the
     /// provider gets, since it answers with links only.
     pub(super) fn of(
-        req: &mut Request,
+        req: &mut Arc<Request>,
         provider: &ProviderRef,
         model: &str,
         playground: bool,
     ) -> Option<Fetch> {
         let documented = Self::documented(req, provider, model);
-        if documented.is_some() || !playground || !matches!(req, Request::Image(_)) {
+        if documented.is_some() || !playground || !matches!(**req, Request::Image(_)) {
             return documented;
         }
         Some(Fetch {
@@ -41,15 +43,17 @@ impl Fetch {
         })
     }
 
-    fn documented(req: &mut Request, provider: &ProviderRef, model: &str) -> Option<Fetch> {
+    fn documented(req: &mut Arc<Request>, provider: &ProviderRef, model: &str) -> Option<Fetch> {
         let name = provider.built_in()?.name;
-        match req {
+        match &**req {
             Request::Image(r) if r.delivery == Some(ImageDelivery::Base64) => {
                 let hosts = provider.images(model)?.fetch_hosts;
                 if hosts.is_empty() {
                     return None;
                 }
-                r.delivery = None;
+                if let Request::Image(r) = Arc::make_mut(req) {
+                    r.delivery = None;
+                }
                 Some(Fetch {
                     hosts,
                     anywhere: false,
@@ -292,10 +296,10 @@ mod tests {
     #[test]
     fn the_playground_fetches_image_links_from_any_public_https_host_only() {
         let xai = ProviderRef::from(kaeso_core::provider::provider("xai").unwrap());
-        let mut image = Request::Image(ImageRequest::new(
+        let mut image = Arc::new(Request::Image(ImageRequest::new(
             "grok-imagine-image",
             ImageOperation::Generate,
-        ));
+        )));
         assert!(Fetch::of(&mut image, &xai, "grok-imagine-image", false).is_none());
         let f = Fetch::of(&mut image, &xai, "grok-imagine-image", true).unwrap();
         let (origin, path) = f.target("https://imgen.x.ai/xai-imgen/a.jpg").unwrap();
@@ -310,10 +314,10 @@ mod tests {
         ] {
             assert!(f.target(link).is_err(), "{link}");
         }
-        let mut speech = Request::Speech(kaeso_kpp::SpeechRequest::new(
+        let mut speech = Arc::new(Request::Speech(kaeso_kpp::SpeechRequest::new(
             "tts-1",
             kaeso_kpp::SpeechOperation::Speech,
-        ));
+        )));
         let openai = ProviderRef::from(kaeso_core::provider::provider("openai").unwrap());
         assert!(Fetch::of(&mut speech, &openai, "tts-1", true).is_none());
     }
@@ -381,26 +385,26 @@ mod tests {
         let mut asked =
             ImageRequest::new("wan2.7-image", ImageOperation::Generate).with_prompt("p");
         asked.delivery = Some(ImageDelivery::Base64);
-        let mut req = Request::Image(asked.clone());
+        let app_req = Arc::new(Request::Image(asked.clone()));
+        let mut req = Arc::clone(&app_req);
         assert!(Fetch::of(&mut req, &qwen, "wan2.7-image", false).is_some());
-        let Request::Image(sent) = &req else { panic!() };
+        let Request::Image(sent) = &*req else {
+            panic!()
+        };
         assert_eq!(sent.delivery, None);
-        let mut req = Request::Image(asked.clone());
+        assert_eq!(*app_req, Request::Image(asked.clone()));
+        let mut req = Arc::clone(&app_req);
         assert!(Fetch::of(&mut req, &openai, "gpt-image-2", false).is_none());
+        assert!(Arc::ptr_eq(&req, &app_req));
         let mut links = asked;
         links.delivery = None;
-        assert!(Fetch::of(&mut Request::Image(links), &qwen, "wan2.7-image", false).is_none());
-        let speech =
-            kaeso_kpp::SpeechRequest::new("qwen3-tts-flash", kaeso_kpp::SpeechOperation::Speech);
-        assert!(
-            Fetch::of(
-                &mut Request::Speech(speech.clone()),
-                &qwen,
-                "qwen3-tts-flash",
-                false
-            )
-            .is_some()
-        );
-        assert!(Fetch::of(&mut Request::Speech(speech), &openai, "tts-1", false).is_none());
+        let mut links = Arc::new(Request::Image(links));
+        assert!(Fetch::of(&mut links, &qwen, "wan2.7-image", false).is_none());
+        let mut speech = Arc::new(Request::Speech(kaeso_kpp::SpeechRequest::new(
+            "qwen3-tts-flash",
+            kaeso_kpp::SpeechOperation::Speech,
+        )));
+        assert!(Fetch::of(&mut speech, &qwen, "qwen3-tts-flash", false).is_some());
+        assert!(Fetch::of(&mut speech, &openai, "tts-1", false).is_none());
     }
 }

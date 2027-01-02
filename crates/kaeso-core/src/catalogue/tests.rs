@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use kaeso_kpp::{
     Block, DialectId, DocumentBlock, EmbedInput, EmbedRequest, FunctionTool, GenerateRequest,
@@ -9,7 +10,8 @@ use rust_decimal_macros::dec;
 use uuid::Uuid;
 
 use super::capability::{
-    EffortAt, effort_at, effort_levels, fit_responses, model_info, prepare, refuse_effort,
+    EffortAt, Sent, effort_at, effort_levels, fit_responses, fit_shared, model_info, prepare,
+    prepare_shared, refuse_effort,
 };
 use super::resolve::{
     Access, AccessLevel, Alias, Catalogue, ResolveError, Resolved, UnreadableAlias, Via, spelling,
@@ -1585,6 +1587,118 @@ fn codex_thread(first: &str, later: &[&str]) -> Request {
         &kaeso_codecs::HeaderList::new(),
     )
     .unwrap()
+}
+
+// One model of each provider for every way of fitting a request there is.
+fn models_that_differ() -> Vec<Effective> {
+    let known = snapshot();
+    let none = OrgProviders::default();
+    let mut seen = BTreeSet::new();
+    let all = known.providers.iter();
+    all.flat_map(|(provider, p)| p.models.keys().map(move |m| entry(provider, m)))
+        .filter_map(|e| effective(&e, &known, &none))
+        .filter(|e| {
+            let f = &e.fields;
+            let limits = (f.output_limit.map(|l| l < 30_000), f.structured_output);
+            let thinks = (f.reasoning, f.adaptive_thinking, &f.efforts, f.temperature);
+            let claude = e.model_id.contains("claude");
+            seen.insert(format!(
+                "{} {:?} {limits:?} {thinks:?} {claude}",
+                e.provider.id(),
+                e.dialect
+            ))
+        })
+        .collect()
+}
+
+#[test]
+fn a_request_others_hold_is_fitted_as_an_own_one_and_copied_only_when_it_changes() {
+    let (a, c, r) = (
+        DialectId::AnthropicMessages,
+        DialectId::OpenAiChat,
+        DialectId::OpenAiResponses,
+    );
+    let said = serde_json::json!([{ "role": "user", "content": "Hi" }]);
+    let schema =
+        serde_json::json!({ "type": "object", "properties": { "a": { "type": "string" } } });
+    let mut asked: Vec<(DialectId, Request)> = [
+        (a, serde_json::json!({ "max_tokens": 100 })),
+        (a, serde_json::json!({ "max_tokens": 200_000, "temperature": 0.2, "top_p": 0.5, "top_k": 4 })),
+        (a, serde_json::json!({ "max_tokens": 100, "stop_sequences": ["END"], "metadata": { "user_id": "u".repeat(150) } })),
+        (a, serde_json::json!({ "max_tokens": 9000, "thinking": { "type": "adaptive", "display": "summarized" }, "output_config": { "effort": "max" } })),
+        (a, serde_json::json!({ "max_tokens": 9000, "thinking": { "type": "enabled", "budget_tokens": 2000 } })),
+        (a, serde_json::json!({ "max_tokens": 9000, "thinking": { "type": "disabled" } })),
+        (c, serde_json::json!({})),
+        (c, serde_json::json!({ "max_completion_tokens": 5, "seed": 4, "stop": "END" })),
+        (c, serde_json::json!({ "reasoning_effort": "xhigh", "temperature": 1 })),
+        (c, serde_json::json!({ "reasoning_effort": "none" })),
+        (c, serde_json::json!({ "response_format": { "type": "json_schema", "json_schema": { "name": "x", "schema": schema } } })),
+    ]
+    .into_iter()
+    .map(|(dialect, mut body)| {
+        body["model"] = "m".into();
+        body["messages"] = said.clone();
+        let body = serde_json::to_vec(&body).unwrap();
+        (dialect, Request::Generate(decoded(dialect, &body)))
+    })
+    .collect();
+    for (first, later) in [
+        ("high", vec![]),
+        ("low", vec!["high"]),
+        ("high", vec!["disabled"]),
+        ("high", vec!["disabled", "low"]),
+    ] {
+        asked.push((r, codex_thread(first, &later)));
+    }
+    let counts: Vec<_> = asked
+        .iter()
+        .filter_map(|(d, req)| match req {
+            Request::Generate(g) => Some((*d, Request::CountTokens(g.clone()))),
+            _ => None,
+        })
+        .collect();
+    asked.extend(counts);
+    asked.push((
+        DialectId::OpenAiEmbeddings,
+        Request::Embed(EmbedRequest::new("m", vec![EmbedInput::Text("Hi".into())])),
+    ));
+
+    let (mut copied, mut shared_on) = (0, 0);
+    for e in models_that_differ() {
+        for (ingress, app) in &asked {
+            let what = || format!("{}/{} {ingress:?} {app:?}", e.provider.id(), e.model_id);
+            let mut own = app.clone();
+            let plan = prepare(&mut own, *ingress, &e);
+            let held = Arc::new(app.clone());
+            let mut sent = Arc::clone(&held);
+            assert_eq!(prepare_shared(&mut sent, *ingress, &e), plan, "{}", what());
+            assert_eq!(*held, *app, "{}", what());
+            if plan.is_err() {
+                continue;
+            }
+            assert_eq!(*sent, own, "{}", what());
+            assert_eq!(Arc::ptr_eq(&held, &sent), own == *app, "{}", what());
+
+            let fit = |req: &mut Arc<Request>| {
+                fit_shared(req, |g| {
+                    let fit = fit_responses(g, *ingress, &e, None);
+                    (fit.cap.map(|c| c.cache_key()), fit.adapted, fit.left_out)
+                })
+            };
+            let before = Arc::clone(&sent);
+            let mut alone = Arc::new(own);
+            assert_eq!(fit(&mut sent), fit(&mut alone), "{}", what());
+            assert_eq!(sent, alone, "{}", what());
+            assert_eq!(Arc::ptr_eq(&before, &sent), before == sent, "{}", what());
+            assert_eq!(*held, *app, "{}", what());
+            if Arc::ptr_eq(&held, &sent) {
+                shared_on += 1;
+            } else {
+                copied += 1;
+            }
+        }
+    }
+    assert!(copied > 100 && shared_on > 100, "{copied} {shared_on}");
 }
 
 // How many items that change the effort are left, and the request's effort.
@@ -3948,6 +4062,7 @@ fn a_short_output_limit_counts_reasoning_only_where_the_model_does() {
     let cap = |eff: &Effective| {
         let mut g = GenerateRequest::new("m");
         g.sampling.max_output_tokens = Some(5);
+        let mut g = Sent::Owned(g);
         let fit = fit_responses(&mut g, DialectId::OpenAiChat, eff, None);
         assert_eq!(g.sampling.max_output_tokens, Some(16));
         fit.cap.unwrap().cache_key()
