@@ -100,7 +100,7 @@
     "@base-ui/react": "1.9.0",
     "@logicplanes/kaeso-tokens": "workspace:*",
     "@logicplanes/taso": "0.1.1",
-    "@tanstack/react-table": "8.21.3",
+    "@tanstack/react-table": "9.3.8",
     "@tanstack/react-virtual": "3.15.3",
     "marked": "18.4.4",
     "uqr": "0.1.3"
