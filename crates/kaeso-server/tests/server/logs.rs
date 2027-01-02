@@ -2615,6 +2615,38 @@ async fn a_column_a_migration_added_after_the_first_write_is_fetched_again() {
 }
 
 #[tokio::test]
+async fn a_column_a_migration_gave_another_type_is_fetched_again() {
+    let env = env(&[]).await;
+    let ask = || async {
+        call(
+            &env,
+            "/v1/messages",
+            Some(&env.key),
+            true,
+            Some(messages("claude-haiku-4-5", "x")),
+        )
+        .await;
+        env.app.state.in_flight.settled().await;
+        kaeso_server::services::logs::flush_once(&env.app.state).await
+    };
+    assert_eq!(ask().await.unwrap(), 1);
+    let ch = env.app.state.clickhouse.as_ref().unwrap();
+    ch.client()
+        .query("ALTER TABLE request_log MODIFY COLUMN principal_kind String")
+        .execute()
+        .await
+        .unwrap();
+    let refused = ask().await;
+    assert!(refused.is_err(), "{refused:?}");
+    assert_eq!(env.app.state.logs.len(), 1, "the row waits in memory");
+    let after = kaeso_server::services::logs::flush_once(&env.app.state).await;
+    assert_eq!(after.unwrap(), 1, "the columns were fetched again");
+    assert!(!env.app.state.logs.failing());
+    let logged = logs(&env, "?limit=10").await;
+    assert_eq!(logged["data"].as_array().unwrap().len(), 2, "{logged}");
+}
+
+#[tokio::test]
 async fn the_timeline_counts_requests_by_minute_and_hour() {
     let env = env(&[]).await;
     let hour = env

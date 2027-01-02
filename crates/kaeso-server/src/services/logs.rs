@@ -868,14 +868,16 @@ async fn write(state: &AppState, deadline: Option<tokio::time::Instant>) -> Flus
             Some(Ok(())) => state.logs.wrote(Ok(())),
             Some(Err(e)) => {
                 state.logs.wrote(Err(&e));
-                // The client keeps a table's columns from its first insert for the life of the
-                // process, so a migration that ran since then fails every insert until the
-                // columns are fetched again.
+                // A table's columns are read once, so a migration that ran since then fails every
+                // insert until they are read again. ClickHouse itself refuses a changed type.
                 if matches!(
                     e,
-                    StoreError::ClickHouse(clickhouse::error::Error::SchemaMismatch(_))
+                    StoreError::ClickHouse(
+                        clickhouse::error::Error::SchemaMismatch(_)
+                            | clickhouse::error::Error::BadResponse(_)
+                    )
                 ) {
-                    clickhouse.client().clear_cached_metadata().await;
+                    clickhouse.forget_columns().await;
                 }
                 return Flushed::Failed(keep_unwritten(state, in_write, batch, e));
             }
