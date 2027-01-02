@@ -25,7 +25,7 @@ use crate::{Call, Guard, Outgoing, ResponseBody, Timeouts, Upstream, UpstreamErr
 
 const WAIT: Duration = Duration::from_secs(10);
 
-type Log<T> = Arc<Mutex<Vec<T>>>;
+pub(crate) type Log<T> = Arc<Mutex<Vec<T>>>;
 
 fn keep<T>(log: &Log<T>, seen: T) {
     log.lock()
@@ -37,7 +37,7 @@ fn upstream() -> Upstream {
     Upstream::new(WAIT, "kaeso-test")
 }
 
-fn request(
+pub(crate) fn request(
     method: &'static str,
     path: &str,
     headers: &[(&str, &str)],
@@ -61,12 +61,22 @@ async fn send(
     auth: Option<AuthStyle>,
     request: Outgoing,
 ) -> Result<(u16, Bytes), UpstreamError> {
+    send_guarded(upstream, base, Guard::Off, auth, request).await
+}
+
+pub(crate) async fn send_guarded(
+    upstream: &Upstream,
+    base: &Url,
+    guard: Guard,
+    auth: Option<AuthStyle>,
+    request: Outgoing,
+) -> Result<(u16, Bytes), UpstreamError> {
     let credential = SecretString::from("sk-test");
     let answer = upstream
         .send(Call {
             base_url: base,
             auth,
-            guard: Guard::Off,
+            guard,
             credential: &credential,
             sigv4: None,
             request,
@@ -86,7 +96,7 @@ async fn send(
 }
 
 // A provider that answers every HTTP/1.1 request with `ok` and keeps what each connection sent.
-async fn http1() -> (Url, Log<(usize, String)>) {
+pub(crate) async fn http1() -> (Url, Log<(usize, String)>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let seen = Log::default();
@@ -345,18 +355,18 @@ fn frames(sent: &[u8]) -> Vec<Frame> {
 }
 
 // A request's method and address, its headers and its body.
-type Got = (String, Vec<(String, String)>, Bytes);
+pub(crate) type Got = (String, Vec<(String, String)>, Bytes);
 
 // What one TLS connection offered in its handshake, and what came over it.
 #[derive(Clone, Default)]
-struct Visit {
+pub(crate) struct Visit {
     name: Option<String>,
     protocols: Vec<String>,
     sent: Log<u8>,
-    requests: Log<Got>,
+    pub(crate) requests: Log<Got>,
 }
 
-fn identity() -> (CertificateDer<'static>, rustls::ServerConfig) {
+pub(crate) fn identity() -> (CertificateDer<'static>, rustls::ServerConfig) {
     let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
     let cert = rcgen::CertificateParams::new(vec!["localhost".to_owned()])
         .unwrap()
@@ -383,7 +393,7 @@ async fn local() -> (TcpListener, Url) {
 }
 
 // A provider behind TLS that speaks `protocol` and keeps every connection's `Visit`.
-async fn tls(protocol: &'static str) -> (Url, CertificateDer<'static>, Log<Visit>) {
+pub(crate) async fn tls(protocol: &'static str) -> (Url, CertificateDer<'static>, Log<Visit>) {
     let (root, mut config) = identity();
     config.alpn_protocols = vec![protocol.as_bytes().to_vec()];
     let config = Arc::new(config);
@@ -409,10 +419,12 @@ async fn tls(protocol: &'static str) -> (Url, CertificateDer<'static>, Log<Visit
                     ..Visit::default()
                 };
                 keep(&log, visit.clone());
-                let io = TokioIo::new(Recorded {
-                    inner: start.into_stream(config).await.unwrap(),
-                    sent: visit.sent,
-                });
+                // A client that doesn't trust the certificate ends the handshake.
+                let Ok(inner) = start.into_stream(config).await else {
+                    return;
+                };
+                let sent = visit.sent;
+                let io = TokioIo::new(Recorded { inner, sent });
                 let requests = visit.requests;
                 let service = hyper::service::service_fn(move |req: hyper::Request<Incoming>| {
                     let requests = requests.clone();

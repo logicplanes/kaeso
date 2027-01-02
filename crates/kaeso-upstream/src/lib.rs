@@ -861,6 +861,10 @@ mod post_quantum;
 mod wire;
 
 #[cfg(test)]
+#[path = "tests/proxies.rs"]
+mod proxies;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
