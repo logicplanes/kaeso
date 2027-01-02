@@ -93,7 +93,7 @@ For OpenAI, a provider key can also be a ChatGPT account. Its requests then use 
 
 1. On **Providers**, choose **Add provider key**, then **OpenAI**.
 2. Choose **ChatGPT account**. If OpenAI already has a default key, choose whether the account becomes the default.
-3. Give the key a name and choose **Continue with ChatGPT**. ChatGPT opens in a new tab: sign in and approve Kaeso.
+3. Give the key a name and choose **Continue with ChatGPT**. ChatGPT opens in a new tab, or from a Kaeso app in your browser: sign in and approve Kaeso.
 4. The tab then goes to an address that starts with `http://127.0.0.1` and can't load. That's expected. Copy that address from the address bar.
 5. Paste it into **Address of the page** and choose **Add account**.
 

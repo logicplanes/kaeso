@@ -5,6 +5,7 @@ import { fill, hoverReason, notifications } from "~/test/fixtures/org";
 import { credential } from "~/test/fixtures/shell";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderUi } from "~/test/render";
+import { inTheApp } from "~/test/shell";
 import { ProviderKeyDialog, otherProvider } from "./provider-key-dialog";
 
 const CREDENTIALS = "orgs/:org/credentials";
@@ -1684,6 +1685,45 @@ describe("ProviderKeyDialog", () => {
     expect(requests("POST", `${CREDENTIALS}/oauth/:attempt`).map((r) => [r.params.attempt, r.body])).toEqual([[ATTEMPT.attempt, { callback_url: CALLBACK }]]);
     expect(requests("POST", CREDENTIALS)).toHaveLength(0);
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("opens the ChatGPT sign-in in the browser from a Kaeso app and says to copy the address there", async () => {
+    const posted = inTheApp();
+    const { open: opened } = newTab();
+    on("POST", `${CREDENTIALS}/oauth`, ATTEMPT);
+    const { user, dialog } = await open();
+
+    await choose(user, dialog, "OpenAI");
+    await user.click(within(dialog).getByRole("radio", { name: /^ChatGPT account/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await fill(user, await within(dialog).findByRole("textbox", { name: "Name" }), "Plan");
+    await user.click(within(dialog).getByRole("button", { name: "Continue with ChatGPT" }));
+
+    expect(await within(dialog).findByRole("textbox", { name: "Address of the page" })).toHaveAccessibleDescription(
+      "After you approve in your browser, the page can't load. That's expected. Copy its address and paste it here.",
+    );
+    expect(posted.filter((m) => m["type"] === "open-link")).toEqual([{ type: "open-link", url: AUTHORIZE }]);
+    expect(opened).not.toHaveBeenCalled();
+    expect(within(dialog).queryByRole("link", { name: /Open the ChatGPT sign-in page/ })).not.toBeInTheDocument();
+  });
+
+  it("opens the ChatGPT sign-in in a window, as before, from an earlier Kaeso app", async () => {
+    const posted = inTheApp({});
+    const { tab } = newTab();
+    on("POST", `${CREDENTIALS}/oauth`, ATTEMPT);
+    const { user, dialog } = await open();
+
+    await choose(user, dialog, "OpenAI");
+    await user.click(within(dialog).getByRole("radio", { name: /^ChatGPT account/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await fill(user, await within(dialog).findByRole("textbox", { name: "Name" }), "Plan");
+    await user.click(within(dialog).getByRole("button", { name: "Continue with ChatGPT" }));
+
+    await waitFor(() => expect(tab.location.href).toBe(AUTHORIZE));
+    expect(within(dialog).getByRole("textbox", { name: "Address of the page" })).toHaveAccessibleDescription(
+      "After you approve, the page can't load. That's expected. Paste its address here.",
+    );
+    expect(posted.filter((m) => m["type"] === "open-link")).toEqual([]);
   });
 
   it("asks about the default before the sign-in and starts over when the name changes", async () => {

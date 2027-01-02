@@ -12,7 +12,7 @@ order: 17
 2. Enter the server's Streamable HTTP address, such as `https://mcp.example.com/mcp`, and choose **Check address**. Kaeso shows what the server says it is, its MCP version, how it signs in and how many tools it lists.
 3. Keep or change the name and the handle. The handle prefixes the server's tools for clients, such as `x__create_post`.
 4. Choose how Kaeso signs in: **No sign-in**, **Secret header** or **OAuth**, and whether the account is **Shared** or **Each person signs in**.
-5. For a shared secret header, enter the header's name and value. For shared OAuth, choose **Sign in to** the server: the sign-in opens in a new tab and the dialog shows **Connected as** the account once you're back.
+5. For a shared secret header, enter the header's name and value. For shared OAuth, choose **Sign in to** the server: the sign-in opens in a new tab, or from a Kaeso app in your browser, and the dialog shows **Connected as** the account once you're back.
 6. Choose the tools projects should offer. Read-only tools are chosen, and destructive ones are marked. **Auto-approve tool changes** is on; turn it off to review each change the server makes.
 7. Choose the projects that use the server and choose **Add server**. The chosen tools are on in those projects.
 

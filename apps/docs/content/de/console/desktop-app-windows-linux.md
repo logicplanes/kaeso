@@ -129,11 +129,13 @@ Die Sitzung der App ist eine eigene: Sie erscheint unter **Einstellungen** › *
 
 Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsole Sie zu bestätigen, dass Sie es sind. Wählen Sie **Im Browser fortfahren** und dann **Bestätigen**; die App macht mit dem weiter, was Sie gerade getan haben.
 
+Wenn Sie ein ChatGPT- oder Grok-Konto oder einen MCP-Server verbinden, öffnet die App auch diese Anmeldung in Ihrem Standardbrowser, und die Seite in der App zeigt das Ergebnis von selbst ([Bei anderen Diensten anmelden](desktop-app.md#bei-anderen-diensten-anmelden)).
+
 Ältere Installationen zeigen kein **Im Browser fortfahren**. Melden Sie sich auf der Seite in der App mit Ihrem Passwort oder über Single Sign-on an.
 
 ## Konsole in der App nutzen
 
-- **Andere Websites.** Ein Link zu einer anderen Website öffnet sich in Ihrem Standardbrowser. Fenster, die die Konsole selbst öffnet, etwa die Anmeldung eines Anbieters, öffnen sich als kleine Fenster der App.
+- **Andere Websites.** Ein Link zu einer anderen Website öffnet sich in Ihrem Standardbrowser. Eine Seite der Installation, die die Konsole in einem eigenen Fenster öffnet, ist ein kleines Fenster der App.
 - **Andere Apps.** Ein E-Mail-Link öffnet Ihre Mail-App. Ein Link zur Adresse einer anderen App, etwa **Zu VS Code hinzufügen**, zu einer Datei oder einer Netzwerkfreigabe, fragt zuerst mit **Diese Adresse in einer anderen App öffnen?** und der Adresse; es öffnet sich nichts, bis Sie **Öffnen** wählen.
 - **Downloads** landen in Ihrem Download-Ordner. Ist ein Dateiname vergeben, bekommt die Datei eine Nummer, etwa `usage (1).csv`.
 - **Zoomen** Sie mit Strg+=, Strg+- und Strg+0. Jede Instanz merkt sich ihren Zoom.

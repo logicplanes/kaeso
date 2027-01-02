@@ -238,6 +238,7 @@
   "kaeso.providerKey.openSignIn": "打开 {product} 登录页面",
   "kaeso.providerKey.callback": "页面地址",
   "kaeso.providerKey.callbackHint": "您批准后，该页面无法加载。这是正常的。请将其地址粘贴到这里。",
+  "kaeso.providerKey.callbackHintBrowser": "您在浏览器中批准后，该页面无法加载。这是正常的。请复制其地址并粘贴到这里。",
   "kaeso.providerKey.methodTitle": "添加 API 密钥还是使用 {product} 登录？",
   "kaeso.providerKey.method": "登录方式",
   "kaeso.providerKey.apiKey": "API 密钥",

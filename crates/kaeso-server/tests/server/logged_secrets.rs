@@ -633,6 +633,23 @@ async fn mcp_sign_in_secrets_and_tokens_never_reach_the_log() {
         .raw(
             Request::builder()
                 .uri(format!("{}?{}", back_url.path(), back_url.query().unwrap()))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER);
+    let waits = url::Url::parse(r.headers[header::LOCATION].to_str().unwrap()).unwrap();
+    let answer = waits.fragment().unwrap();
+    let waiting_state = url::form_urlencoded::parse(answer.as_bytes())
+        .find(|(k, _)| k == "state")
+        .unwrap()
+        .1
+        .into_owned();
+    assert_ne!(waiting_state, state);
+    let r = app
+        .raw(
+            Request::builder()
+                .uri(format!("{}?{answer}", back_url.path()))
                 .header(
                     header::COOKIE,
                     format!("__Host-kaeso_session={}", owner.cookie),
@@ -709,6 +726,7 @@ async fn mcp_sign_in_secrets_and_tokens_never_reach_the_log() {
         verifier,
         code,
         state,
+        waiting_state,
         format!("secret-{client}"),
         "at-1".to_owned(),
         "at-2".to_owned(),

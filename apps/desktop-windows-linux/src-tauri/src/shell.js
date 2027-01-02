@@ -41,6 +41,7 @@
       get install() {
         return install;
       },
+      opensLinks: true,
     }),
     enumerable: false,
     configurable: false,

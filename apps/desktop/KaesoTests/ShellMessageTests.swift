@@ -125,6 +125,13 @@ final class ShellMessageTests: XCTestCase {
         XCTAssertNil(message(["type": "checkForUpdates"]))
     }
 
+    func testALinkForTheBrowserNeedsAnAddress() {
+        XCTAssertEqual(message(["type": "open-link", "url": "https://auth.example.com/authorize?state=s"]), .openLink(url("https://auth.example.com/authorize?state=s")))
+        XCTAssertNil(message(["type": "open-link"]))
+        XCTAssertNil(message(["type": "open-link", "url": ""]))
+        XCTAssertNil(message(["type": "open-link", "url": 1]))
+    }
+
     func testOnlyTheInstanceMaySteerTheApp() {
         XCTAssertTrue(ShellMessage.drag.needsInstanceOrigin)
         XCTAssertFalse(ShellMessage.theme("dark").needsInstanceOrigin)
@@ -137,5 +144,6 @@ final class ShellMessageTests: XCTestCase {
         XCTAssertTrue(ShellMessage.checkForUpdates.needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.browserSignIn(recent: false).needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.browserSignIn(recent: true).needsInstanceOrigin)
+        XCTAssertTrue(ShellMessage.openLink(url("https://auth.example.com")).needsInstanceOrigin)
     }
 }

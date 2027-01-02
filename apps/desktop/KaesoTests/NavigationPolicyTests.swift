@@ -83,6 +83,40 @@ final class NavigationPolicyTests: XCTestCase {
         XCTAssertEqual(newWindow("https://accounts.example.com/o/oauth2/auth"), .openInApp)
     }
 
+    func testAnEmptyWindowsFirstPageDecidesWhereItOpens() {
+        for address in [nil, "", "about:blank"] as [String?] {
+            XCTAssertTrue(NavigationPolicy.startsEmpty(address.flatMap(URL.init(string:))), address ?? "nil")
+            XCTAssertEqual(NavigationPolicy.firstPage(address.flatMap(URL.init(string:)), instance: instance), .notYet, address ?? "nil")
+        }
+        XCTAssertFalse(NavigationPolicy.startsEmpty(instance))
+        for address in [
+            "https://auth.example.com/authorize?redirect_uri=http%3A%2F%2Flocalhost%3A1455%2Fauth%2Fcallback&state=s",
+            "http://accounts.example.com/device",
+            "https://auth.example.com/authorize?redirect_uri=https%3A%2F%2Fkaeso.example.com.evil.example%2Fcallback",
+        ] {
+            XCTAssertEqual(NavigationPolicy.firstPage(url(address), instance: instance), .openInBrowser(url(address)), address)
+        }
+        for address in [
+            "https://kaeso.example.com/orgs",
+            "https://auth.example.com/authorize?redirect_uri=https%3A%2F%2Fkaeso.example.com%2Foauth%2Fupstream%2Fcallback&state=s",
+            "https://sso.example.com/saml?SAMLRequest=fZ&RelayState=s",
+            "blob:https://kaeso.example.com/1",
+            "mailto:owner@example.com",
+            "vscode:mcp/install",
+            "file:///etc/hosts",
+        ] {
+            XCTAssertEqual(NavigationPolicy.firstPage(url(address), instance: instance), .openInApp, address)
+        }
+    }
+
+    func testTheConsoleSendsOnlyOtherSitesToTheBrowser() {
+        XCTAssertTrue(NavigationPolicy.opensLink(url("https://auth.example.com/authorize"), instance: instance))
+        XCTAssertTrue(NavigationPolicy.opensLink(url("http://auth.example.com/authorize"), instance: instance))
+        for address in ["https://kaeso.example.com/orgs", "file:///etc/hosts", "vscode:mcp/install", "mailto:owner@example.com", "javascript:void(0)", "kaeso://sign-in?code=c"] {
+            XCTAssertFalse(NavigationPolicy.opensLink(url(address), instance: instance), address)
+        }
+    }
+
     func testANewWindowLinkToAnotherSiteOpensInTheBrowser() {
         XCTAssertEqual(newWindow("https://docs.kaeso.app/", clicked: true), .openExternally)
         XCTAssertEqual(newWindow("https://github.com/logicplanes/kaeso", clicked: true), .openExternally)

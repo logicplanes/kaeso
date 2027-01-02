@@ -19,7 +19,8 @@ import {
 } from "~/auth/sign-in-api";
 import { usePageTitle } from "~/shell/title";
 import { handResetAddress } from "~/features/public/reset-address";
-import { safeNext } from "~/auth/next";
+import { SERVER_SIGN_IN, safeNext } from "~/auth/next";
+import { sessionQuery } from "~/auth/session-queries";
 import { appSignInAddress, continueInBrowser, signsInThroughBrowser } from "~/auth/app-sign-in";
 import { t } from "~/i18n";
 import { disabledUntil } from "~/shell/disabled-until";
@@ -148,10 +149,17 @@ export function SignInPage({
       }
       await done();
     });
+  // The emailed link opens a tab of its own, which knows nothing of the answer this one keeps.
+  const continues = next === SERVER_SIGN_IN;
   const withLink = () =>
     run("magic_link", async () => {
       await sendMagicLink(address);
-      setStep({ kind: "link-sent", message: (await loadSteps()).linkSent(address) });
+      setStep({ kind: "link-sent", message: (await loadSteps()).linkSent(address, continues) });
+    });
+  const afterLink = () =>
+    run("continue", async () => {
+      await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
+      await done();
     });
   const withSignUp = () =>
     run("sign_up", async () => {
@@ -170,9 +178,16 @@ export function SignInPage({
   if (step.kind === "link-sent") {
     return (
       <PublicPage title={t("signIn.checkEmail", "Check your email")} description={step.message}>
-        <Button size="xl" fullWidth onClick={otherEmail} autoFocus>
-          {t("signIn.back", "Back to sign in")}
-        </Button>
+        <div className="flex flex-col gap-8">
+          {continues && (
+            <Button variant="primary" size="xl" fullWidth autoFocus loading={busy === "continue"} onClick={() => void afterLink()}>
+              {t("common.continue", "Continue")}
+            </Button>
+          )}
+          <Button size="xl" fullWidth onClick={otherEmail} autoFocus={!continues}>
+            {t("signIn.back", "Back to sign in")}
+          </Button>
+        </div>
       </PublicPage>
     );
   }

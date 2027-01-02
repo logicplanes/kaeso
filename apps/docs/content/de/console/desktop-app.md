@@ -152,6 +152,15 @@ Auf Installationen mit Anmeldung im Browser läuft Single Sign-on nie in der App
 
 Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsole Sie zu bestätigen, dass Sie es sind. Wählen Sie in der App **Im Browser fortfahren**. Ist Ihre Anmeldung im Browser älter, als die Installation erlaubt, melden Sie sich dort erneut an und wählen dann **Bestätigen**. Die App macht mit dem weiter, was Sie gerade getan haben, auf derselben Seite. Hat Ihr Konto ein Passwort, bestätigen Sie mit **Stattdessen Ihr Passwort verwenden** direkt in der App.
 
+### Bei anderen Diensten anmelden
+
+Wenn Sie ein ChatGPT- oder Grok-Konto oder einen MCP-Server verbinden, öffnet die App diese Anmeldung in Ihrem Standardbrowser. Dort funktionieren Ihre Passkeys, Ihre gespeicherten Passwörter, die Konten, bei denen Sie schon angemeldet sind, und die Anmeldung mit Apple oder Google. Die Seite in der App zeigt das Ergebnis von selbst.
+
+- **ChatGPT** endet auf einer Seite, die nicht laden kann. Kopieren Sie ihre Adresse aus der Adressleiste des Browsers und fügen Sie sie in der App ein.
+- **Ein MCP-Server** schickt den Browser zurück zu Kaeso. Sind Sie dort nicht bei Kaeso angemeldet, melden Sie sich mit dem Konto an, das Sie in der App verwenden. Niemand sonst kann eine Anmeldung abschließen, die Sie gestartet haben.
+
+Auf einer älteren Installation öffnet sich die Anmeldung bei einem MCP-Server in der App, weil dort nur die App bei Kaeso angemeldet ist.
+
 ### Installationen ohne Anmeldung im Browser
 
 Ältere Installationen zeigen kein **Im Browser fortfahren**. Melden Sie sich auf der Seite in der App mit Ihrem Passwort oder über Single Sign-on an. Ein Anmeldelink aus einer E-Mail öffnet sich in Ihrem Browser, nicht in der App.
@@ -164,7 +173,7 @@ Der Knopf für die Seitenleiste oder `[` blendet die Seiten aus und lässt die s
 
 Halten Sie den Knopf für Zurück oder Vor gedrückt, um eine Seite aus einer Liste zu wählen, oder wischen Sie mit zwei Fingern.
 
-- **Andere Websites.** Ein Link zu einer anderen Website öffnet sich in Ihrem Standardbrowser, ebenso jeder Link, für den Sie bei gedrückter Control-Taste **Link im Browser öffnen** wählen. Eine Seite einer anderen Website im Fenster, etwa die eines Identitätsanbieters, zeigt ihre Adresse in einer Leiste oben. Fenster, die die Konsole selbst öffnet, etwa die Anmeldung bei einem Anbieter, öffnen sich als kleine Fenster der App.
+- **Andere Websites.** Ein Link zu einer anderen Website öffnet sich in Ihrem Standardbrowser, ebenso jeder Link, für den Sie bei gedrückter Control-Taste **Link im Browser öffnen** wählen. Eine Seite einer anderen Website im Fenster, etwa die eines Identitätsanbieters, zeigt ihre Adresse in einer Leiste oben. Auch die Anmeldung bei einem anderen Dienst [öffnet sich dort](#bei-anderen-diensten-anmelden). Eine Seite der Installation, die die Konsole in einem eigenen Fenster öffnet, ist ein kleines Fenster der App.
 - **Andere Apps.** Ein E-Mail-Link öffnet Ihre Mail-App. Ein Link zur Adresse einer anderen App, etwa **Zu VS Code hinzufügen**, zu einer Datei oder einer Netzwerkfreigabe, fragt zuerst mit **Diese Adresse in einer anderen App öffnen?** und der Adresse; es öffnet sich nichts, bis Sie **Öffnen** wählen.
 - **Downloads** landen in Ihrem Ordner „Downloads“. Eine Datei, deren Name schon vergeben ist, bekommt eine Nummer, etwa `usage 2.csv`.
 - **Zoomen** Sie mit ⌘+, ⌘- und ⌘0. Jede Instanz merkt sich ihren Zoom.
