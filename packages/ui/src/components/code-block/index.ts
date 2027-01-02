@@ -8,5 +8,5 @@ export { JsonView, KAESO_JSON_VIEW_DEFAULT_VARIANTS, KAESO_JSON_VIEW_VARIANTS } 
 export type { JsonViewProps } from "./json-view.js";
 export { DiffView, KAESO_DIFF_VIEW_DEFAULT_VARIANTS, KAESO_DIFF_VIEW_VARIANTS } from "./diff-view.js";
 export type { DiffViewProps } from "./diff-view.js";
-/** @deprecated Import `tasoShikiTheme` from `@logicplanes/taso/code-block`; the next minor release removes this name. */
-export { tasoShikiTheme as kaesoShikiTheme } from "@logicplanes/taso/code-block";
+/** @deprecated Import `tasoShikiTheme` from `@logicplanes/taso/code-block`, which is named `taso`; the next minor release removes this one. */
+export { kaesoShikiTheme } from "./kaeso-theme.js";

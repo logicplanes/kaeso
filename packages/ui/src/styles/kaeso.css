@@ -936,6 +936,11 @@
       color: GrayText;
     }
   }
+  :root:not([data-k-pointer]) :where(.focus-ring-card-row):focus-visible,
+  :where(.focus-ring-card-row)[data-force~="focus"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
   :where(.row-rule, .row-rule-pinned) {
     border-bottom: 1px solid CanvasText;
   }

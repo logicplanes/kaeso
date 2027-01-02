@@ -23,24 +23,24 @@ const Provider = (props: SidebarProviderProps): ReactNode => (
 );
 Provider.displayName = "Sidebar.Provider";
 
+const Root = forwardRef<HTMLElement, Parameters<typeof TasoSidebar>[0]>(function Sidebar(props, ref) {
+  return <TasoSidebar {...props} ref={ref} />;
+});
+Root.displayName = "Sidebar";
+
 /** Taso's sidebar under Kaeso's wordmark. */
-export const Sidebar = Object.assign(
-  forwardRef<HTMLElement, Parameters<typeof TasoSidebar>[0]>(function Sidebar(props, ref) {
-    return <TasoSidebar {...props} ref={ref} />;
-  }),
-  {
-    Switcher: TasoSidebar.Switcher,
-    Content: TasoSidebar.Content,
-    Footer: TasoSidebar.Footer,
-    Group: TasoSidebar.Group,
-    Item: TasoSidebar.Item,
-    Search: TasoSidebar.Search,
-    Filter: TasoSidebar.Filter,
-    Loading: TasoSidebar.Loading,
-    RailToggle: TasoSidebar.RailToggle,
-    CollapseToggle: TasoSidebar.CollapseToggle,
-    Trigger: TasoSidebar.Trigger,
-    Provider,
-    Brand,
-  },
-);
+export const Sidebar = Object.assign(Root, {
+  Switcher: TasoSidebar.Switcher,
+  Content: TasoSidebar.Content,
+  Footer: TasoSidebar.Footer,
+  Group: TasoSidebar.Group,
+  Item: TasoSidebar.Item,
+  Search: TasoSidebar.Search,
+  Filter: TasoSidebar.Filter,
+  Loading: TasoSidebar.Loading,
+  RailToggle: TasoSidebar.RailToggle,
+  CollapseToggle: TasoSidebar.CollapseToggle,
+  Trigger: TasoSidebar.Trigger,
+  Provider,
+  Brand,
+});

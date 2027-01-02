@@ -98,6 +98,12 @@ for (const d of parsed) {
     continue;
   }
   if (!doc.description?.trim()) problems.push(`${where} has no description`);
+  const below = new Map(
+    taso
+      .get(f.entry)
+      ?.components.find((c) => c.name === d.displayName)
+      ?.props.map((p) => [p.name, p.default]),
+  );
   const names = new Set(Object.keys(d.props));
   for (const name of [...Object.keys(doc.props ?? {}), ...Object.keys(doc.deprecated ?? {})]) {
     if (!names.has(name)) problems.push(`${where} describes ${name}, which is not one of its props`);
@@ -111,7 +117,7 @@ for (const d of parsed) {
         name: p.name,
         type: p.type.raw ?? p.type.name,
         required: p.required,
-        default: p.defaultValue?.value ?? null,
+        default: p.defaultValue?.value ?? below.get(p.name) ?? null,
         description: description ?? "",
         ...(deprecated ? { deprecated: true } : {}),
       };

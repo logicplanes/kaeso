@@ -40,6 +40,8 @@ Every component is also its own import, such as `@logicplanes/kaeso-ui/button`; 
 
 Theming and every general component: [taso-ui.com](https://taso-ui.com).
 
+Coming from a version before 0.12.0, [`MOVING.md`](https://github.com/logicplanes/kaeso/blob/dev/packages/ui/MOVING.md) lists what left the library and what to write instead.
+
 ## For agents
 
 The package ships its rules in `AGENTS.md`. Load them in your project so every agent follows them: add `@node_modules/@logicplanes/kaeso-ui/AGENTS.md` to your `CLAUDE.md`, or tell agents in your `AGENTS.md` to read `node_modules/@logicplanes/kaeso-ui/AGENTS.md`. The registry of every component and prop is in `@logicplanes/kaeso-ui/ai/component-registry.md` (and `.json`).

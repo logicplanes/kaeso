@@ -9,7 +9,7 @@ export interface SwapTextProps extends Omit<HTMLAttributes<HTMLSpanElement>, "ch
 }
 
 /** Used inside Kaeso; no component to choose. */
-export const SwapText = forwardRef<HTMLSpanElement, SwapTextProps>(function SwapText(props, ref) {
-  return <TasoSwapText ref={ref} {...props} />;
+export const SwapText = forwardRef<HTMLSpanElement, SwapTextProps>(function SwapText({ align = "center", wrap = false, ...props }, ref) {
+  return <TasoSwapText ref={ref} align={align} wrap={wrap} {...props} />;
 });
 SwapText.displayName = "SwapText";
