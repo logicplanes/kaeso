@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod client;
+mod direct;
 pub mod guard;
 pub mod mcp;
 pub mod memory;
@@ -24,6 +25,9 @@ use kaeso_core::provider::AuthStyle;
 use secrecy::{ExposeSecret, SecretString};
 use std::future::Future as _;
 use url::Url;
+
+use crate::client::Client;
+use crate::direct::{Direct, Names};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Timeouts {
@@ -286,13 +290,22 @@ impl Origins {
 
 #[derive(Debug)]
 struct Connection {
-    client: reqwest::Client,
+    client: Client,
     in_flight: Arc<AtomicUsize>,
+}
+
+impl Connection {
+    fn new(client: Client) -> Connection {
+        Connection {
+            client,
+            in_flight: Arc::new(AtomicUsize::new(0)),
+        }
+    }
 }
 
 #[derive(Debug)]
 struct Lease {
-    client: reqwest::Client,
+    client: Client,
     in_flight: Arc<AtomicUsize>,
     speaks_h2: Arc<AtomicBool>,
     multiplexed: bool,
@@ -309,10 +322,10 @@ impl Lease {
         }
     }
 
-    fn answered(&self, version: reqwest::Version) {
+    fn answered(&self, version: hyper::Version) {
         if !self.multiplexed {
             self.speaks_h2
-                .store(version == reqwest::Version::HTTP_2, Ordering::Relaxed);
+                .store(version == hyper::Version::HTTP_2, Ordering::Relaxed);
         }
     }
 
@@ -414,19 +427,34 @@ impl Upstream {
 
     fn connection(
         &self,
+        base: &Url,
         h2_only: bool,
-        reach: Option<&guard::Reach>,
+        reach: Option<guard::Reach>,
     ) -> Result<Connection, UpstreamError> {
+        let names = match reach {
+            // A proxy would resolve the name itself, past the guard.
+            Some(reach) => Names::Guarded(Arc::new(guard::GuardedResolver::new(
+                reach,
+                self.lookup.clone(),
+            ))),
+            None if client::proxied(base) => {
+                return Ok(Connection::new(Client::Proxied(self.proxied(h2_only)?)));
+            }
+            None => Names::Anywhere,
+        };
+        let client = Direct::new(
+            names,
+            &self.roots,
+            h2_only,
+            self.connect_timeout,
+            &self.user_agent,
+        )
+        .map_err(UpstreamError::Client)?;
+        Ok(Connection::new(Client::Direct(Arc::new(client))))
+    }
+
+    fn proxied(&self, h2_only: bool) -> Result<reqwest::Client, UpstreamError> {
         let mut builder = reqwest::Client::builder();
-        // A proxy would resolve the name itself, past the guard.
-        if let Some(reach) = reach {
-            builder = builder
-                .no_proxy()
-                .dns_resolver(Arc::new(guard::GuardedResolver::new(
-                    reach.clone(),
-                    self.lookup.clone(),
-                )));
-        }
         if !self.roots.is_empty() {
             let roots: Result<Vec<_>, _> = self
                 .roots
@@ -438,7 +466,7 @@ impl Upstream {
         if h2_only {
             builder = builder.http2_prior_knowledge();
         }
-        let client = builder
+        builder
             .connect_timeout(self.connect_timeout)
             .redirect(reqwest::redirect::Policy::none())
             .pool_idle_timeout(Duration::from_secs(90))
@@ -446,11 +474,7 @@ impl Upstream {
             .tcp_nodelay(true)
             .user_agent(self.user_agent.clone())
             .build()
-            .map_err(|e| UpstreamError::Client(e.without_url().into()))?;
-        Ok(Connection {
-            client,
-            in_flight: Arc::new(AtomicUsize::new(0)),
-        })
+            .map_err(|e| UpstreamError::Client(e.without_url().into()))
     }
 
     fn leased(&self, key: &str, guard: Guard) -> Result<Lease, Missing> {
@@ -474,7 +498,7 @@ impl Upstream {
                 Err(missing) => missing,
             };
             let reach = self.reach_of(base, guard);
-            let fresh = self.connection(missing == Missing::Multiplexed, reach.as_ref())?;
+            let fresh = self.connection(base, missing == Missing::Multiplexed, reach)?;
             let mut origins = self.origins.write().unwrap_or_else(PoisonError::into_inner);
             match (missing, origins.of(guard).get_mut(key)) {
                 (Missing::Multiplexed, Some(origin)) => {
@@ -509,7 +533,7 @@ impl Upstream {
         }
         let lease = self.lease(call.base_url, call.guard).await?;
         let url = join(call.base_url, &call.request.path);
-        let method = reqwest::Method::from_bytes(call.request.method.as_bytes())
+        let method = hyper::Method::from_bytes(call.request.method.as_bytes())
             .map_err(|_| UpstreamError::Method(call.request.method))?;
         let signed = call.sigv4.as_ref().map(|s| {
             let target = url.as_ref().map_or_else(String::as_str, Url::as_str);
@@ -524,7 +548,7 @@ impl Upstream {
             .and_then(|url| client::request(method, url, call.request, &PRIVATE_HEADERS, secrets));
         let answer = async {
             let answered = match request {
-                Ok(request) => client::send(&lease.client, request).await,
+                Ok(request) => lease.client.send(request).await,
                 Err(e) => Err(e),
             };
             answered
@@ -678,8 +702,9 @@ fn timed_out(e: &(dyn std::error::Error + 'static)) -> bool {
     } else if let Some(e) = e.downcast_ref::<hyper::Error>() {
         e.is_timeout()
     } else {
-        e.downcast_ref::<std::io::Error>()
-            .is_some_and(|e| e.kind() == std::io::ErrorKind::TimedOut)
+        e.is::<direct::NoConnection>()
+            || e.downcast_ref::<std::io::Error>()
+                .is_some_and(|e| e.kind() == std::io::ErrorKind::TimedOut)
     }
 }
 
@@ -1327,7 +1352,7 @@ mod tests {
                 .all(|l| Arc::ptr_eq(&l.in_flight, &negotiated))
         );
         assert!(!Arc::ptr_eq(&plain.in_flight, &negotiated));
-        plain.answered(reqwest::Version::HTTP_11);
+        plain.answered(hyper::Version::HTTP_11);
         drop(leases);
         assert_eq!(negotiated.load(Ordering::Relaxed), 0);
         assert!(connection_of(&upstream, &b).1.is_empty());
@@ -1341,7 +1366,7 @@ mod tests {
             .lease(&base, Guard::Off)
             .await
             .unwrap()
-            .answered(reqwest::Version::HTTP_2);
+            .answered(hyper::Version::HTTP_2);
         let mut leases = Vec::new();
         for _ in 0..STREAMS_PER_CONNECTION {
             leases.push(upstream.lease(&base, Guard::Off).await.unwrap());
@@ -1510,6 +1535,29 @@ mod tests {
             200,
             "built-in providers are not guarded"
         );
+    }
+
+    #[tokio::test]
+    async fn a_guarded_client_opens_no_connection_to_an_address_the_install_does_not_allow() {
+        let (base, accepted) = serve_counting(OK_CLOSE).await;
+        let to = |host: &str| format!("http://{host}:{}/", base.port().unwrap());
+        for (reach, to, allowed) in [
+            (guard::Reach::public_only(), to("127.0.0.1"), false),
+            (guard::Reach::public_only(), to("[::1]"), false),
+            (guard::Reach::public_only(), to("[::ffff:127.0.0.1]"), false),
+            (loopback(), to("127.0.0.1"), true),
+        ] {
+            let guard = guard::GuardedResolver::new(reach, guard::Lookup::default());
+            let names = Names::Guarded(Arc::new(guard));
+            let client = Direct::new(names, &[], false, Duration::from_secs(5), "kaeso-test");
+            let mut request = hyper::Request::new(Bytes::new());
+            *request.uri_mut() = to.parse().unwrap();
+            match client.unwrap().send(request).await {
+                Ok(_) => assert!(allowed, "{to}"),
+                Err(e) => assert!(!allowed && guard::refused_in(&*e), "{to}: {e:?}"),
+            }
+        }
+        assert_eq!(accepted.load(Ordering::SeqCst), 1);
     }
 
     #[tokio::test]

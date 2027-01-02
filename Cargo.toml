@@ -37,6 +37,7 @@ hyper = { version = "1.12", default-features = false, features = ["server", "htt
 # a preface split across two reads with 400 (`an_http2_preface_that_arrives_in_two_parts_is_served`).
 hyper-util = { version = "=0.1.21", features = ["server-auto", "tokio", "service"] }
 http-body-util = "0.1"
+hyper-rustls = { version = "0.27.11", default-features = false, features = ["http1", "http2", "tls12"] }
 # The version hyper uses: only its error tells that a provider refused a request unread.
 h2 = "0.4.21"
 

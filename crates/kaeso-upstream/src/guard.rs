@@ -6,6 +6,8 @@ use std::sync::Arc;
 use ipnet::IpNet;
 use kaeso_core::net::{is_link_local_or_metadata, is_public};
 
+use crate::client::BoxError;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Private {
     None,
@@ -172,10 +174,10 @@ pub fn check_literal(url: &url::Url, reach: &Reach) -> Result<(), Refused> {
     }
 }
 
-// reqwest asks the resolver for every new connection, so a name that later resolves
+// The HTTP clients ask the resolver for every new connection, so a name that later resolves
 // somewhere else (DNS rebinding) is checked again; IP literals never reach a resolver
 // and go through `check_literal` before every call instead.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct GuardedResolver {
     reach: Reach,
     lookup: Lookup,
@@ -185,19 +187,32 @@ impl GuardedResolver {
     pub fn new(reach: Reach, lookup: Lookup) -> GuardedResolver {
         GuardedResolver { reach, lookup }
     }
+
+    pub(crate) async fn addresses(&self, host: &str) -> Result<Vec<SocketAddr>, BoxError> {
+        match resolve(host, 0, &self.reach, &self.lookup).await {
+            Ok(kept) => Ok(kept),
+            Err(ResolveError::Refused(r)) => Err(r.into()),
+            Err(other) => Err(other.into()),
+        }
+    }
+
+    // Refuses an address written as digits that the guard doesn't allow; a name passes.
+    pub(crate) fn check(&self, host: &str) -> Result<(), Refused> {
+        match bare(host).parse::<IpAddr>() {
+            Ok(ip) if !self.reach.permits(ip) => Err(Refused {
+                host: host.to_owned(),
+            }),
+            _ => Ok(()),
+        }
+    }
 }
 
 impl reqwest::dns::Resolve for GuardedResolver {
     fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
-        let host = name.as_str().to_owned();
-        let reach = self.reach.clone();
-        let lookup = self.lookup.clone();
+        let guard = self.clone();
         Box::pin(async move {
-            match resolve(&host, 0, &reach, &lookup).await {
-                Ok(kept) => Ok(Box::new(kept.into_iter()) as reqwest::dns::Addrs),
-                Err(ResolveError::Refused(r)) => Err(r.into()),
-                Err(other) => Err(other.into()),
-            }
+            let kept = guard.addresses(name.as_str()).await?;
+            Ok(Box::new(kept.into_iter()) as reqwest::dns::Addrs)
         })
     }
 }

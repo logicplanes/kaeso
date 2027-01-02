@@ -1,13 +1,16 @@
 use std::pin::Pin;
+use std::sync::Arc;
 use std::task::{Context, Poll};
 
 use bytes::Bytes;
-use hyper::body::{Frame, SizeHint};
+use hyper::body::{Frame, Incoming, SizeHint};
 use hyper::header::{AUTHORIZATION, HeaderName, HeaderValue};
 use hyper::{HeaderMap, Method, Request, Response};
+use hyper_util::client::proxy::matcher::Matcher;
 use url::Url;
 
 use crate::Outgoing;
+use crate::direct::Direct;
 
 pub(crate) type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
@@ -75,37 +78,67 @@ pub(crate) fn request(
     Ok(request)
 }
 
-pub(crate) async fn send(
-    client: &reqwest::Client,
-    request: Request<Bytes>,
-) -> Result<Response<Body>, BoxError> {
-    let answer = client.execute(request.try_into()?).await;
-    Ok(answered(answer.map_err(reqwest::Error::without_url)?))
+#[derive(Clone, Debug)]
+pub(crate) enum Client {
+    Direct(Arc<Direct>),
+    // A proxy stands before the provider; reqwest knows the tunnels and the passwords they ask for.
+    Proxied(reqwest::Client),
+}
+
+impl Client {
+    pub(crate) async fn send(&self, request: Request<Bytes>) -> Result<Response<Body>, BoxError> {
+        match self {
+            Client::Direct(client) => Ok(client.send(request).await?.map(Body::Direct)),
+            Client::Proxied(client) => {
+                let answer = client.execute(request.try_into()?).await;
+                Ok(answered(answer.map_err(reqwest::Error::without_url)?))
+            }
+        }
+    }
+}
+
+// Whether the environment names a proxy for calls to `base`, read the way reqwest reads it.
+pub(crate) fn proxied(base: &Url) -> bool {
+    base.as_str()
+        .parse()
+        .is_ok_and(|base| Matcher::from_system().intercept(&base).is_some())
 }
 
 pub(crate) fn answered(answer: reqwest::Response) -> Response<Body> {
-    Response::<reqwest::Body>::from(answer).map(Body)
+    Response::<reqwest::Body>::from(answer).map(Body::Proxied)
 }
 
 #[derive(Debug)]
-pub(crate) struct Body(reqwest::Body);
+pub(crate) enum Body {
+    Direct(Incoming),
+    Proxied(reqwest::Body),
+}
 
 impl hyper::body::Body for Body {
     type Data = Bytes;
     type Error = BoxError;
 
     fn poll_frame(
-        mut self: Pin<&mut Self>,
+        self: Pin<&mut Self>,
         cx: &mut Context<'_>,
     ) -> Poll<Option<Result<Frame<Bytes>, BoxError>>> {
-        Pin::new(&mut self.0).poll_frame(cx).map_err(Into::into)
+        match self.get_mut() {
+            Body::Direct(body) => Pin::new(body).poll_frame(cx).map_err(Into::into),
+            Body::Proxied(body) => Pin::new(body).poll_frame(cx).map_err(Into::into),
+        }
     }
 
     fn is_end_stream(&self) -> bool {
-        self.0.is_end_stream()
+        match self {
+            Body::Direct(body) => body.is_end_stream(),
+            Body::Proxied(body) => body.is_end_stream(),
+        }
     }
 
     fn size_hint(&self) -> SizeHint {
-        self.0.size_hint()
+        match self {
+            Body::Direct(body) => body.size_hint(),
+            Body::Proxied(body) => body.size_hint(),
+        }
     }
 }

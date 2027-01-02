@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use url::Url;
 
+use crate::client::Client;
 use crate::wire::{Log, http1, request, send_guarded};
 use crate::{Guard, Upstream, guard};
 
@@ -37,6 +38,8 @@ async fn one_call() {
     let upstream = Upstream::new(Duration::from_secs(5), "kaeso-test")
         .guarding(guard::Reach::networks(opened));
     let base = Url::parse(&base).unwrap();
+    let lease = upstream.lease(&base, guard).await.unwrap();
+    println!("straight: {}", matches!(lease.client, Client::Direct(_)));
     let get = request("GET", "/v1/models", &[], "");
     let _ = send_guarded(&upstream, &base, guard, None, get).await;
 }
@@ -75,7 +78,7 @@ async fn call(
         .iter()
         .map(|(name, value)| ((*name).to_owned(), value.replace("{proxy}", &proxy)))
         .collect();
-    run(
+    let ran = run(
         format!("{scheme}://{host}:{port}"),
         guarded,
         environment_of_call,
@@ -87,7 +90,13 @@ async fn call(
             .map(|(_, text)| text.replace(&port.to_string(), "{port}"))
             .collect::<Vec<_>>()
     };
-    (got(at_proxy), got(at_provider))
+    let (proxied, direct) = (got(at_proxy), got(at_provider));
+    let said = String::from_utf8_lossy(&ran.stdout);
+    assert!(
+        said.contains(&format!("straight: {}", proxied.is_empty())),
+        "{environment:?}: {said}"
+    );
+    (proxied, direct)
 }
 
 #[tokio::test]
