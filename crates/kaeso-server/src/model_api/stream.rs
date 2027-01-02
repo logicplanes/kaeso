@@ -2941,9 +2941,11 @@ mod tests {
             future_of_2(Pump::finalize) < future_of_3(Pump::finish_accounting) + state,
             "the end keeps no copy of the state beside its accounting"
         );
-        // Each keeps the assembled reply, so one that kept a copy of the state too would be at least
-        // as large as both, however small the state gets.
-        let copied = state + std::mem::size_of::<kaeso_core::assembler::Assembled>();
+        // Each keeps the assembled reply and hands on the recording, so one that kept a copy of the
+        // state too would be at least as large as the three, however small the state gets.
+        let copied = state
+            + std::mem::size_of::<kaeso_core::assembler::Assembled>()
+            + std::mem::size_of::<Recording>();
         assert!(future_of_3(Pump::finish_accounting) < copied);
         assert!(future_of_2(Pump::finish_cancelled) < copied);
     }
