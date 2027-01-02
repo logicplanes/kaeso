@@ -184,8 +184,68 @@ async fn a_shared_oauth_connection_signs_in_with_the_client_metadata_document() 
     );
 }
 
+// The answer a browser carries on with once the right person has signed in there.
+fn waiting(back: &str) -> String {
+    let answer = back
+        .strip_prefix(&format!("{ORIGIN}/sign-in/server#"))
+        .unwrap_or_else(|| panic!("{back} isn't the page that asks for the sign-in"));
+    format!("{ORIGIN}/oauth/upstream/callback?{answer}")
+}
+
 #[tokio::test]
 async fn only_the_person_who_started_a_sign_in_can_finish_it() {
+    let s = TestServices::start().await;
+    let mock = MockMcp::start(Options {
+        oauth: Some(OAuth::default()),
+        ..Options::default()
+    })
+    .await;
+    let app = App::start_with(&s, &[LOOPBACK]).await;
+    let owner = app.setup().await;
+    let row = server(&app, &owner, &mock.url(), "oauth", "shared", Some("cimd")).await;
+    let (admin, _) = common::join(
+        &app,
+        &owner,
+        serde_json::json!({ "email": "admin@example.com", "preset": "admin" }),
+        "Admin",
+    )
+    .await;
+    let begun = mcp_connections::begin(&app.state, &row, None, uuid(&owner.user_id), None)
+        .await
+        .unwrap();
+    let back = mock.authorize(&begun.url);
+
+    let signed_out = waiting(&follow(&app, &back, None).await);
+    assert_eq!(
+        follow(&app, &back, Some(&owner.cookie)).await,
+        format!("{ORIGIN}/?mcp_sign_in=expired"),
+        "the state from the link is used, also for whoever started the sign-in"
+    );
+    let somebody_else = waiting(&follow(&app, &signed_out, Some(&admin)).await);
+    assert!(
+        connections::of_server(&app.state.pg, row.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(mock.token_requests().is_empty());
+
+    assert_eq!(
+        follow(&app, &somebody_else, Some(&owner.cookie)).await,
+        connected_page(&owner, &row, "connected")
+    );
+    assert_eq!(
+        connections::of_server(&app.state.pg, row.id)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn an_answer_that_waits_for_its_starter_ends_when_the_sign_in_would_have() {
     let s = TestServices::start().await;
     let mock = MockMcp::start(Options {
         oauth: Some(OAuth::default()),
@@ -198,18 +258,39 @@ async fn only_the_person_who_started_a_sign_in_can_finish_it() {
     let begun = mcp_connections::begin(&app.state, &row, None, uuid(&owner.user_id), None)
         .await
         .unwrap();
-    let back = mock.authorize(&begun.url);
+    app.clock.advance(time::Duration::minutes(6));
+    let waits = waiting(&follow(&app, &mock.authorize(&begun.url), None).await);
+    app.clock.advance(time::Duration::minutes(5));
     assert_eq!(
-        follow(&app, &back, None).await,
-        connected_page(&owner, &row, "expired")
-    );
-    assert!(
-        connections::of_server(&app.state.pg, row.id)
-            .await
-            .unwrap()
-            .is_empty()
+        follow(&app, &waits, Some(&owner.cookie)).await,
+        format!("{ORIGIN}/?mcp_sign_in=expired")
     );
     assert!(mock.token_requests().is_empty());
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_sign_in_declined_in_a_signed_out_browser_has_nothing_to_wait_for() {
+    let s = TestServices::start().await;
+    let mock = MockMcp::start(Options {
+        oauth: Some(OAuth::default()),
+        ..Options::default()
+    })
+    .await;
+    let app = App::start_with(&s, &[LOOPBACK]).await;
+    let owner = app.setup().await;
+    let row = server(&app, &owner, &mock.url(), "oauth", "shared", Some("cimd")).await;
+    let begun = mcp_connections::begin(&app.state, &row, None, uuid(&owner.user_id), None)
+        .await
+        .unwrap();
+    let asked = Url::parse(&begun.url).unwrap();
+    let (_, state) = asked.query_pairs().find(|(k, _)| k == "state").unwrap();
+    let declined = format!("{ORIGIN}/oauth/upstream/callback?error=access_denied&state={state}");
+    assert_eq!(
+        follow(&app, &declined, None).await,
+        connected_page(&owner, &row, "declined")
+    );
+    s.cleanup().await;
 }
 
 #[tokio::test]

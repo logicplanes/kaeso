@@ -69,6 +69,8 @@ pub enum SignInError {
     Denied(String),
     #[error("the person may no longer change this connection")]
     NotAllowed,
+    #[error("the browser isn't signed in as the person who started the sign-in")]
+    NotItsStarter { next: SecretString },
     #[error("the header can't carry a secret: {0}")]
     BadHeader(HeaderProblem),
     #[error(transparent)]
@@ -656,6 +658,29 @@ async fn may_finish(
     Ok(policy_gap(session, managed, Area::of_org(&org)).is_none())
 }
 
+// The Kaeso app opens a sign-in in the person's browser, where somebody else or nobody may be signed
+// in to Kaeso. The state that came back stays used, so nobody who saw the link can finish with it;
+// only this browser gets the new one, which ends when the first would have.
+async fn wait_for_starter(
+    state: &AppState,
+    found: tokens::Token,
+) -> Result<SecretString, SignInError> {
+    let next = kaeso_crypto::random_token();
+    tokens::insert(
+        &state.pg,
+        NewToken {
+            kind: TokenKind::McpOAuth,
+            hash: &secret::hash(&next),
+            user_id: found.user_id,
+            email: None,
+            data: found.data,
+            expires_at: found.expires_at,
+        },
+    )
+    .await?;
+    Ok(next.into())
+}
+
 // The person who finishes a sign-in must be the one who started it: otherwise anyone could hand
 // someone a link that puts that person's upstream account on a connection they don't own. The
 // organization may have changed since the sign-in started, so it must still take this change.
@@ -673,20 +698,24 @@ pub async fn finish(
         .map_err(|e| (None, e.into()))?
         .ok_or((None, SignInError::Expired))?;
     let pending: Pending =
-        serde_json::from_value(found.data).map_err(|_| (None, SignInError::Expired))?;
+        serde_json::from_value(found.data.clone()).map_err(|_| (None, SignInError::Expired))?;
     let finished = Finished {
         org: pending.org,
         server: pending.server,
         user: pending.connection_user,
     };
     let fail = |e: SignInError| (Some(finished), e);
-    let Some(session) = signed_in.filter(|s| s.user_id == pending.started_by) else {
-        return Err(fail(SignInError::Expired));
-    };
     if let Some(error) = &params.error {
         let why = params.error_description.as_deref().unwrap_or(error);
         return Err(fail(SignInError::Denied(why.chars().take(200).collect())));
     }
+    let Some(code) = params.code.as_deref() else {
+        return Err(fail(SignInError::Denied("no code".into())));
+    };
+    let Some(session) = signed_in.filter(|s| s.user_id == pending.started_by) else {
+        let next = wait_for_starter(state, found).await.map_err(fail)?;
+        return Err(fail(SignInError::NotItsStarter { next }));
+    };
     // RFC 9207: an authorization response names its issuer, so an answer from another server
     // can't be redeemed here.
     match params.iss.as_deref() {
@@ -696,9 +725,6 @@ pub async fn finish(
         None if pending.iss_parameter => return Err(fail(SignInError::IssuerMismatch)),
         _ => {}
     }
-    let Some(code) = params.code.as_deref() else {
-        return Err(fail(SignInError::Denied("no code".into())));
-    };
     let server = mcp_servers::get(&state.pg, pending.org, pending.server)
         .await
         .map_err(|e| fail(e.into()))?

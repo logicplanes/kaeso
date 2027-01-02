@@ -77,6 +77,7 @@ final class ShellScriptTests: XCTestCase {
         try page.run(ShellScript.source(geometry: geometry, appearance: appearance, stylesheet: stylesheet))
 
         XCTAssertEqual(page.string("kaesoShell.platform"), "macos")
+        XCTAssertEqual(page.string("String(kaesoShell.opensLinks)"), "true")
         XCTAssertEqual(page.json("kaesoShell.appearance"), appearance.json.replacingOccurrences(of: "0.50", with: "0.5"))
         XCTAssertEqual(page.string("String(Object.isFrozen(kaesoShell) && Object.isFrozen(kaesoShell.appearance.styles))"), "true")
         XCTAssertEqual(page.string("attributes['data-shell']"), "macos")

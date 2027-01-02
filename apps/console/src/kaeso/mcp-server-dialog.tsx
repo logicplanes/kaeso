@@ -28,6 +28,7 @@ import { orgProjectsQuery } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
 import { useAskIf, useEdited } from "~/kaeso/unsaved";
+import { opensInBrowser } from "~/shell/desktop";
 import { toast } from "~/shell/toast";
 import { usePhone } from "~/shell/use-phone";
 import { HeaderFields } from "./mcp-header-fields";
@@ -363,7 +364,15 @@ export function AddServerDialog({ org, open, onClose, onAdded }: { org: string; 
                 {t("orgHome.mcp.signInTo", "Sign in to {name}", { name: name.trim() })}
               </Button>
             )}
-            {signIn.waiting && <Loader label={t("orgHome.mcp.waitingForSignIn", "Waiting for the sign-in in the new tab…")} />}
+            {signIn.waiting && (
+              <Loader
+                label={
+                  opensInBrowser()
+                    ? t("orgHome.mcp.waitingForBrowser", "Waiting for the sign-in in your browser…")
+                    : t("orgHome.mcp.waitingForSignIn", "Waiting for the sign-in in the new tab…")
+                }
+              />
+            )}
             {signIn.link && (
               <Link variant="action" href={signIn.link} external>
                 {t("orgHome.mcp.openSignIn", "Open the sign-in page")}

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PersonConnectionView } from "~/api/generated/types";
 import { ORG, signedIn } from "~/test/fixtures";
@@ -7,6 +7,7 @@ import { mcpConnection } from "~/test/fixtures/mcp";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { atFixtureTime } from "~/test/clock";
 import { renderApp } from "~/test/render";
+import { inTheApp } from "~/test/shell";
 
 const MINE = "me/mcp-connections";
 const ONE = `${MINE}/:server`;
@@ -17,6 +18,7 @@ function person(o: Partial<PersonConnectionView> = {}): PersonConnectionView {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -112,6 +114,55 @@ describe("Account › Connections", () => {
     await user.click(screen.getAllByRole("button", { name: "Connect" })[1] as HTMLElement);
     await waitFor(() => expect(requests("POST", ONE)).toHaveLength(2));
     expect(assign).toHaveBeenCalledTimes(1);
+  });
+
+  it("signs in with OAuth in the browser from a Kaeso app and shows the connection by itself", async () => {
+    const posted = inTheApp();
+    signedIn();
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => undefined);
+    let mine = person();
+    on("GET", MINE, () => page([mine]));
+    on("POST", ONE, { redirect_url: "https://auth.x.example/authorize?state=s", connection: mine });
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "Connect" }));
+    expect(await screen.findByText("Waiting for the sign-in in your browser…")).toBeInTheDocument();
+    expect(posted.filter((m) => m["type"] === "open-link")).toEqual([{ type: "open-link", url: "https://auth.x.example/authorize?state=s" }]);
+    expect(assign).not.toHaveBeenCalled();
+
+    mine = person({ connection: mcpConnection() });
+    expect(await notifications().findByText("Signed in to X", {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.queryByText("Waiting for the sign-in in your browser…")).not.toBeInTheDocument();
+    expect(screen.getByText("Connected as @kaesoapp")).toBeInTheDocument();
+  });
+
+  it("stops waiting for the browser when the sign-in's time is over", async () => {
+    inTheApp();
+    signedIn();
+    on("GET", MINE, page([person()]));
+    on("POST", ONE, { redirect_url: "https://auth.x.example/authorize?state=s", connection: person() });
+    await renderApp(PATH);
+    const connect = await screen.findByRole("button", { name: "Connect" });
+    vi.useFakeTimers({ now: Date.now(), toFake: ["setTimeout", "clearTimeout", "Date"] });
+    await act(async () => {
+      connect.click();
+      for (let i = 0; i < 10; i++) await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText("Waiting for the sign-in in your browser…")).toBeInTheDocument();
+    await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+    expect(notifications().getByText("The sign-in took too long; start it again.")).toBeInTheDocument();
+    expect(screen.getByText("Not connected")).toBeInTheDocument();
+  });
+
+  it("signs in in its own window, as before, in an earlier Kaeso app", async () => {
+    const posted = inTheApp({});
+    signedIn();
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => undefined);
+    on("GET", MINE, page([person()]));
+    on("POST", ONE, { redirect_url: "https://auth.x.example/authorize?state=s", connection: person() });
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://auth.x.example/authorize?state=s"));
+    expect(posted.filter((m) => m["type"] === "open-link")).toEqual([]);
   });
 
   it.each(["javascript:void(0)//", "data:text/html,Kaeso", "kaeso-app://sign-in"])("stays in the console when the sign-in address is %s", async (address) => {

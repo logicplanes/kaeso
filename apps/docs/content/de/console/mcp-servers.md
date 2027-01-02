@@ -12,7 +12,7 @@ order: 17
 2. Geben Sie die Streamable-HTTP-Adresse des Servers ein, etwa `https://mcp.example.com/mcp`, und wählen Sie **Adresse prüfen**. Kaeso zeigt, als was sich der Server ausgibt, seine MCP-Version, wie er sich anmeldet und wie viele Tools er listet.
 3. Behalten oder ändern Sie Name und Kürzel. Das Kürzel steht für Clients vor den Tools des Servers, etwa `x__create_post`.
 4. Wählen Sie, wie sich Kaeso anmeldet: **Ohne Anmeldung**, **Geheimer Header** oder **OAuth**, und ob das Konto **Gemeinsam** ist oder **Jede Person meldet sich an**.
-5. Für einen gemeinsamen geheimen Header geben Sie Name und Wert des Headers ein. Für gemeinsames OAuth wählen Sie **Bei … anmelden**: Die Anmeldung öffnet sich in einem neuen Tab, und der Dialog zeigt **Verbunden als** mit dem Konto, sobald Sie zurück sind.
+5. Für einen gemeinsamen geheimen Header geben Sie Name und Wert des Headers ein. Für gemeinsames OAuth wählen Sie **Bei … anmelden**: Die Anmeldung öffnet sich in einem neuen Tab, aus einer Kaeso-App in Ihrem Browser, und der Dialog zeigt **Verbunden als** mit dem Konto, sobald Sie zurück sind.
 6. Wählen Sie die Tools, die Projekte anbieten sollen. Schreibgeschützte Tools sind gewählt, destruktive sind markiert. **Tool-Änderungen automatisch freigeben** ist an; schalten Sie es aus, um jede Änderung des Servers zu prüfen.
 7. Wählen Sie die Projekte, die den Server nutzen, und wählen Sie **Server hinzufügen**. Die gewählten Tools sind in diesen Projekten an.
 

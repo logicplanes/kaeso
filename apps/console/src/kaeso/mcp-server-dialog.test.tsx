@@ -7,6 +7,7 @@ import { hoverReason, notifications } from "~/test/fixtures/org";
 import { SERVER, SERVERS, SERVER_TOOLS, mcpConnection, mcpServer, mcpTool, obj, probeView } from "~/test/fixtures/mcp";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderUi } from "~/test/render";
+import { inTheApp } from "~/test/shell";
 import { AddServerDialog } from "./mcp-server-dialog";
 
 const PROBE = `${SERVERS}/probe`;
@@ -251,6 +252,35 @@ describe("Add MCP server", () => {
     expect(requests("POST", SERVERS)).toHaveLength(1);
     expect(requests("PATCH", SERVER)[0]?.body).toEqual({ auto_approve_tool_changes: true, projects: [PROJECT, OTHER_PROJECT] });
     expect(requests("PATCH", PROJECT_TOOLS).map((r) => r.params.project)).toEqual([PROJECT, OTHER_PROJECT]);
+  });
+
+  it("opens the sign-in in the browser from a Kaeso app and goes on by itself once it's done", async () => {
+    const posted = inTheApp();
+    const opened = vi.spyOn(window, "open");
+    on(
+      "POST",
+      PROBE,
+      probeView({
+        sign_in: { method: "oauth", issuer: "https://auth.x.example", client_metadata_documents: true, registration: false, scopes: [] },
+        tools: null,
+      }),
+    );
+    let current = mcpServer({ id: "mcp_new", name: "mock-x", connection: null });
+    on("POST", SERVERS, current);
+    on("POST", `${SERVER}/connection`, { redirect_url: "https://auth.x.example/authorize?state=s", server: current });
+    on("GET", SERVER, () => current);
+    const { user, dialog } = await open();
+    await address(user, dialog);
+    await within(dialog).findByText("Listed after the sign-in");
+    await next(user, dialog);
+    await user.click(await within(dialog).findByRole("button", { name: "Sign in to mock-x" }));
+    expect(await within(dialog).findByText("Waiting for the sign-in in your browser…")).toBeInTheDocument();
+    expect(posted.filter((m) => m["type"] === "open-link")).toEqual([{ type: "open-link", url: "https://auth.x.example/authorize?state=s" }]);
+    expect(opened).not.toHaveBeenCalled();
+    expect(within(dialog).queryByRole("link", { name: /Open the sign-in page/ })).not.toBeInTheDocument();
+
+    current = mcpServer({ id: "mcp_new", name: "mock-x", connection: mcpConnection({ account: null }) });
+    expect(await within(dialog).findByText("Connected", {}, { timeout: 6000 })).toBeInTheDocument();
   });
 
   it("renames a server created during the sign-in when it's added", async () => {

@@ -127,11 +127,13 @@ The app's session is its own: it shows under **Settings** › **Account** › **
 
 Before a sensitive action, such as rotating a key, the console asks you to confirm it's you. Choose **Continue in browser** and then **Confirm**; the app carries on with what you were doing.
 
+When you connect a ChatGPT or Grok account or an MCP server, the app opens that sign-in in your default browser too, and the page in the app shows the result by itself ([sign in to other services](desktop-app.md#sign-in-to-other-services)).
+
 Older installs show no **Continue in browser**. Sign in on the page in the app with your password, or through single sign-on.
 
 ## Use the console in the app
 
-- **Other sites.** A link to another site opens in your default browser. Windows the console opens itself, such as a provider's sign-in, open as small windows of the app.
+- **Other sites.** A link to another site opens in your default browser. A page of the install that the console opens in a window of its own is a small window of the app.
 - **Other apps.** An email link opens your mail app. A link to another app's address, such as **Add to VS Code**, a file or a network share, asks first with **Open this address in another app?** and the address; nothing opens until you choose **Open**.
 - **Downloads** go to your Downloads folder. A file whose name is taken gets a number, such as `usage (1).csv`.
 - **Zoom** with Ctrl+=, Ctrl+- and Ctrl+0. Each instance remembers its zoom.

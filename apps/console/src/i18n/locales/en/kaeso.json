@@ -471,6 +471,7 @@
   "kaeso.providerKey.bedrockApiKeyHint": "A key made in the Bedrock console; short-term ones expire.",
   "kaeso.providerKey.callback": "Address of the page",
   "kaeso.providerKey.callbackHint": "After you approve, the page can't load. That's expected. Paste its address here.",
+  "kaeso.providerKey.callbackHintBrowser": "After you approve in your browser, the page can't load. That's expected. Copy its address and paste it here.",
   "kaeso.providerKey.chooseProvider": "Choose a provider",
   "kaeso.providerKey.codeFirst": "Get a sign-in code first",
   "kaeso.providerKey.continueFirst": "Continue with {product} first",

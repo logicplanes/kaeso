@@ -2,16 +2,16 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { safeHref } from "@logicplanes/kaeso-ui/markdown";
 import { api, data } from "~/api/client";
-import type { McpServerView } from "~/api/generated/types";
+import type { McpConnectionView, McpServerView } from "~/api/generated/types";
 import { mcpServerQuery } from "~/api/queries/mcp-servers";
 import { useApiMutation } from "~/auth/mutation";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
-import { openBlankTab } from "./blank-tab";
+import { openSignInTab, type SignInTab } from "./sign-in-tab";
 
-const POLL_MS = 2000;
+export const POLL_MS = 2000;
 // The sign-in address Kaeso hands out is valid for 10 minutes.
-const SIGN_IN_MS = 10 * 60_000;
+export const SIGN_IN_MS = 10 * 60_000;
 
 // The address comes from the server's metadata, so the console leaves only for a web page.
 export function signInPage(url: string): string | null {
@@ -21,7 +21,11 @@ export function signInPage(url: string): string | null {
   return null;
 }
 
-type Begin = { tab: Window | null; ensure: () => Promise<string> };
+/** Whether a sign-in begun when the connection was last changed at `since` has ended in one. */
+export const signedInSince = (connection: McpConnectionView | null | undefined, since: string | null): boolean =>
+  !!connection && !connection.signed_out && connection.updated_at !== since;
+
+type Begin = { tab: SignInTab; ensure: () => Promise<string> };
 type Waiting = { server: string; since: string | null };
 
 export function useMcpSignIn(org: string) {
@@ -35,7 +39,7 @@ export function useMcpSignIn(org: string) {
     refetchInterval: waiting ? POLL_MS : false,
   });
   const seen = watched.data;
-  const connected = !!waiting && !!seen?.connection && !seen.connection.signed_out && seen.connection.updated_at !== waiting.since ? seen : null;
+  const connected = waiting && seen && signedInSince(seen.connection, waiting.since) ? seen : null;
   if (connected) {
     setServer(connected);
     setWaiting(null);
@@ -60,19 +64,19 @@ export function useMcpSignIn(org: string) {
       setServer(null);
       const url = answer.redirect_url ? signInPage(answer.redirect_url) : null;
       if (answer.redirect_url && !url) {
-        tab?.close();
+        tab.close();
         setLink(null);
         return;
       }
       setWaiting({ server: answer.server.id, since: answer.server.connection?.updated_at ?? null });
-      if (tab && url) tab.location.href = url;
-      else tab?.close();
-      setLink(tab ? null : url);
+      if (url) tab.show(url);
+      else tab.close();
+      setLink(tab.blocked ? url : null);
     },
-    onError: (_error, { tab }) => tab?.close(),
+    onError: (_error, { tab }) => tab.close(),
   });
   return {
-    start: (ensure: () => Promise<string>) => begin.mutate({ tab: openBlankTab(), ensure }),
+    start: (ensure: () => Promise<string>) => begin.mutate({ tab: openSignInTab(), ensure }),
     starting: begin.isPending,
     waiting: !!waiting,
     link,

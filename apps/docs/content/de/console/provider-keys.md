@@ -93,7 +93,7 @@ Für OpenAI kann ein Anbieter-Schlüssel auch ein ChatGPT-Konto sein. Seine Anfr
 
 1. Wählen Sie unter **Anbieter** **Anbieter-Schlüssel hinzufügen** und dann **OpenAI**.
 2. Wählen Sie **ChatGPT-Konto**. Hat OpenAI schon einen Standardschlüssel, wählen Sie, ob das Konto zum Standard wird.
-3. Geben Sie dem Schlüssel einen Namen und wählen Sie **Mit ChatGPT fortfahren**. ChatGPT öffnet sich in einem neuen Tab: Melden Sie sich an und stimmen Sie Kaeso zu.
+3. Geben Sie dem Schlüssel einen Namen und wählen Sie **Mit ChatGPT fortfahren**. ChatGPT öffnet sich in einem neuen Tab, aus einer Kaeso-App in Ihrem Browser: Melden Sie sich an und stimmen Sie Kaeso zu.
 4. Der Tab wechselt dann zu einer Adresse, die mit `http://127.0.0.1` beginnt und nicht laden kann. Das ist so gewollt. Kopieren Sie diese Adresse aus der Adressleiste.
 5. Fügen Sie sie in **Adresse der Seite** ein und wählen Sie **Konto hinzufügen**.
 
