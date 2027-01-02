@@ -15,6 +15,10 @@ use kaeso_core::clock::SharedClock;
 use kaeso_crypto::{KeyRing, MacKey};
 use kaeso_store::valkey::{Invalidation, Valkey};
 
+mod kept;
+
+use kept::{Drops, Held, Kept};
+
 pub const TTL: Duration = Duration::from_secs(30);
 
 pub const UNSUBSCRIBED_TTL: Duration = Duration::from_secs(2);
@@ -326,13 +330,6 @@ impl<'a> Warmer<'a> {
     }
 }
 
-#[derive(Clone)]
-struct Held<V> {
-    value: Arc<V>,
-    until: Instant,
-    warm: Arc<Warm<V>>,
-}
-
 const VERSION_TTL: Duration = Duration::from_secs(600);
 
 const READ: &str = r"
@@ -371,13 +368,11 @@ enum Shared<V> {
 #[derive(Clone)]
 pub struct TieredCache<V: Clone + Send + Sync + 'static> {
     name: &'static str,
-    memory: Cache<String, Held<V>>,
-    fallback: Cache<String, Arc<V>>,
+    kept: Arc<Kept<V>>,
     flights: Flights,
     valkey: Valkey,
     subscription: Arc<Subscription>,
     refresh_after: Duration,
-    dropped: Arc<AtomicU64>,
     mac: Arc<MacKey>,
 }
 
@@ -401,19 +396,11 @@ where
     ) -> Self {
         TieredCache {
             name,
-            memory: Cache::builder()
-                .max_capacity(100_000)
-                .time_to_live(TTL)
-                .build(),
-            fallback: Cache::builder()
-                .max_capacity(100_000)
-                .time_to_live(UNSUBSCRIBED_TTL)
-                .build(),
+            kept: Kept::new(100_000, subscription.clone()),
             flights: Flights::new(100_000),
             valkey,
             subscription,
             refresh_after: REFRESH_AFTER,
-            dropped: Arc::new(AtomicU64::new(0)),
             mac,
         }
     }
@@ -426,35 +413,16 @@ where
         self.valkey.key(&format!("cache:{}:{key}:v", self.name))
     }
 
-    async fn held(&self, key: &str, seen: Seen) -> Option<Held<V>> {
-        if seen.subscribed
-            && let Some(h) = self.memory.get(key).await
-        {
-            if h.until > Instant::now() {
-                h.warm.used();
-                return Some(h);
-            }
-            self.memory.invalidate(key).await;
-        }
-        self.fallback.get(key).await.map(|value| {
-            let now = Instant::now();
-            Held {
-                value,
-                until: now + UNSUBSCRIBED_TTL,
-                warm: Warm::new(),
-            }
-        })
-    }
-
     pub async fn cached(&self, key: &str) -> Option<Arc<V>> {
-        self.held(key, self.subscription.seen())
+        self.kept
+            .get(key, self.subscription.seen())
             .await
             .map(|h| h.value)
     }
 
     pub async fn keeps_warm(&self, key: &str) -> bool {
-        self.memory
-            .get(key)
+        self.kept
+            .entry(key)
             .await
             .is_some_and(|h| h.warm.reload().is_some())
     }
@@ -465,7 +433,7 @@ where
         Fut: Future<Output = Result<Option<V>, E>>,
     {
         let seen = self.subscription.seen();
-        if let Some(h) = self.held(key, seen).await {
+        if let Some(h) = self.kept.get(key, seen).await {
             return Ok(Some(h.value));
         }
         Box::pin(self.load_once(key, seen, load)).await
@@ -480,7 +448,7 @@ where
         E: std::fmt::Display + Send + 'static,
     {
         let seen = self.subscription.seen();
-        if let Some(h) = self.held(key, seen).await {
+        if let Some(h) = self.kept.get(key, seen).await {
             h.warm.reload_with(&load);
             self.refresh_if_due(key, seen, &h, load).await;
             return Ok(Some(h.value));
@@ -499,7 +467,7 @@ where
         E: std::fmt::Display + Send + 'static,
     {
         let seen = self.subscription.seen();
-        let h = self.held(key, seen).await?;
+        let h = self.kept.get(key, seen).await?;
         h.warm.reload_with(&load);
         self.refresh_if_due(key, seen, &h, load).await;
         Some(h.value)
@@ -513,7 +481,7 @@ where
         Fut: Future<Output = Result<Option<V>, E>> + Send + 'static,
         E: std::fmt::Display + Send + 'static,
     {
-        if let Some(h) = self.memory.get(key).await {
+        if let Some(h) = self.kept.entry(key).await {
             h.warm.reload_with(load);
         }
     }
@@ -526,9 +494,9 @@ where
             return Vec::new();
         }
         let now = Instant::now();
-        let kept_for = kept_warm_for(self.memory.iter().map(|(_, h)| h.warm.idle(now)));
-        self.memory
-            .iter()
+        let kept_for = kept_warm_for(self.kept.entries().map(|(_, h)| h.warm.idle(now)));
+        self.kept
+            .entries()
             .filter(|(_, h)| {
                 h.until > now
                     && h.until.saturating_duration_since(now) <= self.fresh_enough()
@@ -599,13 +567,13 @@ where
     {
         let mut flight = Some(self.flights.board(key).await);
         if flight.as_ref().is_some_and(|f| f.waited) {
-            if let Some(h) = self.held(key, self.subscription.seen()).await {
+            if let Some(h) = self.kept.get(key, self.subscription.seen()).await {
                 return Ok(Some(h.value));
             }
             // Everyone tries again after a load that failed, but only one while another goes on.
             flight = flight.filter(|f| f.takes_over);
         }
-        let dropped = self.dropped.load(Ordering::Acquire);
+        let dropped = self.kept.dropped();
         let mut version = None;
         if seen.subscribed {
             match self.valkey_get(key).await {
@@ -622,7 +590,7 @@ where
             return Ok(None);
         };
         let value = Arc::new(value);
-        if self.dropped.load(Ordering::Acquire) != dropped {
+        if self.kept.dropped() != dropped {
             return Ok(Some(value));
         }
         let kept = match &version {
@@ -630,7 +598,7 @@ where
             _ => true,
         };
         // An invalidation that came during the fill's round trip wins, as one during the load does.
-        if kept && self.dropped.load(Ordering::Acquire) == dropped {
+        if kept && self.kept.dropped() == dropped {
             self.remember(key, value.clone(), seen, TTL).await;
         }
         drop(flight);
@@ -650,12 +618,12 @@ where
         Fut: Future<Output = Result<Option<V>, E>>,
         E: std::fmt::Display,
     {
-        let dropped = self.dropped.load(Ordering::Acquire);
+        let dropped = self.kept.dropped();
         // Another instance may have refreshed the shared entry already; then it is enough.
         let version = match self.valkey_get(&key).await {
             Some(Shared::Found(value, left)) if left > self.fresh_enough() => {
-                if self.dropped.load(Ordering::Acquire) == dropped {
-                    self.keep(&key, Arc::new(value), seen, left, warm).await;
+                if self.kept.dropped() == dropped {
+                    self.kept.keep(key, Arc::new(value), seen, left, warm).await;
                 }
                 drop(flight);
                 return;
@@ -666,8 +634,7 @@ where
         };
         let mut flight = Some(flight);
         let loaded = landing(&mut flight, load()).await;
-        let undisturbed =
-            self.subscription.still(seen) && self.dropped.load(Ordering::Acquire) == dropped;
+        let undisturbed = self.subscription.still(seen) && self.kept.dropped() == dropped;
         match loaded {
             Ok(Some(value)) if undisturbed => {
                 let value = Arc::new(value);
@@ -675,12 +642,12 @@ where
                     Some(v) => self.valkey_fill(&key, &value, &v).await,
                     None => true,
                 };
-                if kept && self.dropped.load(Ordering::Acquire) == dropped {
-                    self.keep(&key, value, seen, TTL, warm).await;
+                if kept && self.kept.dropped() == dropped {
+                    self.kept.keep(key, value, seen, TTL, warm).await;
                 }
             }
             Ok(Some(_)) => {}
-            Ok(None) if undisturbed => self.drop_local(&key).await,
+            Ok(None) if undisturbed => self.kept.drop_one(&key).await,
             Ok(None) => {}
             Err(e) => {
                 tracing::debug!(cache = self.name, error = %e, "cannot refresh a cache entry ahead of time; it expires as usual");
@@ -690,25 +657,9 @@ where
     }
 
     async fn remember(&self, key: &str, value: Arc<V>, seen: Seen, left: Duration) {
-        self.keep(key, value, seen, left, Warm::new()).await;
-    }
-
-    async fn keep(&self, key: &str, value: Arc<V>, seen: Seen, left: Duration, warm: Arc<Warm<V>>) {
-        if self.subscription.still(seen) {
-            let now = Instant::now();
-            self.memory
-                .insert(
-                    key.to_owned(),
-                    Held {
-                        value,
-                        until: now + left.min(TTL),
-                        warm,
-                    },
-                )
-                .await;
-        } else {
-            self.fallback.insert(key.to_owned(), value).await;
-        }
+        self.kept
+            .keep(key.to_owned(), value, seen, left, Warm::new())
+            .await;
     }
 
     pub async fn invalidate(&self, key: &str) {
@@ -735,20 +686,7 @@ where
     }
 
     async fn drop_local(&self, key: &str) {
-        self.dropped.fetch_add(1, Ordering::AcqRel);
-        self.memory.invalidate(key).await;
-        self.fallback.invalidate(key).await;
-    }
-
-    fn clear_subscribed(&self) {
-        self.dropped.fetch_add(1, Ordering::AcqRel);
-        self.memory.invalidate_all();
-    }
-
-    fn clear_local(&self) {
-        self.dropped.fetch_add(1, Ordering::AcqRel);
-        self.memory.invalidate_all();
-        self.fallback.invalidate_all();
+        self.kept.drop_one(key).await;
     }
 
     fn sealed(&self, key: &str, value: &V) -> Option<Vec<u8>> {
@@ -838,42 +776,22 @@ where
 
 pub struct MemoryCache<V: Send + Sync + 'static> {
     name: &'static str,
-    memory: Cache<String, Loaded<V>>,
-    fallback: Cache<String, Arc<V>>,
+    kept: Arc<Kept<V>>,
     flights: Flights,
     valkey: Valkey,
     subscription: Arc<Subscription>,
     refresh_after: Duration,
-    dropped: Arc<AtomicU64>,
-}
-
-struct Loaded<V> {
-    value: Arc<V>,
-    at: Instant,
-    warm: Arc<Warm<V>>,
-}
-
-impl<V> Clone for Loaded<V> {
-    fn clone(&self) -> Self {
-        Loaded {
-            value: self.value.clone(),
-            at: self.at,
-            warm: self.warm.clone(),
-        }
-    }
 }
 
 impl<V: Send + Sync + 'static> Clone for MemoryCache<V> {
     fn clone(&self) -> Self {
         MemoryCache {
             name: self.name,
-            memory: self.memory.clone(),
-            fallback: self.fallback.clone(),
+            kept: self.kept.clone(),
             flights: self.flights.clone(),
             valkey: self.valkey.clone(),
             subscription: self.subscription.clone(),
             refresh_after: self.refresh_after,
-            dropped: self.dropped.clone(),
         }
     }
 }
@@ -890,45 +808,23 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
     fn new(name: &'static str, valkey: Valkey, subscription: Arc<Subscription>) -> Self {
         MemoryCache {
             name,
-            memory: Cache::builder()
-                .max_capacity(10_000)
-                .time_to_live(TTL)
-                .support_invalidation_closures()
-                .build(),
-            fallback: Cache::builder()
-                .max_capacity(10_000)
-                .time_to_live(UNSUBSCRIBED_TTL)
-                .support_invalidation_closures()
-                .build(),
+            kept: Kept::new(10_000, subscription.clone()),
             flights: Flights::new(10_000),
             valkey,
             subscription,
             refresh_after: REFRESH_AFTER,
-            dropped: Arc::new(AtomicU64::new(0)),
         }
     }
 
     pub async fn keeps_warm(&self, group: &str, rest: &str) -> bool {
-        self.memory
-            .get(&format!("{group}:{rest}"))
+        self.kept
+            .entry(&format!("{group}:{rest}"))
             .await
-            .is_some_and(|l| l.warm.reload().is_some())
+            .is_some_and(|h| h.warm.reload().is_some())
     }
 
-    async fn loaded(&self, key: &str, seen: Seen) -> Option<Loaded<V>> {
-        if !seen.subscribed {
-            return None;
-        }
-        let l = self.memory.get(key).await?;
-        l.warm.used();
-        Some(l)
-    }
-
-    async fn held(&self, key: &str, seen: Seen) -> Option<Arc<V>> {
-        match self.loaded(key, seen).await {
-            Some(l) => Some(l.value),
-            None => self.fallback.get(key).await,
-        }
+    fn fresh_enough(&self) -> Duration {
+        TTL.saturating_sub(self.refresh_after)
     }
 
     pub async fn get_or_load<E, F, Fut>(
@@ -943,8 +839,8 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
     {
         let key = format!("{group}:{rest}");
         let seen = self.subscription.seen();
-        if let Some(v) = self.held(&key, seen).await {
-            return Ok(Some(v));
+        if let Some(h) = self.kept.get(&key, seen).await {
+            return Ok(Some(h.value));
         }
         Box::pin(self.load_once(key, seen, load)).await
     }
@@ -964,23 +860,21 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
     {
         let key = format!("{group}:{rest}");
         let seen = self.subscription.seen();
-        if let Some(l) = self.loaded(&key, seen).await {
-            l.warm.reload_with(&load);
-            if l.at.elapsed() >= self.refresh_after
+        if let Some(h) = self.kept.get(&key, seen).await {
+            h.warm.reload_with(&load);
+            if h.lasts()
+                && h.until.saturating_duration_since(Instant::now()) <= self.fresh_enough()
                 && let Some(flight) = self.flights.try_board(&key).await
             {
                 let cache = self.clone();
-                tokio::spawn(async move { cache.reload(key, seen, load, flight, l.warm).await });
+                tokio::spawn(async move { cache.reload(key, seen, load, flight, h.warm).await });
             }
-            return Ok(Some(l.value));
-        }
-        if let Some(v) = self.fallback.get(&key).await {
-            return Ok(Some(v));
+            return Ok(Some(h.value));
         }
         let reload = load.clone();
         let loaded = Box::pin(self.load_once(key.clone(), seen, load)).await?;
-        if let Some(l) = self.memory.get(&key).await {
-            l.warm.reload_with(&reload);
+        if let Some(h) = self.kept.entry(&key).await {
+            h.warm.reload_with(&reload);
         }
         Ok(loaded)
     }
@@ -998,14 +892,15 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
         Fut: Future<Output = Result<Option<V>, E>>,
         E: std::fmt::Display,
     {
-        let dropped = self.dropped.load(Ordering::Acquire);
+        let dropped = self.kept.dropped();
         let mut flight = Some(flight);
         let loaded = landing(&mut flight, load()).await;
-        let undisturbed =
-            self.subscription.still(seen) && self.dropped.load(Ordering::Acquire) == dropped;
+        let undisturbed = self.subscription.still(seen) && self.kept.dropped() == dropped;
         match loaded {
-            Ok(Some(value)) if undisturbed => self.keep(key, Arc::new(value), warm).await,
-            Ok(None) if undisturbed => self.memory.invalidate(&key).await,
+            Ok(Some(value)) if undisturbed => {
+                self.kept.keep(key, Arc::new(value), seen, TTL, warm).await;
+            }
+            Ok(None) if undisturbed => self.kept.drop_one(&key).await,
             Ok(_) => {}
             Err(e) => {
                 tracing::debug!(cache = self.name, error = %e, "cannot refresh a cache entry ahead of time; it expires as usual");
@@ -1022,19 +917,19 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
             return Vec::new();
         }
         let now = Instant::now();
-        let kept_for = kept_warm_for(self.memory.iter().map(|(_, l)| l.warm.idle(now)));
-        self.memory
-            .iter()
-            .filter(|(_, l)| {
-                now.saturating_duration_since(l.at) >= self.refresh_after
-                    && l.warm.idle(now) <= kept_for
+        let kept_for = kept_warm_for(self.kept.entries().map(|(_, h)| h.warm.idle(now)));
+        self.kept
+            .entries()
+            .filter(|(_, h)| {
+                h.until.saturating_duration_since(now) <= self.fresh_enough()
+                    && h.warm.idle(now) <= kept_for
             })
-            .filter_map(|(key, l)| {
-                let reload = l.warm.reload()?;
+            .filter_map(|(key, h)| {
+                let reload = h.warm.reload()?;
                 let key = key.as_ref().clone();
                 Some(Due {
-                    until: l.at + TTL,
-                    load: Box::new(move || self.warm_one(key, seen, l.warm, reload).boxed()),
+                    until: h.until,
+                    load: Box::new(move || self.warm_one(key, seen, h.warm, reload).boxed()),
                 })
             })
             .collect()
@@ -1061,18 +956,9 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
 
     /// Answers with `value` for a moment while the entry can't be loaded, so callers don't all try.
     pub async fn assume(&self, group: &str, rest: &str, value: V) {
-        self.fallback
-            .insert(format!("{group}:{rest}"), Arc::new(value))
+        self.kept
+            .keep_briefly(format!("{group}:{rest}"), Arc::new(value))
             .await;
-    }
-
-    async fn remember(&self, key: String, value: Arc<V>) {
-        self.keep(key, value, Warm::new()).await;
-    }
-
-    async fn keep(&self, key: String, value: Arc<V>, warm: Arc<Warm<V>>) {
-        let at = Instant::now();
-        self.memory.insert(key, Loaded { value, at, warm }).await;
     }
 
     async fn load_once<E, F, Fut>(
@@ -1087,27 +973,25 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
     {
         let mut flight = Some(self.flights.board(&key).await);
         if flight.as_ref().is_some_and(|f| f.waited) {
-            if let Some(v) = self.held(&key, self.subscription.seen()).await {
-                return Ok(Some(v));
+            if let Some(h) = self.kept.get(&key, self.subscription.seen()).await {
+                return Ok(Some(h.value));
             }
             // Everyone tries again after a load that failed, but only one while another goes on.
             flight = flight.filter(|f| f.takes_over);
         }
-        let dropped = self.dropped.load(Ordering::Acquire);
+        let dropped = self.kept.dropped();
         let Some(value) = landing(&mut flight, load()).await? else {
             return Ok(None);
         };
         let value = Arc::new(value);
         // An invalidation during the load may have dropped what it read, such as a
         // credential replaced meanwhile: serve it to this caller only.
-        if self.dropped.load(Ordering::Acquire) != dropped {
+        if self.kept.dropped() != dropped {
             return Ok(Some(value));
         }
-        if self.subscription.still(seen) {
-            self.remember(key, value.clone()).await;
-        } else {
-            self.fallback.insert(key, value.clone()).await;
-        }
+        self.kept
+            .keep(key, value.clone(), seen, TTL, Warm::new())
+            .await;
         drop(flight);
         Ok(Some(value))
     }
@@ -1130,34 +1014,7 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
     }
 
     fn drop_group(&self, group: &str) {
-        self.dropped.fetch_add(1, Ordering::AcqRel);
-        let prefix = format!("{group}:");
-        let own = prefix.clone();
-        if self
-            .memory
-            .invalidate_entries_if(move |k, _| k.starts_with(&own))
-            .is_err()
-        {
-            self.memory.invalidate_all();
-        }
-        if self
-            .fallback
-            .invalidate_entries_if(move |k, _| k.starts_with(&prefix))
-            .is_err()
-        {
-            self.fallback.invalidate_all();
-        }
-    }
-
-    fn clear_subscribed(&self) {
-        self.dropped.fetch_add(1, Ordering::AcqRel);
-        self.memory.invalidate_all();
-    }
-
-    fn clear_local(&self) {
-        self.dropped.fetch_add(1, Ordering::AcqRel);
-        self.memory.invalidate_all();
-        self.fallback.invalidate_all();
+        self.kept.drop_group(group);
     }
 }
 
@@ -1515,14 +1372,14 @@ impl Caches {
 
     fn clear_subscribed(&self) {
         for tier in self.tiers() {
-            tier.clear_subscribed();
+            tier.kept().clear_subscribed();
         }
         self.mcp_handshakes.invalidate_all();
     }
 
     fn clear_local(&self) {
         for tier in self.tiers() {
-            tier.clear_local();
+            tier.kept().clear();
         }
         self.mcp_handshakes.invalidate_all();
     }
@@ -1530,8 +1387,7 @@ impl Caches {
 
 trait Tier: Send + Sync {
     fn due(&self) -> Vec<Due<'_>>;
-    fn clear_subscribed(&self);
-    fn clear_local(&self);
+    fn kept(&self) -> &dyn Drops;
 }
 
 impl<V> Tier for TieredCache<V>
@@ -1542,12 +1398,8 @@ where
         TieredCache::due(self)
     }
 
-    fn clear_subscribed(&self) {
-        TieredCache::clear_subscribed(self);
-    }
-
-    fn clear_local(&self) {
-        TieredCache::clear_local(self);
+    fn kept(&self) -> &dyn Drops {
+        &*self.kept
     }
 }
 
@@ -1556,12 +1408,8 @@ impl<V: Send + Sync + 'static> Tier for MemoryCache<V> {
         MemoryCache::due(self)
     }
 
-    fn clear_subscribed(&self) {
-        MemoryCache::clear_subscribed(self);
-    }
-
-    fn clear_local(&self) {
-        MemoryCache::clear_local(self);
+    fn kept(&self) -> &dyn Drops {
+        &*self.kept
     }
 }
 
@@ -1755,8 +1603,8 @@ mod tests {
             })
             .await;
         assert_eq!(value, Ok(Some(Arc::new("v".to_owned()))));
-        assert!(cache.memory.get("k").await.is_none());
-        assert!(cache.fallback.get("k").await.is_some());
+        assert!(cache.kept.entry("k").await.is_none());
+        assert!(cache.cached("k").await.is_some());
     }
 
     #[tokio::test]
@@ -1896,7 +1744,8 @@ mod tests {
     }
 
     async fn current(cache: &MemoryCache<String>) -> Option<Arc<String>> {
-        cache.held("org:p:openai", cache.subscription.seen()).await
+        let held = cache.kept.get("org:p:openai", cache.subscription.seen());
+        held.await.map(|h| h.value)
     }
 
     // Answers with how many times it was called; the second call never comes back.
@@ -1937,7 +1786,7 @@ mod tests {
         let ask = || memory.get_or_refresh("org", "p:openai", losing_the_second(&loads));
         assert_eq!(ask().await, is(1));
         assert_eq!(ask().await, is(1), "its refresh is the one that is lost");
-        memory.memory.invalidate("org:p:openai").await;
+        memory.kept.drop_one("org:p:openai").await;
         assert_eq!(soon(ask()).await, is(3));
         assert_eq!(ask().await, is(3), "the entry is kept as ever");
 
@@ -1947,7 +1796,7 @@ mod tests {
         let ask = || tiered.get_or_refresh("k", losing_the_second(&loads));
         assert_eq!(ask().await, is(1));
         assert_eq!(ask().await, is(1), "its refresh is the one that is lost");
-        tiered.memory.invalidate("k").await;
+        tiered.kept.drop_one("k").await;
         assert_eq!(soon(ask()).await, is(3));
     }
 
@@ -2070,7 +1919,7 @@ mod tests {
             assert!(Instant::now() < deadline, "the refresh did not finish");
             tokio::task::yield_now().await;
         }
-        cache.memory.run_pending_tasks().await;
+        cache.kept.settle().await;
         assert_eq!(current(&cache).await, None);
     }
 
@@ -2382,8 +2231,8 @@ mod tests {
         let loads = Arc::new(AtomicUsize::new(0));
         let _ = cache.get_or_refresh("k", counting(&loads)).await;
         let held = cache
-            .memory
-            .get("k")
+            .kept
+            .entry("k")
             .await
             .unwrap_or_else(|| panic!("kept"));
         idle_since(&held.warm, KEEP_LAST_WARM + Duration::from_secs(1));
@@ -2403,8 +2252,8 @@ mod tests {
             let key = format!("k{minutes}");
             let _ = cache.get_or_refresh(&key, counting(&loads)).await;
             let held = cache
-                .memory
-                .get(&key)
+                .kept
+                .entry(&key)
                 .await
                 .unwrap_or_else(|| panic!("kept"));
             idle_since(&held.warm, night + Duration::from_secs(60 * minutes));
@@ -2414,8 +2263,8 @@ mod tests {
         assert_eq!(loads.load(Ordering::SeqCst), before + LAST_KEPT);
         for (key, loaded_again) in [("k0", true), ("k63", true), ("k64", false), ("k66", false)] {
             let held = cache
-                .memory
-                .get(key)
+                .kept
+                .entry(key)
                 .await
                 .unwrap_or_else(|| panic!("kept"));
             let first = key.trim_start_matches('k').parse::<usize>().unwrap() + 1;
@@ -2524,8 +2373,8 @@ mod tests {
         assert_eq!(cache.keep_warm().await, 1);
         assert_eq!(current(&cache).await.as_deref(), Some(&"v2".to_owned()));
         let loaded = cache
-            .memory
-            .get("org:p:openai")
+            .kept
+            .entry("org:p:openai")
             .await
             .unwrap_or_else(|| panic!("kept"));
         idle_since(&loaded.warm, KEEP_LAST_WARM + Duration::from_secs(1));
