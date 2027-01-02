@@ -24,6 +24,7 @@ use kaeso_core::id::{ApiKeyId, McpServerId, OrgId, ProjectId, ServiceAccountId, 
 use crate::config::OtelConfig;
 use crate::model_api::hooks::{FellBack, Outcome};
 use crate::services::response_cache::Verdict;
+use crate::services::usage::{Price, Priced};
 use crate::state::{AppState, CoreState};
 
 /// The GenAI semantic conventions Kaeso follows, as the docs name them.
@@ -399,7 +400,7 @@ pub async fn flush_all(state: &CoreState, wait: Duration) -> usize {
 }
 
 /// Exports a finished model request's trace when the request is sampled.
-pub async fn record(state: &CoreState, o: &Outcome) {
+pub async fn record(state: &CoreState, o: &Priced<'_>) {
     let Some(exporter) = state.otel.as_deref() else {
         return;
     };
@@ -410,7 +411,7 @@ pub async fn record(state: &CoreState, o: &Outcome) {
     if !exporter.sampled(&trace_id, o.trace.as_ref()) {
         return;
     }
-    let mut trace = request_trace(o, trace_id);
+    let mut trace = request_trace(o, o.price(), trace_id);
     if exporter.content && o.content_kept && matches!(o.kind, RequestKind::Generate) {
         let (ingress, body, reply) = (o.ingress, o.request_body.clone(), o.reply.clone());
         let found = crate::off_thread::compute(move || content(ingress, body, reply.as_ref()))
@@ -693,7 +694,7 @@ pub fn provider_name(id: &str) -> &str {
     }
 }
 
-fn request_trace(o: &Outcome, trace_id: [u8; 16]) -> Trace {
+fn request_trace(o: &Outcome, price: Price, trace_id: [u8; 16]) -> Trace {
     let start = o.started_at;
     let end = start + o.duration;
     let op = operation(o);
@@ -785,9 +786,8 @@ fn request_trace(o: &Outcome, trace_id: [u8; 16]) -> Trace {
     if let Some(v) = o.response_cache {
         a.push(string("kaeso.response_cache", v.as_str()));
     }
-    if crate::services::usage::cost_known(o) {
-        let (_, cost) = crate::services::usage::costed(o);
-        let micro = (cost * rust_decimal::Decimal::from(1_000_000))
+    if price.known {
+        let micro = (price.cost * rust_decimal::Decimal::from(1_000_000))
             .round()
             .try_into()
             .unwrap_or(i64::MAX);
@@ -1362,7 +1362,7 @@ mod tests {
             agent_signals: crate::services::agent_protection::Signals::default(),
             agent_tripped: Vec::new(),
         };
-        let trace = request_trace(&outcome, [2; 16]);
+        let trace = request_trace(&outcome, Price::of(&outcome), [2; 16]);
         let server_err = trace.server.error.as_deref().unwrap_or_default();
         assert!(!server_err.contains("sk-proj-secret"), "{server_err}");
         assert_eq!(trace.clients.len(), 2);

@@ -7,6 +7,7 @@ use axum::http::{Request, StatusCode};
 use common::v1::{Answer, Env};
 use http_body_util::BodyExt;
 use kaeso_server::model_api::hooks::{Outcome, VideoCall};
+use kaeso_server::services::usage::{Price, media_sums};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -1184,7 +1185,7 @@ async fn veo_runs_on_the_agent_platform_with_a_service_account_and_without_a_pri
         !kaeso_server::services::usage::cost_known(&billed[0]),
         "without a price per clip, the cost is unknown, not 0"
     );
-    let sums = kaeso_server::services::usage::media_sums(&billed[0]);
+    let sums = media_sums(&billed[0], Price::of(&billed[0]));
     assert_eq!((sums.unpriced, sums.videos, sums.video_ms), (1, 1, 8000));
     let started = env.outcomes().await;
     assert!(

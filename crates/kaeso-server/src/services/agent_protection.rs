@@ -718,12 +718,12 @@ pub struct Tripped {
 /// Counts a finished request in its session's state and acts on the rules it trips. Runs after
 /// the reply ended, so it costs the app nothing; one round trip, only in sessions of a project
 /// whose protection is on.
-pub async fn observe(state: &AppState, outcome: &mut Outcome) {
+pub async fn observe(state: &AppState, outcome: &Outcome) -> Vec<Tripped> {
     if outcome.agent_signals.held {
-        return;
+        return Vec::new();
     }
     let Some(caller) = outcome.caller.clone() else {
-        return;
+        return Vec::new();
     };
     let Some(key) = session_of(
         &caller,
@@ -731,11 +731,11 @@ pub async fn observe(state: &AppState, outcome: &mut Outcome) {
         outcome.source,
         outcome.client_session.as_deref(),
     ) else {
-        return;
+        return Vec::new();
     };
     let p = of(state, caller.project_id).await;
     if !p.is_on() {
-        return;
+        return Vec::new();
     }
     let now = state.clock.now();
     let hex = |v: u64| format!("{v:016x}");
@@ -770,11 +770,11 @@ pub async fn observe(state: &AppState, outcome: &mut Outcome) {
         Ok(t) => t,
         Err(e) => {
             tracing::warn!(error = %e, "cannot count a request in its session's protection");
-            return;
+            return Vec::new();
         }
     };
     if tripped.is_empty() {
-        return;
+        return tripped;
     }
     let session_id = outcome
         .client_session
@@ -782,7 +782,7 @@ pub async fn observe(state: &AppState, outcome: &mut Outcome) {
         .map(|c| c.session.clone())
         .unwrap_or_default();
     act(state, &caller, (&key, &session_id), &p, &tripped, now).await;
-    outcome.agent_tripped = tripped;
+    tripped
 }
 
 /// What one request carries into its session's state, each as an opaque fingerprint: the

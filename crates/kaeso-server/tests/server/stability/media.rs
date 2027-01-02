@@ -1,5 +1,6 @@
 use axum::http::StatusCode;
 use kaeso_server::model_api::hooks::{GaveUp, GenerationCall, Outcome, VideoCall};
+use kaeso_server::services::usage::{Price, media_sums};
 use serde_json::{Value, json};
 
 use crate::common::kpmr_says;
@@ -179,7 +180,7 @@ async fn a_video_kaeso_ends_costs_nothing_when_its_provider_still_ran_it_and_is_
     assert_eq!(unpriced.len(), 2, "{ended:?}");
     for end in unpriced {
         assert_eq!(end.video, Some(VideoCall::Expired(GaveUp::Unasked)));
-        assert_eq!(kaeso_server::services::usage::media_sums(end).unpriced, 1);
+        assert_eq!(media_sums(end, Price::of(end)).unpriced, 1);
     }
 }
 

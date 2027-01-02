@@ -25,6 +25,7 @@ use crate::reads::PgReads;
 use crate::services::feedback::Scored;
 use crate::services::log_media::{self, Keep};
 use crate::services::log_parts::{self, Cuts};
+use crate::services::usage::{Price, Priced};
 use crate::state::{AppState, CoreState};
 
 const WRITE_RETRY_WAIT: Duration = Duration::from_secs(2);
@@ -554,7 +555,9 @@ pub async fn decide_waiting(state: &AppState) -> bool {
                 body,
                 cuts,
             } => {
-                if let Some((body, cuts)) = record_with(state, &outcome, body, cuts).await {
+                let price = Price::of(&outcome);
+                let left = record_with(state, &outcome, price, body, cuts).await;
+                if let Some((body, cuts)) = left {
                     wait_for_settings(state, *outcome, body, cuts);
                 }
             }
@@ -1562,7 +1565,9 @@ async fn member_groups(state: &AppState, org: Uuid, user: Uuid) -> Vec<String> {
 }
 
 pub async fn record(state: &AppState, o: &Outcome) {
-    let left = record_with(state, o, o.request_body.clone(), o.request_cuts.clone()).await;
+    let price = Price::of(o);
+    let (body, cuts) = (o.request_body.clone(), o.request_cuts.clone());
+    let left = record_with(state, o, price, body, cuts).await;
     if let Some((body, cuts)) = left {
         wait_for_settings(state, o.clone(), body, cuts);
     }
@@ -1585,6 +1590,7 @@ fn wait_for_settings(state: &AppState, outcome: Outcome, body: Option<Bytes>, cu
 async fn record_with(
     state: &AppState,
     o: &Outcome,
+    price: Price,
     body: Option<Bytes>,
     cuts: Cuts,
 ) -> Option<(Option<Bytes>, Cuts)> {
@@ -1601,7 +1607,6 @@ async fn record_with(
         }
     };
     let usage = o.usage.clone().unwrap_or_default();
-    let (_, cost) = crate::services::usage::costed(o);
     let progress = o.stream_progress.unwrap_or_default();
     let content = o.content_kept && cfg.org_content && cfg.project_content;
     let keep = if o.media_kept && cfg.org_media && cfg.project_media {
@@ -1673,7 +1678,7 @@ async fn record_with(
         cache_read_tokens: usage.cache_read_tokens,
         cache_write_tokens: usage.cache_write_tokens,
         reasoning_tokens: usage.reasoning_tokens.unwrap_or(0),
-        cost: logged_cost(cost, o.request_id),
+        cost: logged_cost(price.cost, o.request_id),
         user_agent: o.user_agent.clone().unwrap_or_default(),
         tags: o.tags.clone(),
         guardrails: if o.guardrails.is_empty() {
@@ -1732,7 +1737,7 @@ async fn record_with(
         media_input: media.map_or(0, |m| m.logged().1),
         media_output: media.map_or(0, |m| m.logged().2),
         media_detail: media.map(media_detail).unwrap_or_default(),
-        cost_known: crate::services::usage::cost_known(o),
+        cost_known: price.known,
         cost_basis: cost_basis(o).to_owned(),
         source_id: o.source_id.unwrap_or_default(),
         reasoning_effort: o.reasoning_effort.clone().unwrap_or_default(),
@@ -2089,15 +2094,17 @@ async fn finished(
     charged: Option<tokio::sync::oneshot::Sender<()>>,
 ) {
     crate::services::observed::note_gateway(state, &mut outcome).await;
-    crate::services::usage::account(state, &outcome).await;
+    let mut request = Priced::of(&mut outcome);
+    crate::services::usage::account_priced(state, &request).await;
     if let Some(charged) = charged {
         let _ = charged.send(());
     }
-    crate::services::agent_protection::observe(state, &mut outcome).await;
-    crate::services::otel::record(state, &outcome).await;
-    let body = outcome.request_body.take();
-    let cuts = std::mem::take(&mut outcome.request_cuts);
-    if let Some((body, cuts)) = record_with(state, &outcome, body, cuts).await {
+    let tripped = crate::services::agent_protection::observe(state, &request).await;
+    request.set_tripped(tripped);
+    crate::services::otel::record(state, &request).await;
+    let (body, cuts) = request.take_body();
+    let left = record_with(state, &request, request.price(), body, cuts).await;
+    if let Some((body, cuts)) = left {
         wait_for_settings(state, outcome, body, cuts);
     }
 }
