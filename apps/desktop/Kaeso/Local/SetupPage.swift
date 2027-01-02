@@ -107,6 +107,21 @@ private struct Options: View {
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            if model.offersServers {
+                Toggle(isOn: $model.reachesServers) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Reach Servers on This Mac")
+                            .font(.system(size: 13))
+                        Text(ServersQuestion.consequence)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .toggleStyle(.switch)
+                .padding(.top, 8)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -214,6 +229,7 @@ private struct Working: View {
                 ? String(localized: "Docker Desktop is starting.\nIf it asks you something, answer it in its own window.")
                 : String(localized: "\(work.engine?.name ?? "Docker") is starting. That can take a minute.")
         }
+        if work.serversStayApart { return String(localized: "Servers on this Mac stay out of reach for now.\nYou can allow them later in the Instance menu.") }
         return String(localized: "You can close this window. It goes on meanwhile.")
     }
 }

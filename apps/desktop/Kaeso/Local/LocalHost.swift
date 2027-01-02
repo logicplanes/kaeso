@@ -86,11 +86,12 @@ final class LocalHost: ObservableObject {
         return false
     }
 
-    func setUp(_ name: InstallName, port: InstallPort?) { begin(.setUp, name, .up(name, port: port)) }
+    func setUp(_ name: InstallName, port: InstallPort?, localServers: Bool = false) { begin(.setUp, name, .up(name, port: port, localServers: localServers)) }
     func start(_ name: InstallName) { begin(.start, name, .up(name, port: nil)) }
     func open(_ name: InstallName) { begin(.open, name, .up(name, port: nil)) }
     func stop(_ name: InstallName) { begin(.stop, name, .down(name)) }
     func restart(_ name: InstallName) { begin(.restart, name, .restart(name)) }
+    func reachServers(_ name: InstallName, _ on: Bool) { begin(.servers(on: on), name, .localServers(name, on: on)) }
     func update(_ name: InstallName, stepsByHandDone: Bool = false, automatic: Bool = false) {
         begin(.update, name, .update(name, stepsByHandDone: stepsByHandDone), automatic: automatic)
     }
@@ -112,6 +113,7 @@ final class LocalHost: ObservableObject {
         case .stop: stop(name)
         case .restart: restart(name)
         case .update: update(name)
+        case .servers(let on): reachServers(name, on)
         case .remove: troubles[name]?.install.map(remove)
         case .setUp, .start, .open, nil: start(name)
         }

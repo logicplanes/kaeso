@@ -883,9 +883,16 @@ pub(super) async fn asked_quickly(limit: Duration) -> Result<Info, Unasked> {
         return Err(Unasked::of(&ran.err));
     }
     let system = text("/Server/Platform/Name");
+    let parts = json.pointer("/Server/Components").and_then(Value::as_array);
     Ok(Info {
         engine: Engine {
             version,
+            // `docker version` has no word for it, but names what such an engine runs in.
+            rootless: parts.is_some_and(|parts| {
+                parts
+                    .iter()
+                    .any(|part| part.get("Name").and_then(Value::as_str) == Some("rootlesskit"))
+            }),
             desktop: system.contains("Docker Desktop")
                 || cfg!(target_os = "macos")
                 || cfg!(windows),

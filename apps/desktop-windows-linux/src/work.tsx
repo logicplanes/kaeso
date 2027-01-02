@@ -13,11 +13,18 @@ const HEADINGS: Record<Exclude<Action, "set-up" | "update">, TextKey> = {
   start: "work.start",
   stop: "work.stop",
   restart: "work.restart",
+  "local-servers": "work.servers",
   remove: "work.remove",
 };
 // What an update does while the install still runs as before.
 const BEFORE: ReadonlySet<string> = new Set(["docker", "release", "images"]);
-const MARKS: Record<Exclude<Action, "set-up" | "update">, Mark> = { start: "instance", stop: "stop", restart: "refresh", remove: "delete" };
+const MARKS: Record<Exclude<Action, "set-up" | "update">, Mark> = {
+  start: "instance",
+  stop: "stop",
+  restart: "refresh",
+  "local-servers": "instance",
+  remove: "delete",
+};
 
 export function Working({
   t,
@@ -82,6 +89,8 @@ export function Working({
     ? work.notes.find((note) => note.reason === "docker_stopped")
     : undefined;
   const asks = starting && dockerStarts(t, starting, platform);
+  // It goes on all the same, and what somebody chose comes to nothing for now.
+  const apart = work.notes.some((note) => note.reason === "local_servers_unreachable") ? t("work.serversApart") : undefined;
   const downloads = work.steps.some((step) => step.step === "images");
   // From there on, stopping would leave the install down.
   const ends = work.action === "update" && work.steps.some((step) => step.state !== "ahead" && !BEFORE.has(step.step));
@@ -108,7 +117,7 @@ export function Working({
             : t("work.update", { name: title })
           : t(HEADINGS[work.action], { name: title });
     return (
-      <Stage busy title={heading} hint={asks ?? t(work.action === "update" ? "work.update.hint" : "work.goesOn")}>
+      <Stage busy title={heading} hint={asks ?? apart ?? t(work.action === "update" ? "work.update.hint" : "work.goesOn")}>
         <Steps t={t} locale={locale} steps={work.steps} trailing={trailing} />
         <div className="mt-16">
           <Quiet>
@@ -208,11 +217,12 @@ function Failed({
     if (work.action === "remove") return onDelete();
     setAsked(true);
     const task: Record<Exclude<Action, "remove">, () => Promise<void>> = {
-      "set-up": () => shell.localSetUp(name, port),
+      "set-up": () => shell.localSetUp(name, port, work.local_servers),
       start: () => shell.localStart(name),
       stop: () => shell.localStop(name),
       restart: () => shell.localRestart(name),
       update: () => shell.localUpdate(name, stepsRead),
+      "local-servers": () => shell.localSetServers(name, work.local_servers),
     };
     void task[work.action]()
       .catch(() => undefined)

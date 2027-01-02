@@ -124,6 +124,7 @@ private struct ShortWork: View {
         switch work.kind {
         case .stop: String(localized: "Stopping “\(title)”")
         case .restart: String(localized: "Restarting “\(title)”")
+        case .servers: String(localized: "Changing “\(title)”")
         case .remove: String(localized: "Deleting “\(title)”")
         case .open: String(localized: "Opening “\(title)”")
         case .setUp, .start, .update: String(localized: "Starting “\(title)”")

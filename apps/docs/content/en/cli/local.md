@@ -82,6 +82,35 @@ Enter `host.docker.internal` as the host then, such as `http://host.docker.inter
 
 The access is for the install's custom providers and MCP servers. Its admins can then reach every server on your computer, also those that listen only on `127.0.0.1`; with Docker Engine on Linux, those stay out of reach. Kaeso allows the computer's one address and no other. Docker can change that address, so every `kaeso up`, `restart` and `update` looks it up again. When you changed the install's `compose.override.yaml` yourself, the command leaves it alone and prints the lines to add.
 
+### Rootless Docker
+
+A [rootless Docker](https://docs.docker.com/engine/security/rootless/) on Linux keeps its containers in a network of its own, and the address it names for your computer leads back into that network. The command tries that address first. When nothing answers there, `kaeso local servers on` says so and changes nothing, and `kaeso up --local-servers` goes on without the access.
+
+Two of Docker's own settings open the way:
+
+1. Name the address that stands for your computer, in `~/.config/docker/daemon.json`:
+
+   ```json
+   { "host-gateway-ips": ["10.0.2.2"] }
+   ```
+
+2. Let it lead there. Run `systemctl --user edit docker` and add:
+
+   ```ini
+   [Service]
+   Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_DISABLE_HOST_LOOPBACK=false"
+   ```
+
+3. Restart Docker and allow the access again:
+
+   ```bash
+   systemctl --user restart docker
+   kaeso local servers on
+   ```
+
+> [!WARNING]
+> With these settings every container of this Docker, not only Kaeso's, can reach all servers on your computer, also those that listen only on `127.0.0.1`. Docker keeps that way closed by default.
+
 ## Update it
 
 ```bash

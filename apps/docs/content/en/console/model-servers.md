@@ -50,18 +50,18 @@ Enter `localhost` instead, and Kaeso says which address works. When it may reach
 
 #### On your own computer
 
-A Kaeso that the Kaeso app or `kaeso up` installed reaches no server on your computer until you allow it. `kaeso up` asks at the first start; later, this command does it:
+A Kaeso that the Kaeso app or `kaeso up` installed reaches no server on your computer until you allow it. In the app, **Options** has the switch when you set Kaeso up, and its menu has it later ([on a Mac](desktop-app.md#manage-the-kaeso-on-this-mac), [on Windows and Linux](desktop-app-windows-linux.md#look-after-an-install-on-this-computer)). `kaeso up` asks at the first start; later, this command does it:
 
 ```bash
 kaeso local servers on
 ```
 
-It allows your computer's one address for custom providers and MCP servers and restarts the gateway. `kaeso local servers off` ends that, and `kaeso local servers` shows what is set ([local installs](../cli/local.md#reach-servers-on-your-computer)). The Kaeso app doesn't put the command on your terminal's path; [install it](../cli/install.md) first.
+It allows your computer's one address for custom providers and MCP servers and restarts the gateway. `kaeso local servers off` ends that, and `kaeso local servers` shows what is set ([local installs](../cli/local.md#reach-servers-on-your-computer)).
 
 > [!WARNING]
 > The admins of this Kaeso can then reach every server on your computer, also those that listen only on `127.0.0.1`.
 
-With Docker Engine on Linux, a server that listens only on `127.0.0.1` stays out of reach. Have it listen on more, such as with `OLLAMA_HOST=0.0.0.0` for Ollama or **Serve on Local Network** in LM Studio. Other machines on your network can then reach it too, unless a firewall stops them.
+With Docker Engine on Linux, a server that listens only on `127.0.0.1` stays out of reach. Have it listen on more, such as with `OLLAMA_HOST=0.0.0.0` for Ollama or **Serve on Local Network** in LM Studio. Other machines on your network can then reach it too, unless a firewall stops them. A rootless Docker leads to your computer only once [its own settings allow it](../cli/local.md#rootless-docker).
 
 #### On a server
 

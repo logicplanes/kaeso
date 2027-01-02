@@ -82,6 +82,35 @@ kaeso local servers on
 
 该访问适用于此安装的自定义服务商和 MCP 服务器。其管理员届时可以访问您电脑上的所有服务器，包括仅监听 `127.0.0.1` 的服务器；在使用 Docker Engine 的 Linux 上，后者仍无法访问。Kaeso 只允许这台电脑的那一个地址。Docker 可能会更改该地址，因此 `kaeso up`、`restart` 和 `update` 每次都会重新查询。如果您自己修改过该安装的 `compose.override.yaml`，命令不会改动它，而是输出需要添加的内容。
 
+### Rootless Docker
+
+Linux 上的 [rootless Docker](https://docs.docker.com/engine/security/rootless/) 把容器放在它自己的网络中，它为您的电脑给出的地址会指回该网络。命令会先尝试该地址。如果没有响应，`kaeso local servers on` 会说明这一点且不作任何更改，`kaeso up --local-servers` 则会在没有该访问的情况下继续。
+
+Docker 自身的两项设置可以打通这条路：
+
+1. 在 `~/.config/docker/daemon.json` 中写明代表您电脑的地址：
+
+   ```json
+   { "host-gateway-ips": ["10.0.2.2"] }
+   ```
+
+2. 让该地址通向您的电脑。运行 `systemctl --user edit docker` 并添加：
+
+   ```ini
+   [Service]
+   Environment="DOCKERD_ROOTLESS_ROOTLESSKIT_DISABLE_HOST_LOOPBACK=false"
+   ```
+
+3. 重启 Docker，然后再次允许访问：
+
+   ```bash
+   systemctl --user restart docker
+   kaeso local servers on
+   ```
+
+> [!WARNING]
+> 使用这些设置后，此 Docker 的每个容器（不仅是 Kaeso 的容器）都可以访问您电脑上的所有服务器，包括仅监听 `127.0.0.1` 的服务器。Docker 默认关闭这条路。
+
 ## 更新
 
 ```bash

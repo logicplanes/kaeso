@@ -5,10 +5,12 @@ import Foundation
 enum HelperRequest: Codable, Equatable, Sendable {
     case check
     case list
-    case up(InstallName, port: InstallPort?)
+    case up(InstallName, port: InstallPort?, localServers: Bool = false)
     case down(InstallName)
     case restart(InstallName)
     case update(InstallName, stepsByHandDone: Bool)
+    // Whether the install reaches servers on this Mac.
+    case localServers(InstallName, on: Bool)
     case remove(InstallName)
     case logs(InstallName)
     case reveal(InstallName)

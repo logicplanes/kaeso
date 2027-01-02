@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "./app";
 import { check, fakeShell, failed, failure, home, installed, localOf, snapshotOf, stepsUpTo, work as team, working } from "./test/shell";
-import type { Local, Shell, Snapshot } from "./types";
+import type { Local, Shell, Snapshot, Work } from "./types";
 
 const HERE = installed("local", { instance: "c" });
 
@@ -67,7 +67,7 @@ describe("setting up", () => {
     expect(shell.localLook).toHaveBeenCalled();
     expect(screen.getByText(/It runs in Docker, and its data stays on this computer/)).toBeInTheDocument();
     await press("Set up");
-    expect(shell.localSetUp).toHaveBeenCalledWith("local", null);
+    expect(shell.localSetUp).toHaveBeenCalledWith("local", null, false);
   });
 
   it("starts with Enter alone", async () => {
@@ -102,7 +102,53 @@ describe("setting up", () => {
     }
     await userEvent.clear(port);
     await userEvent.type(port, "9090{Enter}");
-    expect(shell.localSetUp).toHaveBeenCalledWith("work", 9090);
+    expect(shell.localSetUp).toHaveBeenCalledWith("work", 9090, false);
+  });
+
+  const reach = () => screen.queryByRole("switch", { name: "Reach servers on this computer" });
+
+  it("lets it reach servers on this computer only once somebody turned that on, and keeps that for the next try", async () => {
+    const { shell, tell } = await begin();
+    expect(reach()).not.toBeInTheDocument();
+    await press("Options");
+    expect(reach()).not.toBeChecked();
+    expect(reach()).toHaveAccessibleDescription(/every server on this computer, such as LM Studio or Ollama, also those that listen only on 127\.0\.0\.1/);
+    await userEvent.click(screen.getByText("Reach servers on this computer"));
+    await press("Set up");
+    expect(shell.localSetUp).toHaveBeenLastCalledWith("local", null, true);
+
+    const allowed = (more: Partial<Work>) => localOf({ work: { local: working({ local_servers: true, ...more }) } });
+    tell(allowed({}));
+    expect(await screen.findByText("You can minimize this window. It goes on meanwhile.")).toBeInTheDocument();
+    tell(allowed({ notes: [failure("local_servers_unreachable")] }));
+    expect(await screen.findByText(/stay out of reach for now/)).toBeInTheDocument();
+    tell(allowed({ phase: "failed", failure: failure("image_unreachable") }));
+    await press("Try again");
+    expect(shell.localSetUp).toHaveBeenLastCalledWith("local", null, true);
+
+    tell(allowed({}));
+    expect(await heading("Setting up Kaeso")).toBeInTheDocument();
+    await press("Cancel");
+    tell(localOf());
+    expect(await heading("Set up Kaeso on this computer")).toBeInTheDocument();
+    expect(reach()).toBeChecked();
+  });
+
+  it("names only the servers a Docker right on this computer leads to", async () => {
+    await begin({ check: { ...check, local_servers: "open" } });
+    await press("Options");
+    expect(reach()).toHaveAccessibleDescription(/every server on this computer that doesn’t listen only on 127\.0\.0\.1/);
+  });
+
+  it.each([
+    ["a Docker that doesn't lead to this computer", { check: { ...check, local_servers: null } }, null],
+    ["one whose first start decided it", { installs: [installed("local", { state: "degraded" })] }, 8080],
+  ])("doesn't ask about the servers here for %s", async (_, state, port) => {
+    const { shell } = await begin(state);
+    await press("Options");
+    expect(reach()).not.toBeInTheDocument();
+    await press("Set up");
+    expect(shell.localSetUp).toHaveBeenLastCalledWith("local", port, false);
   });
 
   it("names the Docker it found, and says when that has little memory", async () => {
@@ -159,7 +205,7 @@ describe("setting up", () => {
     tell(localOf());
     expect(await screen.findByText(/Stopped. What was downloaded stays/)).toBeInTheDocument();
     await press("Set up");
-    expect(shell.localSetUp).toHaveBeenLastCalledWith("local", null);
+    expect(shell.localSetUp).toHaveBeenLastCalledWith("local", null, false);
   });
 
   it("says that Docker starts, and that its own window may ask something", async () => {
@@ -282,7 +328,7 @@ describe("what can fail", () => {
     const state = localOf({ check: { ...check, port: 8081 }, work: { local: taken } });
     tell(state);
     await press("Use port 8081");
-    expect(shell.localSetUp).toHaveBeenLastCalledWith("local", 8081);
+    expect(shell.localSetUp).toHaveBeenLastCalledWith("local", 8081, false);
     await press("Choose another port…");
     expect(shell.localDismiss).toHaveBeenCalledWith("local");
     expect(await screen.findByRole("textbox", { name: "Port" })).toHaveValue("8081");
@@ -295,14 +341,14 @@ describe("what can fail", () => {
     const { shell, tell } = show({ installs: [half], check: { ...check, port: 8081 } });
     await userEvent.click(await screen.findByText("Run Kaeso on this computer"));
     await press("Set up");
-    expect(shell.localSetUp).toHaveBeenLastCalledWith("local", 9090);
+    expect(shell.localSetUp).toHaveBeenLastCalledWith("local", 9090, false);
     tell(localOf({ installs: [half], check: { ...check, port: 8081 }, work: { local: taken } }));
     await press("Use port 8081");
-    expect(shell.localSetUp).toHaveBeenLastCalledWith("local", 8081);
+    expect(shell.localSetUp).toHaveBeenLastCalledWith("local", 8081, false);
     const offline = { ...failed("set-up", failure("image_unreachable")), port: 8081 };
     tell(localOf({ installs: [half], work: { local: offline } }));
     await press("Try again");
-    expect(shell.localSetUp).toHaveBeenLastCalledWith("local", 8081);
+    expect(shell.localSetUp).toHaveBeenLastCalledWith("local", 8081, false);
   });
 
   it("names the Docker that has the data, and how to switch back to it", async () => {
@@ -349,10 +395,11 @@ describe("what can fail", () => {
   });
 
   it.each([
-    ["set-up", "localSetUp", ["local", null]],
+    ["set-up", "localSetUp", ["local", null, false]],
     ["stop", "localStop", ["local"]],
     ["restart", "localRestart", ["local"]],
     ["update", "localUpdate", ["local", false]],
+    ["local-servers", "localSetServers", ["local", false]],
   ] as const)("tries the same again: %s", async (action, called, args) => {
     const { shell } = failing(failure("image_unreachable"), {}, action);
     await press("Try again");
@@ -587,7 +634,7 @@ describe("an install on this computer", () => {
   const menu = async (item: string | RegExp) => {
     await press("Actions for Home");
     await userEvent.click(
-      within(await screen.findByRole("menu")).getByRole(/automatically/.test(String(item)) ? "menuitemcheckbox" : "menuitem", { name: item }),
+      within(await screen.findByRole("menu")).getByRole(/automatically|servers/.test(String(item)) ? "menuitemcheckbox" : "menuitem", { name: item }),
     );
   };
 
@@ -628,7 +675,51 @@ describe("an install on this computer", () => {
   it("leaves that choice to an install with an updater of its own", async () => {
     show({ installs: [{ ...HERE, updater: true }] }, listed);
     await press("Actions for Home");
-    expect(within(await screen.findByRole("menu")).queryByRole("menuitemcheckbox")).not.toBeInTheDocument();
+    expect(within(await screen.findByRole("menu")).queryByRole("menuitemcheckbox", { name: /automatically/ })).not.toBeInTheDocument();
+  });
+
+  it("reaches servers on this computer only after somebody read what that means, and no more at once", async () => {
+    const { shell, tell } = show({ installs: [HERE] }, listed);
+    await menu(/servers/);
+    const dialog = await screen.findByRole("alertdialog", { name: "Let “Home” reach servers on this computer?" });
+    expect(dialog).toHaveTextContent(/also those that listen only on 127\.0\.0\.1\.\s*Kaeso restarts for this/);
+    expect(shell.localSetServers).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Allow" }));
+    expect(shell.localSetServers).toHaveBeenCalledWith("local", true);
+    const steps = stepsUpTo("gateway", null, ["docker", "databases", "gateway", "answer"]);
+    tell(localOf({ installs: [HERE], work: { local: working({ action: "local-servers", local_servers: true, steps }) } }));
+    expect(await heading("Changing “Home”")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+    tell(localOf({ installs: [{ ...HERE, local_servers: "on" }] }));
+    expect(await heading("Instances")).toBeInTheDocument();
+    await menu(/servers/);
+    expect(shell.localSetServers).toHaveBeenLastCalledWith("local", false);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("says what its Docker leads to, and nothing of a restart while it is stopped", async () => {
+    show({ check: { ...check, local_servers: "open" }, installs: [{ ...HERE, state: "stopped" }] }, listed);
+    await menu(/servers/);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent(/that doesn’t listen only on 127\.0\.0\.1/);
+    expect(dialog).not.toHaveTextContent(/restarts/);
+  });
+
+  it.each<[string, Partial<Local>, RegExp, boolean]>([
+    ["a file somebody changed by hand", { installs: [{ ...HERE, local_servers: "by_hand" }] }, /Set by hand in compose\.override\.yaml/, false],
+    ["a rootless Docker", { installs: [HERE], check: { ...check, local_servers: null } }, /its own settings have to allow it first/, true],
+  ])("explains %s beside that choice", async (_, state, words, works) => {
+    show(state, listed);
+    await press("Actions for Home");
+    const item = within(await screen.findByRole("menu")).getByRole("menuitemcheckbox", { name: /servers/ });
+    expect(item).toHaveTextContent(words);
+    expect(item.hasAttribute("data-disabled")).toBe(!works);
+  });
+
+  it("offers nothing about servers with a command that doesn't know that choice", async () => {
+    show({ installs: [{ ...HERE, local_servers: null }] }, listed);
+    await press("Actions for Home");
+    expect(within(await screen.findByRole("menu")).queryByRole("menuitemcheckbox", { name: /servers/ })).not.toBeInTheDocument();
   });
 
   it("is deleted only once its name is typed", async () => {

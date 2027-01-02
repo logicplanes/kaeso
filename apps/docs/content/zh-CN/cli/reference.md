@@ -471,11 +471,11 @@ Webhook 也接受[平台密钥](../api/platform-api.md#身份验证)：将 `KAES
 
 列出本机的安装及其状态、地址和版本。`*` 标记当前实例对应的安装。
 
-使用 `--json` 时，如果最新稳定版比已安装的版本新，`update` 会给出该版本。命令最多每六小时在 GitHub 上查询一次；如果 GitHub 没有响应，则在五分钟后再次查询。等待时间不超过两秒。
+使用 `--json` 时，如果最新稳定版比已安装的版本新，`update` 会给出该版本。命令最多每六小时在 GitHub 上查询一次；如果 GitHub 没有响应，则在五分钟后再次查询。等待时间不超过两秒。`local_servers` 与 [`kaeso local servers`](#kaeso-local-servers-onoff) 显示的内容相同；首次启动会决定它，在此之前为 `null`。
 
 #### `kaeso local check`
 
-显示本机有哪个 Docker、Kaeso 能否在其中运行，以及从 8080 起第一个空闲的端口。它不启动任何内容，在两秒内给出结果，即使 Kaeso 无法运行也以 0 结束。使用 `--json` 时，`docker` 包含 `state`（`running`、`stopped`、`missing` 或 `not_allowed`）、`engine`、`version`、`compose`、`memory` 和 `free`。`found` 列出本机的 Docker 引擎，`problems` 为每个问题给出 [`reason`](#事件)、`message` 和 `hint`。
+显示本机有哪个 Docker、Kaeso 能否在其中运行，以及从 8080 起第一个空闲的端口。它不启动任何内容，在两秒内给出结果，即使 Kaeso 无法运行也以 0 结束。使用 `--json` 时，`docker` 包含 `state`（`running`、`stopped`、`missing` 或 `not_allowed`）、`engine`、`version`、`compose`、`memory` 和 `free`。`found` 列出本机的 Docker 引擎，`problems` 为每个问题给出 [`reason`](#事件)、`message` 和 `hint`。`local_servers` 说明可以允许新安装访问哪些[您电脑上的服务器](local.md#访问您电脑上的服务器)：`all` 表示全部，`open` 表示并非仅监听 `127.0.0.1` 的服务器；在 [rootless Docker](local.md#rootless-docker) 中为 `null`，需要先在其自身的设置中允许。
 
 #### `kaeso local servers [on|off]`
 
@@ -637,6 +637,7 @@ kaeso --json --events up
 | `steps_by_hand` | 该版本需要手动步骤 | `version`、`notes` |
 | `never_back` | 安装已是更新的版本 | `installed`、`version` |
 | `update_running` | 更新器正在安装版本 | `version`、`step` |
+| `local_servers_unreachable` | 此 Docker 的容器无法访问这台电脑 | |
 | `cancelled` | 命令已取消 | |
 
 ## 退出码

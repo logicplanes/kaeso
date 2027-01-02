@@ -27,6 +27,8 @@ async fn check_says_which_docker_runs_and_whether_kaeso_can_run_in_it() {
     let mut running = checked(machine.run(&["--json", "local", "check"]).await.json());
     if !cfg!(target_os = "linux") {
         running["docker"]["engine"] = json!("engine");
+        assert_eq!(running["local_servers"], "all");
+        running["local_servers"] = json!("open");
     }
     assert_eq!(running, recorded("check-running"));
     let said = machine.run(&["local", "check"]).await;
@@ -71,6 +73,23 @@ async fn check_says_which_docker_runs_and_whether_kaeso_can_run_in_it() {
         missing["problems"][0]["hint"] = recorded("check-missing")["problems"][0]["hint"].clone();
     }
     assert_eq!(missing, recorded("check-missing"));
+}
+
+// Its containers reach nothing here until its own settings say so, and no answer of Docker shows those.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn check_offers_no_local_servers_in_a_rootless_docker() {
+    let machine = Machine::new("check-rootless").await;
+    machine.set("rootless", "");
+    let answer = machine.run(&["--json", "local", "check"]).await.json();
+    assert_eq!(answer["local_servers"], Value::Null);
+    machine.set("at-info", "sleep 600\n");
+    let mut command = machine.command(&["--json", "local", "check"]);
+    command.env("KAESO_DOCKER_CHECK_MS", "3000");
+    let answer = Ran::of(command.output().await.unwrap()).json();
+    assert_eq!(answer["docker"]["state"], "running");
+    assert_eq!(answer["docker"]["memory"], Value::Null);
+    assert_eq!(answer["local_servers"], Value::Null);
 }
 
 #[tokio::test]

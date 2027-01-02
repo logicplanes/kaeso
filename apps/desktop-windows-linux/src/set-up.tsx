@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, CodeBlock, Input, icons } from "@logicplanes/kaeso-ui";
+import { Button, CodeBlock, Input, Switch, icons } from "@logicplanes/kaeso-ui";
 import { LOW_MEMORY, NAME, engineName, freeName } from "./local";
 import { Quiet, Stage } from "./stage";
 import type { Local } from "./types";
@@ -8,7 +8,7 @@ import type { Page } from "./work";
 const PORTS = { first: 1024, last: 65535 };
 
 // A set-up that was begun goes on under its name.
-export type Begun = { name: string; port: number | null };
+export type Begun = { name: string; port: number | null; servers: boolean };
 
 export function SetUp({
   t,
@@ -28,9 +28,10 @@ export function SetUp({
   onServer: () => void;
   onLeave: () => void;
 }) {
-  const [shown, setShown] = useState(begun !== undefined && !stopped);
+  const [shown, setShown] = useState(begun !== undefined && (!stopped || begun.servers));
   const [name, setName] = useState(begun?.name);
   const [port, setPort] = useState(begun?.port?.toString());
+  const [servers, setServers] = useState(begun?.servers ?? false);
   const [asked, setAsked] = useState(false);
   const began = useRef(false);
   const { check } = local;
@@ -47,13 +48,15 @@ export function SetUp({
     : t("setUp.name.rule");
   const wrongPort = /^\d+$/.test(number) && Number(number) >= PORTS.first && Number(number) <= PORTS.last ? "" : t("setUp.port.rule");
   const ready = wrongName === "" && wrongPort === "";
+  // Its first start decides it; from then on it is changed in the install's menu.
+  const reach = half?.local_servers ? null : (check?.local_servers ?? null);
 
   const start = () => {
     if (!ready || asked) return;
     setAsked(true);
     // Without a choice the command takes the first free port itself, also when another program was faster.
     void shell
-      .localSetUp(chosen, port === undefined && half === undefined ? null : Number(number))
+      .localSetUp(chosen, port === undefined && half === undefined ? null : Number(number), servers && reach !== null)
       .then(() => onStart(chosen))
       .catch(() => setAsked(false));
   };
@@ -117,6 +120,9 @@ export function SetUp({
               </div>
             </div>
             {ready && <p className="mt-8 text-small text-fg-secondary">{t("setUp.answersAt", { port: number })}</p>}
+            {reach !== null && (
+              <Switch className="mt-16" checked={servers} onCheckedChange={setServers} label={t("local.servers")} description={t(`local.servers.${reach}`)} />
+            )}
           </div>
         )}
         <Button type="submit" fullWidth variant="primary" autoFocus={!shown} loading={asked} disabled={!ready}>

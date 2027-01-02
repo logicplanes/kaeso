@@ -130,10 +130,10 @@ function Pages({ page, snapshot, local }: { page: Page; snapshot: Snapshot; loca
         work={work}
         local={local}
         onCancel={() => {
-          if (work.action === "set-up") cancelled.current = { name, port: work.port };
+          if (work.action === "set-up") cancelled.current = { name, port: work.port, servers: work.local_servers };
           void shell.localCancel(name);
         }}
-        onPort={() => setPlace({ kind: "set-up", begun: { name, port: null } })}
+        onPort={() => setPlace({ kind: "set-up", begun: { name, port: null, servers: work.local_servers } })}
         onLeave={leave}
         onDelete={() => {
           void shell.localDismiss(name);

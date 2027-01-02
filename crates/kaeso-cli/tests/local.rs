@@ -57,11 +57,11 @@ case "$*" in
       echo '{"ServerErrors":["Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"]}'
       exit 1
     fi
-    echo '{"ServerVersion":"'"$(cat "$state/engine-version" 2>/dev/null || echo 29.1.0)"'","OperatingSystem":"Ubuntu 24.04","DockerRootDir":"/nowhere/docker","Architecture":"x86_64","MemTotal":'"$(cat "$state/memory" 2>/dev/null || echo 8000000000)"',"SecurityOptions":["name=seccomp"],"ID":"'"$(cat "$state/id" 2>/dev/null || echo engine-1)"'"}' ;;
+    echo '{"ServerVersion":"'"$(cat "$state/engine-version" 2>/dev/null || echo 29.1.0)"'","OperatingSystem":"Ubuntu 24.04","DockerRootDir":"/nowhere/docker","Architecture":"x86_64","MemTotal":'"$(cat "$state/memory" 2>/dev/null || echo 8000000000)"',"SecurityOptions":["name=seccomp"'"$([ ! -f "$state/rootless" ] || echo ',"name=rootless"')"'],"ID":"'"$(cat "$state/id" 2>/dev/null || echo engine-1)"'"}' ;;
   "version --format "*)
     at version
     if [ -f "$state/stopped" ]; then echo 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?' >&2; exit 1; fi
-    echo '{"Client":{},"Server":{"Platform":{"Name":"Docker Engine - Community"},"Version":"29.1.0","Arch":"amd64"}}' ;;
+    echo '{"Client":{},"Server":{"Platform":{"Name":"Docker Engine - Community"},"Version":"29.1.0","Arch":"amd64","Components":[{"Name":"Engine"}'"$([ ! -f "$state/rootless" ] || echo ',{"Name":"rootlesskit"}')"']}}' ;;
   "context inspect --format "*) cat "$state/context" 2>/dev/null || printf 'default\tunix:///var/run/docker.sock\n' ;;
   "buildx imagetools inspect --raw "*)
     at manifest
@@ -78,6 +78,10 @@ case "$*" in
   "run --rm --log-driver none "*" --entrypoint getent "*" ahostsv4 host.docker.internal" | "run --rm --log-driver none --entrypoint getent "*" ahostsv4 host.docker.internal")
     address="$(cat "$state/computer" 2>/dev/null)" || exit 2
     printf '%s  STREAM host.docker.internal\n%s  DGRAM\n%s  RAW\n' "$address" "$address" "$address" ;;
+  "run --rm --log-driver none --entrypoint wget "*)
+    for url; do :; done
+    [ -f "$state/leads-here" ] || { echo "wget: can't connect to remote host: Connection refused" >&2; exit 1; }
+    exec curl -s -m 5 --noproxy '*' "http://127.0.0.1:${url##*:}" ;;
   "run --rm --log-driver none "*) echo "1:c29tZSBrZXkgbWF0ZXJpYWw" ;;
   "run --rm --user 0:0 "*) at own ;;
   "compose config --images")

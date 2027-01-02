@@ -14,6 +14,7 @@ struct Install: Codable {
     var name: String
     var port: Int
     var running = true
+    var servers: Bool?
 
     func fits(_ text: String) -> String {
         text.replacing("\"current\":true", with: "\"current\":\(!CommandLine.arguments.contains("--no-use"))")
@@ -79,6 +80,7 @@ func listen() {
     save()
 }
 
+let allowsServers = CommandLine.arguments.contains("--local-servers")
 let name = option("--instance") ?? words.last { !$0.hasPrefix("-") && Int($0) == nil } ?? "local"
 let install = installs.first { $0.name == name } ?? Install(name: name, port: option("--port").flatMap(Int.init) ?? 8080)
 
@@ -87,7 +89,7 @@ case ("local", "check"):
     print(recording("looking/check-running.json"))
 case ("local", "list"):
     let entries = installs.map { one in
-        #"{"name":"\#(one.name)","state":"\#(one.running ? "running" : "stopped")","url":"http://localhost:\#(one.port)","port":\#(one.port),"version":"1.4.0","update":null}"#
+        #"{"name":"\#(one.name)","state":"\#(one.running ? "running" : "stopped")","url":"http://localhost:\#(one.port)","port":\#(one.port),"version":"1.4.0","update":null,"local_servers":"\#(one.servers == true ? "on" : "off")"}"#
     }
     print("{\"installs\":[\(entries.joined(separator: ","))]}")
 case ("local", "remove"):
@@ -95,11 +97,16 @@ case ("local", "remove"):
         installs.removeAll { $0.name == name }
         save()
     }
+case ("local", "servers"):
+    play("second-start", for: install) { change(name) { $0.servers = words.contains("on") } }
 case ("up", _):
     let new = !installs.contains { $0.name == name }
     play(new ? "first-install" : "second-start", for: install) {
         if new { installs.append(install) }
-        change(name) { $0.running = true }
+        change(name) {
+            $0.running = true
+            if new { $0.servers = allowsServers }
+        }
     }
 case ("down", _):
     play("down", for: install) { change(name) { $0.running = false } }

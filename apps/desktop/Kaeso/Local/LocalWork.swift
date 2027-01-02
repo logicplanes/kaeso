@@ -3,7 +3,7 @@ import Foundation
 // What the app is doing with one install, as far as the command has told.
 struct LocalWork: Equatable, Sendable {
     // `open` starts one that runs already, for its setup link.
-    enum Kind: Equatable, Sendable { case setUp, start, open, stop, restart, update, remove }
+    enum Kind: Equatable, Sendable { case setUp, start, open, stop, restart, update, servers(on: Bool), remove }
     enum StepState: Equatable, Sendable { case waiting, running, done }
 
     struct Line: Equatable, Sendable {
@@ -22,6 +22,8 @@ struct LocalWork: Equatable, Sendable {
     private(set) var remaining = RemainingTime()
     private(set) var engine: DockerEngine?
     private(set) var hasLittleMemory = false
+    // It goes on without the servers on this Mac, which somebody had allowed it.
+    private(set) var serversStayApart = false
     var cancelling = false
 
     init(_ kind: Kind, _ name: InstallName) {
@@ -57,7 +59,7 @@ struct LocalWork: Equatable, Sendable {
         case .setUp: true
         case .update: isFetching
         case .start, .open: isLong && isFetching
-        case .stop, .restart, .remove: false
+        case .stop, .restart, .servers, .remove: false
         }
     }
 
@@ -78,6 +80,7 @@ struct LocalWork: Equatable, Sendable {
         case .note(let note):
             if note.reason == "docker_stopped" { engine = note.engine ?? .engine }
             if note.reason == "memory_low" { hasLittleMemory = true }
+            if note.reason == "local_servers_unreachable" { serversStayApart = true }
         case .done, .failed:
             break
         }

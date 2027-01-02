@@ -50,18 +50,18 @@ Kaeso 知道下列推理服务器与其所用格式之间的差异。指定了**
 
 #### 在您自己的电脑上
 
-由 Kaeso 应用或 `kaeso up` 安装的 Kaeso 在您允许之前无法访问这台电脑上的任何服务器。`kaeso up` 会在首次启动时询问；之后可使用此命令：
+由 Kaeso 应用或 `kaeso up` 安装的 Kaeso 在您允许之前无法访问这台电脑上的任何服务器。在应用中，设置 Kaeso 时可在**选项**中开启，之后可在其菜单中开启（[Mac](desktop-app.md#管理此-mac-上的-kaeso)、[Windows 和 Linux](desktop-app-windows-linux.md#管理此电脑上的部署)）。`kaeso up` 会在首次启动时询问；之后可使用此命令：
 
 ```bash
 kaeso local servers on
 ```
 
-它为自定义服务商和 MCP 服务器允许这台电脑的那一个地址，并重启网关。`kaeso local servers off` 取消允许，`kaeso local servers` 显示当前设置（[本地安装](../cli/local.md#访问您电脑上的服务器)）。Kaeso 应用不会把该命令加入终端的路径；请先[安装该命令](../cli/install.md)。
+它为自定义服务商和 MCP 服务器允许这台电脑的那一个地址，并重启网关。`kaeso local servers off` 取消允许，`kaeso local servers` 显示当前设置（[本地安装](../cli/local.md#访问您电脑上的服务器)）。
 
 > [!WARNING]
 > 此 Kaeso 的管理员届时可以访问您电脑上的所有服务器，包括仅监听 `127.0.0.1` 的服务器。
 
-在使用 Docker Engine 的 Linux 上，仅监听 `127.0.0.1` 的服务器仍无法访问。请让它监听更多地址，例如为 Ollama 设置 `OLLAMA_HOST=0.0.0.0`，或在 LM Studio 中开启 **Serve on Local Network**。这样一来，您网络中的其他机器也能访问它，除非有防火墙阻止。
+在使用 Docker Engine 的 Linux 上，仅监听 `127.0.0.1` 的服务器仍无法访问。请让它监听更多地址，例如为 Ollama 设置 `OLLAMA_HOST=0.0.0.0`，或在 LM Studio 中开启 **Serve on Local Network**。这样一来，您网络中的其他机器也能访问它，除非有防火墙阻止。rootless Docker 需要先[在其自身的设置中允许](../cli/local.md#rootless-docker)，才能通向您的电脑。
 
 #### 在服务器上
 

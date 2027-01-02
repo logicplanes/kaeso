@@ -15,5 +15,6 @@
       "hint": "Install Docker Engine (https://docs.docker.com/engine/install/), then run this again."
     }
   ],
-  "port": 8080
+  "port": 8080,
+  "local_servers": "all"
 }

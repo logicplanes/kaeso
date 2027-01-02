@@ -26,6 +26,7 @@ pub const COMMANDS: &[&str] = &[
     "local_watch",
     "local_dismiss",
     "local_set_automatic",
+    "local_set_servers",
     "local_show_log",
     "local_follow_log",
     "local_log_read",

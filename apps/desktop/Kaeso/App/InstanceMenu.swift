@@ -66,7 +66,8 @@ private final class LocalCommandItem: NSMenuItem {
 
     init(_ command: LocalCommand, perform: @escaping @MainActor () -> Void) {
         self.perform = perform
-        super.init(title: command.title, action: #selector(run), keyEquivalent: "")
+        // A menu dims what has no action.
+        super.init(title: command.title, action: command.canBeChosen ? #selector(run) : nil, keyEquivalent: "")
         target = self
         if #available(macOS 14.4, *) { subtitle = command.remark } else { toolTip = command.remark }
     }

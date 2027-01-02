@@ -215,6 +215,25 @@ async fn a_file_somebody_changed_is_never_written_again() {
 }
 
 #[tokio::test]
+async fn the_list_names_what_is_set_and_nothing_where_nobody_can_tell() {
+    let (machine, _) = installed("computer-listed", &["--local-servers"]).await;
+    let listed = async || {
+        let list = machine.run(&["--json", "local", "list"]).await.json();
+        list["installs"][0]["local_servers"].clone()
+    };
+    assert_eq!(listed().await, "on");
+    let path = machine.install("local").join("compose.override.yaml");
+    std::fs::write(&path, "services: {}\n").unwrap();
+    assert_eq!(listed().await, "by_hand");
+    std::fs::remove_file(&path).unwrap();
+    std::fs::create_dir(&path).unwrap();
+    assert_eq!(listed().await, Value::Null);
+    std::fs::remove_dir(&path).unwrap();
+    std::fs::remove_file(machine.install("local").join("master-keys")).unwrap();
+    assert_eq!(listed().await, Value::Null, "its first start decides it");
+}
+
+#[tokio::test]
 async fn a_restart_that_fails_says_that_the_choice_may_not_count_yet() {
     let (machine, port) = installed("computer-fails", &["--local-servers"]).await;
     for (access, file) in [("off", closed(port)), ("on", open(port, COMPUTER))] {
@@ -274,4 +293,95 @@ async fn up_with_the_option_says_when_the_file_was_changed_by_hand() {
         up.err
     );
     assert_eq!(written(&machine), own);
+}
+
+#[cfg(target_os = "linux")]
+mod rootless {
+    use super::*;
+
+    const UNREACHED: &str = "The containers of this rootless Docker can't reach this computer.";
+    const HOW: &str = "Docker's own settings have to allow it first. How that works, and what else it opens: https://docs.kaeso.app/cli/local#rootless-docker";
+
+    // `host-gateway` is its bridge's address there, which lies in a network of its own.
+    #[tokio::test]
+    async fn an_address_that_leads_elsewhere_is_refused_with_what_to_do() {
+        let (machine, port) = installed("rootless-closed", &[]).await;
+        machine.set("rootless", "");
+        machine.forget_calls();
+        let on = machine.run(&["local", "servers", "on"]).await;
+        assert_eq!(on.code, 1);
+        assert_eq!(on.err, format!("Error: {UNREACHED}\n{HOW}\n"));
+        assert_eq!(written(&machine), closed(port));
+        assert!(!started(&machine));
+
+        let told = machine
+            .run(&["--json", "--events", "local", "servers", "on"])
+            .await;
+        let last: Value = serde_json::from_str(told.out.lines().last().unwrap()).unwrap();
+        assert_eq!(last["event"], "failed");
+        assert_eq!(last["error"]["reason"], "local_servers_unreachable");
+    }
+
+    #[tokio::test]
+    async fn a_new_install_starts_closed_and_says_why() {
+        let machine = Machine::new("rootless-new").await;
+        machine.set("rootless", "");
+        machine.set("computer", COMPUTER);
+        let port = free_port();
+        let given = port.to_string();
+        let up = machine
+            .run(&[
+                "--json",
+                "--events",
+                "up",
+                "--port",
+                &given,
+                "--local-servers",
+            ])
+            .await;
+        assert_eq!(up.code, 0, "{}", up.err);
+        let note: Value = up
+            .out
+            .lines()
+            .map(|line| serde_json::from_str::<Value>(line).unwrap())
+            .find(|line| line["reason"] == "local_servers_unreachable")
+            .unwrap();
+        assert_eq!(note["event"], "note");
+        assert_eq!(note["message"], UNREACHED);
+        assert_eq!(
+            note["hint"],
+            format!(
+                "So its servers stay out of reach; try again with `kaeso local servers on -i local`. {HOW}"
+            )
+        );
+        assert_eq!(written(&machine), closed(port));
+    }
+
+    #[tokio::test]
+    async fn the_address_it_was_given_is_allowed_while_it_leads_here() {
+        let (machine, port) = installed("rootless-open", &[]).await;
+        machine.set("rootless", "");
+        machine.set("computer", "10.0.2.2");
+        machine.set("leads-here", "");
+        let on = machine.run(&["local", "servers", "on"]).await;
+        assert_eq!(on.code, 0, "{}", on.err);
+        assert!(
+            on.out.ends_with("The admins of this Kaeso can then reach every server on this computer, also those that listen only on 127.0.0.1.\n"),
+            "{}",
+            on.out
+        );
+        assert_eq!(written(&machine), open(port, "10.0.2.2"));
+
+        std::fs::remove_file(machine.fake.join("leads-here")).unwrap();
+        let ran = machine.run(&["restart"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(
+            ran.err.contains(&format!(
+                "{UNREACHED} So Kaeso \"local\" no longer reaches its servers;"
+            )),
+            "{}",
+            ran.err
+        );
+        assert_eq!(written(&machine), closed(port));
+    }
 }

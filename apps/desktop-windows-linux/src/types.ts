@@ -67,6 +67,7 @@ export type Reason =
   | "steps_by_hand"
   | "never_back"
   | "update_running"
+  | "local_servers_unreachable"
   | "cancelled";
 
 export interface Docker {
@@ -91,11 +92,13 @@ export interface Failure {
   };
 }
 
-export type Action = "set-up" | "start" | "stop" | "restart" | "update" | "remove";
+export type Action = "set-up" | "start" | "stop" | "restart" | "update" | "local-servers" | "remove";
 
 export interface Work {
   action: Action;
   port: number | null;
+  // What somebody chose about the servers on this computer.
+  local_servers: boolean;
   phase: "waits-for-docker" | "waits-for-docker-to-run" | "working" | "stopping" | "failed";
   steps: Step[];
   notes: Failure[];
@@ -109,6 +112,9 @@ export interface Check {
   free: number | null;
   problems: Failure[];
   port: number | null;
+  // Which servers on this computer a new install could be allowed to reach; with "open" only those that don't listen only on
+  // 127.0.0.1. Nothing where this Docker gives no way there.
+  local_servers: "all" | "open" | null;
 }
 
 export interface Install {
@@ -120,6 +126,8 @@ export interface Install {
   version: string | null;
   update: string | null;
   updater: boolean;
+  // Nothing before its first start, which decides it.
+  local_servers: "off" | "on" | "by_hand" | null;
 }
 
 export interface Local {
@@ -161,7 +169,7 @@ export interface Shell {
   onChange: (listener: () => void) => () => void;
   localState: () => Promise<Local>;
   localLook: () => Promise<void>;
-  localSetUp: (name: string, port: number | null) => Promise<void>;
+  localSetUp: (name: string, port: number | null, localServers: boolean) => Promise<void>;
   localStart: (name: string) => Promise<void>;
   localStop: (name: string) => Promise<void>;
   localRestart: (name: string) => Promise<void>;
@@ -172,6 +180,7 @@ export interface Shell {
   localWatch: (name: string | null) => Promise<void>;
   localDismiss: (name: string) => Promise<void>;
   localSetAutomatic: (name: string, automatic: boolean) => Promise<void>;
+  localSetServers: (name: string, on: boolean) => Promise<void>;
   localShowLog: (name: string) => Promise<void>;
   localReveal: (name: string) => Promise<void>;
   localCopyApiAddress: (name: string) => Promise<void>;

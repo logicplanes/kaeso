@@ -72,6 +72,7 @@ The list of instances shows what each install does: **Running**, **Stopped** or 
 | **Stop**, **Start** and **Restart** | Take it down and bring it up again. Its data stays |
 | **Update to X.Y.Z** | Install the newest release. **What's new in X.Y.Z** shows its notes. When a release asks for steps by hand, the app shows them before it changes anything |
 | **Install updates automatically** | Let the app install updates by itself. It is off at first |
+| **Reach servers on this computer** | Let its custom providers and MCP servers reach servers such as LM Studio or Ollama. It is off at first, and Kaeso restarts for it |
 | **Show logs** | Read what each service logs, search it, copy it or save it |
 | **Copy API address** | Copy the address your apps use, such as `http://localhost:8080/v1` |
 | **Show in File Explorer** or **Show in Files** | Open the folder with the install's settings |
@@ -81,7 +82,7 @@ With **Install updates automatically** on, the app installs an update once it ha
 
 The app uses the [`kaeso` command](../cli/local.md) it carries, so both know the same installs: what you set up with `kaeso up` shows in the app, and the other way around. The app doesn't put `kaeso` on your terminal's path; [install the command](../cli/install.md) for that.
 
-A Kaeso you set up in the app can't reach servers on this computer, such as LM Studio or Ollama, until you [allow it](model-servers.md#on-your-own-computer) with the `kaeso` command.
+A Kaeso you set up in the app can't reach servers on this computer, such as LM Studio or Ollama, until you allow it: with **Reach servers on this computer**, on Windows **Reach servers on this PC**, under **Options** or later in the same menu. Its admins can then reach [every server on your computer](model-servers.md#on-your-own-computer). When you changed `compose.override.yaml` in the install's folder by hand, the choice is dimmed, and you change it there. A [rootless Docker](../cli/local.md#rootless-docker) on Linux has to allow it in its own settings first.
 
 ## Add an instance
 

@@ -59,7 +59,7 @@ This Kaeso answers only on your Mac, at an address such as `http://localhost:808
 
 The app and the [`kaeso` command](../cli/local.md) manage the same installs: one you made with `kaeso up` is in the app too, and the command knows the ones you set up here. In a terminal, `kaeso` keeps working with the [instance you chose](../cli/instance-list.md); `kaeso instance use local` switches to the new one. The app doesn't put `kaeso` on your terminal's path; [install the command](../cli/install.md) for that.
 
-A Kaeso you set up in the app can't reach servers on your Mac, such as LM Studio or Ollama, until you [allow it](model-servers.md#on-your-own-computer) with the `kaeso` command.
+A Kaeso you set up in the app can't reach servers on your Mac, such as LM Studio or Ollama, until you allow it: with **Reach Servers on This Mac** under **Options**, or [later in its menu](#manage-the-kaeso-on-this-mac). Its admins can then reach [every server on your Mac](model-servers.md#on-your-own-computer).
 
 ### Get Docker
 
@@ -76,6 +76,7 @@ Control-click it in the selector, or open the **Instance** menu while you use it
 - **Start**, **Stop** and **Restart**. A stopped Kaeso keeps its data, and its page in the app has a **Start** button, too.
 - **Update to …** shows when there is a newer release, with **What's New in …** beside it. Kaeso restarts for the update. When a release asks for steps by hand, the app shows them first.
 - **Install Updates Automatically** is off until you turn it on. The app then installs a new release by itself once it has been in the background for 10 minutes and nothing else is under way. Kaeso restarts for it, and requests running at that moment end. A release that asks for steps by hand waits for you. The switch is missing where Kaeso's own [updater](../self-hosting/upgrades.md#the-updater) runs.
+- **Reach Servers on This Mac** lets its custom providers and MCP servers reach servers such as LM Studio or Ollama. It is off at first, and the app says what it opens before it turns it on. Kaeso restarts for it. When you changed `compose.override.yaml` in its folder by hand, the choice is dimmed, and you change it there.
 - **Show Logs** opens a window with the lines of every service as they come. Choose one service, search, or save them to a file.
 - **Copy API Address** copies the address your tools use, such as `http://localhost:8080/v1`.
 - **Show in Finder** shows the folder with its settings.

@@ -70,7 +70,7 @@ The Release workflow's **App for Mac** job runs `scripts/package.sh`: it takes t
 
 The app sets up, starts, stops, updates and deletes installs on this Mac through the `kaeso` command it brings along, with the events and answers of `kaeso --json local`. Docker does the work; the app never talks to it itself.
 
-- **The sandbox stays on the app.** `KaesoHelper`, an XPC service beside it without a sandbox, runs the command. It takes the closed list in `HelperRequest` and nothing else: a name that fits the rule, a port from 1024, never a path, an argument or an environment. `Arguments` alone turns a request into a command line, and no shell is involved.
+- **The sandbox stays on the app.** `KaesoHelper`, an XPC service beside it without a sandbox, runs the command. It takes the closed list in `HelperRequest` and nothing else: a name that fits the rule, a port from 1024, a yes or a no, never a path, an argument or an environment. `Arguments` alone turns a request into a command line, and no shell is involved.
 - **The helper answers this app alone.** `PeerRule` sets a signing requirement on every connection before it is resumed: this app's identifier with the helper's own team. A build signed ad hoc has no team, so Debug builds and the disk image `package.sh` signs ad hoc compile the rule for the app's own code hash instead (`AD_HOC_SIGNED`); a Release build with a Developer ID doesn't contain it.
 - **The helper runs in the person's own session.** `JoinExistingSession` in its `Info.plist` keeps it there; in a session of its own it has no keychain, and Docker's credential helpers fail before the first download.
 - **No page reaches it.** No message of the bridge below leads to the helper or to anything in `Kaeso/Local/`.
@@ -81,6 +81,7 @@ The app sets up, starts, stops, updates and deletes installs on this Mac through
 - **A piece of the command's output is taken once it was used** (`LocalPiece.used`), so a window that is slow to draw logs slows the command instead of filling the app's memory. Call it at the end of every loop over `LocalRun.output`, or no more comes.
 - **The Dock's bar has one owner.** `DockTile` shows the set-up before downloads. `LocalNotices` tells only somebody who started the work and isn't looking at it, and asks macOS for the right to notify at that moment, not at launch.
 - **Updates of an install by themselves are off until the person turns them on.** `LocalUpdates` installs one only while the app has been in the background for 10 minutes and nothing is under way, never one that asks for steps by hand, never the same release twice, and not where the install has Kaeso's own updater. The sentence beside the switch says that Kaeso restarts and running requests end; keep it there.
+- **Servers on this Mac stay out of an install's reach until the person allows them**, and never without `ServersQuestion.consequence`: beside the switch of a set-up, and as a question before the menu turns it on. What the command calls `by_hand` is explained and can't be chosen.
 
 ## The bridge with the console
 

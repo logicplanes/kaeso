@@ -404,6 +404,23 @@
         }
       }
     },
+    "Allow" : {
+      "comment" : "Button of the question “Let … reach servers on this Mac?”.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlauben"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许"
+          }
+        }
+      }
+    },
     "An update is running" : {
       "comment" : "Heading.",
       "localizations" : {
@@ -621,6 +638,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "首字母大写"
+          }
+        }
+      }
+    },
+    "Changing “%@”" : {
+      "comment" : "Heading; %@ is the instance's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ wird geändert"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更改“%@”"
+          }
+        }
+      }
+    },
+    "Changing…" : {
+      "comment" : "State of a local install.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird geändert …"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更改…"
           }
         }
       }
@@ -2070,6 +2121,23 @@
         }
       }
     },
+    "Its admins can then reach every server on this Mac, such as LM Studio or Ollama, also those that listen only on 127.0.0.1." : {
+      "comment" : "Under “Reach Servers on This Mac”, and in the question before it is turned on. “Its” means the Kaeso install.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seine Admins können dann jeden Server auf diesem Mac erreichen, etwa LM Studio oder Ollama, auch solche, die nur auf 127.0.0.1 lauschen."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "之后，其管理员可以访问此 Mac 上的所有服务器，例如 LM Studio 或 Ollama，也包括仅监听 127.0.0.1 的服务器。"
+          }
+        }
+      }
+    },
     "Kaeso Help" : {
       "comment" : "Help menu item; opens the app's page in the documentation.",
       "localizations" : {
@@ -2309,7 +2377,7 @@
       }
     },
     "Kaeso restarts for this, and running requests end." : {
-      "comment" : "Under “Install Updates Automatically” in the menu.",
+      "comment" : "Under “Install Updates Automatically” and “Reach Servers on This Mac” in the menu.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2338,6 +2406,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kaeso 用它来启动各个部分。Docker Desktop 和 OrbStack 已自带；使用 Homebrew 时，请安装 docker-compose。"
+          }
+        }
+      }
+    },
+    "Let “%@” reach servers on this Mac?" : {
+      "comment" : "Question; %@ is the instance's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ die Server auf diesem Mac erlauben?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要允许“%@”访问此 Mac 上的服务器吗？"
           }
         }
       }
@@ -3192,6 +3277,23 @@
         }
       }
     },
+    "Reach Servers on This Mac" : {
+      "comment" : "Switch in the options of a set-up and in the menu of a local install, off at first. Servers such as LM Studio or Ollama.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server auf diesem Mac erreichen"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "访问此 Mac 上的服务器"
+          }
+        }
+      }
+    },
     "Read the Steps" : {
       "comment" : "Button; opens the release's notes in the browser.",
       "localizations" : {
@@ -3549,6 +3651,23 @@
         }
       }
     },
+    "Servers on this Mac stay out of reach for now.\nYou can allow them later in the Instance menu." : {
+      "comment" : "Under the heading “Setting up Kaeso”, when Docker gives no way to them.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server auf diesem Mac bleiben vorerst unerreichbar.\nSie können sie später im Menü „Instanz“ erlauben."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前无法访问此 Mac 上的服务器。\n您可以稍后在“实例”菜单中允许。"
+          }
+        }
+      }
+    },
     "Service" : {
       "comment" : "Name of the pop-up button over the logs.",
       "localizations" : {
@@ -3630,6 +3749,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在服务器上设置…"
+          }
+        }
+      }
+    },
+    "Set by hand in compose.override.yaml, in its folder. Change it there." : {
+      "comment" : "Under “Reach Servers on This Mac” in the menu, which is dimmed then.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von Hand in compose.override.yaml eingestellt, in seinem Ordner. Ändern Sie es dort."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在其文件夹的 compose.override.yaml 中手动设置，请在该处更改。"
           }
         }
       }

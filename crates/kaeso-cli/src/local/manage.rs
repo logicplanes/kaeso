@@ -13,7 +13,7 @@ use crate::i18n::tr;
 use crate::instances::Instance;
 use crate::output::{Cut, Reply};
 
-use super::computer::Access;
+use super::computer::{self, Access};
 use super::docker::Stopped;
 use super::install::{self, Install};
 use super::progress::Database;
@@ -816,6 +816,8 @@ pub(super) async fn list(ctx: &Ctx) -> Outcome<Reply> {
         if let Some(object) = item.as_object_mut() {
             let update = latest::newer(newest.as_ref(), install.version().as_deref());
             object.insert("update".to_owned(), json!(update));
+            let servers = computer::set(install).map(Access::name);
+            object.insert("local_servers".to_owned(), json!(servers));
         }
         data.push(item);
     }

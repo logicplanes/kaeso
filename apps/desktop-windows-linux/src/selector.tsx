@@ -152,6 +152,7 @@ export function Selector({ t, shell, snapshot, local, onSetUp, onWork, deleting,
   const [removing, setRemoving] = useState<Instance>();
   const [chosen, setChosen] = useState<{ install: Install; title: string }>();
   const [asking, setAsking] = useState<{ install: Install; title: string }>();
+  const [allowing, setAllowing] = useState<{ install: Install; title: string }>();
   const field = useRef<HTMLInputElement>(null);
   const shown = instances.filter((instance) => matches(instance, query));
   const first = instances.length === 0;
@@ -172,6 +173,10 @@ export function Selector({ t, shell, snapshot, local, onSetUp, onWork, deleting,
   }, [canClose, shell]);
 
   const failed = () => toast.error(t("selector.saveFailed"));
+  const setServers = ({ name }: Install, on: boolean) => {
+    onWork(name);
+    void shell.localSetServers(name, on);
+  };
   const toDelete = deleting === undefined ? undefined : local.installs.find((install) => install.name === deleting);
   // The question stays about the install it named, whatever the list says meanwhile.
   if (toDelete && !chosen) setChosen({ install: toDelete, title: instances.find((instance) => instance.id === toDelete.instance)?.name ?? toDelete.name });
@@ -245,6 +250,8 @@ export function Selector({ t, shell, snapshot, local, onSetUp, onWork, deleting,
                   void shell.localUpdate(install.name, false);
                 }}
                 onAutomatic={() => setAsking({ install, title: instance.name })}
+                rootless={local.check?.docker === "running" && local.check.local_servers === null}
+                onServers={(on) => (on ? setAllowing({ install, title: instance.name }) : setServers(install, false))}
               />
             )}
             <Menu.Item icon={icons.edit} onClick={() => setRenaming(instance)}>
@@ -465,6 +472,25 @@ export function Selector({ t, shell, snapshot, local, onSetUp, onWork, deleting,
             if (asking) void shell.localSetAutomatic(asking.install.name, true);
           }}
         />
+        <AlertDialog
+          open={allowing !== undefined}
+          onOpenChange={(open) => {
+            if (!open) setAllowing(undefined);
+          }}
+          tone="info"
+          title={t("local.servers.title", { name: allowing?.title ?? "" })}
+          description={
+            <>
+              <span className="block">{t(local.check?.local_servers === "open" ? "local.servers.open" : "local.servers.all")}</span>
+              {allowing && runs(allowing.install) && <span className="mt-8 block">{t("local.servers.restarts")}</span>}
+            </>
+          }
+          confirmLabel={t("local.servers.confirm")}
+          cancelLabel={t("cancel")}
+          onConfirm={() => {
+            if (allowing) setServers(allowing.install, true);
+          }}
+        />
       </div>
     </main>
   );
@@ -508,18 +534,31 @@ function LocalItems({
   install,
   busy,
   automatic,
+  rootless,
   onUpdate,
   onAutomatic,
+  onServers,
 }: {
   t: Translate;
   shell: Shell;
   install: Install;
   busy: boolean;
   automatic: boolean;
+  // This Docker leads to the computer only once its own settings allow it, which the command finds out.
+  rootless: boolean;
   onUpdate: () => void;
   onAutomatic: () => void;
+  onServers: (on: boolean) => void;
 }) {
-  const { name, update } = install;
+  const { name, update, local_servers: servers } = install;
+  const aboutServers =
+    servers === "by_hand"
+      ? "local.servers.byHand"
+      : servers === "off" && rootless
+        ? "local.servers.rootless"
+        : runs(install)
+          ? "local.servers.restarts"
+          : undefined;
   return (
     <>
       {runs(install) ? (
@@ -550,6 +589,17 @@ function LocalItems({
       {!install.updater && (
         <Menu.CheckboxItem closeOnClick checked={automatic} onCheckedChange={(on: boolean) => (on ? onAutomatic() : void shell.localSetAutomatic(name, false))}>
           {t("local.automatic")}
+        </Menu.CheckboxItem>
+      )}
+      {servers !== null && (
+        <Menu.CheckboxItem
+          closeOnClick
+          checked={servers === "on"}
+          disabled={busy || servers === "by_hand"}
+          description={aboutServers && t(aboutServers)}
+          onCheckedChange={onServers}
+        >
+          {t("local.servers")}
         </Menu.CheckboxItem>
       )}
       <Menu.Separator />

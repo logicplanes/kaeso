@@ -14,7 +14,8 @@
         "name": "local",
         "current": true
       },
-      "update": null
+      "update": null,
+      "local_servers": "off"
     },
     {
       "name": "work",
@@ -30,7 +31,8 @@
         "name": "work",
         "current": false
       },
-      "update": "1.4.0"
+      "update": "1.4.0",
+      "local_servers": "off"
     }
   ]
 }

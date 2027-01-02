@@ -224,6 +224,79 @@ final class LocalInstancesTests: XCTestCase {
         XCTAssertEqual(locals.commands(for: store.add(url: URL(string: "https://kaeso.example.com")!)), [])
     }
 
+    func testServersOnThisMacAreAllowedAfterAQuestionAndNoLongerAtOnce() async throws {
+        var agree: (() -> Void)?
+        var restarts: [Bool] = []
+        locals.confirmServers = {
+            restarts.append($1)
+            agree = $2
+        }
+        directed.servers = ["local": "off"]
+        await found(("local", "running", 8080, nil))
+        let instance = store.instances[0]
+        shown = instance.id
+        XCTAssertEqual(locals.commands(for: instance)[1], [.updateAutomatically, .reachServers(.off, restarts: true)])
+        XCTAssertEqual(locals.isOn(.reachServers(.off, restarts: true), for: instance), false)
+        locals.perform(.reachServers(.off, restarts: true), on: instance)
+        XCTAssertTrue(locals.host.works.isEmpty)
+        try XCTUnwrap(agree)()
+        await asked(.localServers(.usual, on: true))
+        XCTAssertEqual(locals.status(of: .usual).text, "Changing…")
+        directed.servers = ["local": "on"]
+        directed.say("second-start")
+        await until("its console is back") { places == [.install(instance.id), .console(instance.id, nil)] }
+        XCTAssertEqual(locals.isOn(locals.commands(for: instance)[1][1], for: instance), true)
+
+        locals.perform(.reachServers(.on, restarts: true), on: instance)
+        await asked(.localServers(.usual, on: false))
+        XCTAssertEqual(restarts, [true])
+    }
+
+    func testAStoppedInstallStaysStoppedWhenItsServersChange() async throws {
+        directed.servers = ["local": "on"]
+        await found(("local", "stopped", 8080, nil))
+        let instance = store.instances[0]
+        shown = instance.id
+        let command = LocalCommand.reachServers(.on, restarts: false)
+        XCTAssertEqual(locals.commands(for: instance)[1], [.updateAutomatically, command])
+        XCTAssertNil(command.remark)
+        for time in 1...2 {
+            if time == 1 { locals.perform(command, on: instance) } else { locals.host.again(.usual) }
+            await until("it is asked for") { directed.requests.count { $0 == .localServers(.usual, on: false) } == time }
+            directed.say(time == 1 ? "did-not-start" : "second-start")
+            await until("it ends") { locals.host.works.isEmpty }
+            XCTAssertEqual(locals.host.troubles[.usual] != nil, time == 1)
+        }
+        XCTAssertEqual(places.last, .install(instance.id))
+    }
+
+    func testWhatSomebodySetByHandIsExplainedAndLeftAlone() async throws {
+        directed.servers = ["local": "by_hand", "work": "something_new"]
+        await found(("local", "running", 8080, nil), ("work", "running", 8081, nil))
+        let command = LocalCommand.reachServers(.byHand, restarts: true)
+        XCTAssertEqual(locals.commands(for: store.instances[0])[1], [.updateAutomatically, command])
+        XCTAssertEqual(locals.commands(for: store.instances[1])[1], [.updateAutomatically], "a state this app doesn't know")
+        XCTAssertEqual(command.remark, "Set by hand in compose.override.yaml, in its folder. Change it there.")
+        locals.perform(command, on: store.instances[0])
+        XCTAssertTrue(locals.host.works.isEmpty)
+        let menu = InstanceMenu(store: store, locals: locals, window: self)
+        menu.current = { [store] in store?.instances.first?.id }
+        menu.menuNeedsUpdate(menu.menu)
+        menu.menu.update()
+        let item = try XCTUnwrap(menu.menu.items.first { $0.title == "Reach Servers on This Mac" })
+        XCTAssertFalse(item.isEnabled)
+        XCTAssertEqual(item.state, .off)
+    }
+
+    func testTheQuestionNamesWhatAllowingItMeans() {
+        let running = ServersQuestion.alert("Local", restarts: true)
+        XCTAssertEqual(running.messageText, "Let “Local” reach servers on this Mac?")
+        XCTAssertEqual(running.buttons.map(\.title), ["Allow", "Cancel"])
+        XCTAssertTrue(running.informativeText.contains("also those that listen only on 127.0.0.1."))
+        XCTAssertTrue(running.informativeText.hasSuffix("Kaeso restarts for this, and running requests end."))
+        XCTAssertEqual(ServersQuestion.alert("Local", restarts: false).informativeText, ServersQuestion.consequence)
+    }
+
     func testItsOwnConsoleUpdatesAnInstallWithoutAnUpdater() async {
         await found(("local", "running", 8080, nil))
         let id = store.instances[0].id

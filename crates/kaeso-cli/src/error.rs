@@ -90,6 +90,7 @@ pub enum Reason {
     StepsByHand,
     NeverBack,
     UpdateRunning,
+    LocalServersUnreachable,
     Cancelled,
 }
 
@@ -117,6 +118,7 @@ impl Reason {
             Reason::StepsByHand => "steps_by_hand",
             Reason::NeverBack => "never_back",
             Reason::UpdateRunning => "update_running",
+            Reason::LocalServersUnreachable => "local_servers_unreachable",
             Reason::Cancelled => "cancelled",
         }
     }
