@@ -19,6 +19,7 @@ const linux = { skip: process.platform !== "linux" };
 
 const COMPILER = "rustc 1.2.3 (abc 2026-01-01)";
 const ran = Array.from({ length: 10 }, (_, i) => `ran_${i}`);
+const CATALOGUE = JSON.stringify({ models: ran });
 
 function executable(path, text) {
   writeFileSync(path, `#!/usr/bin/env bash\nset -euo pipefail\n${text}`);
@@ -30,9 +31,17 @@ function executable(path, text) {
 function setting(name) {
   const dir = join(work, name);
   const [source, bin, profile] = ["source", "sysroot/lib/bin", "profile"].map((d) => join(dir, d));
-  for (const d of [join(source, "crates/kaeso-instance/src"), join(source, ".sqlx"), bin, join(dir, "sysroot/lib/lib"), profile])
+  for (const d of [
+    join(source, "crates/kaeso-instance/src"),
+    join(source, "crates/kaeso-core/data"),
+    join(source, ".sqlx"),
+    bin,
+    join(dir, "sysroot/lib/lib"),
+    profile,
+  ])
     mkdirSync(d, { recursive: true });
   for (const file of ["Cargo.toml", "Cargo.lock", ".sqlx/query.json", "crates/kaeso-instance/src/main.rs"]) writeFileSync(join(source, file), file);
+  writeFileSync(join(source, "crates/kaeso-core/data/kpmr.json"), CATALOGUE);
   executable(
     join(bin, "rustc"),
     `case "$*" in
@@ -45,6 +54,7 @@ esac
   );
   executable(join(bin, "llvm-profdata"), `cat "\${@: -1}"\n`);
   executable(join(bin, "rustup"), "");
+  executable(join(bin, "size"), `printf '%s\\n' "$3  :" "section size addr" ".text.unlikely 7 0" ".text 104857600 64" ".rodata 9 0"\n`);
   executable(
     join(bin, "cargo"),
     `echo "$*|\${RUSTFLAGS:-}|\${CARGO_BUILD_TARGET:-}"\nif [[ -n "\${RUSTC_WRAPPER:-}" ]]; then "$RUSTC_WRAPPER" rustc --crate-name kaeso; fi\n`,
@@ -102,14 +112,25 @@ test("on arm64 only the build that records asks the linker for closer stubs", li
 });
 
 test("every build says how much of a call's reach on arm64 its code takes", linux, () => {
-  const { dir, source, run } = setting("reach");
+  const { source, run } = setting("reach");
   mkdirSync(join(source, "target/dist"), { recursive: true });
-  writeFileSync(join(source, "target/dist/kaeso-instance"), "a gateway");
-  executable(join(dir, "sysroot/lib/bin/size"), `printf '%s\\n' "$3  :" "section size addr" ".text.unlikely 7 0" ".text 104857600 64" ".rodata 9 0"\n`);
+  writeFileSync(join(source, "target/dist/kaeso-instance"), `code ${CATALOGUE} names`);
   for (const PGO of ["none", "record"]) {
     const said = run(["check"], { PGO });
     assert.equal(said.status, 0, said.stderr);
     assert.match(said.stdout, new RegExp(`\\(PGO=${PGO}\\) takes 100 of the 128 MB`));
+  }
+});
+
+test("a build whose gateway holds the model catalogue twice, or not where it can be found, stops", linux, () => {
+  const { source, run } = setting("catalogue");
+  mkdirSync(join(source, "target/dist"), { recursive: true });
+  for (const [times, held] of [
+    [0, "code"],
+    [2, `${CATALOGUE}\0${CATALOGUE}`],
+  ]) {
+    writeFileSync(join(source, "target/dist/kaeso-instance"), held);
+    refused(run(["check"], { PGO: "none" }), new RegExp(`catalogue ${times} times instead of once`));
   }
 });
 
