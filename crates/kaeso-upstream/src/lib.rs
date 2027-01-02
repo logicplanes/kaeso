@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod client;
 pub mod guard;
 pub mod mcp;
 pub mod memory;
@@ -16,6 +17,8 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use futures::Stream;
+use http_body_util::{BodyDataStream, BodyExt as _};
+use hyper::body::Body as _;
 use kaeso_codecs::{EncodedRequest, HeaderList};
 use kaeso_core::provider::AuthStyle;
 use secrecy::{ExposeSecret, SecretString};
@@ -103,15 +106,15 @@ mod timeout_tests {
 #[derive(Debug, thiserror::Error)]
 pub enum UpstreamError {
     #[error("cannot reach the provider")]
-    Connect(#[source] reqwest::Error),
+    Connect(#[source] Box<dyn std::error::Error + Send + Sync>),
     #[error("the provider did not answer in time ({0})")]
     Timeout(&'static str),
     #[error("the connection to the provider failed")]
-    Transfer(#[source] reqwest::Error),
+    Transfer(#[source] Box<dyn std::error::Error + Send + Sync>),
     #[error("the provider's response is larger than {0} bytes")]
     TooLarge(usize),
     #[error("cannot set up the HTTP client for providers")]
-    Client(#[source] reqwest::Error),
+    Client(#[source] Box<dyn std::error::Error + Send + Sync>),
     #[error("`{0}` is not an HTTP method")]
     Method(&'static str),
     #[error("the provider's address is one this install does not allow")]
@@ -194,20 +197,6 @@ const MAX_IDLE_ORIGINS: usize = 256;
 
 // What names a conversation at its provider, so no trace of a request shows it.
 const PRIVATE_HEADERS: [&str; 2] = ["session-id", "x-codex-turn-state"];
-
-fn secret_header(
-    builder: reqwest::RequestBuilder,
-    name: &str,
-    value: String,
-) -> reqwest::RequestBuilder {
-    match reqwest::header::HeaderValue::from_str(&value) {
-        Ok(mut v) => {
-            v.set_sensitive(true);
-            builder.header(name, v)
-        }
-        Err(_) => builder.header(name, value),
-    }
-}
 
 #[derive(Debug)]
 pub struct Upstream {
@@ -444,7 +433,7 @@ impl Upstream {
                 .iter()
                 .map(|root| reqwest::Certificate::from_der(root))
                 .collect();
-            builder = builder.tls_certs_only(roots.map_err(UpstreamError::Client)?);
+            builder = builder.tls_certs_only(roots.map_err(|e| UpstreamError::Client(e.into()))?);
         }
         if h2_only {
             builder = builder.http2_prior_knowledge();
@@ -457,7 +446,7 @@ impl Upstream {
             .tcp_nodelay(true)
             .user_agent(self.user_agent.clone())
             .build()
-            .map_err(|e| UpstreamError::Client(e.without_url()))?;
+            .map_err(|e| UpstreamError::Client(e.without_url().into()))?;
         Ok(Connection {
             client,
             in_flight: Arc::new(AtomicUsize::new(0)),
@@ -526,56 +515,42 @@ impl Upstream {
             let target = url.as_ref().map_or_else(String::as_str, Url::as_str);
             sign(s, call.request.method, target, &call.request)
         });
-        let mut builder = match url {
-            Ok(url) => lease.client.request(method, url),
-            Err(unparsed) => lease.client.request(method, unparsed),
-        };
-        for (name, value) in call.request.headers.iter() {
-            builder = if PRIVATE_HEADERS.contains(&name) {
-                secret_header(builder, name, value.to_owned())
-            } else {
-                builder.header(name, value)
+        let secrets = signed.into_iter().flatten().chain(call.auth.map(|style| {
+            let value = style.header_value(call.credential.expose_secret());
+            (style.header_name(), value)
+        }));
+        let request = url
+            .map_err(|_| client::NotHttp.into())
+            .and_then(|url| client::request(method, url, call.request, &PRIVATE_HEADERS, secrets));
+        let answer = async {
+            let answered = match request {
+                Ok(request) => client::send(&lease.client, request).await,
+                Err(e) => Err(e),
             };
-        }
-        for (name, value) in signed.into_iter().flatten() {
-            builder = secret_header(builder, name, value);
-        }
-        if let Some(style) = call.auth {
-            builder = secret_header(
-                builder,
-                style.header_name(),
-                style.header_value(call.credential.expose_secret()),
-            );
-        }
-        let builder = builder.body(call.request.body);
+            answered
+                .map_err(|e| classify(e, call.base_url.host_str()))
+                .inspect_err(|e| lease.failed(e))
+        };
         if call.stream {
-            let resp = tokio::time::timeout(call.timeouts.first_byte, builder.send())
+            let resp = tokio::time::timeout(call.timeouts.first_byte, answer)
                 .await
-                .map_err(|_| UpstreamError::Timeout("time to first byte"))?
-                .map_err(classify)
-                .inspect_err(|e| lease.failed(e))?;
+                .map_err(|_| UpstreamError::Timeout("time to first byte"))??;
             lease.answered(resp.version());
-            let status = resp.status().as_u16();
-            let headers = headers_of(&resp);
             Ok(UpstreamResponse {
-                status,
-                headers,
+                status: resp.status().as_u16(),
+                headers: headers_of(resp.headers()),
                 body: ResponseBody::Stream(ByteStream::new(resp, call.timeouts.idle, lease)),
             })
         } else {
-            let fut = async {
-                let resp = builder
-                    .send()
-                    .await
-                    .map_err(classify)
-                    .inspect_err(|e| lease.failed(e))?;
+            let whole = async {
+                let resp = answer.await?;
                 lease.answered(resp.version());
                 let status = resp.status().as_u16();
-                let headers = headers_of(&resp);
+                let headers = headers_of(resp.headers());
                 let body = read_capped(resp, call.max_body, self.answers.as_ref()).await?;
                 Ok::<_, UpstreamError>((status, headers, body))
             };
-            let (status, headers, body) = tokio::time::timeout(call.timeouts.request, fut)
+            let (status, headers, body) = tokio::time::timeout(call.timeouts.request, whole)
                 .await
                 .map_err(|_| UpstreamError::Timeout("request"))??;
             Ok(UpstreamResponse {
@@ -588,12 +563,14 @@ impl Upstream {
 }
 
 async fn read_capped(
-    mut resp: reqwest::Response,
+    resp: hyper::Response<client::Body>,
     max: usize,
     memory: Option<&memory::AnswerMemory>,
 ) -> Result<Bytes, UpstreamError> {
-    let announced = resp
-        .content_length()
+    let mut answer = resp.into_body();
+    let announced = answer
+        .size_hint()
+        .exact()
         .map(|len| usize::try_from(len).unwrap_or(usize::MAX));
     if announced.is_some_and(|len| len > max) {
         return Err(UpstreamError::TooLarge(max));
@@ -606,7 +583,10 @@ async fn read_capped(
         }
         body.reserve_exact(len);
     }
-    while let Some(chunk) = resp.chunk().await.map_err(classify)? {
+    while let Some(frame) = answer.frame().await {
+        let Ok(chunk) = frame.map_err(|e| classify(e, None))?.into_data() else {
+            continue;
+        };
         let needed = body.len() + chunk.len();
         if needed > max {
             return Err(UpstreamError::TooLarge(max));
@@ -686,20 +666,38 @@ fn join(base: &Url, path: &str) -> Result<Url, String> {
     Url::parse(&whole).map_err(|_| whole)
 }
 
-fn classify(e: reqwest::Error) -> UpstreamError {
-    if guard::refused_in(&e) {
-        let host = e
-            .url()
-            .and_then(Url::host_str)
-            .unwrap_or_default()
-            .to_owned();
-        UpstreamError::Refused(guard::Refused { host })
-    } else if e.is_timeout() {
-        UpstreamError::Timeout("connect")
-    } else if e.is_connect() {
-        UpstreamError::Connect(e.without_url())
+fn causes<'a>(
+    e: &'a (dyn std::error::Error + 'static),
+) -> impl Iterator<Item = &'a (dyn std::error::Error + 'static)> {
+    std::iter::successors(Some(e), |&e| e.source())
+}
+
+fn timed_out(e: &(dyn std::error::Error + 'static)) -> bool {
+    if let Some(e) = e.downcast_ref::<reqwest::Error>() {
+        e.is_timeout()
+    } else if let Some(e) = e.downcast_ref::<hyper::Error>() {
+        e.is_timeout()
     } else {
-        UpstreamError::Transfer(e.without_url())
+        e.downcast_ref::<std::io::Error>()
+            .is_some_and(|e| e.kind() == std::io::ErrorKind::TimedOut)
+    }
+}
+
+fn not_connected(e: &(dyn std::error::Error + 'static)) -> bool {
+    e.downcast_ref::<hyper_util::client::legacy::Error>()
+        .is_some_and(hyper_util::client::legacy::Error::is_connect)
+}
+
+fn classify(e: client::BoxError, host: Option<&str>) -> UpstreamError {
+    if guard::refused_in(&*e) {
+        let host = host.unwrap_or_default().to_owned();
+        UpstreamError::Refused(guard::Refused { host })
+    } else if causes(&*e).any(timed_out) {
+        UpstreamError::Timeout("connect")
+    } else if causes(&*e).any(not_connected) {
+        UpstreamError::Connect(e)
+    } else {
+        UpstreamError::Transfer(e)
     }
 }
 
@@ -712,8 +710,8 @@ fn far_future(from: tokio::time::Instant) -> tokio::time::Instant {
         .unwrap_or(from)
 }
 
-fn headers_of(resp: &reqwest::Response) -> HeaderList {
-    resp.headers()
+fn headers_of(headers: &hyper::HeaderMap) -> HeaderList {
+    headers
         .iter()
         .filter_map(|(n, v)| {
             v.to_str()
@@ -724,7 +722,7 @@ fn headers_of(resp: &reqwest::Response) -> HeaderList {
 }
 
 pub struct ByteStream {
-    inner: Pin<Box<dyn Stream<Item = Result<Bytes, reqwest::Error>> + Send>>,
+    inner: Pin<Box<dyn Stream<Item = Result<Bytes, client::BoxError>> + Send>>,
     idle: Duration,
     last: tokio::time::Instant,
     sleep: Pin<Box<tokio::time::Sleep>>,
@@ -741,14 +739,14 @@ pub struct ByteStream {
 pub type Change = Box<dyn FnMut(Option<Bytes>) -> Bytes + Send>;
 
 impl ByteStream {
-    fn new(resp: reqwest::Response, idle: Duration, lease: Lease) -> ByteStream {
-        let mut s = ByteStream::from_stream(Box::pin(resp.bytes_stream()), idle);
+    fn new(resp: hyper::Response<client::Body>, idle: Duration, lease: Lease) -> ByteStream {
+        let mut s = ByteStream::from_stream(Box::pin(BodyDataStream::new(resp.into_body())), idle);
         s.lease = Some(lease);
         s
     }
 
     fn from_stream(
-        inner: Pin<Box<dyn Stream<Item = Result<Bytes, reqwest::Error>> + Send>>,
+        inner: Pin<Box<dyn Stream<Item = Result<Bytes, client::BoxError>> + Send>>,
         idle: Duration,
     ) -> ByteStream {
         let now = tokio::time::Instant::now();
@@ -824,7 +822,7 @@ impl Stream for ByteStream {
                 }
                 Poll::Ready(Some(Err(e))) => {
                     self.finish();
-                    return Poll::Ready(Some(Err(classify(e))));
+                    return Poll::Ready(Some(Err(classify(e, None))));
                 }
                 Poll::Ready(None) => {
                     self.finish();
@@ -866,9 +864,25 @@ mod wire;
 mod tests {
     use super::*;
 
+    fn built(
+        base: &str,
+        headers: HeaderList,
+        secret: (&'static str, String),
+    ) -> Result<hyper::HeaderMap, client::BoxError> {
+        let call = Outgoing {
+            method: "POST",
+            path: "/v1/messages".into(),
+            headers,
+            body: Bytes::new(),
+        };
+        let url = Url::parse(base).unwrap();
+        let secrets = [secret].into_iter();
+        client::request(hyper::Method::POST, url, call, &PRIVATE_HEADERS, secrets)
+            .map(|request| request.into_parts().0.headers)
+    }
+
     #[test]
     fn credentials_are_marked_sensitive() {
-        let client = reqwest::Client::new();
         for style in [
             AuthStyle::Bearer,
             AuthStyle::XApiKey,
@@ -878,27 +892,22 @@ mod tests {
             AuthStyle::Key,
             AuthStyle::Token,
         ] {
-            let name = style.header_name();
-            let req = secret_header(
-                client.get("http://127.0.0.1:9/"),
-                name,
-                style.header_value("sk-x"),
-            )
-            .build()
-            .unwrap_or_else(|_| unreachable!());
-            let sent = req.headers().get(name).unwrap_or_else(|| unreachable!());
-            assert!(sent.is_sensitive());
-            assert!(!format!("{:?}", req.headers()).contains("sk-"));
+            let mut headers = HeaderList::new();
+            headers.push("accept", "sk-not");
+            for name in PRIVATE_HEADERS {
+                headers.push(name, "sk-x");
+            }
+            let secret = (style.header_name(), style.header_value("sk-x"));
+            let sent = built("https://sk-user:sk-x@api.example.com", headers, secret).unwrap();
+            for (name, value) in &sent {
+                assert_eq!(value.is_sensitive(), name != "accept", "{name}");
+            }
+            assert!(!format!("{sent:?}").contains("sk-x"));
+            let basic = sent.get_all("authorization").iter().next().unwrap();
+            assert!(basic.to_str().unwrap().starts_with("Basic "));
         }
-        assert!(
-            secret_header(
-                client.get("http://127.0.0.1:9/"),
-                "x-api-key",
-                "bad\nvalue".into()
-            )
-            .build()
-            .is_err()
-        );
+        let broken = ("x-api-key", "bad\nvalue".to_owned());
+        assert!(built("https://api.example.com", HeaderList::new(), broken).is_err());
     }
 
     fn joined(base: &str, path: &str) -> String {
@@ -972,7 +981,7 @@ mod tests {
         use futures::StreamExt;
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<Bytes>();
         let inner = futures::stream::unfold(rx, |mut rx| async move {
-            rx.recv().await.map(|b| (Ok::<_, reqwest::Error>(b), rx))
+            rx.recv().await.map(|b| (Ok::<_, client::BoxError>(b), rx))
         });
         let mut s = ByteStream::from_stream(Box::pin(inner), Duration::from_secs(10));
         for _ in 0..5 {
@@ -1026,11 +1035,7 @@ mod tests {
     #[tokio::test]
     async fn a_line_that_an_error_breaks_off_is_not_passed_on() {
         use futures::StreamExt;
-        let broken = reqwest::Client::new().get("http://[::").build();
-        let came = vec![
-            Ok(Bytes::from_static(b"a\nb")),
-            Err(broken.expect_err("no address")),
-        ];
+        let came = vec![Ok(Bytes::from_static(b"a\nb")), Err("broken off".into())];
         let inner = Box::pin(futures::stream::iter(came));
         let mut s = ByteStream::from_stream(inner, Duration::MAX).changed(by_line());
         assert_eq!(s.next().await.unwrap().unwrap(), "a\n");
@@ -1157,7 +1162,7 @@ mod tests {
         use futures::StreamExt;
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<Bytes>();
         let inner = futures::stream::unfold(rx, |mut rx| async move {
-            rx.recv().await.map(|b| (Ok::<_, reqwest::Error>(b), rx))
+            rx.recv().await.map(|b| (Ok::<_, client::BoxError>(b), rx))
         });
         let mut s = ByteStream::from_stream(Box::pin(inner), Duration::MAX);
         tokio::time::advance(Duration::from_secs(86_400 * 365)).await;
@@ -1358,11 +1363,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             [10, 1]
         );
-        let transport = reqwest::Client::new()
-            .get("http://[::1")
-            .build()
-            .unwrap_err();
-        leases[0].failed(&UpstreamError::Transfer(transport));
+        leases[0].failed(&UpstreamError::Transfer("broken off".into()));
         let probe = upstream.lease(&base, Guard::Off).await.unwrap();
         assert!(Arc::ptr_eq(&probe.in_flight, &negotiated));
         assert_eq!(connection_of(&upstream, &base).1.len(), 2);
