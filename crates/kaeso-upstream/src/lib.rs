@@ -1,5 +1,7 @@
 #![forbid(unsafe_code)]
 
+mod client;
+mod direct;
 pub mod guard;
 pub mod mcp;
 pub mod memory;
@@ -16,11 +18,16 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use futures::Stream;
+use http_body_util::{BodyDataStream, BodyExt as _};
+use hyper::body::Body as _;
 use kaeso_codecs::{EncodedRequest, HeaderList};
 use kaeso_core::provider::AuthStyle;
 use secrecy::{ExposeSecret, SecretString};
 use std::future::Future as _;
 use url::Url;
+
+use crate::client::Client;
+use crate::direct::{Direct, Names};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Timeouts {
@@ -103,15 +110,15 @@ mod timeout_tests {
 #[derive(Debug, thiserror::Error)]
 pub enum UpstreamError {
     #[error("cannot reach the provider")]
-    Connect(#[source] reqwest::Error),
+    Connect(#[source] Box<dyn std::error::Error + Send + Sync>),
     #[error("the provider did not answer in time ({0})")]
     Timeout(&'static str),
     #[error("the connection to the provider failed")]
-    Transfer(#[source] reqwest::Error),
+    Transfer(#[source] Box<dyn std::error::Error + Send + Sync>),
     #[error("the provider's response is larger than {0} bytes")]
     TooLarge(usize),
     #[error("cannot set up the HTTP client for providers")]
-    Client(#[source] reqwest::Error),
+    Client(#[source] Box<dyn std::error::Error + Send + Sync>),
     #[error("`{0}` is not an HTTP method")]
     Method(&'static str),
     #[error("the provider's address is one this install does not allow")]
@@ -195,27 +202,13 @@ const MAX_IDLE_ORIGINS: usize = 256;
 // What names a conversation at its provider, so no trace of a request shows it.
 const PRIVATE_HEADERS: [&str; 2] = ["session-id", "x-codex-turn-state"];
 
-fn secret_header(
-    builder: reqwest::RequestBuilder,
-    name: &str,
-    value: String,
-) -> reqwest::RequestBuilder {
-    match reqwest::header::HeaderValue::from_str(&value) {
-        Ok(mut v) => {
-            v.set_sensitive(true);
-            builder.header(name, v)
-        }
-        Err(_) => builder.header(name, value),
-    }
-}
-
 #[derive(Debug)]
 pub struct Upstream {
     connect_timeout: Duration,
     origins: RwLock<Origins>,
     building: tokio::sync::Mutex<()>,
     user_agent: String,
-    roots: Vec<reqwest::Certificate>,
+    roots: Vec<rustls_pki_types::CertificateDer<'static>>,
     reach: guard::Reach,
     lookup: guard::Lookup,
     answers: Option<memory::AnswerMemory>,
@@ -297,13 +290,22 @@ impl Origins {
 
 #[derive(Debug)]
 struct Connection {
-    client: reqwest::Client,
+    client: Client,
     in_flight: Arc<AtomicUsize>,
+}
+
+impl Connection {
+    fn new(client: Client) -> Connection {
+        Connection {
+            client,
+            in_flight: Arc::new(AtomicUsize::new(0)),
+        }
+    }
 }
 
 #[derive(Debug)]
 struct Lease {
-    client: reqwest::Client,
+    client: Client,
     in_flight: Arc<AtomicUsize>,
     speaks_h2: Arc<AtomicBool>,
     multiplexed: bool,
@@ -320,10 +322,10 @@ impl Lease {
         }
     }
 
-    fn answered(&self, version: reqwest::Version) {
+    fn answered(&self, version: hyper::Version) {
         if !self.multiplexed {
             self.speaks_h2
-                .store(version == reqwest::Version::HTTP_2, Ordering::Relaxed);
+                .store(version == hyper::Version::HTTP_2, Ordering::Relaxed);
         }
     }
 
@@ -418,33 +420,53 @@ impl Upstream {
     }
 
     #[cfg(test)]
-    fn trusting(mut self, root: reqwest::Certificate) -> Upstream {
+    fn trusting(mut self, root: rustls_pki_types::CertificateDer<'static>) -> Upstream {
         self.roots.push(root);
         self
     }
 
     fn connection(
         &self,
+        base: &Url,
         h2_only: bool,
-        reach: Option<&guard::Reach>,
+        reach: Option<guard::Reach>,
     ) -> Result<Connection, UpstreamError> {
+        let names = match reach {
+            // A proxy would resolve the name itself, past the guard.
+            Some(reach) => Names::Guarded(Arc::new(guard::GuardedResolver::new(
+                reach,
+                self.lookup.clone(),
+            ))),
+            None if client::proxied(base) => {
+                return Ok(Connection::new(Client::Proxied(self.proxied(h2_only)?)));
+            }
+            None => Names::Anywhere,
+        };
+        let client = Direct::new(
+            names,
+            &self.roots,
+            h2_only,
+            self.connect_timeout,
+            &self.user_agent,
+        )
+        .map_err(UpstreamError::Client)?;
+        Ok(Connection::new(Client::Direct(Arc::new(client))))
+    }
+
+    fn proxied(&self, h2_only: bool) -> Result<reqwest::Client, UpstreamError> {
         let mut builder = reqwest::Client::builder();
-        // A proxy would resolve the name itself, past the guard.
-        if let Some(reach) = reach {
-            builder = builder
-                .no_proxy()
-                .dns_resolver(Arc::new(guard::GuardedResolver::new(
-                    reach.clone(),
-                    self.lookup.clone(),
-                )));
-        }
         if !self.roots.is_empty() {
-            builder = builder.tls_certs_only(self.roots.iter().cloned());
+            let roots: Result<Vec<_>, _> = self
+                .roots
+                .iter()
+                .map(|root| reqwest::Certificate::from_der(root))
+                .collect();
+            builder = builder.tls_certs_only(roots.map_err(|e| UpstreamError::Client(e.into()))?);
         }
         if h2_only {
             builder = builder.http2_prior_knowledge();
         }
-        let client = builder
+        builder
             .connect_timeout(self.connect_timeout)
             .redirect(reqwest::redirect::Policy::none())
             .pool_idle_timeout(Duration::from_secs(90))
@@ -452,11 +474,7 @@ impl Upstream {
             .tcp_nodelay(true)
             .user_agent(self.user_agent.clone())
             .build()
-            .map_err(|e| UpstreamError::Client(e.without_url()))?;
-        Ok(Connection {
-            client,
-            in_flight: Arc::new(AtomicUsize::new(0)),
-        })
+            .map_err(|e| UpstreamError::Client(e.without_url().into()))
     }
 
     fn leased(&self, key: &str, guard: Guard) -> Result<Lease, Missing> {
@@ -480,7 +498,7 @@ impl Upstream {
                 Err(missing) => missing,
             };
             let reach = self.reach_of(base, guard);
-            let fresh = self.connection(missing == Missing::Multiplexed, reach.as_ref())?;
+            let fresh = self.connection(base, missing == Missing::Multiplexed, reach)?;
             let mut origins = self.origins.write().unwrap_or_else(PoisonError::into_inner);
             match (missing, origins.of(guard).get_mut(key)) {
                 (Missing::Multiplexed, Some(origin)) => {
@@ -515,62 +533,48 @@ impl Upstream {
         }
         let lease = self.lease(call.base_url, call.guard).await?;
         let url = join(call.base_url, &call.request.path);
-        let method = reqwest::Method::from_bytes(call.request.method.as_bytes())
+        let method = hyper::Method::from_bytes(call.request.method.as_bytes())
             .map_err(|_| UpstreamError::Method(call.request.method))?;
         let signed = call.sigv4.as_ref().map(|s| {
             let target = url.as_ref().map_or_else(String::as_str, Url::as_str);
             sign(s, call.request.method, target, &call.request)
         });
-        let mut builder = match url {
-            Ok(url) => lease.client.request(method, url),
-            Err(unparsed) => lease.client.request(method, unparsed),
-        };
-        for (name, value) in call.request.headers.iter() {
-            builder = if PRIVATE_HEADERS.contains(&name) {
-                secret_header(builder, name, value.to_owned())
-            } else {
-                builder.header(name, value)
+        let secrets = signed.into_iter().flatten().chain(call.auth.map(|style| {
+            let value = style.header_value(call.credential.expose_secret());
+            (style.header_name(), value)
+        }));
+        let request = url
+            .map_err(|_| client::NotHttp.into())
+            .and_then(|url| client::request(method, url, call.request, &PRIVATE_HEADERS, secrets));
+        let answer = async {
+            let answered = match request {
+                Ok(request) => lease.client.send(request).await,
+                Err(e) => Err(e),
             };
-        }
-        for (name, value) in signed.into_iter().flatten() {
-            builder = secret_header(builder, name, value);
-        }
-        if let Some(style) = call.auth {
-            builder = secret_header(
-                builder,
-                style.header_name(),
-                style.header_value(call.credential.expose_secret()),
-            );
-        }
-        let builder = builder.body(call.request.body);
+            answered
+                .map_err(|e| classify(e, call.base_url.host_str()))
+                .inspect_err(|e| lease.failed(e))
+        };
         if call.stream {
-            let resp = tokio::time::timeout(call.timeouts.first_byte, builder.send())
+            let resp = tokio::time::timeout(call.timeouts.first_byte, answer)
                 .await
-                .map_err(|_| UpstreamError::Timeout("time to first byte"))?
-                .map_err(classify)
-                .inspect_err(|e| lease.failed(e))?;
+                .map_err(|_| UpstreamError::Timeout("time to first byte"))??;
             lease.answered(resp.version());
-            let status = resp.status().as_u16();
-            let headers = headers_of(&resp);
             Ok(UpstreamResponse {
-                status,
-                headers,
+                status: resp.status().as_u16(),
+                headers: headers_of(resp.headers()),
                 body: ResponseBody::Stream(ByteStream::new(resp, call.timeouts.idle, lease)),
             })
         } else {
-            let fut = async {
-                let resp = builder
-                    .send()
-                    .await
-                    .map_err(classify)
-                    .inspect_err(|e| lease.failed(e))?;
+            let whole = async {
+                let resp = answer.await?;
                 lease.answered(resp.version());
                 let status = resp.status().as_u16();
-                let headers = headers_of(&resp);
+                let headers = headers_of(resp.headers());
                 let body = read_capped(resp, call.max_body, self.answers.as_ref()).await?;
                 Ok::<_, UpstreamError>((status, headers, body))
             };
-            let (status, headers, body) = tokio::time::timeout(call.timeouts.request, fut)
+            let (status, headers, body) = tokio::time::timeout(call.timeouts.request, whole)
                 .await
                 .map_err(|_| UpstreamError::Timeout("request"))??;
             Ok(UpstreamResponse {
@@ -583,12 +587,14 @@ impl Upstream {
 }
 
 async fn read_capped(
-    mut resp: reqwest::Response,
+    resp: hyper::Response<client::Body>,
     max: usize,
     memory: Option<&memory::AnswerMemory>,
 ) -> Result<Bytes, UpstreamError> {
-    let announced = resp
-        .content_length()
+    let mut answer = resp.into_body();
+    let announced = answer
+        .size_hint()
+        .exact()
         .map(|len| usize::try_from(len).unwrap_or(usize::MAX));
     if announced.is_some_and(|len| len > max) {
         return Err(UpstreamError::TooLarge(max));
@@ -601,7 +607,10 @@ async fn read_capped(
         }
         body.reserve_exact(len);
     }
-    while let Some(chunk) = resp.chunk().await.map_err(classify)? {
+    while let Some(frame) = answer.frame().await {
+        let Ok(chunk) = frame.map_err(|e| classify(e, None))?.into_data() else {
+            continue;
+        };
         let needed = body.len() + chunk.len();
         if needed > max {
             return Err(UpstreamError::TooLarge(max));
@@ -681,20 +690,39 @@ fn join(base: &Url, path: &str) -> Result<Url, String> {
     Url::parse(&whole).map_err(|_| whole)
 }
 
-fn classify(e: reqwest::Error) -> UpstreamError {
-    if guard::refused_in(&e) {
-        let host = e
-            .url()
-            .and_then(Url::host_str)
-            .unwrap_or_default()
-            .to_owned();
-        UpstreamError::Refused(guard::Refused { host })
-    } else if e.is_timeout() {
-        UpstreamError::Timeout("connect")
-    } else if e.is_connect() {
-        UpstreamError::Connect(e.without_url())
+fn causes<'a>(
+    e: &'a (dyn std::error::Error + 'static),
+) -> impl Iterator<Item = &'a (dyn std::error::Error + 'static)> {
+    std::iter::successors(Some(e), |&e| e.source())
+}
+
+fn timed_out(e: &(dyn std::error::Error + 'static)) -> bool {
+    if let Some(e) = e.downcast_ref::<reqwest::Error>() {
+        e.is_timeout()
+    } else if let Some(e) = e.downcast_ref::<hyper::Error>() {
+        e.is_timeout()
     } else {
-        UpstreamError::Transfer(e.without_url())
+        e.is::<direct::NoConnection>()
+            || e.downcast_ref::<std::io::Error>()
+                .is_some_and(|e| e.kind() == std::io::ErrorKind::TimedOut)
+    }
+}
+
+fn not_connected(e: &(dyn std::error::Error + 'static)) -> bool {
+    e.downcast_ref::<hyper_util::client::legacy::Error>()
+        .is_some_and(hyper_util::client::legacy::Error::is_connect)
+}
+
+fn classify(e: client::BoxError, host: Option<&str>) -> UpstreamError {
+    if guard::refused_in(&*e) {
+        let host = host.unwrap_or_default().to_owned();
+        UpstreamError::Refused(guard::Refused { host })
+    } else if causes(&*e).any(timed_out) {
+        UpstreamError::Timeout("connect")
+    } else if causes(&*e).any(not_connected) {
+        UpstreamError::Connect(e)
+    } else {
+        UpstreamError::Transfer(e)
     }
 }
 
@@ -707,8 +735,8 @@ fn far_future(from: tokio::time::Instant) -> tokio::time::Instant {
         .unwrap_or(from)
 }
 
-fn headers_of(resp: &reqwest::Response) -> HeaderList {
-    resp.headers()
+fn headers_of(headers: &hyper::HeaderMap) -> HeaderList {
+    headers
         .iter()
         .filter_map(|(n, v)| {
             v.to_str()
@@ -719,7 +747,7 @@ fn headers_of(resp: &reqwest::Response) -> HeaderList {
 }
 
 pub struct ByteStream {
-    inner: Pin<Box<dyn Stream<Item = Result<Bytes, reqwest::Error>> + Send>>,
+    inner: Pin<Box<dyn Stream<Item = Result<Bytes, client::BoxError>> + Send>>,
     idle: Duration,
     last: tokio::time::Instant,
     sleep: Pin<Box<tokio::time::Sleep>>,
@@ -736,14 +764,14 @@ pub struct ByteStream {
 pub type Change = Box<dyn FnMut(Option<Bytes>) -> Bytes + Send>;
 
 impl ByteStream {
-    fn new(resp: reqwest::Response, idle: Duration, lease: Lease) -> ByteStream {
-        let mut s = ByteStream::from_stream(Box::pin(resp.bytes_stream()), idle);
+    fn new(resp: hyper::Response<client::Body>, idle: Duration, lease: Lease) -> ByteStream {
+        let mut s = ByteStream::from_stream(Box::pin(BodyDataStream::new(resp.into_body())), idle);
         s.lease = Some(lease);
         s
     }
 
     fn from_stream(
-        inner: Pin<Box<dyn Stream<Item = Result<Bytes, reqwest::Error>> + Send>>,
+        inner: Pin<Box<dyn Stream<Item = Result<Bytes, client::BoxError>> + Send>>,
         idle: Duration,
     ) -> ByteStream {
         let now = tokio::time::Instant::now();
@@ -819,7 +847,7 @@ impl Stream for ByteStream {
                 }
                 Poll::Ready(Some(Err(e))) => {
                     self.finish();
-                    return Poll::Ready(Some(Err(classify(e))));
+                    return Poll::Ready(Some(Err(classify(e, None))));
                 }
                 Poll::Ready(None) => {
                     self.finish();
@@ -854,12 +882,36 @@ mod load;
 mod post_quantum;
 
 #[cfg(test)]
+#[path = "tests/wire.rs"]
+mod wire;
+
+#[cfg(test)]
+#[path = "tests/proxies.rs"]
+mod proxies;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
+    fn built(
+        base: &str,
+        headers: HeaderList,
+        secret: (&'static str, String),
+    ) -> Result<hyper::HeaderMap, client::BoxError> {
+        let call = Outgoing {
+            method: "POST",
+            path: "/v1/messages".into(),
+            headers,
+            body: Bytes::new(),
+        };
+        let url = Url::parse(base).unwrap();
+        let secrets = [secret].into_iter();
+        client::request(hyper::Method::POST, url, call, &PRIVATE_HEADERS, secrets)
+            .map(|request| request.into_parts().0.headers)
+    }
+
     #[test]
     fn credentials_are_marked_sensitive() {
-        let client = reqwest::Client::new();
         for style in [
             AuthStyle::Bearer,
             AuthStyle::XApiKey,
@@ -869,27 +921,22 @@ mod tests {
             AuthStyle::Key,
             AuthStyle::Token,
         ] {
-            let name = style.header_name();
-            let req = secret_header(
-                client.get("http://127.0.0.1:9/"),
-                name,
-                style.header_value("sk-x"),
-            )
-            .build()
-            .unwrap_or_else(|_| unreachable!());
-            let sent = req.headers().get(name).unwrap_or_else(|| unreachable!());
-            assert!(sent.is_sensitive());
-            assert!(!format!("{:?}", req.headers()).contains("sk-"));
+            let mut headers = HeaderList::new();
+            headers.push("accept", "sk-not");
+            for name in PRIVATE_HEADERS {
+                headers.push(name, "sk-x");
+            }
+            let secret = (style.header_name(), style.header_value("sk-x"));
+            let sent = built("https://sk-user:sk-x@api.example.com", headers, secret).unwrap();
+            for (name, value) in &sent {
+                assert_eq!(value.is_sensitive(), name != "accept", "{name}");
+            }
+            assert!(!format!("{sent:?}").contains("sk-x"));
+            let basic = sent.get_all("authorization").iter().next().unwrap();
+            assert!(basic.to_str().unwrap().starts_with("Basic "));
         }
-        assert!(
-            secret_header(
-                client.get("http://127.0.0.1:9/"),
-                "x-api-key",
-                "bad\nvalue".into()
-            )
-            .build()
-            .is_err()
-        );
+        let broken = ("x-api-key", "bad\nvalue".to_owned());
+        assert!(built("https://api.example.com", HeaderList::new(), broken).is_err());
     }
 
     fn joined(base: &str, path: &str) -> String {
@@ -963,7 +1010,7 @@ mod tests {
         use futures::StreamExt;
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<Bytes>();
         let inner = futures::stream::unfold(rx, |mut rx| async move {
-            rx.recv().await.map(|b| (Ok::<_, reqwest::Error>(b), rx))
+            rx.recv().await.map(|b| (Ok::<_, client::BoxError>(b), rx))
         });
         let mut s = ByteStream::from_stream(Box::pin(inner), Duration::from_secs(10));
         for _ in 0..5 {
@@ -1017,11 +1064,7 @@ mod tests {
     #[tokio::test]
     async fn a_line_that_an_error_breaks_off_is_not_passed_on() {
         use futures::StreamExt;
-        let broken = reqwest::Client::new().get("http://[::").build();
-        let came = vec![
-            Ok(Bytes::from_static(b"a\nb")),
-            Err(broken.expect_err("no address")),
-        ];
+        let came = vec![Ok(Bytes::from_static(b"a\nb")), Err("broken off".into())];
         let inner = Box::pin(futures::stream::iter(came));
         let mut s = ByteStream::from_stream(inner, Duration::MAX).changed(by_line());
         assert_eq!(s.next().await.unwrap().unwrap(), "a\n");
@@ -1148,7 +1191,7 @@ mod tests {
         use futures::StreamExt;
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<Bytes>();
         let inner = futures::stream::unfold(rx, |mut rx| async move {
-            rx.recv().await.map(|b| (Ok::<_, reqwest::Error>(b), rx))
+            rx.recv().await.map(|b| (Ok::<_, client::BoxError>(b), rx))
         });
         let mut s = ByteStream::from_stream(Box::pin(inner), Duration::MAX);
         tokio::time::advance(Duration::from_secs(86_400 * 365)).await;
@@ -1309,7 +1352,7 @@ mod tests {
                 .all(|l| Arc::ptr_eq(&l.in_flight, &negotiated))
         );
         assert!(!Arc::ptr_eq(&plain.in_flight, &negotiated));
-        plain.answered(reqwest::Version::HTTP_11);
+        plain.answered(hyper::Version::HTTP_11);
         drop(leases);
         assert_eq!(negotiated.load(Ordering::Relaxed), 0);
         assert!(connection_of(&upstream, &b).1.is_empty());
@@ -1323,7 +1366,7 @@ mod tests {
             .lease(&base, Guard::Off)
             .await
             .unwrap()
-            .answered(reqwest::Version::HTTP_2);
+            .answered(hyper::Version::HTTP_2);
         let mut leases = Vec::new();
         for _ in 0..STREAMS_PER_CONNECTION {
             leases.push(upstream.lease(&base, Guard::Off).await.unwrap());
@@ -1349,11 +1392,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             [10, 1]
         );
-        let transport = reqwest::Client::new()
-            .get("http://[::1")
-            .build()
-            .unwrap_err();
-        leases[0].failed(&UpstreamError::Transfer(transport));
+        leases[0].failed(&UpstreamError::Transfer("broken off".into()));
         let probe = upstream.lease(&base, Guard::Off).await.unwrap();
         assert!(Arc::ptr_eq(&probe.in_flight, &negotiated));
         assert_eq!(connection_of(&upstream, &base).1.len(), 2);
@@ -1496,6 +1535,29 @@ mod tests {
             200,
             "built-in providers are not guarded"
         );
+    }
+
+    #[tokio::test]
+    async fn a_guarded_client_opens_no_connection_to_an_address_the_install_does_not_allow() {
+        let (base, accepted) = serve_counting(OK_CLOSE).await;
+        let to = |host: &str| format!("http://{host}:{}/", base.port().unwrap());
+        for (reach, to, allowed) in [
+            (guard::Reach::public_only(), to("127.0.0.1"), false),
+            (guard::Reach::public_only(), to("[::1]"), false),
+            (guard::Reach::public_only(), to("[::ffff:127.0.0.1]"), false),
+            (loopback(), to("127.0.0.1"), true),
+        ] {
+            let guard = guard::GuardedResolver::new(reach, guard::Lookup::default());
+            let names = Names::Guarded(Arc::new(guard));
+            let client = Direct::new(names, &[], false, Duration::from_secs(5), "kaeso-test");
+            let mut request = hyper::Request::new(Bytes::new());
+            *request.uri_mut() = to.parse().unwrap();
+            match client.unwrap().send(request).await {
+                Ok(_) => assert!(allowed, "{to}"),
+                Err(e) => assert!(!allowed && guard::refused_in(&*e), "{to}: {e:?}"),
+            }
+        }
+        assert_eq!(accepted.load(Ordering::SeqCst), 1);
     }
 
     #[tokio::test]

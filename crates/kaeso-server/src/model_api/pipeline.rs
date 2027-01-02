@@ -3944,8 +3944,8 @@ async fn attempt(
     let kept = retained(1 + u64::from(sent_req.is_some()));
     let sent_bytes = encoded.body.len();
     let sent = u64::try_from(sent_bytes).unwrap_or(u64::MAX);
-    // reqwest's redirect layer keeps a clone of the body until the provider answers, even
-    // with redirects off, however slowly the provider reads the upload.
+    // The client keeps the body until the provider answers, however slowly it reads the upload:
+    // over HTTP/2 the provider may refuse a request unread, and then it is sent again.
     if let Some(held) = &mut rec.held {
         held.keep(kept.saturating_add(sent));
     }

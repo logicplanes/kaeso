@@ -19,6 +19,13 @@ kaeso-crypto.workspace = true
 kaeso-codecs.workspace = true
 kaeso-mcp.workspace = true
 reqwest.workspace = true
+hyper.workspace = true
+hyper-util = { workspace = true, features = ["client-legacy", "client-proxy"] }
+hyper-rustls.workspace = true
+h2.workspace = true
+tower.workspace = true
+http-body-util.workspace = true
+percent-encoding.workspace = true
 bytes.workspace = true
 futures.workspace = true
 ipnet.workspace = true
@@ -36,10 +43,8 @@ rustls-platform-verifier.workspace = true
 [dev-dependencies]
 kaeso-testkit.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
-hyper.workspace = true
-hyper-util.workspace = true
-http-body-util.workspace = true
 rcgen.workspace = true
+socket2.workspace = true
 
 [lints]
 workspace = true

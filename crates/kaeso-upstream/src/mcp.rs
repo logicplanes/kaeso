@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use futures::StreamExt;
+use http_body_util::BodyDataStream;
 use kaeso_codecs::HeaderList;
 use kaeso_codecs::sse::{SseItem, SseParser};
 use kaeso_mcp::{Kind, Message, RawObject, Version, code, headers as mcp_headers, meta};
@@ -10,8 +11,9 @@ use secrecy::{ExposeSecret, SecretString};
 use serde_json::{Value, json};
 use url::Url;
 
+use crate::client::answered;
 use crate::guard::{self, GuardedResolver, Lookup, Reach};
-use crate::{ByteStream, UpstreamError, classify};
+use crate::{ByteStream, UpstreamError};
 
 const ACCEPT: &str = "application/json, text/event-stream";
 const CLIENT_NAME: &str = "kaeso";
@@ -137,7 +139,7 @@ impl McpUpstream {
             .tcp_keepalive(Duration::from_secs(30))
             .user_agent(self.user_agent.as_str())
             .build()
-            .map_err(|e| UpstreamError::Client(e.without_url()))
+            .map_err(|e| UpstreamError::Client(e.without_url().into()))
     }
 
     fn clients(&self) -> Result<&Clients, UpstreamError> {
@@ -185,7 +187,7 @@ impl McpUpstream {
         let fut = async {
             let resp = builder.send().await.map_err(classify)?;
             let status = resp.status().as_u16();
-            let body = crate::read_capped(resp, limits.max_body, None).await?;
+            let body = crate::read_capped(answered(resp), limits.max_body, None).await?;
             Ok::<_, UpstreamError>((status, body))
         };
         tokio::time::timeout(limits.first_byte, fut)
@@ -307,7 +309,7 @@ impl McpUpstream {
             .map_err(|_| UpstreamError::Timeout("time to first byte"))?
             .map_err(classify)?;
         let status = resp.status().as_u16();
-        let headers = crate::headers_of(&resp);
+        let headers = crate::headers_of(resp.headers());
         let events = resp
             .headers()
             .get(reqwest::header::CONTENT_TYPE)
@@ -317,13 +319,13 @@ impl McpUpstream {
             McpBody::Empty
         } else if events {
             McpBody::Events(ByteStream::from_stream(
-                Box::pin(resp.bytes_stream()),
+                Box::pin(BodyDataStream::new(answered(resp).into_body())),
                 call.limits.idle,
             ))
         } else {
             let read = tokio::time::timeout(
                 call.limits.first_byte.max(call.limits.idle),
-                crate::read_capped(resp, call.limits.max_body, None),
+                crate::read_capped(answered(resp), call.limits.max_body, None),
             )
             .await
             .map_err(|_| UpstreamError::Timeout("request"))??;
@@ -335,6 +337,11 @@ impl McpUpstream {
             body,
         })
     }
+}
+
+fn classify(e: reqwest::Error) -> UpstreamError {
+    let host = e.url().and_then(Url::host_str).map(str::to_owned);
+    crate::classify(e.without_url().into(), host.as_deref())
 }
 
 // RFC 6749 §2.3.1: the client id and secret are form-encoded before they are joined and
@@ -804,7 +811,7 @@ mod tests {
                       data: {\"jsonrpc\":\"2.0\",\"id\":\"other\",\"result\":{}}\n\n\
                       : keep-alive\n\n\
                       data: {\"jsonrpc\":\"2.0\",\"id\":\"q\",\"result\":{\"ok\":true}}\n\n";
-        let chunks: Vec<Result<Bytes, reqwest::Error>> = events
+        let chunks: Vec<Result<Bytes, crate::client::BoxError>> = events
             .as_bytes()
             .chunks(7)
             .map(|c| Ok(Bytes::copy_from_slice(c)))

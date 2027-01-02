@@ -36,6 +36,8 @@ exceptions = [
 multiple-versions = "warn"
 wildcards = "deny"
 allow-wildcard-paths = true
+# A second h2 would be one hyper doesn't use, and its error no longer the one that says a provider refused a request unread.
+deny = [{ crate = "h2", deny-multiple-versions = true }]
 
 [sources]
 unknown-registry = "deny"
