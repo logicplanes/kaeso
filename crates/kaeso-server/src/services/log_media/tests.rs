@@ -155,6 +155,57 @@ fn media_inside_a_string_is_found() {
     assert!(!out.to_string().contains(&png[..20]));
 }
 
+// Writers of JSON differ in what they escape, and a string written twice has those escapes in it.
+#[test]
+fn media_in_a_string_written_twice_is_found() {
+    let file = [&PNG[..], &[0xff; 300], &[0xfb_u8, 0xef, 0xbe].repeat(100)].concat();
+    let png = b64(&file);
+    assert!(png.contains('/') && png.contains('+'));
+    let url = format!("data:image/png;base64,{png}");
+    let mut left = png_left_out();
+    left["kaeso_media"]["bytes"] = file.len().into();
+    let logged = |twice: &str| -> Value {
+        let out = stripped(&json!({ "output": twice }).to_string());
+        serde_json::from_str(out["output"].as_str().unwrap()).unwrap()
+    };
+    for (plain, written) in [
+        ("/", "/"),
+        ("/", "\\/"),
+        ("+", "\\u002B"),
+        ("d", "\\u0064"),
+        ("6", "\\u0036"),
+        (";", "\\u003b"),
+        (",", "\\u002c"),
+    ] {
+        let url = url.replace(plain, written);
+        assert_eq!(logged(&format!(r#""{url}""#)), left, "{written}");
+        assert_eq!(
+            logged(&format!(r#""See {url} and tell me.""#)),
+            format!(
+                "See [kaeso_media: image/png, {} bytes, not_kept] and tell me.",
+                file.len()
+            ),
+            "{written}"
+        );
+    }
+    let lines = format!("data:image/png;base64,{}", wrapped(&png, 76, "\n"));
+    assert_eq!(logged(&json!(lines).to_string()), left);
+    assert_eq!(logged(&json!(png).to_string()), left);
+    let object = json!({ "name": "a.png", "b64_json": png }).to_string();
+    let object: Value =
+        serde_json::from_str(logged(&json!(object).to_string()).as_str().unwrap()).unwrap();
+    assert_eq!(object, json!({ "name": "a.png", "b64_json": left }));
+
+    for text in [
+        r#""He said hi and left.""#,
+        r#""He said \"hi\" and left.\n""#,
+        r#""C:\\Users\\a \/ caf\u00e9""#,
+        r#""one\n", "two" and a little more"#,
+    ] {
+        assert_eq!(off(&json!({ "output": text }).to_string()), None, "{text}");
+    }
+}
+
 #[test]
 fn a_data_url_is_read_as_the_codecs_read_it() {
     let png = b64(&PNG);
@@ -1328,14 +1379,6 @@ mod quick_look {
         assert!(files > 10_000, "{files}");
     }
 
-    // Inside a string the search reads an object or a list as JSON, and another string as it is
-    // written, with its escapes.
-    fn is_a_string_in_a_string(text: &str) -> bool {
-        [r#""arguments":"\""#, r#"\"arguments\":\"\\\""#]
-            .iter()
-            .any(|start| text.contains(start))
-    }
-
     #[test]
     fn a_data_url_is_known_however_it_is_written() {
         let url = format!("data:image/png;base64,{}", b64(&PNG));
@@ -1363,8 +1406,7 @@ mod quick_look {
             ] {
                 for after in ["", ")", " and more"] {
                     for text in places("text", &format!("{before}{way}{after}")) {
-                        let as_written = way.contains('\\') && is_a_string_in_a_string(&text);
-                        assert!(found(&text) || as_written, "{text}");
+                        assert!(found(&text), "{text}");
                     }
                 }
             }
@@ -1391,6 +1433,7 @@ mod quick_look {
             ]}),
             json!({ "input": [{ "type": "reasoning", "summary": [], "encrypted_content": signed }] }),
             json!("fn main() { println!(\"{}\", 1); }\n".repeat(400)),
+            json!({ "output": json!("He said \"hi\" and left.\n\n1. Hi").to_string() }),
         ] {
             let text = text.to_string();
             assert!(!searched(&text, &[]), "{text}");
@@ -1442,8 +1485,11 @@ mod quick_look {
                 .prop_map(|members| format!("{{{}}}", members.join(",")))
         };
         let within = prop::collection::vec(object(), 1..3).prop_flat_map(|objects| {
-            (key(), 1usize..8).prop_map(move |(key, deep)| {
+            (key(), 1usize..8, any::<bool>()).prop_map(move |(key, deep, twice)| {
                 let mut text = format!(r#"{{"{key}":[{}]}}"#, objects.join(","));
+                if twice {
+                    text = json!(text).to_string();
+                }
                 // Each string around it doubles the backslashes.
                 for _ in 0..deep.min(if text.len() > 2000 { 2 } else { 7 }) {
                     text = json!({ "arguments": text }).to_string();
@@ -1457,6 +1503,7 @@ mod quick_look {
             1 => within,
             2 => key().prop_map(|key| format!(r#""{key}":"#)),
             2 => string().prop_map(|text| format!(r#""{text}""#)),
+            2 => string().prop_map(|text| json!({ "output": format!(r#""{text}""#) }).to_string()),
             6 => prop::sample::select(vec![
                 "{", "[", "}", "]", ",", ":", " ", "\n", "\"", "1", "null", r#""type":"text","#,
                 r#""media_type":"image/png","#, r#""format":"wav","#,
