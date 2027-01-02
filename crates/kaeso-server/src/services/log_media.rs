@@ -984,9 +984,7 @@ fn value<'a>(raw: &'a str, token: Token, stack: &mut [Frame<'a>], found: &mut Ve
             None if certain => found.push(finding(Kind::Base64(None))),
             _ => {}
         }
-    } else if text.trim_start().starts_with(['{', '['])
-        || MARKS.iter().any(|mark| contains_mark(&text, mark))
-    {
+    } else if reads_as_json(&text) || MARKS.iter().any(|mark| contains_mark(&text, mark)) {
         found.push(finding(Kind::Inner));
     } else if blob_like(&text) {
         found.push(finding(Kind::Base64(None)));
@@ -1192,7 +1190,7 @@ fn string_may_be_media(
     // `swapped` asks `blob_like` when that finds nothing.
     if raw.trim_start().starts_with(['{', '[', '\\']) {
         let text = read(raw, escaped);
-        if text.trim_start().starts_with(['{', '[']) {
+        if reads_as_json(&text) {
             return depth >= NESTED_MAX
                 || blob_like(&text)
                 || may_hold_media(&text, std::iter::empty(), depth + 1);
@@ -1252,8 +1250,20 @@ fn loose_for_base64(raw: &str) -> bool {
         })
 }
 
+// What is read as JSON inside a string: an object, a list, or nothing but one more string. Searched
+// as it is written, that string's quotes and escapes would hide a file or end it early.
+fn reads_as_json(text: &str) -> bool {
+    let text = text.trim_start();
+    text.starts_with(['{', '['])
+        || text.strip_prefix('"').is_some_and(|rest| {
+            let (end, closed, _) = string_end(rest.as_bytes(), 0);
+            let after = rest.get(end + usize::from(closed)..).unwrap_or_default();
+            after.trim_start().is_empty()
+        })
+}
+
 fn nested(text: &str, keep: &mut Keep, depth: usize) -> Option<String> {
-    let json = text.trim_start().starts_with(['{', '[']);
+    let json = reads_as_json(text);
     if json && depth < NESTED_MAX {
         return strip(text, keep, depth + 1).or_else(|| swap_spans(text, keep));
     }
