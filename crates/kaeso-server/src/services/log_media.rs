@@ -30,6 +30,8 @@ const UNKNOWN_TYPE: &str = "application/octet-stream";
 const HEAD_CHARS: usize = 87_384;
 
 const MEDIA_MIN_CHARS: usize = 16;
+// Under a key that holds a file's bytes, shorter text is a status word or a checksum.
+const FILE_KEY_MIN_CHARS: usize = 32;
 // Under a key that names content, text this long beside a media type is a file; under any
 // other key it must be this long. Shorter text must start like a known file, so a status
 // word, an image tag or a digest beside a type stays.
@@ -357,6 +359,12 @@ fn may_start_like_a_file(base64: &str) -> bool {
                 | b'D'
         )
     ) || base64.get(6..8) == Some("Z0")
+}
+
+fn known_start(base64: &str) -> Option<(&'static str, bool)> {
+    may_start_like_a_file(base64)
+        .then(|| sniff(&head(base64.get(..64).unwrap_or(base64))))
+        .flatten()
 }
 
 fn be16(data: &[u8], from: usize) -> Option<u32> {
@@ -779,6 +787,21 @@ const TEXT_KEYS: [&str; 12] = [
     "filename",
 ];
 const OPAQUE_KINDS: [&str; 4] = ["thinking", "reasoning", "signature", "encrypted"];
+// What shows a `data:` URL somewhere in a text.
+const MARKS: [&str; 2] = ["base64,", "data:"];
+
+// How many characters of base64 under a key are a file when they don't start like one.
+fn least_chars(key: &str) -> usize {
+    if FILE_KEYS.contains(&key) {
+        FILE_KEY_MIN_CHARS
+    } else if CONTENT_KEYS.contains(&key) {
+        NAMED_MIN_CHARS
+    } else if TEXT_KEYS.contains(&key) {
+        usize::MAX
+    } else {
+        UNNAMED_MIN_CHARS
+    }
+}
 
 #[derive(Clone, Copy)]
 struct Token {
@@ -859,13 +882,7 @@ fn close(frame: &mut Frame<'_>, found: &mut Vec<Finding>) {
         } else if frame.holds_text || frame.opaque {
             None
         } else {
-            let named = CONTENT_KEYS.contains(&key);
-            let enough = if named {
-                NAMED_MIN_CHARS
-            } else {
-                UNNAMED_MIN_CHARS
-            };
-            if declared.is_some() && (c.len >= enough || c.starts_like_a_file) {
+            if declared.is_some() && (c.len >= least_chars(key) || c.starts_like_a_file) {
                 Some(declared.map(str::to_owned))
             } else if key == "data"
                 && c.len >= NAMED_MIN_CHARS
@@ -945,15 +962,13 @@ fn value<'a>(raw: &'a str, token: Token, stack: &mut [Frame<'a>], found: &mut Ve
     if data_url(&text).is_some() {
         found.push(finding(Kind::DataUrl));
     } else if let Some(base64) = base64_of(&text) {
-        let sniffed = may_start_like_a_file(&base64)
-            .then(|| sniff(&head(base64.get(..64).unwrap_or(&base64))))
-            .flatten();
+        let sniffed = known_start(&base64);
         let plain = all_hex(&base64) || (base64.starts_with('/') && sniffed.is_none());
         let listed = stack.last().is_some_and(|f| {
             !f.object && f.under.as_deref().is_some_and(|u| FILE_LISTS.contains(&u))
         });
         let certain = sniffed.is_some_and(|s| s.1)
-            || (FILE_KEYS.contains(&key_name) && base64.len() >= 32 && !plain)
+            || (FILE_KEYS.contains(&key_name) && base64.len() >= FILE_KEY_MIN_CHARS && !plain)
             || (listed && base64.len() >= NAMED_MIN_CHARS && !plain);
         let object = stack.iter_mut().rev().find(|f| f.object);
         match object {
@@ -970,8 +985,7 @@ fn value<'a>(raw: &'a str, token: Token, stack: &mut [Frame<'a>], found: &mut Ve
             _ => {}
         }
     } else if text.trim_start().starts_with(['{', '['])
-        || contains_mark(&text, "base64,")
-        || contains_mark(&text, "data:")
+        || MARKS.iter().any(|mark| contains_mark(&text, mark))
     {
         found.push(finding(Kind::Inner));
     } else if blob_like(&text) {
@@ -1070,6 +1084,174 @@ fn find(
     Ok(found)
 }
 
+// A quick look before the search, without its stack and its findings: most of what is logged
+// holds nothing the search could find. It may say no only where the search finds nothing, so a
+// change to what the search finds belongs here too. Each case names the part of the search it
+// follows from; whatever none of them covers is for the search to decide. `skip` is as in `find`,
+// and `depth` counts the strings around the text as in `nested`.
+fn may_hold_media(text: &str, skip: impl Iterator<Item = Range<usize>>, depth: usize) -> bool {
+    let bytes = text.as_bytes();
+    let mut skip = skip.peekable();
+    // A bit for each open level, the innermost lowest: whether it is an object, and whether it
+    // surely stands under none of `MEDIA_KEYS` and `FILE_KEYS`.
+    let (mut objects, mut plain) = (0u128, 0u128);
+    let mut levels = 0;
+    // The key right before a value. `find` gives a value without one the last key of its object;
+    // here it has none, and the shortest limit counts.
+    let mut key = None;
+    let mut i = 0;
+    while let Some(&b) = bytes.get(i) {
+        let in_object = levels > 0 && objects & 1 == 1;
+        match b {
+            b'{' | b'[' => {
+                // `find` counts up to `HISTORY_DEPTH` levels around the text.
+                if levels >= DEPTH_MAX - HISTORY_DEPTH {
+                    return true;
+                }
+                let under_plain = if in_object {
+                    key.take()
+                        .is_some_and(|key| !MEDIA_KEYS.contains(&key) && !FILE_KEYS.contains(&key))
+                } else {
+                    levels == 0 || plain & 1 == 1
+                };
+                if let Some(at) = skip.next_if(|at| at.start == i) {
+                    if levels > HISTORY_DEPTH || !under_plain {
+                        return true;
+                    }
+                    i = at.end;
+                    continue;
+                }
+                objects = (objects << 1) | u128::from(b == b'{');
+                plain = (plain << 1) | u128::from(under_plain);
+                levels += 1;
+                i += 1;
+            }
+            b'}' | b']' => {
+                objects >>= 1;
+                plain >>= 1;
+                levels = levels.saturating_sub(1);
+                key = None;
+                i += 1;
+            }
+            b'"' => {
+                let (end, closed, escaped) = string_end(bytes, i + 1);
+                let raw = text.get(i + 1..end).unwrap_or_default();
+                i = if closed { end + 1 } else { end };
+                let next = bytes.iter().skip(i).find(|b| !b.is_ascii_whitespace());
+                if in_object && next == Some(&b':') {
+                    key = (!escaped).then_some(raw);
+                    continue;
+                }
+                let key = key.take();
+                // An item of a list is under the list's key, and only under one of `FILE_KEYS` is
+                // anything shorter than `NAMED_MIN_CHARS` a file.
+                let least = || {
+                    if in_object {
+                        key.map_or(FILE_KEY_MIN_CHARS, least_chars)
+                    } else if levels == 0 || plain & 1 == 1 {
+                        NAMED_MIN_CHARS
+                    } else {
+                        FILE_KEY_MIN_CHARS
+                    }
+                };
+                if string_may_be_media(raw, escaped, least, depth) {
+                    return true;
+                }
+            }
+            b':' => i += 1,
+            _ => {
+                if !b.is_ascii_whitespace() {
+                    key = None;
+                }
+                i += 1;
+            }
+        }
+    }
+    false
+}
+
+fn string_may_be_media(
+    raw: &str,
+    escaped: bool,
+    least_chars: impl FnOnce() -> usize,
+    depth: usize,
+) -> bool {
+    // `value` reads nothing shorter.
+    if raw.len() < MEDIA_MIN_CHARS {
+        return false;
+    }
+    // The cases below read the string as it is written, and `value` what it stands for.
+    if escaped && !escapes_hide_no_mark(raw) {
+        return true;
+    }
+    // `data_url`, and the spans `nested` looks for in text of any kind.
+    if MARKS.iter().any(|mark| contains_mark(raw, mark)) {
+        return true;
+    }
+    // `nested` reads JSON inside a string as the search reads the whole, a few strings deep, and
+    // `swapped` asks `blob_like` when that finds nothing.
+    if raw.trim_start().starts_with(['{', '[', '\\']) {
+        let text = read(raw, escaped);
+        if text.trim_start().starts_with(['{', '[']) {
+            return depth >= NESTED_MAX
+                || blob_like(&text)
+                || may_hold_media(&text, std::iter::empty(), depth + 1);
+        }
+    }
+    if escaped {
+        return !loose_for_base64(raw);
+    }
+    match base64_of(raw) {
+        // `value` and `close`: it is a file by how it starts, or by how long it is under its key.
+        Some(base64) => known_start(&base64).is_some() || base64.len() >= least_chars(),
+        None => blob_like(raw),
+    }
+}
+
+// Whether each escape is one JSON has and stands for no character of `MARKS`.
+fn escapes_hide_no_mark(raw: &str) -> bool {
+    let in_a_mark = |code| {
+        char::from_u32(code)
+            .map(|c| c.to_ascii_lowercase())
+            .is_some_and(|c| MARKS.iter().any(|mark| mark.contains(c)))
+    };
+    let mut rest = raw;
+    while let Some(at) = memchr::memchr(b'\\', rest.as_bytes()) {
+        let after = rest.get(at + 1..).unwrap_or_default();
+        let used = match after.as_bytes().first() {
+            Some(b'n' | b't' | b'r' | b'b' | b'f' | b'"' | b'\\' | b'/') => 1,
+            Some(b'u') if hex4(after.get(1..5)).is_some_and(|code| !in_a_mark(code)) => 5,
+            _ => return false,
+        };
+        rest = after.get(used..).unwrap_or_default();
+    }
+    true
+}
+
+// More spaces, or more of what base64 doesn't have, than `base64_of` and `blob_like` let pass.
+// Undoing escapes only makes a string shorter and takes away none of what is counted: every byte
+// outside base64's alphabet but the backslash stands for itself.
+fn loose_for_base64(raw: &str) -> bool {
+    let most_spaces = raw.len() / 20;
+    let most_other = if raw.len() < BLOB_MIN_CHARS {
+        0
+    } else {
+        raw.len() / 33
+    };
+    let (mut spaces, mut other) = (0usize, 0usize);
+    let (first, rest) = raw.as_bytes().split_at(raw.len().min(FIRST_BLOCK));
+    std::iter::once(first)
+        .chain(rest.chunks(BLOCK))
+        .any(|block| {
+            for &b in block {
+                let class = class_of(b);
+                spaces += usize::from(class == WRAPS_BASE64);
+                other += usize::from(class == NOT_BASE64 && b != b'\\');
+            }
+            spaces > most_spaces || other > most_other
+        })
+}
+
 fn nested(text: &str, keep: &mut Keep, depth: usize) -> Option<String> {
     let json = text.trim_start().starts_with(['{', '[']);
     if json && depth < NESTED_MAX {
@@ -1104,8 +1286,11 @@ fn strip(text: &str, keep: &mut Keep, depth: usize) -> Option<String> {
 pub(crate) fn media(
     text: &str,
     keep: &mut Keep,
-    skip: impl Iterator<Item = Range<usize>>,
+    skip: impl Iterator<Item = Range<usize>> + Clone,
 ) -> Result<Option<Swapped>, TooDeep> {
+    if !may_hold_media(text, skip.clone(), 0) {
+        return Ok(None);
+    }
     let found = find(text, skip, 0)?;
     Ok(swapped(text, found, keep, 0))
 }
@@ -1114,8 +1299,9 @@ pub(crate) fn media(
 /// searching a request finds the same in it as searching it alone, since what decides is in the
 /// object itself, unless it is nested deeper or under a key that holds media.
 pub(crate) fn holds_no_media(object: &str) -> bool {
-    find(object, std::iter::empty(), HISTORY_DEPTH)
-        .is_ok_and(|found| swapped(object, found, &mut Keep::nothing(), 0).is_none())
+    !may_hold_media(object, std::iter::empty(), 0)
+        || find(object, std::iter::empty(), HISTORY_DEPTH)
+            .is_ok_and(|found| swapped(object, found, &mut Keep::nothing(), 0).is_none())
 }
 
 fn swapped(text: &str, found: Vec<Finding>, keep: &mut Keep, depth: usize) -> Option<Swapped> {
@@ -1178,7 +1364,9 @@ fn swapped(text: &str, found: Vec<Finding>, keep: &mut Keep, depth: usize) -> Op
 /// known file; and any of these inside JSON that is itself a string, such as a tool call's
 /// arguments.
 pub fn without_media(text: &str, keep: &mut Keep) -> Option<String> {
-    strip(text, keep, 0)
+    may_hold_media(text, std::iter::empty(), 0)
+        .then(|| strip(text, keep, 0))
+        .flatten()
 }
 
 fn whole_file(media_type: Option<&'static str>, bytes: &[u8], keep: &mut Keep) -> String {
