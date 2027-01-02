@@ -86,3 +86,22 @@ test("both small dials are one size with their middles on one line, and the larg
     await context.close();
   }
 });
+
+test("the small dials are drawn at once in the size they keep", async ({ browser, answers }) => {
+  const context = await browser.newContext({ viewport: { width: 1600, height: 1000 }, reducedMotion: "reduce" });
+  const tab = await context.newPage();
+  // Every size they have had, seen after each change of the page.
+  await tab.addInitScript({
+    content: `window.sizes = new Set();
+      new MutationObserver(() => {
+        for (const dial of document.querySelectorAll(".today-small svg")) window.sizes.add(dial.getAttribute("width"));
+      }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["width"] });`,
+  });
+  await served(tab, answers);
+  await tab.goto(ORIGIN + org);
+  await expect(tab.locator(".today-small svg")).toHaveCount(2, { timeout: 20_000 });
+  await tab.evaluate("new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done))))");
+  const now = await tab.locator(".today-small svg").first().getAttribute("width");
+  expect(await tab.evaluate("[...window.sizes]")).toEqual([now]);
+  await context.close();
+});

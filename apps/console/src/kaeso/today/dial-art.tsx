@@ -341,15 +341,15 @@ export interface SmallDialsProps {
 
 /** The day's other two figures, an hour a stroke; pressed, one takes the large dial's place. Both rings are one size and stand in one place. */
 export function SmallDials({ dials, now, board, onPress }: SmallDialsProps) {
-  const rooms = [useRoom<HTMLSpanElement>(), useRoom<HTMLSpanElement>()] as const;
-  const width = Math.min(rooms[0][1].width, rooms[1][1].width);
-  const height = Math.min(rooms[0][1].height, rooms[1][1].height);
   const hours = dials.map((d) => byHour(d.x));
   const words = dials.map(({ figure, x, write }) => ({
     figure: write(x.total),
     lines: [figureToday(figure), ...(x.usually === undefined ? [] : [t("kaeso.today.usuallySo", "usually {amount}", { amount: write(x.usually) })])],
   }));
   const { over, size: type } = smallWords((board < PHONE ? board / 2 - 4 : board / 4 - 4) - 2 * EDGE, words);
+  const rooms = [useRoom<HTMLSpanElement>(over), useRoom<HTMLSpanElement>(over)] as const;
+  const width = Math.min(rooms[0][1].width, rooms[1][1].width);
+  const height = Math.min(rooms[0][1].height, rooms[1][1].height);
   const { size, left, top } = fitted(
     hours.flatMap((x) => outlineOf(x, INNER)),
     Math.max(1, width),
