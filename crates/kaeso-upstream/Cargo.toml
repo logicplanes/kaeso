@@ -40,6 +40,7 @@ hyper.workspace = true
 hyper-util.workspace = true
 http-body-util.workspace = true
 rcgen.workspace = true
+h2.workspace = true
 
 [lints]
 workspace = true

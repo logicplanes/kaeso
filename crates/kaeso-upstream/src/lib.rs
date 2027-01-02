@@ -215,7 +215,7 @@ pub struct Upstream {
     origins: RwLock<Origins>,
     building: tokio::sync::Mutex<()>,
     user_agent: String,
-    roots: Vec<reqwest::Certificate>,
+    roots: Vec<rustls_pki_types::CertificateDer<'static>>,
     reach: guard::Reach,
     lookup: guard::Lookup,
     answers: Option<memory::AnswerMemory>,
@@ -418,7 +418,7 @@ impl Upstream {
     }
 
     #[cfg(test)]
-    fn trusting(mut self, root: reqwest::Certificate) -> Upstream {
+    fn trusting(mut self, root: rustls_pki_types::CertificateDer<'static>) -> Upstream {
         self.roots.push(root);
         self
     }
@@ -439,7 +439,12 @@ impl Upstream {
                 )));
         }
         if !self.roots.is_empty() {
-            builder = builder.tls_certs_only(self.roots.iter().cloned());
+            let roots: Result<Vec<_>, _> = self
+                .roots
+                .iter()
+                .map(|root| reqwest::Certificate::from_der(root))
+                .collect();
+            builder = builder.tls_certs_only(roots.map_err(UpstreamError::Client)?);
         }
         if h2_only {
             builder = builder.http2_prior_knowledge();
@@ -852,6 +857,10 @@ mod load;
 #[cfg(test)]
 #[path = "tests/post_quantum.rs"]
 mod post_quantum;
+
+#[cfg(test)]
+#[path = "tests/wire.rs"]
+mod wire;
 
 #[cfg(test)]
 mod tests {

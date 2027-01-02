@@ -11,6 +11,7 @@ use hyper::body::Frame;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use kaeso_codecs::{EncodedRequest, HeaderList};
 use kaeso_core::provider::AuthStyle;
+use rustls::pki_types::CertificateDer;
 use secrecy::SecretString;
 use url::Url;
 
@@ -90,7 +91,7 @@ fn sse(open: Open, pace: Pace) -> Chunks {
     ))
 }
 
-async fn provider(counters: Arc<Counters>, pace: Pace) -> (Url, reqwest::Certificate) {
+async fn provider(counters: Arc<Counters>, pace: Pace) -> (Url, CertificateDer<'static>) {
     let signing_key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
     let cert = rcgen::CertificateParams::new(vec!["127.0.0.1".to_owned()])
         .unwrap()
@@ -151,7 +152,7 @@ async fn provider(counters: Arc<Counters>, pace: Pace) -> (Url, reqwest::Certifi
         }
     });
     let base = Url::parse(&format!("https://{addr}")).unwrap();
-    (base, reqwest::Certificate::from_der(&cert).unwrap())
+    (base, cert)
 }
 
 struct Run {

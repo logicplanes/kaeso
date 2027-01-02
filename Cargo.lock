@@ -3292,6 +3292,7 @@ dependencies = [
  "base64 0.23.1",
  "bytes",
  "futures",
+ "h2",
  "hmac",
  "http-body-util",
  "hyper",

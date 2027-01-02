@@ -170,8 +170,7 @@ async fn listening(
 }
 
 async fn call(base: &Url, root: &CertificateDer<'static>) -> u16 {
-    let upstream = Upstream::new(Duration::from_secs(5), "kaeso-test")
-        .trusting(reqwest::Certificate::from_der(root).unwrap());
+    let upstream = Upstream::new(Duration::from_secs(5), "kaeso-test").trusting(root.clone());
     let credential = SecretString::from("sk-test");
     let resp = upstream
         .send(Call {
