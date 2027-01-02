@@ -58,6 +58,32 @@ test("a menu whose code comes while its button is still held down opens, and sta
   await context.close();
 });
 
+for (const [whose, description] of Object.entries({ "one's own menu": "Sign out and more", "the organizations' menu": "Switch or create an organization" }))
+  test(`${whose}, asked for with Enter before any of its code is there, opens when all of it comes at once`, async ({ browser, answers }) => {
+    const context = await browser.newContext();
+    const tab = await context.newPage();
+    await signedInAs(tab, answers, () => ({}));
+    let send = () => {};
+    const held = new Promise<void>((resolve) => (send = resolve));
+    // The console's file with the menus' entries, and the library's with the menu itself.
+    const files = [/\/assets\/sidebar-menus-/, /\/assets\/sidebar-menu-/];
+    for (const file of files)
+      await context.route(file, async (route) => {
+        await held;
+        await route.fallback();
+      });
+    const asked = Promise.all(files.map((file) => tab.waitForRequest(file)));
+    await tab.goto(`${ORIGIN}${ORG}/projects`, { waitUntil: "commit" });
+    const button = tab.getByRole("button", { description });
+    await button.focus();
+    await tab.keyboard.press("Enter");
+    await asked;
+    await expect(tab.getByRole("menu")).toHaveCount(0);
+    send();
+    await expect(tab.getByRole("menu").locator('[role^="menuitem"]').first()).toBeVisible();
+    await context.close();
+  });
+
 const PEOPLE: Record<string, { path: string; of: (session: Person) => Partial<Person>; memberships?: unknown[] }> = {
   "an owner": { path: `${ORG}/projects`, of: () => ({}) },
   "a guest with few rights": {
