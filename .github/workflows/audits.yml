@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87
+      - uses: taiki-e/install-action@22bcfa50df7492e061fabef284e558f934ac863e
         with:
           tool: osv-scanner@2.8.0
       - run: osv-scanner scan source --recursive .
